@@ -16,6 +16,41 @@
       }
       document.documentElement.dataset.theme = theme;
     </script>
+    <script>
+      // Ask for what the sign-in page needs first before its code has arrived (src/early.ts): whether the service has accounts, and when it does, its sign-in config and current session in parallel. Nothing here waits.
+      try {
+        const early = {};
+        window.__rastrataEarly = early;
+        early.service = fetch("/health", {
+          headers: { accept: "application/json" },
+          cache: "no-store",
+        });
+        const accounts = early.service.then(
+          (r) =>
+            r?.ok
+              ? r
+                  .clone()
+                  .json()
+                  .then(
+                    (d) => d?.hosted?.accounts === true,
+                    () => false,
+                  )
+              : false,
+          () => false,
+        );
+        early.config = accounts.then((yes) =>
+          yes ? fetch("/auth/config", { cache: "no-store" }) : null,
+        );
+        early.session = accounts.then((yes) =>
+          yes ? fetch("/auth/get-session", { cache: "no-store" }) : null,
+        );
+        early.service.catch(() => {});
+        early.config.catch(() => {});
+        early.session.catch(() => {});
+      } catch {
+        // No fetch: the page's code asks for itself.
+      }
+    </script>
     <title>Sign in · Rastrata</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./src/styles.css" />

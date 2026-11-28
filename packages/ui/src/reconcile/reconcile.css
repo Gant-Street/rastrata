@@ -29,16 +29,15 @@
    scrolls away with the rest, because there it would take the screen. */
 .rt-recon-summary {
   position: sticky;
-  top: 0;
+  top: var(--rt-sticky-top, 0px);
   z-index: 3;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
   align-items: center;
   gap: var(--rt-space-2) var(--rt-space-8);
-  padding: var(--rt-space-3) 0;
-  background: var(--rt-paper);
-  border-top: var(--rt-rule);
+  padding: 1.125rem 1.5rem;
   border-bottom: 6px double var(--rt-ink);
+  transition: border-top-color var(--rt-motion);
 }
 
 @media (max-height: 640px) {
@@ -121,7 +120,7 @@
 .rt-recon-columns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--rt-space-6);
+  gap: var(--rt-space-4);
   align-items: start;
 }
 
@@ -135,14 +134,15 @@
   align-items: baseline;
   flex-wrap: wrap;
   gap: var(--rt-space-1) var(--rt-space-4);
-  padding-top: var(--rt-space-2);
-  border-top: var(--rt-rule);
+  padding: 0.875rem 1.125rem;
+  background: var(--rt-well);
+  border-bottom: 1px solid var(--rt-divider);
 }
 
 .rt-recon-column-head h2 {
   margin: 0;
-  font-size: 1.125rem;
-  letter-spacing: -0.03em;
+  font-size: 1.0625rem;
+  letter-spacing: -0.025em;
 }
 
 .rt-recon-column-count {
@@ -151,26 +151,26 @@
 }
 
 .rt-recon-state {
-  margin: var(--rt-space-4) 0;
+  margin: 0;
+  padding: 1.25rem 1.125rem;
   color: var(--rt-muted);
 }
 
 .rt-recon-scroll {
   max-height: min(60vh, 36rem);
   overflow: auto;
-  border-bottom: 1px solid var(--rt-ink);
 }
 
 .rt-recon-table th,
 .rt-recon-table td {
-  padding: 0.5rem 0.625rem;
+  padding: 0.5625rem 0.875rem;
 }
 
 .rt-recon-table thead th {
   position: sticky;
   top: 0;
   z-index: 1;
-  background: var(--rt-surface);
+  background: var(--rt-well);
 }
 
 .rt-recon-table th.rt-recon-check,
@@ -226,25 +226,35 @@
 
 .rt-recon-list h2 {
   margin: 0;
-  font-size: 1.375rem;
+  padding: 0.875rem 1.25rem;
+  background: var(--rt-well);
+  border-bottom: 1px solid var(--rt-divider);
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
 }
 
 .rt-recon-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--rt-space-3);
-  padding-top: var(--rt-space-4);
-  border-top: var(--rt-rule);
+  gap: 0;
 }
 
-.rt-recon-list p {
+.rt-recon-list > p,
+.rt-recon-list > .rt-empty {
   margin: 0;
+  padding: 1.25rem;
 }
 
-/* The accounts are the page: directly under the header, with no rule of their own above the table's. */
+.rt-recon-list > .rt-pager {
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--rt-divider);
+}
+
+/* The accounts are the page: an elevated paper ledger sheet directly under the header. */
 .rt-recon-list[data-lead] {
   padding-top: 0;
-  border-top: 0;
 }
 
 /* Visually hidden text inside a scrolling table is positioned against the scroll box, not the

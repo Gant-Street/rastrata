@@ -3,6 +3,8 @@ package cli
 import (
 	"context"
 	"fmt"
+	"io"
+	"os"
 	"strings"
 
 	"github.com/Gant-Street/rastrata/apps/terminal/internal/api"
@@ -17,6 +19,7 @@ import (
 //	                            [--from-account=ID] [--reason=TEXT] [--dry-run] [--expect=N] [--limit=N] [--after=ID]
 //	rastrata book update [--name=TEXT] [--date-format=medium|numeric|iso]
 //	                     [--show-account-numbers=true|false] [--accept=post|draft]
+//	                     [--policies-file=FILE|- | --clear-policies]
 //
 // Write flags as --name=value: a flag followed by a bare word would take the word as its value.
 func init() {
@@ -32,7 +35,7 @@ func init() {
 	})
 	Register(Command{
 		Name:    "book update",
-		Summary: "Rename the business or change display settings: book update [--name=TEXT] [--date-format=medium|numeric|iso] [--show-account-numbers=true|false] [--accept=post|draft]",
+		Summary: "Rename the business or change preferences and accounting policies: book update [--name=TEXT] [--date-format=medium|numeric|iso] [--show-account-numbers=true|false] [--accept=post|draft] [--policies-file=FILE|- | --clear-policies]",
 		Run:     runBookUpdate,
 	})
 }
@@ -151,13 +154,40 @@ func bookBool(o Options, name string) (value, given bool, err error) {
 	return false, true, fmt.Errorf("--%s must be true or false", name)
 }
 
+func readPoliciesFile(r Runner, path string) ([]string, error) {
+	var reader io.Reader = r.Input
+	if path != "-" {
+		file, err := os.Open(path)
+		if err != nil {
+			return nil, err
+		}
+		defer file.Close()
+		reader = file
+	}
+	raw, err := io.ReadAll(io.LimitReader(reader, 16385))
+	if err != nil {
+		return nil, err
+	}
+	if len(raw) > 16384 {
+		return nil, fmt.Errorf("policies file exceeds 16 KiB")
+	}
+	policies := make([]string, 0)
+	for _, line := range strings.Split(strings.ReplaceAll(string(raw), "\r\n", "\n"), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed != "" {
+			policies = append(policies, trimmed)
+		}
+	}
+	return policies, nil
+}
+
 func runBookUpdate(r Runner, ctx context.Context, o Options, c *api.Client) int {
-	const usage = "book update [--name=TEXT] [--date-format=medium|numeric|iso] [--show-account-numbers=true|false] [--accept=post|draft]; give only what changes"
+	const usage = "book update [--name=TEXT] [--date-format=medium|numeric|iso] [--show-account-numbers=true|false] [--accept=post|draft] [--policies-file=FILE|- | --clear-policies]; give only what changes"
 	if len(o.Args) != 2 {
 		return inboxUsage(r, o, "book update takes options only", usage)
 	}
-	allowed := []string{"name", "date-format", "show-account-numbers", "accept"}
-	valued := []string{"name", "date-format", "accept"}
+	allowed := []string{"name", "date-format", "show-account-numbers", "accept", "policies-file", "clear-policies"}
+	valued := []string{"name", "date-format", "accept", "policies-file"}
 	if problem := inboxFlagProblem(o, allowed, valued); problem != "" {
 		return inboxUsage(r, o, problem, usage)
 	}
@@ -181,6 +211,23 @@ func runBookUpdate(r Runner, ctx context.Context, o Options, c *api.Client) int 
 		return inboxUsage(r, o, err.Error(), usage)
 	} else if given {
 		input["showAccountNumbers"] = show
+	}
+	clearPolicies, err := inboxBare(o, "clear-policies")
+	if err != nil {
+		return inboxUsage(r, o, err.Error(), usage)
+	}
+	policiesPath, hasPoliciesFile := o.Flags["policies-file"]
+	if clearPolicies && hasPoliciesFile {
+		return inboxUsage(r, o, "use --policies-file or --clear-policies, not both", usage)
+	}
+	if clearPolicies {
+		input["policies"] = []string{}
+	} else if hasPoliciesFile {
+		policies, err := readPoliciesFile(r, policiesPath)
+		if err != nil {
+			return r.localError(o, "input_unavailable", err.Error(), 2)
+		}
+		input["policies"] = policies
 	}
 	if len(input) == 0 {
 		return inboxUsage(r, o, "give something to change", usage)

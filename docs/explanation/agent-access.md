@@ -3,7 +3,7 @@
 For anyone deciding whether to let an agent near their books, and for anyone changing how access
 works. It explains the design and, because trust depends on it, what the design does not protect
 you from. The steps are in [Connect your agent](../how-to/connect-your-agent.md); the promises about
-the interface are in the [operation contract policy](../reference/contract-policy.md).
+the interface are in the operation contract policy.
 
 ## The idea
 
@@ -124,8 +124,8 @@ an action does depends on it.
 
 ## What has been measured
 
-The [October 1 qualification](../reference/reviews/agent-bookkeeping-qualification-2026-10-01.md)
+The October 1 qualification
 ran Codex over MCP and over the command line on synthetic books and manual workflows. It has not yet
 been run with Claude Code or opencode, nor on bank or Stripe data, and it did not cover tokens. Those
-runs are later work (see [the program notes](../reference/program/agent.md)). Treat this as a
+runs are later work (see the program notes). Treat this as a
 capable assistant that proposes and a person who approves.

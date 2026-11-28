@@ -24,7 +24,6 @@ import {
   ReconcileHistory,
   type ReconciliationRow,
   ReportBusy,
-  ReportDetails,
   Status,
   useToast,
 } from "@rastrata/ui";
@@ -399,20 +398,12 @@ export function LedgerPage() {
                   onPage={setPage}
                   columns={isMoney() ? "money" : "ledger"}
                 />
-                <Show when={pinned}>
-                  <ReportDetails
-                    revision={data().revision}
-                    populationHash={data().populationHash}
-                    basis={data().basis}
-                    currency={data().currency}
-                  />
-                </Show>
               </ReportBusy>
             )}
           </Show>
         </Show>
         <Show when={!pinned && account()}>
-          <div class="rt-account-folds">
+          <div class="rt-account-folds rt-sheet">
             <Show when={balanceSheet()}>
               <Details
                 summary={w.reconciliations}

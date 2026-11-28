@@ -6,7 +6,7 @@ import { buttonAttrs } from "../button";
 import { formatCount } from "../format";
 import { ChevronRight } from "../icons";
 import { Money } from "../money";
-import type { ChartGroup, ChartGroupId } from "./chart-logic";
+import { type ChartGroup, type ChartGroupId, normalBalance } from "./chart-logic";
 import type { AccountView } from "./chart-types";
 import { type ChartMessageOverrides, mergeChartMessages } from "./messages";
 
@@ -63,7 +63,7 @@ export function ChartGroups(props: ChartGroupsProps): JSX.Element {
                 </span>
               </span>
               <span class="rt-chart-group-total">
-                <Money value={props.total(group)} />
+                <Money value={normalBalance(props.total(group), group.id)} />
               </span>
             </Collapsible.Trigger>
             <Collapsible.Content class="rt-chart-group-body">
@@ -80,9 +80,16 @@ export function ChartGroups(props: ChartGroupsProps): JSX.Element {
                     {(account) => (
                       <tr data-closed={account.closedOn ? "" : undefined}>
                         <th scope="row" class="rt-chart-group-account">
-                          <a href={props.accountHref(account)}>
-                            <bdi>{account.name}</bdi>
-                          </a>
+                          <span class="rt-chart-group-account-line">
+                            <Show when={account.code}>
+                              <span class="rt-chart-group-code" aria-hidden="true">
+                                {account.code}
+                              </span>
+                            </Show>
+                            <a href={props.accountHref(account)}>
+                              <bdi>{account.name}</bdi>
+                            </a>
+                          </span>
                           <Show when={account.closedOn}>
                             <small class="rt-chart-note">
                               {m().closed(account.closedOn as string)}
@@ -93,7 +100,7 @@ export function ChartGroups(props: ChartGroupsProps): JSX.Element {
                           </Show>
                         </th>
                         <td class="amount">
-                          <Money value={account.balance} />
+                          <Money value={normalBalance(account.balance, group.id)} />
                         </td>
                       </tr>
                     )}
@@ -109,7 +116,7 @@ export function ChartGroups(props: ChartGroupsProps): JSX.Element {
                   </Show>
                   <button
                     type="button"
-                    {...buttonAttrs({ variant: "secondary", size: "sm" })}
+                    {...buttonAttrs({ variant: "quiet", size: "sm" })}
                     aria-expanded={all().includes(group.id)}
                     onClick={() => props.onFull(group.id, !all().includes(group.id))}
                   >

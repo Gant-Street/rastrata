@@ -23,15 +23,20 @@
   --rt-ink: var(--rt-black);
   --rt-paper: var(--rt-white);
 
-  /* Blue and red are too dark for text on a dark page, so they lighten as mixtures of
-     the masters in the dark theme (still the same five colors, never a sixth). */
+  /* Blue and red are tuned as mathematical mixtures of the masters so text meets WCAG AA
+     4.5:1 on every plane (paper, recessed well and drafting desk) in both themes. */
   --rt-blue-ink: var(--rt-nasa-blue);
-  --rt-red-ink: var(--rt-railway-red);
+  --rt-red-ink: color-mix(in srgb, #eb0000 84%, #000);
 
-  /* Surfaces & Canvas */
-  --rt-workspace: var(--rt-paper);
+  /* Surfaces & Canvas — three architectural planes from the five master colors:
+     Plane 0: matte drafting-table desk (--rt-desk / --rt-workspace)
+     Plane 1: crisp sharp-edged paper ledger sheets (--rt-paper / --rt-surface)
+     Plane 2: recessed control/table-head wells (--rt-well / --rt-surface-subtle) */
+  --rt-desk: color-mix(in srgb, #000 5%, #fff);
+  --rt-well: color-mix(in srgb, #000 3%, #fff);
+  --rt-workspace: var(--rt-desk);
   --rt-surface: var(--rt-paper);
-  --rt-surface-subtle: color-mix(in srgb, #000 2%, #fff);
+  --rt-surface-subtle: color-mix(in srgb, #000 3%, #fff);
   --rt-backdrop: color-mix(in srgb, #000 40%, transparent);
 
   /* Typography */
@@ -46,9 +51,12 @@
   /* Borders & Dividers */
   --rt-border: color-mix(in srgb, #000 88%, #fff);
   --rt-border-subtle: color-mix(in srgb, #000 20%, #fff);
+  --rt-sheet-border: color-mix(in srgb, #000 12%, #fff);
+  --rt-header-border: color-mix(in srgb, #000 13%, #fff);
   --rt-divider: color-mix(in srgb, #000 11%, #fff);
   /* The line round a field: pale beside ink, and still 3:1 on paper, which the edge of a control needs. */
   --rt-field-border: color-mix(in srgb, #000 46%, #fff);
+  --rt-shell-max: 105rem;
 
   /* Interactive & Accent: blue means "where you are" (focus, selection, links). */
   --rt-accent: var(--rt-blue-ink);
@@ -117,18 +125,30 @@
   --rt-title-size-home: 3.5rem;
   --rt-title-size-home-phone: 2.5rem;
 
-  /* Elevations & Layers */
+  /* Elevations & Layers — grounded paper-on-desk depth, tactile controls, crisp floating overlays. */
   --rt-overlay: 1000;
-  --rt-motion: 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  /* Nothing on the page has depth. What floats over it (a menu, a tooltip, a dialog) has a pale line and a soft shadow. */
-  --rt-shadow-xs: none;
-  --rt-shadow-sm: none;
-  --rt-shadow-md: 0 2px 8px color-mix(in srgb, #000 12%, transparent);
-  --rt-shadow-lg: 0 8px 24px color-mix(in srgb, #000 14%, transparent);
+  --rt-sticky-top: 0px;
+  --rt-motion: 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --rt-shadow-xs: 0 1px 1px color-mix(in srgb, #000 6%, transparent);
+  --rt-shadow-sm:
+    0 1px 2px color-mix(in srgb, #000 6%, transparent),
+    0 1px 0 color-mix(in srgb, #000 4%, transparent);
+  --rt-shadow-sheet:
+    0 1px 2px color-mix(in srgb, #000 5%, transparent),
+    0 10px 26px -14px color-mix(in srgb, #000 12%, transparent);
+  --rt-shadow-header:
+    0 1px 0 var(--rt-header-border), 0 6px 18px -14px color-mix(in srgb, #000 14%, transparent);
+  --rt-shadow-control: 0 1px 2px color-mix(in srgb, #000 7%, transparent);
+  --rt-shadow-control-primary:
+    0 1px 2px color-mix(in srgb, #000 22%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #fff 18%, transparent);
+  --rt-shadow-inset: inset 0 1px 2px color-mix(in srgb, #000 5%, transparent);
+  --rt-shadow-md: 0 4px 12px color-mix(in srgb, #000 12%, transparent);
+  --rt-shadow-lg: 0 10px 28px color-mix(in srgb, #000 14%, transparent);
   --rt-shadow-xl: 0 24px 64px color-mix(in srgb, #000 22%, transparent);
   --rt-shadow-popup:
-    0 8px 24px color-mix(in srgb, #000 14%, transparent),
-    0 1px 2px color-mix(in srgb, #000 8%, transparent);
+    0 12px 32px -6px color-mix(in srgb, #000 16%, transparent),
+    0 2px 6px color-mix(in srgb, #000 8%, transparent);
   /* Figures, labels and the endings of accounts: one bundled face, so a ledger reads the same on every computer. */
   --rt-mono:
     "JetBrains Mono Variable", ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
@@ -137,28 +157,47 @@
 /* Dark theme: data-theme="dark" always; data-theme="system" follows the operating system. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --rt-paper: color-mix(in srgb, #fff 6%, #000);
+  --rt-desk: color-mix(in srgb, #fff 3%, #000);
+  --rt-paper: color-mix(in srgb, #fff 8%, #000);
+  --rt-well: color-mix(in srgb, #fff 12%, #000);
   --rt-ink: var(--rt-white);
-  --rt-blue-ink: color-mix(in srgb, #0b3d91 50%, #fff);
-  --rt-red-ink: color-mix(in srgb, #eb0000 70%, #fff);
-  --rt-surface-subtle: color-mix(in srgb, #fff 10%, #000);
-  --rt-backdrop: color-mix(in srgb, #000 70%, transparent);
-  --rt-muted: color-mix(in srgb, #fff 66%, #000);
+  --rt-blue-ink: color-mix(in srgb, #0b3d91 45%, #fff);
+  --rt-red-ink: color-mix(in srgb, #eb0000 60%, #fff);
+  --rt-workspace: var(--rt-desk);
+  --rt-surface: var(--rt-paper);
+  --rt-surface-subtle: color-mix(in srgb, #fff 12%, #000);
+  --rt-backdrop: color-mix(in srgb, #000 72%, transparent);
+  --rt-muted: color-mix(in srgb, #fff 68%, #000);
   --rt-border: color-mix(in srgb, #fff 88%, #000);
   --rt-border-subtle: color-mix(in srgb, #fff 24%, #000);
+  --rt-sheet-border: color-mix(in srgb, #fff 14%, #000);
+  --rt-header-border: color-mix(in srgb, #fff 16%, #000);
   --rt-divider: color-mix(in srgb, #fff 16%, #000);
   --rt-field-border: color-mix(in srgb, #fff 46%, #000);
   --rt-accent-hover: color-mix(in srgb, #0b3d91 30%, #fff);
   --rt-on-accent: var(--rt-black);
   --rt-selection: color-mix(in srgb, #fff 14%, #0f0f0f);
-  --rt-action-hover: color-mix(in srgb, #fff 80%, #000);
-  --rt-action-active: color-mix(in srgb, #fff 90%, #000);
+  --rt-action-hover: color-mix(in srgb, #fff 84%, #000);
+  --rt-action-active: color-mix(in srgb, #fff 92%, #000);
   --rt-hover: color-mix(in srgb, #fff 8%, #000);
   --rt-pressed: color-mix(in srgb, #fff 14%, #000);
   --rt-disabled-surface: color-mix(in srgb, #fff 11%, #000);
   --rt-danger-hover: color-mix(in srgb, #eb0000 16%, #0f0f0f);
   --rt-danger-active: color-mix(in srgb, #eb0000 26%, #0f0f0f);
-  --rt-danger-on-tint: color-mix(in srgb, #eb0000 60%, #fff);
+  --rt-danger-on-tint: color-mix(in srgb, #eb0000 55%, #fff);
+  --rt-shadow-sheet:
+    0 2px 6px color-mix(in srgb, #000 45%, transparent),
+    0 14px 30px -14px color-mix(in srgb, #000 72%, transparent);
+  --rt-shadow-header:
+    0 1px 0 var(--rt-header-border), 0 8px 20px -12px color-mix(in srgb, #000 65%, transparent);
+  --rt-shadow-control:
+    0 1px 2px color-mix(in srgb, #000 35%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #fff 8%, transparent);
+  --rt-shadow-control-primary: 0 1px 3px color-mix(in srgb, #000 40%, transparent);
+  --rt-shadow-inset: inset 0 1px 2px color-mix(in srgb, #000 38%, transparent);
+  --rt-shadow-popup:
+    0 16px 40px -6px color-mix(in srgb, #000 68%, transparent),
+    0 2px 8px color-mix(in srgb, #000 45%, transparent);
 }
 
 :root[data-theme="system"] {
@@ -167,29 +206,70 @@
 
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] {
-    --rt-paper: color-mix(in srgb, #fff 6%, #000);
+    --rt-desk: color-mix(in srgb, #fff 3%, #000);
+    --rt-paper: color-mix(in srgb, #fff 8%, #000);
+    --rt-well: color-mix(in srgb, #fff 12%, #000);
     --rt-ink: var(--rt-white);
-    --rt-blue-ink: color-mix(in srgb, #0b3d91 50%, #fff);
-    --rt-red-ink: color-mix(in srgb, #eb0000 70%, #fff);
-    --rt-surface-subtle: color-mix(in srgb, #fff 10%, #000);
-    --rt-backdrop: color-mix(in srgb, #000 70%, transparent);
-    --rt-muted: color-mix(in srgb, #fff 66%, #000);
+    --rt-blue-ink: color-mix(in srgb, #0b3d91 45%, #fff);
+    --rt-red-ink: color-mix(in srgb, #eb0000 60%, #fff);
+    --rt-workspace: var(--rt-desk);
+    --rt-surface: var(--rt-paper);
+    --rt-surface-subtle: color-mix(in srgb, #fff 12%, #000);
+    --rt-backdrop: color-mix(in srgb, #000 72%, transparent);
+    --rt-muted: color-mix(in srgb, #fff 68%, #000);
     --rt-border: color-mix(in srgb, #fff 88%, #000);
     --rt-border-subtle: color-mix(in srgb, #fff 24%, #000);
+    --rt-sheet-border: color-mix(in srgb, #fff 14%, #000);
+    --rt-header-border: color-mix(in srgb, #fff 16%, #000);
     --rt-divider: color-mix(in srgb, #fff 16%, #000);
     --rt-field-border: color-mix(in srgb, #fff 46%, #000);
     --rt-accent-hover: color-mix(in srgb, #0b3d91 30%, #fff);
     --rt-on-accent: var(--rt-black);
     --rt-selection: color-mix(in srgb, #fff 14%, #0f0f0f);
-    --rt-action-hover: color-mix(in srgb, #fff 80%, #000);
-    --rt-action-active: color-mix(in srgb, #fff 90%, #000);
+    --rt-action-hover: color-mix(in srgb, #fff 84%, #000);
+    --rt-action-active: color-mix(in srgb, #fff 92%, #000);
     --rt-hover: color-mix(in srgb, #fff 8%, #000);
     --rt-pressed: color-mix(in srgb, #fff 14%, #000);
     --rt-disabled-surface: color-mix(in srgb, #fff 11%, #000);
     --rt-danger-hover: color-mix(in srgb, #eb0000 16%, #0f0f0f);
     --rt-danger-active: color-mix(in srgb, #eb0000 26%, #0f0f0f);
-    --rt-danger-on-tint: color-mix(in srgb, #eb0000 60%, #fff);
+    --rt-danger-on-tint: color-mix(in srgb, #eb0000 55%, #fff);
+    --rt-shadow-sheet:
+      0 2px 6px color-mix(in srgb, #000 45%, transparent),
+      0 14px 30px -14px color-mix(in srgb, #000 72%, transparent);
+    --rt-shadow-header:
+      0 1px 0 var(--rt-header-border), 0 8px 20px -12px color-mix(in srgb, #000 65%, transparent);
+    --rt-shadow-control:
+      0 1px 2px color-mix(in srgb, #000 35%, transparent),
+      inset 0 1px 0 color-mix(in srgb, #fff 8%, transparent);
+    --rt-shadow-control-primary: 0 1px 3px color-mix(in srgb, #000 40%, transparent);
+    --rt-shadow-inset: inset 0 1px 2px color-mix(in srgb, #000 38%, transparent);
+    --rt-shadow-popup:
+      0 16px 40px -6px color-mix(in srgb, #000 68%, transparent),
+      0 2px 8px color-mix(in srgb, #000 45%, transparent);
   }
+}
+
+/* ==========================================================================
+   Elevated Swiss Paper Sheet (Plane 1 on Plane 0 Desk)
+   Sharp 0px corners, 1px subtle edge, 2px top ink rule, grounded desk shadow.
+   ========================================================================== */
+
+.rt-sheet {
+  min-width: 0;
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  border-radius: 0;
+  box-shadow: var(--rt-shadow-sheet);
+}
+
+.rt-sheet[data-tone="attention"] {
+  border-top-color: var(--rt-tone-attention);
+}
+
+.rt-sheet[data-tone="problem"] {
+  border-top-color: var(--rt-tone-problem);
 }
 
 /* Base Form & Control Typography */
@@ -222,22 +302,22 @@
   line-height: 1.4;
   letter-spacing: -0.01em;
   cursor: pointer;
-  box-shadow: 0 0 0 0 transparent;
+  box-shadow: var(--rt-shadow-control-primary);
   transition:
     border-color var(--rt-motion),
     box-shadow var(--rt-motion),
-    transform var(--rt-motion);
+    transform 75ms ease-out;
   user-select: none;
   text-decoration: none;
   white-space: nowrap;
 }
 
-.rt-button:hover:not(:disabled),
-.rt-button:active:not(:disabled) {
+.rt-button:is(:hover, :active):not(:disabled) {
   transition:
     background-color var(--rt-motion),
     border-color var(--rt-motion),
-    box-shadow var(--rt-motion);
+    box-shadow var(--rt-motion),
+    transform 75ms ease-out;
 }
 
 .rt-button:hover:not(:disabled) {
@@ -246,24 +326,26 @@
 
 .rt-button:active:not(:disabled) {
   background: var(--rt-action-active);
-  box-shadow: 0 0 0 0 transparent;
-  transform: translate(0, 0);
+  box-shadow: var(--rt-shadow-xs);
+  transform: translateY(1px);
 }
 
 /* Button Variants */
 .rt-button[data-variant="secondary"] {
   background: var(--rt-surface);
   color: var(--rt-text);
-  border-color: var(--rt-ink);
+  border-color: var(--rt-field-border);
+  box-shadow: var(--rt-shadow-control);
 }
 
 .rt-button[data-variant="secondary"]:hover:not(:disabled) {
-  background: var(--rt-hover);
+  background: var(--rt-well);
   border-color: var(--rt-ink);
 }
 
 .rt-button[data-variant="secondary"]:active:not(:disabled) {
   background: var(--rt-pressed);
+  box-shadow: var(--rt-shadow-inset);
 }
 
 .rt-button[data-variant="quiet"] {
@@ -276,17 +358,18 @@
 .rt-button[data-variant="quiet"]:hover:not(:disabled) {
   background: var(--rt-hover);
   box-shadow: none;
-  transform: none;
 }
 
 .rt-button[data-variant="quiet"]:active:not(:disabled) {
   background: var(--rt-pressed);
+  transform: translateY(0.5px);
 }
 
 .rt-button[data-variant="danger"] {
   background: var(--rt-surface);
   color: var(--rt-error);
   border-color: var(--rt-error);
+  box-shadow: var(--rt-shadow-control);
 }
 
 .rt-button[data-variant="danger"]:hover:not(:disabled) {
@@ -298,6 +381,7 @@
 .rt-button[data-variant="danger"]:active:not(:disabled) {
   background: var(--rt-danger-active);
   color: var(--rt-danger-on-tint);
+  box-shadow: var(--rt-shadow-inset);
 }
 
 /* A link that looks like a button keeps the button's colours: the themed shell colours every link blue, and
@@ -435,6 +519,7 @@
   border: 1px solid var(--rt-field-border);
   border-radius: var(--rt-radius-control);
   background: var(--rt-surface);
+  box-shadow: var(--rt-shadow-inset);
   line-height: 1.5;
   transition:
     border-color var(--rt-motion),
@@ -454,6 +539,8 @@
 
 .rt-input:focus {
   background: var(--rt-paper);
+  border-color: var(--rt-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--rt-accent) 14%, transparent);
 }
 
 .rt-input[aria-invalid="true"] {
@@ -547,10 +634,29 @@
   align-items: center;
   text-align: start;
   background: var(--rt-surface);
+  box-shadow: var(--rt-shadow-control);
 }
 
 .rt-select-trigger > * {
   min-width: 0;
+}
+
+.rt-select-trigger [data-part="indicator"] {
+  display: inline-flex;
+  align-items: center;
+  color: var(--rt-muted);
+  transition:
+    transform var(--rt-motion),
+    color var(--rt-motion);
+}
+
+.rt-select-trigger:hover [data-part="indicator"],
+.rt-select-trigger[data-state="open"] [data-part="indicator"] {
+  color: var(--rt-ink);
+}
+
+.rt-select-trigger[data-state="open"] [data-part="indicator"] {
+  transform: rotate(180deg);
 }
 
 .rt-select-trigger [data-part="value-text"] {
@@ -666,16 +772,25 @@
 
 .rt-date-open {
   position: absolute;
-  inset-block: 1px 3px;
+  inset-block: 1px;
   inset-inline-end: 1px;
   display: grid;
   place-items: center;
-  width: 2.875rem;
+  width: 2.5rem;
   padding: 0;
   border: 0;
+  border-radius: 0 calc(var(--rt-radius-control) - 1px) calc(var(--rt-radius-control) - 1px) 0;
   background: none;
-  color: var(--rt-text);
+  color: var(--rt-muted);
   cursor: pointer;
+  transition:
+    color var(--rt-motion),
+    background-color var(--rt-motion);
+}
+
+.rt-date-open:hover:not([data-disabled]) {
+  color: var(--rt-ink);
+  background: var(--rt-hover);
 }
 
 .rt-date-open svg {
@@ -801,18 +916,26 @@
   background: var(--rt-tone-problem);
 }
 
-/* A notice is a block of the page with its own rule over it, in its tone's colour: ink for good to know, orange for
-   what needs the person, red for what failed. No box and no bar down its side. */
+/* A notice is an elevated paper block on the desk with a 2px rule in its tone's colour. Inside an
+   already-elevated sheet it flattens into a recessed well band so sheets never double-shadow. */
 .rt-notice {
   font: var(--rt-font-size) / 1.5 var(--rt-font);
-  padding: 0.875rem 0 1rem;
-  border: 0;
-  border-top: 2px solid var(--rt-accent);
-  border-bottom: 1px solid var(--rt-divider);
+  padding: 0.875rem 1.125rem 1rem;
+  border: 1px solid var(--rt-sheet-border);
+  border-top: 2px solid var(--rt-tone-info);
   background: var(--rt-paper);
+  box-shadow: var(--rt-shadow-sheet);
   color: var(--rt-text);
   /* A long name (a merchant, an account, a file) wraps inside the notice and never widens the page. */
   overflow-wrap: anywhere;
+}
+
+.rt-sheet .rt-notice,
+.rt-dialog .rt-notice {
+  border-inline: 0;
+  border-bottom: 1px solid var(--rt-divider);
+  background: var(--rt-well);
+  box-shadow: none;
 }
 
 .rt-notice strong {
@@ -874,6 +997,16 @@
   box-shadow: var(--rt-shadow-popup);
 }
 
+.rt-popup[data-state="open"] {
+  animation: rt-popup-in 90ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes rt-popup-in {
+  from {
+    transform: translateY(-3px) scale(0.992);
+  }
+}
+
 .rt-item {
   display: flex;
   justify-content: space-between;
@@ -914,12 +1047,30 @@
   position: fixed;
   inset: 0;
   background: var(--rt-backdrop);
+  backdrop-filter: blur(3px);
   z-index: var(--rt-overlay);
+}
+
+.rt-backdrop[data-state="open"] {
+  animation: rt-fade-in 140ms ease-out;
 }
 
 /* A dialog that must be answered before anything else (a sign-in): nothing of the page shows behind it. */
 .rt-backdrop[data-opaque] {
   background: var(--rt-workspace, Canvas);
+  backdrop-filter: none;
+}
+
+@keyframes rt-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rt-dialog-in {
+  from {
+    transform: translateY(5px) scale(0.992);
+  }
 }
 
 .rt-dialog-lead {
@@ -949,6 +1100,10 @@
   border-radius: calc(var(--rt-radius-overlay) * 1.2);
   font: var(--rt-font-size) / 1.5 var(--rt-font);
   box-shadow: var(--rt-shadow-xl);
+}
+
+.rt-dialog[data-state="open"] {
+  animation: rt-dialog-in 95ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .rt-dialog [data-part="title"] {
@@ -1027,13 +1182,28 @@
 /* The parts are matched by scope as well as by name: a Select or another widget inside a tab panel has parts
    of the same names (trigger, content) and must not take the tab styles. */
 .rt-tabs [data-scope="tabs"][data-part="list"] {
+  position: relative;
   display: flex;
   gap: 1.5rem;
   border-bottom: 1px solid var(--rt-divider);
   overflow-x: auto;
 }
 
+.rt-tabs [data-scope="tabs"][data-part="indicator"] {
+  position: absolute;
+  bottom: 0;
+  left: var(--left);
+  width: var(--width);
+  height: 2px;
+  background: var(--rt-ink);
+  transition:
+    left 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    width 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  pointer-events: none;
+}
+
 .rt-tabs [data-scope="tabs"][data-part="trigger"] {
+  position: relative;
   padding: 0.75rem 0.125rem 0.625rem;
   margin-bottom: -1px;
   border: 0;
@@ -1064,48 +1234,68 @@
 }
 
 /* ==========================================================================
-   Segment: one choice out of a few, as a row of segments
+   Segment: one choice out of a few, as a tactile recessed Braun track with
+   Ark's sliding SegmentGroup.Indicator.
    ========================================================================== */
 
-/* A ruled row of equal segments, the chosen one filled with ink (the way the theme switch reads). The
-   parts are matched by scope, as the tabs are. */
 .rt-segment {
+  position: relative;
   border-radius: var(--rt-radius-control);
-  overflow: hidden;
-  display: grid;
+  display: inline-grid;
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
-  border: 1px solid var(--rt-ink);
+  padding: 2px;
+  background: var(--rt-well);
+  border: 1px solid var(--rt-sheet-border);
+  box-shadow: var(--rt-shadow-inset);
+}
+
+.rt-segment [data-scope="segment-group"][data-part="indicator"] {
+  position: absolute;
+  z-index: 0;
+  top: var(--top);
+  left: var(--left);
+  width: var(--width);
+  height: var(--height);
+  border-radius: calc(var(--rt-radius-control) - 2px);
+  background: var(--rt-ink);
+  box-shadow: var(--rt-shadow-control);
+  transition:
+    left 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    width 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  pointer-events: none;
 }
 
 .rt-segment [data-scope="segment-group"][data-part="item"] {
+  position: relative;
+  z-index: 1;
   display: grid;
   place-items: center;
-  min-height: 2.5rem;
-  padding: 0.375rem 0.75rem;
-  color: var(--rt-text);
-  font-size: 0.9375rem;
+  min-height: 2.25rem;
+  padding: 0.3125rem 0.75rem;
+  border-radius: calc(var(--rt-radius-control) - 2px);
+  color: var(--rt-muted);
+  font-size: 0.875rem;
   font-weight: 600;
   text-align: center;
   cursor: pointer;
-}
-
-.rt-segment [data-scope="segment-group"][data-part="item"] + [data-part="item"] {
-  border-inline-start: 1px solid var(--rt-ink);
+  transition:
+    color var(--rt-motion),
+    background-color var(--rt-motion);
 }
 
 .rt-segment [data-scope="segment-group"][data-part="item"]:hover:not([data-state="checked"]) {
+  color: var(--rt-ink);
   background: var(--rt-hover);
 }
 
 .rt-segment [data-scope="segment-group"][data-part="item"][data-state="checked"] {
-  background: var(--rt-ink);
   color: var(--rt-paper);
 }
 
 .rt-segment [data-scope="segment-group"][data-part="item"][data-focus-visible] {
   outline: 2px solid var(--rt-accent);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 
 .rt-segment [data-scope="segment-group"][data-part="item"][data-disabled] {
@@ -1142,12 +1332,21 @@
   font-weight: 700;
 }
 
-/* What a form could not take: a block of the page with a red rule over it, like a notice that failed. In no box. */
+/* What a form could not take: an elevated paper strip with a red top rule. */
 .rt-error-summary {
-  padding: 0.875rem 0 1rem;
+  padding: 0.875rem 1.125rem 1rem;
+  border: 1px solid var(--rt-sheet-border);
   border-top: 2px solid var(--rt-error);
-  border-bottom: 1px solid var(--rt-divider);
   background: var(--rt-paper);
+  box-shadow: var(--rt-shadow-sheet);
+}
+
+.rt-sheet .rt-error-summary,
+.rt-dialog .rt-error-summary {
+  border-inline: 0;
+  border-bottom: 1px solid var(--rt-divider);
+  background: var(--rt-well);
+  box-shadow: none;
 }
 
 .rt-error-summary h2 {
@@ -1352,7 +1551,8 @@
   font-weight: 500;
   letter-spacing: var(--rt-label-tracking);
   text-transform: uppercase;
-  background: transparent;
+  padding-block: 0.625rem;
+  background: var(--rt-well);
   border-top: var(--rt-rule);
   border-bottom: 1px solid var(--rt-divider);
 }
@@ -1388,6 +1588,10 @@
   background: transparent;
   color: var(--rt-text);
   font-weight: 500;
+}
+
+.rt-sheet .rt-table thead th {
+  border-top: 0;
 }
 
 .rt-table small {
@@ -1548,8 +1752,13 @@
 .rt-theme {
   font: var(--rt-font-size) / 1.5 var(--rt-font);
   color: var(--rt-text);
-  background: var(--rt-surface);
+  background: var(--rt-workspace);
   font-optical-sizing: auto;
+}
+
+.rt-dialog.rt-theme,
+.rt-search.rt-theme {
+  background: var(--rt-surface);
 }
 
 .rt-theme *,
@@ -1645,11 +1854,20 @@
 
 /* Accessibility Preferences */
 @media (prefers-reduced-motion: reduce) {
-  .rt-button {
+  .rt-button,
+  .rt-select-trigger [data-part="indicator"],
+  .rt-tabs [data-scope="tabs"][data-part="indicator"],
+  .rt-segment [data-scope="segment-group"][data-part="indicator"] {
     transition: none;
   }
-  .rt-button:hover:not(:disabled) {
+  .rt-button:hover:not(:disabled),
+  .rt-button:active:not(:disabled) {
     transform: none;
+  }
+  .rt-popup[data-state="open"],
+  .rt-dialog[data-state="open"],
+  .rt-backdrop[data-state="open"] {
+    animation: none;
   }
   .rt-progress[data-state="indeterminate"] [data-part="range"] {
     animation: none;
@@ -1675,5 +1893,9 @@
   }
   .rt-progress [data-part="range"] {
     background: Highlight;
+  }
+  .rt-segment [data-scope="segment-group"][data-part="item"][data-state="checked"] {
+    background: Highlight;
+    color: HighlightText;
   }
 }

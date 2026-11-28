@@ -51,10 +51,12 @@ const definitions: Readonly<Record<string, Schema>> = {
       cutoverDate: date,
       /** The equity account that balances the entry. Omitted: the one named for opening balances. */
       offsetAccountId: id,
-      /** Exactly one of balances and csv. */
+      /** At most one of balances, csv and file. */
       balances: array(ref("OpeningBalanceEntry"), 400),
       /** The balances as CSV text: a Code or Name column and a Balance, or Debit and Credit, column. */
       csv: text(OPENING_CSV_MAX),
+      /** Uploaded balances file (CSV or Excel .xlsx), named by its SHA-256 (POST /v1/uploads). */
+      file: hash,
     },
     ["cutoverDate"],
   ),

@@ -40,7 +40,7 @@ export function ReconcileStatusTable(props: {
 }) {
   return (
     <section
-      class="rt-recon-list"
+      class="rt-sheet rt-recon-list"
       data-lead
       aria-label={words.statusCaption}
       aria-busy={props.busy ? "true" : undefined}
@@ -200,7 +200,7 @@ export function ReconcileHistory(props: {
 }) {
   return (
     <section
-      class="rt-recon-list"
+      class={props.untitled ? "rt-recon-list" : "rt-sheet rt-recon-list"}
       aria-labelledby={props.untitled ? undefined : "rt-recon-history-heading"}
       aria-label={props.untitled ? words.historyCaption : undefined}
       aria-busy={props.busy ? "true" : undefined}

@@ -38,6 +38,31 @@ export const closeWords = {
   /** What does not stand in the way and is worth a look: "2 things to look at first". */
   look: (count: number) => `${count} ${plural(count, "thing", "things")} to look at first`,
 
+  /** Period-over-period variances and missing recurring payees folded into the close card. */
+  variance: {
+    since: (count: number, priorLabel: string) =>
+      `${count} unusual ${plural(count, "change", "changes")} since ${priorLabel}`,
+    unusualOnly: (count: number) =>
+      `${count} unusual ${plural(count, "balance", "balances")} to check`,
+    newSince: (priorLabel: string) => `New since ${priorLabel}`,
+    droppedFrom: (prior: string, priorLabel: string) => `Was ${prior} in ${priorLabel}`,
+    flippedFrom: (prior: string, priorLabel: string) => `Was ${prior} in ${priorLabel}`,
+    upFrom: (change: string, prior: string, percent?: string) =>
+      percent ? `Up ${change} (${percent}) from ${prior}` : `Up ${change} from ${prior}`,
+    downFrom: (change: string, prior: string, percent?: string) =>
+      percent ? `Down ${change} (${percent}) from ${prior}` : `Down ${change} from ${prior}`,
+    missingPayeeSpent: (average: string) => `Averaged ${average} over the prior 2 months`,
+    missingPayeeReceived: (average: string) =>
+      `Averaged ${average} received over the prior 2 months`,
+    clearingBalance: "Open balance at period end",
+    unusualSide: "Balance on the unusual side",
+    seeTransactions: "See transactions",
+    seeTransactionsIn: (account: string) => `See transactions in ${account}`,
+    seePayees: "See payees",
+    seePayeesFor: (payee: string) => `See ${payee} by payee`,
+    compareReport: "Compare profit and loss",
+  },
+
   /** What is left before the books can be closed through a month: one sentence a line, in the words Home
    * uses, each with the one place that deals with it. */
   left: {

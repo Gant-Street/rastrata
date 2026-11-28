@@ -3,7 +3,7 @@
 Why Rastrata backs up the way it does, what a verified backup does and does not prove, and what the
 open export is for. For the steps, see [Back up, verify and restore your
 book](../how-to/back-up-and-restore.md). For the engineering record, see the
-[safety lane](../reference/program/safety.md).
+safety lane.
 
 ## A backup is a whole copy, made without stopping anything
 

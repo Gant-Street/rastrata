@@ -36,8 +36,6 @@ export const reportsMessages = {
       "Every month is read from the same version of your books, so the columns agree with each other and with the total. A comparison and months in columns do not combine.",
     helpShare:
       "A column can show each amount of the profit and loss as a share of total income for the same dates, to one decimal. A comparison is divided by its own dates' income, not this period's. When there is no income there is nothing to compare with, and the page says so. With months in columns it is off.",
-    helpDetails:
-      "Each report holds what it was built from: the book revision and a fingerprint of the figures. The same books, dates and basis always give the same fingerprint, so anyone can check that a report is the one that was made. The CSV file holds the same facts.",
   },
   groups: {
     income: "Income",
@@ -107,28 +105,6 @@ export const reportsMessages = {
     /** A choice in View: the accounts with nothing in them, which a statement leaves out unless it is asked to show them. */
     emptyAccounts: "Accounts with no activity",
     export: "Export",
-  },
-  /** The proof a report carries, behind "Report details" at the foot. */
-  details: {
-    summary: "Report details",
-    revision: "Book revision",
-    fingerprint: "Fingerprint",
-    fingerprintHelp:
-      "A fingerprint of exactly what this report was built from: the book at this revision, the dates, the basis and, for the cash flow, the account tags. It is the population hash in the CSV file. The same inputs always give the same fingerprint, so anyone can check that a report is the one that was made.",
-    /** What the Copy button next to the name copies ("Copy fingerprint"). */
-    fingerprintName: "fingerprint",
-    basis: "Basis",
-    basisCash: "Cash basis",
-    basisAccrual: "Accrual basis",
-    currency: "Currency",
-    fiscalYear: "Fiscal year",
-    columnsSummary: "The fingerprint of each column",
-    columnsHelp:
-      "Each month was read at the same book revision, so the columns agree with each other and with the total. Each has the fingerprint of its own dates.",
-    columnLabel: "Column",
-    /** The line a printed report carries in place of the disclosure. */
-    printLine: (revision: string, fingerprint: string) =>
-      `Book revision ${revision}. Fingerprint ${fingerprint}.`,
   },
   /** A report with a column for each month. */
   monthly: {

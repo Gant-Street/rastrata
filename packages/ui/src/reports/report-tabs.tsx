@@ -34,6 +34,7 @@ export function ReportTabs(props: {
         <For each={props.items}>
           {(item) => <ArkTabs.Trigger value={item.value}>{item.label}</ArkTabs.Trigger>}
         </For>
+        <ArkTabs.Indicator />
       </ArkTabs.List>
       {props.controls}
       <For each={props.items}>

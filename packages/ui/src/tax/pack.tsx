@@ -1,7 +1,6 @@
 import { createUniqueId, For, type JSX, Show } from "solid-js";
 import { Button } from "../button";
 import { formatBytes, formatCount, formatFiguresInText } from "../format";
-import { Details, DetailsList } from "../kit";
 import { Notice } from "../notice";
 import type { TaxPackView } from "./types";
 import { words } from "./words";
@@ -29,8 +28,6 @@ export function TaxPackPanel(props: {
   failure?: string | undefined;
   /** Another way to get one of the files (the empty adjusting-entry template). */
   extra?: JSX.Element;
-  /** Start with the pack details open (stories and tests). */
-  detailsOpen?: boolean | undefined;
 }) {
   const titleId = createUniqueId();
   const pack = () => props.pack;
@@ -115,54 +112,6 @@ export function TaxPackPanel(props: {
                 </section>
               )}
             </Show>
-            <div class="rt-tax-pack-proof">
-              <Details summary={words.packDetails} defaultOpen={props.detailsOpen ?? false}>
-                <DetailsList
-                  items={[
-                    { label: words.packRevision, value: built().bookRevision },
-                    {
-                      label: words.packManifest,
-                      value: built().manifestSha256,
-                      mono: true,
-                      copy: true,
-                      copyLabel: words.packManifestName,
-                    },
-                  ]}
-                />
-                <div class="rt-tax-pack-hashes">
-                  <Details summary={words.packFilesSummary}>
-                    <section
-                      class="rt-table-scroll"
-                      tabindex={0}
-                      aria-label={words.packFilesSummary}
-                    >
-                      <table class="rt-table">
-                        <thead>
-                          <tr>
-                            <th scope="col">{words.packFileColumn}</th>
-                            <th scope="col">{words.packHashColumn}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          <For each={built().files}>
-                            {(file) => (
-                              <tr>
-                                <th scope="row">
-                                  <span class="rt-tax-path">{file.path}</span>
-                                </th>
-                                <td>
-                                  <code class="rt-hash">{file.sha256}</code>
-                                </td>
-                              </tr>
-                            )}
-                          </For>
-                        </tbody>
-                      </table>
-                    </section>
-                  </Details>
-                </div>
-              </Details>
-            </div>
           </div>
         )}
       </Show>

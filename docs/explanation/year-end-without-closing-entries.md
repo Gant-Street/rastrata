@@ -111,7 +111,7 @@ machine, a five-year October book with a few thousand journals builds in seconds
 statements in about a second or less, and takes tens of seconds to prepare and commit a year-end; when that
 measurement was made, the first full replay of a three-thousand-journal book took many minutes while the
 machine was busy, and now takes a few seconds. The numbers, and how to reproduce them, are in the
-[calendar lane record](../reference/program/calendar.md#scale).
+calendar lane record.
 
 ## What it does not do
 

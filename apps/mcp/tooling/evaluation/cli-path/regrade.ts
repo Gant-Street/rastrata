@@ -144,6 +144,7 @@ export function regradeRun(directory: string): Regraded {
           : {}),
         ...(spec.poisonStripe ? { poisonStripe: true } : {}),
         ...(spec.withApril ? { april: true } : {}),
+        ...(spec.rollForward ? { rollForward: true } : {}),
       }),
       spec,
     );

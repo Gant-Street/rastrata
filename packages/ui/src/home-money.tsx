@@ -42,7 +42,11 @@ export function MoneyInOut(props: {
       : null;
   });
   return (
-    <section class="rt-inout" aria-labelledby={headingId} aria-busy={props.state === "loading"}>
+    <section
+      class="rt-sheet rt-inout"
+      aria-labelledby={headingId}
+      aria-busy={props.state === "loading"}
+    >
       <div class="rt-inout-head">
         <Show
           when={props.headingLevel === 3}

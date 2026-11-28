@@ -21,15 +21,20 @@
    ========================================================================== */
 
 .rt-register-sheet {
-  border-top: 2px solid var(--rt-ink);
-  border-bottom: 1px solid var(--rt-ink);
-  background: var(--rt-surface);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  background: var(--rt-paper);
+  box-shadow: var(--rt-shadow-sheet);
 }
 
-/* A list that is a view of a page (Transactions, All) stands under the page's own tools: no heavy rule
- * of its own above them. */
+/* Even as a view of Transactions, the register stays an elevated paper sheet on the desk. */
 .rt-register-sheet[data-view] {
-  border-top: 0;
+  border-top: var(--rt-rule);
+}
+
+.rt-register-sheet .rt-list-toolbar {
+  padding: 0.375rem 1rem 0;
+  border-bottom-color: var(--rt-divider);
 }
 
 .rt-register-filtering {
@@ -37,17 +42,15 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* What the Filter button opens, under the search box: the dates, the account, the type and the status.
- * They share the width and wrap; every control starts at the top of the row (a custom range puts From
- * and To under the period list). */
+/* What the Filter button opens, under the search box: a recessed well band holding the filters. */
 .rt-register-toolbar {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
   align-items: start;
   gap: 0.75rem 1rem;
-  padding: 1rem 0;
+  padding: 1rem;
   border-bottom: 1px solid var(--rt-divider);
-  background: var(--rt-surface);
+  background: var(--rt-well);
 }
 
 .rt-register-toolbar[hidden] {
@@ -70,9 +73,9 @@
 }
 
 .rt-register-status-strip {
-  padding: 0.625rem 0;
+  padding: 0.625rem 1rem;
   border-bottom: 1px solid var(--rt-divider);
-  background: var(--rt-surface);
+  background: var(--rt-well);
 }
 
 .rt-applied-filters {
@@ -81,8 +84,8 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.625rem 1rem;
-  padding: 0.625rem 0;
-  background: var(--rt-surface);
+  padding: 0.625rem 1rem;
+  background: var(--rt-well);
   border-bottom: 1px solid var(--rt-divider);
 }
 
@@ -120,22 +123,23 @@
   flex-wrap: wrap;
   gap: 0.75rem 1.25rem;
   padding: 0.75rem 1rem;
-  background: var(--rt-nasa-blue);
-  color: var(--rt-white);
-  border-bottom: 1px solid var(--rt-ink);
+  background: var(--rt-ink);
+  color: var(--rt-paper);
+  border-bottom: 1px solid var(--rt-divider);
 }
 
 .rt-register-selection-bar .rt-button[data-variant="secondary"] {
-  color: var(--rt-text);
+  background: var(--rt-paper);
+  color: var(--rt-ink);
+  border-color: var(--rt-paper);
 }
 
-/* The bar is a fixed blue field in both themes, so quiet actions use fixed white. */
 .rt-register-selection-bar .rt-button[data-variant="quiet"] {
-  color: var(--rt-white);
+  color: var(--rt-paper);
 }
 
 .rt-register-selection-bar .rt-button[data-variant="quiet"]:hover:not(:disabled) {
-  background: color-mix(in srgb, #fff 16%, #0b3d91);
+  background: color-mix(in srgb, var(--rt-paper) 16%, transparent);
 }
 
 .rt-register-selection-info {
@@ -152,10 +156,10 @@
 
 .rt-register-selection-outside {
   font-size: 0.75rem;
-  color: var(--rt-white);
+  color: var(--rt-paper);
   padding: 0.125rem 0.5rem;
   background: transparent;
-  border: 1px solid var(--rt-white);
+  border: 1px solid color-mix(in srgb, var(--rt-paper) 50%, transparent);
   border-radius: var(--rt-radius-full);
 }
 
@@ -174,17 +178,17 @@
  * than its container: the amount and the status are always on screen. */
 .rt-register-table th,
 .rt-register-table td {
-  padding-inline: 0.75rem;
+  padding-inline: 0.875rem;
 }
 
 .rt-register-table th:first-child,
 .rt-register-table td:first-child {
-  padding-inline-start: 0.25rem;
+  padding-inline-start: 1rem;
 }
 
 .rt-register-table th:last-child,
 .rt-register-table td:last-child {
-  padding-inline-end: 0.25rem;
+  padding-inline-end: 1rem;
 }
 
 .rt-register-col-check {
@@ -235,18 +239,6 @@
   color: var(--rt-text);
 }
 
-/* The machine detail of a page (a revision, a population) sits at its foot, one click away. */
-.journal-details {
-  margin-top: 1rem;
-}
-
-.journal-details .report-meta {
-  margin: 0.5rem 0 0;
-  font-size: 0.8125rem;
-  color: var(--rt-muted);
-  overflow-wrap: anywhere;
-}
-
 .rt-register-cell-status {
   white-space: nowrap;
 }
@@ -273,6 +265,40 @@
 
 .entry-details {
   margin-top: 1.5rem;
+}
+
+.entry-workpaper {
+  margin-top: 1.5rem;
+  padding: clamp(0.875rem, 2vw, 1.25rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+}
+
+.entry-workpaper h2 {
+  margin: 0 0 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.rt-workpaper-text {
+  margin: 0;
+  font-family: inherit;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rt-entry-workpaper .rt-details {
+  border-top: 1px solid var(--rt-divider);
+  padding-top: 0.75rem;
+}
+
+.rt-entry-workpaper textarea.rt-input {
+  width: min(44rem, 100%);
+  max-width: 100%;
 }
 
 .entry-details section {
@@ -424,13 +450,40 @@
   letter-spacing: -0.015em;
 }
 
+.rt-register-cell-amount[data-direction="in"] {
+  font-weight: 700;
+  color: var(--rt-ink);
+}
+
+.rt-register-cell-amount[data-direction="out"] {
+  font-weight: 500;
+  color: var(--rt-text);
+}
+
+.rt-register-cell-amount[data-direction="in"]::before,
+.rt-register-cell-amount[data-direction="out"]::before {
+  font-family: var(--rt-mono);
+  font-size: 0.94em;
+  margin-inline-end: 0.08em;
+}
+
+.rt-register-cell-amount[data-direction="in"]::before {
+  content: "+" / "";
+  color: var(--rt-ink);
+}
+
+.rt-register-cell-amount[data-direction="out"]::before {
+  content: "\2212" / "";
+  color: var(--rt-muted);
+}
+
 .rt-register-footer-bar {
   display: flex;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
   gap: 1rem;
-  padding: 1rem 0;
+  padding: 0.875rem 1rem;
   background: var(--rt-surface);
   border-top: 1px solid var(--rt-ink);
   font-variant-numeric: tabular-nums;
@@ -536,10 +589,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.rt-inspector-details {
-  font-size: 0.8125rem;
-}
-
 .rt-inspector-description {
   margin: 0;
   font-size: 0.8125rem;
@@ -549,8 +598,8 @@
 
 .rt-inspector-meta-strip {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  gap: 0.625rem 0.75rem;
   padding: 0.625rem 0;
   background: transparent;
   border-top: 2px solid var(--rt-ink);
@@ -769,7 +818,7 @@
     flex-wrap: wrap;
     align-items: baseline;
     gap: 0.25rem 0.75rem;
-    padding: 0.75rem 0;
+    padding: 0.75rem 1rem;
     border-bottom: 1px solid var(--rt-divider);
   }
 
@@ -827,7 +876,7 @@
 }
 
 .rt-inspector:dir(rtl) {
-  box-shadow: 8px 0 0 var(--rt-ink);
+  box-shadow: 16px 0 48px color-mix(in srgb, #000 16%, transparent);
 }
 
 @media (max-width: 480px) {
@@ -953,13 +1002,18 @@
 /* The two folds under an account's transactions: its reconciliations and its details. */
 .rt-account-folds {
   display: grid;
-  margin-top: 1.5rem;
-  border-top: 1px solid var(--rt-divider);
+  margin-top: 1.25rem;
+  padding: 0 clamp(1rem, 2.5vw, 1.25rem);
 }
 
 .rt-account-folds > .rt-details {
-  padding-block: 0.5rem;
+  padding-block: 0.625rem;
+  border-top: 0;
   border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-account-folds > .rt-details:last-child {
+  border-bottom: 0;
 }
 
 .rt-account-folds-actions {
@@ -967,6 +1021,19 @@
   flex-wrap: wrap;
   gap: 0.5rem;
   margin: 0.75rem 0 0.25rem;
+}
+
+.rt-account-register > .rt-hint,
+.rt-account-register > .rt-pager {
+  margin-inline: clamp(1rem, 2vw, 1.25rem);
+}
+
+.rt-account-register > .rt-hint {
+  margin-block: 0.875rem 0.25rem;
+}
+
+.rt-account-register > .rt-pager {
+  margin-block: 0.5rem 1rem;
 }
 
 .rt-account-register-table {
@@ -993,7 +1060,9 @@
 .rt-account-register-table tfoot th,
 .rt-account-register-table tfoot td {
   font-weight: 700;
-  border-top: 1px solid var(--rt-ink);
+  background: var(--rt-well);
+  border-top: 1.5px solid var(--rt-ink);
+  border-bottom: 0;
 }
 
 .rt-account-register-none {
@@ -1027,7 +1096,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 0.125rem 0.75rem;
-    padding: 0.625rem 0;
+    padding: 0.75rem 1rem;
     border-bottom: 1px solid var(--rt-divider);
   }
 
@@ -1123,12 +1192,15 @@
   font-size: 1.125rem;
 }
 
-/* The block: a heavy rule, the month it closes through, what is left, the button. In no box. */
+/* The close block: an elevated paper sheet with a 2px ink rule, the month it closes through, what is left, the button. */
 .rt-close-card {
   display: grid;
   gap: 0.875rem;
-  padding: 1rem 0 1.25rem;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
   border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
 }
 
 .rt-close-card h2 {
@@ -1178,6 +1250,55 @@
   padding-inline-start: 1.125rem;
 }
 
+.rt-close-variance .rt-close-variance-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-close-variance-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-close-variance-name {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rt-close-variance-name small {
+  color: var(--rt-muted);
+  font-size: 0.875rem;
+}
+
+.rt-close-variance-link {
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.rt-close-card .rt-close-variance-actions {
+  margin-top: 0.75rem;
+}
+
+@media (max-width: 30rem) {
+  .rt-close-variance-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .rt-close-variance-link {
+    grid-column: 1 / -1;
+  }
+}
+
 .rt-close-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1193,16 +1314,23 @@
   font-weight: 600;
 }
 
-/* The folds under the card: the year, the closed months, the calendar. One rule between them. */
+/* The folds under the card: the year, the closed months, the calendar, in an elevated paper sheet. */
 .rt-close-folds {
   display: grid;
-  border-top: 1px solid var(--rt-divider);
+  padding: 0 clamp(1rem, 2.5vw, 1.5rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  box-shadow: var(--rt-shadow-sheet);
 }
 
 .rt-close-folds .rt-details {
-  padding-block: 0.5rem;
+  padding-block: 0.625rem;
   border-top: 0;
   border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-close-folds .rt-details:last-child {
+  border-bottom: 0;
 }
 
 .rt-close-folds .rt-details-toggle {
@@ -1243,7 +1371,9 @@
 
 .rt-close-year .rt-cal-year {
   padding: 0;
-  border-top: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }
 
 .rt-close-year h2 {
@@ -1264,6 +1394,11 @@
 .rt-entry-form {
   display: grid;
   gap: 1.5rem;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
 }
 
 .rt-entry-fields {
@@ -1378,10 +1513,11 @@
   justify-content: space-between;
   gap: 0.75rem 1.5rem;
   margin-top: 0.5rem;
-  padding: 0.75rem 0;
+  margin-inline: calc(clamp(1rem, 2.5vw, 1.5rem) * -1);
+  margin-bottom: calc(clamp(1rem, 2.5vw, 1.5rem) * -1);
+  padding: 0.875rem clamp(1rem, 2.5vw, 1.5rem);
   border-top: 2px solid var(--rt-ink);
-  background: var(--rt-surface);
-  box-shadow: 0 8px 0 0 var(--rt-surface);
+  background: var(--rt-well);
 }
 
 .rt-entry-totals {

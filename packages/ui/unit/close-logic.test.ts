@@ -8,6 +8,7 @@ import {
   closeReady,
   closeTargets,
   closeThrough,
+  closeVariances,
   monthRange,
   monthsToClose,
   type CloseLinks,
@@ -413,5 +414,115 @@ describe("what is left before the books can be closed through a month", () => {
         }),
       ),
     ).toEqual(["A restore drill has not been run."]);
+  });
+
+  test("closeVariances folds P&L swings, missing payees and unusual balances while leaving out routine cash moves", () => {
+    const varLinks = {
+      transactions: (id: string, from: string, to: string) =>
+        `/journal?accountId=${id}&from=${from}&to=${to}`,
+      payees: "/reports/payees",
+      profitLossCompare: (from: string, asOf: string) =>
+        `/reports?tab=profit-loss&from=${from}&asOf=${asOf}&compare=previousPeriod`,
+    };
+    expect(closeVariances(null, varLinks)).toBeNull();
+    expect(
+      closeVariances(
+        {
+          periodStart: "2026-04-01",
+          asOf: "2026-04-30",
+          comparison: { periodStart: "2026-03-01", asOf: "2026-03-31" },
+          accounts: [
+            {
+              statement: "balance-sheet",
+              accountId: "1000",
+              code: "1000",
+              name: "Operating cash",
+              current: "9000.00",
+              prior: "5000.00",
+              change: "4000.00",
+              changePercent: "80.0",
+              kind: "increase",
+            },
+          ],
+          missingPayees: [],
+          unusualBalances: [],
+        },
+        varLinks,
+      ),
+    ).toBeNull();
+
+    const summary = closeVariances(
+      {
+        periodStart: "2026-04-01",
+        asOf: "2026-04-30",
+        comparison: { periodStart: "2026-03-01", asOf: "2026-03-31" },
+        accounts: [
+          {
+            statement: "balance-sheet",
+            accountId: "1000",
+            code: "1000",
+            name: "Operating cash",
+            current: "9000.00",
+            prior: "5000.00",
+            change: "4000.00",
+            changePercent: "80.0",
+            kind: "increase",
+          },
+          {
+            statement: "profit-loss",
+            accountId: "5100",
+            code: "5100",
+            name: "Rent",
+            current: "1200.00",
+            prior: "750.00",
+            change: "450.00",
+            changePercent: "60.0",
+            kind: "increase",
+          },
+          {
+            statement: "profit-loss",
+            accountId: "5200",
+            code: "5200",
+            name: "Contract labor",
+            current: "1500.00",
+            prior: "0.00",
+            change: "1500.00",
+            changePercent: null,
+            kind: "new",
+          },
+        ],
+        missingPayees: [
+          {
+            payeeId: "p1",
+            name: "Oak Properties",
+            direction: "spent",
+            priorAverage: "800.00",
+            lastAmount: "800.00",
+            lastMonth: "2026-03",
+          },
+        ],
+        unusualBalances: [
+          {
+            accountId: "1050",
+            code: "1050",
+            name: "Stripe payouts in transit",
+            balance: "150.00",
+            kind: "clearing_balance",
+          },
+        ],
+      },
+      varLinks,
+    );
+    expect(summary).not.toBeNull();
+    expect(summary?.summary).toBe("4 unusual changes since March");
+    expect(summary?.compareHref).toBe(
+      "/reports?tab=profit-loss&from=2026-04-01&asOf=2026-04-30&compare=previousPeriod",
+    );
+    expect(summary?.items.map((item) => [item.label, item.detail, item.amount])).toEqual([
+      ["Stripe payouts in transit", "Open balance at period end", "150.00"],
+      ["Oak Properties", "Averaged 800.00 over the prior 2 months", "0.00"],
+      ["Rent", "Up 450.00 (60.0%) from 750.00", "1200.00"],
+      ["Contract labor", "New since March", "1500.00"],
+    ]);
   });
 });

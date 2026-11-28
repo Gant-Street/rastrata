@@ -123,7 +123,7 @@ and counts down, and `rastrata doctor` has a *Book* row. If it cannot read the b
 stays up and says so in the same three places, and `rastrata doctor` gives the steps.
 
 The `rastrata` you installed already knows where the service is and reads the owner key from your data
-directory, so `rastrata context`, `rastrata reports ...` and the rest of the [command line](../reference/terminal-app-scope.md)
+directory, so `rastrata context`, `rastrata reports ...` and the rest of the command line
 work with nothing to configure.
 
 A copy of Rastrata built from the repository (`bun run dev:api`) is a different thing: it listens on
@@ -175,7 +175,7 @@ two thousand and minutes beyond three thousand, so it is comfortable to roughly 
 thousand journals. For such a book doctor keeps its warning from 60% of the 16 MB, and says in a
 sentence that books made now are faster. A book cannot be converted yet. What to expect and what is
 planned is in
-[the scale limit](../reference/program/main.md#the-scale-limit-and-what-we-do-about-it).
+the scale limit.
 
 ## Keep your backups on another drive
 
@@ -267,4 +267,4 @@ Everything above is built from the repository:
   `apps/api/test/package.test.ts` builds the package, unpacks it, runs `install.sh` against stand-ins
   for `launchctl` and `systemctl` that really start the program, and drives every command above,
   including an update, a refused downgrade, a damaged package and an uninstall.
-- The engineering record, decisions and open issues are in [the install lane](../reference/program/install.md).
+- The engineering record, decisions and open issues are in the install lane.

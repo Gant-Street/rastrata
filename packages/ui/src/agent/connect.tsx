@@ -8,11 +8,9 @@ import type { AgentChoice, AgentChoiceId } from "./types";
 import { words } from "./words";
 
 /**
- * Connecting an agent, as three steps a person reads top to bottom: what it may do, the one command to
- * run where the agent works, and what to say to it. The choice is made before the command exists, since
- * the command carries it; changing the choice takes the command away, and the page's one main button
- * asks for another. Where the command needs no code (a computer that runs the service itself), there is
- * no button: the command is there, and follows the choice.
+ * Connecting an agent, in one calm ledger block: pick the access level, then copy or generate the one
+ * command to run in the agent's folder. Hairline-separated choices follow the ledger language ("no box
+ * around a list"), with a quiet prompt suggestion underneath.
  */
 export function AgentConnect(props: {
   choices: readonly AgentChoice[];
@@ -38,34 +36,37 @@ export function AgentConnect(props: {
 }): JSX.Element {
   const problemId = createUniqueId();
   return (
-    <ol class="rt-agent-steps">
-      <li class="rt-agent-step">
-        <RadioGroup.Root
-          class="rt-agent-choices"
-          value={props.choice}
-          disabled={props.pending ?? false}
-          onValueChange={(detail) => {
-            if (detail.value !== null && detail.value !== props.choice)
-              props.onChoice(detail.value as AgentChoiceId);
-          }}
-        >
-          <RadioGroup.Label class="rt-agent-step-title">{words.choiceTitle}</RadioGroup.Label>
+    <section class="rt-agent-block" aria-label={words.choiceTitle}>
+      <RadioGroup.Root
+        class="rt-agent-choices"
+        value={props.choice}
+        disabled={props.pending ?? false}
+        onValueChange={(detail) => {
+          if (detail.value !== null && detail.value !== props.choice)
+            props.onChoice(detail.value as AgentChoiceId);
+        }}
+      >
+        <RadioGroup.Label class="rt-agent-label">{words.choiceTitle}</RadioGroup.Label>
+        <div class="rt-agent-choice-list">
           <For each={props.choices}>
             {(choice) => (
               <RadioGroup.Item class="rt-agent-choice" value={choice.id}>
                 <RadioGroup.ItemControl class="rt-agent-choice-mark" />
                 <RadioGroup.ItemText class="rt-agent-choice-text">
-                  <strong>{words.choices[choice.id].label}</strong>
-                  <Show when={words.choices[choice.id].detail}>{(detail) => <> {detail()}</>}</Show>
+                  <span class="rt-agent-choice-title">{words.choices[choice.id].label}</span>
+                  <Show when={words.choices[choice.id].detail}>
+                    {(detail) => <span class="rt-agent-choice-detail">{detail()}</span>}
+                  </Show>
                 </RadioGroup.ItemText>
                 <RadioGroup.ItemHiddenInput />
               </RadioGroup.Item>
             )}
           </For>
-        </RadioGroup.Root>
-      </li>
-      <li class="rt-agent-step">
-        <h2 class="rt-agent-step-title">{words.commandTitle}</h2>
+        </div>
+      </RadioGroup.Root>
+
+      <div class="rt-agent-connect-band">
+        <h2 class="rt-agent-label">{words.commandTitle}</h2>
         {props.children}
         <Show
           when={props.command}
@@ -101,11 +102,14 @@ export function AgentConnect(props: {
                       pendingLabel={words.gettingCommand}
                       onClick={() => get()()}
                     />
-                    {/* The command needs the command line: the way to get it is beside the button, before the
-                        code (which works for ten minutes) is asked for. */}
                     <Show when={!props.connected && props.installHref}>
                       {(href) => (
-                        <a href={href()} target="_blank" rel="noopener">
+                        <a
+                          {...buttonAttrs({ variant: "quiet", size: "sm" })}
+                          href={href()}
+                          target="_blank"
+                          rel="noopener"
+                        >
                           {words.install}
                         </a>
                       )}
@@ -125,32 +129,29 @@ export function AgentConnect(props: {
                 <CopyButton text={command()} size="md" />
               </div>
               <Show when={props.once || props.installHref}>
-                <Show when={props.once}>
-                  <p class="rt-hint">{words.codeOnce}</p>
-                </Show>
-                <Show when={props.installHref}>
-                  {(href) => (
-                    <p>
+                <div class="rt-agent-command-meta">
+                  <Show when={props.once}>
+                    <p class="rt-hint">{words.codeOnce}</p>
+                  </Show>
+                  <Show when={props.installHref}>
+                    {(href) => (
                       <a
-                        {...buttonAttrs({ variant: "secondary", size: "sm" })}
+                        {...buttonAttrs({ variant: "quiet", size: "sm" })}
                         href={href()}
                         target="_blank"
                         rel="noopener"
                       >
                         {words.install}
                       </a>
-                    </p>
-                  )}
-                </Show>
+                    )}
+                  </Show>
+                </div>
               </Show>
             </>
           )}
         </Show>
-      </li>
-      <li class="rt-agent-step">
-        <h2 class="rt-agent-step-title">{words.askTitle}</h2>
-        <blockquote class="rt-agent-ask">{`“${askFor(props.choice)}”`}</blockquote>
-      </li>
-    </ol>
+        <p class="rt-agent-ask">{words.askHint(askFor(props.choice))}</p>
+      </div>
+    </section>
   );
 }

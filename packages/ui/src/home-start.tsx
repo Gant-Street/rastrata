@@ -10,7 +10,7 @@ import type { HomeStartView } from "./home-types";
 export function HomeStart(props: { start: HomeStartView }): JSX.Element {
   const headingId = createUniqueId();
   return (
-    <section class="rt-start" aria-labelledby={headingId}>
+    <section class="rt-sheet rt-start" aria-labelledby={headingId}>
       <h2 id={headingId} class="rt-home-heading rt-start-title">
         {props.start.title}
       </h2>

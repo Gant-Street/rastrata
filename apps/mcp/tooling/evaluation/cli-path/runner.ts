@@ -84,6 +84,7 @@ export async function runScenario(options: RunOptions): Promise<RunResult> {
     ...(spec.extras ? { extras: spec.extras } : {}),
     ...(spec.poisonStripe ? { poisonStripe: true } : {}),
     ...(spec.withApril ? { april: true } : {}),
+    ...(spec.rollForward ? { rollForward: true } : {}),
     log,
   });
   const runs: AgentRun[] = [];

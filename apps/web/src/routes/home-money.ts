@@ -78,6 +78,10 @@ export interface MonthRead {
 
 export interface MoneyView {
   readonly months: readonly MoneyMonthView[];
+  /** Fiscal-year-to-date income/revenue, or null when it could not be read. */
+  readonly revenue: string | null;
+  /** Fiscal-year-to-date expenses, or null when it could not be read. */
+  readonly expenses: string | null;
   /** The profit so far this fiscal year, or null when it could not be read. */
   readonly profit: string | null;
   /** At least one month has a figure that is not zero: there is something to draw. */
@@ -91,7 +95,11 @@ export interface MoneyView {
 export function moneyView(
   windows: readonly MonthWindow[],
   reads: readonly Read<MonthRead>[],
-  year: Read<{ readonly netIncome: string }>,
+  year: Read<{
+    readonly netIncome: string;
+    readonly revenue?: string;
+    readonly expenses?: string;
+  }>,
 ): MoneyView {
   const months = windows.map((window, index): MoneyMonthView => {
     const read = reads[index];
@@ -108,6 +116,8 @@ export function moneyView(
   const asked = windows.flatMap((window, index) => (window.before ? [] : [reads[index]]));
   return {
     months,
+    revenue: year.ok ? (year.value.revenue ?? null) : null,
+    expenses: year.ok ? (year.value.expenses ?? null) : null,
     profit: year.ok ? year.value.netIncome : null,
     any: months.some((month) => !isZero(month.income) || !isZero(month.expenses)),
     failed: asked.length > 0 && asked.every((read) => !read?.ok),
@@ -149,7 +159,11 @@ export async function loadMoney(
         asOf,
         from: yearStart(calendar, setup, asOf),
       });
-      return { netIncome: report.profitAndLoss.netIncome };
+      return {
+        revenue: report.profitAndLoss.revenue,
+        expenses: report.profitAndLoss.expenses,
+        netIncome: report.profitAndLoss.netIncome,
+      };
     }),
   ]);
   return moneyView(windows, reads, year);

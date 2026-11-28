@@ -90,6 +90,7 @@ export function howCommitted(operation: string | null): string {
     case "periods.commitYearEnd":
       return "Closed as part of a year-end";
     case "book.setup":
+    case "book.configure":
       return "Set up the book";
     default:
       return operation.startsWith("legacy.")

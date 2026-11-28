@@ -1,7 +1,9 @@
 import type { BookSetup } from "@rastrata/application/client-contracts";
 import {
   BookFacts,
+  businessWords,
   Button,
+  Details,
   monthName,
   Notice,
   PageHeader,
@@ -9,7 +11,7 @@ import {
   settingsWords,
 } from "@rastrata/ui";
 import { formatDate } from "@rastrata/ui/format";
-import { Show } from "solid-js";
+import { For, Show } from "solid-js";
 import { AppLink } from "../../app-link";
 import { BrowserApplicationClient } from "../../application-client";
 import { currentAccount } from "../../boot";
@@ -104,6 +106,26 @@ export function BusinessPage() {
                       : [{ label: words.name, value: setup().name }, ...factsOf(setup())]
                   }
                 />
+                <Show
+                  when={
+                    !(context().permissions.includes("configure") && !workspaceReadOnly()) &&
+                    (context().settings?.policies?.length ?? 0) > 0
+                  }
+                >
+                  <div class="rt-business-policies">
+                    <Details summary={businessWords.policiesSummary} defaultOpen>
+                      <ul class="rt-business-policies-list" data-facts="">
+                        <For each={context().settings?.policies ?? []}>
+                          {(policy) => (
+                            <li>
+                              <bdi dir="auto">{policy}</bdi>
+                            </li>
+                          )}
+                        </For>
+                      </ul>
+                    </Details>
+                  </div>
+                </Show>
                 <Show
                   when={
                     context().permissions.includes("configure") &&

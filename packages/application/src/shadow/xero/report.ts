@@ -26,9 +26,9 @@ export interface XeroIssue {
   readonly row?: number;
 }
 
-/** The most records one file may hold. A request carries about 120,000 characters, so a real file
- * is a few thousand rows at most; this keeps a hostile one from using memory. */
-export const MAX_XERO_RECORDS = 6000;
+/** The most records one file may hold. Uploaded files can be up to 16 MiB (e.g. a full year of
+ * Xero exports), while still bounding memory against hostile input. */
+export const MAX_XERO_RECORDS = 60000;
 /** The most findings of one kind that are listed; the rest are counted. */
 const MAX_PER_CODE = 25;
 /** The most findings listed in all: the answer to a request carries at most 300. */

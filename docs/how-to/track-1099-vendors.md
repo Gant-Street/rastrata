@@ -24,7 +24,7 @@ The screen shows the threshold's exceptions and its sources under the figure (**
 the IRS's own wording about card payments, payments that need no form and Form W-9, each with the page it was
 read from, at the foot (**Notes and sources**).
 <!-- help: skip -->
-The lane's [verification record](../reference/program/tax.md#the-1099-rules) lists each page and what it says.
+The lane's verification record lists each page and what it says.
 <!-- help: end -->
 
 <!-- help: skip -->

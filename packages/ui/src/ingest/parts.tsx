@@ -109,7 +109,6 @@ export const instant = formatInstant;
 const LINK_LABELS = new Map([
   ["payout", "Payout"],
   ["members", "Transactions it books"],
-  ["membersSha256", "Fingerprint of those transactions (SHA-256)"],
   ["balanceTransaction", "Balance transaction"],
   ["charge", "Charge"],
   ["paymentIntent", "Payment intent"],

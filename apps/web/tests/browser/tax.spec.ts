@@ -461,17 +461,10 @@ test("the year-end pack is built, shown file by file and saved as a zip whose ev
   await expect(
     page.getByText(`${built.files.length} files, all from one version of your books.`),
   ).toBeVisible();
-  // What proves the pack is under Pack details, which says only its name until it is opened: then the book
-  // revision and the manifest's SHA-256, with a Copy button on its row.
-  await expect(page.locator(".rt-tax-pack-proof .rt-details-preview")).toHaveCount(0);
+  // No internal revision or SHA-256 manifest hashes appear on the page (they stay inside manifest.json).
+  await expect(page.getByRole("button", { name: "Pack details", exact: true })).toHaveCount(0);
   expect(await page.locator("main").innerText()).not.toContain(built.manifestSha256);
-  await page.getByRole("button", { name: "Pack details", exact: true }).click();
-  await expect(page.locator(".rt-tax-pack-proof .rt-details-value[data-mono]")).toHaveText(
-    built.manifestSha256,
-  );
-  await expect(
-    page.locator(".rt-tax-pack-proof").getByRole("button", { name: /^Copy manifest SHA-256/ }),
-  ).toBeVisible();
+  expect(await page.locator("main").innerText()).not.toContain("Book revision");
   const files = page.getByRole("region", { name: /Year-end pack/ }).first();
   for (const path of [
     "README.md",

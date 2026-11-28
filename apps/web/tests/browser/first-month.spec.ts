@@ -577,10 +577,10 @@ test("a business is set up, a statement imported and worked from the keyboard, r
       page.getByRole("status").filter({ hasText: "Reconciliation completed." }),
     ).toBeVisible();
     await expect(page.getByRole("checkbox")).toHaveCount(0); // a record is read-only
-    // The record's fingerprint is machine detail: under Details, not on the page.
+    // No internal revision or 64-character fingerprint appears on the reconciliation record.
     await expect(page.locator(".rt-recon-hash")).toHaveCount(0);
-    await page.getByRole("button", { name: "Details" }).click();
-    await expect(page.getByText(/^[0-9a-f]{64}$/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Details", exact: true })).toHaveCount(0);
+    await expect(page.getByText(/^[0-9a-f]{64}$/)).toHaveCount(0);
     const done = await api(request, "reconcile.list", {});
     expect(done.items[0]).toMatchObject({ status: "completed", statementBalance: money(CLOSING) });
 
@@ -629,10 +629,9 @@ test("a business is set up, a statement imported and worked from the keyboard, r
       expenses: money(EXPENSES),
       netIncome: money(NET_INCOME),
     });
-    // The fingerprint is under "Report details" at the foot, one click away.
-    await expect(page.locator(".rt-report-foot .rt-details-value[data-mono]").first()).toHaveText(
-      report.populationHash,
-    );
+    // No internal fingerprint or Report details fold appears on the statement.
+    await expect(page.getByRole("button", { name: "Report details", exact: true })).toHaveCount(0);
+    expect(await page.locator("main").innerText()).not.toContain(report.populationHash);
     await scan(page, "profit and loss");
     await page.screenshot({ path: info.outputPath("4-profit-and-loss.png"), fullPage: true });
 

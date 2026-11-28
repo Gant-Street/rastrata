@@ -1,5 +1,5 @@
 import type { PeriodView } from "../calendar/types";
-import { formatDate } from "../format";
+import { formatDate, formatMoney, formatMoneyAbsolute, formatShare, monthName } from "../format";
 import type { ChecklistView } from "../shadow/types";
 import { closeWords } from "./close-words";
 
@@ -200,4 +200,152 @@ export function closeReady(view: ChecklistView): boolean {
 /** What does not stand in the way and is worth a look before closing, in the service's own sentences. */
 export function closeLook(view: ChecklistView): string[] {
   return view.verdict.attention.map((reason) => reason.message);
+}
+
+/** The subset of a `reports.variance` reply that Close the books needs: plain data, no client coupling. */
+export interface VarianceReportView {
+  readonly periodStart: string;
+  readonly asOf: string;
+  readonly comparison: { readonly periodStart: string; readonly asOf: string } | null;
+  readonly accounts: readonly {
+    readonly statement: "profit-loss" | "balance-sheet";
+    readonly accountId: string;
+    readonly code: string;
+    readonly name: string;
+    readonly current: string;
+    readonly prior: string;
+    readonly change: string;
+    readonly changePercent: string | null;
+    readonly kind: "increase" | "decrease" | "new" | "dropped" | "sign_flip";
+  }[];
+  readonly missingPayees: readonly {
+    readonly payeeId: string;
+    readonly name: string;
+    readonly direction: "spent" | "received";
+    readonly priorAverage: string;
+    readonly lastAmount: string;
+    readonly lastMonth: string;
+  }[];
+  readonly unusualBalances: readonly {
+    readonly accountId: string;
+    readonly code: string;
+    readonly name: string;
+    readonly balance: string;
+    readonly kind: "unusual_side" | "clearing_balance";
+  }[];
+}
+
+export interface CloseVarianceLinks {
+  readonly transactions: (accountId: string, from: string, to: string) => string;
+  readonly payees: string | undefined;
+  readonly profitLossCompare: (from: string, asOf: string) => string;
+}
+
+export interface CloseVarianceItem {
+  readonly id: string;
+  readonly label: string;
+  readonly detail: string;
+  readonly amount: string;
+  readonly href?: string | undefined;
+  readonly actionLabel?: string | undefined;
+  readonly actionName?: string | undefined;
+}
+
+export interface CloseVarianceSummary {
+  readonly summary: string;
+  readonly items: readonly CloseVarianceItem[];
+  readonly compareHref?: string | undefined;
+}
+
+const CLOSE_VARIANCE_LIMIT = 8;
+
+function priorPeriodLabel(comparison: {
+  readonly periodStart: string;
+  readonly asOf: string;
+}): string {
+  const startMonth = Number(comparison.periodStart.slice(5, 7));
+  const endMonth = Number(comparison.asOf.slice(5, 7));
+  if (comparison.periodStart.slice(0, 7) === comparison.asOf.slice(0, 7))
+    return monthName(endMonth);
+  return `${monthName(startMonth)} to ${monthName(endMonth)}`;
+}
+
+/** Turn a variance report into a calm, bounded list for Close the books. Routine balance-sheet cash
+ * movements are left out here (the full CLI/API report still carries them): only profit-and-loss swings,
+ * balance-sheet sign flips, missing recurring payees and unusual balances appear. Null when nothing is
+ * flagged. */
+export function closeVariances(
+  report: VarianceReportView | null | undefined,
+  links: CloseVarianceLinks,
+): CloseVarianceSummary | null {
+  if (!report) return null;
+  const w = closeWords.variance;
+  const priorLabel = report.comparison ? priorPeriodLabel(report.comparison) : "";
+  const items: CloseVarianceItem[] = [];
+
+  for (const row of report.unusualBalances) {
+    items.push({
+      id: `unusual-${row.accountId}`,
+      label: row.name,
+      detail: row.kind === "clearing_balance" ? w.clearingBalance : w.unusualSide,
+      amount: row.balance,
+      href: links.transactions(row.accountId, report.periodStart, report.asOf),
+      actionLabel: w.seeTransactions,
+      actionName: w.seeTransactionsIn(row.name),
+    });
+  }
+
+  for (const payee of report.missingPayees) {
+    items.push({
+      id: `missing-${payee.direction}-${payee.payeeId}`,
+      label: payee.name,
+      detail:
+        payee.direction === "received"
+          ? w.missingPayeeReceived(formatMoney(payee.priorAverage))
+          : w.missingPayeeSpent(formatMoney(payee.priorAverage)),
+      amount: "0.00",
+      ...(links.payees
+        ? {
+            href: links.payees,
+            actionLabel: w.seePayees,
+            actionName: w.seePayeesFor(payee.name),
+          }
+        : {}),
+    });
+  }
+
+  const relevantSwings = report.accounts.filter(
+    (row) => row.statement === "profit-loss" || row.kind === "sign_flip",
+  );
+  for (const row of relevantSwings) {
+    const pct = row.changePercent !== null ? formatShare(row.changePercent) : undefined;
+    let detail: string;
+    if (row.kind === "new") detail = w.newSince(priorLabel);
+    else if (row.kind === "dropped") detail = w.droppedFrom(formatMoney(row.prior), priorLabel);
+    else if (row.kind === "sign_flip") detail = w.flippedFrom(formatMoney(row.prior), priorLabel);
+    else if (row.kind === "increase")
+      detail = w.upFrom(formatMoneyAbsolute(row.change), formatMoney(row.prior), pct);
+    else detail = w.downFrom(formatMoneyAbsolute(row.change), formatMoney(row.prior), pct);
+    items.push({
+      id: `swing-${row.accountId}`,
+      label: row.name,
+      detail,
+      amount: row.current,
+      href: links.transactions(row.accountId, report.periodStart, report.asOf),
+      actionLabel: w.seeTransactions,
+      actionName: w.seeTransactionsIn(row.name),
+    });
+  }
+
+  if (items.length === 0) return null;
+  const shown = items.slice(0, CLOSE_VARIANCE_LIMIT);
+  const hasComparison =
+    report.comparison !== null && (relevantSwings.length > 0 || report.missingPayees.length > 0);
+  return {
+    summary: hasComparison ? w.since(items.length, priorLabel) : w.unusualOnly(items.length),
+    items: shown,
+    ...(hasComparison
+      ? { compareHref: links.profitLossCompare(report.periodStart, report.asOf) }
+      : {}),
+  };
 }

@@ -209,6 +209,7 @@ test("prepareSlices makes every slice's tables when the book is opened, and noth
     "changes",
     "chart",
     "entries",
+    "history",
     "ingest",
     "intake",
     "members",

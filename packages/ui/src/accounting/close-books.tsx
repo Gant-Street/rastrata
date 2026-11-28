@@ -9,7 +9,8 @@ import { CloseNotes } from "../catchall/close-notes";
 import type { CloseNote } from "../catchall/types";
 import { formatDate } from "../format";
 import { Details } from "../kit/details";
-import type { CloseLine } from "./close-logic";
+import { Money } from "../money";
+import type { CloseLine, CloseVarianceSummary } from "./close-logic";
 import { closeWords, type PeriodUnit } from "./close-words";
 
 /** The line under the title: how far the books are closed. Until a month is closed it says what closing is,
@@ -54,6 +55,9 @@ export interface CloseCardProps {
   /** What the month notes without making it a thing to do: money collecting in an account for what fits
    * nowhere else. A note never keeps a month from closing. */
   notes?: readonly CloseNote[] | undefined;
+  /** Period-over-period variances, missing recurring payees and unusual balances, folded out of the way.
+   * Never keeps a month from closing. */
+  variance?: CloseVarianceSummary | null | undefined;
   /** The close is on its way. */
   closing?: boolean | undefined;
   /** A write is retained or under way: the button waits. */
@@ -147,6 +151,49 @@ export function CloseCard(props: CloseCardProps): JSX.Element {
               </ul>
             </Details>
           </div>
+        </Show>
+        <Show when={props.variance && props.variance.items.length > 0 ? props.variance : undefined}>
+          {(found) => (
+            <div class="rt-close-look rt-close-variance">
+              <Details summary={found().summary}>
+                <ul class="rt-close-variance-list" data-facts="">
+                  <For each={found().items}>
+                    {(item) => (
+                      <li class="rt-close-variance-row">
+                        <span class="rt-close-variance-name">
+                          <bdi dir="auto">{item.label}</bdi>
+                          <small>
+                            <bdi dir="auto">{item.detail}</bdi>
+                          </small>
+                        </span>
+                        <span class="rt-number">
+                          <Money value={item.amount} />
+                        </span>
+                        <Show when={item.href && item.actionLabel}>
+                          <a
+                            class="rt-close-variance-link"
+                            href={item.href as string}
+                            aria-label={item.actionName ?? item.actionLabel}
+                          >
+                            {item.actionLabel}
+                          </a>
+                        </Show>
+                      </li>
+                    )}
+                  </For>
+                </ul>
+                <Show when={found().compareHref}>
+                  {(href) => (
+                    <p class="rt-close-variance-actions">
+                      <a class="rt-button" data-variant="secondary" data-size="sm" href={href()}>
+                        {w.variance.compareReport}
+                      </a>
+                    </p>
+                  )}
+                </Show>
+              </Details>
+            </div>
+          )}
         </Show>
         {props.panel}
         <div class="rt-close-actions">

@@ -23,6 +23,7 @@ const LISTED: Readonly<Record<string, OperationClass>> = {
   "reports.cashFlow": "report",
   "reports.generalLedger": "report",
   "reports.largest": "report",
+  "reports.variance": "report",
   "reports.export": "report",
   "reports.calendar": "report",
   "activity.get": "report",

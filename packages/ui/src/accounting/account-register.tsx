@@ -70,7 +70,7 @@ export function AccountRegister(props: AccountRegisterProps): JSX.Element {
   const firstName = () => (money() ? w.columnSpent : w.columnDebit);
   const secondName = () => (money() ? w.columnReceived : w.columnCredit);
   return (
-    <div class="rt-account-register">
+    <div class="rt-account-register rt-sheet">
       <section class="rt-table-scroll" tabindex="0" aria-label={w.scroll(name())}>
         <table class="rt-table rt-account-register-table" role="table">
           <caption class="rt-sr-only">{w.caption(name())}</caption>

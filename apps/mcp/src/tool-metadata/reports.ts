@@ -39,6 +39,12 @@ export const reportsTools: Readonly<Record<string, ToolMetadata>> = {
     description:
       "Rank the entries of a range by what they spent (kind expense, the default) or took in (kind income), largest first: the date, the narration, the entry's number, the account that holds most of the amount and how many accounts it is spread over. An entry counts once, for the sum of its postings on accounts of that kind, so a split purchase is one expense; transfers and payments between balance-sheet accounts are never ranked, and an entry that was reversed or replaced is left out with the reversal that took it back. Use it for questions like the largest single expense in March; use the payee report for who was paid the most. from defaults to the start of the fiscal year containing asOf; limit defaults to 10 (at most 50); count says how many entries were ranked in all.",
   },
+  "reports.variance": {
+    name: "rastrata_get_variance",
+    title: "Check month-end variances",
+    description:
+      "Run a deterministic variance check before closing a period: flags profit-and-loss and balance-sheet accounts whose change meets minAmount (default 250.00) and minPercent (default 25%, or any new, dropped, or sign-flipped balance), named recurring payees active in the prior two calendar months that have 0.00 in the current month, and unusual or open clearing balances. from defaults to the start of the fiscal period containing asOf; compare defaults to previousPeriod (or previousYear). All amounts and one-decimal changePercent figures are exact integers formatted as text — quote them as returned and never recompute or round. Read only; never blocks a close or mutates the book.",
+  },
   "activity.get": {
     name: "rastrata_get_account_activity",
     title: "Trace an account balance",

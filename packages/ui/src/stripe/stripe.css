@@ -4,7 +4,7 @@
 
 .rt-stripe-page {
   display: grid;
-  gap: 2.75rem;
+  gap: 1.5rem;
 }
 
 /* The page's own gap sits between the header and the first block; the header's margin as well would push it down. */
@@ -17,8 +17,11 @@
   display: grid;
   justify-items: start;
   gap: 1.25rem;
-  padding-top: 1.5rem;
+  padding: clamp(1.25rem, 3vw, 1.75rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
   border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
 }
 .rt-stripe-empty-lead {
   max-width: 34rem;
@@ -31,8 +34,11 @@
 .rt-stripe-section {
   display: grid;
   gap: var(--rt-space-4);
-  padding-top: var(--rt-space-4);
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
   border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
 }
 .rt-stripe-section > h2 {
   margin: 0;
@@ -48,9 +54,12 @@
   padding-inline-start: 1.25rem;
 }
 
-/* The account: one rule over it, in orange when it needs the person. */
+/* The account: an elevated paper sheet, its top rule orange when it needs the person. */
 .rt-stripeacct {
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
   border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
 }
 .rt-stripeacct[data-attention] {
   border-top-color: var(--rt-tone-attention);
@@ -60,7 +69,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem 0.875rem;
-  padding: 1rem 0;
+  padding: 1rem clamp(1rem, 2vw, 1.25rem);
 }
 .rt-stripeacct-mark {
   display: grid;
@@ -109,7 +118,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.625rem 0.75rem;
-  padding: 0.75rem 0;
+  padding: 0.75rem clamp(1rem, 2vw, 1.25rem);
   border-top: 1px solid var(--rt-divider);
   font-weight: 500;
 }
@@ -122,7 +131,7 @@
 .rt-stripeacct-progress,
 .rt-stripeacct-empty {
   margin: 0;
-  padding: 0.9375rem 0;
+  padding: 0.9375rem clamp(1rem, 2vw, 1.25rem);
   border-top: 1px solid var(--rt-divider);
   color: var(--rt-muted);
 }
@@ -135,7 +144,8 @@
   align-items: baseline;
 }
 .rt-stripeacct-labels {
-  padding: 0.5625rem 0;
+  padding: 0.5625rem clamp(1rem, 2vw, 1.25rem);
+  background: var(--rt-well);
   border-top: 1px solid var(--rt-divider);
 }
 .rt-stripeacct-labels > :last-child {
@@ -147,11 +157,11 @@
   list-style: none;
 }
 .rt-stripeacct-rows > li {
-  padding: 0.8125rem 0;
+  padding: 0.8125rem clamp(1rem, 2vw, 1.25rem);
   border-top: 1px solid var(--rt-divider);
 }
 .rt-stripeacct-rows > li:last-child {
-  border-bottom: 1px solid var(--rt-divider);
+  border-bottom: 0;
 }
 .rt-stripeacct-date {
   font-weight: 500;
@@ -191,7 +201,12 @@
   font: 400 0.75rem / 1.4 var(--rt-mono);
 }
 .rt-stripeacct .rt-pager {
-  padding-top: 0.875rem;
+  padding: 0.875rem clamp(1rem, 2vw, 1.25rem);
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-stripeacct > .rt-details {
+  padding-inline: clamp(1rem, 2vw, 1.25rem);
 }
 
 @media (max-width: 44rem) {

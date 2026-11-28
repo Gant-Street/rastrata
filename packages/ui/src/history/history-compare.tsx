@@ -1,21 +1,20 @@
-import { For, type JSX, Show } from "solid-js";
+import { createSignal, For, type JSX, Show } from "solid-js";
 import { Button, buttonAttrs } from "../button";
+import { DateField } from "../date-field";
 import { formatCount, formatDate, formatFiguresInText, formatMoney } from "../format";
-import { Details } from "../kit";
 import { Notice } from "../notice";
 import type { ButtonLinkProps } from "../settings/button-link";
 import { ImportFileDrop } from "../statements/file-drop";
-import { DateField } from "../date-field";
 import type { TieOutView } from "./types";
 import { historyWords } from "./words";
 
 const w = historyWords.compare;
 const ZERO = "0.00";
 
-/** The proof that history came in whole: the old system's trial balance for a day, set against the book's
- * balance of every account on that day. A year that ties can be closed; a year that does not names the
- * accounts that differ, by how much. */
+/** Focused trial balance check for a year: reads As at date and YTD columns automatically when present,
+ * highlights discrepancies with one orange top rule and orange cell, and offers inline Close when tied. */
 export function HistoryCompare(props: {
+  fiscalYear?: number | null | undefined;
   fileName?: string | undefined;
   fileSize?: number | undefined;
   state: "idle" | "reading" | "uploading" | "error";
@@ -26,49 +25,145 @@ export function HistoryCompare(props: {
   /** Why the comparison could not be made, when it could not. */
   problem?: string | undefined;
   busy: boolean;
-  /** Whether a file is chosen and a date is given: what Compare waits for. */
+  /** Whether a file is chosen (date may be auto-detected from the file). */
   ready: boolean;
   onCompare: () => void;
+  onReset?: (() => void) | undefined;
+  onCloseYear?: ((fiscalYear: number) => void) | undefined;
+  closingYear?: number | null | undefined;
+  yearClosed?: boolean | undefined;
+  onDone?: (() => void) | undefined;
   result: TieOutView | null;
   /** Draws a link the way the application navigates (through its router). */
   link?: (props: ButtonLinkProps) => JSX.Element;
 }): JSX.Element {
+  const [editingDate, setEditingDate] = createSignal(false);
   const closeAttrs = buttonAttrs({ variant: "primary" });
+  const missingDateOnly = () => {
+    const r = props.result;
+    return (
+      r !== null && r.asOf === null && r.problemCount === 1 && r.problems[0]?.code === "no_date"
+    );
+  };
+  const hasDiscrepancy = () => {
+    const r = props.result;
+    return (
+      r !== null && !missingDateOnly() && (!r.tied || r.problemCount > 0 || r.unmapped.length > 0)
+    );
+  };
+  const needsManualDate = () => editingDate() || missingDateOnly();
+  const shownDate = () => props.result?.asOf ?? (props.date || null);
+  const canCompare = () => props.ready && !props.busy && (!needsManualDate() || props.date !== "");
+  const matchedCount = () => {
+    const r = props.result;
+    if (!r) return 0;
+    return r.accounts.filter((row) => row.difference === ZERO).length;
+  };
+  const targetYear = () => {
+    if (props.fiscalYear) return props.fiscalYear;
+    const day = shownDate();
+    if (day && /^\d{4}-/.test(day)) return Number(day.slice(0, 4));
+    return null;
+  };
+
   return (
-    // One click away: the page is bringing the history in, and this is the check made afterwards. It
-    // stays open once a file is chosen or a result is shown.
-    <Details summary={w.title} defaultOpen={props.fileName !== undefined || props.result !== null}>
-      <div class="rt-stack rt-history-compare">
-        <ImportFileDrop
-          state={props.state}
-          fileName={props.fileName}
-          fileSize={props.fileSize}
-          error={props.uploadError}
-          disabled={props.busy}
-          copy={w.drop}
-          onFile={props.onFile}
-        />
-        <div class="rt-history-compare-date">
-          <DateField
-            label={w.date}
-            value={props.date}
-            disabled={props.busy}
-            onChange={(value) => props.onDate(value)}
-          />
+    <section
+      class={
+        hasDiscrepancy()
+          ? "rt-history-block rt-history-block--attention rt-history-compare"
+          : "rt-history-block rt-history-compare"
+      }
+      aria-labelledby="rt-history-compare-title"
+    >
+      <div class="rt-history-compare-head">
+        <div>
+          <h2 id="rt-history-compare-title">
+            {props.fiscalYear ? w.yearTitle(props.fiscalYear) : w.title}
+          </h2>
+          <Show when={props.fileName || shownDate()}>
+            <p class="rt-hint">
+              {[props.fileName, shownDate() ? `As at ${formatDate(shownDate() as string)}` : null]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          </Show>
         </div>
+        <Show when={props.result && !missingDateOnly() && !needsManualDate()}>
+          <div class="rt-history-actions-group">
+            <Button
+              variant="secondary"
+              size="sm"
+              label={w.changeDate}
+              disabled={props.busy}
+              onClick={() => setEditingDate(true)}
+            />
+            <Show when={props.onReset}>
+              {(reset) => (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  label={w.differentFile}
+                  disabled={props.busy}
+                  onClick={() => reset()()}
+                />
+              )}
+            </Show>
+          </div>
+        </Show>
+      </div>
+
+      <div class="rt-stack">
+        <Show when={!props.result || props.result.problemCount > 0 || missingDateOnly()}>
+          <ImportFileDrop
+            state={props.state}
+            fileName={props.fileName}
+            fileSize={props.fileSize}
+            error={props.uploadError}
+            disabled={props.busy}
+            copy={w.drop}
+            onFile={props.onFile}
+          />
+        </Show>
+
+        <Show when={needsManualDate()}>
+          <div class="rt-history-compare-date">
+            <DateField
+              label={w.date}
+              hint={missingDateOnly() ? w.missingDate : undefined}
+              value={props.date}
+              disabled={props.busy}
+              onChange={(value) => props.onDate(value)}
+            />
+          </div>
+        </Show>
+
         <Show when={props.problem}>
           <Notice title={props.problem as string} tone="problem" role="alert" />
         </Show>
-        <div>
-          <Button
-            variant="secondary"
-            label={props.busy ? w.comparing : w.action}
-            disabled={!props.ready || props.busy}
-            onClick={props.onCompare}
-          />
-        </div>
 
-        <Show when={props.result}>
+        <Show when={!props.result || needsManualDate()}>
+          <div class="rt-history-actions-group">
+            <Button
+              variant="primary"
+              label={props.busy ? w.comparing : w.action}
+              disabled={!canCompare()}
+              onClick={() => {
+                setEditingDate(false);
+                props.onCompare();
+              }}
+            />
+            <Show when={!needsManualDate() && props.ready}>
+              <Button
+                variant="secondary"
+                label={w.changeDate}
+                disabled={props.busy}
+                onClick={() => setEditingDate(true)}
+              />
+            </Show>
+          </div>
+        </Show>
+
+        <Show when={props.result && !missingDateOnly() ? props.result : null}>
           {(result) => (
             <div class="rt-stack rt-history-compare-result" role="status">
               <Show
@@ -89,28 +184,63 @@ export function HistoryCompare(props: {
                 <Show
                   when={result().tied}
                   fallback={
-                    <Notice
-                      title={w.differ(result().differing, formatCount(result().differing))}
-                      tone="attention"
-                    />
+                    <div>
+                      <p class="rt-history-compare-summary">
+                        <span class="rt-cell" data-tone="attention" aria-hidden="true" />
+                        {w.differ(result().differing, formatCount(result().differing))}
+                      </p>
+                      <Show when={matchedCount() > 0}>
+                        <p class="rt-hint">
+                          {w.otherMatched(matchedCount(), formatCount(matchedCount()))}
+                        </p>
+                      </Show>
+                    </div>
                   }
                 >
-                  <Notice title={w.tied(formatDate(result().asOf))} tone="calm">
+                  <Notice title={w.tied(formatDate(result().asOf ?? props.date))} tone="calm">
                     <p>
                       {w.compared(result().accounts.length, formatCount(result().accounts.length))}
                     </p>
-                    <p class="rt-history-compare-next">
-                      {props.link ? (
-                        props.link({ ...closeAttrs, href: "/periods", children: w.next })
-                      ) : (
-                        <a {...closeAttrs} href="/periods">
-                          {w.next}
-                        </a>
-                      )}
-                    </p>
+                    <Show
+                      when={props.onCloseYear && targetYear() !== null && !props.yearClosed}
+                      fallback={
+                        <Show when={!props.onReset}>
+                          <p class="rt-history-compare-next">
+                            {props.link ? (
+                              props.link({ ...closeAttrs, href: "/periods", children: w.next })
+                            ) : (
+                              <a {...closeAttrs} href="/periods">
+                                {w.next}
+                              </a>
+                            )}
+                          </p>
+                        </Show>
+                      }
+                    >
+                      <div class="rt-history-actions-group rt-history-compare-next">
+                        <Button
+                          variant="primary"
+                          label={
+                            props.closingYear === targetYear()
+                              ? historyWords.ledger.closingYear(targetYear() as number)
+                              : historyWords.ledger.closeYear(targetYear() as number)
+                          }
+                          disabled={props.closingYear !== null && props.closingYear !== undefined}
+                          onClick={() => props.onCloseYear?.(targetYear() as number)}
+                        />
+                        <Show when={props.onDone}>
+                          {(done) => (
+                            <Button variant="secondary" label={w.done} onClick={() => done()()} />
+                          )}
+                        </Show>
+                      </div>
+                    </Show>
                   </Notice>
                 </Show>
-                <Show when={!result().tied && result().accounts.length > 0}>
+
+                <Show
+                  when={!result().tied && result().accounts.some((row) => row.difference !== ZERO)}
+                >
                   <section class="rt-table-scroll" tabindex="0" aria-label={w.differTable}>
                     <table class="rt-table">
                       <thead>
@@ -140,7 +270,7 @@ export function HistoryCompare(props: {
                               <td class="rt-number" data-heading={w.yourBooks}>
                                 {formatMoney(row.book)}
                               </td>
-                              <td class="rt-number" data-heading={w.gap}>
+                              <td class="rt-number rt-history-cell--attention" data-heading={w.gap}>
                                 {formatMoney(row.difference)}
                               </td>
                             </tr>
@@ -150,6 +280,7 @@ export function HistoryCompare(props: {
                     </table>
                   </section>
                 </Show>
+
                 <Show when={result().unmapped.length > 0}>
                   <div>
                     <h3>{w.notInBooks}</h3>
@@ -165,6 +296,6 @@ export function HistoryCompare(props: {
           )}
         </Show>
       </div>
-    </Details>
+    </section>
   );
 }

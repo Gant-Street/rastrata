@@ -87,7 +87,7 @@ export function ReconcileLines(props: {
   };
 
   return (
-    <section class="rt-recon-column" aria-labelledby={headingId}>
+    <section class="rt-sheet rt-recon-column" aria-labelledby={headingId}>
       <header class="rt-recon-column-head">
         <h2 id={headingId}>{props.title}</h2>
         <span class="rt-recon-column-count">

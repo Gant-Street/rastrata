@@ -5,14 +5,21 @@
    ========================================================================== */
 
 .app-header {
-  position: relative;
+  position: sticky;
+  top: 0;
+  z-index: 40;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: 0 2rem;
-  padding-top: 1.25rem;
-  border-bottom: 1px solid var(--rt-divider);
+  width: 100%;
+  box-sizing: border-box;
+  padding-top: 0.75rem;
+  padding-inline: max(clamp(1rem, 2.5vw, 2rem), calc((100% - var(--rt-shell-max, 105rem)) / 2));
+  background: var(--rt-paper);
+  border-bottom: 1px solid var(--rt-header-border);
+  box-shadow: var(--rt-shadow-header);
 }
 
 /* The wordmark, and beside it the name of the book, so you always know which one this is. */

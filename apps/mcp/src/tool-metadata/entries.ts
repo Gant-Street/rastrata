@@ -21,8 +21,8 @@ export const entriesTools: Readonly<Record<string, OperationMetadata>> = {
   },
   "book.update": {
     name: "rastrata_update_book",
-    title: "Change the business name or display settings",
+    title: "Change the business name, preferences or accounting policies",
     description:
-      "Rename the business, or change how the app shows things: dateFormat (medium is Mar 20, 2026, numeric is 03/20/2026, iso is 2026-03-20), showAccountNumbers (whether lists show an account's number beside its name), and acceptMode (post: accepting a suggestion posts the entry at once, with Undo; draft: it saves a draft that waits in Ready to post). These are the owner's preferences and change nothing in the ledger, so every figure and entry stays exactly as it was. The name appears on reports, exports and the header. Change them only when the person asks. Give only what changes; a value that is already set changes nothing and the result says what changed.",
+      "Rename the business, change how the app shows things (dateFormat, showAccountNumbers, acceptMode), update legal entity details, or replace the owner-maintained standing accounting policies (`policies`: up to 25 concise plain-text rules, 4,000 characters total; empty array clears). Policies are returned in `rastrata_get_book` (`settings.policies`) and guide bookkeeping conventions — they never override token permissions or review gates. These are the owner's preferences and change nothing in the ledger, so every figure and entry stays as it was. Change them only when the owner explicitly asks; never mutate policies silently. Give only what changes; a value that is already set changes nothing and the result says what changed.",
   },
 };

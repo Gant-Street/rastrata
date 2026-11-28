@@ -91,6 +91,37 @@ export function accountFlow(
   return { from, to, open };
 }
 
+/** Whether a posted/draft entry is primarily money coming in (income credited), money going out
+ * (expense debited), or neutral (transfers, opening balances, balance-sheet adjustments). Used to
+ * give the All transactions register clear directional sign without altering underlying amounts. */
+export function entryDirection(
+  entry: Pick<RegisterEntry, "lines">,
+  accounts: readonly AccountChoice[],
+): "in" | "out" | "neutral" {
+  let hasIncomeCredit = false;
+  let hasIncomeDebit = false;
+  let hasExpenseDebit = false;
+  let hasExpenseCredit = false;
+  for (const line of entry.lines) {
+    const group = accounts
+      .find((account) => account.value === line.accountId)
+      ?.group?.toLowerCase();
+    if (!group) continue;
+    if (group === "income" || group === "revenue" || group === "gain") {
+      if (hasAmount(line.credit)) hasIncomeCredit = true;
+      if (hasAmount(line.debit)) hasIncomeDebit = true;
+    } else if (group === "expense" || group === "expenses" || group === "cost") {
+      if (hasAmount(line.debit)) hasExpenseDebit = true;
+      if (hasAmount(line.credit)) hasExpenseCredit = true;
+    }
+  }
+  if (hasIncomeCredit && !hasExpenseDebit) return "in";
+  if (hasExpenseDebit && !hasIncomeCredit) return "out";
+  if (hasIncomeDebit && !hasIncomeCredit) return "out";
+  if (hasExpenseCredit && !hasExpenseDebit) return "in";
+  return "neutral";
+}
+
 /** A side of an entry as a sentence fragment: up to `limit` names, then how many more there are. */
 export function sideText(
   names: readonly string[],

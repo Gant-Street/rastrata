@@ -5,6 +5,7 @@ import {
   type ReportOptions,
 } from "./reports.ts";
 import { accountActivity, verifyPopulation } from "./reports/activity.ts";
+import { sanitizeMultilineText } from "./ingest/text.ts";
 import { bookView, ledgerView } from "./reports/ledger.ts";
 import { linksOf } from "./reports/ledger-links.ts";
 import {
@@ -2010,6 +2011,12 @@ export class ApplicationService {
       .find((link) => !reportScope || heldBy(link.correctionJournalId, reportScope.asOf));
     const sequenceOf = (journalId: string): string | undefined =>
       view.find(journalId)?.postingSequence.toString();
+    const draftMeta = this.postedDraftData(booked);
+    const source = this.journalSource(booked, state);
+    const evidenceReference =
+      draftMeta?.source?.evidenceReference ??
+      (source ? this.sourceEvidenceReference(source.id) : undefined);
+    const workpaper = draftMeta?.workpaper?.trim() || undefined;
     return {
       id: booked.journal.id,
       kind: booked.journal.kind,
@@ -2033,7 +2040,9 @@ export class ApplicationService {
               : {}),
           }
         : null,
-      ...(this.journalSource(booked, state) ? { source: this.journalSource(booked, state) } : {}),
+      ...(source ? { source } : {}),
+      ...(evidenceReference ? { evidenceReference } : {}),
+      ...(workpaper ? { workpaper } : {}),
       lines: booked.journal.postings.map((posting) => ({
         id: posting.id,
         accountId: posting.accountId,
@@ -2892,18 +2901,49 @@ export class ApplicationService {
     );
   }
 
-  /** What a person typed as the reference of one posted entry, from the same table and by the same rule as
-   * `postedReferences`, found by the indexes of the table and not by reading it: the draft with the entry's id,
-   * and the draft of the source the entry says it came from. When more than one draft is the entry's, the later
-   * wins, as it does there. */
-  private postedReference(booked: BookedJournal): string | undefined {
+  /** Supporting workpaper notes attached to posted entries, by the id of the journal each became. */
+  postedWorkpapers(): ReadonlyMap<string, string> {
+    const rows = this.db.query("SELECT id, body FROM app_drafts WHERE status='posted'").all() as {
+      id: string;
+      body: string;
+    }[];
+    const notes = new Map<string, string>();
+    for (const row of rows) {
+      const data = JSON.parse(row.body) as JournalDraftData;
+      const workpaper = data.workpaper?.trim();
+      if (!workpaper) continue;
+      notes.set(data.source ? this.sourceJournalId(data.source.id) : row.id, workpaper);
+    }
+    return notes;
+  }
+
+  /** Evidence reference recorded for a retained source event, when present. */
+  private sourceEvidenceReference(sourceId: string): string | undefined {
+    const row = this.db.query("SELECT body FROM app_sources WHERE id = ?").get(sourceId) as {
+      body: string;
+    } | null;
+    if (!row) return undefined;
+    try {
+      const parsed = JSON.parse(row.body) as { evidenceReference?: unknown };
+      return typeof parsed.evidenceReference === "string" && parsed.evidenceReference.trim() !== ""
+        ? parsed.evidenceReference
+        : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** The draft data a posted entry came from, found by the indexes of `app_drafts` and not by scanning
+   * it: the draft with the entry's id, and the draft of the source the entry says it came from. When
+   * more than one draft is the entry's, the later row wins. */
+  private postedDraftData(booked: BookedJournal): JournalDraftData | undefined {
     const id = booked.journal.id as string;
-    let latest: { rowid: number; reference: string } | undefined;
+    let latest: { rowid: number; data: JournalDraftData } | undefined;
     const consider = (row: { rowid: number; id: string; body: string } | null): void => {
       if (row === null || (latest !== undefined && latest.rowid > row.rowid)) return;
       const data = JSON.parse(row.body) as JournalDraftData;
       if ((data.source ? this.sourceJournalId(data.source.id) : row.id) === id)
-        latest = { rowid: row.rowid, reference: data.reference };
+        latest = { rowid: row.rowid, data };
     };
     consider(
       this.db
@@ -2921,7 +2961,13 @@ export class ApplicationService {
           )
           .get(evidence.sourceRecordId) as { rowid: number; id: string; body: string } | null,
       );
-    return latest?.reference;
+    return latest?.data;
+  }
+
+  /** What a person typed as the reference of one posted entry, from the same table and by the same rule as
+   * `postedReferences`, found by the indexes of the table and not by reading it. */
+  private postedReference(booked: BookedJournal): string | undefined {
+    return this.postedDraftData(booked)?.reference;
   }
 
   async journalBook(
@@ -2997,15 +3043,23 @@ export class ApplicationService {
     };
   }
 
+  private normalizeDraftData(data: JournalDraftData): JournalDraftData {
+    if (data.workpaper === undefined) return data;
+    const cleaned = sanitizeMultilineText(data.workpaper, 16_000);
+    const { workpaper: _dropped, ...rest } = data;
+    return cleaned.length > 0 ? { ...rest, workpaper: cleaned } : rest;
+  }
+
   createDraft(data: JournalDraftData): SavedDraft {
     this.validateDraftShape(data);
     if (!this.setupState()) throw new Error("Book is not configured");
+    const stored = this.normalizeDraftData(data);
     const id = crypto.randomUUID();
     this.db.transaction(() => {
-      if (data.source) this.registerSource(data.source);
+      if (stored.source) this.registerSource(stored.source);
       this.db
         .query("INSERT INTO app_drafts (id, version, status, body) VALUES (?, 1, 'draft', ?)")
-        .run(id, JSON.stringify(data));
+        .run(id, JSON.stringify(stored));
     });
     const result = this.draft(id);
     if (!result) throw new Error("Draft was not retained");
@@ -3073,13 +3127,14 @@ export class ApplicationService {
     this.validateDraftShape(data);
     if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1)
       throw new TypeError("Invalid draft version");
+    const stored = this.normalizeDraftData(data);
     this.db.transaction(() => {
-      if (data.source) this.registerSource(data.source);
+      if (stored.source) this.registerSource(stored.source);
       const result = this.db
         .query(
           "UPDATE app_drafts SET version=version+1, body=? WHERE id=? AND version=? AND status='draft'",
         )
-        .run(JSON.stringify(data), id, expectedVersion);
+        .run(JSON.stringify(stored), id, expectedVersion);
       if (result.changes !== 1) throw new Error("Draft changed or is no longer editable");
     });
     const draft = this.draft(id);
@@ -3120,6 +3175,8 @@ export class ApplicationService {
       data.reference.length > 80 ||
       typeof data.narration !== "string" ||
       data.narration.length > 1000 ||
+      (data.workpaper !== undefined &&
+        (typeof data.workpaper !== "string" || data.workpaper.length > 16_000)) ||
       !Array.isArray(data.lines) ||
       data.lines.length < 2 ||
       data.lines.length > 100 ||

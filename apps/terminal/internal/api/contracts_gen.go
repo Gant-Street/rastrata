@@ -50,6 +50,7 @@ type JournalDraftData struct {
 	Narration string        `json:"narration"`
 	Source    *SourceEvent  `json:"source,omitempty"`
 	Lines     []JournalLine `json:"lines"`
+	Workpaper *string       `json:"workpaper,omitempty"`
 }
 
 type SavedDraft struct {
@@ -353,18 +354,20 @@ type JournalSource struct {
 }
 
 type JournalEntry struct {
-	ID               string         `json:"id"`
-	Kind             string         `json:"kind"`
-	Date             string         `json:"date"`
-	Narration        string         `json:"narration"`
-	RecordedAt       string         `json:"recordedAt"`
-	PostingSequence  string         `json:"postingSequence"`
-	BookRevision     string         `json:"bookRevision"`
-	ViewedAtRevision string         `json:"viewedAtRevision"`
-	Currency         string         `json:"currency"`
-	Correction       *Correction    `json:"correction"`
-	Source           *JournalSource `json:"source,omitempty"`
-	Lines            []EntryLine    `json:"lines"`
+	ID                string         `json:"id"`
+	Kind              string         `json:"kind"`
+	Date              string         `json:"date"`
+	Narration         string         `json:"narration"`
+	RecordedAt        string         `json:"recordedAt"`
+	PostingSequence   string         `json:"postingSequence"`
+	BookRevision      string         `json:"bookRevision"`
+	ViewedAtRevision  string         `json:"viewedAtRevision"`
+	Currency          string         `json:"currency"`
+	Correction        *Correction    `json:"correction"`
+	Source            *JournalSource `json:"source,omitempty"`
+	EvidenceReference *string        `json:"evidenceReference,omitempty"`
+	Workpaper         *string        `json:"workpaper,omitempty"`
+	Lines             []EntryLine    `json:"lines"`
 }
 
 type OperationStatus struct {
@@ -1441,6 +1444,7 @@ type BookSettings struct {
 	ShowAccountNumbers bool               `json:"showAccountNumbers"`
 	AcceptMode         string             `json:"acceptMode"`
 	Entity             *BookEntityProfile `json:"entity,omitempty"`
+	Policies           *[]string          `json:"policies,omitempty"`
 }
 
 type BookUpdateInput struct {
@@ -1449,6 +1453,7 @@ type BookUpdateInput struct {
 	ShowAccountNumbers *bool              `json:"showAccountNumbers,omitempty"`
 	AcceptMode         *string            `json:"acceptMode,omitempty"`
 	Entity             *BookEntityProfile `json:"entity,omitempty"`
+	Policies           *[]string          `json:"policies,omitempty"`
 }
 
 type BookUpdateResult struct {
@@ -1521,7 +1526,7 @@ type HistoryPreview struct {
 
 type TieOutInput struct {
 	File string            `json:"file"`
-	AsOf string            `json:"asOf"`
+	AsOf *string           `json:"asOf,omitempty"`
 	Map  *[]HistoryMapping `json:"map,omitempty"`
 }
 
@@ -1534,7 +1539,7 @@ type TieOutRow struct {
 }
 
 type TieOut struct {
-	AsOf         string           `json:"asOf"`
+	AsOf         *string          `json:"asOf"`
 	Tied         bool             `json:"tied"`
 	Accounts     []TieOutRow      `json:"accounts"`
 	Differing    int              `json:"differing"`
@@ -1542,6 +1547,40 @@ type TieOut struct {
 	FileTotal    string           `json:"fileTotal"`
 	Problems     []HistoryProblem `json:"problems"`
 	ProblemCount int              `json:"problemCount"`
+}
+
+type HistoryStatusTieOut struct {
+	AsOf      string `json:"asOf"`
+	File      string `json:"file"`
+	Tied      bool   `json:"tied"`
+	Differing int    `json:"differing"`
+	Unmapped  int    `json:"unmapped"`
+	CheckedAt string `json:"checkedAt"`
+}
+
+type HistoryStatusYear struct {
+	FiscalYear     int                  `json:"fiscalYear"`
+	StartsOn       string               `json:"startsOn"`
+	EndsOn         string               `json:"endsOn"`
+	Entries        int                  `json:"entries"`
+	HistoryEntries int                  `json:"historyEntries"`
+	Closed         bool                 `json:"closed"`
+	OpenPeriods    int                  `json:"openPeriods"`
+	TieOut         *HistoryStatusTieOut `json:"tieOut"`
+}
+
+type HistoryStatusXeroChart struct {
+	ImportedAt *string `json:"importedAt"`
+	Accounts   int     `json:"accounts"`
+}
+
+type HistoryStatus struct {
+	Configured      bool                   `json:"configured"`
+	BooksStartOn    *string                `json:"booksStartOn"`
+	HistoryImported bool                   `json:"historyImported"`
+	LastEntryDate   *string                `json:"lastEntryDate"`
+	XeroChart       HistoryStatusXeroChart `json:"xeroChart"`
+	Years           []HistoryStatusYear    `json:"years"`
 }
 
 type HistoryFailure struct {
@@ -3640,6 +3679,81 @@ type ReportCalendar struct {
 	FiscalYears       []FiscalYear `json:"fiscalYears"`
 }
 
+type VarianceCompare = string
+
+type VarianceStatement = string
+
+type VarianceKind = string
+
+type VarianceInput struct {
+	AsOf       string           `json:"asOf"`
+	From       *string          `json:"from,omitempty"`
+	Revision   *string          `json:"revision,omitempty"`
+	Basis      *ReportBasis     `json:"basis,omitempty"`
+	Compare    *VarianceCompare `json:"compare,omitempty"`
+	MinAmount  *string          `json:"minAmount,omitempty"`
+	MinPercent *int             `json:"minPercent,omitempty"`
+}
+
+type VarianceThresholds struct {
+	MinAmount  string `json:"minAmount"`
+	MinPercent int    `json:"minPercent"`
+}
+
+type VarianceAccount struct {
+	Statement     VarianceStatement `json:"statement"`
+	AccountID     string            `json:"accountId"`
+	Code          string            `json:"code"`
+	Name          string            `json:"name"`
+	Role          string            `json:"role"`
+	Current       string            `json:"current"`
+	Prior         string            `json:"prior"`
+	Change        string            `json:"change"`
+	ChangePercent *string           `json:"changePercent"`
+	Kind          VarianceKind      `json:"kind"`
+	Summary       string            `json:"summary"`
+}
+
+type VarianceMissingPayee struct {
+	PayeeID       string `json:"payeeId"`
+	Name          string `json:"name"`
+	Direction     string `json:"direction"`
+	PriorAverage  string `json:"priorAverage"`
+	LastAmount    string `json:"lastAmount"`
+	LastMonth     string `json:"lastMonth"`
+	MonthsPresent int    `json:"monthsPresent"`
+	Summary       string `json:"summary"`
+}
+
+type VarianceUnusualBalance struct {
+	AccountID string `json:"accountId"`
+	Code      string `json:"code"`
+	Name      string `json:"name"`
+	Role      string `json:"role"`
+	Balance   string `json:"balance"`
+	Kind      string `json:"kind"`
+	Summary   string `json:"summary"`
+}
+
+type VarianceReport struct {
+	CompilerVersion string                   `json:"compilerVersion"`
+	PopulationHash  string                   `json:"populationHash"`
+	BookRevision    string                   `json:"bookRevision"`
+	PostingSequence string                   `json:"postingSequence"`
+	AsOf            string                   `json:"asOf"`
+	PeriodStart     string                   `json:"periodStart"`
+	Currency        string                   `json:"currency"`
+	Basis           ReportBasis              `json:"basis"`
+	FiscalYear      FiscalYear               `json:"fiscalYear"`
+	Comparison      *ReportComparison        `json:"comparison"`
+	Thresholds      VarianceThresholds       `json:"thresholds"`
+	AccountCount    int                      `json:"accountCount"`
+	Accounts        []VarianceAccount        `json:"accounts"`
+	MissingPayees   []VarianceMissingPayee   `json:"missingPayees"`
+	UnusualBalances []VarianceUnusualBalance `json:"unusualBalances"`
+	Warnings        []ReportWarning          `json:"warnings"`
+}
+
 type RuleCondition struct {
 	Field    string  `json:"field"`
 	Operator string  `json:"operator"`
@@ -4176,6 +4290,7 @@ type OpeningInput struct {
 	OffsetAccountID *string                `json:"offsetAccountId,omitempty"`
 	Balances        *[]OpeningBalanceEntry `json:"balances,omitempty"`
 	Csv             *string                `json:"csv,omitempty"`
+	File            *string                `json:"file,omitempty"`
 }
 
 type OpeningIssue struct {
@@ -4557,6 +4672,7 @@ type XeroChoice struct {
 
 type XeroChartInput struct {
 	Text      *string       `json:"text,omitempty"`
+	File      *string       `json:"file,omitempty"`
 	Name      *string       `json:"name,omitempty"`
 	Overrides *[]XeroChoice `json:"overrides,omitempty"`
 	Decimal   *XeroDecimal  `json:"decimal,omitempty"`
@@ -4629,7 +4745,8 @@ type XeroChartPreview struct {
 }
 
 type XeroChartImportInput struct {
-	Text           string        `json:"text"`
+	Text           *string       `json:"text,omitempty"`
+	File           *string       `json:"file,omitempty"`
 	Name           *string       `json:"name,omitempty"`
 	Overrides      *[]XeroChoice `json:"overrides,omitempty"`
 	Decimal        *XeroDecimal  `json:"decimal,omitempty"`
@@ -4659,7 +4776,8 @@ type XeroTbLayout = string
 type XeroTbStatus = string
 
 type XeroTbInput struct {
-	Text              string         `json:"text"`
+	Text              *string        `json:"text,omitempty"`
+	File              *string        `json:"file,omitempty"`
 	Name              *string        `json:"name,omitempty"`
 	AsOf              *string        `json:"asOf,omitempty"`
 	Decimal           *XeroDecimal   `json:"decimal,omitempty"`
@@ -4729,7 +4847,8 @@ type XeroTbImported struct {
 }
 
 type XeroAtInput struct {
-	Text           string         `json:"text"`
+	Text           *string        `json:"text,omitempty"`
+	File           *string        `json:"file,omitempty"`
 	Name           *string        `json:"name,omitempty"`
 	Decimal        *XeroDecimal   `json:"decimal,omitempty"`
 	DateOrder      *XeroDateOrder `json:"dateOrder,omitempty"`
@@ -6184,6 +6303,10 @@ func (c *Client) BookSetup(ctx context.Context, input BookSetup, operationID str
 	return typedCall[SetupResult](ctx, c, "book.setup", input, operationID)
 }
 
+func (c *Client) BookConfigure(ctx context.Context, input BookSetup, operationID string) (SetupResult, error) {
+	return typedCall[SetupResult](ctx, c, "book.configure", input, operationID)
+}
+
 func (c *Client) CapabilitiesGet(ctx context.Context, input Empty, operationID string) (Capabilities, error) {
 	return typedCall[Capabilities](ctx, c, "capabilities.get", input, operationID)
 }
@@ -6396,6 +6519,10 @@ func (c *Client) BookUpdate(ctx context.Context, input BookUpdateInput, operatio
 	return typedCall[BookUpdateResult](ctx, c, "book.update", input, operationID)
 }
 
+func (c *Client) HistoryStatus(ctx context.Context, input Empty, operationID string) (HistoryStatus, error) {
+	return typedCall[HistoryStatus](ctx, c, "history.status", input, operationID)
+}
+
 func (c *Client) HistoryPreview(ctx context.Context, input HistoryInput, operationID string) (HistoryPreview, error) {
 	return typedCall[HistoryPreview](ctx, c, "history.preview", input, operationID)
 }
@@ -6406,6 +6533,10 @@ func (c *Client) HistoryImport(ctx context.Context, input HistoryInput, operatio
 
 func (c *Client) HistoryTieOut(ctx context.Context, input TieOutInput, operationID string) (TieOut, error) {
 	return typedCall[TieOut](ctx, c, "history.tieOut", input, operationID)
+}
+
+func (c *Client) HistoryRecordTieOut(ctx context.Context, input TieOutInput, operationID string) (TieOut, error) {
+	return typedCall[TieOut](ctx, c, "history.recordTieOut", input, operationID)
 }
 
 func (c *Client) InboxList(ctx context.Context, input InboxListInput, operationID string) (InboxPage, error) {
@@ -6654,6 +6785,10 @@ func (c *Client) ReportsExport(ctx context.Context, input ReportExportInput, ope
 
 func (c *Client) ReportsCalendar(ctx context.Context, input Empty, operationID string) (ReportCalendar, error) {
 	return typedCall[ReportCalendar](ctx, c, "reports.calendar", input, operationID)
+}
+
+func (c *Client) ReportsVariance(ctx context.Context, input VarianceInput, operationID string) (VarianceReport, error) {
+	return typedCall[VarianceReport](ctx, c, "reports.variance", input, operationID)
 }
 
 func (c *Client) ActivityGet(ctx context.Context, input ActivityInput, operationID string) (AccountActivity, error) {

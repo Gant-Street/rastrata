@@ -278,7 +278,7 @@ func (r Runner) Run(ctx context.Context, args []string) int {
 	return r.result(options, response, err, statement)
 }
 
-var aliases = map[string]string{"context": "book.get", "book get": "book.get", "book setup": "book.setup", "capabilities": "capabilities.get", "accounts list": "accounts.list", "accounts prepare-create": "accounts.prepareCreate", "accounts prepare-change": "accounts.prepareChange", "sources list": "sources.list", "drafts list": "drafts.list", "drafts create": "drafts.create", "drafts save": "drafts.save", "drafts recover": "drafts.recover", "drafts discard": "drafts.discard", "journal list": "journal.list", "journal prepare": "journal.prepare", "journal prepare-reverse": "journal.prepareReverse", "activity": "activity.get", "periods list": "periods.list", "periods prepare": "periods.prepare", "operations commit": "operations.commit"}
+var aliases = map[string]string{"context": "book.get", "book get": "book.get", "book setup": "book.setup", "book configure": "book.configure", "capabilities": "capabilities.get", "accounts list": "accounts.list", "accounts prepare-create": "accounts.prepareCreate", "accounts prepare-change": "accounts.prepareChange", "sources list": "sources.list", "drafts list": "drafts.list", "drafts create": "drafts.create", "drafts save": "drafts.save", "drafts recover": "drafts.recover", "drafts discard": "drafts.discard", "journal list": "journal.list", "journal prepare": "journal.prepare", "journal prepare-reverse": "journal.prepareReverse", "activity": "activity.get", "periods list": "periods.list", "periods prepare": "periods.prepare", "operations commit": "operations.commit"}
 
 func resolve(o Options) (string, map[string]any, string, error) {
 	args := o.Args

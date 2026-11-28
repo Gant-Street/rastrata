@@ -12,9 +12,6 @@ import {
   chartGroupOf,
   chartMessages,
   chartWords,
-  Details,
-  DetailsList,
-  formatDate,
   groupAccounts,
   ListSearch,
   Loading,
@@ -248,83 +245,71 @@ export function AccountsPage() {
               </Notice>
             }
           >
-            {(data) => (
-              <>
-                <Show when={banking.state() !== "ready" || bankRows().length > 0}>
-                  <section class="rt-accounts-section" aria-labelledby="accounts-bank-title">
-                    <div class="rt-accounts-section-head">
-                      <h2 id="accounts-bank-title" class="rt-accounts-section-title">
-                        {w.bankAndCards}
-                      </h2>
-                    </div>
-                    <BankRows
-                      label={w.bankAndCards}
-                      tiles={bankRows()}
-                      state={banking.state()}
-                      stale={banking.stale()}
-                      links={bankTileLinks}
-                      onReconcile={(tile: BankTileData) =>
-                        setReconciling({ open: true, account: tile.accountId })
-                      }
-                      onRetry={() => void banking.reload()}
-                    />
-                  </section>
-                </Show>
-                <section class="rt-accounts-section" aria-labelledby="accounts-chart-title">
-                  <div class="rt-accounts-section-head">
-                    <h2 id="accounts-chart-title" class="rt-accounts-section-title">
-                      {w.chart}
-                    </h2>
-                    <ListSearch
-                      label={chartMessages.accounts.search}
-                      placeholder={chartMessages.accounts.search}
-                      hint={chartMessages.accounts.searchHint}
-                      keyshortcuts="/"
-                      value={query()}
-                      onInput={setQuery}
-                      inputRef={(element) => {
-                        searchBox = element;
-                      }}
-                    />
-                  </div>
-                  <Show
-                    when={groups().length > 0}
-                    fallback={
-                      <Notice title={w.empty.title} role="status">
-                        <p>{w.empty.body}</p>
-                      </Notice>
-                    }
-                  >
-                    <ChartGroups
-                      groups={groups()}
-                      total={(group) => sumMoney(group.accounts.map((account) => account.balance))}
-                      open={open()}
-                      onToggle={toggle}
-                      full={full()}
-                      onFull={showFull}
-                      searching={searching()}
-                      accountHref={registerHref}
-                    />
-                  </Show>
-                </section>
-                <div class="rt-chart-details">
-                  <Details summary={w.details}>
-                    <DetailsList
-                      items={[
-                        {
-                          label: w.chartRevision,
-                          value: String(data().configurationRevision),
-                          mono: true,
-                        },
-                        ...(data().tagsAsOf
-                          ? [{ label: w.tagsInForce, value: formatDate(data().tagsAsOf as string) }]
-                          : []),
-                      ]}
-                    />
-                  </Details>
+            <Show when={banking.state() !== "ready" || bankRows().length > 0}>
+              <section
+                class="rt-sheet rt-accounts-section"
+                data-tone={
+                  bankRows().some((tile) => tile.connection?.state === "attention")
+                    ? "attention"
+                    : undefined
+                }
+                aria-labelledby="accounts-bank-title"
+              >
+                <div class="rt-accounts-section-head">
+                  <h2 id="accounts-bank-title" class="rt-accounts-section-title">
+                    {w.bankAndCards}
+                  </h2>
                 </div>
-              </>
-            )}
+                <BankRows
+                  label={w.bankAndCards}
+                  tiles={bankRows()}
+                  state={banking.state()}
+                  stale={banking.stale()}
+                  links={bankTileLinks}
+                  onReconcile={(tile: BankTileData) =>
+                    setReconciling({ open: true, account: tile.accountId })
+                  }
+                  onRetry={() => void banking.reload()}
+                />
+              </section>
+            </Show>
+            <section class="rt-sheet rt-accounts-section" aria-labelledby="accounts-chart-title">
+              <div class="rt-accounts-section-head">
+                <h2 id="accounts-chart-title" class="rt-accounts-section-title">
+                  {w.chart}
+                </h2>
+                <ListSearch
+                  label={chartMessages.accounts.search}
+                  placeholder={chartMessages.accounts.search}
+                  hint={chartMessages.accounts.searchHint}
+                  keyshortcuts="/"
+                  value={query()}
+                  onInput={setQuery}
+                  inputRef={(element) => {
+                    searchBox = element;
+                  }}
+                />
+              </div>
+              <Show
+                when={groups().length > 0}
+                fallback={
+                  <Notice title={w.empty.title} role="status">
+                    <p>{w.empty.body}</p>
+                  </Notice>
+                }
+              >
+                <ChartGroups
+                  groups={groups()}
+                  total={(group) => sumMoney(group.accounts.map((account) => account.balance))}
+                  open={open()}
+                  onToggle={toggle}
+                  full={full()}
+                  onFull={showFull}
+                  searching={searching()}
+                  accountHref={registerHref}
+                />
+              </Show>
+            </section>
           </Show>
         </Show>
       </Loading>

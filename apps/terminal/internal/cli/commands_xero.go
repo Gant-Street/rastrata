@@ -44,32 +44,51 @@ func init() {
 	Register(Command{Name: "gaps reopen", Summary: "Reopen a closed gap: gaps reopen ID [--note TEXT]", Run: runGapsReopen})
 }
 
-// readXeroFile reads --file (or standard input for "-") as UTF-8 text no larger than one request.
-func readXeroFile(r Runner, o Options, usage string, required bool) (string, bool, int) {
+// readXeroSource reads --file (or standard input for "-"). Small UTF-8 CSVs are sent inline as
+// "text" (no upload round-trip); Excel workbooks (.xlsx) and files larger than 120 KB are uploaded
+// via POST /v1/uploads (up to 16 MiB) and sent as "file" (SHA-256).
+func readXeroSource(r Runner, ctx context.Context, o Options, c *api.Client, usage string, required bool) (string, string, bool, int) {
 	path, given := o.Flags["file"]
 	if !given {
 		if required {
-			return "", false, shadowUsage(r, o, "--file is required", usage)
+			return "", "", false, shadowUsage(r, o, "--file is required", usage)
 		}
-		return "", false, 0
+		return "", "", false, 0
 	}
 	var data []byte
 	var err error
 	if path == "-" {
-		data, err = io.ReadAll(io.LimitReader(r.Input, maxOpeningCSV+1))
+		data, err = io.ReadAll(io.LimitReader(r.Input, maxHistoryBytes+1))
 	} else {
 		data, err = os.ReadFile(path)
 	}
 	if err != nil {
-		return "", false, r.localError(o, "input_unavailable", err.Error(), 2)
+		return "", "", false, r.localError(o, "input_unavailable", err.Error(), 2)
 	}
-	if len(data) > maxOpeningCSV {
-		return "", false, shadowUsage(r, o, fmt.Sprintf("the file is larger than %d bytes, which is what one request carries; export a shorter date range (one month of account transactions at a time)", maxOpeningCSV), usage)
+	if len(data) == 0 || len(data) > maxHistoryBytes {
+		return "", "", false, shadowUsage(r, o, "the file is empty or larger than 16 MiB; export a shorter date range", usage)
 	}
-	if !utf8.Valid(data) {
-		return "", false, shadowUsage(r, o, "the file is not UTF-8 text; save it as UTF-8 CSV", usage)
+	isXlsx := len(data) > 4 && data[0] == 0x50 && data[1] == 0x4b && data[2] == 0x03 && data[3] == 0x04
+	if !isXlsx && len(data) <= maxOpeningCSV && utf8.Valid(data) {
+		return string(data), "", true, 0
 	}
-	return string(data), true, 0
+	if !isXlsx && !utf8.Valid(data) {
+		return "", "", false, shadowUsage(r, o, "the file is neither UTF-8 CSV nor an Excel workbook (.xlsx)", usage)
+	}
+	name := "stdin.csv"
+	media := "text/csv"
+	if path != "-" {
+		name = baseName(path)
+		media = historyMediaType(path)
+	} else if isXlsx {
+		name = "stdin.xlsx"
+		media = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+	}
+	receipt, err := c.Upload(ctx, data, media, name)
+	if err != nil {
+		return "", "", false, r.result(o, api.Response{}, err, "")
+	}
+	return "", receipt.SHA256, true, 0
 }
 
 // xeroChoices reads --map CODE=ACCOUNT,... and --skip CODE,... into choices.
@@ -181,7 +200,7 @@ func runXeroChart(r Runner, ctx context.Context, o Options, c *api.Client) int {
 	if problem := shadowFlagProblem(o, flags, []string{"file", "name", "map", "skip", "accept", "decimal"}); problem != "" {
 		return shadowUsage(r, o, problem, usage)
 	}
-	text, hasFile, failed := readXeroFile(r, o, usage, xeroFlag(o, "import"))
+	text, fileHash, hasFile, failed := readXeroSource(r, ctx, o, c, usage, xeroFlag(o, "import"))
 	if failed != 0 {
 		return failed
 	}
@@ -191,7 +210,11 @@ func runXeroChart(r Runner, ctx context.Context, o Options, c *api.Client) int {
 	}
 	input := map[string]any{}
 	if hasFile {
-		input["text"] = text
+		if fileHash != "" {
+			input["file"] = fileHash
+		} else {
+			input["text"] = text
+		}
 	}
 	if name, given := o.Flags["name"]; given {
 		input["name"] = name
@@ -423,7 +446,7 @@ func runXeroTrialBalance(r Runner, ctx context.Context, o Options, c *api.Client
 	if problem := shadowFlagProblem(o, flags, valued); problem != "" {
 		return shadowUsage(r, o, problem, usage)
 	}
-	text, _, failed := readXeroFile(r, o, usage, true)
+	text, fileHash, _, failed := readXeroSource(r, ctx, o, c, usage, true)
 	if failed != 0 {
 		return failed
 	}
@@ -431,7 +454,12 @@ func runXeroTrialBalance(r Runner, ctx context.Context, o Options, c *api.Client
 	if failed != 0 {
 		return failed
 	}
-	input := map[string]any{"text": text}
+	input := map[string]any{}
+	if fileHash != "" {
+		input["file"] = fileHash
+	} else {
+		input["text"] = text
+	}
 	if name, given := o.Flags["name"]; given {
 		input["name"] = name
 	} else if path := o.Flags["file"]; path != "-" {
@@ -592,11 +620,16 @@ func runXeroTransactions(r Runner, ctx context.Context, o Options, c *api.Client
 	if problem := shadowFlagProblem(o, flags, []string{"file", "name", "date-order", "decimal"}); problem != "" {
 		return shadowUsage(r, o, problem, usage)
 	}
-	text, _, failed := readXeroFile(r, o, usage, true)
+	text, fileHash, _, failed := readXeroSource(r, ctx, o, c, usage, true)
 	if failed != 0 {
 		return failed
 	}
-	input := map[string]any{"text": text}
+	input := map[string]any{}
+	if fileHash != "" {
+		input["file"] = fileHash
+	} else {
+		input["text"] = text
+	}
 	if name, given := o.Flags["name"]; given {
 		input["name"] = name
 	} else if path := o.Flags["file"]; path != "-" {

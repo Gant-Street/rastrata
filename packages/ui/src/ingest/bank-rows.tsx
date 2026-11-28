@@ -100,9 +100,16 @@ function BankRow(props: {
     !stripe() &&
     (tile().lastReconciled !== undefined ||
       (tile().bookBalance !== null && tile().bookBalance !== "0.00"));
+  const mark = () => {
+    const initial = tile().name.trim().charAt(0).toUpperCase();
+    return initial || (stripe() ? "S" : tile().kind === "card" ? "C" : "B");
+  };
   return (
     <li class="rt-bank-row" data-kind={tile().kind} data-idle={idle() ? "" : undefined}>
       <span class="rt-bank-row-name">
+        <span class="rt-bank-row-mark" aria-hidden="true">
+          {mark()}
+        </span>
         <Show when={!idle() && !setup()} fallback={<bdi>{tile().name}</bdi>}>
           <a href={props.links.open(tile())}>
             <bdi>{tile().name}</bdi>

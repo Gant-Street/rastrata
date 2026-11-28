@@ -23,8 +23,8 @@ export interface AgentTokenRow {
   readonly lastUsedAt: string | null;
 }
 
-/** The three things a person may let an agent do. They are the service's presets, by its names. */
-export type AgentChoiceId = "draft" | "read-only" | "bookkeeper";
+/** The three modes a person may let an agent run in. They match the service's presets. */
+export type AgentChoiceId = "draft" | "read-only" | "auto";
 
 export interface AgentChoice {
   readonly id: AgentChoiceId;

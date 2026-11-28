@@ -24,11 +24,6 @@ export const accountingWords = {
     reversed: (label: string) =>
       `Reversed ${label}. The original stays in your books, linked to its reversal.`,
     reversedPlain: "Reversal posted. The original stays in your books, linked to its reversal.",
-    detailsSummary: "Details",
-    detailsRevision: "Book revision",
-    detailsBasis: "Basis",
-    detailsPopulation: "Population",
-    openStatements: "Open statements at this revision",
   },
 
   /** One entry's page. */
@@ -52,13 +47,11 @@ export const accountingWords = {
     columnDebit: "Debit",
     columnCredit: "Credit",
     total: "Total",
-    detailsSummary: "Details",
-    revision: "Book revision",
-    sequence: "Sequence",
-    viewedAt: "Viewed at revision",
     recorded: "Recorded",
+    workpaperTitle: "Supporting note",
+    sourceSummary: "Where this entry came from",
     sourceEvent: "Source event",
-    sourceFingerprint: "Source fingerprint",
+    sourceEvidence: "Evidence reference",
     inspectSource: "Inspect source event",
     sourceLabel: "Source provenance",
   },

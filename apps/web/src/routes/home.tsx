@@ -1,7 +1,10 @@
 import type { BookContext, BookSetup } from "@rastrata/application/client-contracts";
+import { sumMoney } from "@rastrata/application/money";
 import {
   Button,
   formatWeekdayDate,
+  HomeKpi,
+  type HomeKpiItem,
   HomeStart,
   homeWords,
   localToday,
@@ -117,6 +120,62 @@ function Today(props: { setup: BookSetup; focusTitle: boolean }) {
     const read = needs();
     return read !== undefined && (read.rows.length > 0 || read.unread !== null);
   };
+  const kpiItems = createMemo((): readonly HomeKpiItem[] => {
+    if (start()) return [];
+    const items: HomeKpiItem[] = [];
+    const cash = (props.setup.basis ?? "accrual") === "cash";
+    const accountRead = facts.value()?.accounts;
+    if (accountRead?.ok) {
+      const cashAccounts = accountRead.value.accounts.filter(
+        (account) =>
+          account.role === "asset" &&
+          account.closedOn === null &&
+          (account.tags?.cashFlowClass === "cash" ||
+            account.tags?.kind === "bank" ||
+            account.tags?.roleKey === "stripe.balance"),
+      );
+      if (cashAccounts.length > 0) {
+        items.push({
+          id: "cash",
+          label: homeWords.summary.cashOnHand,
+          value: sumMoney(cashAccounts.map((account) => account.balance)),
+          note: homeWords.summary.cashNote(cashAccounts.length),
+          href: "/accounts",
+        });
+      }
+    }
+    const readMoney = money.value();
+    if (readMoney) {
+      if (readMoney.revenue !== null) {
+        items.push({
+          id: "revenue",
+          label: homeWords.summary.in(cash),
+          value: readMoney.revenue,
+          note: homeWords.summary.yearToDate,
+          href: "/reports?tab=profit-loss",
+        });
+      }
+      if (readMoney.expenses !== null) {
+        items.push({
+          id: "expenses",
+          label: homeWords.summary.out(cash),
+          value: readMoney.expenses,
+          note: homeWords.summary.yearToDate,
+          href: "/reports?tab=profit-loss",
+        });
+      }
+      if (readMoney.profit !== null) {
+        items.push({
+          id: "profit",
+          label: homeWords.summary.netProfit,
+          value: readMoney.profit,
+          note: homeWords.summary.yearToDate,
+          href: "/reports?tab=profit-loss",
+        });
+      }
+    }
+    return items;
+  });
   // A person who has just made their books lands here, and a screen reader starts at the title.
   let title: HTMLHeadingElement | undefined;
   onMount(() => {
@@ -139,6 +198,10 @@ function Today(props: { setup: BookSetup; focusTitle: boolean }) {
 
       <Show when={!reading()} fallback={<PageSkeleton label={homeWords.book.opening} />}>
         <Show when={start()}>{(view) => <HomeStart start={view()} />}</Show>
+
+        <Show when={!start() && kpiItems().length > 0}>
+          <HomeKpi items={kpiItems()} />
+        </Show>
 
         <Show when={showNeeds() || showMoney()}>
           <div class="rt-home-columns">
@@ -173,7 +236,7 @@ function Today(props: { setup: BookSetup; focusTitle: boolean }) {
         </Show>
 
         <Show when={showTiles()}>
-          <div class="rt-tiles">
+          <div class="rt-sheet rt-tiles">
             <h2 class="rt-home-heading">{homeWords.tiles.heading}</h2>
             <BankTiles headingLevel={3} />
           </div>

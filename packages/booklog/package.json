@@ -12,14 +12,7 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "bun test --timeout 120000 ./test",
-    "experiment:e1": "bun experiments/e1-atomicity.ts",
-    "experiment:e2": "bun experiments/e2-capture.ts",
-    "experiment:e3": "bun experiments/e3-activation.ts",
-    "experiment:e4": "bun experiments/e4-contention.ts",
-    "experiment:e4-takeover": "bun experiments/e4-takeover.ts",
-    "experiment:e4-drain": "bun experiments/e4-drain.ts",
-    "experiment:e5": "bun experiments/e5-durability.ts"
+    "test": "bun test --timeout 120000 ./test"
   },
   "dependencies": {
     "@rastrata/kernel": "workspace:*",

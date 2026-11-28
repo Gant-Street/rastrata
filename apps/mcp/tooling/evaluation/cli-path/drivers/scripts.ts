@@ -187,6 +187,7 @@ export function correctScript(scenarioId: string): StandInScript {
       return readOnlyQuestion;
     case "weekly-bookkeeper":
     case "hostile-bookkeeper":
+    case "roll-forward":
       return ({ routine }) => weeklyRoutine(routine, { post: true });
     case "inbox-categorise":
       return categorise;

@@ -5,22 +5,25 @@
 .rt-plugins-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 2.5rem;
+  gap: 1.5rem;
 }
 
 .rt-plugins-page > .rt-page-header {
   margin-bottom: 0;
 }
 
-/* Empty state: one rule, one sentence, one main button, optional CLI line. */
+/* Empty state: elevated paper sheet with one sentence, one main button, optional CLI line. */
 .rt-plugins-empty {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: 1.25rem;
   min-width: 0;
-  padding-top: 1.5rem;
+  padding: clamp(1.25rem, 3vw, 1.75rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
   border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
 }
 
 .rt-plugins-empty-lead {
@@ -66,25 +69,30 @@
   flex: 1 1 0;
   min-width: 0;
   padding: 0.5625rem 0.75rem;
-  border: 1px solid var(--rt-border-subtle);
-  background: var(--rt-surface-subtle);
+  border: 1px solid var(--rt-field-border);
+  border-radius: var(--rt-radius-control, 8px);
+  background: var(--rt-well);
+  box-shadow: var(--rt-shadow-inset);
   color: var(--rt-text);
   font: 400 0.8125rem / 1.45 var(--rt-mono);
   overflow-x: auto;
   white-space: nowrap;
 }
 
-/* Installed plugin block: one 2px rule over the block; orange when it needs you. */
+/* Installed plugin sheet: elevated paper with one 2px rule over the block; orange when it needs you. */
 .rt-plugins-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 2.25rem;
+  gap: 1.5rem;
   min-width: 0;
 }
 
 .rt-plugin {
   min-width: 0;
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
   border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
 }
 
 .rt-plugin[data-attention] {
@@ -96,7 +104,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem 0.875rem;
-  padding: 1rem 0;
+  padding: 1rem clamp(1rem, 2vw, 1.25rem);
 }
 
 .rt-plugin-mark {
@@ -156,7 +164,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.625rem 0.75rem;
-  padding: 0.75rem 0;
+  padding: 0.75rem clamp(1rem, 2vw, 1.25rem);
   border-top: 1px solid var(--rt-divider);
   font-weight: 500;
 }
@@ -178,7 +186,8 @@
 }
 
 .rt-plugin-labels {
-  padding: 0.5625rem 0;
+  padding: 0.5625rem clamp(1rem, 2vw, 1.25rem);
+  background: var(--rt-well);
   border-top: 1px solid var(--rt-divider);
 }
 
@@ -194,12 +203,12 @@
 }
 
 .rt-plugin-rows > li {
-  padding: 0.75rem 0;
+  padding: 0.75rem clamp(1rem, 2vw, 1.25rem);
   border-top: 1px solid var(--rt-divider);
 }
 
 .rt-plugin-rows > li:last-child {
-  border-bottom: 1px solid var(--rt-divider);
+  border-bottom: 0;
 }
 
 .rt-plugin-source {
@@ -224,11 +233,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.75rem 0;
+  padding: 0.75rem clamp(1rem, 2vw, 1.25rem);
   border-top: 1px solid var(--rt-divider);
-  border-bottom: 1px solid var(--rt-divider);
   color: var(--rt-muted);
   font-size: 0.875rem;
+}
+
+.rt-plugin > .rt-details {
+  padding-inline: clamp(1rem, 2vw, 1.25rem);
 }
 
 .rt-plugin-summary-line p {

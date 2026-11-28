@@ -23,10 +23,10 @@ the slow test, and mutation verification against a clean committed checkpoint.
 Package test/trace commands explicitly preserve repository-root fixture paths;
 coverage and mutation reports remain in the root ignored `coverage/` directory.
 
-See the [accounting contract](../../docs/reference/accounting-kernel-v1.md),
+See the accounting contract,
 [specification](spec/README.md), and [validation guide](../../docs/how-to/validate-kernel.md).
 The production-ledger architecture and implementation status are documented in the
-[ledger contract](../../docs/reference/production-ledger.md). The kernel SysML's
+ledger contract. The kernel SysML's
 boundary requirements remain authoritative and are not duplicated there.
 
 `createBookState` optionally selects `STRUCTURAL_SOURCE_IDENTITY_PROFILE` at
@@ -49,7 +49,7 @@ so `decodeDurableBook`) proves every materialized collection and retained config
 snapshot against the ordered effects, which is where the legacy hash's coverage of them is
 kept; admission checks counters, the head revision, the latest journal and the commitment in
 constant time. A build that predates the marker rejects a book that carries it at the codec.
-See the [design note](../../docs/reference/program/scale/commit.md).
+See the design note.
 
 `applyRecordedRevision` and `applyRecordedOutcome` apply what a book has already recorded, without
 evaluating the command that made it again: for a book with the chain-head commitment they return the
@@ -64,7 +64,7 @@ command, or `validateBookState`, is what says so. `decodeStoredBookOutcome` deco
 without the proof that its text is the canonical encoding of what it decodes. All three are additive:
 nothing existing changed, and the tests hold the applied state, protocol and encoding equal to the
 executed ones at every step (`recorded-revision.test.ts`). See the
-[coldstart lane record](../../docs/reference/program/scale/coldstart.md).
+coldstart lane record.
 
 A state built by `executeBookCommand` keeps its journals, revisions and retained command
 results in one append-only store shared with the states before and after it, so a command does
@@ -74,7 +74,7 @@ and frozen on the first read and the same array afterwards; no caller can obtain
 one. That first read costs 50 to 130 ns an element, so code on a per-command path reads the
 ends of these lists with `latestRevisionRecord` and `latestRetainedCommandResult`, and the
 kernel's own code uses the internal views. `bookHistoryMaterializations` counts the copies, for
-tests that a path makes none. See the [scaleindex lane record](../../docs/reference/program/scale/scaleindex.md).
+tests that a path makes none. See the scaleindex lane record.
 
 `PostOwnedInventoryTransactionCommand` is the eighteenth modeled and runtime command
 variant. Its bounded full-state implementation admits ordered acquisition/issue groups
@@ -102,7 +102,7 @@ admission or a production durability/capacity certification.
 may explicitly opt into `postingAlgorithm: "cumulative-posted-allocation-v1"` with
 algorithm version `1.1.0`; their canonical commands persist and enforce the plan.
 Policies without that new field retain legacy behavior regardless of version.
-The [posted allocation completion finding](../../docs/reference/reviews/kernel-v1/production-closure.md)
+The posted allocation completion finding
 remains open for legacy posted-history conversion and full release verification.
 No existing schedule or receipt is rewritten automatically.
 

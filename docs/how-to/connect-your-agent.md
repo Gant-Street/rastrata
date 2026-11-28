@@ -24,14 +24,14 @@ This page is for books on your own computer. If your books are in a workspace at
 
 ## 1. Choose what the agent may do
 
-In the web app open **Settings**, then **Agents**. Under **What may it do?** choose one:
+In the web app open **Settings**, then **Agents**. Under **Access level** choose one:
 
 - **Prepare, for my approval** (the usual start): the agent reads, brings transactions in and drafts.
   Nothing is posted until you accept it.
 - **Read only**: the agent reads and explains.
-- **Run the books**: the agent also posts. You reconcile and close.
+- **Auto (full access)**: the agent sets up, imports, posts, corrects, reconciles and closes periods on its own.
 
-None of the three lets an agent finish a reconciliation or close a month.
+None of the three lets an agent connect other agents, manage members or billing, or delete a workspace.
 
 ## 2. Run the one command
 
@@ -40,7 +40,7 @@ The page shows the command for your choice. Run it in the folder the agent works
 ```sh
 rastrata connect                        # Prepare, for my approval
 rastrata connect --preset read-only     # Read only
-rastrata connect --preset bookkeeper    # Run the books
+rastrata connect --preset auto          # Auto (full access)
 ```
 
 There is no code to copy: on this computer you are the owner, and the command asks the service as you.
@@ -82,7 +82,7 @@ directory). An agent should never need the key.
 rastrata tokens create --label "Claude Code on my laptop" --permissions read,draft,post,close
 ```
 
-The presets are `read-only`, `draft` and `bookkeeper`; `--permissions` chooses exactly. A token never
+The presets are `read-only`, `draft` and `auto` (`bookkeeper` stays as an alias for posting without `close`); `--permissions` chooses exactly. A token never
 holds `provision`, so an agent can never make another token or widen its own. It expires after 90 days
 unless you pick up to a year with `--expires-in-days`. **The token is shown once**, in the command's
 output: Rastrata keeps only a hash of it. Set it in the environment the agent runs in, without leaving
@@ -95,12 +95,11 @@ kept. Then write the instructions with `rastrata agent init --agent claude` (or 
 Codex it prints a snippet to add to `~/.codex/config.toml` yourself.
 <!-- help: end -->
 
-**`close` is in no choice, on purpose.** It lets an agent finish or void a reconciliation and close
+**Only `auto` includes `close`.** `close` lets an agent finish or void a reconciliation and close
 or reopen an accounting period, and those steps have no review of their own: nothing is shown to you
-first unless the agent chooses to. The agent's runbook tells it to ask, and a good agent does, but
-the token is what decides. Leave `close` off unless you want the agent to do those steps unreviewed.
-Without it an agent can still start a reconciliation, choose its transactions and prepare a close for you
-to complete.
+first unless the agent chooses to. The agent's runbook tells it to ask before closing when you have not
+already instructed it, and `draft` keeps `close` off by default. Without `close` an agent can still start
+a reconciliation, choose its transactions and prepare a close for you to complete.
 
 ## 3. Ask the agent to work
 

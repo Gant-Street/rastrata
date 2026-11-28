@@ -284,6 +284,19 @@ export const chartGroupOf = (role: string): ChartGroupId => GROUP_OF[role] ?? "a
 
 const isZeroBalance = (balance: string): boolean => /^-?0+(\.0+)?$/.test(balance);
 
+/** Present an account's raw ledger balance (debit minus credit) in its normal-balance sign so
+ * Liabilities, Equity, and Income display as positive figures in normal standing (matching Profit &
+ * Loss, Balance Sheet, Xero, and QuickBooks) rather than raw negative credit balances. Zero stays
+ * unsigned "0.00". */
+export function normalBalance(balance: string, group: ChartGroupId): string {
+  const trimmed = balance.trim();
+  if (isZeroBalance(trimmed)) return trimmed.replace(/^-/, "");
+  if (group === "liability" || group === "equity" || group === "income") {
+    return trimmed.startsWith("-") ? trimmed.slice(1) : `-${trimmed}`;
+  }
+  return trimmed;
+}
+
 /** One kind of account as the folded chart shows it. */
 export interface ChartGroup {
   readonly id: ChartGroupId;

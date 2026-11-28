@@ -15,6 +15,7 @@ import {
 import { hostileFlags } from "../statements/hostile.ts";
 import { parseStatement, type SavedMapping, type StatementParse } from "../statements/parse.ts";
 import { binaryKind, decodeText, type TextEncoding } from "../statements/text.ts";
+import { sheetTable, tableToCsv } from "../statements/xlsx.ts";
 import { type Concept, conceptsOf, guessRole, signalsOf } from "./roles.ts";
 import {
   type Confidence,
@@ -258,7 +259,7 @@ function inspectPdf(bytes: Uint8Array): FileFacts {
 
 /** The names in a ZIP's central directory, read without decompressing anything. A name that climbs
  * out of its folder, or is absolute, is counted: nothing here is ever extracted. */
-function inspectZip(bytes: Uint8Array): FileFacts {
+function inspectZip(bytes: Uint8Array, options: InspectOptions): FileFacts {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let end = -1;
   const floor = Math.max(0, bytes.length - 65557);
@@ -290,13 +291,37 @@ function inspectZip(bytes: Uint8Array): FileFacts {
     }
   }
   const flags: FileFlag[] = unsafeNames > 0 ? ["unsafe_names"] : [];
+  const zipDetails: DetailFacts = { zip: { entries, names, unsafeNames, workbook } };
+  if (workbook && unsafeNames === 0) {
+    try {
+      const table = sheetTable(bytes);
+      const filled = table.records.some((record) =>
+        record.fields.some((field) => field.trim() !== ""),
+      );
+      if (filled) {
+        const csvText = tableToCsv(table);
+        const facts = inspectTableData({
+          bytes: new TextEncoder().encode(csvText),
+          text: csvText,
+          table,
+          kind: "xlsx",
+          details: zipDetails,
+          options,
+        });
+        return {
+          ...facts,
+          flags: [...new Set([...flags, ...facts.flags])],
+        };
+      }
+    } catch {
+      // Unreadable or encrypted workbook falls back to agent inspection.
+    }
+  }
   return unparsed(
     workbook ? "xlsx" : "zip",
     workbook ? "workbook_needs_agent" : "archive_not_opened",
     flags,
-    {
-      zip: { entries, names, unsafeNames, workbook },
-    },
+    zipDetails,
   );
 }
 
@@ -693,6 +718,33 @@ function inspectTable(
 ): FileFacts {
   const delimiter = sniffDelimiter(text);
   const table = tokenizeCsv(text, delimiter);
+  return inspectTableData({
+    bytes,
+    text,
+    table,
+    kind: delimiter === "\t" ? "tsv" : "csv",
+    encoding,
+    delimiter,
+    lineEnding: lineEndingOf(text),
+    bom,
+    options,
+  });
+}
+
+function inspectTableData(source: {
+  readonly bytes: Uint8Array;
+  readonly text: string;
+  readonly table: CsvTable;
+  readonly kind: FileKind;
+  readonly encoding?: TextEncoding;
+  readonly delimiter?: string;
+  readonly lineEnding?: "lf" | "crlf" | "cr" | "mixed" | "none";
+  readonly bom?: boolean;
+  readonly details?: DetailFacts;
+  readonly options: InspectOptions;
+}): FileFacts {
+  const { bytes, text, table, kind, encoding, delimiter, lineEnding, bom, details, options } =
+    source;
   const filled = table.records.filter((record) =>
     record.fields.some((field) => field.trim() !== ""),
   );
@@ -705,15 +757,16 @@ function inspectTable(
   if (bom) flags.add("bom");
   if (filled.length === 0 || modal < 2) {
     const flat: FileFacts = {
-      kind: "text",
+      kind: kind === "xlsx" ? "xlsx" : "text",
       parsed: true,
       need: "agent",
       role: "other",
       confidence: "low",
       reasons: ["not_a_table"],
-      encoding,
-      lineEnding: lineEndingOf(text),
+      ...(encoding ? { encoding } : {}),
+      ...(lineEnding ? { lineEnding } : {}),
       rows: filled.length,
+      ...(details ? { details } : {}),
       flags: [...flags],
       problems: nothing(),
     };
@@ -780,19 +833,19 @@ function inspectTable(
     cardScore,
     ...(headerRow === 0 && headerlessShape(records) ? { shape: "dated_amounts" as const } : {}),
   });
-  const kind: FileKind = delimiter === "\t" ? "tsv" : "csv";
   const base = {
     kind,
     parsed: true,
-    encoding,
-    delimiter,
-    lineEnding: lineEndingOf(text),
+    ...(encoding ? { encoding } : {}),
+    ...(delimiter ? { delimiter } : {}),
+    ...(lineEnding ? { lineEnding } : {}),
     ...(headerRow > 0 ? { headerRow } : {}),
     columns,
     rows: records.length,
     role: guess.role,
     confidence: guess.confidence,
     reasons: guess.reasons,
+    ...(details ? { details } : {}),
   } as const;
 
   // Dates, wherever a date column is named.
@@ -1058,7 +1111,7 @@ function inspect(bytes: Uint8Array, options: InspectOptions): FileFacts {
   if (bytes.length === 0) return withName(unparsed("empty", "empty_file"));
   if (starts(bytes, 0x25, 0x50, 0x44, 0x46)) return withName(inspectPdf(bytes));
   if (starts(bytes, 0x50, 0x4b, 0x03, 0x04) || starts(bytes, 0x50, 0x4b, 0x05, 0x06))
-    return withName(inspectZip(bytes));
+    return withName(inspectZip(bytes, options));
   if (starts(bytes, 0xd0, 0xcf, 0x11, 0xe0))
     return withName(unparsed("xls", "workbook_needs_agent"));
   if (starts(bytes, 0x1f, 0x8b)) return withName(unparsed("gzip", "archive_not_opened"));

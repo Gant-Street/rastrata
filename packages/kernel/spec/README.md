@@ -42,17 +42,17 @@ design cases are executable-support claims only for the capability-gated methods
 proven by their implementation, conformance mapping, and coverage gates.
 
 The complementary closure audit is
-[`../docs/reference/reviews/kernel-v1/closure-audit.md`](../../../docs/reference/reviews/kernel-v1/closure-audit.md), and its
+the internal engineering notes, and its
 executable acceptance catalog is
 [`kernel-v1-verification-cases.json`](kernel-v1-verification-cases.json).
 The accounting-extension executable specifications are
 [`kernel-design-verification-cases.json`](kernel-design-verification-cases.json), and the scope
 decision is
-[`../docs/reference/reviews/kernel/design-scope.md`](../../../docs/reference/reviews/kernel/design-scope.md).
+the internal engineering notes.
 The accounting evidence and explicit non-adoptions are recorded in
-[`../docs/reference/reviews/kernel/accounting-reference-review.md`](../../../docs/reference/reviews/kernel/accounting-reference-review.md).
+the internal engineering notes.
 
 Use the [validation guide](../../../docs/how-to/validate-kernel.md) to check changes and
-the [current closure record](../../../docs/reference/reviews/kernel-v1/production-closure.md) for the
-measured release verdict. The [earlier validation record](../../../docs/reference/reviews/kernel-v1/validation-record.md)
+the current closure record for the
+measured release verdict. The earlier validation record
 preserves historical evidence, not certification of subsequently changed code.

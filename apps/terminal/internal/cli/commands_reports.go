@@ -21,9 +21,12 @@ import (
 //	                           [--share income] [--basis cash|accrual] [--revision N]
 //	                           [--format json|text|csv]
 //	rastrata reports largest   --as-of DATE [--from DATE] [--kind expense|income] [--limit N]
+//	rastrata reports variance  --as-of DATE [--from DATE] [--compare previous-period|previous-year]
+//	                           [--min-amount 250.00] [--min-percent 25] [--basis cash|accrual]
 //
 // reports largest is not a statement but a ranking: the entries of the range by what they spent (or took in), largest first. It
 // answers "what was the largest single expense in March" without the agent paging the ledger and comparing for itself.
+// reports variance checks period-over-period account swings, missing recurring payees and unusual balances before closing.
 //
 // --share income adds each profit and loss line's share of total income (and the comparison's, each
 // against its own period's income) to the reply or the file. The service works the figure out from
@@ -33,7 +36,8 @@ func init() {
 		Name: "reports",
 		Summary: "Statements: reports all|trial-balance|profit-loss|balance-sheet|cash-flow|general-ledger|calendar " +
 			"--as-of DATE [--from DATE] [--compare previous-period|previous-year] [--share income] [--format csv]; " +
-			"reports largest --as-of DATE [--from DATE] [--kind expense|income] [--limit N] ranks the entries by what they spent or took in, largest first",
+			"reports largest --as-of DATE [--from DATE] [--kind expense|income] [--limit N]; " +
+			"reports variance --as-of DATE [--from DATE] [--compare previous-period|previous-year] [--min-amount 250.00] [--min-percent 25]",
 		Run: runReports,
 	})
 }
@@ -62,11 +66,13 @@ var reportStatements = map[string]reportStatement{
 	"general-ledger": {operation: "reports.generalLedger", flags: []string{"from", "basis", "page"}, exportable: true},
 	"calendar":       {operation: "reports.calendar"},
 	"largest":        {operation: "reports.largest", flags: []string{"from", "kind", "limit"}},
+	"variance":       {operation: "reports.variance", flags: []string{"from", "compare", "basis", "min-amount", "min-percent"}},
 }
 
 const reportsUsage = "reports all|trial-balance|profit-loss|balance-sheet|cash-flow|general-ledger|calendar --as-of YYYY-MM-DD " +
 	"[--from YYYY-MM-DD] [--compare previous-period|previous-year] [--share income] [--basis cash|accrual] [--revision N] [--format json|text|csv]; " +
-	"or reports largest --as-of YYYY-MM-DD [--from YYYY-MM-DD] [--kind expense|income] [--limit 1-50] [--revision N]"
+	"reports largest --as-of YYYY-MM-DD [--from YYYY-MM-DD] [--kind expense|income] [--limit 1-50] [--revision N]; " +
+	"or reports variance --as-of YYYY-MM-DD [--from YYYY-MM-DD] [--compare previous-period|previous-year] [--min-amount 250.00] [--min-percent 25] [--basis cash|accrual] [--revision N]"
 
 // reportsStatementNames is the statements in a stable order, for messages.
 func reportsStatementNames() string {
@@ -151,10 +157,20 @@ func runReports(r Runner, ctx context.Context, o Options, c *api.Client) int {
 	}
 	if value, given := o.Flags["compare"]; given {
 		compare, ok := reportsCompare(value)
-		if !ok {
+		if !ok || (o.Args[1] == "variance" && compare == "none") {
 			return usage("--compare must be previous-period or previous-year")
 		}
 		input["compare"] = compare
+	}
+	if value, given := o.Flags["min-amount"]; given {
+		input["minAmount"] = value
+	}
+	if value, given := o.Flags["min-percent"]; given {
+		percent, err := strconv.Atoi(value)
+		if err != nil || percent < 0 || percent > 1000 {
+			return usage("--min-percent must be a whole number from 0 to 1000")
+		}
+		input["minPercent"] = percent
 	}
 	if value, given := o.Flags["share"]; given {
 		share, ok := reportsShare(value)

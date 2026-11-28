@@ -82,7 +82,7 @@ cell, so the logo and the whimsy are made of one thing.
 **Where it lives.** The geometry is `packages/ui/src/brand/logo-geometry.ts`, and `Logo` draws it in the
 application and the workshop. The master files (black and white SVGs, the tiles) are in `packages/ui/brand/`;
 the public site and the web application cannot import the package for a favicon, so each carries its own
-copy of what it needs (the site's wordmark is the component `apps/marketing/src/components/Logo.astro`).
+copy of what it needs.
 `bun scripts/generate-brand-assets.ts` writes all of them, and a unit test fails when one has drifted. Review it in the workshop under **Foundations → Logo**.
 
 ## Figures and dates
@@ -143,21 +143,21 @@ poster voice, and uses it sparingly.
   frame and never over the page; a visitor whose system asks for less motion is sent no file and sees one picture
   of it. Nothing else moves: no animation, no motion on scroll, nothing that plays over the page. (An earlier film
   that covered the whole screen was judged nauseating and removed on 2026-10-09.)
-- **Restraint.** The site says one thing, once ([the rule](../reference/marketing-site-v1-plan.md#the-rule-one-thing-said-once)).
+- **Restraint.** The site says one thing, once (the rule).
   The design is the same on a phone and on a desk because there is so little of it.
 
 The plan, the claims ledger and the quality bars are in
-[the public site](../reference/marketing-site-v1-plan.md).
+the public site.
 
 ## Things that look fine and are wrong
 
 - A hover color of orange. Hover is ink; orange means a person must look.
 - A tint made with `color-mix()` from a theme variable. The web app's CSS pipeline collapses it to
-  black (see [Shared color tints](../how-to/develop-repository.md#shared-color-tints-and-the-web-apps-css-pipeline)).
+  black (see Shared color tints).
 - Checking only Storybook. The application and the site are built by different pipelines; test the
   resolved values where they ship.
 - A claim the product cannot support. The site says only what
-  [the claims ledger](../reference/marketing-site-v1-plan.md#claims-ledger) can back, and labels every picture
+  the claims ledger can back, and labels every picture
   of the application as the sample book. Change the words before the product's behaviour stops matching.
 
 ## How to add a screen

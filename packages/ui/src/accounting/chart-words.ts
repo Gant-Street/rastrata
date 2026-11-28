@@ -15,9 +15,6 @@ export const chartWords = {
   failedTitle: "Accounts unavailable",
   failedBody: "The chart could not be loaded. Nothing has changed.",
   retry: "Try again",
-  details: "Details",
-  chartRevision: "Chart revision",
-  tagsInForce: "Tags in force on",
   checkTags: "About this tag change",
   empty: {
     title: "No accounts match",

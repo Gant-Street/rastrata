@@ -187,6 +187,11 @@
   padding: 0.9375rem 0.25rem;
   color: var(--rt-text);
   text-decoration: none;
+  transition: background-color var(--rt-motion);
+}
+
+.rt-theme .rt-sheet .rt-index .rt-index-link {
+  padding: 0.9375rem clamp(1rem, 2vw, 1.25rem);
 }
 
 .rt-theme .rt-index .rt-index-link:hover {
@@ -214,6 +219,14 @@
   width: 1rem;
   height: 1rem;
   color: var(--rt-muted);
+  transition:
+    transform var(--rt-motion),
+    color var(--rt-motion);
+}
+
+.rt-index-link:hover svg {
+  color: var(--rt-ink);
+  transform: translateX(2px);
 }
 
 /* ---- Copy -------------------------------------------------------------------------------------------- */
@@ -736,18 +749,32 @@
 
 .rt-account-picker .rt-control .rt-button {
   position: absolute;
-  inset-block: 1px 3px;
+  inset-block: 1px;
   inset-inline-end: 1px;
-  width: 2.875rem;
+  width: 2.5rem;
   min-width: 0;
   height: auto;
   min-height: 0;
   padding: 0;
   border: 0;
+  border-radius: 0 calc(var(--rt-radius-control) - 1px) calc(var(--rt-radius-control) - 1px) 0;
   background: none;
   box-shadow: none;
   transform: none;
-  color: var(--rt-text);
+  color: var(--rt-muted);
+}
+
+.rt-account-picker .rt-control .rt-button svg {
+  transition: transform var(--rt-motion);
+}
+
+.rt-account-picker .rt-control .rt-button:hover {
+  color: var(--rt-ink);
+}
+
+.rt-account-picker[data-state="open"] .rt-control .rt-button svg,
+.rt-account-picker .rt-control .rt-button[aria-expanded="true"] svg {
+  transform: rotate(180deg);
 }
 
 /* A row's picker (a transaction's category): what is chosen is content, not a form, so it reads as text with

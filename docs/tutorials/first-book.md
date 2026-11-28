@@ -85,5 +85,5 @@ This first app supports one local book, one functional currency, and one fiscal
 year with monthly or quarterly periods. It handles manual journals and reversal corrections.
 It does not provide authentication, invoicing, bank feeds, tax filing, cash-flow
 statements, foreign currency, or production operations. Large-book read models
-remain an area for further work. The [core web goal](../reference/core-web-app-goal.md)
+remain an area for further work. The core web goal
 records the full milestone and acceptance criteria.

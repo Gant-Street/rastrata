@@ -198,7 +198,7 @@ export function DateField(props: {
       }}
       isDateUnavailable={(day) => outside(day.toString())}
       {...(isDate(props.value) ? {} : { defaultFocusedValue: calendarDay(localToday()) })}
-      positioning={{ placement: "bottom-start" }}
+      positioning={{ strategy: "fixed", placement: "bottom-start", gutter: 6, flip: true }}
       // The calendar is in the page only while it is open: a screen has several dates, and a closed calendar's
       // days would still answer to a search for the field's label.
       lazyMount

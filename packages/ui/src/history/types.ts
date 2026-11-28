@@ -33,7 +33,11 @@ export interface HistoryPreviewView {
     readonly suggestedAccount?: string | null;
   }[];
   readonly unmapped: number;
-  readonly problems: readonly { readonly row: number; readonly message: string }[];
+  readonly problems: readonly {
+    readonly row: number;
+    readonly code?: string;
+    readonly message: string;
+  }[];
   readonly problemCount: number;
   readonly conflicts: readonly string[];
   readonly alreadyImported: number;
@@ -43,9 +47,25 @@ export interface HistoryPreviewView {
 
 export type HistoryStage = "review" | "importing" | "stopped" | "done";
 
+/** One imported fiscal year as shown in the persistent Years brought in ledger. */
+export interface HistoryYearStatusView {
+  readonly fiscalYear: number;
+  readonly startsOn: string;
+  readonly endsOn: string;
+  readonly entries: number;
+  readonly closed: boolean;
+  readonly openPeriods: number;
+  readonly tieOut: {
+    readonly asOf: string;
+    readonly tied: boolean;
+    readonly differing: number;
+    readonly unmapped: number;
+  } | null;
+}
+
 /** What a comparison with the old books' trial balance says, as the review shows it. */
 export interface TieOutView {
-  readonly asOf: string;
+  readonly asOf: string | null;
   readonly tied: boolean;
   readonly differing: number;
   /** The accounts that differ, each with the old books' figure, the book's and the difference. */
@@ -58,6 +78,10 @@ export interface TieOutView {
   }[];
   /** Accounts of the file the book has none for, with the balance the file gives each. */
   readonly unmapped: readonly string[];
-  readonly problems: readonly { readonly row: number; readonly message: string }[];
+  readonly problems: readonly {
+    readonly row: number;
+    readonly code?: string;
+    readonly message: string;
+  }[];
   readonly problemCount: number;
 }

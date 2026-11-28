@@ -5,7 +5,12 @@ import { afterEach, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Account, WORKSPACE_KEY } from "../../src/account";
-import { takeEarlyService, takeEarlyToken } from "../../src/early";
+import {
+  takeEarlyConfig,
+  takeEarlyService,
+  takeEarlySession,
+  takeEarlyToken,
+} from "../../src/early";
 import { readService } from "../../src/service-state";
 
 const html = readFileSync(join(import.meta.dir, "..", "..", "index.html"), "utf8");
@@ -265,4 +270,121 @@ test("a request of the first lines that never came back is asked again at once a
   earlyToken(Promise.resolve(tokenAnswer("not-yours")), "wsp_bbbb");
   const other = new Account({ ask: async () => tokenAnswer("own"), storage: notes() });
   expect(await other.authorization()).toBe("Bearer own");
+});
+
+// ---- the sign-in page's early requests (signin.html) -------------------------------------------------
+
+const signinHtml = readFileSync(join(import.meta.dir, "..", "..", "signin.html"), "utf8");
+const signinHead = signinHtml.slice(0, signinHtml.indexOf("</head>"));
+const signinScripts = [...signinHead.matchAll(SCRIPT)];
+const signinEarly = signinScripts.find((script) => (script[1] ?? "").includes("__rastrataEarly"));
+
+interface SignInWindow {
+  __rastrataEarly?: {
+    service?: Promise<Response>;
+    config?: Promise<Response | null>;
+    session?: Promise<Response | null>;
+  };
+}
+
+function runSignIn(fetcher: unknown, window: SignInWindow = {}): SignInWindow {
+  new Function("fetch", "window", signinEarly?.[1] ?? "throw new Error('no such script')")(
+    fetcher,
+    window,
+  );
+  return window;
+}
+
+test("signin.html's early script sits in head before title, styles and code, and chains config and session only when accounts are enabled", async () => {
+  expect(signinEarly).toBeDefined();
+  const at = signinEarly?.index ?? -1;
+  for (const later of ["<title>", '<link rel="stylesheet"', '<script type="module"'])
+    expect(signinHead.indexOf(later), later).toBeGreaterThan(at);
+  expect(signinScripts).toHaveLength(2);
+
+  // Hosted mode (`accounts: true`): starts /health immediately, then chains /auth/config and /auth/get-session.
+  const hostedCalls: Call[] = [];
+  const hostedWindow = runSignIn((url: string, init?: RequestInit) => {
+    hostedCalls.push({ url, init });
+    if (url === "/health")
+      return Promise.resolve(
+        new Response(JSON.stringify({ service: "rastrata", hosted: { accounts: true } }), {
+          headers: { "content-type": "application/json" },
+        }),
+      );
+    if (url === "/auth/config")
+      return Promise.resolve(
+        new Response(JSON.stringify({ captcha: null, billing: true }), {
+          headers: { "content-type": "application/json" },
+        }),
+      );
+    return Promise.resolve(
+      new Response(JSON.stringify({ user: { id: "usr_1", email: "ann@example.com" } }), {
+        headers: { "content-type": "application/json" },
+      }),
+    );
+  }, globalThis as SignInWindow);
+  expect(hostedWindow.__rastrataEarly?.service).toBeInstanceOf(Promise);
+  expect((await readService()).accounts).toBe(true);
+  const asked: string[] = [];
+  const account = new Account({
+    ask: async (path) => {
+      asked.push(String(path));
+      return new Response("{}");
+    },
+  });
+  const [cfg, sess] = await Promise.all([account.config(), account.session()]);
+  expect(cfg).toEqual({ ok: true, value: { captcha: null, billing: true } });
+  expect(sess).toEqual({ ok: true, value: { id: "usr_1", email: "ann@example.com" } });
+  expect(hostedCalls.map((c) => c.url)).toEqual(["/health", "/auth/config", "/auth/get-session"]);
+  expect(asked).toEqual([]);
+  // Taken once.
+  expect(takeEarlyConfig()).toBeNull();
+  expect(takeEarlySession()).toBeNull();
+
+  // Local owner-key mode (`accounts: false`): never touches /auth/* (no 404 console noise).
+  const localCalls: Call[] = [];
+  const localWindow = runSignIn((url: string, init?: RequestInit) => {
+    localCalls.push({ url, init });
+    return Promise.resolve(
+      new Response(JSON.stringify({ service: "rastrata", hosted: { accounts: false } }), {
+        headers: { "content-type": "application/json" },
+      }),
+    );
+  });
+  expect(await localWindow.__rastrataEarly?.config).toBeNull();
+  expect(await localWindow.__rastrataEarly?.session).toBeNull();
+  expect(localCalls.map((c) => c.url)).toEqual(["/health"]);
+});
+
+test("signin.html's early script falls back cleanly on rejected fetches and leaves no unhandled rejections", async () => {
+  (globalThis as SignInWindow).__rastrataEarly = {
+    config: Promise.reject(new Error("offline")),
+    session: Promise.resolve(null),
+  };
+  const asked: string[] = [];
+  const account = new Account({
+    ask: async (path) => {
+      asked.push(String(path));
+      if (path === "/auth/config")
+        return new Response(JSON.stringify({ captcha: null }), {
+          headers: { "content-type": "application/json" },
+        });
+      return new Response("null", { headers: { "content-type": "application/json" } });
+    },
+  });
+  expect(await account.config()).toEqual({ ok: true, value: { captcha: null } });
+  expect(await account.session()).toEqual({ ok: true, value: null });
+  expect(asked).toEqual(["/auth/config", "/auth/get-session"]);
+
+  const code = `
+    const fetch = () => Promise.reject(new Error("offline"));
+    const window = {};
+    (function (fetch, window) {${signinEarly?.[1] ?? ""}})(fetch, window);
+    setTimeout(() => process.exit(0), 50);
+  `;
+  const child = Bun.spawn([process.execPath, "--eval", code], { stdout: "pipe", stderr: "pipe" });
+  const [status, stderr] = await Promise.all([child.exited, new Response(child.stderr).text()]);
+  expect(stderr).toBe("");
+  expect(status).toBe(0);
 });

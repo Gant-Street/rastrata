@@ -28,11 +28,15 @@ export const GRANTABLE_PERMISSIONS = [
 ] as const satisfies readonly BusinessPermission[];
 export type GrantablePermission = (typeof GRANTABLE_PERMISSIONS)[number];
 
-/** Presets the owner is offered. The default for an agent is to read and draft; the owner posts. */
+/** Presets the owner is offered. The default for an agent is to read and draft; the owner posts.
+ * `auto` grants every grantable book permission (still never `provision`, so an agent can never mint
+ * or revoke credentials, manage workspace members or billing, or delete a workspace). `bookkeeper` is
+ * kept as an alias for older scripts and commands. */
 export const TOKEN_PRESETS: Readonly<Record<string, readonly GrantablePermission[]>> = {
   "read-only": ["read"],
   draft: ["read", "draft"],
   bookkeeper: ["read", "draft", "post"],
+  auto: ["read", "draft", "post", "configure", "correct", "close"],
 };
 
 export const DEFAULT_TOKEN_DAYS = 90;

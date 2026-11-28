@@ -3,7 +3,6 @@ import { createEffect, createSignal, For, on, onCleanup, onMount, Show } from "s
 import { Portal } from "solid-js/web";
 import { Button } from "./button";
 import { Dialog } from "./dialog";
-import { Details, DetailsList } from "./kit/details";
 import { Money } from "./money";
 import { Notice, Status } from "./notice";
 import { TextField } from "./text-field";
@@ -182,18 +181,6 @@ export function EntryInspector(props: {
                   disabled={saving()}
                 />
               </div>
-              {/* The identifier that names the entry in the book is machine detail: one click away. */}
-              <Show when={label() !== props.entry.id}>
-                <div class="rt-inspector-details">
-                  <Details summary={m().details}>
-                    <DetailsList
-                      items={[
-                        { label: m().entryId, value: props.entry.id, mono: true, copy: true },
-                      ]}
-                    />
-                  </Details>
-                </div>
-              </Show>
               <Show when={(props.actions ?? []).length > 0}>
                 <div class="rt-inspector-actions">
                   <For each={props.actions}>

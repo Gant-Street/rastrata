@@ -195,7 +195,7 @@ function ReportsIndex() {
       <div class="rt-report-index">
         <For each={groups()}>
           {(group) => (
-            <section aria-labelledby={`reports-${group.id}`}>
+            <section class="rt-sheet" aria-labelledby={`reports-${group.id}`}>
               <h2 id={`reports-${group.id}`} class="rt-report-index-title">
                 {group.label}
               </h2>
@@ -685,7 +685,7 @@ function StatementPage() {
             <Show when={state().revision}>
               <p class="rt-hint">{t().pinned}</p>
             </Show>
-            <div class="rt-report-page">
+            <div class="rt-report-page rt-sheet">
               <ReportControls
                 calendar={fiscal()}
                 range={state().range}

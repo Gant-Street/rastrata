@@ -46,7 +46,7 @@ they do not belong to. A period close records the hash of the report it closed o
 
 The screen, and every call that omits `revision`, reads the **current** book with an as-of date.
 Reading an older revision replays the ledger to that point, which costs about a millisecond an entry for
-a book made since 2026-10-07 and was quadratic in the number of journals before (see [the scale limit](../reference/program/main.md#the-scale-limit-and-what-we-do-about-it)).
+a book made since 2026-10-07 and was quadratic in the number of journals before (see the scale limit).
 So a pinned read is for callers that must reproduce an old report exactly (an agent verifying a
 close, `rastrata reports --revision N`), and `activity.get` takes `revision` only as an option. The
 price of reading the current book is that a report on screen can be older than the book; the page
@@ -162,7 +162,7 @@ function, which re-reads every revision and re-checks every hash and link, is wh
 verification (the backup verification, `rastrata verify`, the restore drill) compares them with, and
 the tests compare them with it at every step of random books. The lane record says in plain words
 what that does and does not guard
-([hostread](../reference/program/hosting/hostread.md), "What 'independently rebuilt' means now").
+(hostread, "What 'independently rebuilt' means now").
 The screen also checks the accounting equation and the cash tie again in the browser with exact cents. It
 says nothing while they hold (the totals of the statement already show it, and the cash flow ends with the
 cash it started and ended with), and says so at the top, with the difference, if either ever disagreed.
@@ -183,7 +183,7 @@ always the state before it plus one command, so the compiler keeps what it works
 journals in date order, every account's postings added up by date, the chart in force over time, the
 opening entry and the kernel's balances to check against) and carries it from one state to the next
 by the revisions between them (`reports/ledger.ts`; the lane record is
-[hostread](../reference/program/hosting/hostread.md)). The first report on a book in a process builds
+hostread). The first report on a book in a process builds
 all of it, which costs the book and nothing like the kernel's rebuild of its balances: 3 ms at a
 thousand journals, about 10 ms at 5,000 and 45 ms at 20,000, because the replay that precedes it has
 carried the balances along. Every report after that costs the posting, not the book. Measured with

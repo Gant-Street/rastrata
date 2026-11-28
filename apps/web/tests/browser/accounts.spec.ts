@@ -1436,16 +1436,11 @@ test("an owner connects an agent with a code that works once: the command line e
     .getByRole("link", { name: "Agents", exact: true })
     .click();
   await expect(page.getByRole("heading", { level: 1, name: "Agents" })).toBeVisible();
-  await expect(page.locator(".rt-agent-step-title")).toHaveText([
-    "What may it do?",
-    "Run this where your agent works",
-    "Then ask it",
-  ]);
-  const choices = page.getByRole("radiogroup", { name: "What may it do?" });
-  // The owner may give all three; none of them closes a month.
+  const choices = page.getByRole("radiogroup", { name: "Access level" });
+  // The owner may give all three.
   await expect(choices.getByRole("radio")).toHaveCount(3);
   await expect(choices.getByRole("radio", { name: /Prepare, for my approval/ })).toBeChecked();
-  await expect(page.getByText("Nothing is connected yet.")).toBeVisible();
+  await expect(page.getByText("No agents connected yet.")).toBeVisible();
   const command = page.locator(".rt-agent-code");
   await expect(command).toHaveCount(0);
   // The command needs the command line: the way to get it is beside the button, and opens in a tab of its own.
@@ -1532,16 +1527,18 @@ test("an owner connects an agent with a code that works once: the command line e
     "/changes?who=agent",
   );
 
-  // Another, that runs the books: the choice is in the code.
-  await choices.getByRole("radio", { name: /Run the books/ }).check({ force: true });
-  await expect(page.locator(".rt-agent-ask")).toHaveText("“Do this week’s bookkeeping.”");
+  // Another, with full auto access: the choice is in the code.
+  await choices.getByRole("radio", { name: /Auto/ }).check({ force: true });
+  await expect(page.locator(".rt-agent-ask")).toContainText(
+    "“Set up my books and migrate my history from Xero.”",
+  );
   await page.getByRole("button", { name: "Get the command" }).click();
   await expect(command).toBeVisible();
   const next = /connect (\S+)/.exec((await command.textContent()) ?? "")?.[1];
   // Changing one's mind takes the code off the screen (it was made for the other choice), and asking again ends it.
-  await choices.getByRole("radio", { name: "Read only." }).check({ force: true });
+  await choices.getByRole("radio", { name: /Read only/ }).check({ force: true });
   await expect(command).toHaveCount(0);
-  await choices.getByRole("radio", { name: /Run the books/ }).check({ force: true });
+  await choices.getByRole("radio", { name: /Auto/ }).check({ force: true });
   await page.getByRole("button", { name: "Get the command" }).click();
   await expect(command).toBeVisible();
   const latest = /connect (\S+)/.exec((await command.textContent()) ?? "")?.[1];
@@ -1549,11 +1546,18 @@ test("an owner connects an agent with a code that works once: the command line e
   expect((await connect("Old code", next)).status()).toBe(401);
   const second = await connect("Codex weekly routine", latest);
   expect(second.status(), await second.text()).toBe(201);
-  expect(((await second.json()) as Json).key.scopes).toEqual(["read", "draft", "post"]);
+  expect(((await second.json()) as Json).key.scopes).toEqual([
+    "read",
+    "draft",
+    "post",
+    "configure",
+    "correct",
+    "close",
+  ]);
   const routine = page
     .locator(".rt-agent-connected-row")
     .filter({ hasText: "Codex weekly routine" });
-  await expect(routine).toContainText("Run the books", { timeout: 20_000 });
+  await expect(routine).toContainText("Auto", { timeout: 20_000 });
 
   // Disconnected from the page, after one question: it is gone from the list, and its next exchange is refused.
   await page.getByRole("button", { name: "Disconnect Agent on studio-mac" }).click();
@@ -1585,7 +1589,7 @@ test("the Agents page of a workspace whose book is not set up yet is the same th
   await page.goto(`${base}/settings/agent`);
   await expect(page.getByRole("heading", { level: 1, name: "Agents" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Get the command" })).toBeVisible();
-  await expect(page.getByText("Nothing is connected yet.")).toBeVisible();
+  await expect(page.getByText("No agents connected yet.")).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
   expect(watched.problems).toEqual([]);
 });

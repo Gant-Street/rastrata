@@ -8,7 +8,7 @@
  * Every function that talks to the control plane answers with a `Result`: either the value, or what went wrong in the words the control plane chose for a
  * person, with its status and code for the page to act on. None throws for an answer the control plane gave. */
 import type { Authorizer } from "./ambient";
-import { takeEarlyToken } from "./early";
+import { takeEarlyConfig, takeEarlySession, takeEarlyToken } from "./early";
 
 export type Role = "owner" | "admin" | "accountant" | "member";
 
@@ -295,23 +295,26 @@ export class Account implements Authorizer {
       body?: unknown;
       headers?: Record<string, string>;
       /** The request the page's first lines have already made for this call (early.ts): its answer is used in place of asking. */
-      early?: Promise<Response>;
+      early?: Promise<Response> | Response;
     } = {},
   ): Promise<Result<T>> {
     let response: Response;
     try {
-      response = await (options.early !== undefined
-        ? within(options.early, 15_000)
-        : this.#ask(path, {
-            method,
-            headers: {
-              ...(options.body === undefined ? {} : { "content-type": "application/json" }),
-              ...options.headers,
-            },
-            ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-            cache: "no-store",
-            signal: AbortSignal.timeout(15_000),
-          }));
+      response =
+        options.early !== undefined
+          ? options.early instanceof Response
+            ? options.early
+            : await within(options.early, 15_000)
+          : await this.#ask(path, {
+              method,
+              headers: {
+                ...(options.body === undefined ? {} : { "content-type": "application/json" }),
+                ...options.headers,
+              },
+              ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+              cache: "no-store",
+              signal: AbortSignal.timeout(15_000),
+            });
     } catch {
       return { ok: false, status: 0, code: "unreachable", message: UNREACHABLE, retryAfter: null };
     }
@@ -363,6 +366,16 @@ export class Account implements Authorizer {
     };
   }
 
+  async #takeEarly(taken: Promise<Response | null> | null): Promise<Response | undefined> {
+    if (taken === null) return undefined;
+    try {
+      const response = await within(taken, 15_000);
+      return response ?? undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   /** What the sign-in page needs before anyone is signed in: whether to show the bot check, and with which key. */
   async config(): Promise<
     Result<{
@@ -372,14 +385,17 @@ export class Account implements Authorizer {
       stripeApp?: boolean;
     }>
   > {
-    return this.#call("GET", "/auth/config");
+    const early = await this.#takeEarly(takeEarlyConfig());
+    return this.#call("GET", "/auth/config", early === undefined ? {} : { early });
   }
 
   /** Who is signed in, or null. A failure to reach the control plane is a failure, not a null: a person is not signed out because a request did not come back. */
   async session(): Promise<Result<Person | null>> {
+    const early = await this.#takeEarly(takeEarlySession());
     const answer = await this.#call<{ user?: { id?: unknown; email?: unknown } } | null>(
       "GET",
       "/auth/get-session",
+      early === undefined ? {} : { early },
     );
     if (!answer.ok) return answer;
     const user = answer.value?.user;

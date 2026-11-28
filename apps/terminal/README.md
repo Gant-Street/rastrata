@@ -118,7 +118,7 @@ never written to the request journal, and the reply to `tokens create` is never 
 init --agent claude|codex|opencode|all` writes the runbook and guide into a project (never a secret),
 `agent guide` prints the guide and `agent status` says who the service thinks you are and whether it is
 open. `rastrata schema --check [--live]` compares this build, and a running service, with the frozen
-contract ([policy](../../docs/reference/contract-policy.md)). See
+contract (policy). See
 [Connect your agent](../../docs/how-to/connect-your-agent.md).
 
 The schema and TypeScript/Go bindings are generated from

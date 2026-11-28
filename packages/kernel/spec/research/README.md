@@ -6,7 +6,7 @@ whether the same economic facts produce the same accepted state, lot allocation,
 basis, gain, valuation, and failure behavior.
 
 The reference commits are pinned in
-[source register](../../../../docs/reference/source-register.md). The
+source register. The
 checkouts under `references/` are inputs pinned as optional Git submodules. Build products
 must stay outside this repository.
 

@@ -42,6 +42,7 @@ export type JournalDraftData = {
   readonly narration: string;
   readonly source?: SourceEvent;
   readonly lines: readonly JournalLine[];
+  readonly workpaper?: string;
 };
 export type SavedDraft = {
   readonly id: string;
@@ -295,6 +296,8 @@ export type JournalEntry = {
   readonly currency: string;
   readonly correction: Correction | null;
   readonly source?: JournalSource;
+  readonly evidenceReference?: string;
+  readonly workpaper?: string;
   readonly lines: readonly EntryLine[];
 };
 export type OperationStatus = {
@@ -1247,6 +1250,7 @@ export type BookSettings = {
   readonly showAccountNumbers: boolean;
   readonly acceptMode: "post" | "draft";
   readonly entity?: BookEntityProfile;
+  readonly policies?: readonly string[];
 };
 export type BookUpdateInput = {
   readonly name?: string;
@@ -1254,6 +1258,7 @@ export type BookUpdateInput = {
   readonly showAccountNumbers?: boolean;
   readonly acceptMode?: "post" | "draft";
   readonly entity?: BookEntityProfile;
+  readonly policies?: readonly string[];
 };
 export type BookUpdateResult = {
   readonly name: string;
@@ -1318,7 +1323,7 @@ export type HistoryPreview = {
 };
 export type TieOutInput = {
   readonly file: string;
-  readonly asOf: string;
+  readonly asOf?: string;
   readonly map?: readonly HistoryMapping[];
 };
 export type TieOutRow = {
@@ -1329,7 +1334,7 @@ export type TieOutRow = {
   readonly difference: string;
 };
 export type TieOut = {
-  readonly asOf: string;
+  readonly asOf: string | null;
   readonly tied: boolean;
   readonly accounts: readonly TieOutRow[];
   readonly differing: number;
@@ -1337,6 +1342,36 @@ export type TieOut = {
   readonly fileTotal: string;
   readonly problems: readonly HistoryProblem[];
   readonly problemCount: number;
+};
+export type HistoryStatusTieOut = {
+  readonly asOf: string;
+  readonly file: string;
+  readonly tied: boolean;
+  readonly differing: number;
+  readonly unmapped: number;
+  readonly checkedAt: string;
+};
+export type HistoryStatusYear = {
+  readonly fiscalYear: number;
+  readonly startsOn: string;
+  readonly endsOn: string;
+  readonly entries: number;
+  readonly historyEntries: number;
+  readonly closed: boolean;
+  readonly openPeriods: number;
+  readonly tieOut: HistoryStatusTieOut | null;
+};
+export type HistoryStatusXeroChart = {
+  readonly importedAt: string | null;
+  readonly accounts: number;
+};
+export type HistoryStatus = {
+  readonly configured: boolean;
+  readonly booksStartOn: string | null;
+  readonly historyImported: boolean;
+  readonly lastEntryDate: string | null;
+  readonly xeroChart: HistoryStatusXeroChart;
+  readonly years: readonly HistoryStatusYear[];
 };
 export type HistoryFailure = {
   readonly key: string;
@@ -3300,6 +3335,83 @@ export type ReportCalendar = {
   readonly latestPostingDate: string | null;
   readonly fiscalYears: readonly FiscalYear[];
 };
+export type VarianceCompare = "previousPeriod" | "previousYear";
+export type VarianceStatement = "profit-loss" | "balance-sheet";
+export type VarianceKind = "increase" | "decrease" | "new" | "dropped" | "sign_flip";
+export type VarianceInput = {
+  readonly asOf: string;
+  readonly from?: string;
+  readonly revision?: string;
+  readonly basis?: ReportBasis;
+  readonly compare?: VarianceCompare;
+  readonly minAmount?: string;
+  readonly minPercent?: number;
+};
+export type VarianceThresholds = { readonly minAmount: string; readonly minPercent: number };
+export type VarianceAccount = {
+  readonly statement: VarianceStatement;
+  readonly accountId: string;
+  readonly code: string;
+  readonly name: string;
+  readonly role:
+    | "asset"
+    | "liability"
+    | "equity"
+    | "income"
+    | "expense"
+    | "gain"
+    | "unrealizedGain";
+  readonly current: string;
+  readonly prior: string;
+  readonly change: string;
+  readonly changePercent: string | null;
+  readonly kind: VarianceKind;
+  readonly summary: string;
+};
+export type VarianceMissingPayee = {
+  readonly payeeId: string;
+  readonly name: string;
+  readonly direction: "spent" | "received";
+  readonly priorAverage: string;
+  readonly lastAmount: string;
+  readonly lastMonth: string;
+  readonly monthsPresent: number;
+  readonly summary: string;
+};
+export type VarianceUnusualBalance = {
+  readonly accountId: string;
+  readonly code: string;
+  readonly name: string;
+  readonly role:
+    | "asset"
+    | "liability"
+    | "equity"
+    | "income"
+    | "expense"
+    | "gain"
+    | "unrealizedGain";
+  readonly balance: string;
+  readonly kind: "unusual_side" | "clearing_balance";
+  readonly summary: string;
+};
+export type VarianceReport = {
+  readonly compilerVersion: string;
+  readonly populationHash: string;
+  readonly bookRevision: string;
+  readonly postingSequence: string;
+  readonly asOf: string;
+  readonly periodStart: string;
+  readonly currency: string;
+  readonly basis: ReportBasis;
+  readonly fiscalYear: FiscalYear;
+  readonly comparison: ReportComparison | null;
+  readonly thresholds: VarianceThresholds;
+  readonly accountCount: number;
+  readonly accounts: readonly VarianceAccount[];
+  readonly missingPayees: readonly VarianceMissingPayee[];
+  readonly unusualBalances: readonly VarianceUnusualBalance[];
+  readonly warnings: readonly ReportWarning[];
+};
 export type RuleCondition = {
   readonly field:
     | "description"
@@ -3752,6 +3864,7 @@ export type OpeningInput = {
   readonly offsetAccountId?: string;
   readonly balances?: readonly OpeningBalanceEntry[];
   readonly csv?: string;
+  readonly file?: string;
 };
 export type OpeningIssue = {
   readonly severity: OpeningSeverity;
@@ -4109,6 +4222,7 @@ export type XeroChoice = {
 };
 export type XeroChartInput = {
   readonly text?: string;
+  readonly file?: string;
   readonly name?: string;
   readonly overrides?: readonly XeroChoice[];
   readonly decimal?: XeroDecimal;
@@ -4192,7 +4306,8 @@ export type XeroChartPreview = {
   readonly issues: readonly XeroIssue[];
 };
 export type XeroChartImportInput = {
-  readonly text: string;
+  readonly text?: string;
+  readonly file?: string;
   readonly name?: string;
   readonly overrides?: readonly XeroChoice[];
   readonly decimal?: XeroDecimal;
@@ -4222,7 +4337,8 @@ export type XeroTbStatus =
   | "profit_loss"
   | "retained_earnings";
 export type XeroTbInput = {
-  readonly text: string;
+  readonly text?: string;
+  readonly file?: string;
   readonly name?: string;
   readonly asOf?: string;
   readonly decimal?: XeroDecimal;
@@ -4282,7 +4398,8 @@ export type XeroTbPreview = {
 };
 export type XeroTbImported = { readonly preview: XeroTbPreview; readonly replaced: boolean };
 export type XeroAtInput = {
-  readonly text: string;
+  readonly text?: string;
+  readonly file?: string;
   readonly name?: string;
   readonly decimal?: XeroDecimal;
   readonly dateOrder?: XeroDateOrder;
@@ -5542,6 +5659,7 @@ export type TaxAdjustmentImported = {
 export interface ApplicationInputs {
   readonly "book.get": Empty;
   readonly "book.setup": BookSetup;
+  readonly "book.configure": BookSetup;
   readonly "capabilities.get": Empty;
   readonly "accounts.list": Empty;
   readonly "accounts.prepareCreate": AccountCreateInput;
@@ -5595,9 +5713,11 @@ export interface ApplicationInputs {
   readonly "inbox.undo": InboxUndoInput;
   readonly "inbox.recategorize": InboxRecategorizeInput;
   readonly "book.update": BookUpdateInput;
+  readonly "history.status": Empty;
   readonly "history.preview": HistoryInput;
   readonly "history.import": HistoryInput;
   readonly "history.tieOut": TieOutInput;
+  readonly "history.recordTieOut": TieOutInput;
   readonly "inbox.list": InboxListInput;
   readonly "inbox.texts": InboxTextsInput;
   readonly "inbox.get": InboxGetInput;
@@ -5660,6 +5780,7 @@ export interface ApplicationInputs {
   readonly "reports.largest": LargestInput;
   readonly "reports.export": ReportExportInput;
   readonly "reports.calendar": Empty;
+  readonly "reports.variance": VarianceInput;
   readonly "activity.get": ActivityInput;
   readonly "rules.list": RuleListInput;
   readonly "rules.get": RuleGetInput;
@@ -5733,6 +5854,7 @@ export interface ApplicationInputs {
 export interface ApplicationOutputs {
   readonly "book.get": BookContext;
   readonly "book.setup": SetupResult;
+  readonly "book.configure": SetupResult;
   readonly "capabilities.get": Capabilities;
   readonly "accounts.list": AccountList;
   readonly "accounts.prepareCreate": PreparedOperation;
@@ -5786,9 +5908,11 @@ export interface ApplicationOutputs {
   readonly "inbox.undo": InboxUndoReport;
   readonly "inbox.recategorize": InboxRecategorizeReport;
   readonly "book.update": BookUpdateResult;
+  readonly "history.status": HistoryStatus;
   readonly "history.preview": HistoryPreview;
   readonly "history.import": HistoryProgress;
   readonly "history.tieOut": TieOut;
+  readonly "history.recordTieOut": TieOut;
   readonly "inbox.list": InboxPage;
   readonly "inbox.texts": InboxTexts;
   readonly "inbox.get": InboxDetail;
@@ -5851,6 +5975,7 @@ export interface ApplicationOutputs {
   readonly "reports.largest": Largest;
   readonly "reports.export": ReportExport;
   readonly "reports.calendar": ReportCalendar;
+  readonly "reports.variance": VarianceReport;
   readonly "activity.get": AccountActivity;
   readonly "rules.list": RuleList;
   readonly "rules.get": RuleDetail;
@@ -5923,6 +6048,7 @@ export interface ApplicationOutputs {
 }
 export const WRITE_OPERATIONS = [
   "book.setup",
+  "book.configure",
   "accounts.prepareCreate",
   "accounts.prepareChange",
   "drafts.create",
@@ -5957,6 +6083,7 @@ export const WRITE_OPERATIONS = [
   "inbox.recategorize",
   "book.update",
   "history.import",
+  "history.recordTieOut",
   "inbox.categorize",
   "inbox.accept",
   "inbox.exclude",

@@ -9,6 +9,7 @@ import {
   blankEntryLine,
   Button,
   DateValue,
+  Details,
   EntryBar,
   EntrySource,
   entryIds,
@@ -25,6 +26,7 @@ import {
   Notice,
   PageHeader,
   Status,
+  TextArea,
   TextField,
   useToast,
   useUi,
@@ -74,6 +76,7 @@ const canonical = (data: {
   date: string;
   reference: string;
   narration: string;
+  workpaper?: string | undefined;
   lines: readonly EntryLine[];
   source?: { id: string; description: string; evidenceReference?: string | undefined } | undefined;
 }): string =>
@@ -81,6 +84,7 @@ const canonical = (data: {
     data.date,
     data.reference,
     data.narration,
+    data.workpaper ?? "",
     data.lines.map((line) => [line.accountId, line.debit, line.credit]),
     data.source
       ? [data.source.id, data.source.description, data.source.evidenceReference ?? ""]
@@ -119,6 +123,8 @@ export function NewJournal() {
   const [date, setDate] = createSignal("");
   const [reference, setReference] = createSignal("");
   const [description, setDescription] = createSignal("");
+  const [workpaper, setWorkpaper] = createSignal("");
+  const [workpaperOpen, setWorkpaperOpen] = createSignal(false);
   const [lines, setLines] = createSignal<EntryLine[]>([blankEntryLine(), blankEntryLine()]);
   const [sourceId, setSourceId] = createSignal("");
   const [sourceDescription, setSourceDescription] = createSignal("");
@@ -158,21 +164,25 @@ export function NewJournal() {
     const source = saved()?.data.source ?? sourceRecord()?.source;
     return source?.id === sourceId().trim() ? source : undefined;
   };
-  const data = () => ({
-    date: shownDate(),
-    reference: reference().trim(),
-    narration: description().trim(),
-    lines: normalizedEntryLines(lines()),
-    ...(sourceId().trim()
-      ? {
-          source: retainedSource() ?? {
-            id: sourceId().trim(),
-            description: sourceDescription(),
-            ...(evidence() ? { evidenceReference: evidence() } : {}),
-          },
-        }
-      : {}),
-  });
+  const data = () => {
+    const note = workpaper().trim();
+    return {
+      date: shownDate(),
+      reference: reference().trim(),
+      narration: description().trim(),
+      lines: normalizedEntryLines(lines()),
+      ...(note ? { workpaper: note } : {}),
+      ...(sourceId().trim()
+        ? {
+            source: retainedSource() ?? {
+              id: sourceId().trim(),
+              description: sourceDescription(),
+              ...(evidence() ? { evidenceReference: evidence() } : {}),
+            },
+          }
+        : {}),
+    };
+  };
   const reviewCurrent = () => reviewed() === canonical(data());
   /** A draft that is not a draft any more (posting, rejected, posted) is not edited: it is recovered first. */
   const locked = () => saved() !== null && saved()?.status !== "draft";
@@ -202,6 +212,8 @@ export function NewJournal() {
     setDate(draft.data.date);
     setReference(draft.data.reference);
     setDescription(draft.data.narration);
+    setWorkpaper(draft.data.workpaper ?? "");
+    if (draft.data.workpaper?.trim()) setWorkpaperOpen(true);
     setSourceId(draft.data.source?.id ?? "");
     setSourceDescription(draft.data.source?.description ?? "");
     setEvidence(draft.data.source?.evidenceReference ?? "");
@@ -572,6 +584,23 @@ export function NewJournal() {
                     focusLater(entryIds.account(Math.min(index, last)));
                   }}
                 />
+                <div class="rt-entry-workpaper">
+                  <Details
+                    summary={w.fields.workpaperSummary}
+                    open={workpaperOpen()}
+                    onOpenChange={setWorkpaperOpen}
+                  >
+                    <TextArea
+                      label={w.fields.workpaper}
+                      hint={w.fields.workpaperHint}
+                      rows={5}
+                      maxLength={16_000}
+                      disabled={locked()}
+                      value={workpaper()}
+                      onInput={(event) => setWorkpaper(event.currentTarget.value)}
+                    />
+                  </Details>
+                </div>
                 <Show when={sourceId().trim() !== ""}>
                   <EntrySource
                     open={sourceOpen()}

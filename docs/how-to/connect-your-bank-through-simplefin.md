@@ -163,5 +163,5 @@ transactions, read investment holdings, or let an agent connect, disconnect or t
 (an agent can check the status, link and unlink an account you named, and sync).
 <!-- help: skip -->
 How this was built and
-checked, and what is still open, is in [the bank feed lane's record](../reference/program/bankfeed.md).
+checked, and what is still open, is in the bank feed lane's record.
 <!-- help: end -->

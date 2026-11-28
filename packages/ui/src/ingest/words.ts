@@ -260,10 +260,7 @@ export const words = {
   fromBatch: (provider: string, row: number) => `${provider}, item ${row}`,
   imported: "Imported",
   fetched: "Received",
-  archivedAs: "Archived file (SHA-256)",
   rawExcerpt: "As received",
-  ledgerSource: "Ledger source identity",
-  evidence: "Evidence reference",
   history: "History",
   historyKind: {
     categorize: "Categorized",

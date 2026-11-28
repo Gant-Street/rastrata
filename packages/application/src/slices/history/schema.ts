@@ -84,7 +84,6 @@ export const historySchema: SliceSchema = {
     }),
     TieOutInput: object({ file: hash, asOf: date, map: array(ref("HistoryMapping"), 500) }, [
       "file",
-      "asOf",
     ]),
     TieOutRow: object({
       account: text(20),
@@ -94,7 +93,7 @@ export const historySchema: SliceSchema = {
       difference: signedMoney,
     }),
     TieOut: object({
-      asOf: date,
+      asOf: nullable(date),
       tied: flag,
       accounts: array(ref("TieOutRow"), 500),
       differing: count,
@@ -102,6 +101,36 @@ export const historySchema: SliceSchema = {
       fileTotal: signedMoney,
       problems: array(ref("HistoryProblem"), 100),
       problemCount: count,
+    }),
+    HistoryStatusTieOut: object({
+      asOf: date,
+      file: hash,
+      tied: flag,
+      differing: count,
+      unmapped: count,
+      checkedAt: text(40),
+    }),
+    HistoryStatusYear: object({
+      fiscalYear: { type: "integer", minimum: 2000, maximum: 2100 },
+      startsOn: date,
+      endsOn: date,
+      entries: count,
+      historyEntries: count,
+      closed: flag,
+      openPeriods: count,
+      tieOut: nullable(ref("HistoryStatusTieOut")),
+    }),
+    HistoryStatusXeroChart: object({
+      importedAt: nullable(text(40)),
+      accounts: count,
+    }),
+    HistoryStatus: object({
+      configured: flag,
+      booksStartOn: nullable(date),
+      historyImported: flag,
+      lastEntryDate: nullable(date),
+      xeroChart: ref("HistoryStatusXeroChart"),
+      years: array(ref("HistoryStatusYear"), 101),
     }),
     HistoryFailure: object({ key: text(60), date, code: text(80), message: text(600) }),
     HistoryProgress: object({
@@ -116,8 +145,16 @@ export const historySchema: SliceSchema = {
   },
   operations: [
     operation(
+      "history.status",
+      "Where bringing in past books stands: whether the book is configured, when the books start, whether a Xero chart has been imported, and each fiscal year with entries (entry count, open/closed status, and the latest recorded trial-balance tie-out). Read-only; works before setup.",
+      "read",
+      "Empty",
+      false,
+      "HistoryStatus",
+    ),
+    operation(
       "history.preview",
-      "Read an uploaded journal file (a CSV with one row for each line of an entry: a date, an account, a debit and a credit, and optionally an entry number, a reference and a description) and say what importing it would do, without changing anything: how many entries and lines, the dates they cover and by fiscal year, how each account of the file maps to the book's accounts, every problem with its row number, and whatever the book already holds that the history would meet. An entry with a problem is never guessed at: the file is ready only when nothing is wrong, every account is mapped and the book holds no entry in those dates that is not from this file. Upload the file first and name it by its SHA-256.",
+      "Read an uploaded journal file (a CSV or Excel .xlsx workbook with one row for each line of an entry: a date, an account, a debit and a credit, and optionally an entry number, a reference and a description) and say what importing it would do, without changing anything: how many entries and lines, the dates they cover and by fiscal year, how each account of the file maps to the book's accounts, every problem with its row number, and whatever the book already holds that the history would meet. An entry with a problem is never guessed at: the file is ready only when nothing is wrong, every account is mapped and the book holds no entry in those dates that is not from this file. Upload the file first and name it by its SHA-256.",
       "read",
       "HistoryInput",
       false,
@@ -125,7 +162,7 @@ export const historySchema: SliceSchema = {
     ),
     operation(
       "history.import",
-      "Post the next chunk of a journal file the preview called ready: up to `limit` entries (200 unless told) that are not yet in the book, dated as they are in the file, each from its own source identity so that nothing is posted twice, and with the books beginning on the first day of the file. Call it again with the same file until `remaining` is 0; a call sent again changes nothing it already did. It stops at the first entry the book refuses and says which. It posts entries, so it needs post permission, and it is for a book whose dates the history does not overlap.",
+      "Post the next chunk of a journal file the preview called ready: up to `limit` entries (20 unless told, up to 500) that are not yet in the book, dated as they are in the file, each from its own source identity so that nothing is posted twice, and with the books beginning on the first day of the file. Call it again with the same file until `remaining` is 0; a call sent again changes nothing it already did. It stops at the first entry the book refuses and says which. It posts entries, so it needs post permission (and configure when adding accounts), and it is for a book whose dates the history does not overlap.",
       "post",
       "HistoryInput",
       true,
@@ -133,12 +170,20 @@ export const historySchema: SliceSchema = {
     ),
     operation(
       "history.tieOut",
-      "Compare the book's balance of every account at a date with the trial balance the old system gave for that date, without changing anything. The file is a CSV of the old trial balance (an account as a code, a name or both, and a debit and a credit, or one signed balance); `asOf` is the date it is as at. Returns each account with the file's balance, the book's and the difference, the accounts of the file the book has none for, and whether everything ties. History is proved year by year: ask it for the last day of each year imported, and close a year only when it ties.",
+      "Compare the book's balance of every account at a date with the trial balance the old system gave for that date, without changing anything. The file is a CSV or Excel (.xlsx) export of the old trial balance (an account as a code, a name or both, and a debit and a credit — preferring YTD Debit/YTD Credit over period Debit/Credit — or one signed balance). Omit `asOf` to read the date from the report's title lines (such as As at 31 December 2025). Returns each account with the file's balance, the book's and the difference, the accounts of the file the book has none for, and whether everything ties. History is proved year by year: ask it for the last day of each year imported, and close a year only when it ties.",
       "read",
       "TieOutInput",
       false,
       "TieOut",
     ),
+    operation(
+      "history.recordTieOut",
+      "Run the same trial-balance comparison as history.tieOut and save the result on the book so history.status and Bring in history remember which years tied at $0.00. Does not post or modify any journal entries. Needs draft permission.",
+      "draft",
+      "TieOutInput",
+      true,
+      "TieOut",
+    ),
   ],
-  readsBeforeSetup: [],
+  readsBeforeSetup: ["history.status"],
 };

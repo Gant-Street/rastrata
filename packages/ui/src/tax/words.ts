@@ -152,13 +152,6 @@ export const words = {
   packFileColumn: "File",
   packWhatColumn: "What it is",
   packSizeColumn: "Size",
-  packHashColumn: "SHA-256",
-  packManifest: "Manifest SHA-256",
-  // What proves a pack, under "Pack details" at the foot.
-  packDetails: "Pack details",
-  packManifestName: "manifest SHA-256",
-  packRevision: "Book revision",
-  packFilesSummary: "The SHA-256 of each file",
   packFinalTitle: "How final it is",
   packStale: "The books have changed since this pack was built. Build it again.",
   packSaved: (name: string) => `Saved ${name}.`,

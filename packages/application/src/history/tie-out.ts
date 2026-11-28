@@ -1,23 +1,26 @@
 import { ApplicationError } from "../errors.ts";
 import type { ApplicationService } from "../service.ts";
+import { datesIn, titleLines } from "../shadow/xero/report.ts";
 import { ingestFor } from "../slices/statements/ports.ts";
 import { parseAmount } from "../statements/amounts.ts";
 import { type CsvTable, sniffDelimiter, tokenizeCsv } from "../statements/csv.ts";
-import { isZip, sheetTable } from "../statements/xlsx.ts";
 import { decodeText } from "../statements/text.ts";
-import { accountResolver } from "./plan.ts";
+import { isZip, sheetTable } from "../statements/xlsx.ts";
 import { MAX_PROBLEMS } from "./parse.ts";
+import { accountResolver } from "./plan.ts";
 import { planBook } from "./run.ts";
 
 /** Tying the book to the old books: the balance of every account at a date, from the book, against the trial
  * balance the old system gave for that date. History is proved year by year, so this is asked for each year
- * end: a trial balance at the last day of 2016, of 2017, and so on. The file is a CSV with an account (a code, a
- * name or both) and a debit and a credit, or one signed balance (a debit is positive). Reading it changes
- * nothing. */
+ * end: a trial balance at the last day of 2024, of 2025, and so on. The file is a CSV or Excel workbook
+ * (.xlsx) with an account (a code, a name or both) and a debit and a credit (preferring YTD Debit / YTD
+ * Credit over period Debit / Credit when both appear, as in Xero's Trial Balance), or one signed balance
+ * (a debit is positive). When `asOf` is omitted, the date is read from the report's title lines ("As at 31
+ * December 2025"). Reading it changes nothing. */
 
 export interface TieOutInput {
   readonly file: string;
-  readonly asOf: string;
+  readonly asOf?: string;
   readonly map?: readonly { readonly account: string; readonly to: string }[];
 }
 
@@ -30,7 +33,7 @@ export interface TieOutRow {
 }
 
 export interface TieOutResult {
-  readonly asOf: string;
+  readonly asOf: string | null;
   readonly tied: boolean;
   readonly accounts: readonly TieOutRow[];
   readonly differing: number;
@@ -46,12 +49,21 @@ export interface TieOutResult {
   readonly problemCount: number;
 }
 
-const ACCOUNT = ["account", "accountname", "acct", "name"];
+const ACCOUNT = ["account", "accountname", "acct", "name", "accounts"];
 const CODE = ["accountcode", "code", "acctcode", "accountnumber", "acctnumber", "accountno"];
-const DEBIT = ["debit", "debits", "dr", "debitamount", "ytddebit"];
-const CREDIT = ["credit", "credits", "cr", "creditamount", "ytdcredit"];
-const BALANCE = ["balance", "amount", "net", "netbalance", "endingbalance"];
-const key = (cell: string) => cell.toLowerCase().replace(/[^a-z0-9]/g, "");
+const DEBIT = ["debit", "debits", "dr", "debitamount"];
+const CREDIT = ["credit", "credits", "cr", "creditamount"];
+const YTD_DEBIT = ["ytddebit", "ytddebits", "yeartodatedebit", "yeartodatedebits"];
+const YTD_CREDIT = ["ytdcredit", "ytdcredits", "yeartodatecredit", "yeartodatecredits"];
+const BALANCE = ["balance", "amount", "net", "netbalance", "endingbalance", "ytdbalance"];
+
+/** Normalize a column header: drop Xero's leading `*` and trailing currency tags such as `(USD)`. */
+const key = (cell: string) =>
+  cell
+    .replace(/^\*/, "")
+    .replace(/\s*\([^)]*\)\s*$/, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
 
 const signed = (cents: bigint): string => {
   const magnitude = cents < 0n ? -cents : cents;
@@ -65,6 +77,20 @@ const hundredths = (amount: { readonly coefficient: bigint; readonly scale: bigi
     : amount.scale < 2n
       ? amount.coefficient * 10n ** (2n - amount.scale)
       : amount.coefficient / 10n ** (amount.scale - 2n);
+
+/** Extract the `As at` / `As of` date from the title lines above a trial balance header. */
+export function extractTrialBalanceDate(table: CsvTable, headerAt: number): string | null {
+  const lines = titleLines(table.records, headerAt);
+  const asAtLine = lines.find((line) => /\bas\s+(at|of)\b/i.test(line));
+  const candidate =
+    asAtLine ??
+    lines.find((line) => datesIn(line, "mdy").length > 0 || datesIn(line, "dmy").length > 0);
+  if (!candidate) return null;
+  const found = datesIn(candidate, "dmy");
+  if (found.length > 0) return found[found.length - 1] ?? null;
+  const mdy = datesIn(candidate, "mdy");
+  return mdy.length > 0 ? (mdy[mdy.length - 1] ?? null) : null;
+}
 
 export async function tieOut(
   service: ApplicationService,
@@ -95,39 +121,51 @@ export async function tieOut(
     if (problems.length < MAX_PROBLEMS) problems.push({ row, code, message });
   };
 
-  // The header: the first row that names an account and amounts.
+  // The header: the first row that names an account and amounts. When both period and YTD columns
+  // exist (as in Xero's Trial Balance: Debit, Credit, YTD Debit, YTD Credit — or Debit, Credit,
+  // Debit, Credit under group headings), always prefer the YTD pair.
   interface Columns {
     account?: number;
     code?: number;
     debit?: number;
     credit?: number;
+    ytdDebit?: number;
+    ytdCredit?: number;
     balance?: number;
   }
   let at: Columns | null = null;
   let headerAt = -1;
-  for (let position = 0; position < Math.min(table.records.length, 30) && !at; position += 1) {
+  for (let position = 0; position < Math.min(table.records.length, 40) && !at; position += 1) {
     const fields = table.records[position]?.fields ?? [];
     const found: Columns = {};
     fields.forEach((cell, index) => {
       const name = key(cell);
+      if (name === "") return;
       if (found.code === undefined && CODE.includes(name)) found.code = index;
       else if (found.account === undefined && ACCOUNT.includes(name)) found.account = index;
-      else if (found.debit === undefined && DEBIT.includes(name)) found.debit = index;
-      else if (found.credit === undefined && CREDIT.includes(name)) found.credit = index;
-      else if (found.balance === undefined && BALANCE.includes(name)) found.balance = index;
+      else if (YTD_DEBIT.includes(name)) {
+        if (found.ytdDebit === undefined) found.ytdDebit = index;
+      } else if (YTD_CREDIT.includes(name)) {
+        if (found.ytdCredit === undefined) found.ytdCredit = index;
+      } else if (DEBIT.includes(name)) {
+        if (found.debit === undefined) found.debit = index;
+        else if (found.ytdDebit === undefined) found.ytdDebit = index;
+      } else if (CREDIT.includes(name)) {
+        if (found.credit === undefined) found.credit = index;
+        else if (found.ytdCredit === undefined) found.ytdCredit = index;
+      } else if (found.balance === undefined && BALANCE.includes(name)) found.balance = index;
     });
     const hasAccount = found.account !== undefined || found.code !== undefined;
-    if (
-      hasAccount &&
-      ((found.debit !== undefined && found.credit !== undefined) || found.balance !== undefined)
-    ) {
+    const hasYtd = found.ytdDebit !== undefined && found.ytdCredit !== undefined;
+    const hasPeriod = found.debit !== undefined && found.credit !== undefined;
+    if (hasAccount && (hasYtd || hasPeriod || found.balance !== undefined)) {
       at = found;
       headerAt = position;
     }
   }
   if (!at)
     return {
-      asOf: input.asOf,
+      asOf: input.asOf ?? null,
       tied: false,
       accounts: [],
       differing: 0,
@@ -143,7 +181,35 @@ export async function tieOut(
       ],
       problemCount: 1,
     };
+  const asOf = input.asOf ?? extractTrialBalanceDate(table, headerAt);
+  if (asOf === null)
+    return {
+      asOf: null,
+      tied: false,
+      accounts: [],
+      differing: 0,
+      unmapped: [],
+      fileTotal: "0.00",
+      problems: [
+        {
+          row: 1,
+          code: "no_date",
+          message:
+            "The file does not say what date the trial balance is as at. Give the date it is as at.",
+        },
+      ],
+      problemCount: 1,
+    };
+
   const columns = at;
+  const debitColumn =
+    columns.ytdDebit !== undefined && columns.ytdCredit !== undefined
+      ? columns.ytdDebit
+      : columns.debit;
+  const creditColumn =
+    columns.ytdDebit !== undefined && columns.ytdCredit !== undefined
+      ? columns.ytdCredit
+      : columns.credit;
 
   const { aggregate } = await service.readAggregate();
   const state = aggregate.state;
@@ -155,7 +221,7 @@ export async function tieOut(
   const cell = (fields: readonly string[], position: number | undefined) =>
     position === undefined ? "" : (fields[position] ?? "").trim();
   const money = (row: number, label: string, value: string): bigint => {
-    if (value === "") return 0n;
+    if (value === "" || value === "-" || value === "\u2013") return 0n;
     const parsed = parseAmount(value);
     if (!parsed.ok) {
       problem(row, "amount", `"${value.slice(0, 30)}" in ${label} is not an amount.`);
@@ -172,7 +238,7 @@ export async function tieOut(
     if (fields.every((field) => field.trim() === "")) continue;
     let code = cell(fields, columns.code);
     let name = cell(fields, columns.account);
-    if ((code === "" && name === "") || /^totals?\b/i.test(name || code)) continue;
+    if ((code === "" && name === "") || /^(grand\s+)?totals?\b/i.test(name || code)) continue;
     // "Sales (4000)" in one column, as Xero's trial balance writes an account, is a name and a code, unless the
     // whole is the name of one of the book's accounts ("Cash (Checking)").
     const bracketed =
@@ -184,9 +250,9 @@ export async function tieOut(
       code = bracketed[2] as string;
     }
     const balance =
-      columns.debit !== undefined && columns.credit !== undefined
-        ? money(record.number, "Debit", cell(fields, columns.debit)) -
-          money(record.number, "Credit", cell(fields, columns.credit))
+      debitColumn !== undefined && creditColumn !== undefined
+        ? money(record.number, "Debit", cell(fields, debitColumn)) -
+          money(record.number, "Credit", cell(fields, creditColumn))
         : money(record.number, "Balance", cell(fields, columns.balance));
     if (balance === 0n) continue;
     fileTotal += balance;
@@ -204,7 +270,7 @@ export async function tieOut(
   );
   const held = new Map<string, bigint>();
   for (const booked of state.journals) {
-    if ((booked.journal.accountingDate as string) > input.asOf) continue;
+    if ((booked.journal.accountingDate as string) > asOf) continue;
     for (const posting of booked.journal.postings) {
       const account = names.get(posting.accountId as string);
       if (!account) continue;
@@ -216,15 +282,15 @@ export async function tieOut(
   const rows: (TieOutRow & { readonly gap: bigint })[] = [];
   for (const code of codes) {
     const file = expected.get(code) ?? 0n;
-    const book = held.get(code) ?? 0n;
-    if (file === 0n && book === 0n) continue;
-    const gap = book - file;
+    const bookAmount = held.get(code) ?? 0n;
+    if (file === 0n && bookAmount === 0n) continue;
+    const gap = bookAmount - file;
     const account = state.admissionSnapshot.accounts.find((item) => item.code === code);
     rows.push({
       account: code,
       name: account?.name ?? "",
       file: signed(file),
-      book: signed(book),
+      book: signed(bookAmount),
       difference: signed(gap),
       gap,
     });
@@ -236,7 +302,7 @@ export async function tieOut(
   );
   const differing = rows.filter((row) => row.gap !== 0n).length;
   return {
-    asOf: input.asOf,
+    asOf,
     tied: differing === 0 && unmapped.size === 0 && problemCount === 0,
     accounts: rows.slice(0, 500).map(({ gap: _gap, ...row }) => row),
     differing,

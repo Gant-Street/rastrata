@@ -6,7 +6,7 @@
 
 .app-tax {
   display: grid;
-  max-width: 76rem;
+  max-width: none;
 }
 
 /* The page header keeps the space under it that every page's header has; what follows is spaced by its own
@@ -45,9 +45,18 @@
   max-width: 100%;
 }
 
-/* The year bar and the checks sit between the tabs and the tool, as the report's choices do. */
+/* The year bar and the checks sit inside the elevated tax sheet, as the report's choices do. */
+.rt-tax-page {
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
+}
+
 .rt-tax-tabs .rt-tax-yearbar {
-  padding-top: var(--rt-space-3);
+  padding: 0.875rem clamp(1rem, 2.5vw, 1.5rem);
+  background: var(--rt-well);
+  border-bottom: 1px solid var(--rt-divider);
 }
 
 /* The state of a book with nothing to work on yet: no book, or a calendar that covers no tax year. A notice
@@ -67,7 +76,7 @@
 .rt-tax-checks {
   display: grid;
   gap: var(--rt-space-3);
-  margin-top: var(--rt-space-2);
+  padding: 1rem clamp(1rem, 2.5vw, 1.5rem) 0;
 }
 
 .rt-tax-checks:not(:has(*)) {
@@ -179,7 +188,7 @@
 .rt-tax-panel {
   display: grid;
   gap: var(--rt-space-6);
-  padding-top: var(--rt-space-6);
+  padding: 1.25rem clamp(1rem, 2.5vw, 1.5rem) 1.5rem;
   min-width: 0;
 }
 
@@ -760,6 +769,15 @@ table.rt-tax-files th {
 }
 
 @media print {
+  .rt-tax-page {
+    border: 0;
+    box-shadow: none;
+  }
+
+  .rt-tax-panel {
+    padding: 0;
+  }
+
   .rt-tax-pack-actions,
   .rt-tax-exports,
   .rt-tax-toggle {

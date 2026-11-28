@@ -101,17 +101,6 @@ const netIncomeRow = (page: Page) =>
   statement(page, "Profit and loss").getByRole("row", { name: /^Net income/ });
 /** The first figure of that row: the period's own (a comparison adds a column of its own and one of change). */
 const netIncome = (page: Page) => netIncomeRow(page).locator(".rt-money").first();
-/** "Report details" at the foot of a statement: a disclosure, closed until it is asked for. */
-const detailsButton = (page: Page) =>
-  page.getByRole("button", { name: "Report details", exact: true });
-const openDetails = async (page: Page) => {
-  const toggle = detailsButton(page);
-  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-};
-/** The whole fingerprint in the body of Report details, where it can be read and selected. */
-const fingerprint = (page: Page) =>
-  page.locator(".rt-report-foot .rt-details-value[data-mono]").first();
 /** Export is a button that opens a short list; choose one of its items. */
 const exportAs = async (page: Page, item: string) => {
   await page.getByRole("button", { name: "Export", exact: true }).click();
@@ -170,28 +159,10 @@ test("a fresh book is set up and the default statement is the fiscal year to dat
   expect(report.profitAndLoss.netIncome).toBe("1720.00");
   await expect(statement(page, "Profit and loss")).toContainText(shown.money("2100.00"));
   await expect(statement(page, "Profit and loss")).toContainText(shown.money("380.00"));
-  // The proof is one click away: "Report details" says only its name while it is closed, and neither the
-  // revision nor the fingerprint is on the page until it is opened.
-  await expect(detailsButton(page)).toHaveAttribute("aria-expanded", "false");
-  await expect(page.locator(".rt-report-foot .rt-details-preview")).toHaveCount(0);
-  await expect(page.locator(".rt-report-foot").getByRole("button", { name: /Copy/ })).toHaveCount(
-    0,
-  );
-  await expect(fingerprint(page)).toBeHidden();
+  // No internal engine metadata (revisions, hashes, Report details) appears in the UI.
+  await expect(page.getByRole("button", { name: "Report details", exact: true })).toHaveCount(0);
   expect(await page.locator("body").innerText()).not.toContain(report.populationHash);
   expect(await page.locator("body").innerText()).not.toContain("Book revision");
-  await openDetails(page);
-  await expect(fingerprint(page)).toHaveText(report.populationHash);
-  await expect(fingerprint(page)).toBeVisible();
-  // Inside, the fingerprint has the button that copies all of it.
-  await expect(
-    page.locator(".rt-report-foot").getByRole("button", { name: "Copy fingerprint", exact: true }),
-  ).toBeVisible();
-  const foot = page.locator(".rt-report-foot");
-  await expect(foot).toContainText(report.bookRevision);
-  await expect(foot).toContainText("Cash basis");
-  await expect(foot).toContainText("USD");
-  await expect(foot).toContainText("2025");
   expect(errors).toEqual([]);
 });
 
@@ -272,12 +243,9 @@ test("an amount leads to the activity behind it, and back to the same statement"
     .click();
   await expect(page.getByRole("heading", { level: 1, name: "Operating cash" })).toBeVisible();
   await expect(page.getByRole("row", { name: /Totals for this period/ })).toContainText("4,800.00");
-  // What it was built from is under Report details at the foot, as on a statement: no 64-character
-  // fingerprint is on the surface.
-  await expect(detailsButton(page)).toHaveAttribute("aria-expanded", "false");
+  // No 64-character fingerprint or Report details fold appears in the UI.
+  await expect(page.getByRole("button", { name: "Report details", exact: true })).toHaveCount(0);
   expect(await page.locator("main").innerText()).not.toMatch(/\b[0-9a-f]{64}\b/i);
-  await openDetails(page);
-  await expect(fingerprint(page)).toHaveText(/^[0-9a-f]{64}$/);
   // Opening, five postings of cash and the closing line, all in one region.
   const table = page.getByRole("region", { name: /^Transactions of / });
   await expect(table).toContainText("Owner contribution");
@@ -707,56 +675,20 @@ test("by month: the CSV is the months as they are on screen, with what each colu
   );
 });
 
-test("by month: Report details lists the fingerprint of each column, and the revision all of them were read at", async ({
+test("by month: internal revisions and column fingerprints stay out of the UI", async ({
   page,
-  request,
 }) => {
   await page.clock.setFixedTime(TODAY);
   await page.goto("/reports?by=month");
   await expect(statement(page, "Profit and loss").getByRole("columnheader")).toHaveCount(
     MONTHS.length + 2,
   );
-  await openDetails(page);
-  const total = await api(request, "reports.get", { from: "2025-10-01", asOf: "2026-06-15" });
-  await expect(page.locator(".rt-report-foot")).toContainText(total.bookRevision);
-  await page.getByRole("button", { name: "The fingerprint of each column", exact: true }).click();
-  const rows = page.locator(".rt-report-columns").getByRole("row");
-  // A heading and a row for each month and the total.
-  await expect(rows).toHaveCount(MONTHS.length + 2);
-  const june = await api(request, "reports.get", { from: "2026-06-01", asOf: "2026-06-15" });
-  await expect(rows.nth(MONTHS.length)).toContainText(june.populationHash);
-  await expect(rows.last()).toContainText(total.populationHash);
+  await expect(page.getByRole("button", { name: "Report details", exact: true })).toHaveCount(0);
+  expect(await page.locator("main").innerText()).not.toMatch(/\b[0-9a-f]{64}\b/i);
+  expect(await page.locator("main").innerText()).not.toContain("Book revision");
 });
 
-test("the fingerprint is copied from its row in Report details, and says so once it is on the clipboard", async ({
-  page,
-  context,
-  browserName,
-}) => {
-  test.skip(browserName !== "chromium", "A test can grant clipboard access only in Chromium.");
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.clock.setFixedTime(TODAY);
-  await page.goto("/reports?tab=profit-loss");
-  // Closed, the fold says only its name, with no button beside it; opened, the fingerprint is there to read, with
-  // the button that copies all of it on its own row.
-  await expect(detailsButton(page)).toHaveAttribute("aria-expanded", "false");
-  await expect(page.getByRole("button", { name: "Copy fingerprint" })).toHaveCount(0);
-  await openDetails(page);
-  const hash = (await fingerprint(page).textContent()) as string;
-  expect(hash).toMatch(/^[0-9a-f]{64}$/);
-  await page.getByRole("button", { name: "Copy fingerprint" }).click();
-  await expect(page.getByRole("button", { name: "Copied fingerprint" })).toBeVisible();
-  await expect(page.locator(".rt-report-foot").getByRole("status")).toContainText(
-    "Copied fingerprint",
-  );
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(hash);
-  // The label goes back after a moment, ready to copy again.
-  await expect(page.getByRole("button", { name: "Copy fingerprint" })).toBeVisible();
-  // The whole fingerprint stays there to read and select, whatever the clipboard says.
-  await expect(fingerprint(page)).toHaveText(hash);
-});
-
-test("a report pinned to a version of the book says so without printing the version, and the version is under Report details", async ({
+test("a report pinned to a version of the book says so without printing the version or internal details", async ({
   page,
   request,
 }) => {
@@ -767,6 +699,6 @@ test("a report pinned to a version of the book says so without printing the vers
   await expect(notice).toBeVisible();
   await expect(notice).not.toContainText(String(report.bookRevision));
   await expect(page.getByRole("heading", { name: "Profit and loss", level: 2 })).toBeVisible();
-  await openDetails(page);
-  await expect(page.locator(".rt-report-foot")).toContainText(String(report.bookRevision));
+  await expect(page.getByRole("button", { name: "Report details", exact: true })).toHaveCount(0);
+  expect(await page.locator("main").innerText()).not.toContain("Book revision");
 });

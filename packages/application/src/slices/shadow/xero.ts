@@ -47,6 +47,8 @@ import type { XeroIssue } from "../../shadow/xero/report.ts";
 import { parseXeroTrialBalance } from "../../shadow/xero/trial-balance.ts";
 import { parseXeroTransactions } from "../../shadow/xero/transactions.ts";
 import { xeroType } from "../../shadow/xero/types.ts";
+import { decodeSpreadsheetText } from "../../statements/xlsx.ts";
+import { ingestFor } from "../statements/ports.ts";
 import type { SliceContext } from "../types.ts";
 import { type Chart, readChart } from "./chart.ts";
 import { shadowStore, xeroStore } from "./store.ts";
@@ -110,11 +112,49 @@ function refuseUnusable(issues: readonly XeroIssue[], skipUnreadable: boolean, w
     );
 }
 
+function resolveSource(
+  context: SliceContext,
+  input: { readonly text?: string; readonly file?: string; readonly name?: string },
+  required: boolean,
+): { readonly text: string; readonly sha256: string; readonly name: string | undefined } | null {
+  if (input.text !== undefined && input.file !== undefined)
+    throw new ApplicationError("invalid_input", "Give either text or file, not both.", 400);
+  if (input.file !== undefined) {
+    const archived = ingestFor(context.service).readArchive(input.file);
+    if (!archived)
+      throw new ApplicationError(
+        "file_not_found",
+        "That file has not been uploaded. Upload it first (POST /v1/uploads, or the command line), then name it by its SHA-256.",
+        404,
+      );
+    let text: string;
+    try {
+      text = decodeSpreadsheetText(archived.bytes).text;
+    } catch {
+      throw new ApplicationError(
+        "xero_file_unusable",
+        "The file could not be read as an Excel workbook (.xlsx) or CSV.",
+        422,
+      );
+    }
+    return { text, sha256: input.file, name: input.name ?? archived.name };
+  }
+  if (input.text !== undefined)
+    return { text: input.text, sha256: sha256Hex(input.text), name: input.name };
+  if (required)
+    throw new ApplicationError(
+      "invalid_input",
+      "Give the file as uploaded SHA-256 (file) or CSV text (text).",
+      400,
+    );
+  return null;
+}
+
 function fileInput(
   context: SliceContext,
   kind: FileInput["kind"],
   fields: {
-    readonly text: string;
+    readonly sha256: string;
     readonly name: string | undefined;
     readonly organisation: string | null;
     readonly rows: number;
@@ -125,7 +165,7 @@ function fileInput(
 ): FileInput {
   return {
     kind,
-    sha256: sha256Hex(fields.text),
+    sha256: fields.sha256,
     name: fields.name ?? "",
     organisation: fields.organisation,
     asOf: fields.asOf ?? null,
@@ -232,16 +272,17 @@ async function chartPreview(
   let read: ChartRead;
   let sha: string | null = null;
   let importedAt: string | null = null;
-  const source = input.text !== undefined ? "file" : "stored";
-  if (input.text !== undefined) {
-    read = readChartInput(input.text, input.decimal);
-    sha = sha256Hex(input.text);
+  const resolvedSource = resolveSource(context, input, false);
+  const source = resolvedSource !== null ? "file" : "stored";
+  if (resolvedSource !== null) {
+    read = readChartInput(resolvedSource.text, input.decimal);
+    sha = resolvedSource.sha256;
   } else {
     const stored = storedAccounts(context);
     if (stored.length === 0)
       throw new ApplicationError(
         "xero_chart_missing",
-        "No Xero chart has been imported yet. Give the chart's CSV text.",
+        "No Xero chart has been imported yet. Give the chart's CSV text or uploaded file.",
         404,
       );
     read = { accounts: stored, issues: [], columns: {}, rows: stored.length };
@@ -259,7 +300,7 @@ async function chartPreview(
   const byId = new Map(accounts.map((account) => [account.id, account]));
   return {
     source,
-    name: safeName(input.name),
+    name: safeName(resolvedSource?.name ?? input.name),
     sha256: sha,
     importedAt,
     rows: read.rows,
@@ -280,7 +321,9 @@ export async function importChart(
   input: XeroChartImportInput,
 ): Promise<XeroChartImported> {
   const store = xeroStore(context.service);
-  const read = readChartInput(input.text, input.decimal);
+  const resolvedSource = resolveSource(context, input, true);
+  if (resolvedSource === null) throw new Error("unreachable");
+  const read = readChartInput(resolvedSource.text, input.decimal);
   refuseUnusable(read.issues, input.skipUnreadable === true, "Xero chart");
   const before = await chartPreview(context, { ...input });
   const accept = input.accept ?? "certain";
@@ -304,13 +347,13 @@ export async function importChart(
       toSave.push({ code: row.code, choice: { accountId: row.accountId, skip: false } });
   }
   const latest = store.files(1000).find((file) => file.kind === "chart");
-  const sha = sha256Hex(input.text);
+  const sha = resolvedSource.sha256;
   const replaced = latest !== undefined;
   if (latest?.sha256 !== sha)
     store.replaceChart(
       fileInput(context, "chart", {
-        text: input.text,
-        name: safeName(input.name) ?? "",
+        sha256: sha,
+        name: safeName(resolvedSource.name) ?? "",
         organisation: null,
         rows: read.rows,
       }),
@@ -323,7 +366,7 @@ export async function importChart(
     preview: {
       ...after,
       source: "file",
-      name: safeName(input.name),
+      name: safeName(resolvedSource.name),
       sha256: sha,
       rows: before.rows,
       columns: before.columns,
@@ -432,8 +475,12 @@ async function trialBalancePreview(
 ): Promise<{
   readonly preview: XeroTbPreview;
   readonly parsed: ReturnType<typeof parseXeroTrialBalance>;
+  readonly sha256: string;
+  readonly name: string | undefined;
 }> {
-  const parsed = parseXeroTrialBalance(input.text, {
+  const resolvedSource = resolveSource(context, input, true);
+  if (resolvedSource === null) throw new Error("unreachable");
+  const parsed = parseXeroTrialBalance(resolvedSource.text, {
     ...(input.decimal ? { decimal: input.decimal } : {}),
     ...(input.dateOrder ? { dateOrder: input.dateOrder } : {}),
   });
@@ -591,8 +638,8 @@ async function trialBalancePreview(
 
   const total = (value: bigint): string => money(value);
   const preview: XeroTbPreview = {
-    name: safeName(input.name),
-    sha256: sha256Hex(input.text),
+    name: safeName(resolvedSource.name),
+    sha256: resolvedSource.sha256,
     organisation: parsed.organisation,
     asOf,
     layout: parsed.layout,
@@ -628,7 +675,7 @@ async function trialBalancePreview(
     columns: Object.entries(parsed.columns).map(([field, header]) => ({ field, header })),
     issues: issues.map((issue) => ({ ...issue })),
   };
-  return { preview, parsed };
+  return { preview, parsed, sha256: resolvedSource.sha256, name: resolvedSource.name };
 }
 
 export async function previewTrialBalance(
@@ -642,7 +689,7 @@ export async function importTrialBalance(
   context: SliceContext,
   input: XeroTbInput,
 ): Promise<XeroTbImported> {
-  const { preview, parsed } = await trialBalancePreview(context, input);
+  const { preview, parsed, sha256, name } = await trialBalancePreview(context, input);
   refuseUnusable(preview.issues, input.skipUnreadable === true, "trial balance");
   if (preview.asOf === null || !isCalendarDate(preview.asOf))
     throw new ApplicationError(
@@ -659,8 +706,8 @@ export async function importTrialBalance(
   const store = xeroStore(context.service);
   const { replaced } = store.replaceTrialBalance(
     fileInput(context, "trial_balance", {
-      text: input.text,
-      name: safeName(input.name) ?? "",
+      sha256,
+      name: safeName(name) ?? "",
       organisation: parsed.organisation,
       rows: parsed.rows.length,
       asOf: preview.asOf,
@@ -680,8 +727,12 @@ async function transactionsPreview(
   readonly preview: XeroAtPreview;
   readonly parsed: ReturnType<typeof parseXeroTransactions>;
   readonly keyed: readonly { readonly xeroCode: string | null }[];
+  readonly sha256: string;
+  readonly name: string | undefined;
 }> {
-  const parsed = parseXeroTransactions(input.text, {
+  const resolvedSource = resolveSource(context, input, true);
+  if (resolvedSource === null) throw new Error("unreachable");
+  const parsed = parseXeroTransactions(resolvedSource.text, {
     ...(input.decimal ? { decimal: input.decimal } : {}),
     ...(input.dateOrder ? { dateOrder: input.dateOrder } : {}),
   });
@@ -759,8 +810,8 @@ async function transactionsPreview(
         "No Xero chart has been imported, so accounts are matched by the name the file gives. Import the chart first to map them reliably.",
     });
   const preview: XeroAtPreview = {
-    name: safeName(input.name),
-    sha256: sha256Hex(input.text),
+    name: safeName(resolvedSource.name),
+    sha256: resolvedSource.sha256,
     organisation: parsed.organisation,
     periodFrom: parsed.periodFrom,
     periodTo: parsed.periodTo,
@@ -769,7 +820,13 @@ async function transactionsPreview(
     columns: Object.entries(parsed.columns).map(([field, header]) => ({ field, header })),
     issues: issues.map((issue) => ({ ...issue })),
   };
-  return { preview, parsed, keyed: blocks.map((block) => ({ xeroCode: block.xeroCode })) };
+  return {
+    preview,
+    parsed,
+    keyed: blocks.map((block) => ({ xeroCode: block.xeroCode })),
+    sha256: resolvedSource.sha256,
+    name: resolvedSource.name,
+  };
 }
 
 export async function previewTransactions(
@@ -783,7 +840,7 @@ export async function importTransactions(
   context: SliceContext,
   input: XeroAtInput,
 ): Promise<XeroAtImported> {
-  const { preview, parsed, keyed } = await transactionsPreview(context, input);
+  const { preview, parsed, keyed, sha256, name } = await transactionsPreview(context, input);
   refuseUnusable(preview.issues, input.skipUnreadable === true, "account transactions file");
   const dates = parsed.blocks.flatMap((block) => block.lines.map((line) => line.date)).sort();
   const from = parsed.periodFrom ?? dates[0] ?? null;
@@ -802,8 +859,8 @@ export async function importTransactions(
   }));
   const result = store.replaceTransactions(
     fileInput(context, "transactions", {
-      text: input.text,
-      name: safeName(input.name) ?? "",
+      sha256,
+      name: safeName(name) ?? "",
       organisation: parsed.organisation,
       rows: parsed.lineCount,
       from,

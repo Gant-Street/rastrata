@@ -38,6 +38,16 @@ export interface NeedRowView {
   readonly href: string;
 }
 
+/** One figure in Home's top ledger summary strip (Cash on hand, Income, Expenses, Net profit). */
+export interface HomeKpiItem {
+  readonly id: string;
+  readonly label: string;
+  readonly value: string;
+  readonly note?: string | undefined;
+  readonly href: string;
+  readonly tone?: "calm" | "attention" | "problem" | undefined;
+}
+
 /** One month of "Money in and out". Amounts are wire amounts; null says the month has no figure
  * (the books had not begun, or the read failed) and `note` says why in words. */
 export interface MoneyMonthView {

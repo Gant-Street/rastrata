@@ -38,6 +38,45 @@ const oneOf = <T extends string>(
 const EIN_PATTERN = /^\d{2}-?\d{7}$/;
 const STATE_PATTERN = /^[A-Za-z]{2}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+$/;
+const MAX_POLICIES = 25;
+const MAX_POLICY_LENGTH = 400;
+const MAX_POLICIES_TOTAL = 4_000;
+
+function normalizePolicies(raw: readonly string[]): string[] | undefined {
+  const cleaned: string[] = [];
+  const seen = new Set<string>();
+  let total = 0;
+  for (const item of raw) {
+    const line = sanitizeText(item, MAX_POLICY_LENGTH);
+    if (line === "" || seen.has(line)) continue;
+    seen.add(line);
+    cleaned.push(line);
+    total += line.length;
+  }
+  if (cleaned.length > MAX_POLICIES)
+    throw new ApplicationError(
+      "invalid_input",
+      `A book holds at most ${MAX_POLICIES} accounting policies.`,
+    );
+  if (total > MAX_POLICIES_TOTAL)
+    throw new ApplicationError(
+      "invalid_input",
+      `Accounting policies together may be at most ${MAX_POLICIES_TOTAL} characters.`,
+    );
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
+function parseStoredPolicies(raw: string | undefined): string[] | undefined {
+  if (!raw) return undefined;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return undefined;
+    const valid = parsed.filter((item): item is string => typeof item === "string" && item !== "");
+    return valid.length > 0 ? valid : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 function normalizeAddress(raw: EntityAddress | null | undefined): EntityAddress | null {
   if (raw === null || raw === undefined) return null;
@@ -141,6 +180,7 @@ export function readBookSettings(service: ApplicationService): BookSettings {
   }[];
   const saved = new Map(rows.map((row) => [row.key, row.value]));
   const entity = parseStoredEntity(saved.get("entity"));
+  const policies = parseStoredPolicies(saved.get("policies"));
   return {
     dateFormat: oneOf(saved.get("dateFormat"), DATE_FORMATS, DEFAULT_SETTINGS.dateFormat),
     showAccountNumbers: saved.has("showAccountNumbers")
@@ -148,11 +188,13 @@ export function readBookSettings(service: ApplicationService): BookSettings {
       : DEFAULT_SETTINGS.showAccountNumbers,
     acceptMode: oneOf(saved.get("acceptMode"), ACCEPT_MODES, DEFAULT_SETTINGS.acceptMode),
     ...(entity ? { entity } : {}),
+    ...(policies ? { policies } : {}),
   };
 }
 
-/** `book.update`: rename the business and change the display settings or legal entity profile in one retained step. A
- * request that asks for what is already so changes nothing and says so (`changed` is empty). */
+/** `book.update`: rename the business and change the display settings, legal entity profile or standing
+ * accounting policies in one retained step. A request that asks for what is already so changes nothing
+ * and says so (`changed` is empty). */
 export function updateBook(
   service: ApplicationService,
   input: BookUpdateInput,
@@ -164,16 +206,18 @@ export function updateBook(
     input.dateFormat === undefined &&
     input.showAccountNumbers === undefined &&
     input.acceptMode === undefined &&
-    input.entity === undefined
+    input.entity === undefined &&
+    input.policies === undefined
   )
     throw new ApplicationError(
       "invalid_input",
-      "Give something to change: name, dateFormat, showAccountNumbers, acceptMode or entity.",
+      "Give something to change: name, dateFormat, showAccountNumbers, acceptMode, entity or policies.",
     );
   // A name is one line of plain text: no control or direction-changing characters, no runs of space.
   const name = input.name === undefined ? undefined : sanitizeText(input.name, 120);
   if (name !== undefined && name.length < 2)
     throw new ApplicationError("invalid_input", "A business name needs at least two characters.");
+  const nextPolicies = input.policies === undefined ? undefined : normalizePolicies(input.policies);
   const store = settingsStore(service);
   return service.retainRequest(operationId, "book.update", input, () => {
     const setup = service.setupState();
@@ -229,6 +273,22 @@ export function updateBook(
             .run(afterJson);
         record("entity", beforeJson || null, afterJson);
         changed.push("entity");
+      }
+    }
+    if (input.policies !== undefined) {
+      const beforeJson = current.policies ? JSON.stringify(current.policies) : "";
+      const afterJson = nextPolicies ? JSON.stringify(nextPolicies) : "";
+      if (afterJson !== beforeJson) {
+        if (nextPolicies === undefined)
+          store.query("DELETE FROM app_book_settings WHERE key = 'policies'").run();
+        else
+          store
+            .query(
+              "INSERT INTO app_book_settings (key, value) VALUES ('policies', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            )
+            .run(afterJson);
+        record("policies", beforeJson || null, afterJson);
+        changed.push("policies");
       }
     }
     return {

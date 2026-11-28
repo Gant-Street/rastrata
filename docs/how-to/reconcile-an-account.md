@@ -138,5 +138,5 @@ finished reconciliation (`rastrata reconcile report`, which only reads) and quot
 they are, or build the accountant pack.
 
 <!-- help: skip -->
-For how it works and why, see the [reconcile lane notes](../reference/program/reconcile.md).
+For how it works and why, see the reconcile lane notes.
 <!-- help: end -->

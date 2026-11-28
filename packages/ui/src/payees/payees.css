@@ -6,7 +6,7 @@
 
 .app-payees {
   display: grid;
-  max-width: 76rem;
+  max-width: none;
 }
 
 /* The page header keeps the space under it that every page's header has; what follows is spaced by its
@@ -16,13 +16,29 @@
 }
 
 .app-payees > .rt-report-controls {
-  padding-bottom: var(--rt-space-3);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  border-bottom: 1px solid var(--rt-divider);
+  box-shadow: var(--rt-shadow-sheet);
 }
 
 /* ---- The report ---------------------------------------------------------------------------- */
 
 .rt-payees {
   gap: var(--rt-space-6);
+}
+
+.app-payees .rt-payees {
+  padding: 1.25rem clamp(1rem, 2.5vw, 1.5rem) 1.5rem;
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: 0;
+  box-shadow: var(--rt-shadow-sheet);
+}
+
+.app-payees .rt-payees .rt-report-context {
+  padding-top: 0;
+  border-top: 0;
 }
 
 .rt-payees-figures {
@@ -393,6 +409,12 @@
 }
 
 @media print {
+  .app-payees .rt-payees {
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+
   .rt-payees-actions,
   .rt-payees-narrow,
   .rt-payees-wide {

@@ -93,11 +93,11 @@ the numbers a founder reads to learn which layout, which gate or which question 
 ## What was not built
 
 - A connector for every bank. The statement file is the universal pipe, and a recipe is how a layout
-  joins it; live feeds are separate ([the bank-connection decision](../reference/launch-plan.md)).
+  joins it; live feeds are separate (the bank-connection decision).
 - A model call, a hosted agent, or OCR.
 - Recipes as scripts. A mapping that can run code can be made to run someone else's.
 - A wizard. The same operations are on the screens of the import and the cutover; the move-in does not
   need a screen of its own to be correct.
 
 How to do the move is in [Move to Rastrata with your own agent](../how-to/move-in-with-your-agent.md);
-what was built and measured is in the [intake lane record](../reference/program/intake.md).
+what was built and measured is in the intake lane record.

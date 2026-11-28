@@ -24,13 +24,13 @@ cd rastrata-cli-VERSION-OS-ARCH
 
 ## 2. Choose what the agent may do
 
-Sign in at app.rastrata.com, open the workspace, then **Settings**, **Agents**. Under **What may it do?** choose one:
+Sign in at app.rastrata.com, open the workspace, then **Settings**, **Agents**. Under **Access level** choose one:
 
 - **Prepare, for my approval** (the usual start): the agent reads, brings transactions in and drafts. Nothing is posted until you accept it.
 - **Read only**: the agent reads and explains.
-- **Run the books**: the agent also posts. You reconcile and close.
+- **Auto (full access)**: the agent sets up, imports, posts, corrects, reconciles and closes periods on its own.
 
-None of the three lets an agent finish a reconciliation or close a month. You are offered only what your own role holds: a member is offered the first two.
+None of the three lets an agent connect other agents, change members or billing, or delete a workspace. You are offered only what your own role holds: a member is offered the first two, and owners and admins are offered all three.
 
 ## 3. Run the one command
 

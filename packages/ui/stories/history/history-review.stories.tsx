@@ -3,7 +3,9 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import {
   HistoryCompare,
   HistoryDone,
+  HistoryHandoff,
   HistoryReview,
+  HistoryYears,
   type HistoryPreviewView,
   type TieOutView,
 } from "../../src";
@@ -251,4 +253,47 @@ export const CompareFileProblem: Story = {
 
 export const CompareFailed: Story = {
   render: () => <Compare result={null} problem="The comparison could not be made. Try again." />,
+};
+
+export const YearsAndHandoff: Story = {
+  render: () => (
+    <Frame width="56rem">
+      <div class="rt-stack">
+        <HistoryYears
+          years={[
+            {
+              fiscalYear: 2023,
+              startsOn: "2023-01-01",
+              endsOn: "2023-12-31",
+              entries: 412,
+              closed: true,
+              openPeriods: 0,
+              tieOut: { asOf: "2023-12-31", tied: true, differing: 0, unmapped: 0 },
+            },
+            {
+              fiscalYear: 2024,
+              startsOn: "2024-01-01",
+              endsOn: "2024-12-31",
+              entries: 518,
+              closed: false,
+              openPeriods: 12,
+              tieOut: { asOf: "2024-12-31", tied: true, differing: 0, unmapped: 0 },
+            },
+            {
+              fiscalYear: 2025,
+              startsOn: "2025-01-01",
+              endsOn: "2025-12-31",
+              entries: 164,
+              closed: false,
+              openPeriods: 12,
+              tieOut: null,
+            },
+          ]}
+          onCloseYear={() => {}}
+          onCheckYear={() => {}}
+        />
+        <HistoryHandoff lastEntryDate="2024-12-31" />
+      </div>
+    </Frame>
+  ),
 };

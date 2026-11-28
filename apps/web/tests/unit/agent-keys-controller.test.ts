@@ -61,7 +61,7 @@ function setUp(
     role?: Role;
     scope?: string | null;
     keys?: AgentKeySummary[];
-    choice?: "draft" | "read-only" | "bookkeeper";
+    choice?: "draft" | "read-only" | "auto";
     session?: () => Result<Person | null>;
     code?: (scopes: readonly AgentScope[]) => Result<{ code: string; expiresAt: string }>;
     revoke?: () => Result<unknown>;
@@ -144,27 +144,19 @@ test("the list is what is connected, by name and what it may do, and a choice is
   ]);
   // The usual choice first, and it is the one chosen.
   expect(owner.view().choices).toEqual(CHOICES);
-  expect(owner.view().choices.map((choice) => choice.id)).toEqual([
-    "draft",
-    "read-only",
-    "bookkeeper",
-  ]);
+  expect(owner.view().choices.map((choice) => choice.id)).toEqual(["draft", "read-only", "auto"]);
   expect(owner.view().choice).toBe("draft");
   expect(owner.view().canSeeChanges).toBe(true);
   expect(owner.view().code).toBeNull();
 
-  // A member may give read and draft: running the books is not offered, and what agents changed is the owner's to read.
+  // A member or accountant does not hold configure, so Auto (full access) is not offered.
   const member = setUp({ role: "member" });
   await member.controller.load();
   expect(member.view().choices.map((choice) => choice.id)).toEqual(["draft", "read-only"]);
   expect(member.view().canSeeChanges).toBe(false);
   const accountant = setUp({ role: "accountant" });
   await accountant.controller.load();
-  expect(accountant.view().choices.map((choice) => choice.id)).toEqual([
-    "draft",
-    "read-only",
-    "bookkeeper",
-  ]);
+  expect(accountant.view().choices.map((choice) => choice.id)).toEqual(["draft", "read-only"]);
 });
 
 test("one a person disconnected is not listed, one that ran out stays a month with no more, and another person's says whose it is", async () => {
@@ -213,12 +205,12 @@ test("with no workspace open, or a list that cannot be read, the page says so; a
 test("the button asks for a code with the choice's permissions, once however often it is pressed, and the code is what the page shows", async () => {
   const { controller, calls, view, states } = setUp();
   await controller.load();
-  controller.choose("bookkeeper");
-  expect(view().choice).toBe("bookkeeper");
+  controller.choose("auto");
+  expect(view().choice).toBe("auto");
   const [first, second] = await Promise.all([controller.getCommand(), controller.getCommand()]);
   expect([first, second]).toEqual([true, false]);
   expect(calls.filter((call) => call.startsWith("code"))).toEqual([
-    "code wsp_acme read+draft+post",
+    "code wsp_acme read+draft+post+configure+correct+close",
   ]);
   expect(view().code).toEqual({
     code: "R7K2-9QDM-4XHT",
@@ -252,11 +244,11 @@ test("a sign-in that is too old is said as that, with the way to fix it; any oth
 });
 
 test("a person who comes back from signing in again finds the choice they had made", async () => {
-  const { controller, view } = setUp({ choice: "bookkeeper" });
+  const { controller, view } = setUp({ choice: "auto" });
   await controller.load();
-  expect(view().choice).toBe("bookkeeper");
+  expect(view().choice).toBe("auto");
   // One their role does not offer falls back to the first that it does.
-  const member = setUp({ role: "member", choice: "bookkeeper" });
+  const member = setUp({ role: "member", choice: "auto" });
   await member.controller.load();
   expect(member.view().choice).toBe("draft");
 });

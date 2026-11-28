@@ -1,13 +1,5 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import {
-  Amount,
-  ReportContext,
-  ReportDetails,
-  ReportState,
-  ReportWarnings,
-  TieOut,
-} from "../../src";
-import { HASH } from "./fixtures";
+import { Amount, ReportContext, ReportState, ReportWarnings, TieOut } from "../../src";
 import { Frame } from "./frame";
 
 function States() {
@@ -100,7 +92,7 @@ export const Warnings: Story = {
   ),
 };
 
-/** What a report is, in one line above its table, and the proof under "Report details" at the foot. */
+/** What a report is, in one line above its table. */
 export const ContextOnTheCashBasis: Story = {
   render: () => (
     <Frame>
@@ -110,13 +102,6 @@ export const ContextOnTheCashBasis: Story = {
         basis="cash"
         bookName="Harbor Studio"
         headingId="story-heading-cash"
-      />
-      <ReportDetails
-        revision="42"
-        populationHash={HASH}
-        basis="cash"
-        currency="USD"
-        fiscalYear={{ year: 2025, startsOn: "2025-10-01", endsOn: "2026-09-30" }}
       />
     </Frame>
   ),
@@ -131,14 +116,6 @@ export const ContextOnTheAccrualBasisWithALongBookName: Story = {
         basis="accrual"
         bookName="Harbor Studio Design, Illustration and Brand Strategy for Small Cultural Institutions and Independent Publishers (Amsterdam branch, second legal entity)"
         headingId="story-heading-accrual"
-      />
-      <ReportDetails
-        defaultOpen
-        revision="9007199254740993"
-        populationHash={HASH}
-        basis="accrual"
-        currency="EUR"
-        fiscalYear={{ year: 2025, startsOn: "2025-10-01", endsOn: "2026-09-30" }}
       />
     </Frame>
   ),

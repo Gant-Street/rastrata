@@ -31,6 +31,7 @@ export function Segment<T extends string>(props: {
           props.onChange(detail.value as T);
       }}
     >
+      <SegmentGroup.Indicator />
       <For each={props.options}>
         {(option) => (
           <SegmentGroup.Item value={option.value}>

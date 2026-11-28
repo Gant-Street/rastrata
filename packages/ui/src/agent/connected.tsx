@@ -58,10 +58,15 @@ export function AgentConnectedList(props: {
           <For each={props.rows}>
             {(row) => (
               <li class="rt-agent-connected-row" data-status={row.status}>
-                <span class="rt-agent-connected-text">
-                  <bdi class="rt-agent-connected-name">{row.name}</bdi>
-                  <span class="rt-agent-connected-line">
-                    <bdi>{connectedLine(row, now())}</bdi>
+                <span class="rt-agent-connected-lead">
+                  <span class="rt-agent-mark" aria-hidden="true">
+                    {row.name.trim().charAt(0).toUpperCase() || "A"}
+                  </span>
+                  <span class="rt-agent-connected-text">
+                    <bdi class="rt-agent-connected-name">{row.name}</bdi>
+                    <span class="rt-agent-connected-line">
+                      <bdi>{connectedLine(row, now())}</bdi>
+                    </span>
                   </span>
                 </span>
                 <Show when={row.status === "active"}>
@@ -69,7 +74,7 @@ export function AgentConnectedList(props: {
                     id={agentDisconnectId(row.id)}
                     label={words.disconnect}
                     aria-label={words.disconnectFor(row.name)}
-                    variant="quiet"
+                    variant="secondary"
                     size="sm"
                     pending={props.disconnecting === row.id}
                     pendingLabel={words.disconnecting}

@@ -62,8 +62,11 @@
 .rt-cal-year {
   display: grid;
   gap: var(--rt-space-2);
-  padding: var(--rt-space-4) 0;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
   border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
 }
 
 .rt-cal-summary h2,
@@ -137,8 +140,11 @@
 .rt-cal-review {
   display: grid;
   gap: var(--rt-space-3);
-  padding: var(--rt-space-4) 0;
-  border-top: 2px solid var(--rt-penguin-orange);
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: 2px solid var(--rt-tone-attention);
+  box-shadow: var(--rt-shadow-sheet);
 }
 
 .rt-cal-review h2,
@@ -174,12 +180,15 @@
 .rt-cal-step {
   display: grid;
   gap: var(--rt-space-3);
-  padding-top: var(--rt-space-4);
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
   border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
 }
 
 .rt-cal-step.rt-cal-review {
-  border-top: 2px solid var(--rt-penguin-orange);
+  border-top: 2px solid var(--rt-tone-attention);
 }
 
 .rt-cal-step h3 {

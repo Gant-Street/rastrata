@@ -6,7 +6,6 @@ import { Notice } from "../notice";
 import { Pager } from "../pager";
 import { describeRange } from "../reports/period";
 import { ReportContext } from "../reports/report-context";
-import { ReportDetails } from "../reports/report-details";
 import { ReportBusy } from "../reports/report-state";
 import { TieOut } from "../reports/tie-out";
 import { AmbiguousTable, NoPayeeTable, Part, PayeeTable, UnnamedTable } from "./tables";
@@ -266,13 +265,6 @@ export function PayeesReportView(props: {
 
           <Proof data={props.data} proof={proof()} where="foot" />
         </Show>
-        <ReportDetails
-          revision={props.data.bookRevision}
-          populationHash={props.data.populationHash}
-          basis={props.data.basis}
-          currency={props.data.currency}
-          extra={[{ label: words.detailsPayees, value: props.data.payeesRevision }]}
-        />
       </div>
     </ReportBusy>
   );

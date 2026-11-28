@@ -215,8 +215,8 @@ test("a fresh local book is created through the browser and remains after reload
     .getByRole("link")
     .first()
     .click();
-  // The machine detail (the source event and its fingerprint) is under Details.
-  await page.getByRole("button", { name: "Details", exact: true }).click();
+  // Where the entry came from is under its own disclosure, without internal revision or fingerprint fields.
+  await page.getByRole("button", { name: "Where this entry came from", exact: true }).click();
   await expect(page.getByRole("region", { name: "Source provenance" })).toContainText(
     "owner-contribution-browser",
   );

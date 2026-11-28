@@ -43,14 +43,17 @@ export const settingsWords = {
   },
   bringIn: {
     title: "Bring in your books",
-    groups: { date: "Start from a date", history: "Past years", xero: "Moving from Xero" },
-    opening: {
-      label: "Start date and opening balances",
-      note: "The day your books begin here, and what each account held on it.",
+    groups: {
+      move: "Move your books here",
+      parallel: "Running Xero in parallel",
     },
     history: {
       label: "Bring in history",
-      note: "Your past years from another system, as entries dated as they were.",
+      note: "Bring in past years, check each year end against a trial balance, then close them.",
+    },
+    opening: {
+      label: "Start from a date",
+      note: "Pick a start date and enter what each account held on it.",
     },
     xeroImport: {
       label: "Import from Xero",

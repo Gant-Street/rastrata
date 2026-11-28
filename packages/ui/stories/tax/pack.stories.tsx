@@ -39,7 +39,7 @@ export const PackBuilding: Story = {
 };
 
 export const PackReady: Story = {
-  name: "Pack: built, every file with what it is and its size, the proof closed under Pack details",
+  name: "Pack: built, every file with what it is and its size",
   render: () => (
     <Frame>
       <TaxPackPanel
@@ -48,15 +48,6 @@ export const PackReady: Story = {
         pack={pack}
         message="Saved rastrata-year-end-2026.zip."
       />
-    </Frame>
-  ),
-};
-
-export const PackReadyWithDetailsOpen: Story = {
-  name: "Pack: Pack details open, the book revision, the manifest's SHA-256 and each file's",
-  render: () => (
-    <Frame>
-      <TaxPackPanel {...common} state="ready" pack={pack} detailsOpen />
     </Frame>
   ),
 };

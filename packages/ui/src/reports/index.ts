@@ -34,7 +34,6 @@ export {
 export { ReportContext } from "./report-context";
 export { ReportControls } from "./report-controls";
 export { type ViewChoice, ViewMenu } from "./view-menu";
-export { ReportDetails } from "./report-details";
 export { ReportHero } from "./report-hero";
 export { ReportBusy, ReportState, ReportWarnings } from "./report-state";
 export { ReportTabs, type ReportTabItem } from "./report-tabs";

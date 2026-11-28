@@ -21,9 +21,10 @@ export function ReconcileSummary(props: {
       : words.higher(formatMoney(props.figures.difference));
   return (
     <section
-      class="rt-recon-summary"
+      class="rt-sheet rt-recon-summary"
       aria-label={words.figures}
       data-balanced={balanced() ? "" : undefined}
+      data-tone={balanced() || props.finished ? undefined : "attention"}
     >
       <div class="rt-recon-difference">
         <span class="rt-recon-label">{words.difference}</span>

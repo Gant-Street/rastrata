@@ -51,7 +51,7 @@ for (const [theme, expected] of [
     "light",
     { muted: "rgb(92, 92, 92)", divider: "rgb(227, 227, 227)", hover: "rgb(245, 245, 245)" },
   ],
-  ["dark", { muted: "rgb(168, 168, 168)", divider: "rgb(41, 41, 41)", hover: "rgb(20, 20, 20)" }],
+  ["dark", { muted: "rgb(173, 173, 173)", divider: "rgb(41, 41, 41)", hover: "rgb(20, 20, 20)" }],
 ] as const) {
   test(`shared color tints resolve to real mixtures, not black or white (${theme})`, async ({
     page,
@@ -206,6 +206,7 @@ test("Settings is a page with a list of its own pages, and what brings books in 
   await expect(list.getByRole("link")).toHaveText([
     "Business",
     "Agents",
+    "Plugins",
     "Connections",
     "Backups and export",
     "Bring in your books",
@@ -216,46 +217,29 @@ test("Settings is a page with a list of its own pages, and what brings books in 
     "aria-current",
     "page",
   );
-  // Bring in your books is one page with every way in, each a link to its page; the entry stays marked on them.
+  // Bring in your books opens directly into the migration workspace, with Start from a date and
+  // parallel Xero options in the header; the Settings entry stays marked on every sub-route.
   const bringIn = list.getByRole("link", { name: "Bring in your books" });
   await bringIn.click();
   await expect(page).toHaveURL(/\/settings\/bring-in$/);
   await expect(page).toHaveTitle("Bring in your books · Rastrata");
-  const ways = page.locator("main .rt-report-index");
-  await expect(ways.getByRole("heading", { level: 2 })).toHaveText([
-    "Start from a date",
-    "Past years",
-    "Moving from Xero",
-  ]);
-  await expect(ways.locator(".rt-index-name")).toHaveText([
-    "Start date and opening balances",
-    "Bring in history",
-    "Import from Xero",
-    "Compare with Xero",
-    "Things to check",
-  ]);
-  for (const [name, path, title] of [
-    [/^Start date and opening balances/, /\/opening$/, "Start date and opening balances"],
-    [/^Bring in history/, /\/settings\/history$/, "Bring in history"],
-  ] as const) {
-    await page.goto("/settings/bring-in");
-    await ways.getByRole("link", { name }).click();
-    await expect(page).toHaveURL(path);
-    await expect(page).toHaveTitle(`${title} · Rastrata`);
-    await expect(bringIn).toHaveAttribute("aria-current", "true");
-  }
-  // The three steps of a move from Xero are on the same page, and lead to the screens that do them. The
-  // address that used to list them opens this page.
+  await expect(page.getByRole("heading", { level: 1, name: "Bring in your books" })).toBeVisible();
+  await page.locator("main").getByRole("link", { name: "Start from a date" }).click();
+  await expect(page).toHaveURL(/\/opening$/);
+  await expect(page).toHaveTitle("Start date and opening balances · Rastrata");
+  await expect(bringIn).toHaveAttribute("aria-current", "true");
+
+  // Parallel Xero tools live in the overflow menu on Bring in your books; /settings/move still opens it.
   for (const [name, path] of [
-    [/^Import from Xero/, /\/xero$/],
-    [/^Compare with Xero/, /\/tie-out$/],
-    [/^Things to check/, /\/gaps$/],
+    ["Compare with Xero", /\/tie-out$/],
+    ["Things to check", /\/gaps$/],
   ] as const) {
     await page.goto("/settings/move");
     await expect(
       page.getByRole("heading", { level: 1, name: "Bring in your books" }),
     ).toBeVisible();
-    await page.getByRole("link", { name }).click();
+    await page.getByRole("button", { name: "More migration options" }).click();
+    await page.getByRole("menuitem", { name }).click();
     await expect(page).toHaveURL(path);
     await expect(bringIn).toHaveAttribute("aria-current", "true");
   }

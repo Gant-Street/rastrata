@@ -4,35 +4,46 @@ import type {
   HistoryPreview,
 } from "@rastrata/application/client-contracts";
 import {
+  Button,
+  buttonAttrs,
+  type ButtonLinkProps,
+  Details,
   HistoryCompare,
-  HistoryDone,
+  HistoryHandoff,
   type HistoryPreviewView,
-  type TieOutView,
-  type HistoryRole,
   HistoryReview,
+  type HistoryRole,
   type HistoryStage,
+  HistoryYears,
+  type HistoryYearStatusView,
   historyWords,
   ImportFileDrop,
   Notice,
   PageHeader,
-  type ButtonLinkProps,
+  RowMenu,
+  type TieOutView,
 } from "@rastrata/ui";
-import { formatDate, formatFiguresInText } from "@rastrata/ui/format";
-import { batch, createSignal, type JSX, Show } from "solid-js";
-import { AppLink } from "../../app-link";
+import { formatCount, formatDate, formatFiguresInText } from "@rastrata/ui/format";
+import { batch, createMemo, createSignal, For, type JSX, Show } from "solid-js";
+import { AppLink, useGoTo } from "../../app-link";
 import { ApplicationRequestError, BrowserApplicationClient } from "../../application-client";
+import { capabilities } from "../../capabilities";
 import { createLoader } from "../../loader";
 import { type UploadReceipt, UploadError, uploadStatement } from "../statements/upload";
 import { refuseJournal } from "./file";
 
 const words = historyWords;
 const WORKFLOW = "history";
+const TIEOUT_WORKFLOW = "history-tieout";
+const CHART_WORKFLOW = "history-xero-chart";
+const CLOSE_WORKFLOW = "history-close-year";
 /** How long one call may take before the next asks for fewer entries; the client gives up at ten seconds. */
 const SLOW_MS = 6000;
 const FAST_MS = 2000;
 
 type DateOrder = "auto" | "mdy" | "dmy" | "ymd";
 type Upload = { state: "idle" | "uploading" | "error"; name: string; size: number; error?: string };
+type ViewMode = "overview" | "import" | "compare";
 
 const link = (props: ButtonLinkProps): JSX.Element => <AppLink {...props} />;
 const messageOf = (cause: unknown, fallback: string): string =>
@@ -45,25 +56,35 @@ const uploadMessage = (cause: unknown): string =>
     ? "That file is more than the book can take in one go. Export the history in parts of a few years each, and bring in each part, oldest first."
     : messageOf(cause, "The file could not be uploaded. Try again.");
 
-/** Settings, Bring in history: choose a journal file, see what it would do, then import it. Nothing is
- * posted until the button is pressed, and what is posted is exactly what the preview showed. A long
- * history goes in calls of a few hundred entries, each safe to send again. */
+/** Settings, Bring in history route wrapper. */
 export function HistoryPage() {
+  return <HistoryWorkspace />;
+}
+
+/** Settings, Bring in your books / Bring in history: drop one or more exports (.xlsx or .csv) — Chart of
+ * Accounts, past entries, Trial Balance — review only unrecognized accounts, track every year in one calm
+ * ledger with inline Check trial balance / Close actions, and hand off cleanly to live transactions. */
+export function HistoryWorkspace(props: { title?: string } = {}) {
+  const goTo = useGoTo();
   const client = new BrowserApplicationClient(window.localStorage);
   const chart = createLoader(() => client.read("accounts.list", {}));
+  const status = createLoader(() => client.read("history.status", {}));
+  const [mode, setMode] = createSignal<ViewMode>("overview");
   const [upload, setUpload] = createSignal<Upload>({ state: "idle", name: "", size: 0 });
   const [receipt, setReceipt] = createSignal<UploadReceipt | null>(null);
   const [order, setOrder] = createSignal<DateOrder>("auto");
   const [choices, setChoices] = createSignal<Record<string, string>>({});
   const [preview, setPreview] = createSignal<HistoryPreview | null>(null);
   const [problem, setProblem] = createSignal("");
+  const [chartNote, setChartNote] = createSignal("");
   const [stage, setStage] = createSignal<HistoryStage>("review");
   const [progress, setProgress] = createSignal<{ done: number; total: number } | null>(null);
   const [stopped, setStopped] = createSignal("");
-  const [outcome, setOutcome] = createSignal<{ entries: number; booksBegan: string | null } | null>(
-    null,
-  );
-  // The comparison with the old books' trial balance, on its own file and its own day.
+  const [closingYear, setClosingYear] = createSignal<number | null>(null);
+  const [closeError, setCloseError] = createSignal("");
+
+  // Focused trial balance check state (scoped to a chosen year when triggered from a row).
+  const [compareYear, setCompareYear] = createSignal<number | null>(null);
   const [tbUpload, setTbUpload] = createSignal<Upload>({ state: "idle", name: "", size: 0 });
   const [tbReceipt, setTbReceipt] = createSignal<UploadReceipt | null>(null);
   const [asOf, setAsOf] = createSignal("");
@@ -73,6 +94,23 @@ export function HistoryPage() {
   let asked = 0;
   let limit = 20;
   let ceiling = 400;
+
+  const baseTitle = () => props.title ?? words.title;
+  const years = createMemo<readonly HistoryYearStatusView[]>(() => status.value()?.years ?? []);
+  const hasYears = createMemo(() => years().length > 0);
+  const allClosed = createMemo(() => hasYears() && years().every((year) => year.closed));
+  const lastEntryDate = createMemo(() => status.value()?.lastEntryDate ?? null);
+  const bankHref = () =>
+    capabilities().accounts ? "/settings/bank-accounts" : "/settings/connections";
+  const singleReviewYear = createMemo(() => {
+    const p = preview();
+    return p && p.years.length === 1 ? (p.years[0]?.fiscalYear ?? null) : null;
+  });
+  const compareYearClosed = createMemo(() => {
+    const target = compareYear();
+    if (target === null) return false;
+    return years().some((y) => y.fiscalYear === target && y.closed);
+  });
 
   // The accounts a line can be posted to, names first.
   const options = () =>
@@ -96,6 +134,48 @@ export function HistoryPage() {
       ...(map.length > 0 ? { map } : {}),
     };
   };
+
+  function backToYears() {
+    batch(() => {
+      asked += 1;
+      setMode("overview");
+      setPreview(null);
+      setReceipt(null);
+      setUpload({ state: "idle", name: "", size: 0 });
+      setProblem("");
+      setStopped("");
+      setStage("review");
+      setCompareYear(null);
+      setTbProblem("");
+    });
+  }
+
+  function startImportAnother() {
+    batch(() => {
+      asked += 1;
+      setMode("import");
+      setPreview(null);
+      setReceipt(null);
+      setChoices({});
+      setOrder("auto");
+      setUpload({ state: "idle", name: "", size: 0 });
+      setProblem("");
+      setStopped("");
+      setStage("review");
+    });
+  }
+
+  function openYearCheck(fiscalYear: number) {
+    batch(() => {
+      setMode("compare");
+      setCompareYear(fiscalYear);
+      setTbReceipt(null);
+      setTbUpload({ state: "idle", name: "", size: 0 });
+      setTieOut(null);
+      setTbProblem("");
+      setAsOf("");
+    });
+  }
 
   /** Read the file against the book as the choices stand. The first time a file is read, each account the
    * book lacks is set to the book's account its name says it is, or to be added as the kind its number or
@@ -125,35 +205,103 @@ export function HistoryPage() {
     }
   }
 
-  async function chooseFile(file: File) {
-    const refusal = refuseJournal(file);
-    if (refusal) {
-      setUpload({ state: "error", name: file.name, size: file.size, error: refusal });
-      return;
+  /** Upload one or more dropped files (.xlsx / .csv), classify them with intake.scan, and auto-route
+   * Chart of Accounts -> xero.chart.import, past entries -> history.preview, Trial Balance -> tie-out. */
+  async function chooseFiles(files: File[]) {
+    if (files.length === 0) return;
+    for (const file of files) {
+      const refusal = refuseJournal(file);
+      if (refusal) {
+        setUpload({ state: "error", name: file.name, size: file.size, error: refusal });
+        return;
+      }
     }
+    const label = files.length === 1 ? (files[0]?.name ?? "") : `${files.length} files`;
+    const totalSize = files.reduce((sum, file) => sum + file.size, 0);
     batch(() => {
       asked += 1;
-      setReceipt(null);
-      setPreview(null);
-      setChoices({});
-      setOrder("auto");
+      setMode("import");
       setStopped("");
       setProblem("");
       setStage("review");
-      setUpload({ state: "uploading", name: file.name, size: file.size });
+      setUpload({ state: "uploading", name: label, size: totalSize });
     });
+
     try {
-      const stored = await uploadStatement(file, client.bookId);
-      batch(() => {
-        setReceipt(stored);
-        setUpload({ state: "idle", name: file.name, size: file.size });
+      const uploaded: { file: File; receipt: UploadReceipt }[] = [];
+      for (const file of files) {
+        const stored = await uploadStatement(file, client.bookId);
+        uploaded.push({ file, receipt: stored });
+      }
+      const scanned = await client.read("intake.scan", {
+        files: uploaded.map((item) => item.receipt.sha256),
       });
-      await read(true);
+      const roleByHash = new Map(scanned.files.map((item) => [item.sha256, item.role]));
+
+      const charts: { file: File; receipt: UploadReceipt }[] = [];
+      const trialBalances: { file: File; receipt: UploadReceipt }[] = [];
+      const journals: { file: File; receipt: UploadReceipt }[] = [];
+      for (const item of uploaded) {
+        const role = roleByHash.get(item.receipt.sha256);
+        if (role === "chart_of_accounts") charts.push(item);
+        else if (role === "trial_balance") trialBalances.push(item);
+        else journals.push(item);
+      }
+
+      // 1. Apply any dropped Chart of Accounts first so preview inherits exact Xero account types.
+      for (const chartItem of charts) {
+        const imported = await client.write(
+          "xero.chart.import",
+          {
+            file: chartItem.receipt.sha256,
+            name: chartItem.file.name,
+            accept: "likely",
+            skipUnreadable: true,
+          },
+          CHART_WORKFLOW,
+        );
+        setChartNote(words.chartLoaded(formatCount(imported.preview.counts.accounts)));
+        await chart.reload();
+        void status.reload();
+      }
+
+      // 2. Queue any dropped Trial Balance.
+      const tbItem = trialBalances[0];
+      if (tbItem) {
+        batch(() => {
+          setTbReceipt(tbItem.receipt);
+          setTbUpload({ state: "idle", name: tbItem.file.name, size: tbItem.file.size });
+          setAsOf("");
+          setTieOut(null);
+          setTbProblem("");
+        });
+      }
+
+      // 3. Preview any dropped entries file.
+      const journalItem = journals[0];
+      if (journalItem) {
+        batch(() => {
+          setReceipt(journalItem.receipt);
+          setPreview(null);
+          setChoices({});
+          setOrder("auto");
+          setUpload({ state: "idle", name: journalItem.file.name, size: journalItem.file.size });
+        });
+        await read(true);
+      } else {
+        setUpload({ state: "idle", name: "", size: 0 });
+        if (tbItem) {
+          setMode("compare");
+          await compare(tbItem.receipt, "");
+        } else {
+          setMode("overview");
+        }
+      }
     } catch (cause) {
       setUpload({
         state: "error",
-        name: file.name,
-        size: file.size,
+        name: label,
+        size: totalSize,
         error: uploadMessage(cause),
       });
     }
@@ -165,6 +313,7 @@ export function HistoryPage() {
       setTbReceipt(null);
       setTieOut(null);
       setTbProblem("");
+      setAsOf("");
       setTbUpload(
         refusal
           ? { state: "error", name: file.name, size: file.size, error: refusal }
@@ -178,6 +327,7 @@ export function HistoryPage() {
         setTbReceipt(stored);
         setTbUpload({ state: "idle", name: file.name, size: file.size });
       });
+      await compare(stored, "");
     } catch (cause) {
       setTbUpload({
         state: "error",
@@ -188,9 +338,10 @@ export function HistoryPage() {
     }
   }
 
-  async function compare() {
-    const receipt = tbReceipt();
-    if (!receipt || asOf() === "" || comparing()) return;
+  async function compare(overrideReceipt?: UploadReceipt, overrideAsOf?: string) {
+    const active = overrideReceipt ?? tbReceipt();
+    if (!active || comparing()) return;
+    const explicitDate = overrideAsOf !== undefined ? overrideAsOf : asOf();
     batch(() => {
       setComparing(true);
       setTbProblem("");
@@ -199,14 +350,32 @@ export function HistoryPage() {
     // What was chosen for the import goes with it, so that an account the book names differently is
     // compared with the account it was posted to.
     const map = mapOf().filter((pair) => pair.to !== undefined);
+    const payload: ApplicationInputs["history.recordTieOut"] = {
+      file: active.sha256,
+      ...(explicitDate !== "" ? { asOf: explicitDate } : {}),
+      ...(map.length > 0 ? { map } : {}),
+    };
     try {
-      setTieOut(
-        await client.read("history.tieOut", {
-          file: receipt.sha256,
-          asOf: asOf(),
-          ...(map.length > 0 ? { map } : {}),
-        }),
-      );
+      let result: TieOutView;
+      try {
+        result = await client.write("history.recordTieOut", payload, TIEOUT_WORKFLOW);
+      } catch (cause) {
+        if (cause instanceof ApplicationRequestError && cause.code === "permission_denied") {
+          client.discard(TIEOUT_WORKFLOW);
+          result = await client.read("history.tieOut", payload);
+        } else throw cause;
+      }
+      batch(() => {
+        if (result.asOf) {
+          setAsOf(result.asOf);
+          if (compareYear() === null && /^\d{4}-/.test(result.asOf)) {
+            setCompareYear(Number(result.asOf.slice(0, 4)));
+          }
+        }
+        setTieOut(result);
+        setMode("compare");
+      });
+      await status.reload();
     } catch (cause) {
       setTbProblem(messageOf(cause, "The comparison could not be made. Try again."));
     } finally {
@@ -217,6 +386,37 @@ export function HistoryPage() {
   function choose(label: string, value: string) {
     setChoices({ ...choices(), [label]: value });
     void read();
+  }
+
+  async function closeYear(fiscalYear: number) {
+    if (closingYear() !== null) return;
+    setClosingYear(fiscalYear);
+    setCloseError("");
+    try {
+      const prepared = await client.write(
+        "periods.yearEnd",
+        { fiscalYear, reason: "Tied to prior-system trial balance" },
+        CLOSE_WORKFLOW,
+      );
+      if (!prepared.valid) {
+        const first = prepared.problems[0]?.message ?? prepared.diagnostics[0];
+        setCloseError(first ?? `Fiscal year ${fiscalYear} could not be closed yet.`);
+        return;
+      }
+      await client.write(
+        "periods.commitYearEnd",
+        { planId: prepared.planId, planHash: prepared.planHash },
+        CLOSE_WORKFLOW,
+      );
+      await status.reload();
+      if (mode() === "compare") backToYears();
+    } catch (cause) {
+      if (cause instanceof ApplicationRequestError && cause.code === "permission_denied")
+        client.discard(CLOSE_WORKFLOW);
+      setCloseError(messageOf(cause, `Fiscal year ${fiscalYear} could not be closed.`));
+    } finally {
+      setClosingYear(null);
+    }
   }
 
   async function importAll() {
@@ -261,10 +461,17 @@ export function HistoryPage() {
           return;
         }
         if (step.done) {
+          const queuedTb = tbReceipt();
           batch(() => {
-            setOutcome({ entries: step.total, booksBegan: step.booksBegan });
+            setPreview(null);
+            setReceipt(null);
+            setUpload({ state: "idle", name: "", size: 0 });
             setStage("done");
+            setMode(queuedTb ? "compare" : "overview");
           });
+          await Promise.all([chart.reload(), status.reload()]);
+          // If the user dropped a Trial Balance alongside the entries, verify it immediately.
+          if (queuedTb) await compare(queuedTb, "");
           return;
         }
         if (step.imported === 0) throw new Error("The import made no progress.");
@@ -291,73 +498,246 @@ export function HistoryPage() {
     }
   }
 
+  const overflowActions = (includeStartFromDate: boolean) => [
+    ...(includeStartFromDate
+      ? [
+          {
+            id: "opening",
+            label: words.startFromDate,
+            onSelect: () => goTo("/opening"),
+          },
+        ]
+      : []),
+    {
+      id: "compare-xero",
+      label: words.compareXero,
+      onSelect: () => goTo("/tie-out"),
+    },
+    {
+      id: "things-to-check",
+      label: words.thingsToCheck,
+      onSelect: () => goTo("/gaps"),
+    },
+  ];
+
   const view = (): HistoryPreviewView | null => preview();
+  const isReviewing = () => mode() === "import" && view() !== null;
+  const isEmptyOverview = () => mode() === "overview" && !hasYears();
+  const isYearsOverview = () => mode() === "overview" && hasYears();
+
   return (
-    <section aria-labelledby="history-title">
-      <PageHeader titleId="history-title" title={words.title} description={words.description} />
-      <Show
-        when={stage() === "done" ? outcome() : null}
-        fallback={
+    <section class="rt-stack rt-history-page" aria-labelledby="history-title">
+      <Show when={hasYears() && mode() !== "overview"}>
+        <button type="button" class="rt-history-back" onClick={backToYears}>
+          {words.backToYears}
+        </button>
+      </Show>
+
+      <Show when={isEmptyOverview()}>
+        <PageHeader
+          titleId="history-title"
+          title={baseTitle()}
+          description={words.descriptionEmpty}
+          actions={
+            <div class="rt-history-head-actions">
+              <AppLink {...buttonAttrs({ variant: "secondary" })} href="/opening">
+                {words.startFromDate}
+              </AppLink>
+              <RowMenu
+                id="history-more-empty"
+                label={words.moreOptions}
+                actions={overflowActions(false)}
+              />
+            </div>
+          }
+        />
+      </Show>
+
+      <Show when={isYearsOverview()}>
+        <PageHeader
+          titleId="history-title"
+          title={baseTitle()}
+          description={words.descriptionYears}
+          actions={
+            <div class="rt-history-head-actions">
+              <Button
+                variant={allClosed() ? "secondary" : "primary"}
+                label={words.ledger.importAnother}
+                onClick={startImportAnother}
+              />
+              <RowMenu
+                id="history-more-years"
+                label={words.moreOptions}
+                actions={overflowActions(true)}
+              />
+            </div>
+          }
+        />
+      </Show>
+
+      <Show when={mode() === "import"}>
+        <PageHeader
+          titleId="history-title"
+          title={isReviewing() ? words.reviewTitle(singleReviewYear()) : words.importTitle}
+          description={
+            isReviewing() ? words.descriptionReview(upload().name) : words.descriptionEmpty
+          }
+          actions={
+            <Show when={isReviewing()}>
+              <Button
+                variant="secondary"
+                label={words.changeFile}
+                disabled={stage() === "importing"}
+                onClick={startImportAnother}
+              />
+            </Show>
+          }
+        />
+      </Show>
+
+      <Show when={mode() === "compare"}>
+        <PageHeader
+          titleId="history-title"
+          title={
+            compareYear() !== null
+              ? words.compare.yearTitle(compareYear() as number)
+              : words.compare.title
+          }
+          description={
+            tbUpload().name
+              ? [tbUpload().name, asOf() ? `As at ${formatDate(asOf())}` : null]
+                  .filter(Boolean)
+                  .join(" · ")
+              : undefined
+          }
+        />
+      </Show>
+
+      <Show when={chartNote()}>
+        {(note) => (
+          <Notice title={note()} tone="calm" role="status">
+            <p>{words.chartLoadedDetail}</p>
+          </Notice>
+        )}
+      </Show>
+
+      {/* Empty overview OR choosing a file for import */}
+      <Show when={isEmptyOverview() || (mode() === "import" && !isReviewing())}>
+        <div class="rt-stack">
+          <ImportFileDrop
+            state={upload().state === "error" ? "error" : upload().state}
+            fileName={upload().name || undefined}
+            fileSize={upload().size || undefined}
+            error={upload().error}
+            disabled={stage() === "importing"}
+            multiple
+            copy={words.drop}
+            onFile={(file) => void chooseFiles([file])}
+            onFiles={(files) => void chooseFiles(files)}
+          />
+          <Show when={isEmptyOverview()}>
+            <Details summary={words.exportHelp.summary} defaultOpen={false}>
+              <ol class="rt-history-export-steps">
+                <For each={words.exportHelp.steps}>{(step) => <li>{step}</li>}</For>
+              </ol>
+            </Details>
+          </Show>
+          <Show when={problem()}>
+            <Notice title={problem()} tone="problem" role="alert" />
+          </Show>
+        </div>
+      </Show>
+
+      {/* Focused review state */}
+      <Show when={mode() === "import" && view()}>
+        {(shown) => (
           <div class="rt-stack">
-            <ImportFileDrop
-              state={upload().state === "error" ? "error" : upload().state}
-              fileName={upload().name || undefined}
-              fileSize={upload().size || undefined}
-              error={upload().error}
-              disabled={stage() === "importing"}
-              copy={words.drop}
-              onFile={(file) => void chooseFile(file)}
-            />
+            <Show when={tbUpload().name}>
+              <p class="rt-hint" role="status">
+                {words.tbQueued(tbUpload().name)}
+              </p>
+            </Show>
             <Show when={problem()}>
               <Notice title={problem()} tone="problem" role="alert" />
             </Show>
-            <Show when={view()}>
-              {(shown) => (
-                <HistoryReview
-                  preview={shown()}
-                  options={options()}
-                  choices={choices()}
-                  onChoose={choose}
-                  dateOrder={
-                    shown().dateOrderAssumed || order() !== "auto"
-                      ? {
-                          value: order() === "dmy" ? "dmy" : "mdy",
-                          onChange: (value) => {
-                            setOrder(value);
-                            void read();
-                          },
-                        }
-                      : undefined
-                  }
-                  stage={stage()}
-                  progress={progress()}
-                  stopped={stopped() || undefined}
-                  onImport={() => void importAll()}
-                />
-              )}
-            </Show>
+            <HistoryReview
+              preview={shown()}
+              options={options()}
+              choices={choices()}
+              onChoose={choose}
+              dateOrder={
+                shown().dateOrderAssumed || order() !== "auto"
+                  ? {
+                      value: order() === "dmy" ? "dmy" : "mdy",
+                      onChange: (value) => {
+                        setOrder(value);
+                        void read();
+                      },
+                    }
+                  : undefined
+              }
+              stage={stage()}
+              progress={progress()}
+              stopped={stopped() || undefined}
+              onImport={() => void importAll()}
+              onCancel={hasYears() ? backToYears : startImportAnother}
+            />
           </div>
-        }
-      >
-        {(done) => (
-          <HistoryDone entries={done().entries} booksBegan={done().booksBegan} link={link} />
         )}
       </Show>
-      <HistoryCompare
-        state={tbUpload().state}
-        fileName={tbUpload().name || undefined}
-        fileSize={tbUpload().size || undefined}
-        uploadError={tbUpload().error}
-        onFile={(file) => void chooseTrialBalance(file)}
-        date={asOf()}
-        onDate={setAsOf}
-        problem={tbProblem() || undefined}
-        busy={comparing() || stage() === "importing"}
-        ready={tbReceipt() !== null && asOf() !== ""}
-        onCompare={() => void compare()}
-        result={tieOut()}
-        link={link}
-      />
+
+      {/* Persistent Years ledger + quiet handoff strip */}
+      <Show when={isYearsOverview()}>
+        <HistoryYears
+          years={years()}
+          closingYear={closingYear()}
+          closeError={closeError() || undefined}
+          onCloseYear={(year) => void closeYear(year)}
+          onCheckYear={(year) => openYearCheck(year)}
+        />
+        <HistoryHandoff
+          lastEntryDate={lastEntryDate()}
+          primary={allClosed()}
+          bankHref={bankHref()}
+          link={link}
+        />
+      </Show>
+
+      {/* Focused Trial Balance verification for a year */}
+      <Show when={mode() === "compare"}>
+        <Show when={closeError()}>
+          {(message) => <Notice title={message()} tone="problem" role="alert" />}
+        </Show>
+        <HistoryCompare
+          fiscalYear={compareYear()}
+          state={tbUpload().state}
+          fileName={tbUpload().name || undefined}
+          fileSize={tbUpload().size || undefined}
+          uploadError={tbUpload().error}
+          onFile={(file) => void chooseTrialBalance(file)}
+          date={asOf()}
+          onDate={setAsOf}
+          problem={tbProblem() || undefined}
+          busy={comparing() || stage() === "importing"}
+          ready={tbReceipt() !== null}
+          onCompare={() => void compare()}
+          onReset={() => {
+            batch(() => {
+              setTbReceipt(null);
+              setTbUpload({ state: "idle", name: "", size: 0 });
+              setTieOut(null);
+              setTbProblem("");
+              setAsOf("");
+            });
+          }}
+          onCloseYear={(year) => void closeYear(year)}
+          closingYear={closingYear()}
+          yearClosed={compareYearClosed()}
+          onDone={hasYears() ? backToYears : undefined}
+          result={tieOut()}
+          link={link}
+        />
+      </Show>
     </section>
   );
 }

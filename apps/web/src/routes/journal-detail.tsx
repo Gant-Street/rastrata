@@ -189,7 +189,8 @@ export function JournalDetailPage() {
             {(current) => (
               <>
                 <p class="entry-facts">
-                  <DateValue value={current().date} /> · <bdi>{current().currency}</bdi>
+                  <DateValue value={current().date} /> · <bdi>{current().currency}</bdi> ·{" "}
+                  {w.recorded} {formatInstant(current().recordedAt)}
                 </p>
                 <ReverseEntryDialog
                   controller={reverse}
@@ -260,28 +261,33 @@ export function JournalDetailPage() {
                     </tfoot>
                   </table>
                 </section>
-                <div class="entry-details">
-                  <Details summary={w.detailsSummary}>
-                    <DetailsList
-                      items={[
-                        { label: w.revision, value: current().bookRevision, mono: true },
-                        { label: w.sequence, value: current().postingSequence },
-                        { label: w.viewedAt, value: current().viewedAtRevision, mono: true },
-                        { label: w.recorded, value: formatInstant(current().recordedAt) },
-                      ]}
-                    />
-                    <Show when={current().source}>
-                      {(source) => (
+                <Show when={current().workpaper}>
+                  {(note) => (
+                    <section class="entry-workpaper" aria-labelledby="entry-workpaper-title">
+                      <h2 id="entry-workpaper-title">{w.workpaperTitle}</h2>
+                      <pre class="rt-workpaper-text" data-facts="">
+                        <bdi dir="auto">{note()}</bdi>
+                      </pre>
+                    </section>
+                  )}
+                </Show>
+                <Show when={current().source}>
+                  {(source) => (
+                    <div class="entry-details">
+                      <Details summary={w.sourceSummary}>
                         <section aria-label={w.sourceLabel}>
                           <DetailsList
                             items={[
                               { label: w.sourceEvent, value: source().id, mono: true, copy: true },
-                              {
-                                label: w.sourceFingerprint,
-                                value: source().contentHash,
-                                mono: true,
-                                copy: true,
-                              },
+                              ...(current().evidenceReference
+                                ? [
+                                    {
+                                      label: w.sourceEvidence,
+                                      value: current().evidenceReference as string,
+                                      copy: true,
+                                    },
+                                  ]
+                                : []),
                             ]}
                           />
                           <p>
@@ -292,10 +298,10 @@ export function JournalDetailPage() {
                             </AppLink>
                           </p>
                         </section>
-                      )}
-                    </Show>
-                  </Details>
-                </div>
+                      </Details>
+                    </div>
+                  )}
+                </Show>
               </>
             )}
           </Show>

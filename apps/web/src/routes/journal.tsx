@@ -5,8 +5,6 @@ import {
   canChangeAccount,
   catchallWords,
   ChangeAccountDialog,
-  Details,
-  DetailsList,
   inboxWords,
   JournalRegister,
   Loading,
@@ -430,29 +428,6 @@ export function JournalPage() {
                         })),
                     }}
                   />
-                  <div class="journal-details">
-                    <Details summary={w.detailsSummary}>
-                      <DetailsList
-                        items={[
-                          { label: w.detailsRevision, value: current().scope.revision, mono: true },
-                          { label: w.detailsBasis, value: current().scope.basis },
-                          {
-                            label: w.detailsPopulation,
-                            value: current().scope.populationHash,
-                            mono: true,
-                            copy: true,
-                          },
-                        ]}
-                      />
-                      <p class="report-meta">
-                        <AppLink
-                          href={`/reports?${new URLSearchParams({ revision: current().scope.revision, asOf: current().scope.asOf }).toString()}`}
-                        >
-                          {w.openStatements}
-                        </AppLink>
-                      </p>
-                    </Details>
-                  </div>
                 </>
               )}
             </Show>

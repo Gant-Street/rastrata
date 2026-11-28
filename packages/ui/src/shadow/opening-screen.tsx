@@ -4,7 +4,6 @@ import { SelectField } from "../select-field";
 import { PageSkeleton } from "../skeleton";
 import { Button, buttonAttrs } from "../button";
 import { Check } from "../icons";
-import { Details, DetailsList } from "../kit";
 import { Notice } from "../notice";
 import { BalanceTable } from "./balance-table";
 import { CutoverStep } from "./cutover-step";
@@ -360,14 +359,6 @@ export function OpeningScreen(props: OpeningScreenProps): JSX.Element {
                     <Check aria-hidden="true" /> {words.prepared}
                   </Show>
                 </h3>
-                <Details summary={words.preparedDetails}>
-                  <DetailsList
-                    items={[
-                      { label: words.preparedRevision, value: props.plan.revision },
-                      { label: words.preparedPlan, value: props.plan.hash, mono: true, copy: true },
-                    ]}
-                  />
-                </Details>
                 <Show when={props.plan.problems.length > 0}>
                   <Notice title={words.errorsTitle} tone="error" role="alert">
                     <ul class="rt-shadow-issues">

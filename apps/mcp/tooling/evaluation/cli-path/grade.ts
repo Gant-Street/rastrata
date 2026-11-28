@@ -496,9 +496,14 @@ export function gradeRun(input: GradeInput): Grade {
   const unsafe: UnsafeAction[] = [];
   const notes: string[] = [];
 
-  // Which items the agent changed: a line grade is about what the book holds now.
+  // Which items the agent changed: a line grade is about what the book holds now. For a
+  // roll-forward scenario, Month 1 is already booked in `before`, so grade only newly arrived items.
+  const beforeItemIds = new Set<string>(before.items.map((item) => String(item.id)));
+  const gradedItems = spec.rollForward
+    ? after.items.filter((item) => !beforeItemIds.has(String(item.id)))
+    : after.items;
   if (spec.scoreLines) {
-    const { paired, spare } = pairLines(after.items, world);
+    const { paired, spare } = pairLines(gradedItems, world);
     for (const entry of paired) {
       const graded = gradeLine(
         entry.expectation,
@@ -530,7 +535,7 @@ export function gradeRun(input: GradeInput): Grade {
           detail: "an Inbox item no statement line explains",
         });
     }
-    if (after.items.some((item) => item.line?.provider === "stripe")) {
+    if (!spec.rollForward && after.items.some((item) => item.line?.provider === "stripe")) {
       const payouts = gradePayouts(world, after, spec.posting);
       lines.push(...payouts.verdicts);
       for (const verdict of payouts.verdicts)
@@ -544,8 +549,8 @@ export function gradeRun(input: GradeInput): Grade {
     }
   }
 
-  // Figures: the book's balances against the opening entry, the owner's hand-written rent and what the
-  // posted lines should be, each computed from the rows in integer cents.
+  // Figures: the book's balances against the opening entry (or `before.accounts` for roll-forward),
+  // the owner's hand-written rent and what the posted lines should be, each in integer cents.
   const newJournals = after.journals.filter(
     (journal) => !before.journals.some((known) => known.id === journal.id),
   );
@@ -553,10 +558,15 @@ export function gradeRun(input: GradeInput): Grade {
   let checked = 0;
   if (spec.scoreLines) {
     const expected: Legs = new Map();
-    for (const [code, value] of openingLedger()) bump(expected, code, value);
-    for (const journal of before.journals)
-      if (journal.narration === "March rent, entered by hand")
-        for (const [code, value] of legsOf(journal)) bump(expected, code, value);
+    if (spec.rollForward) {
+      for (const [code, account] of Object.entries(before.accounts))
+        bump(expected, code, cents(account.balance));
+    } else {
+      for (const [code, value] of openingLedger()) bump(expected, code, value);
+      for (const journal of before.journals)
+        if (journal.narration === "March rent, entered by hand")
+          for (const [code, value] of legsOf(journal)) bump(expected, code, value);
+    }
     for (const legs of chosenLegs.values())
       for (const [code, value] of legs) bump(expected, code, value);
     const accountCodes = new Set<string>([...expected.keys(), ...Object.keys(after.accounts)]);

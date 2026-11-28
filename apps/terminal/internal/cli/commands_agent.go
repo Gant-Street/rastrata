@@ -20,7 +20,7 @@ import (
 //
 //	rastrata agent init --agent claude|codex|opencode|all [--dir PATH] [--mcp=false] [--mcp-url URL]
 //	                    [--force] [--dry-run]
-//	rastrata agent guide [--format json]
+//	rastrata agent guide [--topics] [--topic NAME] [--format json]
 //	rastrata agent status
 //
 // `agent init` writes the runbook and the guide for the chosen agents into the project, from one
@@ -28,7 +28,7 @@ import (
 // environment variable, RASTRATA_TOKEN, and nothing here reads it except to ask the service who it is.
 func init() {
 	Register(Command{Name: "agent init", Offline: true, Summary: "Set up an agent in this project: writes the runbook and guide, never a secret --agent claude|codex|opencode|all [--dir PATH] [--mcp=false] [--mcp-url URL] [--force] [--dry-run]", Run: runAgentInit})
-	Register(Command{Name: "agent guide", Offline: true, Summary: "Print the full bookkeeping guide for this version of Rastrata, with the table of tools and operations [--format json]", Run: runAgentGuide})
+	Register(Command{Name: "agent guide", Offline: true, Summary: "Print the bookkeeping guide (or one topic) for this version of Rastrata [--topics] [--topic NAME] [--format json]", Run: runAgentGuide})
 	Register(Command{Name: "agent status", Offline: true, Summary: "Who you are to the service: principal, permissions, token expiry, and whether the service is open to any program on this computer", Run: runAgentStatus})
 }
 
@@ -161,8 +161,70 @@ func runAgentStatus(r Runner, ctx context.Context, o Options, _ *api.Client) int
 }
 
 func runAgentGuide(r Runner, _ context.Context, o Options, _ *api.Client) int {
-	if len(o.Args) != 2 || len(o.Flags) > 0 {
-		return agentUsage(r, o, "agent guide takes no arguments", "agent guide [--format json]")
+	const usage = "agent guide [--topics] [--topic NAME] [--format json]"
+	if len(o.Args) != 2 {
+		return agentUsage(r, o, "agent guide takes no positional arguments; use --topics or --topic NAME", usage)
+	}
+	if problem := agentFlagProblem(o, []string{"topics", "topic"}, []string{"topic"}); problem != "" {
+		return agentUsage(r, o, problem, usage)
+	}
+	listTopics := false
+	if value, given := o.Flags["topics"]; given {
+		switch strings.ToLower(value) {
+		case "true", "yes", "1":
+			listTopics = true
+		case "false", "no", "0":
+			listTopics = false
+		default:
+			return agentUsage(r, o, "--topics is true or false", usage)
+		}
+	}
+	topicQuery, hasTopic := o.Flags["topic"]
+	if listTopics && hasTopic {
+		return agentUsage(r, o, "choose either --topics or --topic NAME, not both", usage)
+	}
+	if listTopics {
+		topics := agentkit.GuideTopics()
+		if !o.FormatGiven {
+			for _, topic := range topics {
+				fmt.Fprintf(r.Output, "%-18s %6d B  %s\n", topic.Slug, topic.Bytes, topic.Title)
+			}
+			return 0
+		}
+		return agentJSON(r, o, map[string]any{
+			"uri":    "skill://rastrata/bookkeeping/SKILL.md",
+			"digest": agentkit.GuideDigest(),
+			"topics": topics,
+		})
+	}
+	if hasTopic {
+		topic, text, ambiguous, ok := agentkit.GuideSection(topicQuery)
+		if !ok {
+			candidates := ambiguous
+			if len(candidates) == 0 {
+				candidates = agentkit.GuideTopics()
+			}
+			names := make([]string, len(candidates))
+			for i, candidate := range candidates {
+				names[i] = candidate.Slug
+			}
+			msg := fmt.Sprintf("unknown topic %q; available topics: %s", topicQuery, strings.Join(names, ", "))
+			if len(ambiguous) > 1 {
+				msg = fmt.Sprintf("topic %q matches more than one section: %s", topicQuery, strings.Join(names, ", "))
+			}
+			return agentUsage(r, o, msg, usage)
+		}
+		if !o.FormatGiven {
+			fmt.Fprint(r.Output, text)
+			return 0
+		}
+		return agentJSON(r, o, map[string]any{
+			"uri":    "skill://rastrata/bookkeeping/SKILL.md",
+			"digest": agentkit.GuideDigest(),
+			"topic":  topic.Slug,
+			"title":  topic.Title,
+			"text":   text,
+		})
 	}
 	if !o.FormatGiven {
 		fmt.Fprint(r.Output, agentkit.Guide())

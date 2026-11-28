@@ -119,7 +119,6 @@ export const words = {
   tieBroken: "Does not add up",
   tieBrokenBody:
     "These figures should always agree. If you see this, do not rely on this report. Read it again, and tell whoever looks after your books.",
-  detailsPayees: "Payees revision",
 
   // A warning the service attached
   warningInboxTitle: "Names from the bank may be missing",

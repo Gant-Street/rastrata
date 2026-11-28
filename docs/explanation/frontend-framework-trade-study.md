@@ -35,7 +35,7 @@ framework, and choosing a SPA does not move the ledger into OKE.
 
 ## Measured evidence
 
-The [evidence record](../reference/reviews/frontend-framework-2026-09-21.json)
+The evidence record
 contains every timing sample, source text, source hashes, dependency lockfile,
 browser version, scoring inputs and sensitivity calculations. Experimental
 dependencies were installed in an isolated temporary directory, not the

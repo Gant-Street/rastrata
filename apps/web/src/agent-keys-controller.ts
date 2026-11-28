@@ -10,7 +10,7 @@ import type { Account, AgentKeySummary, AgentScope, Result, Role } from "./accou
 // What the components of the UI package take, written out here as the UI package writes out what the service returns: this file is exercised without the components (and without
 // their JSX), and a type that is not the same shape is found where the page hands one to the other.
 export type TokenPermission = AgentScope;
-export type AgentChoiceId = "draft" | "read-only" | "bookkeeper";
+export type AgentChoiceId = "draft" | "read-only" | "auto";
 export interface AgentChoice {
   readonly id: AgentChoiceId;
   readonly permissions: readonly TokenPermission[];
@@ -30,12 +30,12 @@ type Calls = Pick<
   "agentKeys" | "createAgentCode" | "revokeAgentKey" | "scope" | "workspace" | "session"
 >;
 
-/** What a person may let an agent do, the usual one first. They are the service's presets (`TOKEN_PRESETS`): none closes a month, and finishing a reconciliation stays with a
- * person. The same three, in the same order, as the UI package's `AGENT_CHOICES`. */
+/** What a person may let an agent do, the usual one first. They match the service's presets (`TOKEN_PRESETS`).
+ * The same three, in the same order, as the UI package's `AGENT_CHOICES`. */
 export const CHOICES: readonly AgentChoice[] = [
   { id: "draft", permissions: ["read", "draft"] },
   { id: "read-only", permissions: ["read"] },
-  { id: "bookkeeper", permissions: ["read", "draft", "post"] },
+  { id: "auto", permissions: ["read", "draft", "post", "configure", "correct", "close"] },
 ];
 
 /** An agent that ran out stays on the list this long, so that one that stopped working is explained. */

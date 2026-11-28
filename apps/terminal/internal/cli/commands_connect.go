@@ -19,7 +19,7 @@ import (
 // Connecting an agent in one command.
 //
 //	rastrata connect CODE [--name TEXT] [--agent claude|codex|opencode|all|none] [--dir PATH]
-//	rastrata connect [--preset read-only|draft|bookkeeper] [--name TEXT] [--agent ...] [--dir PATH]
+//	rastrata connect [--preset read-only|draft|auto|bookkeeper] [--name TEXT] [--agent ...] [--dir PATH]
 //
 // With a code from the Agents page of a hosted workspace: the code is exchanged, once, for a credential made for the person who asked for it, with what they chose the
 // agent may do. Without one, on a computer that runs the service itself: the owner makes a token of that service. Either way the command then does what took four:
@@ -27,7 +27,7 @@ import (
 // writes the bookkeeping instructions for the agents into the folder. Every later `rastrata` command run in the folder, or under it, works with no variable set.
 // RASTRATA_TOKEN still wins when it is set.
 func init() {
-	Register(Command{Name: "connect", Offline: true, Summary: "Connect an agent to your books from this folder, in one step: CODE (from your workspace's agent settings; works once, for ten minutes) [--name TEXT] [--alias SLUG] [--agent claude|codex|opencode|all|none] [--dir PATH]. On a computer that runs the service itself, with no code: [--preset read-only|draft|bookkeeper]", Run: runConnect})
+	Register(Command{Name: "connect", Offline: true, Summary: "Connect an agent to your books from this folder, in one step: CODE (from your workspace's agent settings; works once, for ten minutes) [--name TEXT] [--alias SLUG] [--agent claude|codex|opencode|all|none] [--dir PATH]. On a computer that runs the service itself, with no code: [--preset read-only|draft|auto]", Run: runConnect})
 	Register(Command{Name: "workspaces", Offline: true, Summary: "List connected workspaces and show which one is selected in this folder", Run: runWorkspaces})
 	Register(Command{Name: "disconnect", Offline: true, Summary: "Remove a connected workspace from this computer: disconnect [--workspace SLUG|ID] [--all]", Run: runDisconnect})
 }

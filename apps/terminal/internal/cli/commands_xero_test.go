@@ -118,7 +118,7 @@ func TestXeroUsageErrorsNeverReachTheService(t *testing.T) {
 	var sent []sentRequest
 	server := shadowServer(t, map[string]string{"xero.chart.preview": chartPreviewJSON("x"), "xero.status": `{}`}, &sent)
 	file := writeFile(t, "f.csv", "x")
-	large := writeFile(t, "large.csv", strings.Repeat("x", 130000))
+	empty := writeFile(t, "empty.csv", "")
 	binary := writeFile(t, "binary.csv", "\xff\xfe\x00\x01")
 	cases := [][]string{
 		{"xero", "status", "extra"},
@@ -127,7 +127,7 @@ func TestXeroUsageErrorsNeverReachTheService(t *testing.T) {
 		{"xero", "chart", "--file", file, "--map", "=2500"},
 		{"xero", "chart", "--file", file, "--accept", "maybe", "--import"},
 		{"xero", "chart", "--file", file, "--accept", "likely"},
-		{"xero", "chart", "--file", large},
+		{"xero", "chart", "--file", empty},
 		{"xero", "chart", "--file", binary},
 		{"xero", "chart", "--file", filepath.Join(t.TempDir(), "missing.csv")},
 		{"xero", "chart", "--file", file, "--typo", "x"},

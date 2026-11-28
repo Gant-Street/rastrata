@@ -53,12 +53,14 @@ export type {
 } from "./nav-types";
 export { Money } from "./money";
 export { DateValue, type DateValueProps } from "./date-value";
+export { HomeKpi } from "./home-kpi";
 export { HomeStart } from "./home-start";
 export { NeedsYou } from "./home-needs";
 export { MoneyInOut } from "./home-money";
 export { barHeight, niceTop, tallest } from "./home-scale";
 export { homeWords } from "./home-words";
 export type {
+  HomeKpiItem,
   HomeLink,
   HomeStartLine,
   HomeStartView,

@@ -163,9 +163,9 @@ function EventEntry(props: { detail: InboxDetailView }) {
             </For>
           </tbody>
         </table>
-        <Show when={(line().links?.length ?? 0) > 0}>
+        <Show when={(line().links ?? []).some((link) => !/sha256$/i.test(link.key))}>
           <dl class="rt-inbox-facts-list">
-            <For each={line().links ?? []}>
+            <For each={(line().links ?? []).filter((link) => !/sha256$/i.test(link.key))}>
               {(link) => (
                 <div>
                   <dt>
@@ -902,25 +902,6 @@ export function InboxDetail(props: {
                         },
                       ]
                     : []),
-                  {
-                    label: words.archivedAs,
-                    value: detail().provenance.rawSha256,
-                    mono: true,
-                    copy: true,
-                    copyLabel: words.archivedAs,
-                  },
-                  {
-                    label: words.ledgerSource,
-                    value: detail().provenance.sourceEventId,
-                    mono: true,
-                    copy: true,
-                    copyLabel: words.ledgerSource,
-                  },
-                  {
-                    label: words.evidence,
-                    value: detail().provenance.evidenceReference,
-                    mono: true,
-                  },
                 ]}
               />
               <Show when={detail().provenance.excerpt}>

@@ -4,7 +4,7 @@ Run date: 2026-08-24. Corpus: `rastrata-accounting-engine-lab-v0.1`.
 
 The run used Beancount 3.2.3, hledger
 `1.99-gd06affcbb-20260824`, and Ledger 3.4.1-20251025 from the commits in
-[`../../docs/reference/source-register.md`](../../../../docs/reference/source-register.md). The
+the internal engineering notes. The
 raw result directory was disposable; the inputs, runner, expected observations, and
 conclusions are versioned here. `verify_results.py` passed 46 observations and two
 posting-order equivalence pairs.

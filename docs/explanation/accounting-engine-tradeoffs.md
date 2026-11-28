@@ -1,7 +1,7 @@
 # Accounting engine tradeoffs
 
 Status: source-level and pinned executable study, 2026-08-24. All paths below are relative to the
-pinned checkouts in [`../reference/source-register.md`](../reference/source-register.md).
+pinned checkouts in the internal engineering notes.
 
 The objective is synthesis. Rastrata will not emulate one journal syntax or make one
 reference runtime its accounting kernel. It will adopt ideas only where they reinforce
@@ -9,7 +9,7 @@ the semantic contract, and it will make policy choices explicit where the refere
 disagree.
 
 The executable companion is
-[`../../packages/kernel/spec/research/`](../../investigations/accounting-engine-lab).
+`../../packages/kernel/spec/research/`.
 Its v0.1 corpus verified 46 observations and two posting-order equivalence pairs.
 
 ## Beancount

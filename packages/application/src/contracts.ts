@@ -56,6 +56,7 @@ export interface JournalDraftData {
   readonly reference: string;
   readonly narration: string;
   readonly source?: SourceEvent;
+  readonly workpaper?: string;
   readonly lines: readonly {
     readonly accountId: string;
     readonly debit: string;

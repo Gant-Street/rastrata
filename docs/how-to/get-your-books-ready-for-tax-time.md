@@ -12,7 +12,7 @@ something is deductible, which form you file and what you owe are for you and th
 return. Rastrata has verified the IRS forms and rules for tax years **2025 and 2026** (the screen lists the
 years it offers).
 <!-- help: skip -->
-The lane's [verification record](../reference/program/tax.md#verification-record-what-was-read-from-the-irs-and-when)
+The lane's verification record
 says what was read, where and when.
 <!-- help: end -->
 <!-- help: skip -->

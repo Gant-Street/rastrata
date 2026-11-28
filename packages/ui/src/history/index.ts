@@ -1,12 +1,16 @@
-// Bring in history: the review of a journal file, what a finished import says, and the words around them.
+// Bring in history: the review of a journal file, persistent years brought in, trial balance proof,
+// live handoff, and the words around them.
 export { HistoryCompare } from "./history-compare";
 export { HistoryDone } from "./history-done";
+export { HistoryHandoff } from "./history-handoff";
 export { HistoryReview } from "./history-review";
+export { HistoryYears } from "./history-years";
 export {
   HISTORY_ROLES,
-  type TieOutView,
   type HistoryPreviewView,
   type HistoryRole,
   type HistoryStage,
+  type HistoryYearStatusView,
+  type TieOutView,
 } from "./types";
 export { historyWords } from "./words";

@@ -5,7 +5,14 @@ import { ErrorSummary, type FormError } from "../error-summary";
 import { Details } from "../kit";
 import { Notice } from "../notice";
 import { SelectField } from "../select-field";
-import { TextField } from "../text-field";
+import { TextArea, TextField } from "../text-field";
+import {
+  MAX_POLICIES_TOTAL,
+  normalizePolicyLines,
+  policiesFromText,
+  policiesProblem,
+  samePolicies,
+} from "./policies";
 import { cleanEntryText } from "./quick-entry";
 import { businessWords as words } from "./words";
 
@@ -39,13 +46,15 @@ export interface BusinessEntityValues {
   readonly contactEmail?: string | null | undefined;
 }
 
-/** What the form edits: the business name, display preferences, and optional legal entity metadata. */
+/** What the form edits: the business name, display preferences, optional legal entity metadata, and
+ * optional owner-maintained standing accounting policies. */
 export interface BusinessValues {
   readonly name: string;
   readonly dateFormat: BusinessDateFormat;
   readonly showAccountNumbers: boolean;
   readonly acceptMode: BusinessAcceptMode;
   readonly entity?: BusinessEntityValues | undefined;
+  readonly policies?: readonly string[] | undefined;
 }
 
 const MAX_NAME = 120;
@@ -89,6 +98,7 @@ export interface BusinessPatch {
   readonly showAccountNumbers?: boolean;
   readonly acceptMode?: BusinessAcceptMode;
   readonly entity?: BusinessEntityPatch;
+  readonly policies?: readonly string[];
 }
 
 const trimOrNull = (value: string | null | undefined): string | null => {
@@ -188,6 +198,7 @@ const hasEntityData = (entity: BusinessEntityValues | undefined): boolean =>
 export function changesIn(saved: BusinessValues, wanted: BusinessValues): BusinessPatch {
   const name = cleanEntryText(wanted.name, MAX_NAME);
   const entity = entityDiff(saved.entity, wanted.entity);
+  const policiesChanged = !samePolicies(saved.policies, wanted.policies);
   return {
     ...(name !== cleanEntryText(saved.name, MAX_NAME) ? { name } : {}),
     ...(wanted.dateFormat !== saved.dateFormat ? { dateFormat: wanted.dateFormat } : {}),
@@ -196,6 +207,7 @@ export function changesIn(saved: BusinessValues, wanted: BusinessValues): Busine
       : {}),
     ...(wanted.acceptMode !== saved.acceptMode ? { acceptMode: wanted.acceptMode } : {}),
     ...(entity !== undefined ? { entity } : {}),
+    ...(policiesChanged ? { policies: normalizePolicyLines(wanted.policies) } : {}),
   };
 }
 
@@ -221,6 +233,7 @@ export function BusinessSettingsForm(props: {
   const einId = `${uid}-ein`;
   const stateId = `${uid}-formation-state`;
   const emailId = `${uid}-contact-email`;
+  const policiesId = `${uid}-policies`;
   const [name, setName] = createSignal(props.saved.name);
   const [dateFormat, setDateFormat] = createSignal<BusinessDateFormat>(props.saved.dateFormat);
   const [accountNumbers, setAccountNumbers] = createSignal(props.saved.showAccountNumbers);
@@ -241,11 +254,13 @@ export function BusinessSettingsForm(props: {
   const [addressPostal, setAddressPostal] = createSignal(
     props.saved.entity?.address?.postalCode ?? "",
   );
+  const [policiesText, setPoliciesText] = createSignal((props.saved.policies ?? []).join("\n"));
   const [attempt, setAttempt] = createSignal(0);
   const [problem, setProblem] = createSignal<string | undefined>(undefined);
   const [einError, setEinError] = createSignal<string | undefined>(undefined);
   const [stateError, setStateError] = createSignal<string | undefined>(undefined);
   const [emailError, setEmailError] = createSignal<string | undefined>(undefined);
+  const [policiesError, setPoliciesError] = createSignal<string | undefined>(undefined);
 
   // What the book holds changed (it was saved, or read again): the form holds that now.
   createEffect(
@@ -266,10 +281,12 @@ export function BusinessSettingsForm(props: {
         setAddressCity(saved.entity?.address?.city ?? "");
         setAddressState(saved.entity?.address?.state ?? "");
         setAddressPostal(saved.entity?.address?.postalCode ?? "");
+        setPoliciesText((saved.policies ?? []).join("\n"));
         setProblem(undefined);
         setEinError(undefined);
         setStateError(undefined);
         setEmailError(undefined);
+        setPoliciesError(undefined);
       },
       { defer: true },
     ),
@@ -296,6 +313,7 @@ export function BusinessSettingsForm(props: {
     showAccountNumbers: accountNumbers(),
     acceptMode: acceptMode(),
     entity: wantedEntity(),
+    policies: policiesFromText(policiesText()),
   });
   const changed = createMemo(() => Object.keys(changesIn(props.saved, wanted())).length > 0);
 
@@ -313,11 +331,19 @@ export function BusinessSettingsForm(props: {
     const rawEmail = contactEmail().trim();
     const nextEmailProblem =
       rawEmail !== "" && !EMAIL_PATTERN.test(rawEmail) ? words.entityEmailBad : undefined;
+    const nextPoliciesProblem = policiesProblem(policiesText());
     setProblem(nextNameProblem);
     setEinError(nextEinProblem);
     setStateError(nextStateProblem);
     setEmailError(nextEmailProblem);
-    if (nextNameProblem || nextEinProblem || nextStateProblem || nextEmailProblem) {
+    setPoliciesError(nextPoliciesProblem);
+    if (
+      nextNameProblem ||
+      nextEinProblem ||
+      nextStateProblem ||
+      nextEmailProblem ||
+      nextPoliciesProblem
+    ) {
       setAttempt((count) => count + 1);
       return;
     }
@@ -339,6 +365,7 @@ export function BusinessSettingsForm(props: {
       einError() ? { id: einId, message: einError() as string } : null,
       stateError() ? { id: stateId, message: stateError() as string } : null,
       emailError() ? { id: emailId, message: emailError() as string } : null,
+      policiesError() ? { id: policiesId, message: policiesError() as string } : null,
     ].filter((item): item is FormError => item !== null);
 
   return (
@@ -496,6 +523,27 @@ export function BusinessSettingsForm(props: {
               />
             </div>
           </div>
+        </Details>
+      </div>
+      <div class="rt-business-policies">
+        <Details
+          summary={words.policiesSummary}
+          defaultOpen={(props.saved.policies?.length ?? 0) > 0}
+        >
+          <TextArea
+            id={policiesId}
+            label={words.policiesLabel}
+            hint={words.policiesHint}
+            rows={5}
+            maxLength={MAX_POLICIES_TOTAL}
+            disabled={props.pending ?? false}
+            value={policiesText()}
+            onInput={(event) => {
+              setPoliciesText(event.currentTarget.value);
+              setPoliciesError(undefined);
+            }}
+            {...(policiesError() ? { error: policiesError() as string } : {})}
+          />
         </Details>
       </div>
       <div class="rt-row">

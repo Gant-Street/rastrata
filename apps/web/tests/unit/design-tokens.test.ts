@@ -22,14 +22,16 @@ const mix = (a: string, percent: number, b: string): Rgb => {
 };
 
 const tints: Record<string, { light: Rgb; dark: Rgb }> = {
-  muted: { light: mix("#000", 64, "#fff"), dark: mix("#fff", 66, "#000") },
+  desk: { light: mix("#000", 5, "#fff"), dark: mix("#fff", 3, "#000") },
+  well: { light: mix("#000", 3, "#fff"), dark: mix("#fff", 12, "#000") },
+  muted: { light: mix("#000", 64, "#fff"), dark: mix("#fff", 68, "#000") },
   border: { light: mix("#000", 88, "#fff"), dark: mix("#fff", 88, "#000") },
   "border-subtle": { light: mix("#000", 20, "#fff"), dark: mix("#fff", 24, "#000") },
   divider: { light: mix("#000", 11, "#fff"), dark: mix("#fff", 16, "#000") },
   hover: { light: mix("#000", 4, "#fff"), dark: mix("#fff", 8, "#000") },
   pressed: { light: mix("#000", 8, "#fff"), dark: mix("#fff", 14, "#000") },
   "disabled-surface": { light: mix("#000", 6, "#fff"), dark: mix("#fff", 11, "#000") },
-  "surface-subtle": { light: mix("#000", 2, "#fff"), dark: mix("#fff", 10, "#000") },
+  "surface-subtle": { light: mix("#000", 3, "#fff"), dark: mix("#fff", 12, "#000") },
   "accent-hover": { light: mix("#0b3d91", 80, "#000"), dark: mix("#0b3d91", 30, "#fff") },
   selection: { light: mix("#000", 8, "#fff"), dark: mix("#fff", 14, "#0f0f0f") },
   "danger-hover": { light: mix("#eb0000", 6, "#fff"), dark: mix("#eb0000", 16, "#0f0f0f") },

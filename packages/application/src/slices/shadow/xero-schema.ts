@@ -51,8 +51,10 @@ export const xeroDefinitions: Readonly<Record<string, Schema>> = {
   ),
   XeroChartInput: object(
     {
-      /** The chart as CSV text. Omitted: the chart already imported. */
+      /** The chart as CSV text. Omit both text and file to show the chart already imported. */
       text: text(XERO_CSV_MAX),
+      /** Uploaded chart file (CSV or Excel .xlsx), named by its SHA-256 (POST /v1/uploads). */
+      file: hash,
       name: text(200),
       /** Decisions to try before saving them: they take the place of the automatic match. */
       overrides: array(ref("XeroChoice"), 400),
@@ -124,6 +126,8 @@ export const xeroDefinitions: Readonly<Record<string, Schema>> = {
   XeroChartImportInput: object(
     {
       text: text(XERO_CSV_MAX),
+      /** Uploaded chart file (CSV or Excel .xlsx), named by its SHA-256 (POST /v1/uploads). */
+      file: hash,
       name: text(200),
       overrides: array(ref("XeroChoice"), 400),
       decimal: ref("XeroDecimal"),
@@ -132,7 +136,7 @@ export const xeroDefinitions: Readonly<Record<string, Schema>> = {
       /** Import the file without the rows that could not be read (they are listed in the preview). */
       skipUnreadable: flag,
     },
-    ["text"],
+    [],
   ),
   XeroChartImported: object({
     preview: ref("XeroChartPreview"),
@@ -161,6 +165,8 @@ export const xeroDefinitions: Readonly<Record<string, Schema>> = {
   XeroTbInput: object(
     {
       text: text(XERO_CSV_MAX),
+      /** Uploaded trial balance file (CSV or Excel .xlsx), named by its SHA-256 (POST /v1/uploads). */
+      file: hash,
       name: text(200),
       /** The date the trial balance is as at, when no title line says it. */
       asOf: date,
@@ -173,7 +179,7 @@ export const xeroDefinitions: Readonly<Record<string, Schema>> = {
       /** Import without the rows that could not be read. A file that does not balance is never imported. */
       skipUnreadable: flag,
     },
-    ["text"],
+    [],
   ),
   XeroTbRow: object({
     row,
@@ -228,6 +234,8 @@ export const xeroDefinitions: Readonly<Record<string, Schema>> = {
   XeroAtInput: object(
     {
       text: text(XERO_CSV_MAX),
+      /** Uploaded account transactions file (CSV or Excel .xlsx), named by its SHA-256 (POST /v1/uploads). */
+      file: hash,
       name: text(200),
       decimal: ref("XeroDecimal"),
       /** How a numeric date reads. Month names need no order. */
@@ -235,7 +243,7 @@ export const xeroDefinitions: Readonly<Record<string, Schema>> = {
       /** Import without the rows that could not be read. */
       skipUnreadable: flag,
     },
-    ["text"],
+    [],
   ),
   XeroAtLine: object({
     row,

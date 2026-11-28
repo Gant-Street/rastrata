@@ -1,7 +1,7 @@
 /* Bank accounts (banks/bank-accounts.tsx), in the ledger language (docs/reference/design-language.md). */
 .rt-banks {
   display: grid;
-  gap: 2.75rem;
+  gap: 1.5rem;
 }
 .rt-banks > .rt-page-header {
   margin-bottom: 0;
@@ -34,8 +34,11 @@
   display: grid;
   justify-items: start;
   gap: 1.25rem;
-  padding-top: 1.5rem;
+  padding: clamp(1.25rem, 3vw, 1.75rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
   border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
 }
 .rt-bankacct-empty-lead {
   max-width: 34rem;
@@ -44,9 +47,12 @@
   line-height: 1.45;
 }
 
-/* A bank: one rule over it, in orange when it needs the person. */
+/* A bank: an elevated paper ledger sheet, its top rule orange when it needs the person. */
 .rt-bankacct {
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
   border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
 }
 .rt-bankacct[data-attention] {
   border-top-color: var(--rt-tone-attention);
@@ -56,7 +62,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem 0.875rem;
-  padding: 1rem 0;
+  padding: 1rem clamp(1rem, 2vw, 1.25rem);
 }
 .rt-bankacct-mark {
   display: grid;
@@ -104,7 +110,8 @@
   align-items: center;
 }
 .rt-bankacct-labels {
-  padding: 0.5625rem 0;
+  padding: 0.5625rem clamp(1rem, 2vw, 1.25rem);
+  background: var(--rt-well);
   border-top: 1px solid var(--rt-divider);
 }
 .rt-bankacct-labels > :nth-child(4) {
@@ -118,11 +125,11 @@
 .rt-bankacct-rows > li {
   display: grid;
   gap: 0.875rem;
-  padding: 0.9375rem 0;
+  padding: 0.9375rem clamp(1rem, 2vw, 1.25rem);
   border-top: 1px solid var(--rt-divider);
 }
 .rt-bankacct-rows > li:last-child {
-  border-bottom: 1px solid var(--rt-divider);
+  border-bottom: 0;
 }
 .rt-bankacct-account {
   display: flex;

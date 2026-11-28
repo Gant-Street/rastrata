@@ -10,11 +10,12 @@
   gap: var(--rt-space-4);
   box-sizing: border-box;
   max-width: 68rem;
-  /* The setup is the page's only content: it stands in the middle of it, under one rule, in no box. */
   margin-inline: auto;
-  padding: clamp(1.25rem, 3vw, 2rem) 0;
+  padding: clamp(1.25rem, 3vw, 2.25rem);
+  border: 1px solid var(--rt-sheet-border);
   border-top: var(--rt-rule);
   background: var(--rt-paper);
+  box-shadow: var(--rt-shadow-sheet);
   color: var(--rt-text);
 }
 
@@ -367,17 +368,16 @@
   }
 }
 
-/* ---- The Accounts page: bank and card rows, then the chart folded by kind --------------------- */
+/* ---- The Accounts page: elevated paper sheets for bank/card rows and the folded chart ---------- */
 
 .rt-accounts-section {
   display: grid;
   gap: 0;
-  border-top: var(--rt-rule);
-  padding-top: 0.625rem;
+  padding: 0;
 }
 
 .rt-accounts-section + .rt-accounts-section {
-  margin-top: clamp(1.5rem, 3vw, 2.25rem);
+  margin-top: clamp(1.25rem, 2.5vw, 1.75rem);
 }
 
 .rt-accounts-section-head {
@@ -386,9 +386,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem 1rem;
-  min-height: 2.25rem;
-  padding-bottom: 0.625rem;
-  border-bottom: 1px solid var(--rt-ink);
+  min-height: 2.75rem;
+  padding: 0.625rem 1.25rem;
+  background: var(--rt-well);
+  border-bottom: 1px solid var(--rt-divider);
 }
 
 /* A section is named in the small mono capitals the design uses for labels: the page has one title. */
@@ -401,11 +402,10 @@
 }
 
 .rt-accounts-section-head .rt-list-search {
-  flex: 0 1 15rem;
+  flex: 0 1 16rem;
 }
 
-/* Bank and card rows: the name, what the bank says, the balance, the one thing to do. The rows ask
-   their own width, not the screen's. */
+/* Bank and card rows: the square mark + name, what the bank says, the balance, Reconcile. */
 .rt-bank-rows {
   container-type: inline-size;
 }
@@ -418,17 +418,46 @@
 
 .rt-bank-row {
   display: grid;
-  grid-template-columns: minmax(8rem, 1.2fr) minmax(0, 2fr) minmax(5rem, auto) minmax(8.5rem, auto);
+  grid-template-columns: minmax(9rem, 1.3fr) minmax(0, 2fr) minmax(5rem, auto) minmax(8.5rem, auto);
   align-items: center;
   gap: 0.25rem 1rem;
-  min-height: 3.25rem;
-  padding: 0.5rem 0.25rem;
+  min-height: 3.5rem;
+  padding: 0.625rem 1.25rem;
   border-bottom: 1px solid var(--rt-divider);
+  transition: background-color var(--rt-motion);
+}
+
+.rt-bank-row:last-child {
+  border-bottom: 0;
+}
+
+.rt-bank-row:hover {
+  background: var(--rt-hover);
 }
 
 .rt-bank-row-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+.rt-bank-row-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  background: var(--rt-ink);
+  color: var(--rt-paper);
+  font: 600 0.75rem / 1 var(--rt-mono);
+}
+
+.rt-bank-row[data-idle] .rt-bank-row-mark {
+  background: var(--rt-well);
+  color: var(--rt-muted);
+  border: 1px solid var(--rt-border-subtle);
 }
 
 .rt-bank-row-line {
@@ -442,9 +471,25 @@
   font-weight: 600;
 }
 
-.rt-bank-row-said,
-.rt-bank-row-waiting {
+.rt-bank-row-said {
   white-space: nowrap;
+}
+
+.rt-bank-row-waiting {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--rt-ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rt-bank-row-waiting::before {
+  content: "";
+  flex: none;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  background: var(--rt-tone-attention);
 }
 
 .rt-bank-row-balance {
@@ -502,20 +547,25 @@
   border-bottom: 1px solid var(--rt-divider);
 }
 
+.rt-chart-group:last-child {
+  border-bottom: 0;
+}
+
 .rt-chart-group-head {
   display: grid;
   grid-template-columns: 1.25rem minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.5rem;
   width: 100%;
-  min-height: 3rem;
-  padding: 0.5rem 0.25rem;
+  min-height: 3.125rem;
+  padding: 0.625rem 1.25rem;
   border: 0;
   background: none;
   color: inherit;
   font: inherit;
   text-align: start;
   cursor: pointer;
+  transition: background-color var(--rt-motion);
 }
 
 .rt-chart-group-head:hover {
@@ -533,10 +583,12 @@
 .rt-chart-group-chevron {
   width: 1rem;
   height: 1rem;
-  transition: transform 120ms ease;
+  color: var(--rt-muted);
+  transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .rt-chart-group-head[data-state="open"] .rt-chart-group-chevron {
+  color: var(--rt-ink);
   transform: rotate(90deg);
 }
 
@@ -566,26 +618,61 @@
   border-collapse: collapse;
 }
 
+.rt-chart-group-table tbody tr {
+  transition: background-color var(--rt-motion);
+}
+
+.rt-chart-group-table tbody tr:hover {
+  background: var(--rt-hover);
+}
+
 .rt-chart-group-table th,
 .rt-chart-group-table td {
-  padding: 0.5rem 0.25rem;
+  padding: 0.5625rem 1.25rem;
   border-top: 1px solid var(--rt-divider);
   vertical-align: middle;
 }
 
 .rt-chart-group-account {
-  padding-inline-start: 1.875rem;
+  padding-inline-start: 2.875rem;
   font-weight: 400;
   text-align: start;
   overflow-wrap: anywhere;
 }
 
 .rt-chart-group-table th.rt-chart-group-account {
-  padding-inline-start: 1.875rem;
+  padding-inline-start: 2.875rem;
 }
 
-.rt-chart-group-account a {
+.rt-chart-group-account-line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.625rem;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.rt-chart-group-code {
+  flex: none;
+  min-width: 2.75rem;
+  font: 500 0.75rem / 1.4 var(--rt-mono);
+  color: var(--rt-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.rt-theme .rt-chart-group-account a {
+  min-width: 0;
+  color: var(--rt-text);
   font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: break-word;
+}
+
+.rt-theme .rt-chart-group-account a:is(:hover, :focus-visible) {
+  color: var(--rt-accent-hover);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
 }
 
 .rt-chart-group-table td.amount {
@@ -607,8 +694,9 @@
 .rt-chart-group-rest {
   max-width: none;
   margin: 0;
-  padding: 0.625rem 0.25rem 0.75rem 1.875rem;
+  padding: 0.5rem 1.25rem 0.625rem 2.875rem;
   border-top: 1px solid var(--rt-divider);
+  background: var(--rt-well);
   font-size: 0.875rem;
   color: var(--rt-muted);
 }
@@ -618,7 +706,22 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 0.75rem;
+  gap: 0.375rem 0.5rem;
+}
+
+@media (max-width: 40rem) {
+  .rt-accounts-section-head,
+  .rt-bank-row,
+  .rt-chart-group-head,
+  .rt-chart-group-table th,
+  .rt-chart-group-table td {
+    padding-inline: 1rem;
+  }
+
+  .rt-chart-group-table th.rt-chart-group-account,
+  .rt-chart-group-rest {
+    padding-inline-start: 1.75rem;
+  }
 }
 
 .rt-tag-editor {

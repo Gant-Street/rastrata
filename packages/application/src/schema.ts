@@ -128,6 +128,8 @@ const coreDefinitions: Readonly<Record<string, Schema>> = {
       narration: text(1000),
       source: ref("SourceEvent"),
       lines: { ...array(ref("JournalLine"), 100), minItems: 2 },
+      /** Optional plain-text supporting workpaper note: calculation schedule, allocation basis or rationale. */
+      workpaper: text(16_000),
     },
     ["date", "reference", "narration", "lines"],
   ),
@@ -410,6 +412,10 @@ const coreDefinitions: Readonly<Record<string, Schema>> = {
       currency: text(3),
       correction: nullable(ref("Correction")),
       source: ref("JournalSource"),
+      /** Optional evidence reference recorded on the entry's source event (plain untrusted text). */
+      evidenceReference: text(1000),
+      /** Optional supporting workpaper note carried from the posted draft. Untrusted plain text. */
+      workpaper: text(16_000),
       lines: array(ref("EntryLine")),
     },
     [
@@ -580,6 +586,14 @@ const coreOperations: readonly OperationDefinition[] = [
     "book.setup",
     "Initialize the local book with an explicit fiscal calendar and starting chart.",
     "provision",
+    "BookSetup",
+    true,
+    "SetupResult",
+  ),
+  operation(
+    "book.configure",
+    "Initialize an unconfigured book with an explicit fiscal calendar and starting chart. Refuses any book that is already configured (book_configuration_conflict). Requires configure permission.",
+    "configure",
     "BookSetup",
     true,
     "SetupResult",

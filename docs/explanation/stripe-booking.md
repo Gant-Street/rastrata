@@ -6,7 +6,7 @@ can be trusted. This explains the model. To set it up, see [Connect Stripe](../h
 To read Stripe with a key of your own instead, see [Book Stripe in a hosted workspace](../how-to/book-stripe-in-a-hosted-workspace.md).
 <!-- help: end -->
 <!-- help: skip -->
-The lane's working record is [reference/program/stripe.md](../reference/program/stripe.md).
+The lane's working record is the internal engineering notes.
 
 Rastrata books and reports. It does not calculate or file sales tax, give tax advice, or predict
 anything.
@@ -36,7 +36,7 @@ entries in it, and a journal per charge makes a book several times bigger for no
 When this was decided, replaying a book from its first entry took about 22 seconds at 1,000 entries
 and about 90 at 2,000, and a book above about 1,600 journals could no longer be saved as a snapshot.
 Since 2026-10-07 a new book is read back at about a millisecond an entry, so the number is no longer a
-limit ([the scale record](../reference/program/main.md#the-scale-limit-and-what-we-do-about-it)), but
+limit (the scale record), but
 the choice stands: it is how the books of a payout-based business are kept (the A2X convention), and a
 smaller book is still a faster one.
 <!-- help: end -->

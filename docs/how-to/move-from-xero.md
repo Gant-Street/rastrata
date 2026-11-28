@@ -27,13 +27,11 @@ no entries yet:
 
 | What | Where in Xero | Notes |
 | --- | --- | --- |
-| The chart of accounts | Accounting, Advanced, Chart of accounts, Export | Import it first (Settings, Bring in your books, Import from Xero): the kind of each account (asset, liability, equity, income, expense) comes from Xero's types, and an account you map to one of the book's stays mapped. |
-| The Journal Report, one fiscal year at a time | Reporting, All reports, Journal Report (under Taxes and balances), set the date range to the year, Export, Excel | Xero's reports export as PDF, Excel or Google Sheets, never CSV; the Excel file is read as it comes. One file a year keeps each under the size a workspace takes in one go. Bring the years in oldest first: an account that first appears in a later year is added then, open from that year's first day. |
-| The Trial Balance at the last day of each year | Reporting, All reports, Trial Balance, set the date, Export, Excel | The proof: Settings, Bring in your books, Bring in history, Compare with your old books. |
+| The chart of accounts | Accounting, Advanced, Chart of accounts, Export | Drop it alongside your journal on **Settings, Bring in your books, Bring in history** (or run `rastrata xero chart --file chart.csv --import --accept likely`): the kind of each account (asset, liability, equity, income, expense) comes from Xero's types, and mapped accounts stay mapped. |
+| The Journal Report, one fiscal year at a time | Reporting, All reports, Journal Report (under Taxes and balances), set the date range to the year, Export, Excel | Xero's reports export as PDF, Excel or Google Sheets, never CSV; the `.xlsx` workbook is read as it comes. One file a year keeps each under the size a workspace takes in one go. Bring the years in oldest first: an account that first appears in a later year is added then, open from that year's first day. |
+| The Trial Balance at the last day of each year | Reporting, All reports, Trial Balance, set the date, Export, Excel | The proof: drop it alongside the journal or use **Check trial balance** on **Bring in history** (the `As at` date and `YTD Debit` / `YTD Credit` columns are read automatically from `.xlsx` or `.csv`). |
 
-Then **Settings, Bring in your books, Bring in history**: choose the first year's journal file, say for each account the book lacks what
-kind it is (Xero's type is suggested), import, compare with the trial balance at that year's end, close the year
-([Close a fiscal year](close-a-fiscal-year.md)), and go on to the next year. The whole path is in [Bring in your
+Then **Settings, Bring in your books**: drop the chart of accounts, the first year's journal and its year-end trial balance (`.xlsx` or `.csv`), review only the unrecognized accounts (Xero's types are pre-filled and matched accounts sit in a fold), import, verify the year matches your trial balance right from its row, close the year inline, and go on to the next year. The whole path is in [Bring in your
 past years](bring-in-history.md). Xero's unreconciled bank lines are not journals and do not come across: from the
 last day each account was reconciled in Xero, its statements come into Rastrata as [statement files](import-a-bank-statement.md)
 or through the bank connection, starting the day after that account's last reconciled line (a line in both would be
@@ -43,10 +41,10 @@ counted twice).
 the opening balances, and the earlier years stay in Xero. This is the move for a business that wants a clean start
 and a short tie-out. Everything below is that way.
 
-Everything below is done with commands, and the same steps are on screen: **Import from Xero**
-(`/xero`) for the chart, the trial balance, the account transactions and where Xero was reconciled,
-**Compare with Xero** (`/tie-out`) for the comparison, and **Things to check** (`/gaps`), the three steps of
-**Settings, Bring in your books**, under **Moving from Xero**. Each file is read and shown before anything is kept.
+Everything below is done with commands, and the same steps are on screen: **Start from a date** (`/opening`),
+**Compare with Xero** (`/tie-out`) and **Things to check** (`/gaps`) from the header menu of **Settings, Bring in
+your books**, plus `/xero` for importing individual Xero reports during a parallel run. Each file is read and shown
+before anything is kept.
 
 ## Before you start
 
@@ -176,7 +174,7 @@ first day (the start date itself when the book begins that day). If you already 
 balances by hand against Opening balance equity, dated before the start date, the review says so and
 offers no second entry, since the balances would count twice.
 <!-- help: skip -->
-See the [lane record](../reference/program/shadow.md) for what each check means.
+See the lane record for what each check means.
 <!-- help: end -->
 
 ## 4. Import the statements and reconcile

@@ -132,7 +132,7 @@ rastrata accounts list
 Use `rastrata tax-lines list` for the lines a tag may use, and `rastrata accounts tag` to change a tag
 from a date.
 <!-- help: skip -->
-See the [chart lane record](../reference/program/chart.md#account-tags-landed).
+See the chart lane record.
 <!-- help: end -->
 
 <!-- help: installed -->

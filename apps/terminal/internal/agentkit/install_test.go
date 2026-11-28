@@ -408,8 +408,38 @@ func TestTheKitIsReadyToUse(t *testing.T) {
 			t.Errorf("the guide lacks %q", text)
 		}
 	}
-	if len(Runbook()) > 12000 {
-		t.Errorf("the runbook is %d bytes; Codex reads about 32 KiB of AGENTS.md in all, so keep it short", len(Runbook()))
+	if len(Runbook()) > 9500 {
+		t.Errorf("the runbook is %d bytes; keep it pruned well below Codex's 32 KiB AGENTS.md budget", len(Runbook()))
+	}
+}
+
+func TestGuideTopicsCoverEverySectionAndResolveUnambiguously(t *testing.T) {
+	topics := GuideTopics()
+	if len(topics) < 15 {
+		t.Fatalf("expected at least 15 guide topics, got %d", len(topics))
+	}
+	seen := map[string]bool{}
+	for _, topic := range topics {
+		if topic.Slug == "" || topic.Title == "" || topic.Bytes == 0 {
+			t.Fatalf("malformed topic: %+v", topic)
+		}
+		if seen[topic.Slug] {
+			t.Fatalf("duplicate topic slug %q", topic.Slug)
+		}
+		seen[topic.Slug] = true
+		got, text, ambiguous, ok := GuideSection(topic.Slug)
+		if !ok || len(ambiguous) != 0 || got.Slug != topic.Slug || !strings.HasPrefix(text, "## "+topic.Title) {
+			t.Fatalf("lookup %q failed: ok=%v got=%+v ambiguous=%+v", topic.Slug, ok, got, ambiguous)
+		}
+	}
+	// Substring / prefix match against title works when unambiguous.
+	got, text, _, ok := GuideSection("stripe")
+	if !ok || got.Slug != "stripe" || !strings.Contains(text, "rastrata_sync_stripe") {
+		t.Fatalf("stripe topic lookup: ok=%v got=%+v", ok, got)
+	}
+	// Unknown topic returns false with no ambiguity.
+	if _, _, ambiguous, ok := GuideSection("nonexistent-topic-xyz"); ok || len(ambiguous) != 0 {
+		t.Fatalf("unknown topic should fail cleanly: ok=%v ambiguous=%+v", ok, ambiguous)
 	}
 }
 

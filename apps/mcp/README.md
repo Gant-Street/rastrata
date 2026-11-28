@@ -90,7 +90,7 @@ Tests use isolated temporary books and an MCP SDK client. They cover journals,
 reports, pinned drill-through, corrections, close/reopen, restart and lost-response
 recovery, permission limits, HTTP guards, skill discovery and package integrity.
 They do not constitute a ChatGPT model evaluation. The
-[evaluation inventory](../../docs/reference/chatgpt-plugin-evaluation.md) defines
+evaluation inventory defines
 the conversations to run after connecting an account.
 
 This is a private development integration with the local operator identity.
@@ -100,7 +100,7 @@ and commercial document workflows remain separate milestones.
 ## Agent evaluation
 
 Run `bun run eval:agent list` from the repository root to inspect the isolated
-bookkeeping scenarios. See the [evaluation guide](../../docs/how-to/evaluate-bookkeeping-agents.md)
+bookkeeping scenarios. See the evaluation guide
 for live Codex MCP/CLI runs, supervised ChatGPT trials, traces and independent
 grading. Live model runs are opt-in; the harness's deterministic tests are included
 in this workspace's normal checks.

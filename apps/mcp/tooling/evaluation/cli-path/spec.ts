@@ -61,6 +61,8 @@ export interface ScenarioSpec {
   readonly scoreLines: boolean;
   /** Lines the world has beyond the founder's March (April's first days, say). */
   readonly withApril?: boolean;
+  /** Second-month roll-forward scenario: March is already booked and April arrives with changed facts. */
+  readonly rollForward?: boolean;
   /** How this scenario reads a line of the world (given every line the scenario brings in): a scenario
    * about Stripe matching does not ask for every Rho line to be handled, only for none to be
    * mishandled; one with no rules yet does not ask for a vendor seen once to be recognised. */

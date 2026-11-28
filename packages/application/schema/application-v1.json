@@ -197,6 +197,10 @@
           },
           "maxItems": 100,
           "minItems": 2
+        },
+        "workpaper": {
+          "type": "string",
+          "maxLength": 16000
         }
       },
       "required": [
@@ -1674,6 +1678,14 @@
         },
         "source": {
           "$ref": "#/$defs/JournalSource"
+        },
+        "evidenceReference": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "workpaper": {
+          "type": "string",
+          "maxLength": 16000
         },
         "lines": {
           "type": "array",
@@ -7366,6 +7378,14 @@
         },
         "entity": {
           "$ref": "#/$defs/BookEntityProfile"
+        },
+        "policies": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "maxItems": 25
         }
       },
       "required": [
@@ -7404,6 +7424,14 @@
         },
         "entity": {
           "$ref": "#/$defs/BookEntityProfile"
+        },
+        "policies": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "maxItems": 25
         }
       },
       "required": [],
@@ -7831,8 +7859,7 @@
         }
       },
       "required": [
-        "file",
-        "asOf"
+        "file"
       ],
       "additionalProperties": false
     },
@@ -7873,8 +7900,15 @@
       "type": "object",
       "properties": {
         "asOf": {
-          "type": "string",
-          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "tied": {
           "type": "boolean"
@@ -7923,6 +7957,174 @@
         "fileTotal",
         "problems",
         "problemCount"
+      ],
+      "additionalProperties": false
+    },
+    "HistoryStatusTieOut": {
+      "type": "object",
+      "properties": {
+        "asOf": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "file": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "tied": {
+          "type": "boolean"
+        },
+        "differing": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unmapped": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "checkedAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "asOf",
+        "file",
+        "tied",
+        "differing",
+        "unmapped",
+        "checkedAt"
+      ],
+      "additionalProperties": false
+    },
+    "HistoryStatusYear": {
+      "type": "object",
+      "properties": {
+        "fiscalYear": {
+          "type": "integer",
+          "minimum": 2000,
+          "maximum": 2100
+        },
+        "startsOn": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "endsOn": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "entries": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "historyEntries": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "closed": {
+          "type": "boolean"
+        },
+        "openPeriods": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tieOut": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HistoryStatusTieOut"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "fiscalYear",
+        "startsOn",
+        "endsOn",
+        "entries",
+        "historyEntries",
+        "closed",
+        "openPeriods",
+        "tieOut"
+      ],
+      "additionalProperties": false
+    },
+    "HistoryStatusXeroChart": {
+      "type": "object",
+      "properties": {
+        "importedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 40
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "accounts": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "importedAt",
+        "accounts"
+      ],
+      "additionalProperties": false
+    },
+    "HistoryStatus": {
+      "type": "object",
+      "properties": {
+        "configured": {
+          "type": "boolean"
+        },
+        "booksStartOn": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "historyImported": {
+          "type": "boolean"
+        },
+        "lastEntryDate": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "xeroChart": {
+          "$ref": "#/$defs/HistoryStatusXeroChart"
+        },
+        "years": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HistoryStatusYear"
+          },
+          "maxItems": 101
+        }
+      },
+      "required": [
+        "configured",
+        "booksStartOn",
+        "historyImported",
+        "lastEntryDate",
+        "xeroChart",
+        "years"
       ],
       "additionalProperties": false
     },
@@ -18197,6 +18399,380 @@
       ],
       "additionalProperties": false
     },
+    "VarianceCompare": {
+      "type": "string",
+      "enum": [
+        "previousPeriod",
+        "previousYear"
+      ]
+    },
+    "VarianceStatement": {
+      "type": "string",
+      "enum": [
+        "profit-loss",
+        "balance-sheet"
+      ]
+    },
+    "VarianceKind": {
+      "type": "string",
+      "enum": [
+        "increase",
+        "decrease",
+        "new",
+        "dropped",
+        "sign_flip"
+      ]
+    },
+    "VarianceInput": {
+      "type": "object",
+      "properties": {
+        "asOf": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "from": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,18})$"
+        },
+        "basis": {
+          "$ref": "#/$defs/ReportBasis"
+        },
+        "compare": {
+          "$ref": "#/$defs/VarianceCompare"
+        },
+        "minAmount": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        },
+        "minPercent": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        }
+      },
+      "required": [
+        "asOf"
+      ],
+      "additionalProperties": false
+    },
+    "VarianceThresholds": {
+      "type": "object",
+      "properties": {
+        "minAmount": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        },
+        "minPercent": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        }
+      },
+      "required": [
+        "minAmount",
+        "minPercent"
+      ],
+      "additionalProperties": false
+    },
+    "VarianceAccount": {
+      "type": "object",
+      "properties": {
+        "statement": {
+          "$ref": "#/$defs/VarianceStatement"
+        },
+        "accountId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "asset",
+            "liability",
+            "equity",
+            "income",
+            "expense",
+            "gain",
+            "unrealizedGain"
+          ]
+        },
+        "current": {
+          "type": "string",
+          "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{2}$"
+        },
+        "prior": {
+          "type": "string",
+          "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{2}$"
+        },
+        "change": {
+          "type": "string",
+          "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{2}$"
+        },
+        "changePercent": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/VarianceKind"
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 400
+        }
+      },
+      "required": [
+        "statement",
+        "accountId",
+        "code",
+        "name",
+        "role",
+        "current",
+        "prior",
+        "change",
+        "changePercent",
+        "kind",
+        "summary"
+      ],
+      "additionalProperties": false
+    },
+    "VarianceMissingPayee": {
+      "type": "object",
+      "properties": {
+        "payeeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "spent",
+            "received"
+          ]
+        },
+        "priorAverage": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        },
+        "lastAmount": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        },
+        "lastMonth": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}$"
+        },
+        "monthsPresent": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 6
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 400
+        }
+      },
+      "required": [
+        "payeeId",
+        "name",
+        "direction",
+        "priorAverage",
+        "lastAmount",
+        "lastMonth",
+        "monthsPresent",
+        "summary"
+      ],
+      "additionalProperties": false
+    },
+    "VarianceUnusualBalance": {
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "asset",
+            "liability",
+            "equity",
+            "income",
+            "expense",
+            "gain",
+            "unrealizedGain"
+          ]
+        },
+        "balance": {
+          "type": "string",
+          "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{2}$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "unusual_side",
+            "clearing_balance"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 400
+        }
+      },
+      "required": [
+        "accountId",
+        "code",
+        "name",
+        "role",
+        "balance",
+        "kind",
+        "summary"
+      ],
+      "additionalProperties": false
+    },
+    "VarianceReport": {
+      "type": "object",
+      "properties": {
+        "compilerVersion": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "populationHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "bookRevision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,18})$"
+        },
+        "postingSequence": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,18})$"
+        },
+        "asOf": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "periodStart": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "currency": {
+          "type": "string",
+          "maxLength": 3
+        },
+        "basis": {
+          "$ref": "#/$defs/ReportBasis"
+        },
+        "fiscalYear": {
+          "$ref": "#/$defs/FiscalYear"
+        },
+        "comparison": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReportComparison"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "thresholds": {
+          "$ref": "#/$defs/VarianceThresholds"
+        },
+        "accountCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "accounts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VarianceAccount"
+          },
+          "maxItems": 100
+        },
+        "missingPayees": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VarianceMissingPayee"
+          },
+          "maxItems": 50
+        },
+        "unusualBalances": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VarianceUnusualBalance"
+          },
+          "maxItems": 50
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReportWarning"
+          },
+          "maxItems": 16
+        }
+      },
+      "required": [
+        "compilerVersion",
+        "populationHash",
+        "bookRevision",
+        "postingSequence",
+        "asOf",
+        "periodStart",
+        "currency",
+        "basis",
+        "fiscalYear",
+        "comparison",
+        "thresholds",
+        "accountCount",
+        "accounts",
+        "missingPayees",
+        "unusualBalances",
+        "warnings"
+      ],
+      "additionalProperties": false
+    },
     "RuleCondition": {
       "type": "object",
       "properties": {
@@ -20882,6 +21458,10 @@
         "csv": {
           "type": "string",
           "maxLength": 120000
+        },
+        "file": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
         }
       },
       "required": [
@@ -22845,6 +23425,10 @@
           "type": "string",
           "maxLength": 120000
         },
+        "file": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
         "name": {
           "type": "string",
           "maxLength": 200
@@ -23300,6 +23884,10 @@
           "type": "string",
           "maxLength": 120000
         },
+        "file": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
         "name": {
           "type": "string",
           "maxLength": 200
@@ -23326,9 +23914,7 @@
           "type": "boolean"
         }
       },
-      "required": [
-        "text"
-      ],
+      "required": [],
       "additionalProperties": false
     },
     "XeroChartImported": {
@@ -23423,6 +24009,10 @@
           "type": "string",
           "maxLength": 120000
         },
+        "file": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
         "name": {
           "type": "string",
           "maxLength": 200
@@ -23451,9 +24041,7 @@
           "type": "boolean"
         }
       },
-      "required": [
-        "text"
-      ],
+      "required": [],
       "additionalProperties": false
     },
     "XeroTbRow": {
@@ -23812,6 +24400,10 @@
           "type": "string",
           "maxLength": 120000
         },
+        "file": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
         "name": {
           "type": "string",
           "maxLength": 200
@@ -23826,9 +24418,7 @@
           "type": "boolean"
         }
       },
-      "required": [
-        "text"
-      ],
+      "required": [],
       "additionalProperties": false
     },
     "XeroAtLine": {
@@ -30972,6 +31562,18 @@
       }
     },
     {
+      "name": "book.configure",
+      "description": "Initialize an unconfigured book with an explicit fiscal calendar and starting chart. Refuses any book that is already configured (book_configuration_conflict). Requires configure permission.",
+      "permission": "configure",
+      "writes": true,
+      "input": {
+        "$ref": "#/$defs/BookSetup"
+      },
+      "output": {
+        "$ref": "#/$defs/SetupResult"
+      }
+    },
+    {
       "name": "capabilities.get",
       "description": "Discover supported workflows, currencies, basis and request contracts.",
       "permission": "read",
@@ -31597,7 +32199,7 @@
     },
     {
       "name": "book.update",
-      "description": "Change the business name and the display settings (date format, account numbers, what accepting a suggestion does). Product state only: nothing in the ledger changes.",
+      "description": "Change the business name, display settings (date format, account numbers, what accepting a suggestion does), legal entity profile or owner-maintained standing accounting policies. Product state only: nothing in the ledger changes.",
       "permission": "configure",
       "writes": true,
       "input": {
@@ -31608,8 +32210,20 @@
       }
     },
     {
+      "name": "history.status",
+      "description": "Where bringing in past books stands: whether the book is configured, when the books start, whether a Xero chart has been imported, and each fiscal year with entries (entry count, open/closed status, and the latest recorded trial-balance tie-out). Read-only; works before setup.",
+      "permission": "read",
+      "writes": false,
+      "input": {
+        "$ref": "#/$defs/Empty"
+      },
+      "output": {
+        "$ref": "#/$defs/HistoryStatus"
+      }
+    },
+    {
       "name": "history.preview",
-      "description": "Read an uploaded journal file (a CSV with one row for each line of an entry: a date, an account, a debit and a credit, and optionally an entry number, a reference and a description) and say what importing it would do, without changing anything: how many entries and lines, the dates they cover and by fiscal year, how each account of the file maps to the book's accounts, every problem with its row number, and whatever the book already holds that the history would meet. An entry with a problem is never guessed at: the file is ready only when nothing is wrong, every account is mapped and the book holds no entry in those dates that is not from this file. Upload the file first and name it by its SHA-256.",
+      "description": "Read an uploaded journal file (a CSV or Excel .xlsx workbook with one row for each line of an entry: a date, an account, a debit and a credit, and optionally an entry number, a reference and a description) and say what importing it would do, without changing anything: how many entries and lines, the dates they cover and by fiscal year, how each account of the file maps to the book's accounts, every problem with its row number, and whatever the book already holds that the history would meet. An entry with a problem is never guessed at: the file is ready only when nothing is wrong, every account is mapped and the book holds no entry in those dates that is not from this file. Upload the file first and name it by its SHA-256.",
       "permission": "read",
       "writes": false,
       "input": {
@@ -31621,7 +32235,7 @@
     },
     {
       "name": "history.import",
-      "description": "Post the next chunk of a journal file the preview called ready: up to `limit` entries (200 unless told) that are not yet in the book, dated as they are in the file, each from its own source identity so that nothing is posted twice, and with the books beginning on the first day of the file. Call it again with the same file until `remaining` is 0; a call sent again changes nothing it already did. It stops at the first entry the book refuses and says which. It posts entries, so it needs post permission, and it is for a book whose dates the history does not overlap.",
+      "description": "Post the next chunk of a journal file the preview called ready: up to `limit` entries (20 unless told, up to 500) that are not yet in the book, dated as they are in the file, each from its own source identity so that nothing is posted twice, and with the books beginning on the first day of the file. Call it again with the same file until `remaining` is 0; a call sent again changes nothing it already did. It stops at the first entry the book refuses and says which. It posts entries, so it needs post permission (and configure when adding accounts), and it is for a book whose dates the history does not overlap.",
       "permission": "post",
       "writes": true,
       "input": {
@@ -31633,9 +32247,21 @@
     },
     {
       "name": "history.tieOut",
-      "description": "Compare the book's balance of every account at a date with the trial balance the old system gave for that date, without changing anything. The file is a CSV of the old trial balance (an account as a code, a name or both, and a debit and a credit, or one signed balance); `asOf` is the date it is as at. Returns each account with the file's balance, the book's and the difference, the accounts of the file the book has none for, and whether everything ties. History is proved year by year: ask it for the last day of each year imported, and close a year only when it ties.",
+      "description": "Compare the book's balance of every account at a date with the trial balance the old system gave for that date, without changing anything. The file is a CSV or Excel (.xlsx) export of the old trial balance (an account as a code, a name or both, and a debit and a credit — preferring YTD Debit/YTD Credit over period Debit/Credit — or one signed balance). Omit `asOf` to read the date from the report's title lines (such as As at 31 December 2025). Returns each account with the file's balance, the book's and the difference, the accounts of the file the book has none for, and whether everything ties. History is proved year by year: ask it for the last day of each year imported, and close a year only when it ties.",
       "permission": "read",
       "writes": false,
+      "input": {
+        "$ref": "#/$defs/TieOutInput"
+      },
+      "output": {
+        "$ref": "#/$defs/TieOut"
+      }
+    },
+    {
+      "name": "history.recordTieOut",
+      "description": "Run the same trial-balance comparison as history.tieOut and save the result on the book so history.status and Bring in history remember which years tied at $0.00. Does not post or modify any journal entries. Needs draft permission.",
+      "permission": "draft",
+      "writes": true,
       "input": {
         "$ref": "#/$defs/TieOutInput"
       },
@@ -32385,6 +33011,18 @@
       },
       "output": {
         "$ref": "#/$defs/ReportCalendar"
+      }
+    },
+    {
+      "name": "reports.variance",
+      "description": "Check period-over-period variances before closing: material profit-and-loss and balance-sheet account swings against the prior period (or prior year), named recurring payees that appeared in the previous two months and have 0.00 in the current month, and unusual or open clearing balances. from defaults to the start of the fiscal period containing asOf, compare to previousPeriod, minAmount to 250.00 and minPercent to 25. Percentages are computed in integers to one decimal and rounded half away from zero. Read only; never blocks a close or changes the books.",
+      "permission": "read",
+      "writes": false,
+      "input": {
+        "$ref": "#/$defs/VarianceInput"
+      },
+      "output": {
+        "$ref": "#/$defs/VarianceReport"
       }
     },
     {

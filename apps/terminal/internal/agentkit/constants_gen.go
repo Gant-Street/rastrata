@@ -11,6 +11,7 @@ var TokenPresets = map[string][]string{
 	"read-only":  {"read"},
 	"draft":      {"read", "draft"},
 	"bookkeeper": {"read", "draft", "post"},
+	"auto":       {"read", "draft", "post", "configure", "correct", "close"},
 }
 
 const (

@@ -82,7 +82,7 @@ export const TheCommandWithInstall: Story = {
     <Frame>
       <AgentConnect
         choices={AGENT_CHOICES}
-        choice="bookkeeper"
+        choice="auto"
         onChoice={() => {}}
         command={COMMAND}
         onGetCommand={() => {}}

@@ -108,6 +108,10 @@ function BankTile(props: {
     const said = tile().statementBalance;
     return said !== undefined && said !== tile().bookBalance ? said : undefined;
   };
+  const mark = () => {
+    const initial = tile().name.trim().charAt(0).toUpperCase();
+    return initial || (tile().kind === "stripe" ? "S" : tile().kind === "card" ? "C" : "B");
+  };
   return (
     <article
       class="rt-bank-tile"
@@ -115,13 +119,18 @@ function BankTile(props: {
       data-attention={tile().toReview > 0 || problem() ? "" : undefined}
       data-idle={idle() ? "" : undefined}
     >
-      <Dynamic component={`h${props.level}`} class="rt-bank-tile-name">
-        <Show when={!idle() && !setup()} fallback={<bdi>{tile().name}</bdi>}>
-          <a class="rt-bank-tile-open" href={props.links.open(tile())}>
-            <bdi>{tile().name}</bdi>
-          </a>
-        </Show>
-      </Dynamic>
+      <div class="rt-bank-tile-head">
+        <span class="rt-bank-tile-mark" aria-hidden="true">
+          {mark()}
+        </span>
+        <Dynamic component={`h${props.level}`} class="rt-bank-tile-name">
+          <Show when={!idle() && !setup()} fallback={<bdi>{tile().name}</bdi>}>
+            <a class="rt-bank-tile-open" href={props.links.open(tile())}>
+              <bdi>{tile().name}</bdi>
+            </a>
+          </Show>
+        </Dynamic>
+      </div>
 
       <Show
         when={!idle()}

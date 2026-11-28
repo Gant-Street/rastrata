@@ -15,4 +15,5 @@ loose.document = {
     return {};
   },
 };
+loose.location = { origin: "http://localhost" };
 loose.window = globalThis;

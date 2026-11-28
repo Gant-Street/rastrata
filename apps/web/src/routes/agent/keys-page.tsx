@@ -35,7 +35,7 @@ function takeResume(): AgentChoiceId | undefined {
   try {
     const kept = window.sessionStorage.getItem(RESUME_KEY);
     window.sessionStorage.removeItem(RESUME_KEY);
-    return kept === "draft" || kept === "read-only" || kept === "bookkeeper" ? kept : undefined;
+    return kept === "draft" || kept === "read-only" || kept === "auto" ? kept : undefined;
   } catch {
     return undefined;
   }

@@ -28,6 +28,9 @@ export const entryWords = {
     descriptionHint: "What the entry is for.",
     reference: "Reference (optional)",
     referenceHint: "A short name to find it by, such as an invoice number.",
+    workpaperSummary: "Supporting note",
+    workpaper: "Calculation or rationale (optional)",
+    workpaperHint: "Kept with the entry and included in the year-end accountant pack.",
   },
 
   lines: {

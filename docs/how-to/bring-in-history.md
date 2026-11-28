@@ -4,11 +4,13 @@ Your books before Rastrata can come with you: every entry of the old system, dat
 books year by year. Do this for a business that has years of history, or when you move to Rastrata partway
 through its life and want the earlier years in one place.
 
-It is for the owner, or for the owner's agent working through the `rastrata` command line. The
-agent does the part that needs reading (making one file from the old system); Rastrata does the rest and
-proves it with arithmetic. In the browser, **Settings, Bring in your books, Bring in history** does steps 1 and 2 below: choose the
-file, see what it would do, say where each account goes, import. The command line does the same, and is how an
-agent does it.
+It is for the owner, or for the owner's agent working through the `rastrata` command line. In the
+browser, **Settings, Bring in your books** accepts your chart of accounts, yearly journal reports and
+year-end trial balances (`.xlsx` or `.csv`) in one drop, pins unrecognized accounts first, tracks
+every imported year with inline **Check trial balance** and **Close** actions, and hands off cleanly
+to live transactions. The command line does the same, and is how an agent does it (`rastrata setup`,
+`rastrata history status`, `rastrata history preview`, `rastrata history import`, `rastrata history
+tie-out`).
 
 ## What you need
 
@@ -50,7 +52,8 @@ agent does it.
 ## 1. Preview
 
 ```sh
-rastrata history preview history.csv
+rastrata history status
+rastrata history preview history.xlsx --accept-suggestions
 ```
 
 Nothing is changed. It uploads the file (once; the same bytes are the same file) and says how many entries and
@@ -59,11 +62,11 @@ problem with its row, and anything the book already holds that the history would
 when nothing is wrong, every account is mapped and the book has no entry in those dates that is not from this
 file.
 
-An account of the file the book names differently is mapped in a small JSON file and passed with
-`--map-file`: `{"Sales income": "4000"}` posts the file's "Sales income" to the book's account 4000, and
-`{"Bank Fees": "+expense"}` adds "Bank Fees" to the book as an expense account (`+asset`, `+liability`,
-`+equity`, `+income` or `+expense`). The preview says which accounts it would add, and a kind it suggests for
-each account the book lacks. Give `--map-file` to `import` as well, so the same accounts are added.
+`--accept-suggestions` applies Rastrata's account matches and suggested account kinds automatically. To
+override specific accounts, map them in a small JSON file and pass `--map-file`: `{"Sales income": "4000"}`
+posts the file's "Sales income" to the book's account 4000, and `{"Bank Fees": "+expense"}` adds "Bank Fees"
+to the book as an expense account (`+asset`, `+liability`, `+equity`, `+income` or `+expense`). Pass the
+same flags to `import` so the same accounts are mapped and added.
 
 History goes into dates the book has no entries in. If the book already has entries in those dates, the
 preview says so and nothing is posted; if an opening entry stands for everything before some date, history
@@ -73,7 +76,7 @@ date are fine: bring in the earlier years and keep working.
 ## 2. Import
 
 ```sh
-rastrata history import history.csv
+rastrata history import history.xlsx --accept-suggestions
 ```
 
 It posts the entries in chunks (twenty to start, more while the book takes them quickly, fewer when it says a call was too much) until none is left, saying how far it got, and the books begin on the first day of
@@ -87,18 +90,21 @@ parts of a few years each, in order of date, oldest first.
 ## 3. Tie each year to the old books
 
 ```sh
-rastrata history tie-out trial-balance-2016.csv --as-of 2016-12-31
+rastrata history tie-out trial-balance-2016.xlsx
 ```
 
-It compares the book's balance of every account at that date with the old system's trial balance and names every
-difference. In the browser it is the second half of **Bring in history**: choose the trial balance,
-give its date, and Compare. Do it for the last day of each year. A year that does not tie is a problem in the file or the old
-books, found while it is cheap to fix.
+It compares the book's balance of every account at that date with the old system's trial balance, records the
+proof on **Years brought in**, and names every difference. The `As at` date and `YTD Debit` / `YTD Credit`
+columns are read automatically from Xero's Trial Balance (`.xlsx` or `.csv`); pass `--as-of YYYY-MM-DD` when
+a plain file has no date in its title. In the browser, drop the trial balance alongside the journal or use
+**Check trial balance** under **Years brought in**. Do it for the last day of each year. A year that does not
+tie is a problem in the file or the old books, found while it is cheap to fix.
 
 ## 4. Close the years
 
-Once a year ties, close it ([Close a fiscal year](close-a-fiscal-year.md)) so no one changes it by accident.
-Closing posts no entries: earnings roll forward by computation.
+Once a year ties at `$0.00`, close it inline from **Years brought in** (or with `rastrata periods year-end`,
+see [Close a fiscal year](close-a-fiscal-year.md)) so no one changes it by accident. Closing posts no entries:
+earnings roll forward by computation.
 
 ## What it does not do
 
@@ -114,5 +120,5 @@ Closing posts no entries: earnings roll forward by computation.
   is before it.
 
 <!-- help: skip -->
-Why it is built this way, and what was measured, is in [Bringing in history](../reference/program/history-import.md).
+Why it is built this way, and what was measured, is in Bringing in history.
 <!-- help: end -->

@@ -3,7 +3,7 @@
 Draft components and visual experiments, not an approved design system.
 The web application has not adopted these components or tokens yet.
 
-The [prior-art study and proposed completion checklist](../../docs/reference/storybook-completion-study.md)
+The prior-art study and proposed completion checklist
 defines the first-edition scope, required states, and review criteria.
 
 From the repository root:

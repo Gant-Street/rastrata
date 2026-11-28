@@ -590,7 +590,8 @@ export class BrowserApplicationClient {
       );
     }
     if (name === "journal.post") return validPost(data);
-    if (name === "book.setup") return !!data.setup && typeof data.outcomeSequence === "string";
+    if (name === "book.setup" || name === "book.configure")
+      return !!data.setup && typeof data.outcomeSequence === "string";
     if (name === "drafts.discard")
       return data.disposition === "discarded" && typeof data.draftId === "string";
     if (["drafts.get", "drafts.create", "drafts.save", "drafts.recover"].includes(name))

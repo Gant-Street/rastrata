@@ -254,6 +254,42 @@ func TestAgentGuidePrintsMarkdownByDefaultAndAnEnvelopeOnRequest(t *testing.T) {
 	if runAgent(t, "http://127.0.0.1:1", "agent", "guide", "extra").exit != 2 {
 		t.Fatal("guide takes no arguments")
 	}
+	topics := runAgent(t, "http://127.0.0.1:1", "agent", "guide", "--topics")
+	if topics.exit != 0 || !strings.Contains(topics.out, "stripe") || !strings.Contains(topics.out, "reconcile") {
+		t.Fatalf("topics: exit %d %.200s", topics.exit, topics.out)
+	}
+	topicsJSON := runAgent(t, "http://127.0.0.1:1", "agent", "guide", "--topics", "--format", "json")
+	var topicEnvelope struct {
+		OK   bool `json:"ok"`
+		Data struct {
+			Topics []agentkit.GuideTopic `json:"topics"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(topicsJSON.out), &topicEnvelope); err != nil || !topicEnvelope.OK || len(topicEnvelope.Data.Topics) < 15 {
+		t.Fatalf("topics json: %v %.200s", err, topicsJSON.out)
+	}
+	one := runAgent(t, "http://127.0.0.1:1", "agent", "guide", "--topic", "stripe")
+	if one.exit != 0 || !strings.HasPrefix(one.out, "## Stripe:") || len(one.out) >= len(agentkit.Guide())/2 {
+		t.Fatalf("one topic: exit %d len %d", one.exit, len(one.out))
+	}
+	oneJSON := runAgent(t, "http://127.0.0.1:1", "agent", "guide", "--topic", "reconcile", "--format", "json")
+	var oneEnvelope struct {
+		OK   bool `json:"ok"`
+		Data struct {
+			Topic string `json:"topic"`
+			Title string `json:"title"`
+			Text  string `json:"text"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(oneJSON.out), &oneEnvelope); err != nil || !oneEnvelope.OK || oneEnvelope.Data.Topic != "reconcile" || !strings.HasPrefix(oneEnvelope.Data.Text, "## Reconcile") {
+		t.Fatalf("one json: %v %.200s", err, oneJSON.out)
+	}
+	if bad := runAgent(t, "http://127.0.0.1:1", "agent", "guide", "--topic", "does-not-exist"); bad.exit != 2 || !strings.Contains(bad.out, "available topics") {
+		t.Fatalf("unknown topic should exit 2 with available topics: exit %d %s", bad.exit, bad.out)
+	}
+	if both := runAgent(t, "http://127.0.0.1:1", "agent", "guide", "--topics", "--topic", "stripe"); both.exit != 2 {
+		t.Fatalf("--topics and --topic together should exit 2: %d", both.exit)
+	}
 }
 
 func TestAgentStatusSaysWhoYouAreAndExitsByWhatItFinds(t *testing.T) {

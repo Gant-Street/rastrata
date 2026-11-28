@@ -38,9 +38,11 @@ const FORMAT_RANGES: readonly Range[] = [
 const LINE_BREAK_RANGES: readonly Range[] = [[0x00, 0x1f], [0x7f, 0x9f], [0x2028], [0x2029]];
 
 const CONTROL = charClass(CONTROL_RANGES);
+const CONTROL_GLOBAL = charClass(CONTROL_RANGES, "gu");
 const FORMAT = charClass(FORMAT_RANGES);
 const FORMAT_GLOBAL = charClass(FORMAT_RANGES, "gu");
 const LINE_BREAKS = charClass(LINE_BREAK_RANGES, "gu");
+const UNICODE_BREAKS = /[\u2028\u2029]/g;
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
 const REPLACEMENT = String.fromCodePoint(0xfffd);
 
@@ -66,6 +68,22 @@ export function sanitizeText(value: string, max: number): string {
       .replace(FORMAT_GLOBAL, "")
       .replace(LINE_BREAKS, " ")
       .replace(/\s+/g, " ")
+      .trim(),
+    max,
+  ).trim();
+}
+
+/** Multi-line plain text safe to store and display as a supporting workpaper note: keeps line breaks
+ * (normalised to LF) and spacing inside lines so tables and calculations remain readable, while
+ * removing control characters, invisible/bidi format characters and lone surrogates. */
+export function sanitizeMultilineText(value: string, max: number): string {
+  return truncate(
+    value
+      .replace(LONE_SURROGATE, REPLACEMENT)
+      .replace(FORMAT_GLOBAL, "")
+      .replace(/\r\n?/g, "\n")
+      .replace(UNICODE_BREAKS, "\n")
+      .replace(CONTROL_GLOBAL, "")
       .trim(),
     max,
   ).trim();

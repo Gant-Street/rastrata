@@ -1,6 +1,7 @@
-import { For, type JSX, Show } from "solid-js";
+import { createMemo, For, type JSX, Show } from "solid-js";
 import { Button } from "../button";
 import { formatCount, formatDate, formatFiguresInText, formatMoney } from "../format";
+import { Details } from "../kit";
 import { Notice } from "../notice";
 import { Progress } from "../progress";
 import { SelectField } from "../select-field";
@@ -10,9 +11,9 @@ import { historyWords as w } from "./words";
 /** How many of a file's problems are listed; the rest are counted. */
 const SHOWN_PROBLEMS = 8;
 
-/** What a file of entries would do, and the way to do it: the years it covers, the book's account each of its
- * accounts is posted to (or added as), what is wrong with it and what stands in the way, then Import.
- * Nothing is posted until Import, and what is posted is exactly what is shown. */
+/** Review before importing past entries: a compact 4-figure summary strip for single-year files (or a
+ * breakdown table when a file spans multiple years), unmapped accounts pinned first with orange status
+ * cells, automatically matched accounts collapsed in a fold, and an Import / Cancel bar at the foot. */
 export function HistoryReview(props: {
   preview: HistoryPreviewView;
   /** The book's accounts, to choose for an account of the file. */
@@ -30,6 +31,7 @@ export function HistoryReview(props: {
   /** Why an import stopped, when it did. */
   stopped?: string | undefined;
   onImport: () => void;
+  onCancel?: (() => void) | undefined;
 }): JSX.Element {
   const busy = () => props.stage === "importing";
   const preview = () => props.preview;
@@ -38,20 +40,174 @@ export function HistoryReview(props: {
     ...HISTORY_ROLES.map((role) => ({ value: `+${role}`, label: w.addAs[role] })),
     ...props.options,
   ];
+  const rowValue = (row: HistoryPreviewView["accounts"][number]) =>
+    props.choices[row.label] ?? (row.add !== null ? `+${row.add}` : (row.account ?? ""));
+
+  // Pin accounts still missing a choice first so the eye lands immediately on what blocks Import.
+  const needsLook = createMemo(() => {
+    const items = preview().accounts.filter(
+      (row) => row.account === null || row.add !== null || props.choices[row.label] !== undefined,
+    );
+    return [...items].sort((a, b) => {
+      const aMissing = rowValue(a) === "" ? 0 : 1;
+      const bMissing = rowValue(b) === "" ? 0 : 1;
+      return aMissing - bMissing;
+    });
+  });
+  const autoMatched = createMemo(() =>
+    preview().accounts.filter(
+      (row) => row.account !== null && row.add === null && props.choices[row.label] === undefined,
+    ),
+  );
+  const singleYear = createMemo(() => (preview().years.length === 1 ? preview().years[0] : null));
+
+  const accountRows = (rows: () => HistoryPreviewView["accounts"], showStatus: boolean) => (
+    <section class="rt-table-scroll rt-history-accounts" tabindex="0" aria-label={w.accounts}>
+      <table class="rt-table">
+        <thead>
+          <tr>
+            <th scope="col">{w.fileAccount}</th>
+            <th scope="col" class="rt-number">
+              {w.uses}
+            </th>
+            <th scope="col">{w.postedTo}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <For each={rows()}>
+            {(row) => {
+              const value = () => rowValue(row);
+              const missing = () => value() === "";
+              const suggested = () =>
+                showStatus && !missing() && props.choices[row.label] !== undefined;
+              return (
+                <tr>
+                  <th scope="row" class={missing() ? "rt-history-row-missing" : undefined}>
+                    <Show
+                      when={showStatus && missing()}
+                      fallback={
+                        <>
+                          {row.label}
+                          <Show when={suggested()}>
+                            <span class="rt-history-suggested">{w.suggestedMatch}</span>
+                          </Show>
+                        </>
+                      }
+                    >
+                      <span class="rt-history-cell">
+                        <span class="rt-cell" data-tone="attention" aria-hidden="true" />
+                        {row.label}
+                      </span>
+                    </Show>
+                  </th>
+                  <td class="rt-number">{formatCount(row.lines)}</td>
+                  <td>
+                    <SelectField
+                      class={
+                        missing() ? "rt-row-select rt-history-select--missing" : "rt-row-select"
+                      }
+                      label={`${w.postedTo} ${row.label}`}
+                      hideLabel
+                      value={value()}
+                      items={choicesFor(missing())}
+                      disabled={busy()}
+                      onChange={(choice) => props.onChoose(row.label, choice)}
+                    />
+                  </td>
+                </tr>
+              );
+            }}
+          </For>
+        </tbody>
+      </table>
+    </section>
+  );
+
   return (
     <div class="rt-stack rt-history">
-      <Show when={preview().firstDate !== null && preview().lastDate !== null}>
-        <p>
-          {w.summary(
-            formatCount(preview().entries),
-            formatDate(preview().firstDate as string),
-            formatDate(preview().lastDate as string),
-          )}{" "}
-          <Show when={preview().alreadyImported > 0}>
-            {w.alreadyIn(formatCount(preview().alreadyImported))}
-          </Show>
-        </p>
+      <Show
+        when={singleYear()}
+        fallback={
+          <>
+            <Show when={preview().firstDate !== null && preview().lastDate !== null}>
+              <p class="rt-history-summary">
+                {w.summary(
+                  formatCount(preview().entries),
+                  formatDate(preview().firstDate as string),
+                  formatDate(preview().lastDate as string),
+                )}{" "}
+                <Show when={preview().alreadyImported > 0}>
+                  {w.alreadyIn(formatCount(preview().alreadyImported))}
+                </Show>
+              </p>
+            </Show>
+            <Show when={preview().years.length > 1}>
+              <section class="rt-history-block" aria-labelledby="rt-history-years">
+                <h2 id="rt-history-years">{w.years}</h2>
+                <section class="rt-table-scroll" tabindex="0" aria-label={w.years}>
+                  <table class="rt-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">{w.year}</th>
+                        <th scope="col" class="rt-number">
+                          {w.entries}
+                        </th>
+                        <th scope="col" class="rt-number">
+                          {w.debits}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <For each={preview().years}>
+                        {(year) => (
+                          <tr>
+                            <th scope="row" class="rt-history-year">
+                              {year.fiscalYear}
+                            </th>
+                            <td class="rt-number">{formatCount(year.entries)}</td>
+                            <td class="rt-number">{formatMoney(year.total)}</td>
+                          </tr>
+                        )}
+                      </For>
+                    </tbody>
+                  </table>
+                </section>
+              </section>
+            </Show>
+          </>
+        }
+      >
+        {(year) => (
+          <>
+            <dl class="rt-history-meta">
+              <div class="rt-history-meta-item">
+                <dt>{w.metaYear}</dt>
+                <dd>{year().fiscalYear}</dd>
+              </div>
+              <div class="rt-history-meta-item">
+                <dt>{w.metaEntries}</dt>
+                <dd>{formatCount(preview().entries)}</dd>
+              </div>
+              <Show when={preview().firstDate !== null && preview().lastDate !== null}>
+                <div class="rt-history-meta-item">
+                  <dt>{w.metaRange}</dt>
+                  <dd>
+                    {`${formatDate(preview().firstDate as string)} – ${formatDate(preview().lastDate as string)}`}
+                  </dd>
+                </div>
+              </Show>
+              <div class="rt-history-meta-item">
+                <dt>{w.metaDebits}</dt>
+                <dd>{formatMoney(year().total)}</dd>
+              </div>
+            </dl>
+            <Show when={preview().alreadyImported > 0}>
+              <p class="rt-hint">{w.alreadyIn(formatCount(preview().alreadyImported))}</p>
+            </Show>
+          </>
+        )}
       </Show>
+
       <Show when={props.dateOrder}>
         {(order) => (
           <div class="rt-history-order">
@@ -70,86 +226,42 @@ export function HistoryReview(props: {
         )}
       </Show>
 
-      <Show when={preview().years.length > 0}>
-        <section aria-labelledby="rt-history-years">
-          <h2 id="rt-history-years">{w.years}</h2>
-          <section class="rt-table-scroll" tabindex="0" aria-label={w.years}>
-            <table class="rt-table">
-              <thead>
-                <tr>
-                  <th scope="col">{w.year}</th>
-                  <th scope="col" class="rt-number">
-                    {w.entries}
-                  </th>
-                  <th scope="col" class="rt-number">
-                    {w.debits}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                <For each={preview().years}>
-                  {(year) => (
-                    <tr>
-                      <th scope="row">{year.fiscalYear}</th>
-                      <td class="rt-number">{formatCount(year.entries)}</td>
-                      <td class="rt-number">{formatMoney(year.total)}</td>
-                    </tr>
-                  )}
-                </For>
-              </tbody>
-            </table>
-          </section>
+      <Show when={needsLook().length > 0}>
+        <section
+          class={
+            preview().unmapped > 0
+              ? "rt-history-block rt-history-block--attention"
+              : "rt-history-block"
+          }
+          aria-labelledby="rt-history-accounts"
+        >
+          <h2 id="rt-history-accounts">
+            {w.attentionHeading(
+              preview().unmapped,
+              formatCount(preview().unmapped),
+              needsLook().length,
+              formatCount(needsLook().length),
+            )}
+          </h2>
+          <p class="rt-hint">{preview().unmapped > 0 ? w.accountsHint : w.accountsReadyHint}</p>
+          {accountRows(needsLook, true)}
         </section>
       </Show>
 
-      <Show when={preview().accounts.length > 0}>
-        <section aria-labelledby="rt-history-accounts">
-          <h2 id="rt-history-accounts">{w.accounts}</h2>
-          <p class="rt-hint">{w.accountsHint}</p>
-          <section class="rt-table-scroll rt-history-accounts" tabindex="0" aria-label={w.accounts}>
-            <table class="rt-table">
-              <thead>
-                <tr>
-                  <th scope="col">{w.fileAccount}</th>
-                  <th scope="col" class="rt-number">
-                    {w.uses}
-                  </th>
-                  <th scope="col">{w.postedTo}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <For each={preview().accounts}>
-                  {(row) => {
-                    const value = () =>
-                      props.choices[row.label] ??
-                      (row.add !== null ? `+${row.add}` : (row.account ?? ""));
-                    return (
-                      <tr>
-                        <th scope="row">{row.label}</th>
-                        <td class="rt-number">{formatCount(row.lines)}</td>
-                        <td>
-                          <SelectField
-                            class="rt-row-select"
-                            label={`${w.postedTo} ${row.label}`}
-                            hideLabel
-                            value={value()}
-                            items={choicesFor(value() === "")}
-                            disabled={busy()}
-                            onChange={(choice) => props.onChoose(row.label, choice)}
-                          />
-                        </td>
-                      </tr>
-                    );
-                  }}
-                </For>
-              </tbody>
-            </table>
-          </section>
-        </section>
+      <Show when={autoMatched().length > 0}>
+        <Details
+          summary={w.matchedFold(autoMatched().length, formatCount(autoMatched().length))}
+          defaultOpen={false}
+        >
+          <div class="rt-history-fold-body">{accountRows(autoMatched, false)}</div>
+        </Details>
       </Show>
 
       <Show when={preview().problemCount > 0}>
-        <section aria-labelledby="rt-history-problems">
+        <section
+          class="rt-history-block rt-history-block--attention"
+          aria-labelledby="rt-history-problems"
+        >
           <h2 id="rt-history-problems">{w.problems}</h2>
           <ul>
             <For each={preview().problems.slice(0, SHOWN_PROBLEMS)}>
@@ -164,7 +276,10 @@ export function HistoryReview(props: {
       </Show>
 
       <Show when={preview().conflicts.length > 0}>
-        <section aria-labelledby="rt-history-conflicts">
+        <section
+          class="rt-history-block rt-history-block--attention"
+          aria-labelledby="rt-history-conflicts"
+        >
           <h2 id="rt-history-conflicts">{w.conflicts}</h2>
           <For each={preview().conflicts}>
             {(text) => <Notice title={formatFiguresInText(text)} tone="attention" />}
@@ -185,30 +300,54 @@ export function HistoryReview(props: {
           />
         )}
       </Show>
-      <Show when={!preview().ready && preview().unmapped > 0 && preview().problemCount === 0}>
-        <p class="rt-hint">
-          {w.stillToChoose(preview().unmapped, formatCount(preview().unmapped))}
-        </p>
-      </Show>
       <Show
         when={preview().remaining > 0}
         fallback={
-          <Show when={preview().ready}>
-            <p class="rt-hint">{w.nothingToDo}</p>
-          </Show>
+          <div class="rt-history-actions">
+            <Show when={preview().ready}>
+              <p class="rt-hint">{w.nothingToDo}</p>
+            </Show>
+            <Show when={props.onCancel}>
+              {(cancel) => (
+                <Button
+                  variant="secondary"
+                  label={w.cancel}
+                  disabled={busy()}
+                  onClick={() => cancel()()}
+                />
+              )}
+            </Show>
+          </div>
         }
       >
-        <div>
-          <Button
-            variant="primary"
-            label={
-              preview().alreadyImported > 0
-                ? w.importAgain(formatCount(preview().remaining))
-                : w.import(formatCount(preview().remaining))
-            }
-            disabled={!preview().ready || busy()}
-            onClick={props.onImport}
-          />
+        <div class="rt-history-actions">
+          <div class="rt-history-actions-group">
+            <Button
+              variant="primary"
+              label={
+                preview().alreadyImported > 0
+                  ? w.importAgain(formatCount(preview().remaining))
+                  : w.import(formatCount(preview().remaining))
+              }
+              disabled={!preview().ready || busy()}
+              onClick={props.onImport}
+            />
+            <Show when={props.onCancel}>
+              {(cancel) => (
+                <Button
+                  variant="secondary"
+                  label={w.cancel}
+                  disabled={busy()}
+                  onClick={() => cancel()()}
+                />
+              )}
+            </Show>
+          </div>
+          <Show when={!preview().ready && preview().unmapped > 0 && preview().problemCount === 0}>
+            <p class="rt-hint">
+              {w.stillToChoose(preview().unmapped, formatCount(preview().unmapped))}
+            </p>
+          </Show>
         </div>
       </Show>
     </div>

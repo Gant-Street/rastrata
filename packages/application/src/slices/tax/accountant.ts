@@ -7,6 +7,7 @@ import { ApplicationError } from "../../errors.ts";
 import { addDays } from "../../reports/dates.ts";
 import type { AccountantExtraFactory, JournalProvenance } from "../../tax/accountant.ts";
 import { changesContributor } from "../changes/pack.ts";
+import { workpapersContributor } from "../entries/pack.ts";
 import { reconcileContributor } from "../reconcile/pack.ts";
 import type { SliceContext } from "../types.ts";
 import { callOperation } from "./operations.ts";
@@ -41,6 +42,7 @@ export interface PackContributor {
 export const PACK_CONTRIBUTORS: readonly PackContributor[] = [
   changesContributor,
   reconcileContributor,
+  workpapersContributor,
 ];
 
 /** Every contribution, in order. A contributor that fails is named in the README with the reason, and

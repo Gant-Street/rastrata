@@ -37,39 +37,39 @@ test("a file of entries is previewed, its accounts are chosen, and its entries a
   await page.goto("/settings/history");
   await expect(page.getByRole("heading", { name: "Bring in history", level: 1 })).toBeVisible();
   await page.locator('input[type="file"]').first().setInputFiles(file);
-  await expect(page.getByText("3 entries, from Jan 2, 2022 to Mar 5, 2022.")).toBeVisible();
+  await expect(page.getByText("Jan 2, 2022 – Mar 5, 2022")).toBeVisible();
 
   // The dates could be read either way, so the page says how it read them and lets them be read the
   // other way; the entries move with it.
   const order = page.getByLabel("How the dates are written");
   await expect(order).toHaveAttribute("data-value", "mdy");
   await pick(page, order, { value: "dmy" });
-  await expect(page.getByText("3 entries, from Feb 1, 2022 to May 3, 2022.")).toBeVisible();
+  await expect(page.getByText("Feb 1, 2022 – May 3, 2022")).toBeVisible();
   await pick(page, order, { value: "mdy" });
-  await expect(page.getByText("3 entries, from Jan 2, 2022 to Mar 5, 2022.")).toBeVisible();
+  await expect(page.getByText("Jan 2, 2022 – Mar 5, 2022")).toBeVisible();
 
-  // What the file's name or number says is set for them: the file's checking account is the book's own,
-  // by its name; the account nothing says anything about waits for a choice, and the import waits with it.
+  // What the file's name or number says is set for them: accounts needing a look are shown up front,
+  // while accounts matched automatically are tucked into a fold.
   const posted = (label: string) => page.getByLabel(`Posted to ${label}`, { exact: true });
   await expect(posted("Owner Investment")).toHaveAttribute("data-value", "+equity");
-  // "Business Checking (1234)" is a name and a code: the row says both. The book has no bank account yet
-  // (a template carries none), so the file's is added as one.
   await expect(posted("1234 Business Checking")).toHaveAttribute("data-value", "+asset");
   await expect(posted("Accounts Receivable (A/R)")).toHaveAttribute("data-value", "+asset");
-  await expect(posted("Sales")).toHaveAttribute("data-value", "4000");
-  // "Rent & Lease" means the same as the book's own rent account, so that one is chosen, for the person to keep
-  // or change; nothing waits, so the import is offered.
   await expect(posted("Rent & Lease")).toHaveAttribute("data-value", "6100");
+  await page.getByRole("button", { name: "1 account matched automatically" }).click();
+  await expect(posted("Sales")).toHaveAttribute("data-value", "4000");
   await expect(page.getByRole("button", { name: "Import 3 entries" })).toBeEnabled();
 
   await pick(page, posted("Rent & Lease"), "Add as an expense account");
   await expect(page.getByRole("button", { name: "Import 3 entries" })).toBeEnabled();
   await page.getByRole("button", { name: "Import 3 entries" }).click();
-  await expect(page.getByText("3 entries are in your books")).toBeVisible();
-  await expect(page.getByText("Your books begin on Jan 2, 2022.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Open Reports" })).toBeVisible();
-  // (Close the books is also an entry of the Settings list beside the page: this is the page's own link.)
-  await expect(page.getByRole("main").getByRole("link", { name: "Close the books" })).toBeVisible();
+  const yearRow = page
+    .getByRole("region", { name: "Years brought in" })
+    .getByRole("row", { name: /2022/ });
+  await expect(yearRow).toContainText("3");
+  await expect(yearRow).toContainText("Not checked");
+  await expect(yearRow).toContainText("Open");
+  await expect(yearRow.getByRole("button", { name: "Check trial balance" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Connect a bank" })).toBeVisible();
 
   // The entries are in the book, dated as they were, and the accounts were added to the chart.
   await page.goto("/journal");
@@ -78,18 +78,22 @@ test("a file of entries is previewed, its accounts are chosen, and its entries a
   await page.getByRole("searchbox", { name: "Search accounts" }).fill("Rent & Lease");
   await expect(page.locator(".rt-chart-groups").getByText("Rent & Lease").first()).toBeVisible();
 
-  // The same file again changes nothing: it is already in the books.
+  // The same file again changes nothing: it is already in the books, and Cancel returns to the years ledger.
   await page.goto("/settings/history");
+  await page.getByRole("button", { name: "Import another year" }).click();
   await page.locator('input[type="file"]').first().setInputFiles(file);
   await expect(page.getByText("Every entry of this file is already in your books.")).toBeVisible();
   await expect(page.getByRole("button", { name: /^Import/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Cancel" }).click();
 
-  // Each year is tied to the old books: their trial balance at the end of 2022 agrees with what came in.
-  const trialBalance = (rent: string) => ({
+  // Each year is tied to the old books right from its row action: a plain CSV without a title date asks
+  // for the As at date cleanly, while a report with "As at 31 December 2022" detects the date automatically.
+  const trialBalance = (rent: string, withTitle = false) => ({
     name: "trial-balance-2022.csv",
     mimeType: "text/csv",
     buffer: Buffer.from(
       [
+        ...(withTitle ? ["Trial Balance", "October Studio", "As at 31 December 2022", ""] : []),
         "Account,Debit,Credit",
         "Business Checking (1234),4350.00,",
         "Accounts Receivable (A/R),1200.00,",
@@ -99,34 +103,51 @@ test("a file of entries is previewed, its accounts are chosen, and its entries a
       ].join("\n"),
     ),
   });
-  // The comparison is a fold under the import: it is the check made afterwards.
-  await page.getByRole("button", { name: "Compare with your old books" }).click();
+  const ledgerRow = page
+    .getByRole("region", { name: "Years brought in" })
+    .getByRole("row", { name: /2022/ });
+  await ledgerRow.getByRole("button", { name: "Check trial balance" }).click();
   const compare = page.getByRole("button", { name: "Compare", exact: true });
   await expect(compare).toBeDisabled();
   await page.locator('input[type="file"]').last().setInputFiles(trialBalance("650.00"));
+  await expect(page.getByLabel("As at")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What needs fixing in the file" })).toHaveCount(0);
   await page.getByLabel("As at").fill("2022-12-31");
   await compare.click();
   await expect(
     page.getByText("Every account agrees with your old books as at Dec 31, 2022."),
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: "Close the year" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Close 2022" })).toBeVisible();
 
-  // A figure that is off is named, with by how much.
-  await page.locator('input[type="file"]').last().setInputFiles(trialBalance("651.00"));
-  await compare.click();
+  // A figure that is off is named, with by how much (and auto-detects As at from the report title).
+  await page.getByRole("button", { name: "Try another file" }).click();
+  await page.locator('input[type="file"]').last().setInputFiles(trialBalance("651.00", true));
   await expect(page.getByText("1 account differs from your old books.")).toBeVisible();
   const differing = page
     .getByRole("region", { name: "Accounts that differ" })
     .getByRole("row", { name: /Rent & Lease/ });
   await expect(differing).toContainText("651.00");
   await expect(differing).toContainText("650.00");
-  await expect(page.getByRole("link", { name: "Close the year" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Close 2022" })).toHaveCount(0);
+
+  // Back to years shows the mismatch status on 2022; re-checking with the tied file closes 2022 inline.
+  await page.getByRole("button", { name: "← Back to years" }).click();
+  await expect(ledgerRow).toContainText("1 account differs");
+  await ledgerRow.getByRole("button", { name: "View difference" }).click();
+  await page.locator('input[type="file"]').last().setInputFiles(trialBalance("650.00", true));
+  await expect(
+    page.getByText("Every account agrees with your old books as at Dec 31, 2022."),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Close 2022" }).click();
+  await expect(ledgerRow).toContainText("Matched");
+  await expect(ledgerRow).toContainText("Closed");
 });
 
 test("a file that is not a list of entries is refused before it is sent, and a bad file says what is wrong", async ({
   page,
 }) => {
   await page.goto("/settings/history");
+  await page.getByRole("button", { name: "Import another year" }).click();
   // An old Excel workbook (.xls) cannot be read, and the page says so before anything is sent.
   await page
     .locator('input[type="file"]')
@@ -151,6 +172,7 @@ test("a file that is not a list of entries is refused before it is sent, and a b
   await expect(page.getByText(/No row names a date, an account and amounts/)).toBeVisible();
 
   // An entry that does not balance is named with its row, and nothing can be imported.
+  await page.getByRole("button", { name: "Change file" }).click();
   await page
     .locator('input[type="file"]')
     .first()

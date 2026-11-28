@@ -1,4 +1,4 @@
-import type { PeriodList } from "@rastrata/application/client-contracts";
+import type { PeriodList, VarianceReport } from "@rastrata/application/client-contracts";
 import {
   buttonAttrs,
   Button,
@@ -21,6 +21,8 @@ import {
   closeReady,
   closeTargets,
   closeThrough,
+  closeVariances,
+  type CloseVarianceLinks,
   closeWords,
   CloseYear,
   defaultCalendarYear,
@@ -79,6 +81,20 @@ const noteLinks: NoteLinks = {
     `/journal?${new URLSearchParams({ accountId: account.id, from, to }).toString()}`,
 };
 
+function varianceLinks(): CloseVarianceLinks {
+  const routes = availableRoutes(
+    lanes.flatMap((lane) => lane.routes),
+    capabilities(),
+  ).map((route) => route.path);
+  return {
+    transactions: (accountId, from, to) =>
+      `/journal?${new URLSearchParams({ accountId, from, to }).toString()}`,
+    payees: routes.includes("/reports/payees") ? "/reports/payees" : undefined,
+    profitLossCompare: (from, asOf) =>
+      `/reports?${new URLSearchParams({ tab: "profit-loss", from, asOf, compare: "previousPeriod" }).toString()}`,
+  };
+}
+
 /** Whether a month's checklist was read and says the month can close. */
 const passes = (read: ChecklistRead): boolean => read.state === "ready" && closeReady(read.view);
 
@@ -117,6 +133,7 @@ export function PeriodsPage() {
     reload: async () => {
       await list.reload();
       checklists.forgetAll();
+      forgetVariances();
     },
     committed: (text, done) => {
       // A run says what it did once it is over, not once per month.
@@ -143,6 +160,28 @@ export function PeriodsPage() {
     queueMicrotask(() => document.getElementById(id)?.focus());
   });
   const checklists = createChecklists(client);
+  const [variances, setVariances] = createSignal<ReadonlyMap<string, VarianceReport | null>>(
+    new Map(),
+  );
+  const varianceRequested = new Set<string>();
+  const forgetVariances = () => {
+    varianceRequested.clear();
+    setVariances(new Map());
+  };
+  const ensureVariance = (period: PeriodView) => {
+    if (varianceRequested.has(period.id)) return;
+    varianceRequested.add(period.id);
+    void client
+      .read("reports.variance", { asOf: period.endsOn, from: period.startsOn })
+      .then((report) => {
+        if (!varianceRequested.has(period.id)) return;
+        setVariances((previous) => new Map(previous).set(period.id, report));
+      })
+      .catch(() => {
+        if (!varianceRequested.has(period.id)) return;
+        setVariances((previous) => new Map(previous).set(period.id, null));
+      });
+  };
 
   // A page the browser brings back from its memory (Back, after reconciling) shows what it read before:
   // read the books again, so what is left is what is left now.
@@ -150,6 +189,7 @@ export function PeriodsPage() {
     const onShow = (event: PageTransitionEvent) => {
       if (!event.persisted || changes.blocked() || running()) return;
       checklists.forgetAll();
+      forgetVariances();
       void list.reload();
     };
     window.addEventListener("pageshow", onShow);
@@ -169,6 +209,7 @@ export function PeriodsPage() {
   const closed = createMemo(() => closedMonths(periods()));
   const through = createMemo(() => closedThrough(periods()));
   const links = leftLinks();
+  const varLinks = varianceLinks();
   const unit = () => unitOf(list.value()?.calendar.periodModel);
 
   // The card is about one month. When the latest ended month with something in it can be closed, it is
@@ -217,11 +258,22 @@ export function PeriodsPage() {
         }
       : { left: [], look: [], notes: [] };
   });
+  createEffect(() => {
+    if (running()) return;
+    const shown = card();
+    if (shown && shown.read.state === "ready") ensureVariance(shown.period);
+  });
+  const cardVariance = createMemo(() => {
+    const shown = card();
+    if (shown?.read.state !== "ready") return null;
+    return closeVariances(variances().get(shown.period.id), varLinks);
+  });
   /** Read again what the card is about, after a read that failed. */
   const retry = () => {
     const { first, last } = targets();
     if (first && first.id !== last?.id) checklists.forget(first.id);
     if (last) checklists.refresh(last.id);
+    forgetVariances();
   };
 
   /** Close through the card's month: each open month up to it is checked afresh and closed the way an agent
@@ -456,6 +508,7 @@ export function PeriodsPage() {
                       left={cardFacts().left}
                       look={cardFacts().look}
                       notes={cardFacts().notes}
+                      variance={cardVariance()}
                       closing={running()}
                       blocked={changes.blocked() || running()}
                       mayClose={mayClose()}

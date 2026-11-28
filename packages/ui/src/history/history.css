@@ -1,4 +1,193 @@
-/* ---- Bring in history --------------------------------------------------------------------------------- */
+/* ---- Bring in your books / Bring in history ----------------------------------------------------------- */
+
+.rt-history-page {
+  max-width: 58rem;
+}
+
+.rt-history-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  align-self: flex-start;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font: 500 0.875rem / 1.2 var(--rt-sans);
+  color: var(--rt-muted);
+  cursor: pointer;
+}
+
+.rt-history-back:hover {
+  color: var(--rt-ink);
+}
+
+.rt-history-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+/* Single calm elevated ledger sheet: ONE 2px ink rule at top (orange only when attention is needed),
+   1px pale hairlines inside. Never double 2px rules. */
+.rt-history-block {
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-block-start: 2px solid var(--rt-ink);
+  box-shadow: var(--rt-shadow-sheet);
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+.rt-history-block--attention {
+  border-block-start-color: var(--rt-tone-attention);
+}
+
+.rt-history-block h2,
+.rt-history-compare h2,
+.rt-history-compare h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.rt-history-block p,
+.rt-history-compare p,
+.rt-history-compare ul,
+.rt-history-summary {
+  margin: 0;
+}
+
+/* Override default .rt-table double rules inside a ledger block: light 1px hairline under thead only. */
+.rt-history-block .rt-table {
+  border-block-start: 0;
+}
+
+.rt-history-block .rt-table thead th {
+  border-top: 0;
+  border-block-end: 1px solid var(--rt-divider);
+}
+
+/* Compact 4-figure recessed strip replacing the redundant 1-row Years table on single-year imports. */
+.rt-history-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.75rem;
+  padding: 0.75rem 1rem;
+  background: var(--rt-well);
+  border-block: 1px solid var(--rt-divider);
+  margin: 0;
+}
+
+.rt-history-meta-item {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.rt-history-meta-item dt {
+  font: 500 0.6875rem / 1.3 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-history-meta-item dd {
+  margin: 0;
+  font: 500 0.875rem / 1.4 var(--rt-mono);
+  color: var(--rt-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.rt-history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+}
+
+.rt-history-actions-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.rt-history-export-steps {
+  margin: 0.5rem 0 0;
+  padding-inline-start: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  color: var(--rt-muted);
+}
+
+.rt-history-fold-body {
+  padding-block-start: 0.75rem;
+}
+
+.rt-history-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.rt-history-cell--muted {
+  color: var(--rt-muted);
+}
+
+.rt-history-cell--attention {
+  color: var(--rt-ink);
+  font-weight: 600;
+}
+
+.rt-history-year {
+  font-family: var(--rt-mono);
+  font-weight: 600;
+}
+
+.rt-history-col-action {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.rt-history-suggested {
+  display: block;
+  margin-top: 0.125rem;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--rt-muted);
+}
+
+.rt-history-select--missing [data-part="trigger"] {
+  border-color: var(--rt-tone-attention);
+}
+
+/* Quiet single-line live-transactions strip below the years table. */
+.rt-history-handoff {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid var(--rt-divider);
+}
+
+.rt-history-handoff p {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--rt-muted);
+}
+
+.rt-history-handoff-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
 
 .rt-history-done h2 {
   margin: 0;
@@ -15,25 +204,18 @@
   gap: 0.75rem;
 }
 
-.rt-history-compare {
-  margin-block-start: 2rem;
-  padding-block-start: 1.5rem;
-  border-block-start: 1px solid var(--rt-border, currentColor);
-}
-
-.rt-history-compare h2,
-.rt-history-compare h3 {
-  margin: 0 0 0.5rem;
-  font-size: 1.125rem;
-}
-
-.rt-history-compare p,
-.rt-history-compare ul {
+.rt-history-compare ul,
+.rt-history ul {
   margin: 0;
+  padding-inline-start: 1.25rem;
 }
 
-.rt-history-compare ul {
-  padding-inline-start: 1.25rem;
+.rt-history-compare-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
 }
 
 .rt-history-compare-date {
@@ -44,18 +226,12 @@
   margin-block-start: 0.75rem;
 }
 
-.rt-history h2 {
-  margin: 0 0 0.5rem;
-  font-size: 1.125rem;
-}
-
-.rt-history section > p {
-  margin: 0 0 0.75rem;
-}
-
-.rt-history ul {
-  margin: 0 0 0.75rem;
-  padding-inline-start: 1.25rem;
+.rt-history-compare-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
 }
 
 .rt-history-order {
@@ -76,6 +252,10 @@
   font-weight: 500;
   text-align: start;
   overflow-wrap: anywhere;
+}
+
+.rt-history-accounts .rt-table th[scope="row"].rt-history-row-missing {
+  font-weight: 600;
 }
 
 /* On a phone each account is a card: its name and the lines it has on one row, its choice under it. The
@@ -99,7 +279,7 @@
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 0.25rem 0.75rem;
     padding-block: 0.75rem;
-    border-block-end: 1px solid var(--rt-border, currentColor);
+    border-block-end: 1px solid var(--rt-divider);
   }
 
   .rt-history-accounts .rt-table th,
@@ -118,14 +298,17 @@
   }
 }
 
-/* On a phone each account that differs is a card: its name, then each figure with what it is. */
+/* On a phone each differing account or imported year is a clean stacked row with labels. */
 @media (max-width: 40rem) {
   .rt-history-compare .rt-table,
-  .rt-history-compare .rt-table tbody {
+  .rt-history-compare .rt-table tbody,
+  .rt-history-ledger .rt-table,
+  .rt-history-ledger .rt-table tbody {
     display: block;
   }
 
-  .rt-history-compare .rt-table thead {
+  .rt-history-compare .rt-table thead,
+  .rt-history-ledger .rt-table thead {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;
@@ -133,31 +316,48 @@
     clip-path: inset(50%);
   }
 
-  .rt-history-compare .rt-table tr {
+  .rt-history-compare .rt-table tr,
+  .rt-history-ledger .rt-table tr {
     display: grid;
-    gap: 0.25rem;
+    gap: 0.375rem;
     padding-block: 0.75rem;
-    border-block-end: 1px solid var(--rt-border, currentColor);
+    border-block-end: 1px solid var(--rt-divider);
   }
 
   .rt-history-compare .rt-table th,
-  .rt-history-compare .rt-table td {
+  .rt-history-compare .rt-table td,
+  .rt-history-ledger .rt-table th,
+  .rt-history-ledger .rt-table td {
     display: flex;
     justify-content: space-between;
+    align-items: center;
     gap: 1rem;
     padding: 0;
     border: 0;
     text-align: end;
   }
 
-  .rt-history-compare .rt-table th[scope="row"] {
+  .rt-history-compare .rt-table th[scope="row"],
+  .rt-history-ledger .rt-table th[scope="row"] {
+    justify-content: flex-start;
+    text-align: start;
+    font-weight: 600;
+  }
+
+  .rt-history-compare .rt-table td::before,
+  .rt-history-ledger .rt-table td[data-heading]::before {
+    content: attr(data-heading);
+    color: var(--rt-muted);
+    text-align: start;
+  }
+
+  .rt-history-ledger .rt-table td.rt-history-col-action {
     justify-content: flex-start;
     text-align: start;
   }
 
-  .rt-history-compare .rt-table td::before {
-    content: attr(data-heading);
-    color: var(--rt-muted);
-    text-align: start;
+  .rt-history-handoff {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }

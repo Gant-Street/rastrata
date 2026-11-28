@@ -13,7 +13,7 @@ import { permissionWords, words } from "./words";
 export const AGENT_CHOICES: readonly AgentChoice[] = [
   { id: "draft", permissions: ["read", "draft"] },
   { id: "read-only", permissions: ["read"] },
-  { id: "bookkeeper", permissions: ["read", "draft", "post"] },
+  { id: "auto", permissions: ["read", "draft", "post", "configure", "correct", "close"] },
 ];
 
 /** The choices a person may give: those whose every permission they hold themselves. */

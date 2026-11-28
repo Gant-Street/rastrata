@@ -38,41 +38,40 @@ export const permissionWords: Record<
   close: {
     name: "Close",
     effect:
-      "Finish or void reconciliations, close and reopen accounting periods and close a fiscal year. An agent with Close does these steps with no review from you first. No choice includes it.",
+      "Finish or void reconciliations, close and reopen accounting periods and close a fiscal year.",
     changesBooks: true,
   },
 };
 
 export const words = {
   title: "Agents",
-  intro: "Let Claude Code, Codex or another agent keep these books for you.",
+  intro: "Connect Claude Code, Codex or another agent to your books.",
 
-  // 1. What it may do. Each choice is one of the service's presets; none closes a month, and finishing a
-  // reconciliation stays with a person.
-  choiceTitle: "What may it do?",
+  // Access level. Three clean modes: draft for approval, read only, or auto (full access).
+  choiceTitle: "Access level",
   choices: {
     draft: {
       name: "Prepare",
-      label: "Prepare, for my approval.",
-      detail: "It drafts; nothing is posted until you accept it.",
+      label: "Prepare, for my approval",
+      detail: "Reads and drafts entries. Nothing is posted until you accept it.",
       ask: "Review this week’s transactions and show me what you would post.",
     },
     "read-only": {
       name: "Read only",
-      label: "Read only.",
-      detail: "",
+      label: "Read only",
+      detail: "Reads balances, transactions and reports. Cannot change anything.",
       ask: "How did last month go?",
     },
-    bookkeeper: {
-      name: "Run the books",
-      label: "Run the books.",
-      detail: "It posts. You reconcile and close.",
-      ask: "Do this week’s bookkeeping.",
+    auto: {
+      name: "Auto",
+      label: "Auto (full access)",
+      detail: "Sets up, imports, posts, reconciles and closes periods. Every change is logged.",
+      ask: "Set up my books and migrate my history from Xero.",
     },
   },
 
-  // 2. The one command.
-  commandTitle: "Run this where your agent works",
+  // The one command.
+  commandTitle: "Run in your agent's folder",
   getCommand: "Get the command",
   gettingCommand: "Getting the command…",
   codeOnce: "The code works once, for ten minutes.",
@@ -84,12 +83,13 @@ export const words = {
   commandCopied: "Copied",
   commandFailed: "The command could not be made. Try again.",
 
-  // 3. What to say.
-  askTitle: "Then ask it",
+  // Quiet prompt hint under the command.
+  askTitle: "Try asking",
+  askHint: (prompt: string) => `Try asking: “${prompt}”`,
 
   // What is connected.
   connectedTitle: "Connected",
-  connectedEmpty: "Nothing is connected yet.",
+  connectedEmpty: "No agents connected yet.",
   connectedLoading: "Reading what is connected…",
   connectedFailed: "What is connected could not be read",
   retry: "Try again",

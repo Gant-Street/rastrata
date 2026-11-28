@@ -222,12 +222,16 @@ func TestAnUnauthenticatedReplyIsADeniedRequest(t *testing.T) {
 	}
 }
 
-// `close` lets an agent finish reconciliations and close periods with no review of its own, and no
-// preset includes it: asking for it is allowed, and the command says plainly what it grants.
+// `auto` grants every grantable book permission (including `close`, still never `provision`); the
+// narrower presets (`read-only`, `draft`, `bookkeeper`) never hold `close`, and asking for `close`
+// says plainly what it grants.
 func TestTokensCreateSaysWhatCloseGrantsAndNoPresetHoldsIt(t *testing.T) {
 	for name, permissions := range agentkit.TokenPresets {
 		for _, permission := range permissions {
-			if permission == "close" {
+			if permission == "provision" {
+				t.Fatalf("the %s preset holds provision", name)
+			}
+			if name != "auto" && permission == "close" {
 				t.Fatalf("the %s preset holds close", name)
 			}
 		}
@@ -235,8 +239,12 @@ func TestTokensCreateSaysWhatCloseGrantsAndNoPresetHoldsIt(t *testing.T) {
 	var sent []tokenRequest
 	endpoint := tokensServer(t, &sent, 200, "")
 	exit, _, diagnostics, _ := runTokens(t, endpoint, "tokens", "create", "--label", "Agent", "--permissions", "read,draft,post,close")
-	if exit != 0 || !strings.Contains(diagnostics, "finish reconciliations and close accounting periods with no review") || !strings.Contains(diagnostics, "No preset includes close") {
+	if exit != 0 || !strings.Contains(diagnostics, "finish reconciliations and close accounting periods") {
 		t.Fatalf("exit %d diagnostics %s", exit, diagnostics)
+	}
+	exit, _, autoDiag, _ := runTokens(t, endpoint, "tokens", "create", "--label", "Auto Agent", "--preset", "auto")
+	if exit != 0 || !strings.Contains(autoDiag, "holds close") {
+		t.Fatalf("auto preset exit %d diagnostics %s", exit, autoDiag)
 	}
 	for _, preset := range []string{"read-only", "draft", "bookkeeper"} {
 		_, _, diagnostics, _ = runTokens(t, endpoint, "tokens", "create", "--label", "Agent", "--preset", preset)
@@ -247,7 +255,7 @@ func TestTokensCreateSaysWhatCloseGrantsAndNoPresetHoldsIt(t *testing.T) {
 	// The help for the command says it too.
 	var out bytes.Buffer
 	runner := Runner{Input: strings.NewReader(""), Output: &out, Diagnostics: io.Discard}
-	if exit := runner.Run(context.Background(), []string{"tokens", "create", "--help"}); exit != 0 || !strings.Contains(out.String(), "No preset includes close") {
+	if exit := runner.Run(context.Background(), []string{"tokens", "create", "--help"}); exit != 0 || !strings.Contains(out.String(), "--preset read-only|draft|auto") {
 		t.Fatalf("exit %d help %s", exit, out.String())
 	}
 }

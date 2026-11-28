@@ -65,10 +65,12 @@ export function fontsCss(): string {
     lines.push(
       "",
       `/* ${face.name} */`,
-      face.rule.replace(
-        /url\(\.\/files\/[\w.-]+\.woff2\)/,
-        `url(../node_modules/@fontsource-variable/${directory}/files/${face.name}.woff2)`,
-      ),
+      face.rule
+        .replace(
+          /url\(\.\/files\/[\w.-]+\.woff2\)/,
+          `url(../node_modules/@fontsource-variable/${directory}/files/${face.name}.woff2)`,
+        )
+        .replace(/font-display:\s*swap;/, "font-display: block;"),
     );
   }
   return `${lines.join("\n")}\n`;

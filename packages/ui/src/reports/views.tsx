@@ -14,7 +14,6 @@ import { amountDifference } from "./format";
 import { LedgerAccounts, LedgerLines } from "./ledger-table";
 import { describeRange } from "./period";
 import { ReportContext } from "./report-context";
-import { ReportDetails } from "./report-details";
 import { ReportWarnings } from "./report-state";
 import { StatementTable, type StatementLine } from "./statement-table";
 import { TieOut } from "./tie-out";
@@ -54,23 +53,6 @@ function Context(props: {
       basis={props.scope.basis}
       bookName={props.bookName}
       headingId={props.id}
-    />
-  );
-}
-
-/** The proof a statement carries, at its foot and closed: the book revision and the fingerprint. */
-function Proof(props: {
-  scope: ScopeData;
-  columns?: readonly { readonly label: string; readonly hash: string }[] | undefined;
-}) {
-  return (
-    <ReportDetails
-      revision={props.scope.bookRevision}
-      populationHash={props.scope.populationHash}
-      basis={props.scope.basis}
-      currency={props.scope.currency}
-      fiscalYear={props.scope.fiscalYear}
-      columns={props.columns}
     />
   );
 }
@@ -119,7 +101,6 @@ export function ProfitLossView(props: TableViewProps & { data: CoreReportsData }
       <Show when={result().shares}>
         <p class="rt-hint rt-report-share-note">{m().share.note}</p>
       </Show>
-      <Proof scope={props.data} />
     </div>
   );
 }
@@ -163,7 +144,6 @@ export function BalanceSheetView(props: TableViewProps & { data: CoreReportsData
         lines={result().lines}
         columns={result().columns}
       />
-      <Proof scope={props.data} />
     </div>
   );
 }
@@ -203,7 +183,6 @@ export function TrialBalanceView(props: TableViewProps & { data: CoreReportsData
         lines={result().lines}
         columns={result().columns}
       />
-      <Proof scope={props.data} />
     </div>
   );
 }
@@ -270,7 +249,6 @@ export function CashFlowView(props: ViewProps & { data: CashFlowData }) {
               {tagAction()}
             </Notice>
             <ReportWarnings warnings={props.data.warnings} />
-            <Proof scope={props.data} />
           </>
         }
       >
@@ -288,7 +266,6 @@ export function CashFlowView(props: ViewProps & { data: CashFlowData }) {
           lines={accounts()}
           columns={[m().cashFlow.opening, m().cashFlow.closing, m().cashFlow.change]}
         />
-        <Proof scope={props.data} />
       </Show>
     </div>
   );
@@ -371,7 +348,6 @@ export function GeneralLedgerView(
           />
         </div>
       </Show>
-      <Proof scope={props.data} />
     </div>
   );
 }
@@ -382,19 +358,6 @@ interface MonthlyViewProps extends Omit<TableViewProps, "hrefs"> {
   reports: MonthlyReports<CoreReportsData>;
   /** Where the amounts of one read lead. */
   hrefsFor: (data: CoreReportsData) => ReportHrefs;
-}
-
-/** The fingerprint of each column, for the report's details: the proof that each month can be made
- * again. */
-function columnProofs(
-  reports: MonthlyReports<CoreReportsData>,
-  label: (column: MonthlyReports<CoreReportsData>["months"][number]) => string,
-  totalLabel: string | undefined,
-): { label: string; hash: string }[] {
-  return [
-    ...reports.months.map((column) => ({ label: label(column), hash: column.data.populationHash })),
-    ...(totalLabel ? [{ label: totalLabel, hash: reports.total.populationHash }] : []),
-  ];
 }
 
 /** The profit and loss with a column for each month and one for the whole range. */
@@ -429,14 +392,6 @@ export function ProfitLossMonthlyView(props: MonthlyViewProps) {
         lines={result().lines}
         columns={result().columns}
         wide
-      />
-      <Proof
-        scope={total()}
-        columns={columnProofs(
-          props.reports,
-          (column) => result().columns[props.reports.months.indexOf(column)] ?? column.month,
-          m().table.total,
-        )}
       />
     </div>
   );
@@ -475,14 +430,6 @@ export function BalanceSheetMonthlyView(props: MonthlyViewProps) {
         lines={result().lines}
         columns={result().columns}
         wide
-      />
-      <Proof
-        scope={total()}
-        columns={columnProofs(
-          props.reports,
-          (column) => result().columns[props.reports.months.indexOf(column)] ?? column.month,
-          undefined,
-        )}
       />
     </div>
   );

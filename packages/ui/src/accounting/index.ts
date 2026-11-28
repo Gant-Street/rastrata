@@ -29,12 +29,17 @@ export {
   closeReady,
   closeTargets,
   closeThrough,
+  closeVariances,
   monthRange,
   monthsToClose,
   type CloseLine,
   type CloseLinks,
+  type CloseVarianceItem,
+  type CloseVarianceLinks,
+  type CloseVarianceSummary,
   type ClosedThrough,
   type CloseTargets,
+  type VarianceReportView,
 } from "./close-logic";
 export {
   CloseCalendar,

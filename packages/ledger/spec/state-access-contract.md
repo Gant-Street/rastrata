@@ -1360,7 +1360,7 @@ this file digest is distinct from its encoded-body checksum and original result 
 
 ## Audit provenance and next executable gates
 
-The [complete permanent-identity sizing](../../../docs/reference/reviews/ledger-capacity-2026-09-05.md#follow-up-all-permanent-identity-families)
+The complete permanent-identity sizing
 now derives minima for all effect families, not just retry IDs. Proposed inventory
 volume yields 205,484,344 logical identities, or 410,968,312 at 2x. Keeping separate
 32-byte keys for that latter population requires 13,150,985,984 bytes before values

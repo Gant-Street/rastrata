@@ -30,8 +30,15 @@ export function NeedsYou(props: {
 }): JSX.Element {
   const headingId = createUniqueId();
   const empty = () => props.rows.length === 0 && !props.unread;
+  const sheetTone = () =>
+    props.unread ? "problem" : props.state === "ready" && props.total > 0 ? "attention" : undefined;
   return (
-    <section class="rt-needs" aria-labelledby={headingId} aria-busy={props.state === "loading"}>
+    <section
+      class="rt-sheet rt-needs"
+      data-tone={sheetTone()}
+      aria-labelledby={headingId}
+      aria-busy={props.state === "loading"}
+    >
       <div class="rt-needs-head">
         <Heading level={props.headingLevel ?? 2} id={headingId}>
           {words.heading}

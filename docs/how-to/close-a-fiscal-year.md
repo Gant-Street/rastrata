@@ -46,7 +46,10 @@ in are not listed: there is nothing to do about them.
    books close through that month in one step, a message says so, and the line under the title moves on. If the
    book has something to say first (a warning), it is shown in the card and waits for you.
 3. A line that says **1 thing to look at first** opens what does not stand in the way and is worth reading
-   before you close, such as a transaction older than your last statement that is on no reconciliation.
+   before you close, such as a transaction older than your last statement that is on no reconciliation. When a
+   month has large account swings from the month before, missing recurring payees or an unusual balance, a
+   separate fold (**Unusual changes**) lists them with links to the transactions behind each one — it never
+   blocks closing.
 
 **Close through** closes every open month up to the one it names, oldest first, the months nothing was recorded
 in among them. A business that started in October with books from January closes January to October with one
@@ -86,7 +89,8 @@ thing.
 
 `rastrata cutover checklist` prints all of it in full: each account with its last reconciliation and what is not
 yet on a statement, Stripe's figures, the backups and the restore drill, and how many month ends have been
-closed and reconciled since the start date.
+closed and reconciled since the start date. To check period-over-period account swings, missing recurring
+payees and unusual balances before closing, run `rastrata reports variance --as-of YYYY-MM-DD`.
 
 ## Close the year in the web app
 

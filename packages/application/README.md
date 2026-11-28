@@ -68,5 +68,5 @@ bun run --cwd packages/application typecheck
 bun run --cwd packages/application test
 ```
 
-See the [terminal scope](../../docs/reference/terminal-app-scope.md) for the API and
+See the terminal scope for the API and
 terminal client work built on this package.

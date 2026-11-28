@@ -6,7 +6,7 @@ This is an agent-authored reference review and adversarial self-audit, not an
 independent human review, runtime certification, or production release approval.
 
 Current owner decisions are in the
-[acceptance contract](../../../docs/reference/ledger-production-acceptance.md#current-closeout--2026-09-19).
+acceptance contract.
 On 2026-09-19 the owner removed the sub-50-ms latency release requirement after
 profiling; the dated failures below remain historical evidence, not active
 numeric gates or retroactively passing measurements. Correctness, durability,
@@ -14,7 +14,7 @@ measurement integrity and deployment/authorization obligations remain unchanged.
 
 ## Signed recovery and persistence-boundary audit — 2026-09-17
 
-The [acceptance contract](../../../docs/reference/ledger-production-acceptance.md#current-closeout--2026-09-19)
+The acceptance contract
 supersedes historical statements below that the production incident verifier or
 deployed unexpected-loss drill is missing. Recovery grants now bind the exact
 scope, original catalog, actual quarantine, reconciled source and approving actor;
@@ -41,7 +41,7 @@ Local root checks pass with 1,049 ledger tests (one intentional skip), 490 kerne
 tests and ten service tests. Ledger SysIDE reports zero diagnostics and all 11
 native workflow scopes pass. Kernel certification inputs remain byte-unchanged
 from `be4c515`; its mutation score is carried forward, not newly measured. The
-[evidence record](../../../docs/reference/reviews/ledger-readiness-2026-09-09.json)
+evidence record
 retains cloud report/source hashes, the failed provisioning attempt, measurement
 limitations and current local verification.
 
@@ -71,7 +71,7 @@ reconcile all acknowledgements. Neither signatures nor archive progress prove
 snapshot completeness. With missing authorization or incomplete R2, recovery stays
 unavailable. The original handoff work below was local-only; isolated cloud testing
 was subsequently authorized for the production integration. See the current
-[acceptance contract](../../../docs/reference/ledger-production-acceptance.md#unexpected-loss-recovery-implementation--2026-09-17)
+acceptance contract
 for the integration contract and remaining activation gates.
 
 At `bea35e6`, `bun run check` passes: 1,045 ledger tests (one intentional skip),
@@ -85,7 +85,7 @@ mutation run is claimed because its certified inputs are unchanged.
 
 The owner confirmed individual-book loss as the initial disaster scope, a future
 application-owned issuer with production activation blocked until integration,
-and local testing only. The [acceptance contract](../../../docs/reference/ledger-production-acceptance.md)
+and local testing only. The acceptance contract
 records those decisions, proposed numerical operating targets and open gates.
 No Cloudflare resource was contacted or changed by this follow-up.
 
@@ -113,7 +113,7 @@ includes all observations and excludes oracle verification from timed CPU. It is
 one outstanding native call at a time, not a concurrent-client, HTTP/R2, long-term
 capacity or deployed-latency certification. The harness retains results, so RSS
 is not a per-book memory measurement. Raw report/source hashes and exact figures
-are retained in the [measurement record](../../../docs/reference/reviews/ledger-readiness-2026-09-09.json).
+are retained in the measurement record.
 
 At `5a73cee`, the final root check passes 1,026 ledger tests (one intentional crash
 child entry-point skip), 490 kernel tests and unchanged 100% kernel function/line
@@ -186,7 +186,7 @@ Other new cases assert exact ownership amounts, before-image lineage, inclusive
 caps, half-open policy windows and rejection diagnostics rather than permissive
 "draft or rejected" outcomes.
 
-The [measurement record](../../../docs/reference/reviews/ledger-readiness-2026-09-09.json)
+The measurement record
 retains the tested revisions, complete report hashes, per-module results and the
 ten withdrawn exemptions. Individual remaining rationales are in
 `packages/kernel/scripts/mutation-equivalents.json`. Full mutation execution takes
@@ -294,7 +294,7 @@ Per-sample client time outside the Worker had p95 45.765 ms; these percentiles a
 not additive and do not establish a unique network/CPU cause. The new client gate
 correctly fails the requested sub-50-ms target. No slow samples were discarded.
 The complete report is retained in
-[the measurement record](../../../docs/reference/reviews/ledger-readiness-2026-09-09.json),
+the measurement record,
 bound to source fingerprint `e43a4f22ed59d82be1cdda874757187eb7354c5f13ddf9d92d2c75bb8200c9d6`.
 
 At `aca8c48`, the repository check passes on pinned Bun 1.4.0: 456 kernel tests,
@@ -418,7 +418,7 @@ the kernel mutation gate have been fully satisfied and verified:
 The isolated `rastrata-ledger-acceptance` Worker now runs the actual production
 book/catalog adapters against Cloudflare SQLite and R2. Its operator-only fault
 routes are absent from the production entrypoint and its HTTP access expires.
-The [recorded evidence](../../../docs/reference/reviews/ledger-readiness-2026-09-09.json)
+The recorded evidence
 includes completed 18- and 130-outcome controlled-loss drills: exact committed/rejected
 receipt replay, same-identity restoration, higher-fence activation, old-credential
 rejection and a fresh post after recovery. The 128-save run measured 120 warm
@@ -1136,7 +1136,7 @@ projection publication. No empty evidence defaults will be retained when enablin
 it. Four kernel requirements still block release; mutation, production deployment
 and operational acceptance are not recertified by this scoped checkpoint. Source
 fingerprints and test scopes are in the existing
-[evidence record](../../../docs/reference/reviews/ledger-native-sql-2026-09-07.json).
+evidence record.
 
 ## Currency source authority repair — 2026-09-08
 
@@ -1169,7 +1169,7 @@ claims cannot certify this repair. ACC-043.4 and its executable bindings now mak
 the two-sided source obligation explicit.
 
 Verification and final source fingerprints are in the existing
-[evidence record](../../../docs/reference/reviews/ledger-native-sql-2026-09-07.json).
+evidence record.
 Native FX is still disabled: bounded source/current-position reads, result/reversal
 indexes, global overdue-reversal admission and atomic publication are the next
 implementation work. No full production release, mutation recertification,
@@ -1226,7 +1226,7 @@ budgets and one serialized book transaction; it does not copy floating-point mon
 
 Both licensed SysML models pass with zero diagnostics. Current measurements,
 test results and source hashes are recorded in the existing
-[evidence record](../../../docs/reference/reviews/ledger-native-sql-2026-09-07.json).
+evidence record.
 Four kernel requirements remain pending; native FX/inventory/consolidation,
 trusted authorization, R2 delivery/fenced restore, deployed acceptance and full
 release/mutation recertification remain open. This is scoped implementation evidence,
@@ -1279,7 +1279,7 @@ functions**, **83 focused ledger tests / 9,475 assertions**, decade replay,
 workspace typechecks/lint/formatting, bounded model checks and both licensed
 SysIDE models with zero errors/warnings. Measurements and source fingerprints are
 recorded in `nativeSettlementRecheck` in the existing
-[evidence record](../../../docs/reference/reviews/ledger-native-sql-2026-09-07.json).
+evidence record.
 The full release/mutation campaign was not rerun; the four kernel pending
 requirements remain pending. No deployment, commit or push was performed.
 
@@ -1392,7 +1392,7 @@ crash-child skip, and **25 repository tooling tests**. This was allocation-slice
 evidence; subsequent settlement changes require their own verification.
 Kernel release remains blocked on the four pending requirements; mutation was not
 rerun. Source fingerprints and measurements are in `nativeAllocationRecheck` in
-the existing [evidence record](../../../docs/reference/reviews/ledger-native-sql-2026-09-07.json).
+the existing evidence record.
 
 The pinned Beancount `ops/summarize.py` explicitly positions generated entries
 relative to existing entries: generated-journal order is semantic, not an ID sort.
@@ -1433,7 +1433,7 @@ A fresh 10,000-command ordinary-save recheck still uses at most **7 SQL statemen
 rejections are measured separately. Full staging replay compares **10,001 outcomes /
 27,008 facts** in **16.82 seconds**. This is not tax latency, remote replication or
 a one-core capacity claim. See `nativeTaxRecheck` in the existing
-[measurement record](../../../docs/reference/reviews/ledger-native-sql-2026-09-07.json).
+measurement record.
 
 The pinned Bigcapital reference also resolves transaction tax metadata with bulk
 `whereIn` queries in `modules/TaxRates/ItemEntriesTaxTransactions.service.ts`;
@@ -1495,7 +1495,7 @@ maintenance work, not an ordinary-save latency result. These measurements ran on
 an unrestricted multi-core host alongside regressions; they do not establish
 remote latency, large-book close capacity or a one-core production envelope.
 Source fingerprints and raw-sample digest are in the existing
-[evidence record](../../../docs/reference/reviews/ledger-native-sql-2026-09-07.json)
+evidence record
 under `periodLifecycleRecheck`.
 
 Still open: specialized native accounting commands; the four explicit kernel
@@ -1537,7 +1537,7 @@ the first request reaches **70.88 ms**. Both ran alongside regression tests on a
 unrestricted multi-core host. They do not establish remote durability latency,
 production SLOs, all-command capacity or an under-one-core service envelope.
 Raw sample hashes, source fingerprints and limits are retained in the existing
-[evidence record](../../../docs/reference/reviews/ledger-native-sql-2026-09-07.json)
+evidence record
 under `boundedAdmissionRecheck`.
 
 Verification: the full ledger run passed **841 tests**, with one intentional
@@ -1561,7 +1561,7 @@ the original namespace ID and its three-outcome head/aggregate remain unchanged.
 No namespace was renamed/deleted, and no plan, DNS or R2 changes were made.
 The native path is now exercised on real Cloudflare, **only through the authenticated,
 expiring, no-customer-input development harness**, not a production application API.
-See the [deployment procedure](../../../docs/how-to/deploy-development-ledger.md).
+See the deployment procedure.
 
 The native scenario retains activation, a $100 journal, and an unbalanced-journal
 rejection. A separate fixed single-save endpoint adds one $100 follow-up journal;
@@ -1585,7 +1585,7 @@ demonstrates some non-ledger overhead, not the cause of all save latency, a serv
 measurement, or a passing production SLO. No fresh-save percentile, business-sized
 cloud capacity, aggregate CPU or multi-client load claim is made from this tiny sample.
 
-[Evidence](../../../docs/reference/reviews/ledger-native-sql-2026-09-07.json), under
+Evidence, under
 `cloudflareDevelopment`, preserves actual deployment versions, namespace IDs,
 heads, timing samples, source fingerprints and raw-log hashes. The full development
 check passed (834 ledger tests, one intentional skip; 381 kernel tests and 100%
@@ -1626,7 +1626,7 @@ ordering); it is not counted as a kill. Temporary bundles leave source files
 unchanged. These controls are **not** a complete mutation score.
 
 Updated measurements are preserved in the existing
-[evidence file](../../../docs/reference/reviews/ledger-native-sql-2026-09-07.json),
+evidence file,
 under `currentCommandExtension`, with its own source fingerprint and raw-sample hashes.
 The 10,000-command WAL/FULL run (9,000 commits, 1,000 retained rejections) reports
 save p99 **2.97 ms**, maximum **7.07 ms**, at most seven SQL statements and exactly
@@ -1710,7 +1710,7 @@ These limits are explicit in PL-022, L25 and `ExecuteNativeOrdinaryJournal`.
 
 ### Measurements
 
-[Evidence summaries and raw-sample hashes](../../../docs/reference/reviews/ledger-native-sql-2026-09-07.json)
+Evidence summaries and raw-sample hashes
 cover three final-source SQLite runs and two local Workers runs. Each run executes
 10,000 genuine commands: 9,000 cash-sale commits and 1,000 retained rejections, plus
 activation and retries. No pre-seeded fake outcomes are used. The SQLite probes
@@ -1834,7 +1834,7 @@ control prefix cannot be reused for this different format.
 
 ### Matched measurement
 
-[Raw samples](../../../docs/reference/reviews/ledger-warm-owner-2026-09-07.json)
+Raw samples
 record three alternating baseline/candidate trials of activation plus eight cash
 sales in file-backed SQLite, WAL mode, `synchronous=FULL`. Every receipt was compared
 exactly and final state matched an independently executed full-book kernel oracle.
@@ -1939,7 +1939,7 @@ See [the owner](../src/indexed-ledger-owner.ts) and
   then archiving batched changes to object storage. This is managed replication,
   not an application's single unreplicated SQLite file. Internal implementation
   details are explanatory evidence, not an additional application SLA.
-- [The pinned TigerBeetle architecture](../../../references/tigerbeetle/docs/ARCHITECTURE.md)
+- The pinned TigerBeetle architecture
   separates immutable transfers from current balances and restores from a checkpoint
   plus subsequent log entries. Borrow incremental state-machine execution, not its
   custom LSM engine or replication protocol. Its
@@ -3058,7 +3058,7 @@ it. Production workload/SLA and backup retention decisions await owner approval.
 
 ## Evidence reviewed and limits of transfer
 
-Pinned checkout identities are recorded in the [source register](../../../docs/reference/source-register.md).
+Pinned checkout identities are recorded in the source register.
 No new reference repository or upstream version was introduced for this review.
 
 | Source | Observed evidence | Adoption / non-adoption |
@@ -3159,7 +3159,7 @@ fixture edit needs new validation; these values do not certify changed files.
 
 This follow-up does not amend the normative model or claim another design closure.
 The [workload proposal](workload-contract.md) and
-[measured index experiment](../../../docs/reference/reviews/ledger-capacity-2026-09-05.md#follow-up-permanent-retry-index-layout-experiment)
+measured index experiment
 now constrain the next design. Their numerical acceptance targets remain proposals.
 The original complete-aggregate implementation boundary is not sufficient for them.
 
@@ -3173,7 +3173,7 @@ The original complete-aggregate implementation boundary is not sufficient for th
 | One posting DO with additional index/state shards | Can expand beyond a single database | More independent failure points, routing, consistency and migration contracts; not justified solely by the naïve text-index estimate |
 | A different primary transactional database | Could simplify larger-book storage instead of building a custom database atop blobs | Changes the selected deployment/persistence boundary; requires explicit owner review and a measured comparison, not a silent platform switch |
 
-The [full identity sizing](../../../docs/reference/reviews/ledger-capacity-2026-09-05.md#follow-up-all-permanent-identity-families)
+The full identity sizing
 supersedes the earlier command-only headroom inference: at least 410,968,312 logical
 keys at 2x inventory volume would require 13,150,985,984 bytes for separate full
 SHA-256 keys alone. This is conditional representation arithmetic, not a measured
@@ -3212,14 +3212,14 @@ implementing storage shards. Sharding does not eliminate the integrity mechanism
 and adds distributed preparation/visibility concerns. This is not a production
 storage selection or permission to build a general-purpose database.
 
-The [static layout experiment](../../../docs/reference/reviews/ledger-capacity-2026-09-05.md#follow-up-authenticated-cold-index-layout)
+The static layout experiment
 now demonstrates exact sorted lookup and gap verification relative to a trusted
 root, with deleted/changed page controls, at up to 300,000 synthetic identities.
 It measures 4/8/32 KiB pages, **not** incremental writes, R2 latency or business
 command execution. Full audit explicitly detects damage that an unrelated lookup
 does not; PL-007/PL-008 remain unchanged.
 
-The [incremental experiment](../../../docs/reference/reviews/ledger-capacity-2026-09-05.md#follow-up-incremental-index-updates-and-retained-generations)
+The incremental experiment
 now compares both strategies with exact historical snapshots and interrupted page
 preparation. It rejects neither architecture outright: sorted runs greatly reduce
 measured writes but add lookups and merge spikes; copy-on-write needs a reviewed
@@ -4031,7 +4031,7 @@ Verification includes:
   tests / 5,086 assertions; 100% kernel lines/functions; model and 102 semantic
   trace checks. There is no 100% ledger coverage or new mutation claim.
 
-The [integrated local capacity report](../../../docs/reference/reviews/ledger-compact-capacity-2026-09-06.json)
+The integrated local capacity report
 uses the original two-account $100-sale workload and 10,000-sale target. SQLite
 uses WAL and `synchronous=FULL` on local disk. Each sample reopens the database,
 compares the exact recovered aggregate with direct kernel execution, verifies
@@ -4105,7 +4105,7 @@ Verification:
   trace checks. The kernel SysML and preserved raw inventory fixture are unchanged.
   This is not a full mutation/release or deployed readiness result.
 
-The [existing compact capacity report](../../../docs/reference/reviews/ledger-compact-capacity-2026-09-06.json)
+The existing compact capacity report
 now retains a separate `hashingFollowUp`; its original failed capacity result is
 unchanged. Each local measurement reopened the same saved SQLite database, fully
 replayed 234 outcomes, verified 233 exact $100 sales, and compared the complete

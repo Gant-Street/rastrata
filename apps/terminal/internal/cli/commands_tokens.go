@@ -16,13 +16,13 @@ import (
 // configure, correct and close, never provision, so an agent cannot create, widen or revoke a
 // token. The secret is shown once, on stdout, and is never written to the request journal.
 //
-//	rastrata tokens create --label TEXT [--preset read-only|draft|bookkeeper | --permissions a,b]
+//	rastrata tokens create --label TEXT [--preset read-only|draft|auto|bookkeeper | --permissions a,b]
 //	                       [--expires-in-days N]
 //	rastrata tokens list [--active]
 //	rastrata tokens revoke TOKEN_ID [--reason TEXT]
 //	rastrata tokens activity [--token TOKEN_ID] [--page N]
 func init() {
-	Register(Command{Name: "tokens create", Summary: "Agent access: create a scoped token for an agent, shown once --label TEXT [--preset read-only|draft|bookkeeper | --permissions read,draft,...] [--expires-in-days N]. No preset includes close, which lets an agent finish reconciliations and close periods with no review first: leave it off unless you want that", Run: runTokensCreate})
+	Register(Command{Name: "tokens create", Summary: "Agent access: create a scoped token for an agent, shown once --label TEXT [--preset read-only|draft|auto | --permissions read,draft,...] [--expires-in-days N]. Use --preset auto for full bookkeeping access (still never provision)", Run: runTokensCreate})
 	Register(Command{Name: "tokens list", Summary: "Agent access: tokens with their access, expiry, last use and status, and whether the service requires the owner key [--active]", Run: runTokensList})
 	Register(Command{Name: "tokens revoke", Summary: "Agent access: revoke a token now; it cannot be restored TOKEN_ID [--reason TEXT]", Run: runTokensRevoke})
 	Register(Command{Name: "tokens activity", Summary: "Agent access: what agents did with their tokens, newest first [--token TOKEN_ID] [--page N]", Run: runTokensActivity})
@@ -71,7 +71,7 @@ func agentCall(r Runner, ctx context.Context, o Options, c *api.Client, operatio
 }
 
 func runTokensCreate(r Runner, ctx context.Context, o Options, c *api.Client) int {
-	const usage = "tokens create --label TEXT [--preset read-only|draft|bookkeeper | --permissions read,draft,...] [--expires-in-days N]"
+	const usage = "tokens create --label TEXT [--preset read-only|draft|auto | --permissions read,draft,...] [--expires-in-days N]"
 	if len(o.Args) != 2 {
 		return agentUsage(r, o, "tokens create takes only options", usage)
 	}
@@ -121,7 +121,7 @@ func runTokensCreate(r Runner, ctx context.Context, o Options, c *api.Client) in
 	}
 	for _, permission := range permissions {
 		if permission == "close" {
-			fmt.Fprintln(r.Diagnostics, "This token holds close: the agent can finish reconciliations and close accounting periods with no review from you first. No preset includes close; leave it off unless you want the agent to do those steps on its own.")
+			fmt.Fprintln(r.Diagnostics, "This token holds close: the agent can finish reconciliations and close accounting periods. Every change is logged, and the token still cannot create or revoke tokens.")
 			break
 		}
 	}

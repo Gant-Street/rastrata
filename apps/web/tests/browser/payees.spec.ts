@@ -284,12 +284,12 @@ test("with nobody named, every text is listed and the whole adds up to the profi
   const said = await totals(request);
   expect(said.tieOut).toMatchObject({ matches: true, income, expenses });
   expect(said.unnamedCount).toBe(8);
-  // The facts the report was built from are one click away, and there is no machine detail in the open.
+  // No internal revision or fingerprint metadata appears anywhere on the report.
   const visibleText = await page.locator("main").innerText();
   expect(visibleText).not.toMatch(/\b[0-9a-f]{64}\b/i);
   expect(visibleText).not.toMatch(/\b\d{4}-\d{2}-\d{2}\b/);
-  await page.getByRole("button", { name: /Report details/ }).click();
-  await expect(page.getByText("Payees revision")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Report details/ })).toHaveCount(0);
+  await expect(page.getByText("Payees revision")).toHaveCount(0);
   expect(problems).toEqual([]);
   await shot(page, "report-nobody-named-1440");
 });

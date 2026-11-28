@@ -603,8 +603,9 @@ func TestHistoryRefusesWhatItCannotSendBeforeSendingAnything(t *testing.T) {
 func TestHistoryTieOutNeedsADateAndNamesTheFile(t *testing.T) {
 	server := &historyServer{total: 1, chunk: 1}
 	url := server.start(t)
-	if exit, _, _ := runHistory(t, url, "tie-out", historyFile(t)); exit != 2 {
-		t.Fatalf("a tie-out without --as-of is a usage error, got %d", exit)
+	// Missing file or invalid --as-of format is a local usage error (omitting --as-of is allowed so the server auto-reads As at from the file).
+	if exit, _, _ := runHistory(t, url, "tie-out"); exit != 2 {
+		t.Fatalf("a tie-out without a file is a usage error, got %d", exit)
 	}
 	if exit, _, _ := runHistory(t, url, "tie-out", historyFile(t), "--as-of", "last year"); exit != 2 {
 		t.Fatalf("a date that is not a date is a usage error, got %d", exit)

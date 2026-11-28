@@ -3,25 +3,27 @@ import {
   accountFlow,
   accountName,
   correctionNote,
+  entryDirection,
   plainNarration,
   sideText,
 } from "../src/accounting-logic";
 import type { AccountChoice, JournalLine, RegisterCorrection } from "../src/accounting-types";
 
-const choice = (value: string, name: string, withName = true): AccountChoice => ({
+const choice = (value: string, name: string, withName = true, group = "asset"): AccountChoice => ({
   value,
   label: `${value} · ${name}`,
-  path: "asset",
-  group: "asset",
+  path: group,
+  group,
   ...(withName ? { code: value, name } : {}),
 });
 const accounts = [
-  choice("1000", "Business checking"),
-  choice("4000", "Sales"),
-  choice("6200", "Software and subscriptions"),
-  choice("6090", "Office expense"),
-  choice("2000", "Business credit card"),
-  choice("7000", "Legacy account", false),
+  choice("1000", "Business checking", true, "asset"),
+  choice("1010", "Business savings", true, "asset"),
+  choice("4000", "Sales", true, "income"),
+  choice("6200", "Software and subscriptions", true, "expense"),
+  choice("6090", "Office expense", true, "expense"),
+  choice("2000", "Business credit card", true, "liability"),
+  choice("7000", "Legacy account", false, "asset"),
 ];
 const line = (accountId: string, debit: string | null, credit: string | null): JournalLine => ({
   id: accountId,
@@ -89,6 +91,33 @@ describe("the accounts of an entry read as money moving", () => {
 
   test("an entry with no lines names no accounts", () => {
     expect(accountFlow({ lines: [] }, accounts)).toEqual({ from: [], to: [], open: [] });
+  });
+
+  test("direction distinguishes income, spending and internal transfers", () => {
+    expect(
+      entryDirection(
+        { lines: [line("1000", "498.75", null), line("4000", null, "498.75")] },
+        accounts,
+      ),
+    ).toBe("in");
+    expect(
+      entryDirection(
+        { lines: [line("6200", "19.00", null), line("1000", null, "19.00")] },
+        accounts,
+      ),
+    ).toBe("out");
+    expect(
+      entryDirection(
+        { lines: [line("6090", "55.00", null), line("2000", null, "55.00")] },
+        accounts,
+      ),
+    ).toBe("out");
+    expect(
+      entryDirection(
+        { lines: [line("1010", "500.00", null), line("1000", null, "500.00")] },
+        accounts,
+      ),
+    ).toBe("neutral");
   });
 });
 

@@ -94,7 +94,7 @@ Use the [OpenAI packaging workflow](https://developers.openai.com/plugins/build/
 to install the complete package through a local source when needed.
 
 Start a new ChatGPT conversation with Rastrata enabled. Run the
-[evaluation inventory](../reference/chatgpt-plugin-evaluation.md), beginning with
+evaluation inventory, beginning with
 read-only inspection and a draft-only journal. Check actual tool calls, arguments,
 authorization behavior and the final accounting state.
 

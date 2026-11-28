@@ -38,6 +38,13 @@ const largestJSON = `{"bookRevision":"9007199254740993","postingSequence":"3","a
 
 const calendarJSON = `{"currency":"USD","basis":"cash","bookRevision":"5","firstDate":"2026-01-01","lastDate":"2026-12-31","latestPostingDate":null,"fiscalYears":[` + reportsFiscalYear + `]}`
 
+const varianceJSON = `{"compilerVersion":"rastrata-variance-v1","populationHash":"` + reportsHash + `","bookRevision":"5","postingSequence":"4",` +
+	`"asOf":"2026-04-30","periodStart":"2026-04-01","currency":"USD","basis":"cash","fiscalYear":` + reportsFiscalYear + `,` +
+	`"comparison":{"kind":"previousPeriod","periodStart":"2026-03-01","asOf":"2026-03-31","populationHash":"` + reportsHash + `"},` +
+	`"thresholds":{"minAmount":"250.00","minPercent":25},"accountCount":1,` +
+	`"accounts":[{"statement":"profit-loss","accountId":"5100","code":"5100","name":"Rent","role":"expense","current":"1200.00","prior":"750.00","change":"450.00","changePercent":"60.0","kind":"increase","summary":"5100 Rent rose by 450.00 (+60.0%), from 750.00 to 1200.00."}],` +
+	`"missingPayees":[],"unusualBalances":[],"warnings":[]}`
+
 // A file as the service renders it: CRLF line ends and a quoted, neutralised cell.
 const exportContent = "Report,Profit and loss\r\nBook,\"'=cmd|\"\" /C calc\"\"!A0\"\r\n\r\nAccount ID,Code\r\n4000,4000\r\n"
 
@@ -75,6 +82,8 @@ func reportsServer(t *testing.T, sent *[]reportsRequest, failure string) string 
 			envelope["data"] = json.RawMessage(calendarJSON)
 		case "/v1/reports.largest":
 			envelope["data"] = json.RawMessage(largestJSON)
+		case "/v1/reports.variance":
+			envelope["data"] = json.RawMessage(varianceJSON)
 		case "/v1/reports.export":
 			content, _ := json.Marshal(exportContent)
 			envelope["data"] = json.RawMessage(`{"statement":"profit-loss","filename":"profit-loss-2026-01-01-to-2026-06-30.csv","mediaType":"text/csv; charset=utf-8",` +
@@ -290,6 +299,12 @@ func TestReportsRefusesWhatItCannotDoBeforeAskingTheService(t *testing.T) {
 		"a kind on a statement":  {"profit-loss", "--as-of", "2026-06-30", "--kind", "expense"},
 		"a ranking with no date": {"largest"},
 		"a ranking as csv":       {"largest", "--as-of", "2026-06-30", "--format", "csv"},
+		"variance with no date":  {"variance"},
+		"variance as csv":        {"variance", "--as-of", "2026-04-30", "--format", "csv"},
+		"variance compare none":  {"variance", "--as-of", "2026-04-30", "--compare", "none"},
+		"variance bad percent":   {"variance", "--as-of", "2026-04-30", "--min-percent", "1001"},
+		"variance word percent":  {"variance", "--as-of", "2026-04-30", "--min-percent", "twenty"},
+		"variance unknown flag":  {"variance", "--as-of", "2026-04-30", "--limit", "5"},
 	} {
 		exit, out, diagnostics := runReportsCLI(t, server, args...)
 		if exit != 2 || !json.Valid([]byte(out)) || !strings.Contains(out, `"usage_error"`) || strings.Contains(out, "\x1b") {
@@ -347,6 +362,43 @@ func TestReportsLargestRanksTheEntriesAndSendsTheRangeKindAndLimit(t *testing.T)
 	}
 	if len(sent) != 1 || len(sent[0].Input) != 1 || sent[0].Input["asOf"] != "2026-03-31" {
 		t.Fatalf("a bare ranking asked for more than the date: %+v", sent)
+	}
+}
+
+func TestReportsVarianceSendsThresholdsComparisonAndRange(t *testing.T) {
+	var sent []reportsRequest
+	server := reportsServer(t, &sent, "")
+	exit, out, _ := runReportsCLI(t, server, "variance", "--as-of", "2026-04-30", "--from", "2026-04-01", "--compare", "previous-year", "--basis", "cash", "--min-amount", "100.00", "--min-percent", "15", "--revision", "5")
+	if exit != 0 || !json.Valid([]byte(out)) {
+		t.Fatalf("reports variance failed: %d %s", exit, out)
+	}
+	if len(sent) != 1 || sent[0].Path != "/v1/reports.variance" {
+		t.Fatalf("unexpected requests: %+v", sent)
+	}
+	want := map[string]any{
+		"asOf":       "2026-04-30",
+		"from":       "2026-04-01",
+		"compare":    "previousYear",
+		"basis":      "cash",
+		"minAmount":  "100.00",
+		"minPercent": float64(15),
+		"revision":   "5",
+	}
+	for key, value := range want {
+		if sent[0].Input[key] != value {
+			t.Fatalf("%s changed on the way: %v", key, sent[0].Input)
+		}
+	}
+	if !strings.Contains(out, `"changePercent":"60.0"`) {
+		t.Fatalf("variance output missing figure: %s", out)
+	}
+	// Bare variance sends only asOf and lets the service choose defaults.
+	sent = nil
+	if exit, out, _ := runReportsCLI(t, server, "variance", "--as-of", "2026-04-30"); exit != 0 {
+		t.Fatalf("bare variance failed: %d %s", exit, out)
+	}
+	if len(sent) != 1 || len(sent[0].Input) != 1 || sent[0].Input["asOf"] != "2026-04-30" {
+		t.Fatalf("bare variance sent extra fields: %+v", sent)
 	}
 }
 

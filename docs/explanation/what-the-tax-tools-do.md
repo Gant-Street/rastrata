@@ -6,7 +6,7 @@ claim, and the choices that follow. For the steps, see
 [Get your books ready for tax time](../how-to/get-your-books-ready-for-tax-time.md),
 [Track your 1099 vendors](../how-to/track-1099-vendors.md) and
 [Work with your accountant](../how-to/work-with-your-accountant.md). For what was read from the IRS, where and
-when, see the lane's [verification record](../reference/program/tax.md#verification-record-what-was-read-from-the-irs-and-when).
+when, see the lane's verification record.
 
 ## The line it draws
 

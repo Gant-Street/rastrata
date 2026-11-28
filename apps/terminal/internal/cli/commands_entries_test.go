@@ -102,6 +102,28 @@ func TestBookUpdateBuildsItsInputFromTheFlagsAndRetainsAnIdentity(t *testing.T) 
 	if last["showAccountNumbers"] != true || len(last) != 1 {
 		t.Fatalf("second update: %v", last)
 	}
+	// --policies-file reads one standing policy per non-empty line, and --clear-policies sends an empty list.
+	var out2, diag2 bytes.Buffer
+	runner := Runner{
+		Input:       strings.NewReader("Expense equipment under $2,500\n\nHome office internet is 50% business\n"),
+		Output:      &out2,
+		Diagnostics: &diag2,
+	}
+	exit = runner.Run(context.Background(), []string{"book", "update", "--policies-file=-", "--endpoint", server, "--request-dir", t.TempDir()})
+	if exit != 0 {
+		t.Fatalf("policies-file failed: %d %s", exit, out2.String())
+	}
+	gotPolicies, _ := sent[len(sent)-1].Input["policies"].([]any)
+	if len(gotPolicies) != 2 || gotPolicies[0] != "Expense equipment under $2,500" || gotPolicies[1] != "Home office internet is 50% business" {
+		t.Fatalf("unexpected policies: %v", sent[len(sent)-1].Input)
+	}
+	if exit, out, _ := runBookCLI(t, server, "update", "--clear-policies"); exit != 0 {
+		t.Fatalf("clear-policies failed: %d %s", exit, out)
+	}
+	cleared, ok := sent[len(sent)-1].Input["policies"].([]any)
+	if !ok || len(cleared) != 0 {
+		t.Fatalf("expected empty policies array: %v", sent[len(sent)-1].Input)
+	}
 }
 
 func TestBookUpdateRefusesNothingToChangeAndNonsense(t *testing.T) {
@@ -114,6 +136,9 @@ func TestBookUpdateRefusesNothingToChangeAndNonsense(t *testing.T) {
 		{"update", "--show-account-numbers=maybe"},
 		{"update", "--name"},
 		{"update", "--currency=EUR"},
+		{"update", "--policies-file"},
+		{"update", "--clear-policies=yes"},
+		{"update", "--policies-file=-", "--clear-policies"},
 		{"update", "extra", "--name=A Name"},
 	} {
 		if exit, out, _ := runBookCLI(t, server, args...); exit != 2 || !json.Valid([]byte(out)) {

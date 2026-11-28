@@ -49,7 +49,13 @@ export function ComboField(props: {
       lazyMount
       unmountOnExit
       selectionBehavior="replace"
-      positioning={{ strategy: "fixed", sameWidth: true, hideWhenDetached: true }}
+      positioning={{
+        strategy: "fixed",
+        sameWidth: true,
+        gutter: 6,
+        flip: true,
+        hideWhenDetached: true,
+      }}
       disabled={props.disabled ?? false}
       invalid={Boolean(props.error)}
       ids={{ input: id }}

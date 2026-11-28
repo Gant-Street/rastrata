@@ -25,12 +25,12 @@ animations, router, server rendering, remote data, or financial calculation.
 Supported public component subpaths were used, following the React performance
 review guidance; production mode and minification were explicit.
 
-The [evidence record](../reference/reviews/frontend-components-2026-09-21.json)
+The evidence record
 contains executable source, dependency lockfile, hashes, individual outcomes,
 automated accessibility findings, failed pilots, and scoring formulas. No
 production dependency or application code changed during the study. The subsequent
 scaffold is a separate implementation; see the
-[development guide](../how-to/develop-repository.md#run-the-frontend).
+development guide.
 
 Environment: Apple M5, macOS ARM64, Bun 1.4.0, headless Chrome 153.0.8010.53,
 Playwright 1.63.0, axe-core 4.13.0. React/React DOM 19.3.0; Solid 1.9.15 with

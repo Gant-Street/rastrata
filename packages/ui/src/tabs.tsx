@@ -27,6 +27,7 @@ export function Tabs(props: {
             </ArkTabs.Trigger>
           )}
         </For>
+        <ArkTabs.Indicator />
       </ArkTabs.List>
       <For each={props.items}>
         {(item) => <ArkTabs.Content value={item.value}>{item.content}</ArkTabs.Content>}

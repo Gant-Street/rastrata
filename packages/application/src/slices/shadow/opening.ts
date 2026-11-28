@@ -25,6 +25,8 @@ import {
   type OpeningIssue,
 } from "../../shadow/opening.ts";
 import { parseOpeningCsv } from "../../shadow/opening-csv.ts";
+import { decodeSpreadsheetText } from "../../statements/xlsx.ts";
+import { ingestFor } from "../statements/ports.ts";
 import type { SliceContext } from "../types.ts";
 import { type Chart, readChart, readPeriods } from "./chart.ts";
 import { shadowStore } from "./store.ts";
@@ -217,14 +219,42 @@ export async function reviewOpening(
   input: OpeningInput,
 ): Promise<OpeningReview> {
   const { service } = context;
-  if (input.balances !== undefined && input.csv !== undefined)
-    throw new ApplicationError("invalid_input", "Give balances or csv, not both.", 400, [
-      { path: "input.csv", message: "Give balances or csv, not both" },
-    ]);
+  const sources =
+    (input.balances !== undefined ? 1 : 0) +
+    (input.csv !== undefined ? 1 : 0) +
+    (input.file !== undefined ? 1 : 0);
+  if (sources > 1)
+    throw new ApplicationError(
+      "invalid_input",
+      "Give balances, csv or file, not more than one.",
+      400,
+      [{ path: "input", message: "Give balances, csv or file, not more than one" }],
+    );
   const [chart, periods] = await Promise.all([readChart(context), readPeriods(context)]);
   const issues: OpeningIssue[] = [];
   let entries: OpeningEntry[];
-  if (input.csv !== undefined) {
+  if (input.file !== undefined) {
+    const archived = ingestFor(service).readArchive(input.file);
+    if (!archived)
+      throw new ApplicationError(
+        "file_not_found",
+        "That file has not been uploaded. Upload it first (POST /v1/uploads, or the command line), then name it by its SHA-256.",
+        404,
+      );
+    let csvText = "";
+    try {
+      csvText = decodeSpreadsheetText(archived.bytes).text;
+    } catch {
+      throw new ApplicationError(
+        "invalid_input",
+        "The uploaded file could not be read as a spreadsheet (.xlsx or .csv).",
+        422,
+      );
+    }
+    const parsed = parseOpeningCsv(csvText, chart.accounts);
+    entries = [...parsed.entries];
+    issues.push(...parsed.issues);
+  } else if (input.csv !== undefined) {
     const parsed = parseOpeningCsv(input.csv, chart.accounts);
     entries = [...parsed.entries];
     issues.push(...parsed.issues);

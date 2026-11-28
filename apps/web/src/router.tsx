@@ -330,7 +330,7 @@ function Shell() {
     const onWrite = (event: Event) => {
       const name = (event as CustomEvent<{ name?: string }>).detail?.name;
       endOpening();
-      if (name === "book.setup" || name === "book.update") reread();
+      if (name === "book.setup" || name === "book.configure" || name === "book.update") reread();
       if (dialog() !== null) wroteWhileOpen = true;
     };
     const needSignIn = () => {

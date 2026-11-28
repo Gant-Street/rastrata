@@ -43,7 +43,7 @@ separate evidence; the [design review](design-review.md) records the audit and s
 
 The kernel's model is imported by reference from `../../kernel/spec/`; no accounting
 types or command variants are copied. Cross-system context and implementation
-status remain in [the ledger reference](../../../docs/reference/production-ledger.md).
+status remain in the ledger reference.
 
 Production workload targets, Cloudflare account selection, operational ownership,
 and remote validation remain deployment gates. Evaluation workloads are not SLAs.

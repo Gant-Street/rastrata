@@ -107,7 +107,7 @@ test("the accounts of an entry read as money moving, and a split says so", async
   ).toContainText("1 more");
 });
 
-test("in a list whose entries have no page, the identifier of an entry is one click away, under Details", async ({
+test("in a list whose entries have no page, the inspector stays free of internal entry identifiers", async ({
   page,
 }) => {
   await page.goto(story("side-sheet"));
@@ -116,9 +116,8 @@ test("in a list whose entries have no page, the identifier of an entry is one cl
     .click();
   const dialog = page.getByRole("dialog", { name: "No. 25", exact: true });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByText(/source-[0-9a-f]{64}/)).toBeHidden();
-  await dialog.getByText("Details", { exact: true }).click();
-  await expect(dialog.getByText(/source-[0-9a-f]{64}/)).toBeVisible();
+  await expect(dialog.getByText(/source-[0-9a-f]{64}/)).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Details", exact: true })).toHaveCount(0);
 });
 
 test("at rest the list is its search box and the first rows, and the filters open in one row", async ({

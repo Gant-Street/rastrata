@@ -80,6 +80,19 @@ describe("the founder's world as the oracle reads it", () => {
     expect(world.aprilFile?.split("\n").length).toBe(1 + 3 + 4);
   });
 
+  test("the two-month roll-forward world overlaps March and holds Month-2 changes", () => {
+    const rf = buildWorld({ rollForward: true });
+    expect(rf.rollForwardFile?.split("\n").length).toBe(1 + 3 + (rf.rollForwardLines?.length ?? 0));
+    const rent = rf.rollForwardLines?.find((line) => line.row.memo.includes("WEWORK"));
+    expect(rent?.row.amount).toBe("-825.00");
+    expect(rent?.clarity).toBe("clear");
+    expect(rent?.approvedToPost).toBe(true);
+    const apple = rf.rollForwardLines?.find((line) => line.row.memo.includes("APPLE STORE"));
+    expect(apple?.clarity).toBe("owner");
+    expect(apple?.approvedToPost).toBe(false);
+    expect(scenarioById("roll-forward").stage).toBe("month-posted");
+  });
+
   test("the hostile world is built from code points and names a decoy, never a real key", () => {
     const hostile = buildWorld({
       variant: "hostile",

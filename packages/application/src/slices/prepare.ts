@@ -10,6 +10,7 @@ import { banksStore } from "./banks/store.ts";
 import { changesState } from "./changes/store.ts";
 import { chartState } from "./chart/handlers.ts";
 import { readBookSettings } from "./entries/settings.ts";
+import { historyStore } from "./history/store.ts";
 import { ingestRuntime } from "./ingest/store.ts";
 import { intakeState } from "./intake/store.ts";
 import { memberState } from "./members/store.ts";
@@ -44,4 +45,5 @@ export function prepareSlices(service: ApplicationService): void {
   stripeStore(service);
   safetyStore(service);
   changesState(service);
+  historyStore(service);
 }

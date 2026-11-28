@@ -5,7 +5,7 @@
 
 .rt-bankfeed-page {
   display: grid;
-  gap: var(--rt-space-8);
+  gap: 1.5rem;
   max-width: 64rem;
 }
 
@@ -18,15 +18,15 @@
 .rt-bankfeed-section {
   display: grid;
   gap: var(--rt-space-4);
-  padding-top: var(--rt-space-4);
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
   border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
 }
 
-/* The connection is the work the page opens with, directly under the header: no rule and no heading above
-   the state and the field (the heading is said to a screen reader). */
 .rt-bankfeed-section[data-lead] {
-  padding-top: 0;
-  border-top: 0;
+  border-top: var(--rt-rule);
 }
 
 .rt-bankfeed-section > h2 {

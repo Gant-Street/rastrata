@@ -193,6 +193,26 @@ fieldset.rt-quick-presets {
   padding-top: var(--rt-space-2);
 }
 
+.rt-business-policies {
+  padding-top: var(--rt-space-1);
+}
+
+.rt-business-policies .rt-field {
+  max-width: none;
+}
+
+.rt-business-policies textarea.rt-input {
+  width: 100%;
+  max-width: 100%;
+}
+
+.rt-business-policies-list {
+  display: grid;
+  gap: var(--rt-space-2);
+  margin: 0;
+  padding-inline-start: 1.125rem;
+}
+
 .rt-business-entity-row {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));

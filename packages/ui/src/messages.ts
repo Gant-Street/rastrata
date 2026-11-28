@@ -180,8 +180,6 @@ export const defaultMessages = {
       "Your reference is preserved here. Check the entry’s saved state before trying again; this request may have succeeded.",
     viewEntry: "View journal entry",
     editDraft: "Edit draft",
-    details: "Details",
-    entryId: "Entry ID",
     draftLines: (currency: string) => `Draft entry lines · ${currency}`,
     postedLines: (currency: string) => `Posted entry lines · ${currency}`,
     selectAccount: "Select an account to inspect",

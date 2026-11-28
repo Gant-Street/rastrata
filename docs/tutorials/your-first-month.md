@@ -163,7 +163,7 @@ More: [Back up and restore](../how-to/back-up-and-restore.md).
   a second, so even 20,000 journals (twenty years of it) take 15 seconds. Stripe is booked as one summary
   entry per payout, the usual convention, which keeps the book small.
   <!-- help: skip -->
-  See [the scale limit](../reference/program/main.md#the-scale-limit-and-what-we-do-about-it).
+  See the scale limit.
   <!-- help: end -->
 - Stripe has been tested against recorded fixtures only. Try a test-mode key first
   ([Connect Stripe](../how-to/connect-stripe.md)).

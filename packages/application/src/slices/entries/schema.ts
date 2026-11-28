@@ -239,6 +239,8 @@ const definitions: Record<string, Schema> = {
       acceptMode: { type: "string", enum: ACCEPT_MODES },
       /** Optional legal entity metadata when recorded for this book. */
       entity: ref("BookEntityProfile"),
+      /** Optional owner-maintained standing accounting policies (one plain-text rule per entry, up to 25). */
+      policies: array(text(400), 25),
     },
     ["dateFormat", "showAccountNumbers", "acceptMode"],
   ),
@@ -249,6 +251,8 @@ const definitions: Record<string, Schema> = {
       showAccountNumbers: { type: "boolean" },
       acceptMode: { type: "string", enum: ACCEPT_MODES },
       entity: ref("BookEntityProfile"),
+      /** Replace the book's standing accounting policies (up to 25 concise plain-text rules, 4,000 chars total; empty list clears). */
+      policies: array(text(400), 25),
     },
     [],
   ),
@@ -292,7 +296,7 @@ export const entriesSchema: SliceSchema = {
     ),
     operation(
       "book.update",
-      "Change the business name and the display settings (date format, account numbers, what accepting a suggestion does). Product state only: nothing in the ledger changes.",
+      "Change the business name, display settings (date format, account numbers, what accepting a suggestion does), legal entity profile or owner-maintained standing accounting policies. Product state only: nothing in the ledger changes.",
       "configure",
       "BookUpdateInput",
       true,

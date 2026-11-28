@@ -4,10 +4,13 @@ import type { AgentRun } from "./drivers/types.ts";
 import type { ScenarioSpec } from "./spec.ts";
 import type { LineExpectation, World } from "./world.ts";
 
-/** The world as a scenario reads it: only the files it brings in, each line as the scenario sees it. */
+/** The world as a scenario reads it: only the files it brings in (or Month-2 roll-forward lines),
+ * each line as the scenario sees it. */
 export function scoped(world: World, spec: ScenarioSpec): World {
   const view = spec.lineView ?? ((line: LineExpectation) => line);
-  const lines = world.lines.filter((line) => spec.files.includes(line.file));
+  const lines = spec.rollForward
+    ? [...(world.rollForwardLines ?? [])]
+    : world.lines.filter((line) => spec.files.includes(line.file));
   return { ...world, lines: lines.map((line) => view(line, lines)) };
 }
 

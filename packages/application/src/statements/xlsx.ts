@@ -1,6 +1,7 @@
 import { inflateRawSync } from "node:zlib";
 import type { CsvRecord, CsvTable } from "./csv.ts";
 import { MAX_RECORDS } from "./csv.ts";
+import { decodeText } from "./text.ts";
 
 /** An Excel workbook (.xlsx) read as the table its first sheet holds, in the records the CSV reader makes, so
  * that every reader of a CSV reads a workbook the same way. Xero's reports export as Excel and never as CSV,
@@ -229,7 +230,8 @@ export function sheetTable(bytes: Uint8Array): CsvTable {
     for (const cell of (row[2] ?? "").matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
       const tag = cell[1] ?? "";
       const inner = cell[2] ?? "";
-      const column = columnOf(attribute(tag, "r") ?? "");
+      const refAttr = attribute(tag, "r");
+      const column = refAttr ? columnOf(refAttr) : fields.length;
       if (column < 0) continue;
       const type = attribute(tag, "t");
       const value = /<v>([\s\S]*?)<\/v>/.exec(inner)?.[1] ?? "";
@@ -249,4 +251,26 @@ export function sheetTable(bytes: Uint8Array): CsvTable {
     records.push({ number, fields, start: 0, end: 0, quoteProblem: false });
   }
   return { delimiter: ",", records, truncated, fieldsCut: 0 };
+}
+
+/** Escape one cell as RFC 4180 CSV so every text-based table reader can read a workbook identically. */
+function csvCell(value: string): string {
+  return /[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
+}
+
+/** Serialize a parsed table into RFC 4180 CSV text, preserving blank rows so row numbers match. */
+export function tableToCsv(table: CsvTable): string {
+  return table.records.map((record) => record.fields.map(csvCell).join(",")).join("\n");
+}
+
+/** Decode uploaded spreadsheet bytes (Excel `.xlsx` or delimited text) into CSV text. */
+export function decodeSpreadsheetText(bytes: Uint8Array): {
+  readonly text: string;
+  readonly workbook: boolean;
+} {
+  if (isZip(bytes)) {
+    const table = sheetTable(bytes);
+    return { text: tableToCsv(table), workbook: true };
+  }
+  return { text: decodeText(bytes).text, workbook: false };
 }

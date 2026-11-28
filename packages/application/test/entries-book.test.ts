@@ -211,3 +211,82 @@ test("setting the book up again with the original name is refused once it has be
   expect(refused.body.error.code).toBe("book_configuration_conflict");
   expect((await context(f)).setup.name).toBe("Willow Lane Studio");
 });
+
+test("standing accounting policies are sanitized, audited, persisted, cleared, and gated by configure", async () => {
+  const f = await ingestFixture();
+  // Non-configure tokens cannot write policies
+  const denied = await f.call(
+    "book.update",
+    { policies: ["Expense equipment under $2,500"] },
+    uuid(),
+    ["read", "draft", "post", "correct", "close"],
+  );
+  expect(denied.status).toBe(403);
+  expect(denied.body.error.code).toBe("permission_denied");
+
+  // Save policies with whitespace, bidi control chars, duplicates and blank lines
+  const saved = await update(f, {
+    policies: [
+      `  Expense equipment${OVERRIDE}${ZERO_WIDTH}   under $2,500; capitalize above $2,500  `,
+      "   ",
+      "Home office internet is 50% business, 50% owner draw",
+      "Expense equipment under $2,500; capitalize above $2,500",
+    ],
+  });
+  expect(saved.changed).toEqual(["policies"]);
+  expect(saved.settings.policies).toEqual([
+    "Expense equipment under $2,500; capitalize above $2,500",
+    "Home office internet is 50% business, 50% owner draw",
+  ]);
+
+  // Read-only token reads settings.policies automatically in book.get
+  const readOnly = await f.call("book.get", {}, undefined, ["read"]);
+  expect(readOnly.status).toBe(200);
+  expect(readOnly.body.data.settings.policies).toEqual(saved.settings.policies);
+
+  // Sending equivalent policies is a no-op
+  const same = await update(f, {
+    policies: [
+      "Expense equipment under $2,500; capitalize above $2,500",
+      "Home office internet is 50% business, 50% owner draw",
+    ],
+  });
+  expect(same.changed).toEqual([]);
+
+  // Survives restart
+  await f.restart();
+  expect((await context(f)).settings.policies).toEqual(saved.settings.policies);
+
+  // Clearing with [] removes policies from settings and logs the change
+  const cleared = await update(f, { policies: [] });
+  expect(cleared.changed).toEqual(["policies"]);
+  expect(cleared.settings.policies).toBeUndefined();
+  expect((await context(f)).settings).toEqual(DEFAULTS);
+
+  const audit = f.service.store
+    .query(
+      "SELECT actor, setting, before, after FROM app_book_changes WHERE setting='policies' ORDER BY seq",
+    )
+    .all() as { actor: string; setting: string; before: string | null; after: string }[];
+  expect(audit).toHaveLength(2);
+  expect(audit[0]?.before).toBeNull();
+  expect(audit[0]?.after).toContain("Expense equipment under $2,500");
+  expect(audit[1]?.after).toBe("");
+
+  // Enforces bounds: >25 policies or >4,000 total chars
+  const tooMany = await f.call(
+    "book.update",
+    { policies: Array.from({ length: 26 }, (_, i) => `Rule ${i + 1}`) },
+    uuid(),
+  );
+  expect(tooMany.status).toBe(400);
+  expect(tooMany.body.error.code).toBe("invalid_input");
+
+  const tooBig = await f.call(
+    "book.update",
+    { policies: Array.from({ length: 11 }, (_, i) => `${i}: ` + "x".repeat(380)) },
+    uuid(),
+  );
+  expect(tooBig.status).toBe(400);
+  expect(tooBig.body.error.code).toBe("invalid_input");
+});

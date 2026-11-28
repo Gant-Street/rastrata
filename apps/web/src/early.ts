@@ -8,6 +8,8 @@
 export interface Early {
   service?: Promise<Response>;
   token?: { readonly workspace: string; readonly response: Promise<Response> };
+  config?: Promise<Response | null>;
+  session?: Promise<Response | null>;
 }
 
 const early = (): Early | undefined => (globalThis as { __rastrataEarly?: Early }).__rastrataEarly;
@@ -26,4 +28,20 @@ export function takeEarlyToken(workspace: string): Promise<Response> | null {
   const taken = held?.token ?? null;
   if (held) delete held.token;
   return taken !== null && taken.workspace === workspace ? taken.response : null;
+}
+
+/** The request for `/auth/config` the sign-in page's first lines made, once, or null. */
+export function takeEarlyConfig(): Promise<Response | null> | null {
+  const held = early();
+  const taken = held?.config ?? null;
+  if (held) delete held.config;
+  return taken;
+}
+
+/** The request for `/auth/get-session` the sign-in page's first lines made, once, or null. */
+export function takeEarlySession(): Promise<Response | null> | null {
+  const held = early();
+  const taken = held?.session ?? null;
+  if (held) delete held.session;
+  return taken;
 }

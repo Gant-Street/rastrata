@@ -190,12 +190,11 @@ test("a statement is reconciled from the keyboard, finished, then voided with a 
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Money out" })).toBeVisible();
   await expect(page.getByRole("checkbox")).toHaveCount(0); // a record is read-only
-  // The record's fingerprint is machine detail: it is under Details, readable and copyable.
+  // No internal revision or 64-character record fingerprint is rendered on the finished reconciliation.
   await expect(page.locator(".rt-recon-hash")).toHaveCount(0);
-  await page.getByRole("button", { name: "Details" }).click();
-  await expect(page.getByText(/^[0-9a-f]{64}$/)).toBeVisible();
-  // Under Details too: the books' own count of changes the record was finished against.
-  await expect(page.getByText("Book revision", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Details", exact: true })).toHaveCount(0);
+  await expect(page.getByText("Book revision", { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/^[0-9a-f]{64}$/)).toHaveCount(0);
 
   // What the statement did not show yet is on the page, with the sum that gets from the statement to the books.
   const notYet = page.getByRole("region", { name: "Not yet on the statement" });

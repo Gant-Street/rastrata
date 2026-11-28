@@ -7,13 +7,118 @@
 
 .rt-today {
   display: grid;
-  gap: clamp(1.75rem, 3.5vw, 2.75rem);
+  gap: clamp(1.25rem, 2.2vw, 1.75rem);
   container: rt-home / inline-size;
 }
 
 /* The page's sections are spaced by the grid's gap, so the header does not add its own margin. */
 .rt-today > .rt-page-header {
   margin-bottom: 0;
+}
+
+/* ---- Top 4-cell KPI ledger strip -------------------------------------------------------------- */
+
+.rt-kpi {
+  padding: 0;
+}
+
+.rt-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--rt-kpi-cols, 4), minmax(0, 1fr));
+  margin: 0;
+}
+
+.rt-kpi-item {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 1.125rem 1.375rem 1.25rem;
+  border-inline-start: 1px solid var(--rt-divider);
+  transition: background-color var(--rt-motion);
+}
+
+.rt-kpi-item:first-child {
+  border-inline-start: 0;
+}
+
+.rt-kpi-item:hover {
+  background: var(--rt-well);
+}
+
+.rt-kpi-label {
+  margin: 0;
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-theme .rt-kpi-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.rt-theme .rt-kpi-link:is(:hover, :focus-visible),
+.rt-kpi-item:hover .rt-kpi-link {
+  color: var(--rt-ink);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.rt-kpi-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.rt-kpi-value {
+  margin: 0.125rem 0 0;
+  font-size: clamp(1.375rem, 2.2vw, 1.875rem);
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 1.1;
+  color: var(--rt-ink);
+  overflow-wrap: anywhere;
+}
+
+.rt-kpi-note {
+  margin: 0.125rem 0 0;
+  font-size: 0.75rem;
+  color: var(--rt-muted);
+}
+
+@container rt-home (max-width: 52rem) {
+  .rt-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rt-kpi-item {
+    padding: 0.875rem 1rem 1rem;
+  }
+
+  .rt-kpi-item:nth-child(odd) {
+    border-inline-start: 0;
+  }
+
+  .rt-kpi-item:nth-child(n + 3) {
+    border-top: 1px solid var(--rt-divider);
+  }
+}
+
+@container rt-home (max-width: 22rem) {
+  .rt-kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rt-kpi-item {
+    border-inline-start: 0;
+  }
+
+  .rt-kpi-item + .rt-kpi-item {
+    border-top: 1px solid var(--rt-divider);
+  }
 }
 
 /* ---- The date, in the page header's actions --------------------------------------------------- */
@@ -30,29 +135,27 @@
 
 .rt-home-heading {
   margin: 0;
-  font-size: clamp(1.375rem, 2.4vw, 1.875rem);
+  font-size: clamp(1.25rem, 2vw, 1.5rem);
   font-weight: 700;
-  letter-spacing: -0.045em;
-  line-height: 1.1;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
 }
 
 .rt-tiles,
 .rt-needs,
 .rt-inout {
-  border-top: var(--rt-rule);
-  padding-top: 0.875rem;
+  padding: 1.25rem 1.5rem;
 }
 
 /* ---- The start of a new book ---------------------------------------------------------------- */
 
 /* One thing to do: a title, a sentence, one button and the other way in beside it. Then, under a
-   hairline, the quiet lines. Nothing else is on the page, so it is set a little larger than a section. */
+   hairline, the quiet lines. Elevated as one calm paper sheet on the drafting-table desk. */
 .rt-start {
   display: grid;
   justify-items: start;
   gap: 0.875rem;
-  border-top: var(--rt-rule);
-  padding-top: 1.25rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
 }
 
 .rt-start-title {
@@ -137,20 +240,23 @@
 .rt-tiles {
   display: grid;
   gap: 0.875rem;
+  padding-bottom: 0;
 }
 
-/* The heading has the section's heavy rule over it, so the band under it keeps only its hairline. */
+/* The sheet already carries the heavy 2px top rule, so the inner tile band sits flush below the heading. */
 .rt-tiles > .rt-bank-tiles {
-  border-top: 1px solid var(--rt-ink);
+  margin-inline: -1.5rem;
+  border-top: 1px solid var(--rt-divider);
+  border-bottom: 0;
 }
 
 /* ---- Needs you, and money in and out, side by side ------------------------------------------ */
 
 .rt-home-columns {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  gap: clamp(1.75rem, 4vw, 3rem);
-  align-items: start;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr);
+  gap: clamp(1.25rem, 2.2vw, 1.75rem);
+  align-items: stretch;
 }
 
 .rt-home-columns > section {
@@ -307,7 +413,7 @@
    hangs below it. The grid and the columns fill the same box. */
 .rt-inout-plot {
   position: relative;
-  height: 9rem;
+  height: 11rem;
   margin-block-end: 1.75rem;
   margin-inline-start: 2.75rem;
   border-bottom: 1px solid var(--rt-ink);
@@ -368,8 +474,9 @@
 .rt-inout-bar {
   display: block;
   box-sizing: border-box;
-  width: 1.125rem;
+  width: 1.375rem;
   min-height: 0;
+  transition: opacity var(--rt-motion);
 }
 
 .rt-inout-month {
@@ -390,9 +497,35 @@
 .rt-inout-facts {
   display: grid;
   gap: 0.5rem;
-  margin: 0;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--rt-ink);
+  margin: 0.25rem -1.5rem -1.25rem;
+  padding: 0.875rem 1.5rem;
+  background: var(--rt-well);
+  border-top: 1px solid var(--rt-divider);
+}
+
+@container rt-home (max-width: 34rem) {
+  .rt-tiles,
+  .rt-needs,
+  .rt-inout {
+    padding: 1rem;
+  }
+
+  .rt-tiles {
+    padding-bottom: 0;
+  }
+
+  .rt-tiles > .rt-bank-tiles {
+    margin-inline: -1rem;
+  }
+
+  .rt-inout-facts {
+    margin: 0.25rem -1rem -1rem;
+    padding: 0.75rem 1rem;
+  }
+
+  .rt-inout-bar {
+    width: 1rem;
+  }
 }
 
 .rt-inout-facts > div {

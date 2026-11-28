@@ -5,7 +5,7 @@ synthetic book. This is a development verification harness, **not the applicatio
 API**, and must never accept real accounting data. It imports only the kernel and
 ledger public APIs; the local ledger test handler is not deployed.
 
-See [deploy and verify the development ledger](../../docs/how-to/deploy-development-ledger.md)
+See deploy and verify the development ledger
 for credentials, commands, access expiry, and verification limits.
 
 `src/` owns the restricted gateway and synthetic scenario, `test/` checks admission

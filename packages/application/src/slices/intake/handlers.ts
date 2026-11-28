@@ -20,7 +20,7 @@ import {
 import { type FrictionKind, isUnsafeCodePoint, neutral, scrub } from "../../intake/sets.ts";
 import { parseXeroTrialBalance } from "../../shadow/xero/trial-balance.ts";
 import type { SavedMapping } from "../../statements/parse.ts";
-import { decodeText } from "../../statements/text.ts";
+import { decodeSpreadsheetText } from "../../statements/xlsx.ts";
 import { callOperation } from "../shadow/operations.ts";
 import { recordedCutoverDate } from "../shadow/cutover-date.ts";
 import { chartAccount } from "../statements/analysis.ts";
@@ -155,7 +155,7 @@ const plan: SliceHandler = async (input, { service }) => {
     });
     infos.set(sha, { sha256: sha, facts });
     if (sha === request.trialBalance && facts.role === "trial_balance") {
-      const tb = parseXeroTrialBalance(decodeText(stored.bytes).text, { decimal: "." });
+      const tb = parseXeroTrialBalance(decodeSpreadsheetText(stored.bytes).text, { decimal: "." });
       const ytd = tb.layout !== "period";
       tbRows = tb.rows.map((row) => ({
         code: row.code,
@@ -185,7 +185,7 @@ const trialBalance: SliceHandler = async (input, { service }) => {
       "That file is not stored, or was never uploaded. Upload it again.",
       404,
     );
-  const text = decodeText(stored.bytes).text;
+  const text = decodeSpreadsheetText(stored.bytes).text;
   const tb = parseXeroTrialBalance(text, { decimal: "." });
   // A date written year first in a title line ("As of 2026-04-30") is not one the reader knows.
   const asOf =

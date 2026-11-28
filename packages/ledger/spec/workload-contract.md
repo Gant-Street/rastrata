@@ -2,7 +2,7 @@
 
 Status: G0 in progress, 2026-09-05. This is an agent-authored engineering proposal,
 not approved product limits, executed workload evidence or a production verdict.
-The [readiness plan](../../../docs/reference/production-ledger.md#production-readiness-plan)
+The readiness plan
 owns G0–G5; this document makes its business assumptions and decisions reviewable.
 No new accounting semantics, hash contract or cloud resources are authorized here.
 
@@ -119,7 +119,7 @@ accounting engine or assume an application SQL transaction spans Durable Objects
   verified external immutable history with bounded indexes, and another storage
   placement if necessary. R2 is a candidate, not an approved archive design: moving
   payloads alone does not solve indefinitely growing retry indexes or active state.
-  The [six-layout local index experiment](../../../docs/reference/reviews/ledger-capacity-2026-09-05.md#follow-up-permanent-retry-index-layout-experiment)
+  The six-layout local index experiment
   keeps a minimal SQL locator plus external history worth investigating; its
   extrapolations do not close capacity, integrity or safe-growth gates.
 - `hashBookState`, protocol validation and durable codecs currently require complete
@@ -173,7 +173,7 @@ Open decisions, without blocking safe local analysis:
 
 ## Focused reference cross-check
 
-The existing [source register](../../../docs/reference/source-register.md) pins the
+The existing source register pins the
 revisions; all six submodule identities were rechecked without updating them. This
 is a narrow workload/design review, not a fresh holistic accounting audit or imported
 benchmark result. No reference scripts were run or source copied into the product.

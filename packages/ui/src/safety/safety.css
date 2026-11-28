@@ -38,8 +38,11 @@
   display: grid;
   align-content: start;
   gap: var(--rt-space-3);
-  padding-top: var(--rt-space-4);
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
   border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
 }
 
 .rt-safe-workspace p {
@@ -60,16 +63,15 @@
 /* ---- Summary ---------------------------------------------------------------------------------- */
 
 .rt-safe-summary {
-  padding-inline-start: var(--rt-space-4);
   border-top: 2px solid var(--rt-accent);
 }
 
 .rt-safe-summary[data-tone="review"] {
-  border-inline-start-color: var(--rt-penguin-orange);
+  border-top-color: var(--rt-tone-attention);
 }
 
 .rt-safe-summary[data-tone="error"] {
-  border-inline-start-color: var(--rt-error);
+  border-top-color: var(--rt-tone-problem);
 }
 
 .rt-safe-summary h2 {

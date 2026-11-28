@@ -781,10 +781,11 @@ export class ApplicationHttp {
         };
       }
       case "book.setup":
+      case "book.configure":
         return service.retainAsyncRequest(operationId, name, input, () =>
           service.setup(input as unknown as BookSetup, {
             by: describePrincipal(access.principal),
-            operation: "book.setup",
+            operation: name,
           }),
         );
       case "capabilities.get": {

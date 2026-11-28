@@ -188,7 +188,7 @@ export function AccountPicker(props: AccountPickerProps): JSX.Element {
       collection={collection()}
       // A row's picker makes its list when it opens and lets it go when it closes.
       {...(props.quiet === true ? { lazyMount: true, unmountOnExit: true, openOnClick: true } : {})}
-      positioning={{ strategy: "fixed", hideWhenDetached: true }}
+      positioning={{ strategy: "fixed", gutter: 6, flip: true, hideWhenDetached: true }}
       disabled={props.disabled ?? false}
       invalid={Boolean(props.error)}
       value={selected() ? [selected()] : props.allLabel !== undefined ? [ALL] : []}

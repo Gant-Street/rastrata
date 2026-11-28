@@ -7,6 +7,7 @@ import {
   isRealDate,
   newKey,
   nextSlotCode,
+  normalBalance,
   openAtRest,
   reachedPeriods,
   ROLE_KEY_MAX,
@@ -378,6 +379,18 @@ describe("the chart folded by kind", () => {
   test("income and expenses are open at rest when they hold something; what is owned and owed opens when asked", () => {
     expect(openAtRest(groups)).toEqual(["income", "expense"]);
     expect(openAtRest(groupAccounts(rows.map((row) => ({ ...row, balance: "0.00" }))))).toEqual([]);
+  });
+
+  test("credit-normal groups display positive balances while debit-normal groups keep their sign", () => {
+    expect(normalBalance("624.06", "asset")).toBe("624.06");
+    expect(normalBalance("-45.00", "asset")).toBe("-45.00");
+    expect(normalBalance("131.00", "expense")).toBe("131.00");
+    expect(normalBalance("-1420.12", "income")).toBe("1420.12");
+    expect(normalBalance("12.00", "income")).toBe("-12.00");
+    expect(normalBalance("-850.00", "liability")).toBe("850.00");
+    expect(normalBalance("-64200.00", "equity")).toBe("64200.00");
+    expect(normalBalance("0.00", "income")).toBe("0.00");
+    expect(normalBalance("-0.00", "equity")).toBe("0.00");
   });
 });
 

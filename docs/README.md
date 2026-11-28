@@ -22,8 +22,6 @@ Documentation is organized by the reader's need following [Diátaxis](https://di
 - [Connect your agent to your books](how-to/connect-your-agent.md)
 - [Connect your bank through SimpleFIN](how-to/connect-your-bank-through-simplefin.md)
 - [Connect your bank](how-to/connect-your-bank.md)
-- [Deploy and verify the development ledger](how-to/deploy-development-ledger.md)
-- [Develop the repository](how-to/develop-repository.md)
 - [Export or delete your workspace](how-to/export-or-delete-your-workspace.md)
 - [Fix a category in bulk](how-to/fix-a-category-in-bulk.md)
 - [Get your books ready for tax time](how-to/get-your-books-ready-for-tax-time.md)

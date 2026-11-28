@@ -21,8 +21,11 @@
 .rt-imp-step {
   display: grid;
   gap: var(--rt-space-3);
-  padding-top: var(--rt-space-4);
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
   border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
 }
 
 .rt-imp-step > h2 {
@@ -32,20 +35,24 @@
   letter-spacing: -0.03em;
 }
 
-/* The account and the file are one step, so they sit side by side where there is room and the history is
-   within sight of the top of the page. The step is the work itself, directly under the header, so it has no
-   rule and no heading of its own above the first field. */
+/* The account and the file are one step, so they sit side by side in one elevated sheet where there is room. */
 .rt-imp-pair {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--rt-space-4) var(--rt-space-8);
   align-items: start;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
 }
 
-.rt-imp-pair > .rt-imp-step,
-.rt-imp-pair[data-checking] ~ .rt-imp-step {
-  padding-top: 0;
-  border-top: 0;
+.rt-imp-pair > .rt-imp-step {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }
 
 @media (max-width: 800px) {
@@ -354,7 +361,7 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  background: var(--rt-paper);
+  background: var(--rt-well);
 }
 
 .rt-imp-row,
@@ -430,9 +437,12 @@
 .rt-imp-result {
   display: grid;
   gap: var(--rt-space-4);
-  padding: var(--rt-space-4) 0;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
   border-top: var(--rt-rule);
   border-bottom: 6px double var(--rt-ink);
+  box-shadow: var(--rt-shadow-sheet);
 }
 
 .rt-imp-result h2 {

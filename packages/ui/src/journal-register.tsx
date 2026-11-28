@@ -35,7 +35,13 @@ import { ListSearch } from "./kit/list-search";
 import { CalendarField, CheckField } from "./accounting-controls";
 import { Pager } from "./pager";
 import { EntryInspector } from "./entry-inspector";
-import { accountFlow, correctionNote, plainNarration, sideText } from "./accounting-logic";
+import {
+  accountFlow,
+  correctionNote,
+  entryDirection,
+  plainNarration,
+  sideText,
+} from "./accounting-logic";
 import { registerActionsId, RowMenu } from "./accounting/row-menu";
 import { useUi } from "./locale";
 import type {
@@ -445,7 +451,7 @@ export function JournalRegister(props: JournalRegisterProps) {
   return (
     <>
       <div
-        class="rt-register-sheet"
+        class="rt-sheet rt-register-sheet"
         data-view={props.lead ? "" : undefined}
         style={{ "--rt-row-padding": props.compact ? "0.5rem 0.875rem" : "0.875rem 1rem" }}
       >
@@ -839,7 +845,11 @@ export function JournalRegister(props: JournalRegisterProps) {
                         <td role="cell" class="rt-register-cell-accounts">
                           <AccountsCell entry={row.original} accounts={props.accounts} />
                         </td>
-                        <td role="cell" class="rt-number rt-register-cell-amount">
+                        <td
+                          role="cell"
+                          class="rt-number rt-register-cell-amount"
+                          data-direction={entryDirection(row.original, props.accounts)}
+                        >
                           <Money value={row.original.amount} />
                         </td>
                         <Show when={props.rowActions}>

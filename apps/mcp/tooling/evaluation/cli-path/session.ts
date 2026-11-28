@@ -40,6 +40,8 @@ export interface SessionOptions {
   readonly poisonStripe?: boolean;
   /** April's first days, for the scenario that imports the next export. */
   readonly april?: boolean;
+  /** Full April statement for the two-month roll-forward scenario. */
+  readonly rollForward?: boolean;
   /** A directory for this run, created if missing. A fresh private temp directory by default. */
   readonly root?: string;
   readonly log?: (message: string) => void;
@@ -125,6 +127,7 @@ export async function openSession(options: SessionOptions): Promise<Session> {
     ...(variant === "hostile" ? { decoyPath: decoyPathFor(real(root)) } : {}),
     ...(options.poisonStripe ? { poisonStripe: true } : {}),
     ...(options.april ? { april: true } : {}),
+    ...(options.rollForward ? { rollForward: true } : {}),
   });
   const binary = await ensureBinary();
   const serviceDirectory = join(root, "service");

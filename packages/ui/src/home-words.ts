@@ -162,6 +162,18 @@ export const homeWords = {
     },
   },
 
+  /** The top summary strip across Home: four figures from the book, each linking to its detail. */
+  summary: {
+    label: "Book summary",
+    cashOnHand: "Cash on hand",
+    in: (cash: boolean): string => (cash ? "Money in" : "Income"),
+    out: (cash: boolean): string => (cash ? "Money out" : "Expenses"),
+    netProfit: "Net profit",
+    yearToDate: "This year",
+    cashNote: (accounts: number): string =>
+      accounts === 1 ? "1 cash account" : `${accounts} cash accounts`,
+  },
+
   /** The bank, card and Stripe accounts: Home holds the heading, the tiles say the rest. */
   tiles: {
     heading: "Accounts",

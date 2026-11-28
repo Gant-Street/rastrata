@@ -106,10 +106,10 @@ git diff --check
 git status --short
 ```
 
-Review every reported file. Generated caches and local `references/` checkouts must
+Review every reported file. Generated caches must
 not be committed.
 
 For the current decision and exact measured checkpoint, see the
-[kernel closure record](../reference/reviews/kernel-v1/production-closure.md).
-The [earlier validation record](../reference/reviews/kernel-v1/validation-record.md)
+kernel closure record.
+The earlier validation record
 is historical evidence, not certification of subsequently changed code.

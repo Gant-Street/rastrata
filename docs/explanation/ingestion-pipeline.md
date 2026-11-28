@@ -3,7 +3,7 @@
 Every money movement that does not start in Rastrata (a line on a bank statement, a transaction from
 a bank feed, a charge or payout from Stripe) comes in through one pipeline. This page explains how
 it works and why it is built the way it is. The operations are listed in
-[the ingest lane's reference](../reference/program/ingest.md); the commands are
+the ingest lane's reference; the commands are
 `rastrata inbox ...`.
 
 The short version: a source hands over a payload, the pipeline keeps the raw bytes, works out which
@@ -283,7 +283,7 @@ entries in one book (about a thousand a year for a business like the founder's, 
 three years). Since 2026-10-07 a book made by the application reads back in time proportional to its
 size, and a command costs about a millisecond at every size, so the limit is tens of thousands of
 journals and the founder's book has decades of room; see
-[the scale limit](../reference/program/main.md#the-scale-limit-and-what-we-do-about-it) and the lane
+the scale limit and the lane
 reference for the measurements.
 
 ## What it does not do

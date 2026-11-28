@@ -134,9 +134,6 @@ export const words = {
   prepare: "Prepare the entry",
   preparing: "Preparing…",
   prepared: "Prepared. This is the exact entry the ledger will post.",
-  preparedDetails: "Details",
-  preparedRevision: "Book revision",
-  preparedPlan: "Plan",
   preparedInvalid:
     "The ledger would refuse this entry. Read the problems, change the balances and review again.",
   post: "Post opening balances",

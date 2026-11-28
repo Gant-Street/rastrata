@@ -73,7 +73,7 @@ func connection() string {
 		"- The `rastrata` command has your access already: the owner ran `rastrata connect` in this folder, which keeps your token outside the project, or set it in the environment variable `" + TokenVariable + "`. Do not look for the token, write it into any file in this project, or print it.",
 		"- If a command says credentials are required, ask the owner to run `rastrata connect` here with a code from their workspace's agent settings. On a service that is open, commands with no token act as its owner: ask the owner for a token before doing anything beyond reading.",
 		"- A hosted workspace is at https://app.rastrata.com. The command exchanges your token for a short-lived one and sends it to that address only.",
-		"- `rastrata agent status` shows who you are, what you may do and when your token expires. `rastrata agent guide` prints the full bookkeeping guide for this version of Rastrata.",
+		"- `rastrata agent status` shows who you are, what you may do and when your token expires. `rastrata agent guide --topics` lists guide topics, and `rastrata agent guide --topic NAME` prints just one section (without flags it prints the full guide).",
 		"- The command keeps the exact bytes of every write in a request journal, so an interrupted write can be resumed with the same identity. By default that folder is in your account's cache, which a sandbox may not let you write to: then a write fails with `request_journal_unwritable` and sends nothing. Set `RASTRATA_REQUEST_DIR` to a folder in this project (for example `.rastrata/requests`), run the same command again, and tell the owner you did.",
 		"",
 	}, "\n")
@@ -91,5 +91,5 @@ func ClaudeGuide() string { return guide }
 
 // AgentsSection is the text between the markers in AGENTS.md (Codex and opencode).
 func AgentsSection() string {
-	return runbook + "\n" + connection() + "\nThe full guide: run `rastrata agent guide`.\n"
+	return runbook + "\n" + connection() + "\nLook up one topic with `rastrata agent guide --topic NAME` (`--topics` lists them; no flags prints the full guide).\n"
 }

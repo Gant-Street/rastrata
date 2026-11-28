@@ -323,14 +323,16 @@ test("an entry's page is titled by its number, shows what it says and blanks whe
   await expect(draw.getByRole("cell").nth(1)).toHaveText("");
   await expect(lines).not.toContainText("0.00");
   await expect(lines.getByRole("row").filter({ hasText: "Total" })).toContainText("48.76");
-  // The identifier, the revision, the sequence and the fingerprint are one click away.
+  // No internal revision or 64-character fingerprint appears on the entry page; source event stays under
+  // "Where this entry came from".
   const main = page.locator("main");
   await expect(main).not.toContainText(/[0-9a-f]{32,}/, { useInnerText: true });
   await expect(main).not.toContainText("fingerprint", { useInnerText: true });
-  await main.getByRole("button", { name: "Details", exact: true }).click();
-  await expect(main).toContainText(new RegExp(`Sequence\\s*${grocery}`));
+  await expect(main).not.toContainText("Book revision");
+  await expect(main.getByRole("button", { name: "Details", exact: true })).toHaveCount(0);
+  await main.getByRole("button", { name: "Where this entry came from", exact: true }).click();
   await expect(main).toContainText("Source event");
-  await expect(main).toContainText(/Source fingerprint\s*[0-9a-f]{64}/i);
+  await expect(main).not.toContainText(/[0-9a-f]{64}/);
 });
 
 test("reversing from the list with the keyboard: the dialog asks a date and a reason, posts in one step, and the pair names each other", async ({
@@ -486,8 +488,9 @@ test("Accounts is the chart folded by kind: a line a kind with its total, an acc
   await expect(page.getByRole("combobox")).toHaveCount(0);
   await expect(page.getByRole("checkbox")).toHaveCount(0);
   await expect(page.getByRole("columnheader", { name: /Code|Type|Tax line/ })).toHaveCount(0);
-  // The chart's own revision is not on the surface: it is under Details.
-  await expect(page.locator("main").getByText("Chart revision")).toBeHidden();
+  // Internal chart metadata (revision, tags-in-force) is never rendered on Accounts.
+  await expect(page.locator("main").getByText("Chart revision")).toHaveCount(0);
+  await expect(page.locator("main").getByText("Tags in force")).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath("chart-1440.png"), fullPage: true });
   await showWholeChart(page);
   await expect(accountRow(page, "Business checking")).toBeVisible();
@@ -677,8 +680,8 @@ test("an amount on a report still opens that report's own activity, with its dat
   });
   await page.goto(`/ledger?${query.toString()}`);
   await expect(page.getByRole("heading", { level: 1, name: "Business checking" })).toBeVisible();
-  // What the lines were read from is under Report details at the foot, closed.
-  await expect(page.getByRole("button", { name: "Report details", exact: true })).toBeVisible();
+  // No internal Report details fold appears at the foot.
+  await expect(page.getByRole("button", { name: "Report details", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Back to the report" })).toHaveAttribute(
     "href",
     "/reports?asOf=2026-03-31",

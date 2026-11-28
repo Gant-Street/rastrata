@@ -44,7 +44,7 @@ application, with the web app served from the same process and the safe defaults
 into one executable (`bun run build:service`, `tooling/build-service.ts`), put in a package with the
 command line tool (`bun run package`, `tooling/package.ts`) and installed with `install.sh`; see
 [Install Rastrata](../../docs/how-to/install-rastrata.md) and the engineering record,
-[the install lane](../../docs/reference/program/install.md).
+the install lane.
 
 ```sh
 rastrata-service [serve]     # what the login item runs: 127.0.0.1:7278, the lock on, backups on
@@ -87,7 +87,7 @@ verified in the background; the one at shutdown is only taken, because a check w
 The interval, the shutdown backup, the retention and the warning time are settings on the Backups screen
 (owner access only). They are described in
 [Back up, verify and restore your book](../../docs/how-to/back-up-and-restore.md); the engineering record is
-[the safety lane](../../docs/reference/program/safety.md).
+the safety lane.
 
 - `RASTRATA_BACKUP_DIR` and `RASTRATA_EXPORT_DIR` choose where backups and exports go. The defaults are
   `backups/<book>/` and `exports/<book>/` beside the database (`<book>` is the database file's name without
@@ -108,7 +108,7 @@ extra entry points (they run in worker threads) and carry the tool for the resto
 ## A book in a log (an experiment for the hosted design; off unless asked for)
 
 `RASTRATA_BOOK_STORE=r2log://<book id>?bulk=<where>&tail=<where>` starts the same server on a book that lives
-in a hash-chained log (`packages/booklog`, [the record](../../docs/reference/program/hosting/hoststore.md))
+in a hash-chained log (`packages/booklog`, the record)
 instead of a file. `RASTRATA_LOCAL_DEV=1` is still needed, the server still listens on loopback only, and the
 local product above is not changed by it. A request that changes the book is answered only after its entry is
 in the tail; a read is served from a cache under a lease; a cold start reads the book from the bulk store and
@@ -128,7 +128,7 @@ RASTRATA_LOCAL_DEV=1 RASTRATA_API_PORT=4011 \
   to this computer, for tests); any other `http://` address is refused at startup, in the tail's address as in this one, and
   neither client follows a redirect.
 - `tail=` (or `RASTRATA_BOOK_TAIL`): `postgres://...`; `https://tail.rastrata.com` (the Durable Object tail
-  [Worker](../tail-worker), or `http://127.0.0.1:port` for a Worker served on this computer; `do:` before either is the
+  Worker, or `http://127.0.0.1:port` for a Worker served on this computer; `do:` before either is the
   older spelling and takes any http address); `objects` (no tail: the bulk store itself, slow, no leases); or
   `memory`. Put a Postgres password in the environment variable, not in the URL.
 - A Durable Object tail needs its bearer token: `RASTRATA_BOOK_TAIL_TOKEN`, or `RASTRATA_BOOK_TAIL_TOKEN_FILE`, a file
@@ -145,7 +145,7 @@ RASTRATA_LOCAL_DEV=1 RASTRATA_API_PORT=4011 \
 - **Books in use are open before a server is ready.** A hosted server that serves many books tells the servers after it which it has open (a small list in the bulk store, `service/hot/`, written when the set changes, every thirty minutes at the longest, and as it stops; the tail Worker's bulk gateway takes this one shape outside `books/`) and, when it starts, opens
   the books the lists name, the ones used last first, **without taking their leases** (so books that the pods it replaces still hold can be opened beside them), before `/ready` answers 200: up to `RASTRATA_PREWARM_BOOKS` books (default 12; 0 opens none and tells no one) and for at most
   `RASTRATA_PREWARM_MS` (default 15000; what is not open by then goes on opening behind it). The first request for a book takes its lease and reads what the log has gained, instead of reading the book from its snapshot. A book that is not on a list, a bucket that cannot be read and a list that
-  is not one cost nothing: the book opens with its first request. See [many books](../../docs/reference/program/hosting/many-books.md).
+  is not one cost nothing: the book opens with its first request. See many books.
 - **A tail that fails is not called again and again.** In front of a Durable Object tail sits a circuit breaker: after
   three failures in a row (a 5xx, a 429, a timeout, an HTML page such as Cloudflare's error 1027, a refused token) every call fails at
   once, without a request, for a wait that begins at a second, doubles each time a probe fails, is capped at a minute
@@ -187,7 +187,7 @@ A server never prints or logs a credential: a store is named by its kind (`s3`, 
 
 `src/hosted-main.ts` is the same hosted server as a product, started from the environment alone: it is what the
 image in `deploy/hosted` runs at `https://app.rastrata.com` (the record, with the whole environment contract and what
-was measured, is [the hostedprod lane](../../docs/reference/program/hosting/hostedprod.md)). It is **one service**, locked and for accounts: there are no
+was measured, is the hostedprod lane). It is **one service**, locked and for accounts: there are no
 switches for member tokens, many books or agent tokens, and a setting that is needed is required, each named when it is missing (exit 78).
 
 ```sh

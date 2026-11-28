@@ -125,17 +125,6 @@ const netIncomeRow = (page: Page) =>
   statement(page, "Profit and loss").getByRole("row", { name: /^Net income/ });
 /** The first figure of that row: the period's own (a comparison adds a column of its own and one of change). */
 const netIncome = (page: Page) => netIncomeRow(page).locator(".rt-money").first();
-/** "Report details" at the foot of a statement: a disclosure, closed until it is asked for. */
-const detailsButton = (page: Page) =>
-  page.getByRole("button", { name: "Report details", exact: true });
-const openDetails = async (page: Page) => {
-  const toggle = detailsButton(page);
-  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-};
-/** The whole fingerprint in the body of Report details, where it can be read and selected. */
-const fingerprint = (page: Page) =>
-  page.locator(".rt-report-foot .rt-details-value[data-mono]").first();
 /** Export is a button that opens a short list; choose one of its items. */
 const exportAs = async (page: Page, item: string) => {
   await page.getByRole("button", { name: "Export", exact: true }).click();
@@ -218,25 +207,10 @@ test("a fresh book is set up and the default statement is the fiscal year to dat
   expect(report.profitAndLoss.netIncome).toBe("1720.00");
   await expect(statement(page, "Profit and loss")).toContainText(shown.money("2100.00"));
   await expect(statement(page, "Profit and loss")).toContainText(shown.money("380.00"));
-  // The proof is one click away: "Report details" says only its name while it is closed, and neither the
-  // revision nor the fingerprint is on the page until it is opened.
-  await expect(detailsButton(page)).toHaveAttribute("aria-expanded", "false");
-  await expect(page.locator(".rt-report-foot .rt-details-preview")).toHaveCount(0);
-  await expect(fingerprint(page)).toBeHidden();
+  // No internal engine metadata (revisions, hashes, Report details) appears in the UI.
+  await expect(page.getByRole("button", { name: "Report details", exact: true })).toHaveCount(0);
   expect(await page.locator("body").innerText()).not.toContain(report.populationHash);
   expect(await page.locator("body").innerText()).not.toContain("Book revision");
-  await openDetails(page);
-  await expect(fingerprint(page)).toHaveText(report.populationHash);
-  await expect(fingerprint(page)).toBeVisible();
-  // Inside, the fingerprint has the button that copies all of it.
-  await expect(
-    page.locator(".rt-report-foot").getByRole("button", { name: "Copy fingerprint", exact: true }),
-  ).toBeVisible();
-  const foot = page.locator(".rt-report-foot");
-  await expect(foot).toContainText(report.bookRevision);
-  await expect(foot).toContainText("Cash basis");
-  await expect(foot).toContainText("USD");
-  await expect(foot).toContainText("2025");
   expect(errors).toEqual([]);
 });
 test("the table is on screen at once: the toolbar is one row of choices and the first row of the table is above the fold", async ({
@@ -750,10 +724,11 @@ test("a link made before the dates were chosen with the date range still opens, 
 
 test("a statement downloads as a file that says what it was built from, and prints without the page around it", async ({
   page,
+  request,
 }) => {
   await page.clock.setFixedTime(TODAY);
   await page.goto("/reports?tab=profit-loss");
-  const hash = await fingerprint(page).textContent();
+  const report = await api(request, "reports.get", { asOf: "2026-06-15" });
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     exportAs(page, "Download CSV"),
@@ -767,7 +742,7 @@ test("a statement downloads as a file that says what it was built from, and prin
   expect(text.startsWith("﻿Report,Profit and loss\r\n")).toBe(true);
   expect(text).toContain("Book,Harbor Studio");
   expect(text).toContain("Basis,cash");
-  expect(text).toContain(`Population hash,${hash}`);
+  expect(text).toContain(`Population hash,${report.populationHash}`);
   expect(text).toContain("Net income");
   // The list put itself away, and focus is back on its button for the person at the keyboard.
   await expect(page.getByRole("button", { name: "Export", exact: true })).toBeFocused();
@@ -782,12 +757,9 @@ test("a statement downloads as a file that says what it was built from, and prin
   await expect(page.locator(".rt-report-controls")).toBeHidden();
   await expect(page.getByRole("heading", { name: "Profit and loss", level: 1 })).toBeVisible();
   await expect(statement(page, "Profit and loss")).toBeVisible();
-  // The disclosure does not print; a plain line takes its place, so a page torn from a binder still
-  // says what it was built from.
-  await expect(page.locator(".rt-report-foot .rt-details")).toBeHidden();
-  await expect(page.locator(".rt-report-proof")).toBeVisible();
-  await expect(page.locator(".rt-report-proof")).toContainText(hash as string);
-  await expect(page.locator(".rt-report-proof")).toContainText("Book revision");
+  // No internal revision or fingerprint line is printed on paper.
+  await expect(page.locator(".rt-report-proof")).toHaveCount(0);
+  expect(await page.locator("main").innerText()).not.toContain("Book revision");
   // Whatever theme is on screen, the paper is white and the ink is black.
   await settle(page, "dark");
   const printed = await page.evaluate(() => {
@@ -911,14 +883,13 @@ test("both themes and both widths pass the accessibility scan and never scroll t
       await settle(page, theme);
       await scan(page, `${address} (${theme})`);
     }
-    // The Export list and Report details, opened.
+    // The Export list, opened.
     await page.goto("/reports?tab=profit-loss");
     await expect(page.locator(".rt-statement")).toBeVisible();
-    await openDetails(page);
     await page.getByRole("button", { name: "Export", exact: true }).click();
     await expect(page.getByRole("menuitem", { name: "Download CSV" })).toBeVisible();
     await settle(page, theme);
-    await scan(page, `/reports with the Export list and the details open (${theme})`);
+    await scan(page, `/reports with the Export list open (${theme})`);
     // The page every amount leads to, opened the way a person opens it.
     await page.goto("/reports?tab=profit-loss");
     await page

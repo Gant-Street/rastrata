@@ -211,7 +211,6 @@ export const words = {
   },
   sourcesTitle: "Where this list was read from",
   readAtLabel: "Read at",
-  versionLabel: "Version of the books",
   sourceRead: "Read",
   sourceUnread: "Could not be read",
   sourceChanges: (count: number): string => many(count, "change", "changes"),

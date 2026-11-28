@@ -528,95 +528,96 @@ export function InboxWorkspace(props: {
         <div class="rt-inbox-note-extra">{extra()}</div>
       </Show>
 
-      <FilterFold class="rt-inbox-filtering" open={foldOpen()} onOpenChange={setFoldOpen}>
-        <div class="rt-list-toolbar">
-          <TransactionViews
-            views={views()}
-            stale={props.refreshing ?? false}
-            onView={(id) => {
-              if (id !== "all") props.onTab(id);
-            }}
-            {...(props.renderViewLink ? { renderLink: props.renderViewLink } : {})}
-          />
-          <div class="rt-list-tools">
-            <Show when={accountChoices().length > 1 || props.filters.account !== ""}>
-              <AccountSelect
-                accounts={accountChoices()}
-                value={props.filters.account}
-                disabled={props.busy ?? false}
-                onChange={(key) => props.onFilters({ account: key })}
+      <div class="rt-inbox-panes" data-open={!narrow() && paneOpen() ? "" : undefined}>
+        <div class="rt-sheet rt-inbox-main">
+          <FilterFold class="rt-inbox-filtering" open={foldOpen()} onOpenChange={setFoldOpen}>
+            <div class="rt-list-toolbar">
+              <TransactionViews
+                views={views()}
+                stale={props.refreshing ?? false}
+                onView={(id) => {
+                  if (id !== "all") props.onTab(id);
+                }}
+                {...(props.renderViewLink ? { renderLink: props.renderViewLink } : {})}
               />
-            </Show>
-            <InboxSearch
+              <div class="rt-list-tools">
+                <Show when={accountChoices().length > 1 || props.filters.account !== ""}>
+                  <AccountSelect
+                    accounts={accountChoices()}
+                    value={props.filters.account}
+                    disabled={props.busy ?? false}
+                    onChange={(key) => props.onFilters({ account: key })}
+                  />
+                </Show>
+                <InboxSearch
+                  filters={props.filters}
+                  onChange={props.onFilters}
+                  searchRef={(element) => {
+                    searchInput = element;
+                  }}
+                />
+              </div>
+            </div>
+            <InboxFilterPanel
               filters={props.filters}
+              sources={props.sources}
+              sourceLabel={sourceLabel}
               onChange={props.onFilters}
-              searchRef={(element) => {
-                searchInput = element;
+              onSourceSettings={(source) => {
+                setSourceError("");
+                setDialogue({ kind: "source", source });
               }}
             />
-          </div>
-        </div>
-        <InboxFilterPanel
-          filters={props.filters}
-          sources={props.sources}
-          sourceLabel={sourceLabel}
-          onChange={props.onFilters}
-          onSourceSettings={(source) => {
-            setSourceError("");
-            setDialogue({ kind: "source", source });
-          }}
-        />
-      </FilterFold>
-      <Show when={covered()}>
-        <CoveredChip
-          coveredBy={props.filters.coveredBy}
-          onClear={() => props.onFilters({ coveredBy: "" })}
-        />
-      </Show>
-
-      {/* One bar above the rows: what is ticked and what can be done with it, or, with nothing ticked,
-          the suggestions and the one button that accepts them all. */}
-      <Show
-        when={props.selected.size > 0 || props.allMatching}
-        fallback={
-          <Show
-            when={
-              props.tab === "review" &&
-              props.suggestions > 0 &&
-              props.state === "ready" &&
-              !props.uncertain &&
-              !covered()
-            }
-          >
-            <AcceptBar
-              count={props.suggestions}
-              busy={(props.busy ?? false) || (props.refreshing ?? false)}
-              onAccept={acceptSuggested}
+          </FilterFold>
+          <Show when={covered()}>
+            <CoveredChip
+              coveredBy={props.filters.coveredBy}
+              onClear={() => props.onFilters({ coveredBy: "" })}
             />
           </Show>
-        }
-      >
-        <InboxSelectionBar
-          pageCount={props.selected.size}
-          matchingCount={props.matching}
-          allMatching={props.allMatching}
-          postCount={
-            selectedItems().filter((item) => item.status === "drafted" && !item.coveredBy).length
-          }
-          abilities={abilities()}
-          busy={(props.busy ?? false) || (props.refreshing ?? false)}
-          onSelectMatching={props.onSelectMatching}
-          onClear={props.onClearSelection}
-          onAccept={() => acceptRows()}
-          onCategorize={() => setDialogue({ kind: "categorize", target: target() })}
-          onExclude={() => setDialogue({ kind: "exclude", target: target() })}
-          onPost={() => setDialogue({ kind: "post", target: target() })}
-          onRestore={() => setDialogue({ kind: "restore", target: target() })}
-        />
-      </Show>
 
-      <div class="rt-inbox-panes" data-open={!narrow() && paneOpen() ? "" : undefined}>
-        <div class="rt-inbox-main">
+          {/* One bar above the rows: what is ticked and what can be done with it, or, with nothing ticked,
+              the suggestions and the one button that accepts them all. */}
+          <Show
+            when={props.selected.size > 0 || props.allMatching}
+            fallback={
+              <Show
+                when={
+                  props.tab === "review" &&
+                  props.suggestions > 0 &&
+                  props.state === "ready" &&
+                  !props.uncertain &&
+                  !covered()
+                }
+              >
+                <AcceptBar
+                  count={props.suggestions}
+                  busy={(props.busy ?? false) || (props.refreshing ?? false)}
+                  onAccept={acceptSuggested}
+                />
+              </Show>
+            }
+          >
+            <InboxSelectionBar
+              pageCount={props.selected.size}
+              matchingCount={props.matching}
+              allMatching={props.allMatching}
+              postCount={
+                selectedItems().filter((item) => item.status === "drafted" && !item.coveredBy)
+                  .length
+              }
+              abilities={abilities()}
+              busy={(props.busy ?? false) || (props.refreshing ?? false)}
+              onSelectMatching={props.onSelectMatching}
+              onClear={props.onClearSelection}
+              onAccept={() => acceptRows()}
+              onCategorize={() => setDialogue({ kind: "categorize", target: target() })}
+              onExclude={() => setDialogue({ kind: "exclude", target: target() })}
+              onPost={() => setDialogue({ kind: "post", target: target() })}
+              onRestore={() => setDialogue({ kind: "restore", target: target() })}
+            />
+          </Show>
+
           <InboxList
             items={props.items}
             totalCount={props.matching}
@@ -656,12 +657,14 @@ export function InboxWorkspace(props: {
             }
           />
           <Show when={props.state === "ready" && props.matching > props.pageSize}>
-            <Pager
-              count={props.matching}
-              page={props.page}
-              pageSize={props.pageSize}
-              onPageChange={props.onPage}
-            />
+            <div class="rt-inbox-pager-band">
+              <Pager
+                count={props.matching}
+                page={props.page}
+                pageSize={props.pageSize}
+                onPageChange={props.onPage}
+              />
+            </div>
           </Show>
           {/* What was set aside is one quiet line under the list. It is the door to those transactions,
               which are shown in place of the list, each with the way to bring it back. */}
@@ -696,7 +699,17 @@ export function InboxWorkspace(props: {
           }
         >
           <Show when={paneOpen()}>
-            <div class="rt-inbox-side">{detailPane()}</div>
+            <div
+              class="rt-sheet rt-inbox-side"
+              data-tone={
+                current().value?.item.status === "new" &&
+                (current().value?.proposals.length ?? 0) === 0
+                  ? "attention"
+                  : undefined
+              }
+            >
+              {detailPane()}
+            </div>
           </Show>
         </Show>
       </div>

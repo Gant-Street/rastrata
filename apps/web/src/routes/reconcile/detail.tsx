@@ -3,12 +3,9 @@ import { canonicalStatementBalance } from "@rastrata/application/reconcile-engin
 import {
   Button,
   DateValue,
-  Details,
-  DetailsList,
   Dialog,
   DialogClose,
   formatDate,
-  formatInstant,
   formatMoney,
   isNegativeMoney,
   listAccountLabel,
@@ -470,6 +467,9 @@ function RecordScreen(props: {
             <Status tone="neutral">
               {record().status === "voided" ? words.voided : words.completed}
             </Status>
+            <Show when={record().completedAt}>
+              {(completedAt) => <> · Completed {formatDate(completedAt())}</>}
+            </Show>
           </>
         }
         actions={
@@ -536,29 +536,6 @@ function RecordScreen(props: {
           </p>
         )}
       </Show>
-      <Details summary="Details">
-        <DetailsList
-          items={[
-            {
-              label: "Completed",
-              value: record().completedAt
-                ? formatInstant(record().completedAt ?? "")
-                : "not completed",
-            },
-            { label: "Book revision", value: record().snapshotRevision },
-            ...(record().recordHash
-              ? [
-                  {
-                    label: "Record fingerprint",
-                    value: record().recordHash as string,
-                    mono: true,
-                    copy: true,
-                  },
-                ]
-              : []),
-          ]}
-        />
-      </Details>
       <div class="rt-recon-actions">
         <a href="/reconcile">Back to Reconcile</a>
         <Show when={record().status === "completed"}>

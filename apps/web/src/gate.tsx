@@ -89,154 +89,155 @@ export function GateScreen(props: {
     }
   }
 
+  // Hold the first paint while checking the session so the sign-in card draws once and whole with zero layout shift
+  // (if the network takes over a second, `#root:empty::after` shows the quiet top rule).
   return (
-    <main class="gate rt-theme" aria-live="polite">
-      <div class="gate-card">
-        <Logo class="gate-logo" height={17} />
-        <Show when={state().step === "loading"}>
-          <p role="status">One moment…</p>
-        </Show>
-        <Show when={state().step === "done"}>
-          <p role="status">Opening your workspace…</p>
-        </Show>
-        <Show when={state()} keyed>
-          {(current) => (
-            <>
-              <Show when={current.step === "email" ? current : null} keyed>
-                {(email) => (
-                  <EmailStep
-                    state={email}
-                    pending={pending()}
-                    heading={setHeading}
-                    mount={props.mount ?? mountCaptcha}
-                    onSubmit={(address, token) =>
-                      void act(() => props.controller.submitEmail(address, token))
-                    }
-                    onPasskey={() => void act(() => props.controller.signInWithPasskey())}
-                  />
-                )}
-              </Show>
-              <Show when={current.step === "code" ? current : null} keyed>
-                {(code) => (
-                  <CodeStep
-                    state={code}
-                    pending={pending()}
-                    heading={setHeading}
-                    mount={props.mount ?? mountCaptcha}
-                    onSubmit={(value) => void act(() => props.controller.submitCode(value))}
-                    onResend={(token) => void act(() => props.controller.resend(token))}
-                    onOther={() => void act(() => props.controller.useAnotherAddress())}
-                  />
-                )}
-              </Show>
-              <Show when={current.step === "passkey" ? current : null} keyed>
-                {(offer) => (
-                  <PasskeyOffer
-                    state={offer}
-                    pending={pending()}
-                    heading={setHeading}
-                    onMake={() => void act(() => props.controller.makePasskey())}
-                    onSkip={() => void act(() => props.controller.skipPasskey())}
-                  />
-                )}
-              </Show>
-              <Show when={current.step === "workspaces" ? current : null} keyed>
-                {(workspaces) => {
-                  // Made once for this list (a prop written as an expression is read each time it is used).
-                  const deletion = props.controller.accountDeletion(workspaces.person.email);
-                  const passkeys = props.controller.accountPasskeys();
-                  return (
-                    <WorkspacesStep
-                      state={workspaces}
+    <Show when={state().step !== "loading"}>
+      <main class="gate rt-theme" aria-live="polite">
+        <div class="gate-card">
+          <Logo class="gate-logo" height={17} />
+          <Show when={state().step === "done"}>
+            <p role="status">Opening your workspace…</p>
+          </Show>
+          <Show when={state()} keyed>
+            {(current) => (
+              <>
+                <Show when={current.step === "email" ? current : null} keyed>
+                  {(email) => (
+                    <EmailStep
+                      state={email}
                       pending={pending()}
                       heading={setHeading}
-                      deletion={deletion}
-                      passkeys={passkeys}
-                      onOpen={(id) => props.controller.open(id)}
-                      onRestore={(id) => void act(() => props.controller.restore(id))}
-                      onCreate={(name) => void act(() => props.controller.createWorkspace(name))}
-                      onOther={() => void act(() => props.controller.useAnotherAddress())}
-                      onEverywhere={() => void act(() => props.controller.signOutEverywhere())}
+                      mount={props.mount ?? mountCaptcha}
+                      onSubmit={(address, token) =>
+                        void act(() => props.controller.submitEmail(address, token))
+                      }
+                      onPasskey={() => void act(() => props.controller.signInWithPasskey())}
                     />
-                  );
-                }}
-              </Show>
-              <Show when={current.step === "invitation" ? current : null} keyed>
-                {(invitation) => (
-                  <section aria-labelledby="gate-title" class="gate-form">
-                    <h1 id="gate-title" tabindex="-1" ref={setHeading}>
-                      Join {invitation.invitation.workspace}
-                    </h1>
-                    <p>
-                      You were asked to join <strong>{invitation.invitation.workspace}</strong> as{" "}
-                      {ROLE_PHRASE[invitation.invitation.role]}. You are signed in as{" "}
-                      <strong>{invitation.person.email}</strong>.
-                    </p>
-                    <Show when={invitation.error}>
-                      <Notice tone="problem" role="alert" title={invitation.error ?? ""} />
-                    </Show>
-                    <div class="gate-actions">
-                      <Button
-                        label="Accept and open the workspace"
+                  )}
+                </Show>
+                <Show when={current.step === "code" ? current : null} keyed>
+                  {(code) => (
+                    <CodeStep
+                      state={code}
+                      pending={pending()}
+                      heading={setHeading}
+                      mount={props.mount ?? mountCaptcha}
+                      onSubmit={(value) => void act(() => props.controller.submitCode(value))}
+                      onResend={(token) => void act(() => props.controller.resend(token))}
+                      onOther={() => void act(() => props.controller.useAnotherAddress())}
+                    />
+                  )}
+                </Show>
+                <Show when={current.step === "passkey" ? current : null} keyed>
+                  {(offer) => (
+                    <PasskeyOffer
+                      state={offer}
+                      pending={pending()}
+                      heading={setHeading}
+                      onMake={() => void act(() => props.controller.makePasskey())}
+                      onSkip={() => void act(() => props.controller.skipPasskey())}
+                    />
+                  )}
+                </Show>
+                <Show when={current.step === "workspaces" ? current : null} keyed>
+                  {(workspaces) => {
+                    // Made once for this list (a prop written as an expression is read each time it is used).
+                    const deletion = props.controller.accountDeletion(workspaces.person.email);
+                    const passkeys = props.controller.accountPasskeys();
+                    return (
+                      <WorkspacesStep
+                        state={workspaces}
                         pending={pending()}
-                        pendingLabel="Opening…"
-                        onClick={() => void act(() => props.controller.acceptInvitation())}
+                        heading={setHeading}
+                        deletion={deletion}
+                        passkeys={passkeys}
+                        onOpen={(id) => props.controller.open(id)}
+                        onRestore={(id) => void act(() => props.controller.restore(id))}
+                        onCreate={(name) => void act(() => props.controller.createWorkspace(name))}
+                        onOther={() => void act(() => props.controller.useAnotherAddress())}
+                        onEverywhere={() => void act(() => props.controller.signOutEverywhere())}
                       />
-                      <Button
-                        variant="secondary"
-                        label="Use a different email"
-                        onClick={() => void act(() => props.controller.useAnotherAddress())}
-                      />
-                    </div>
-                  </section>
-                )}
-              </Show>
-              <Show when={current.step === "problem" ? current : null} keyed>
-                {(problem) => (
-                  <section aria-labelledby="gate-title" class="gate-form">
-                    <h1 id="gate-title" tabindex="-1" ref={setHeading}>
-                      We could not go on
-                    </h1>
-                    <Notice tone="problem" role="alert" title={problem.message} />
-                    <Show when={problem.retry}>
-                      <Button label="Try again" onClick={() => window.location.reload()} />
-                    </Show>
-                    <Show when={!problem.retry}>
-                      <a class="gate-link" href="/">
-                        Go to the sign-in page
-                      </a>
-                    </Show>
-                  </section>
-                )}
-              </Show>
-            </>
-          )}
-        </Show>
-        <Show when={state().step === "email"}>
-          <p class="gate-fine">
-            By continuing, you agree to the{" "}
-            <a
-              href={`${SITE}/terms/`}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Terms (opens in a new tab)"
-            >
-              Terms
-            </a>{" "}
-            and{" "}
-            <a
-              href={`${SITE}/privacy/`}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Privacy Policy (opens in a new tab)"
-            >
-              Privacy Policy
-            </a>
-            .
-          </p>
-        </Show>
-      </div>
-    </main>
+                    );
+                  }}
+                </Show>
+                <Show when={current.step === "invitation" ? current : null} keyed>
+                  {(invitation) => (
+                    <section aria-labelledby="gate-title" class="gate-form">
+                      <h1 id="gate-title" tabindex="-1" ref={setHeading}>
+                        Join {invitation.invitation.workspace}
+                      </h1>
+                      <p>
+                        You were asked to join <strong>{invitation.invitation.workspace}</strong> as{" "}
+                        {ROLE_PHRASE[invitation.invitation.role]}. You are signed in as{" "}
+                        <strong>{invitation.person.email}</strong>.
+                      </p>
+                      <Show when={invitation.error}>
+                        <Notice tone="problem" role="alert" title={invitation.error ?? ""} />
+                      </Show>
+                      <div class="gate-actions">
+                        <Button
+                          label="Accept and open the workspace"
+                          pending={pending()}
+                          pendingLabel="Opening…"
+                          onClick={() => void act(() => props.controller.acceptInvitation())}
+                        />
+                        <Button
+                          variant="secondary"
+                          label="Use a different email"
+                          onClick={() => void act(() => props.controller.useAnotherAddress())}
+                        />
+                      </div>
+                    </section>
+                  )}
+                </Show>
+                <Show when={current.step === "problem" ? current : null} keyed>
+                  {(problem) => (
+                    <section aria-labelledby="gate-title" class="gate-form">
+                      <h1 id="gate-title" tabindex="-1" ref={setHeading}>
+                        We could not go on
+                      </h1>
+                      <Notice tone="problem" role="alert" title={problem.message} />
+                      <Show when={problem.retry}>
+                        <Button label="Try again" onClick={() => window.location.reload()} />
+                      </Show>
+                      <Show when={!problem.retry}>
+                        <a class="gate-link" href="/">
+                          Go to the sign-in page
+                        </a>
+                      </Show>
+                    </section>
+                  )}
+                </Show>
+              </>
+            )}
+          </Show>
+          <Show when={state().step === "email"}>
+            <p class="gate-fine">
+              By continuing, you agree to the{" "}
+              <a
+                href={`${SITE}/terms/`}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Terms (opens in a new tab)"
+              >
+                Terms
+              </a>{" "}
+              and{" "}
+              <a
+                href={`${SITE}/privacy/`}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Privacy Policy (opens in a new tab)"
+              >
+                Privacy Policy
+              </a>
+              .
+            </p>
+          </Show>
+        </div>
+      </main>
+    </Show>
   );
 }
 

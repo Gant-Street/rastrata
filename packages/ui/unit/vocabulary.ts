@@ -276,37 +276,13 @@ export const exemptions: readonly Exemption[] = [
   },
   {
     rule: "machine-detail",
-    file: "packages/ui/src/shadow/words.ts",
-    text: "Book revision",
-    reason: "the label of a fact shown under Details, one click from the prepared entry",
-  },
-  {
-    rule: "machine-detail",
     file: "packages/ui/src/reports/monthly-csv.ts",
     reason: "the rows of a CSV file keep their own names (Book revision, Population hash)",
   },
   {
-    rule: "machine-detail",
-    file: "packages/ui/src/reports/messages.ts",
-    reason:
-      "labels and help for a fact shown under Details (Report details: Book revision, Fingerprint)",
-  },
-  {
-    rule: "machine-detail",
-    file: "packages/ui/src/tax/words.ts",
-    reason:
-      "labels and help for a fact shown under Details (Pack details: Book revision, the manifest's SHA-256)",
-  },
-  {
-    rule: "machine-detail",
-    file: "packages/ui/src/accounting/words.ts",
-    reason:
-      "labels for the facts under Details on the Transactions list and the entry page (revision, population, source)",
-  },
-  {
     rule: "source-id",
     file: "packages/ui/src/accounting/words.ts",
-    reason: "the label of the source event under Details on the entry page",
+    reason: "the label of the source event under Where this entry came from on the entry page",
   },
   {
     rule: "chart-advanced",
@@ -315,34 +291,10 @@ export const exemptions: readonly Exemption[] = [
       "the advanced columns of the chart (behind Show advanced columns) and the tag editor's fields name the tags",
   },
   {
-    rule: "machine-detail",
-    file: "packages/ui/src/ingest/parts.tsx",
-    text: "Fingerprint of those transactions",
-    reason: "the label of a fact shown under Details on a transaction in For review",
-  },
-  {
-    rule: "machine-detail",
-    file: "apps/web/src/routes/reconcile/detail.tsx",
-    text: "Record fingerprint",
-    reason: "the label of a fact shown under Details on a finished reconciliation",
-  },
-  {
-    rule: "machine-detail",
-    file: "apps/web/src/routes/reconcile/detail.tsx",
-    text: "Book revision",
-    reason:
-      "the label of the books' own count of changes the record was finished against, shown under Details on a finished reconciliation",
-  },
-  {
-    rule: "machine-detail",
-    file: "packages/ui/src/accounting/chart-words.ts",
-    reason: "the label of the chart's revision, shown under Details on the Chart of accounts page",
-  },
-  {
     rule: "chart-advanced",
     file: "packages/ui/src/accounting/chart-words.ts",
     reason:
-      "the tags in force are under Details, and the cash-flow class and role key are under Advanced in the New account drawer, shut until asked for",
+      "the cash-flow class and role key are under Advanced in the New account drawer, shut until asked for",
   },
   {
     rule: "iso-date",

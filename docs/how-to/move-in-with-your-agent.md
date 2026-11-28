@@ -298,5 +298,5 @@ agent's runbook says what to do with a flag: tell the owner, and go on treating 
 
 `bun scripts/intake-harness.ts` writes a synthetic move-in folder, starts a service, and drives the
 steps above through the command line alone, with a negative control for each gate, then prints a table
-of what passed. See the [intake lane record](../reference/program/intake.md).
+of what passed. See the intake lane record.
 <!-- help: end -->

@@ -194,7 +194,7 @@ test("a fresh book: Home offers the opening balances, and the cutover date is re
   await expect(page).toHaveURL(/\/settings\/bring-in$/);
   await page
     .locator("main")
-    .getByRole("link", { name: /^Start date and opening balances/ })
+    .getByRole("link", { name: /^Start from a date/ })
     .click();
   await expect(page).toHaveURL(/\/opening$/);
   const heading = page.getByRole("heading", { level: 1, name: "Opening balances" });
@@ -420,11 +420,10 @@ test("the entry is prepared, posted and held by the ledger exactly as typed", as
   await expect(
     page.getByText("Prepared. This is the exact entry the ledger will post."),
   ).toBeVisible();
-  // The revision and the plan's hash are machine detail: one click away, under Details.
-  await expect(page.getByText("Book revision", { exact: true })).toBeHidden();
-  await page.getByRole("button", { name: "Details" }).click();
-  await expect(page.getByText("Book revision", { exact: true })).toBeVisible();
-  await expect(page.getByText(/^[0-9a-f]{64}$/)).toBeVisible();
+  // No internal revision or plan hash is shown in the UI.
+  await expect(page.getByText("Book revision", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Details", exact: true })).toHaveCount(0);
+  await expect(page.getByText(/^[0-9a-f]{64}$/)).toHaveCount(0);
   // Prepared is not posted.
   expect((await api(request, "journal.list", { status: "Posted" })).entries).toEqual([]);
 

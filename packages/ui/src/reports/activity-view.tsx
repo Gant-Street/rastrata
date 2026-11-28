@@ -5,7 +5,6 @@ import { Amount } from "./amount";
 import type { AccountActivityData } from "./data";
 import { describeRange } from "./period";
 import { ReportContext } from "./report-context";
-import { ReportDetails } from "./report-details";
 import { ReportHero } from "./report-hero";
 import { DateValue } from "../date-value";
 
@@ -146,12 +145,6 @@ export function AccountActivityView(props: {
           />
         </div>
       </Show>
-      <ReportDetails
-        revision={props.data.revision}
-        populationHash={props.data.populationHash}
-        basis={props.data.basis}
-        currency={props.data.currency}
-      />
     </div>
   );
 }

@@ -1,17 +1,27 @@
 import { readAccountTags } from "../../account-tags.ts";
 import type {
   LargestKind,
+  PayeeTotals,
   ReportBasis,
   ReportComparisonKind,
   ReportShare,
   ReportStatement,
+  VarianceCompare,
 } from "../../client-contracts.gen.ts";
+import { ApplicationError } from "../../errors.ts";
 import { compileGeneralLedger } from "../../reports/activity.ts";
 import { compileCashFlow } from "../../reports/cash-flow.ts";
+import { reportContext, resolveRange } from "../../reports/columns.ts";
 import type { ReportOptions } from "../../reports/core.ts";
 import { exportStatement } from "../../reports/export.ts";
 import { compileLargest, LARGEST_DEFAULT_LIMIT } from "../../reports/largest.ts";
+import {
+  compileVariance,
+  defaultVarianceFrom,
+  recurringPayeeWindow,
+} from "../../reports/variance.ts";
 import { reportCalendar } from "../../reports/window.ts";
+import { callOperation } from "../shadow/operations.ts";
 import type { SliceContext, SliceHandlers } from "../types.ts";
 
 const text = (input: Record<string, unknown>, key: string): string => String(input[key]);
@@ -85,6 +95,63 @@ export const reportsHandlers: SliceHandlers = {
   },
   "reports.calendar": async (_input, { service }) =>
     reportCalendar((await service.readAggregate()).aggregate.state),
+  "reports.variance": async (input, context) => {
+    const { service } = context;
+    const { aggregate } = await service.readAggregate(revisionOf(input));
+    const asOf = text(input, "asOf");
+    const basis = input.basis !== undefined ? (text(input, "basis") as ReportBasis) : undefined;
+    const fromInput = input.from !== undefined ? text(input, "from") : undefined;
+    const booksStartOn = service.setupState()?.booksStartOn;
+    const ctx = reportContext(aggregate.state, asOf, basis);
+    const range = resolveRange(ctx, asOf, fromInput ?? defaultVarianceFrom(ctx, asOf));
+    const window = recurringPayeeWindow(range.from, asOf, ctx.calendar.firstDate, booksStartOn);
+
+    let payeesTotals: Pick<PayeeTotals, "months" | "rows"> | undefined;
+    let payeesUnavailable = false;
+    if (window !== null) {
+      try {
+        const rows: PayeeTotals["rows"][number][] = [];
+        let months: PayeeTotals["months"];
+        for (let page = 1; page <= 5; page++) {
+          const reply = await callOperation<PayeeTotals>(context, "payees.totals", {
+            from: window.from,
+            asOf: window.to,
+            byMonth: true,
+            page,
+            pageSize: 100,
+            ...(input.revision !== undefined ? { revision: text(input, "revision") } : {}),
+          });
+          months = reply.months;
+          rows.push(...reply.rows);
+          if (reply.rows.length === 0 || page * reply.pageSize >= reply.rowCount) break;
+        }
+        payeesTotals = { ...(months ? { months } : {}), rows };
+      } catch (cause) {
+        if (cause instanceof ApplicationError) payeesUnavailable = true;
+        else throw cause;
+      }
+    }
+
+    return compileVariance(
+      aggregate.state,
+      {
+        asOf,
+        ...(fromInput !== undefined ? { from: fromInput } : {}),
+        ...(basis !== undefined ? { basis } : {}),
+        ...(input.compare !== undefined
+          ? { compare: text(input, "compare") as VarianceCompare }
+          : {}),
+        ...(input.minAmount !== undefined ? { minAmount: text(input, "minAmount") } : {}),
+        ...(input.minPercent !== undefined ? { minPercent: Number(input.minPercent) } : {}),
+      },
+      {
+        tags: tagsFor(service, input),
+        ...(booksStartOn !== undefined ? { booksStartOn } : {}),
+        ...(payeesTotals !== undefined ? { payeesTotals } : {}),
+        payeesUnavailable,
+      },
+    );
+  },
   "activity.get": (input, { service }) =>
     service.accountActivity({
       accountId: text(input, "accountId"),

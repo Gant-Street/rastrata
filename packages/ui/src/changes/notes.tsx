@@ -42,7 +42,6 @@ export function ChangesNotes(props: { list: ChangeListView; timeZone?: string | 
       label: words.readAtLabel,
       value: formatInstant(props.list.asOf, { timeZone: props.timeZone }),
     },
-    { label: words.versionLabel, value: props.list.revision, mono: true },
   ];
   const withheld = () =>
     props.list.sources.flatMap((source) => (source.withheld ? [source.withheld] : []));

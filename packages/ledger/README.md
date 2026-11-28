@@ -2,7 +2,7 @@
 
 An initial internal persistence layer around `@rastrata/kernel`, targeting one
 SQLite-backed Cloudflare Durable Object per book. **Not production-ready.**
-The [ledger contract](../../docs/reference/production-ledger.md) owns requirements,
+The ledger contract owns requirements,
 acceptance cases, implementation tradeoffs, and remaining work.
 
 The internal `IndexedLedgerOwner` can explicitly select
@@ -300,7 +300,7 @@ to measure the kernel only; no 100% ledger coverage claim is made.
 `bun run probe:capacity` is an opt-in local capacity investigation, not a fast test
 or Cloudflare load test. It writes raw evidence under root `coverage/ledger-capacity/`
 and exits nonzero when the evaluation target is not reached. See the
-[measured production-capacity blockers](../../docs/reference/reviews/ledger-capacity-2026-09-05.md).
+measured production-capacity blockers.
 `bun run probe:compact-capacity` runs the same workload and 10,000-sale target
 against the explicitly selected compact format, capturing source identities,
 worker output and the fail-closed target assessment under the same evidence root.

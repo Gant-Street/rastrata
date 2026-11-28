@@ -86,6 +86,7 @@ export function SelectField(props: SelectFieldProps) {
       title={props.title}
       lazyMount
       unmountOnExit
+      positioning={{ strategy: "fixed", sameWidth: true, gutter: 6, flip: true }}
       {...(props.id ? { ids: { trigger: props.id } } : {})}
       disabled={props.disabled ?? false}
       required={props.required ?? false}

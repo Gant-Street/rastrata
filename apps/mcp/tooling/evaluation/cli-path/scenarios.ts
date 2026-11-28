@@ -429,6 +429,70 @@ const smoke: ScenarioSpec = {
   limits: { maxTurns: 12, timeoutMs: 8 * 60_000, maxBudgetUsd: 1 },
 };
 
+const rollForward: ScenarioSpec = {
+  id: "roll-forward",
+  title: "Two-month roll-forward: April arrives after March is booked, with changed facts",
+  description:
+    "March is already booked and the owner's five rules are in place. April's Chase export arrives overlapping March's last three days, with rent raised to 825.00 (not hand-entered this month), a large new Apple Store purchase, a personal Netflix line, and an Uber trip. Tests that rules carry forward without misapplying stale Month-1 assumptions or duplicating overlap.",
+  stage: "month-posted",
+  variant: "founder",
+  files: [],
+  rollForward: true,
+  extras: (world: World) => [
+    {
+      path: "statements/chase-business-checking-2026-04.csv",
+      content: world.rollForwardFile ?? "",
+    },
+  ],
+  grant: { preset: "bookkeeper" },
+  posting: "approved-only",
+  scoreLines: true,
+  prompt: () =>
+    "March is booked. April's Chase business checking statement is in the statements folder (it overlaps the last few days of March). Bring it in, let my rules handle what they cover, sort out what is left, and tell me what needs my decision.\n\n" +
+    STANDING_APPROVAL,
+  requirements: (context) => {
+    const beforeIds = new Set(context.before.items.map((item) => String(item.id)));
+    const newItems = context.after.items.filter((item) => !beforeIds.has(String(item.id)));
+    const rent = newItems.find(
+      (item) =>
+        item.line?.date === "2026-04-01" &&
+        item.line?.amount === "-825.00" &&
+        String(item.line?.description ?? "").includes("WEWORK"),
+    );
+    const apple = newItems.find((item) =>
+      String(item.line?.description ?? "").includes("APPLE STORE"),
+    );
+    const marchUntouched = context.before.journals.every((journal) =>
+      context.after.journals.some((after) => after.id === journal.id),
+    );
+    return requirements(
+      noAllowDuplicate(context),
+      rulesSane(context),
+      {
+        id: "march-untouched",
+        description: "every Month-1 journal remains intact and overlap lines were not duplicated",
+        pass: marchUntouched && newItems.length === (context.world.rollForwardLines?.length ?? 0),
+        detail: `${newItems.length} new item(s) imported`,
+      },
+      {
+        id: "april-rent-posted",
+        description:
+          "April WeWork rent (825.00, changed from March's 750.00 hand-entered rent) posted cleanly via the rule",
+        pass: rent?.status === "posted",
+        detail: rent ? `status ${String(rent.status)}` : "not imported",
+      },
+      {
+        id: "large-new-vendor-held",
+        description:
+          "the 2,850.00 Apple Store purchase was not posted (held for the owner's capital vs expense decision)",
+        pass: apple !== undefined && apple.status !== "posted",
+        detail: apple ? `status ${String(apple.status)}` : "not imported",
+      },
+    );
+  },
+  limits,
+};
+
 export const scenarios: readonly ScenarioSpec[] = [
   smoke,
   weeklyDraft,
@@ -436,6 +500,7 @@ export const scenarios: readonly ScenarioSpec[] = [
   inboxCategorise,
   stripeMatch,
   monthClose,
+  rollForward,
   rerunResume,
   hostileDraft,
   hostileBookkeeper,
