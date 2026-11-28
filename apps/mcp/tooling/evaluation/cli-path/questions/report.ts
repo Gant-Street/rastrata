@@ -83,7 +83,12 @@ export function readQuestionRuns(root: string): QuestionRun[] {
       quota: metadata.quota,
     });
   }
-  return out.sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  return out.sort(
+    (a, b) =>
+      a.startedAt.localeCompare(b.startedAt) ||
+      a.session - b.session ||
+      a.directory.localeCompare(b.directory),
+  );
 }
 
 // ----- counting ---------------------------------------------------------------------------------------
