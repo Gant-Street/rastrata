@@ -17,11 +17,26 @@
 
 /* ---- The year ------------------------------------------------------------------------------ */
 
+/* The choices on the left, the one Export menu on the right; on a phone the menu goes under the choices. */
 .rt-tax-yearbar {
-  display: grid;
-  /* One column that can shrink: without it the widest choice sets the width, and a phone scrolls sideways. */
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--rt-space-2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rt-space-3) var(--rt-space-6);
+}
+
+.rt-tax-yearbar-controls {
+  /* It can shrink: without it the widest choice sets the width, and a phone scrolls sideways. */
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+
+.rt-tax-yearbar-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--rt-space-3);
 }
 
 .rt-tax-yearbar-controls {
@@ -53,6 +68,11 @@
   box-shadow: var(--rt-shadow-sheet);
 }
 
+.rt-tax-page > .rt-sectiontabs {
+  padding-inline: clamp(1rem, 2.5vw, 1.5rem);
+  border-bottom: 1px solid var(--rt-divider);
+}
+
 .rt-tax-tabs .rt-tax-yearbar {
   padding: 0.875rem clamp(1rem, 2.5vw, 1.5rem);
   background: var(--rt-well);
@@ -70,17 +90,54 @@
 
 /* ---- Before the figures are relied on ------------------------------------------------------ */
 
-/* Three kinds of check, by what they ask of the person: orange rows (acting would change the figures),
-   plain notes (a fact about the figures) and a closed line of grey good practice. A normal book shows at
-   most the notes and the closed line. */
-.rt-tax-checks {
-  display: grid;
-  gap: var(--rt-space-3);
-  padding: 1rem clamp(1rem, 2.5vw, 1.5rem) 0;
+/* One line under the row of choices: an orange cell and how many things to review, or the year ready in
+   ink, and the button that opens the checklist. */
+.rt-tax-readiness {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rt-space-2) var(--rt-space-4);
+  min-height: 3rem;
+  padding: 0.5rem clamp(1rem, 2.5vw, 1.5rem);
+  border-bottom: 1px solid var(--rt-divider);
 }
 
-.rt-tax-checks:not(:has(*)) {
-  display: none;
+.rt-tax-readiness-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rt-space-2);
+  margin: 0;
+  margin-inline-end: auto;
+  font-weight: 600;
+}
+
+/* The ready state's cell: the wordmark's square, empty, in ink. */
+.rt-tax-readiness-cell {
+  display: inline-block;
+  width: 0.625rem;
+  height: 0.625rem;
+  border: 1.5px solid var(--rt-ink);
+}
+
+.rt-tax-readiness-stale {
+  color: var(--rt-muted);
+  font-size: 0.875rem;
+}
+
+.rt-tax-checklist-popup {
+  display: grid;
+  gap: var(--rt-space-3);
+  width: min(30rem, calc(100vw - 2rem));
+  max-width: min(30rem, calc(100vw - 2rem));
+  max-height: min(34rem, calc(100vh - 8rem));
+  overflow: auto;
+  padding: 0.875rem 1rem 0.5rem;
+}
+
+.rt-tax-checklist-title {
+  margin: 0;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 .rt-tax-checklist {
@@ -88,6 +145,11 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-tax-checklist > .rt-tax-check:last-child {
+  border-bottom: 0;
 }
 
 .rt-tax-check {
@@ -111,13 +173,9 @@
   margin: 0;
 }
 
-/* Orange rows come first, under a heavy rule: they are what changes the figures. */
-.rt-tax-attention {
-  border-top: var(--rt-rule);
-}
-
-/* Good practice is quiet: grey words, and a hollow square for what is not done yet, a tick for what is. */
-.rt-tax-check[data-severity="calm"] {
+/* Good practice is quiet: grey words, and a hollow square for what is not done yet, a tick for what is.
+   What to review comes first, in the text's own colour, beside its orange cell. */
+.rt-tax-check:not([data-state="attention"]) {
   color: var(--rt-muted);
 }
 
@@ -125,7 +183,7 @@
   content: "";
   width: 0.625rem;
   height: 0.625rem;
-  border: 2px solid var(--rt-muted);
+  border: 1.5px solid var(--rt-muted);
 }
 
 .rt-tax-check-title {
@@ -135,7 +193,7 @@
   gap: var(--rt-space-1) var(--rt-space-3);
 }
 
-.rt-tax-check[data-severity="calm"] .rt-tax-check-title strong {
+.rt-tax-check .rt-tax-check-title strong {
   color: var(--rt-text);
 }
 
@@ -157,25 +215,90 @@
   font-weight: 700;
 }
 
-/* A note is a plain sentence under the choices: a fact about the figures, in quiet type. */
+/* A note is a plain sentence at the foot of the checklist: a fact about the figures, in quiet type. */
 .rt-tax-about {
   display: grid;
   gap: var(--rt-space-1);
   margin: 0;
-  padding: 0;
+  padding: 0 0 var(--rt-space-2);
   list-style: none;
 }
 
 .rt-tax-about p {
-  max-width: 54rem;
   margin: 0;
   font-size: 0.875rem;
   line-height: 1.5;
   color: var(--rt-muted);
 }
 
-.rt-tax-goodpractice .rt-tax-checklist {
-  margin-top: var(--rt-space-2);
+/* ---- Notes and sources, in a help popover ---------------------------------------------------- */
+
+.rt-tax-tip {
+  display: grid;
+  gap: var(--rt-space-3);
+  max-height: min(26rem, calc(100vh - 10rem));
+  overflow: auto;
+}
+
+.rt-tax-tip-lead,
+.rt-tax-tip-note {
+  display: grid;
+  gap: var(--rt-space-1);
+}
+
+/* ---- The figures at a glance ----------------------------------------------------------------- */
+
+/* Home's clipped-edge strip, inside the tax sheet: a pale frame under one ink rule, the cells divided by
+   pale lines. Nothing in it is a link, so a cell does not light up under the pointer. */
+.rt-tax-kpi {
+  border: 1px solid var(--rt-divider);
+  border-top: var(--rt-rule);
+}
+
+.rt-tax-kpi .rt-kpi-item:hover {
+  background: transparent;
+}
+
+.rt-tax-kpi .rt-kpi-label {
+  display: flex;
+  align-items: center;
+  gap: var(--rt-space-1);
+  min-height: 1.75rem;
+}
+
+/* A cell that says words (none selected, all set) is set smaller than one that says a figure. */
+.rt-tax-kpi .rt-kpi-value[data-text] {
+  display: flex;
+  align-items: center;
+  gap: var(--rt-space-2);
+  font-size: 1.125rem;
+  letter-spacing: -0.02em;
+}
+
+.rt-tax-kpi .rt-kpi-note {
+  margin-top: var(--rt-space-1);
+}
+
+@media (max-width: 40rem) {
+  /* On a phone each figure is a row: its name on the left, the figure on the right. */
+  .rt-tax-kpi .rt-kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rt-tax-kpi .rt-kpi-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 0.75rem 1rem;
+  }
+
+  .rt-tax-kpi .rt-kpi-value {
+    font-size: 1.25rem;
+    justify-content: end;
+  }
+
+  .rt-tax-kpi .rt-kpi-note {
+    grid-column: 1 / -1;
+  }
 }
 
 /* ---- Tabs ---------------------------------------------------------------------------------- */
@@ -229,11 +352,49 @@
   background: var(--rt-surface-subtle);
 }
 
-.rt-tax-worksheet tfoot th,
-.rt-tax-worksheet tfoot td {
-  border-top: 3px double var(--rt-ink);
-  font-size: 1.125rem;
+/* A line the books cannot know, shown only with the empty form lines: plain grey words, a normal hairline. */
+.rt-tax-untracked {
+  color: var(--rt-muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.rt-tax-worksheet-table {
+  display: grid;
+  gap: var(--rt-space-3);
+  min-width: 0;
+}
+
+/* The table's title on the left, the empty-lines choice and the notes on the right. */
+.rt-tax-tablehead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rt-space-2) var(--rt-space-4);
+}
+
+.rt-tax-tablehead > h2 {
+  margin: 0;
+  font-size: 1rem;
   font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.rt-tax-tablehead-dates,
+.rt-tax-tablehead-draft {
+  color: var(--rt-muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.rt-tax-tablehead-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rt-space-2) var(--rt-space-3);
 }
 
 /* At a phone's width the line's label wraps and both columns of figures stay beside it: the columns are as wide
@@ -304,11 +465,7 @@
 
 .rt-tax-unmapped,
 .rt-tax-reconciliation,
-.rt-tax-notes,
-.rt-tax-threshold,
-.rt-tax-accounts,
 .rt-tax-vendorlist,
-.rt-tax-payees,
 .rt-tax-preview,
 .rt-tax-history {
   display: grid;
@@ -316,14 +473,11 @@
   min-width: 0;
 }
 
+.rt-tax-unmapped > h2,
 .rt-tax-unmapped > h3,
+.rt-tax-reconciliation > h2,
 .rt-tax-reconciliation > h3,
-.rt-tax-threshold > h3,
-.rt-tax-accounts > h3,
-.rt-tax-vendorlist h3,
-.rt-tax-payees > h3,
 .rt-tax-preview > h3,
-.rt-tax-history > h3,
 .rt-tax-imported > h3 {
   margin: 0;
   padding-top: var(--rt-space-3);
@@ -333,8 +487,7 @@
   letter-spacing: -0.02em;
 }
 
-.rt-tax-unmapped p,
-.rt-tax-notes p {
+.rt-tax-unmapped p {
   margin: 0;
 }
 
@@ -348,16 +501,11 @@
   font-weight: 700;
 }
 
-.rt-tax-notes ul,
 .rt-tax-sources {
   display: grid;
   gap: var(--rt-space-2);
-  margin: 0;
+  margin: var(--rt-space-1) 0 0;
   padding-left: 1.25rem;
-}
-
-.rt-tax-sources {
-  margin-top: var(--rt-space-1);
   font-size: 0.875rem;
 }
 
@@ -384,8 +532,7 @@
 
 .rt-tax-pack-actions,
 .rt-tax-filepick-actions,
-.rt-tax-importactions,
-.rt-tax-exports {
+.rt-tax-importactions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -398,10 +545,11 @@
   min-width: 0;
 }
 
-/* A pack the books have moved on from is marked as not current by its edge, and its words keep their contrast. */
+/* A pack the books have moved on from is marked as not current by a broken rule over it, and its words
+   keep their contrast. */
 .rt-tax-pack-built[data-stale] {
-  padding-inline-start: var(--rt-space-4);
-  border-inline-start: 4px dashed var(--rt-muted);
+  padding-block-start: var(--rt-space-3);
+  border-top: 2px dashed var(--rt-muted);
 }
 
 .rt-tax-pack-facts {
@@ -443,7 +591,7 @@ table.rt-tax-files th {
   border-top: 0;
 }
 
-.rt-tax-accountant {
+.rt-tax-export {
   display: grid;
   gap: var(--rt-space-6);
   min-width: 0;
@@ -466,17 +614,34 @@ table.rt-tax-files th {
   max-width: 54rem;
 }
 
-.rt-tax-threshold-amount {
+/* The accounts that hold contractor payments, chosen in a dialog: a search box, then the suggested and
+   active accounts, then the rest, each a row with its code at the end. */
+.rt-tax-pickerdialog {
+  width: min(34rem, calc(100vw - 2rem));
+}
+
+.rt-tax-picker {
+  display: grid;
+  gap: var(--rt-space-4);
+  max-height: min(26rem, calc(100vh - 16rem));
+  overflow: auto;
+}
+
+.rt-tax-pickergroup {
+  display: grid;
+  gap: var(--rt-space-1);
+}
+
+.rt-tax-pickergroup > h3 {
   margin: 0;
-  font-size: 2rem;
-  font-weight: 700;
-  letter-spacing: -0.04em;
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
 }
 
 .rt-tax-accountchoices {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr));
-  gap: var(--rt-space-2) var(--rt-space-6);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -484,9 +649,11 @@ table.rt-tax-files th {
 
 .rt-tax-accountchoices > li {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--rt-space-2);
+  justify-content: space-between;
+  gap: var(--rt-space-3);
+  padding-block: var(--rt-space-2);
+  border-bottom: 1px solid var(--rt-divider);
 }
 
 /* The name is the choice; the account's code stays beside it, muted, as it does in a list of accounts. */
@@ -495,12 +662,32 @@ table.rt-tax-files th {
   font: 0.8125rem / 1.5 var(--rt-mono);
 }
 
+.rt-tax-statusplain {
+  color: var(--rt-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+/* The list's head: its title (or the segments that switch between vendors and payees) on the left, Add a
+   vendor on the right. No rule of its own: the table under it has its header band. */
 .rt-tax-sectionhead {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--rt-space-3);
+}
+
+.rt-tax-sectionhead > h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* Add a vendor stays at the end, beside the title or the segments. */
+.rt-tax-sectionhead > .rt-button {
+  margin-inline-start: auto;
 }
 
 .rt-tax-vendortable td small,
@@ -522,21 +709,51 @@ table.rt-tax-files th {
   list-style: none;
 }
 
-.rt-tax-totals {
+.rt-tax-totals,
+.rt-tax-vendors > .rt-tax-totals {
   margin: 0;
+  max-width: none;
   padding-top: var(--rt-space-3);
   border-top: 1px solid var(--rt-divider);
   font-weight: 700;
 }
 
+/* A vendor is added and changed in a sheet at the side, as a payee and an account are. It is as wide as its
+   fields need and never wider than the screen; its padding is inside its width, so on a phone nothing runs
+   off the edge. */
+.rt-tax-vendorsheet {
+  box-sizing: border-box;
+  width: min(36rem, 100%);
+  padding-bottom: 0;
+}
+
+/* The buttons stay at the foot of the screen while the form is taller than it, so Save is never below the
+   fold; and a field that takes focus is scrolled clear of them. */
+.rt-tax-vendorsheet .rt-dialog-actions {
+  position: sticky;
+  bottom: 0;
+  margin-top: var(--rt-space-4);
+  padding-bottom: var(--rt-space-4);
+  background: var(--rt-surface);
+}
+
+.rt-positioner:has(.rt-tax-vendorsheet) {
+  scroll-padding-bottom: 6rem;
+}
+
+.rt-tax-vendorsheet .rt-field {
+  max-width: none;
+}
+
 .rt-tax-vendorform {
   display: grid;
   gap: var(--rt-space-4);
+  min-width: 0;
 }
 
 .rt-tax-formrow {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
   gap: var(--rt-space-4);
   align-items: start;
 }
@@ -551,19 +768,13 @@ table.rt-tax-files th {
 
 /* ---- Sales tax ----------------------------------------------------------------------------- */
 
-.rt-tax-salescontrols {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: var(--rt-space-4) var(--rt-space-6);
-}
-
-.rt-tax-salescontrols .rt-field {
-  min-width: 12rem;
-}
-
-.rt-tax-salescontrols p {
+.rt-tax-salesaccount {
   margin: 0;
+}
+
+/* The vendor sheet's tabs: the panels keep the form's own spacing. */
+.rt-tax-vendorform .rt-tabs [role="tabpanel"] {
+  padding-top: var(--rt-space-4);
 }
 
 .rt-tax-salestable tfoot th,
@@ -583,16 +794,16 @@ table.rt-tax-files th {
   color: var(--rt-muted);
 }
 
+/* No sales tax account: the empty state, then the liability accounts that could be the one. */
 .rt-tax-noaccount {
   display: grid;
   gap: var(--rt-space-3);
-  padding: var(--rt-space-3) 0 var(--rt-space-4);
-  border-top: var(--rt-rule);
-  border-bottom: 1px solid var(--rt-divider);
 }
 
-.rt-tax-noaccount > * {
+.rt-tax-noaccount > h3 {
   margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
 }
 
 .rt-tax-candidates {
@@ -714,15 +925,8 @@ table.rt-tax-files th {
     padding-inline: var(--rt-space-2);
   }
 
-  .rt-tax-worksheet tbody th[scope="row"],
-  .rt-tax-worksheet tfoot th[scope="row"] {
+  .rt-tax-worksheet tbody th[scope="row"] {
     min-width: 7rem;
-  }
-
-  /* The net line is the largest figure on the page; at a phone's width it is set a little smaller, so it fits. */
-  .rt-table.rt-tax-worksheet tfoot th,
-  .rt-table.rt-tax-worksheet tfoot td {
-    font-size: 1rem;
   }
 
   /* An entry's status moves under the entry on a phone, so the date and the two figures keep their room. */
@@ -757,14 +961,9 @@ table.rt-tax-files th {
   }
 
   .rt-tax-yearbar-controls > .rt-field:first-child,
-  .rt-tax-yearbar-controls > .rt-field:not(:first-child),
-  .rt-tax-salescontrols .rt-field {
+  .rt-tax-yearbar-controls > .rt-field:not(:first-child) {
     min-width: 0;
     width: 100%;
-  }
-
-  .rt-tax-threshold-amount {
-    font-size: 1.5rem;
   }
 }
 
@@ -778,8 +977,10 @@ table.rt-tax-files th {
     padding: 0;
   }
 
+  .rt-tax-page > .rt-sectiontabs,
   .rt-tax-pack-actions,
-  .rt-tax-exports,
+  .rt-tax-yearbar-actions,
+  .rt-tax-readiness,
   .rt-tax-toggle {
     display: none;
   }
@@ -794,6 +995,7 @@ table.rt-tax-files th {
   border-bottom: 1px solid var(--rt-divider);
 }
 
+.rt-tax-final > h2,
 .rt-tax-final > h3 {
   margin: 0;
   font: 500 0.6875rem / 1.4 var(--rt-mono);
@@ -836,8 +1038,19 @@ table.rt-tax-files th {
   }
 }
 
-/* Last, because the rules above that name a paragraph have less specificity than this one. */
-.rt-tax-notes li > p {
-  max-width: 52rem;
-  line-height: 1.5;
+/* The worksheet's net line, where the form puts it, under the accountant's double rule. Last, so the plainer
+   rules for a table's cells above it do not undo it. */
+.rt-tax-worksheet tr[data-kind="net"] th,
+.rt-tax-worksheet tr[data-kind="net"] td {
+  border-top: 3px double var(--rt-ink);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+/* The net line is the largest figure on the page; at a phone's width it is set a little smaller, so it fits. */
+@media (max-width: 40rem) {
+  .rt-table.rt-tax-worksheet tr[data-kind="net"] th,
+  .rt-table.rt-tax-worksheet tr[data-kind="net"] td {
+    font-size: 1rem;
+  }
 }

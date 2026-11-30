@@ -2,8 +2,8 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { Frame } from "./frame";
 
 /** The header the application puts the navigation in: the wordmark and the book's name, the four places,
- * Search, "+ New" and Settings; under it, where a section has several pages, they are a row of tabs.
- * Choosing a link moves the current page. */
+ * Search, "+ New", Settings and Help as icons, and the account menu at the right edge; under it, where a section
+ * has several pages, they are a row of tabs. Choosing a link moves the current page. */
 const meta = {
   title: "Lanes/UXShell/AppNav",
   component: Frame,
@@ -44,5 +44,5 @@ export const LongBookName: Story = {
     reviewCount: 128,
   },
 };
-/** Before a book exists the header is only the wordmark. */
+/** Before a book exists the header is only the wordmark and the account menu. */
 export const BeforeABook: Story = { args: { current: "/", withoutNav: true } };

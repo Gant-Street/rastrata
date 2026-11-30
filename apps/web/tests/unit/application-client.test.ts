@@ -30,10 +30,12 @@ test("browser retains exact recovery input before sending, resumes across reload
     throw new Error("Lost response");
   }) as ApplicationFetch;
   const first = new BrowserApplicationClient(store, broken);
-  await expect(first.write("drafts.recover", input, "journal")).rejects.toThrow("uncertain");
+  await expect(first.write("drafts.recover", input, "journal")).rejects.toThrow(
+    "could not confirm",
+  );
   await expect(
     first.write("drafts.recover", { ...input, expectedVersion: 2 }, "journal"),
-  ).rejects.toThrow("Resume the original");
+  ).rejects.toThrow("Check the status");
   const working = (async (_url, init) => {
     expect(String(init?.body)).toBe(retainedBody);
     const request = JSON.parse(retainedBody);
@@ -100,7 +102,7 @@ test("malformed receipts and error envelopes leave the original browser write un
         { planId: crypto.randomUUID(), planHash: "0".repeat(64) },
         "journal",
       ),
-    ).rejects.toThrow("uncertain");
+    ).rejects.toThrow("could not confirm");
     expect(client.pending("journal")).not.toBeNull();
   }
 });

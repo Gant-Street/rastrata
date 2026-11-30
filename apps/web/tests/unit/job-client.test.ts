@@ -81,7 +81,7 @@ test("a failed job ends the request; a dropped connection keeps it and resumeJob
       { backupId: "20261003T181500Z-00000004-1a2b3c4d" },
       "backups:drill",
     ),
-  ).rejects.toThrow("Resume the original");
+  ).rejects.toThrow("Check the status");
   const failing = (async (_url, init) => {
     expect(String(init?.body)).toBe(firstBody);
     const request = JSON.parse(firstBody);

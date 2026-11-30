@@ -1,9 +1,9 @@
 import { Menu } from "@ark-ui/solid/menu";
 import { For, type JSX } from "solid-js";
-import { Portal } from "solid-js/web";
 import type { RowAction } from "../accounting-types";
 import { buttonAttrs } from "../button";
 import { Ellipsis } from "../icons";
+import { FloatingPortal } from "../portal";
 
 /** The id of the button that opens a row's actions, so a host can return focus to it when the dialog an
  * action opened closes. */
@@ -19,6 +19,8 @@ export function RowMenu(props: {
 }): JSX.Element {
   return (
     <Menu.Root
+      lazyMount
+      unmountOnExit
       // The trigger's id is the host's (registerActionsId), told to Ark so that it still finds the button when it
       // places the list (an id set on the element alone leaves the list off-screen since Ark 5.40).
       ids={{ trigger: props.id }}
@@ -30,7 +32,7 @@ export function RowMenu(props: {
       >
         <Ellipsis aria-hidden="true" />
       </Menu.Trigger>
-      <Portal>
+      <FloatingPortal>
         <Menu.Positioner>
           <Menu.Content class="rt-popup">
             <For each={props.actions}>
@@ -42,7 +44,7 @@ export function RowMenu(props: {
             </For>
           </Menu.Content>
         </Menu.Positioner>
-      </Portal>
+      </FloatingPortal>
     </Menu.Root>
   );
 }

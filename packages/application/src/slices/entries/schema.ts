@@ -1,6 +1,7 @@
 import {
   array,
   date,
+  hash,
   id,
   nullable,
   object,
@@ -53,6 +54,19 @@ export const ENTITY_TYPES = [
   "partnership",
   "nonprofit",
   "other",
+] as const;
+
+/** Kinds of supporting documents attached to a ledger entry. */
+export const ATTACHMENT_KINDS = ["receipt", "invoice", "check_image", "contract", "other"] as const;
+
+/** Standard CPA / tax-preparation tags attached to an entry (non-mutating substantiation metadata). */
+export const TAX_TAGS = [
+  "de_minimis_safe_harbor",
+  "mixed_use",
+  "owner_draw",
+  "owner_contribution",
+  "reportable_1099",
+  "non_deductible",
 ] as const;
 
 const definitions: Record<string, Schema> = {
@@ -264,6 +278,61 @@ const definitions: Record<string, Schema> = {
     /** The name before the call, when this call renamed the business. */
     previousName: nullable(text(120)),
   }),
+  EntryAttachmentInput: object(
+    {
+      /** SHA-256 returned by POST /v1/uploads with X-Upload-For: evidence. */
+      sha256: hash,
+      kind: { type: "string", enum: ATTACHMENT_KINDS },
+      /** Display filename override (defaults to X-Upload-Name from upload). */
+      filename: text(200),
+      /** Optional plain-text summary or OCR line items extracted from the receipt/invoice. */
+      summary: text(2000),
+    },
+    ["sha256", "kind"],
+  ),
+  EntryAttachmentView: object({
+    sha256: hash,
+    kind: { type: "string", enum: ATTACHMENT_KINDS },
+    filename: nullable(text(200)),
+    mediaType: text(100),
+    size: count,
+    summary: nullable(text(2000)),
+    attachedAt: text(40),
+    attachedBy: text(100),
+  }),
+  EntryAnnotationView: object({
+    journalId: id,
+    workpaper: nullable(text(16_000)),
+    externalRef: nullable(text(200)),
+    payeeId: nullable(id),
+    taxTag: nullable({ type: "string", enum: TAX_TAGS }),
+    businessPct: nullable({ type: "integer", minimum: 0, maximum: 100 }),
+    attachments: array(ref("EntryAttachmentView"), 100),
+    updatedAt: text(40),
+    updatedBy: text(100),
+  }),
+  EntryAnnotateInput: object(
+    {
+      journalId: id,
+      /** Append or replace the entry's plain-text supporting workpaper rationale; empty string or null clears. */
+      workpaper: nullable(text(16_000)),
+      /** External invoice, order or check reference (e.g., Stripe invoice ID, Apple invoice number, order ID); empty string or null clears. */
+      externalRef: nullable(text(200)),
+      /** Explicit canonical payee override for Payees & 1099 reports; null clears the override. */
+      payeeId: nullable(id),
+      /** Structured CPA tax-preparation tag (de_minimis_safe_harbor, mixed_use, etc.); null clears. */
+      taxTag: nullable({ type: "string", enum: TAX_TAGS }),
+      /** Documented business-use percentage (0..100, e.g. 50 for a 50/50 mixed-use phone); null clears. */
+      businessPct: nullable({ type: "integer", minimum: 0, maximum: 100 }),
+      /** Supporting receipts, invoices or check images uploaded via POST /v1/uploads with X-Upload-For: evidence. */
+      attachments: array(ref("EntryAttachmentInput"), 20),
+    },
+    ["journalId"],
+  ),
+  EntryAnnotationReadInput: object({ journalId: id }),
+  EntryAnnotationReadResult: object({
+    annotation: nullable(ref("EntryAnnotationView")),
+  }),
 };
 
 export const entriesSchema: SliceSchema = {
@@ -277,6 +346,22 @@ export const entriesSchema: SliceSchema = {
       "JournalPostInput",
       true,
       "JournalPostResult",
+    ),
+    operation(
+      "entries.annotate",
+      "Append supporting substantiation to a posted journal entry without changing its financial figures or disturbing reconciliations: workpaper notes, external invoice/order/check references, explicit canonical payee attribution, tax classification tags, business-use percentage, and SHA-256 verified receipt/invoice attachments uploaded via POST /v1/uploads with X-Upload-For: evidence. Audit-logged and idempotent under operationId.",
+      "draft",
+      "EntryAnnotateInput",
+      true,
+      "EntryAnnotationView",
+    ),
+    operation(
+      "entries.annotation",
+      "Read the merged append-only substantiation (workpaper notes, external reference, payee override, tax tag, business-use percentage and attached receipts) for one posted journal entry.",
+      "read",
+      "EntryAnnotationReadInput",
+      false,
+      "EntryAnnotationReadResult",
     ),
     operation(
       "inbox.undo",

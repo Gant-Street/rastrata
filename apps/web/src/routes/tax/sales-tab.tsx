@@ -1,22 +1,25 @@
 import type { ApplicationInputs } from "@rastrata/application/client-contracts";
-import { Button, TaxSalesView, taxWords, type TaxSalesPeriodKind } from "@rastrata/ui";
-import { type Accessor, createMemo, createSignal, Show } from "solid-js";
+import { PageSkeleton, TaxSalesView, taxWords, type TaxSalesPeriodKind } from "@rastrata/ui";
+import { type Accessor, createMemo, Show } from "solid-js";
 import type { BrowserApplicationClient } from "../../application-client";
 import { createKeyedLoader } from "../../loader";
-import { activityHref } from "./controller";
-import { saveCsv } from "./download";
-import { failureText, TaxFailure } from "./failure";
+import { activityHref, defaultTaxState, type TaxToolbar, taxBackHref } from "./controller";
+import { createCsvExports, provideToolbar } from "./exports";
+import { TaxFailure } from "./failure";
 
 type SalesKey = ApplicationInputs["taxSales.get"];
 
 /** The sales tax account: what your books recorded as collected and as paid or returned, by month, quarter
- * or the whole range, beside what Stripe reported on the payouts booked in the same period. Rastrata does not
- * know your rates or filing dates and says so; it never says what is owed. */
+ * or the whole year, beside what Stripe reported on the payouts booked in the same period. The periods are
+ * chosen in the row of choices, and the downloads are in its Export menu. Rastrata does not know your rates
+ * or filing dates; it never says what is owed. */
 export function SalesTab(props: {
   client: BrowserApplicationClient;
   year: Accessor<number | undefined>;
   period: Accessor<TaxSalesPeriodKind>;
-  onPeriod: (period: TaxSalesPeriodKind) => void;
+  omitWarnings?: Accessor<readonly string[]> | undefined;
+  /** Where the summary's downloads and the periods go: the row of choices. */
+  onToolbar?: ((toolbar: TaxToolbar | null) => void) | undefined;
 }) {
   const key = createMemo<SalesKey | undefined>(
     () => {
@@ -26,48 +29,55 @@ export function SalesTab(props: {
     undefined,
     { equals: (left, right) => JSON.stringify(left) === JSON.stringify(right) },
   );
-  const sales = createKeyedLoader(key, (input) => props.client.read("taxSales.get", input));
-  const [exporting, setExporting] = createSignal<string | null>(null);
-  const [message, setMessage] = createSignal("");
-
-  async function download(file: "summary" | "postings") {
+  const sales = createKeyedLoader(key, (input) => props.client.read("taxSales.get", input), {
+    peek: (input) => props.client.peek?.("taxSales.get", input),
+  });
+  const csv = createCsvExports((file: "summary" | "postings") => {
     const input = key();
-    if (!input) return;
-    setExporting(file);
-    setMessage("");
-    try {
-      const done = await props.client.read("taxSales.export", { ...input, file });
-      setMessage(taxWords.exported(saveCsv(done.filename, done.mediaType, done.content)));
-    } catch (cause) {
-      setMessage(failureText(cause, taxWords.exportFailed));
-    } finally {
-      setExporting(null);
-    }
-  }
+    return input ? props.client.read("taxSales.export", { ...input, file }) : undefined;
+  });
+  // With no sales tax account there is nothing to read by period and nothing to download.
+  provideToolbar(props.onToolbar, () =>
+    (sales.value()?.accounts.length ?? 0) > 0
+      ? {
+          busy: csv.exporting() !== null,
+          periods: true,
+          exports: [
+            {
+              id: "summary",
+              label: taxWords.exportSales,
+              onSelect: () => void csv.download("summary"),
+            },
+            {
+              id: "postings",
+              label: taxWords.exportSalesPostings,
+              onSelect: () => void csv.download("postings"),
+            },
+          ],
+        }
+      : null,
+  );
 
   return (
-    <section class="rt-tax-section" aria-labelledby="tax-sales-title">
-      <h2 id="tax-sales-title" class="rt-sr-only">
-        {taxWords.salesTitle}
-      </h2>
+    <div class="rt-tax-section">
+      <Show when={csv.message()}>
+        <p class="rt-hint" role="status" aria-live="polite">
+          {csv.message()}
+        </p>
+      </Show>
       <Show
         when={sales.error() === undefined}
         fallback={<TaxFailure error={sales.error()} retry={() => void sales.reload()} />}
       >
         <Show
           when={sales.value()}
-          fallback={
-            <p class="rt-hint" role="status">
-              {taxWords.loading}
-            </p>
-          }
+          fallback={<PageSkeleton shape="table" label={taxWords.loading} />}
         >
           {(data) => (
             <TaxSalesView
               data={data()}
-              period={props.period()}
               busy={sales.loading()}
-              onPeriod={props.onPeriod}
+              omitWarnings={props.omitWarnings?.()}
               accountsHref="/accounts"
               activityHref={(accountId, from, to) =>
                 activityHref({
@@ -77,33 +87,18 @@ export function SalesTab(props: {
                   population: data().ledgerPopulationHash,
                   from,
                   to,
+                  back: taxBackHref({
+                    ...defaultTaxState(),
+                    tab: "sales",
+                    year: props.year() ?? null,
+                    period: props.period(),
+                  }),
                 })
-              }
-              exportControls={
-                <Show when={data().accounts.length > 0}>
-                  <Button
-                    variant="secondary"
-                    label={taxWords.exportSales}
-                    pending={exporting() === "summary"}
-                    pendingLabel={taxWords.exporting}
-                    onClick={() => void download("summary")}
-                  />
-                  <Button
-                    variant="secondary"
-                    label={taxWords.exportSalesPostings}
-                    pending={exporting() === "postings"}
-                    pendingLabel={taxWords.exporting}
-                    onClick={() => void download("postings")}
-                  />
-                </Show>
               }
             />
           )}
         </Show>
       </Show>
-      <p class="rt-hint" role="status" aria-live="polite">
-        {message()}
-      </p>
-    </section>
+    </div>
   );
 }

@@ -132,7 +132,7 @@ test.describe("AccountPicker", () => {
     await expect(page.getByRole("listbox")).toBeHidden();
     await expect(input).toBeFocused();
     // Under the box: the code and where it sits.
-    await expect(input).toHaveAccessibleDescription("6200 · Operating expenses");
+    await expect(input).toHaveAccessibleDescription("6200 — Operating expenses");
 
     await page.keyboard.press("ArrowDown");
     await expect(page.getByRole("listbox")).toBeVisible();

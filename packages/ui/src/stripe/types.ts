@@ -54,13 +54,14 @@ export type StripeKeyInfo = {
 
 export type StripeAccountInfo = {
   id: string;
+  displayName?: string | null;
   defaultCurrency: string;
   timeZone: string | null;
 };
 
 export type StripeAccountOption = {
   value: string;
-  /** "6025 · Stripe fees". Chart names are the owner's own text and are shown isolated. */
+  /** "6025 Stripe fees". Chart names are the owner's own text and are shown isolated. */
   label: string;
   /** The account's kind: asset, liability, equity, income or expense. */
   kind: string;

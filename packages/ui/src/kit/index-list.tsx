@@ -1,5 +1,6 @@
 import { For, type JSX, Show } from "solid-js";
 import { ChevronRight } from "../icons";
+import { UiLink } from "./link";
 
 /** One page a person can open from a list. */
 export interface IndexEntry {
@@ -44,9 +45,9 @@ export function IndexList(props: {
     return props.link ? (
       props.link({ class: "rt-index-link", href: entry.href, children })
     ) : (
-      <a class="rt-index-link" href={entry.href}>
+      <UiLink class="rt-index-link" href={entry.href}>
         {children}
-      </a>
+      </UiLink>
     );
   };
   return (

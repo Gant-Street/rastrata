@@ -57,7 +57,7 @@ export function settingsErrors(
 export function accountOptions(accounts: readonly AccountRow[]): StripeAccountOption[] {
   return accounts.map((account) => ({
     value: account.id,
-    label: `${account.code} · ${account.name}`,
+    label: `${account.code}  ${account.name}`,
     kind: account.role,
     closed: account.closedOn !== null,
   }));

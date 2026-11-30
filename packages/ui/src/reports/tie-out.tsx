@@ -76,7 +76,7 @@ export function TieOut(props: {
           <>
             <p class="rt-tie-result">
               <Status tone="problem">
-                {t().notBalanced} · {t().difference} <Amount value={props.difference} />
+                {t().notBalanced} — {t().difference} <Amount value={props.difference} />
               </Status>
             </p>
             <p role="alert" class="rt-error-text">

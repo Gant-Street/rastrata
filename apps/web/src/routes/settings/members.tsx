@@ -30,6 +30,7 @@ import {
   ROLE_ALLOWS,
   ROLE_LABEL,
 } from "../../members-controller";
+import { peekView, putView } from "../../view-cache";
 import { membersWords as words } from "./members-words";
 
 /** Settings, Members: who can open the open workspace and as what, with the few things an owner or an administrator does about that. It exists only on a service with accounts; a
@@ -49,11 +50,13 @@ export function MembersPage() {
       >
         {(present) => {
           // Made once: a prop written as an expression is read each time it is used, and the page must talk to the one controller it listens to.
+          const cached = peekView<MembersView>("settings:members");
           const controller = new MembersController({
             account: present(),
             go: (path) => window.location.assign(path),
             forget: () => present().select(null),
             startPath: START_PATH,
+            ...(cached ? { initial: cached } : {}),
           });
           return <MembersBody controller={controller} />;
         }}
@@ -69,7 +72,13 @@ const roleItems = (roles: readonly Role[]) =>
  * the form for an invitation keeps what was typed in it. */
 function MembersBody(props: { readonly controller: MembersController }) {
   const [state, setState] = createSignal<MembersState>(props.controller.state);
-  const unsubscribe = props.controller.subscribe(setState);
+  const unsubscribe = props.controller.subscribe((next) => {
+    setState(next);
+    if (next.step === "ready") {
+      const { error: _error, notice: _notice, ...clean } = next.view;
+      putView("settings:members", clean);
+    }
+  });
   onCleanup(unsubscribe);
   onMount(() => void props.controller.load());
   const step = createMemo(() => state().step);
@@ -165,6 +174,7 @@ function Ready(props: {
                   >
                     <SelectField
                       label={words.roleOf(row().email)}
+                      hideLabel
                       items={roleItems(row().roles)}
                       value={row().role}
                       disabled={busy()}
@@ -190,7 +200,7 @@ function Ready(props: {
             )}
           </Index>
         </ul>
-        <Show when={view().soleOwner}>
+        <Show when={view().soleOwner && view().members.length > 1}>
           <p>{words.soleOwner}</p>
         </Show>
       </section>
@@ -209,7 +219,7 @@ function Ready(props: {
                   <div class="members-who">
                     <span>{invitation().email}</span>
                     <small>
-                      {ROLE_LABEL[invitation().role]} · {words.expiresUntil(invitation().expiresAt)}
+                      {ROLE_LABEL[invitation().role]}, {words.expiresUntil(invitation().expiresAt)}
                     </small>
                   </div>
                   <div class="members-actions">
@@ -243,6 +253,7 @@ function Ready(props: {
               <>
                 <DialogClose {...buttonAttrs({ variant: "secondary" })}>{words.keep}</DialogClose>
                 <Button
+                  variant="danger"
                   label={row().you ? words.leave : words.remove}
                   pending={busy()}
                   onClick={() =>

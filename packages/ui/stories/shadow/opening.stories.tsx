@@ -87,8 +87,8 @@ export const OffsetToChoose: Story = show({
     offset: null,
     offsetRequired: true,
     offsetChoices: [
-      { value: "3000", label: "3000 · Owner's investment" },
-      { value: "3100", label: "3100 · Owner's draw" },
+      { value: "3000", label: "3000 Owner's investment" },
+      { value: "3100", label: "3100 Owner's draw" },
     ],
     totals: { debit: "15800.75", credit: "598.10" },
   },

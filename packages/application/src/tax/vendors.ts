@@ -110,6 +110,8 @@ export interface VendorInputs {
   readonly vendors: readonly Vendor[];
   /** The Inbox line behind a journal, by journal id. */
   readonly payees: ReadonlyMap<string, PayeeSource>;
+  /** Explicit per-journal payee overrides from entry annotations (journalId -> vendorId/payeeId). */
+  readonly overrides?: ReadonlyMap<string, string>;
   /** In cents. */
   readonly threshold: bigint;
 }
@@ -268,10 +270,14 @@ export function compileVendorTotals(input: VendorInputs): VendorTotals {
     }
     if (candidates.length === 0)
       candidates.push({ text: booked.journal.narration, from: "narration" });
-    const found = matchVendor(
-      candidates.map((candidate) => candidate.text),
-      keyed,
-    );
+    const overrideId = input.overrides?.get(journalId);
+    const overrideVendor = overrideId !== undefined ? byId.get(overrideId) : undefined;
+    const found = overrideVendor
+      ? ({ kind: "vendor", vendorId: overrideVendor.id, key: "" } as const)
+      : matchVendor(
+          candidates.map((candidate) => candidate.text),
+          keyed,
+        );
     const shown = candidates[0] as (typeof candidates)[number];
     const vendor = found.kind === "vendor" ? byId.get(found.vendorId) : undefined;
     let reason: PaymentReason;
@@ -283,7 +289,7 @@ export function compileVendorTotals(input: VendorInputs): VendorTotals {
     else if (paidFrom === "reclass") reason = "reclass";
     else reason = "mixed";
     const payee = payeeText(shown.text);
-    used.push([journalId, payee]);
+    used.push([journalId, overrideVendor ? `${payee}\u0000${overrideVendor.id}` : payee]);
     payments.push({
       date,
       journalId,

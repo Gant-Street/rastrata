@@ -12,7 +12,12 @@ export type PasswordFieldProps = {
   id?: string;
   required?: boolean;
   disabled?: boolean;
-  autocomplete?: "current-password" | "new-password";
+  autocomplete?: "current-password" | "new-password" | "off";
+  autocapitalize?: "off" | "none" | "sentences" | "words" | "characters";
+  spellcheck?: boolean;
+  maxLength?: number;
+  "data-lpignore"?: string;
+  "data-1p-ignore"?: boolean;
   value?: string;
   onInput?: (value: string) => void;
 };
@@ -26,7 +31,12 @@ export function PasswordField(props: PasswordFieldProps) {
     [props.hint && `${id()}-hint`, props.error && `${id()}-error`].filter(Boolean).join(" ") ||
     undefined;
   return (
-    <PasswordInput.Root class="rt-field" ids={{ input: id() }} disabled={props.disabled ?? false}>
+    <PasswordInput.Root
+      class="rt-field"
+      ids={{ input: id() }}
+      disabled={props.disabled ?? false}
+      invalid={Boolean(props.error)}
+    >
       <PasswordInput.Label>{props.label}</PasswordInput.Label>
       <PasswordInput.Control class="rt-control">
         <PasswordInput.Input
@@ -36,6 +46,11 @@ export function PasswordField(props: PasswordFieldProps) {
           aria-invalid={props.error ? true : undefined}
           aria-describedby={describedBy()}
           {...(props.name ? { name: props.name } : {})}
+          {...(props.autocapitalize ? { autocapitalize: props.autocapitalize } : {})}
+          {...(props.spellcheck !== undefined ? { spellcheck: props.spellcheck } : {})}
+          {...(props.maxLength !== undefined ? { maxLength: props.maxLength } : {})}
+          {...(props["data-lpignore"] ? { "data-lpignore": props["data-lpignore"] } : {})}
+          {...(props["data-1p-ignore"] ? { "data-1p-ignore": props["data-1p-ignore"] } : {})}
           {...(props.value !== undefined ? { value: props.value } : {})}
           onInput={(event) => props.onInput?.(event.currentTarget.value)}
         />

@@ -174,8 +174,11 @@ const pane = (page: Page) => page.locator(".rt-inbox-detail");
 /** The page's switch: "For review", "Ready to post" while something is in it, and "All" (the other page). */
 const view = (page: Page, name: RegExp) =>
   page.getByRole("navigation", { name: "Show transactions" }).getByRole("link", { name });
-/** The line under the list that is the door to what was set aside. */
-const excludedLine = (page: Page) => page.getByRole("link", { name: /^\d+ excluded$/ });
+/** Opens the Excluded view through the Filter panel (no lifetime count sits under For review). */
+async function openExcluded(page: Page) {
+  await page.getByRole("button", { name: /^Filter/ }).click();
+  await page.getByRole("link", { name: "Show excluded" }).click();
+}
 /** The list's own search box (the header has one for the whole application). */
 const searchBox = (page: Page) =>
   page.getByRole("search", { name: "Filter the transactions" }).getByRole("searchbox");
@@ -194,7 +197,8 @@ async function chooseAccount(scope: Scope, label: string, typed: string, name: R
   const input = scope.getByRole("combobox", { name: label }).first();
   await input.click();
   await input.fill(typed);
-  await scope.getByRole("option", { name }).first().click();
+  // Combobox popups portal to document.body so they never clip inside ledger sheets.
+  await input.page().getByRole("option", { name }).first().click();
 }
 /** The row's own checkbox, where the keyboard works: j and k move, x ticks, a accepts, c categorizes, e excludes. */
 const rowBox = (page: Page, index: number) => rows(page).nth(index).locator("input[type=checkbox]");
@@ -343,14 +347,15 @@ test("a business is set up, a statement imported and worked from the keyboard, r
       buffer: Buffer.from(chaseCsv(MARCH)),
     });
     await expect(page.getByRole("heading", { name: "Check what was found" })).toBeFocused();
-    // One sentence says what was found, with the statement's own closing balance; the rest is in Details.
+    // One sentence says what was found, with the statement's own closing balance; the rest is in the
+    // columns and options.
     await expect(page.locator(".rt-imp-found")).toHaveText(
       `${MARCH.length} new transactions, ${shown.range("2026-03-01", "2026-03-26")}. The statement ends at ${grouped(CLOSING)}.`,
     );
-    await expect(page.locator(".rt-details-preview")).toContainText(
+    await page.getByRole("button", { name: "Columns & options", exact: true }).click();
+    await expect(page.locator(".rt-imp-details")).toContainText(
       "Chase checking, savings and business checking layout",
     );
-    await page.getByRole("button", { name: "Details", exact: true }).click();
     const figures = page.getByRole("region", { name: `${MARCH.length} transactions in this file` });
     const moneyIn = MARCH.filter((line) => cents(line.amount) > 0n).reduce(
       (n, line) => n + cents(line.amount),
@@ -364,6 +369,8 @@ test("a business is set up, a statement imported and worked from the keyboard, r
     await expect(page.getByText(grouped(CLOSING)).first()).toBeVisible();
     await scan(page, "import review");
     await page.screenshot({ path: info.outputPath("1-import-review.png"), fullPage: true });
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.getByRole("button", { name: `Import ${MARCH.length} transactions` }).click();
     await expect(
       page.getByRole("heading", {
@@ -371,7 +378,7 @@ test("a business is set up, a statement imported and worked from the keyboard, r
       }),
     ).toBeFocused();
     expect((await api(request, "journal.list", { status: "Posted" })).count).toBe(0);
-    await page.getByRole("link", { name: "Open For review" }).click();
+    await page.getByRole("link", { name: "Review transactions" }).click();
   });
 
   // ============================================================================================
@@ -490,10 +497,9 @@ test("a business is set up, a statement imported and worked from the keyboard, r
     await expect(note(page)).toContainText("Excluded 1 transaction");
     left -= 1;
     await reviewLeft(page, left);
-    // From the keyboard, as the step is: the three newest toasts stand in the bottom corner, over the end of a short page, and a click on a link they cover is retried for as long as the
-    // test lasts (on the runners, in the screenshot of a failure, three "Posted" toasts stood over this link). Enter on the link does what a click does and needs no clear spot.
-    await excludedLine(page).focus();
-    await page.keyboard.press("Enter");
+    // Excluded transactions are tucked inside the Filter panel (no growing excluded footer under For review).
+    await expect(page.getByText(/^\d+ excluded$/)).toHaveCount(0);
+    await openExcluded(page);
     await settled(page);
     await expect(rows(page)).toHaveCount(1);
     await rows(page).first().locator(".rt-inbox-description").click();
@@ -523,7 +529,7 @@ test("a business is set up, a statement imported and worked from the keyboard, r
 
     // Everything is decided and in the books: nothing is left to review, and nothing waited to be posted.
     await search(page, "");
-    await expect(page.getByText("You are caught up")).toBeVisible();
+    await expect(page.getByText("All caught up")).toBeVisible();
     await expect(view(page, /^Ready to post/)).toHaveCount(0);
     await page.screenshot({ path: info.outputPath("2-for-review-done.png"), fullPage: true });
 
@@ -564,7 +570,7 @@ test("a business is set up, a statement imported and worked from the keyboard, r
     await expect(page.getByRole("button", { name: "Finish reconciliation" })).toBeDisabled();
     await page.getByRole("button", { name: "Select all transactions" }).click();
     await expect(difference).toHaveText("0.00");
-    await expect(page.getByText("Balanced. Ready to finish.")).toBeVisible();
+    await expect(page.getByText("Balanced to the cent. Ready to finish.")).toBeVisible();
     await expect(page.getByText("All changes saved.")).toBeVisible();
     await scan(page, "reconcile");
     await page.screenshot({ path: info.outputPath("3-reconcile-balanced.png"), fullPage: true });
@@ -600,7 +606,7 @@ test("a business is set up, a statement imported and worked from the keyboard, r
   // ============================================================================================
   await test.step("the profit and loss is read, and a figure leads to the entry behind it", async () => {
     await page.goto("/reports?from=2026-03-01&to=2026-03-31");
-    await expect(page.getByRole("heading", { name: "Profit and loss", level: 2 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Profit and loss", level: 1 })).toBeVisible();
     await expect(page.locator(".rt-report-context").getByText("Cash basis")).toBeVisible();
     await expect(page.locator(".rt-report-period")).toHaveText(
       shown.range("2026-03-01", "2026-03-31"),
@@ -643,10 +649,15 @@ test("a business is set up, a statement imported and worked from the keyboard, r
     const activity = page.getByRole("region", { name: /^Transactions of / });
     await expect(activity).toContainText("STAPLES 00123 AUSTIN TX");
     await expect(activity).toContainText("118.40");
-    await activity.getByRole("link", { name: "STAPLES 00123 AUSTIN TX" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: /^No\. \d+/ })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Entry lines" }).getByRole("row")).toHaveCount(5); // header, three lines and the total
+    // The entry opens in the sheet over the account's lines, which stay the report's.
+    await activity.getByRole("button", { name: "STAPLES 00123 AUSTIN TX" }).click();
+    const sheet = page.getByRole("dialog");
+    await expect(sheet.getByRole("heading", { name: /STAPLES 00123 AUSTIN TX/ })).toBeVisible();
+    await expect(sheet.getByRole("region", { name: "Entry lines" }).getByRole("row")).toHaveCount(
+      5,
+    ); // header, three lines and the total
     expect(page.url()).toContain(`population=${report.populationHash}`);
+    await sheet.getByRole("button", { name: "Close" }).click();
 
     // The balance sheet and the cash flow tie to the same books: a check that holds is not said, and the
     // totals of the statement show it; the cash flow ends with the cash it started and ended with.

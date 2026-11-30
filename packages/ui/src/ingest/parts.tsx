@@ -72,6 +72,16 @@ export function Amount(props: { amount: string; currency?: string; showCurrency?
   );
 }
 
+/** Turn an unknown snake_case / kebab-case flag into readable words. */
+function formatFlag(flag: string): string {
+  const spaced = flag
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .trim()
+    .toLowerCase();
+  return spaced ? `${spaced.charAt(0).toUpperCase()}${spaced.slice(1)}` : flag;
+}
+
 /** Cautions about a line, each with words and an icon. The explanation is one tap away in detail. */
 export function FlagList(props: {
   flags: readonly string[];
@@ -88,7 +98,7 @@ export function FlagList(props: {
               <span>
                 {flag === "foreign_currency" && props.currency
                   ? `${words.flagLabel.foreign_currency}: ${props.currency}`
-                  : (words.flagLabel[flag] ?? flag)}
+                  : (words.flagLabel[flag] ?? formatFlag(flag))}
               </span>
               <Show when={!props.compact && words.flagExplain[flag]}>
                 <span class="rt-inbox-flag-note">{words.flagExplain[flag]}</span>
@@ -131,8 +141,8 @@ export function linkLabel(key: string): string {
   return spaced ? `${spaced.charAt(0).toUpperCase()}${spaced.slice(1)}` : key;
 }
 
-/** A chart account's label for a leg, or the id when the account is not in the list. */
+/** A chart account's label for a leg, or a plain fallback when the account is not in the list. */
 export const labelOf = (
   accounts: readonly { readonly value: string; readonly label: string }[],
   id: string,
-): string => accounts.find((account) => account.value === id)?.label ?? id;
+): string => accounts.find((account) => account.value === id)?.label ?? "Unavailable account";

@@ -169,8 +169,15 @@ fieldset.rt-quick-presets {
 
 /* ---- Business settings -------------------------------------------------------------------------- */
 
+/* The form spans its sheet, so the tab row's rule and every hairline cross the whole sheet; the fields keep a
+   comfortable measure inside it. */
 .rt-business-form {
+  max-width: none;
+}
+
+.rt-business-form > .rt-tabs > [data-scope="tabs"][data-part="content"] {
   max-width: 36rem;
+  padding-bottom: 0.25rem;
 }
 
 .rt-business-hint {
@@ -187,14 +194,6 @@ fieldset.rt-quick-presets {
 .rt-business-status {
   margin: 0;
   font-weight: 700;
-}
-
-.rt-business-entity {
-  padding-top: var(--rt-space-2);
-}
-
-.rt-business-policies {
-  padding-top: var(--rt-space-1);
 }
 
 .rt-business-policies .rt-field {

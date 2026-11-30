@@ -78,7 +78,7 @@ describe("a year that is not closed", () => {
       last: null,
     });
     expect(pack.close.statement).toContain("No period in this range is closed");
-    expect(pack.close.statement).toContain(`book revision ${pack.bookRevision}`);
+    expect(pack.close.statement).not.toContain("book revision");
     expect(readmeOf(pack)).toContain("## How final it is");
     expect(readmeOf(pack)).toContain(pack.close.statement);
     expect(manifestOf(pack).close).toMatchObject({ state: "open", closed: 0, last: null });
@@ -117,8 +117,9 @@ describe("a year that is closed", () => {
         reportPopulationHash: december.reportPopulationHash,
       },
     });
-    expect(pack.close.statement).toContain(`book revision ${december.closingRevision}`);
-    expect(pack.close.statement).toContain(december.reportPopulationHash);
+    expect(pack.close.statement).toContain("December 2026");
+    expect(pack.close.statement).not.toContain("book revision");
+    expect(pack.close.statement).not.toContain(december.reportPopulationHash);
     expect(pack.close.statement).toContain(
       "Every period in this range is closed with a current close",
     );
@@ -136,12 +137,11 @@ describe("a year that is closed", () => {
       closingRevision: december.closingRevision,
       reportPopulationHash: december.reportPopulationHash,
     });
-    // The readiness check says the same, with the revision.
+    // The readiness check says the same in plain words without exposing raw book revisions.
     const checks = await act(f, "taxChecks.get", { taxYear: 2026 });
     expect(check(checks, "periods").status).toBe("ok");
-    expect(check(checks, "periods").detail).toContain(
-      `recorded at book revision ${december.closingRevision}`,
-    );
+    expect(check(checks, "periods").detail).toContain("December 2026");
+    expect(check(checks, "periods").detail).not.toContain("book revision");
     // The same book before the close is not the same pack, and a pinned revision rebuilds the earlier one.
     expect(pack.manifestSha256).not.toBe(before.manifestSha256);
     const pinned = await act(f, "taxPack.build", { taxYear: 2026, revision: before.bookRevision });

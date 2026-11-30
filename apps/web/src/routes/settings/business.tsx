@@ -3,7 +3,7 @@ import {
   BookFacts,
   businessWords,
   Button,
-  Details,
+  buttonAttrs,
   monthName,
   Notice,
   PageHeader,
@@ -44,14 +44,17 @@ export function factsOf(setup: BookSetup) {
   ];
 }
 
-/** Settings, Business: the facts of the book, and the theme (which used to be reachable only from the
- * footer). On a service with accounts its last line opens Workspace, where the books are exported and
- * the workspace is deleted. */
+/** Settings, Business: the facts of the book (the theme is in the account menu in the header). On a service with
+ * accounts its last line opens Workspace, where the books are exported and the workspace is deleted. */
 export function BusinessPage() {
   const client = new BrowserApplicationClient(window.localStorage);
-  const book = createLoader(() => client.read("book.get", {}));
+  const book = createLoader(() => client.read("book.get", {}), {
+    peek: () => client.peek("book.get", {}),
+  });
   // The calendar says whether the fiscal year can still be changed (until the first entry).
-  const calendar = createLoader(() => client.read("periods.list", {}));
+  const calendar = createLoader(() => client.read("periods.list", {}), {
+    peek: () => client.peek("periods.list", {}),
+  });
   return (
     <section aria-labelledby="business-title">
       <PageHeader titleId="business-title" title={words.title} />
@@ -112,19 +115,18 @@ export function BusinessPage() {
                     (context().settings?.policies?.length ?? 0) > 0
                   }
                 >
-                  <div class="rt-business-policies">
-                    <Details summary={businessWords.policiesSummary} defaultOpen>
-                      <ul class="rt-business-policies-list" data-facts="">
-                        <For each={context().settings?.policies ?? []}>
-                          {(policy) => (
-                            <li>
-                              <bdi dir="auto">{policy}</bdi>
-                            </li>
-                          )}
-                        </For>
-                      </ul>
-                    </Details>
-                  </div>
+                  <section class="rt-settings-block" aria-labelledby="business-policies">
+                    <h2 id="business-policies">{businessWords.policiesSummary}</h2>
+                    <ul class="rt-business-policies-list" data-facts="">
+                      <For each={context().settings?.policies ?? []}>
+                        {(policy) => (
+                          <li>
+                            <bdi dir="auto">{policy}</bdi>
+                          </li>
+                        )}
+                      </For>
+                    </ul>
+                  </section>
                 </Show>
                 <Show
                   when={
@@ -148,9 +150,11 @@ export function BusinessPage() {
         )}
       </Show>
       <Show when={currentAccount()}>
-        <p class="rt-settings-more">
-          <AppLink href="/settings/workspace">{words.workspace}</AppLink>
-        </p>
+        <div class="rt-row">
+          <AppLink {...buttonAttrs({ variant: "secondary" })} href="/settings/workspace">
+            {words.workspace}
+          </AppLink>
+        </div>
       </Show>
     </section>
   );

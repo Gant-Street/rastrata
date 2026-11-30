@@ -7,6 +7,7 @@ import {
   StripeAppController,
   type StripeAppState,
 } from "../../stripe-app-controller";
+import { peekView, putView } from "../../view-cache";
 
 /** Where Stripe is connected with the button: whom Rastrata reads, how far it has got, and the three things an owner can do about it (connect, read now, disconnect), for the page to
  * draw. The connection is read again every few seconds while a reading is under way, and the page is told when one has finished so that it reads the books again. */
@@ -32,13 +33,29 @@ export function useStripeApp(options: {
   readonly onChanged: () => void;
 }): StripeApp {
   // Made once: the page talks to the one controller it listens to.
+  type ReadyState = Extract<StripeAppState, { step: "ready" }>;
+  const cached = peekView<ReadyState>("settings:stripe-app");
   const controller = new StripeAppController({
     control: options.account,
     link: options.link,
     go: (address) => window.location.assign(address),
+    ...(cached ? { initial: cached } : {}),
   });
   const [state, setState] = createSignal<StripeAppState>(controller.state);
-  onCleanup(controller.subscribe(setState));
+  onCleanup(
+    controller.subscribe((next) => {
+      setState(next);
+      if (next.step === "ready") {
+        putView<ReadyState>("settings:stripe-app", {
+          step: "ready",
+          role: next.role,
+          view: next.view,
+          busy: null,
+          stopping: false,
+        });
+      }
+    }),
+  );
 
   // What Stripe sent the person back with is said once, and then forgotten, so that a reload does not say it again.
   const [told, setTold] = createSignal(noticeOf(returnedWith()));

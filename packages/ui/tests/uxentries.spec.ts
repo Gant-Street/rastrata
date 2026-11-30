@@ -127,10 +127,11 @@ test.describe("the dialogs", () => {
   }) => {
     await page.goto(story(SPEND));
     const region = dialog(page).getByRole("region", { name: "This will record" });
-    await expect(region).toContainText("Choose the accounts and an amount");
+    await expect(region).toHaveCount(0);
     await choose(dialog(page).getByRole("combobox", { name: /Paid from/ }), "Business check");
     await choose(dialog(page).getByRole("combobox", { name: /Category/ }), "Software");
     await dialog(page).getByLabel("Amount").fill("1,250.5");
+    await expect(region).toBeVisible();
     await expect(region.getByRole("listitem")).toHaveText(
       [/Software and subscriptions\s*\+1,250\.50/, /Business checking\s*.1,250\.50/],
       { useInnerText: true },

@@ -137,6 +137,14 @@ test("the address can name an account, Stripe and a stage, and anything else is 
   expect(viewFromAddress("?tab=posted").tab).toBe("review");
   expect(viewFromAddress("?tab=all").tab).toBe("review");
   expect(viewFromAddress("?tab=excluded").tab).toBe("excluded");
+  expect(viewFromAddress("?from=2026-03-01&to=2026-03-05")).toMatchObject({
+    tab: "review",
+    filters: { from: "2026-03-01", to: "2026-03-05" },
+  });
+  expect(viewFromAddress("?from=bad&to=2026-03-05")).toMatchObject({
+    tab: "review",
+    filters: { from: "", to: "2026-03-05" },
+  });
 });
 
 test("the address for a view leaves out the one that is the page itself, and lets go of a named transaction", () => {

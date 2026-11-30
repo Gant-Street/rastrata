@@ -1,4 +1,4 @@
-import { createEffect, createSignal, createUniqueId, on, Show } from "solid-js";
+import { createEffect, createSignal, on, Show } from "solid-js";
 import { NumberField } from "../number-field";
 import { SelectField } from "../select-field";
 import { CheckField } from "../accounting-controls";
@@ -17,7 +17,6 @@ import {
 } from "./mapping-model";
 import type { ColumnInfo, ImportMapping } from "./types";
 import { words } from "./words";
-import { Details } from "../kit/details";
 
 /** A column picker: a native select, so a keyboard, a screen reader and a phone all work, listing
  * each column by position, header and a sample value so it can be recognised by what is in it. */
@@ -118,7 +117,6 @@ export function ImportMappingEditor(props: {
   const missing = () => missingParts(draft());
   const amount = () => draft().amount;
   const second = () => draft().description[1];
-  const idMore = createUniqueId();
 
   return (
     <div class="rt-imp-mapping">
@@ -276,7 +274,8 @@ export function ImportMappingEditor(props: {
           onChange={(index) => change(withOptional(draft(), "balance", ref(index)))}
         />
       </div>
-      <Details class="rt-imp-more" flush id={idMore} summary={words.moreOptions}>
+      <div class="rt-imp-more">
+        <h4>{words.moreOptions}</h4>
         <div class="rt-imp-mapping-grid">
           <NumberField
             label={words.headerRow}
@@ -315,7 +314,7 @@ export function ImportMappingEditor(props: {
             />
           </div>
         </div>
-      </Details>
+      </div>
       <Show when={missing().length > 0}>
         <p class="rt-hint" role="status">
           {words.stillToChoose(missing().join(", "))}

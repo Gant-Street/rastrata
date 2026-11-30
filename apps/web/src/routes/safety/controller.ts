@@ -112,7 +112,9 @@ export function createBackupsController(client: BrowserApplicationClient) {
   const status = createLoader(() => client.read("backup.status", {}));
   const list = createLoader(() => client.read("backup.list", {}));
   const exportList = createLoader(() => client.read("export.list", {}));
-  const book = createLoader(() => client.read("book.get", {}));
+  const book = createLoader(() => client.read("book.get", {}), {
+    peek: () => client.peek?.("book.get", {}),
+  });
 
   const [now, setNow] = createSignal(new Date());
   const [running, setRunning] = createSignal<JobKind | null>(null);

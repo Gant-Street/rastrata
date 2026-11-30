@@ -142,10 +142,10 @@ test("the list is what is connected, by name and what it may do, and a choice is
       owner: undefined,
     },
   ]);
-  // The usual choice first, and it is the one chosen.
+  // Auto (full access) is first and selected by default for owners.
   expect(owner.view().choices).toEqual(CHOICES);
-  expect(owner.view().choices.map((choice) => choice.id)).toEqual(["draft", "read-only", "auto"]);
-  expect(owner.view().choice).toBe("draft");
+  expect(owner.view().choices.map((choice) => choice.id)).toEqual(["auto", "draft", "read-only"]);
+  expect(owner.view().choice).toBe("auto");
   expect(owner.view().canSeeChanges).toBe(true);
   expect(owner.view().code).toBeNull();
 

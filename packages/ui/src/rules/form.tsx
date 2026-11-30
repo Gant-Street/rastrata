@@ -2,6 +2,7 @@ import { createUniqueId, For, Show, type JSX } from "solid-js";
 import { CheckField } from "../accounting-controls";
 import { Button } from "../button";
 import { ErrorSummary, type FormError } from "../error-summary";
+import { UiLink } from "../kit/link";
 import { TextArea, TextField } from "../text-field";
 import { RuleAction } from "./action";
 import { RuleConditions } from "./conditions";
@@ -92,12 +93,17 @@ export function RuleForm(props: {
   /** The accounts bank lines are on: where a rule can be limited, and what the "account" test
    * chooses from. */
   lineAccounts: readonly RuleOption[];
+  /** Allowed source providers for the "source" condition dropdown. */
+  providers?: readonly string[] | undefined;
   split: { amount: string; onAmount: (value: string) => void; preview: RuleSplitPreview | null };
   narrationExample?: string | undefined;
   /** Notices that belong above the form: started from an Inbox line, a lost reply, a conflict. */
   banner?: JSX.Element;
   /** The live check of the rule. */
   aside?: JSX.Element;
+  /** Beside the title: the way back to the list, so no state of the editor (a retired rule that cannot be
+   * saved included) is a dead end. */
+  headerActions?: JSX.Element;
   saving?: boolean | undefined;
   /** Nothing can be edited: the rule was retired, or a request is still unresolved. */
   locked?: boolean | undefined;
@@ -120,6 +126,7 @@ export function RuleForm(props: {
       <PageHeader
         titleId={titleId}
         title={props.mode === "new" ? words.editorNewTitle : words.editorEditTitle}
+        actions={props.headerActions}
       />
       {props.banner}
       <Show when={props.summary.length > 0}>
@@ -163,6 +170,7 @@ export function RuleForm(props: {
             draft={props.draft}
             onChange={props.onChange}
             lineAccounts={props.lineAccounts}
+            providers={props.providers}
             errors={props.errors}
             disabled={busy()}
           />
@@ -198,9 +206,9 @@ export function RuleForm(props: {
           pendingLabel={words.saving}
           disabled={props.locked ?? false}
         />
-        <a class="rt-button" data-variant="secondary" data-size="md" href={props.cancelHref}>
+        <UiLink class="rt-button" data-variant="secondary" data-size="md" href={props.cancelHref}>
           {words.cancel}
-        </a>
+        </UiLink>
         <Show when={props.onDelete}>
           <Button
             variant="danger"

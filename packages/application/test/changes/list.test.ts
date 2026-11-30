@@ -109,9 +109,7 @@ describe("the window", () => {
       expect(closed.window.since).toBe("the start of the book (no period has been closed yet)");
       expect(closed.window.sinceRevision).toBe("0");
       const reviewed = await fresh.owner.ok("changes.list", { since: "lastReview", pageSize: 1 });
-      expect(reviewed.window.since).toBe(
-        "the start of the book (nothing has been marked as looked at yet)",
-      );
+      expect(reviewed.window.since).toBe("the start of the book");
       expect(reviewed.count).toBe(closed.count);
     } finally {
       await fresh.close();

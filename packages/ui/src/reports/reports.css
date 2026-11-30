@@ -40,12 +40,14 @@
 /* A report is a column of parts with even space between them. */
 .rt-report {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
   min-width: 0;
 }
 
 .rt-report > * {
   margin: 0;
+  min-width: 0;
 }
 
 .rt-report-subtitle {
@@ -418,10 +420,15 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.125rem 0.5rem;
+  gap: 0.25rem 1.25rem;
   margin: 0;
   color: var(--rt-muted);
   font-size: 0.9375rem;
+}
+
+.rt-report-book {
+  font-weight: 500;
+  color: var(--rt-text);
 }
 
 .rt-report-basis {
@@ -436,13 +443,7 @@
   padding-block: 0;
 }
 
-/* The dots between the book, the dates and the basis are only for a line that fits on one row: on a
-   phone each of the three takes its own row and a dot would be left at the end of one. */
 @media (max-width: 40rem) {
-  .rt-report-dot {
-    display: none;
-  }
-
   .rt-report-line {
     flex-direction: column;
     align-items: flex-start;
@@ -582,6 +583,7 @@
   }
 
   /* A help button does nothing on paper, and neither does a line that says figures are on their way. */
+  .rt-report-page > .rt-sectiontabs,
   .rt-report-no-print,
   .rt-period,
   .rt-tabs [data-part="list"],
@@ -693,11 +695,21 @@
   }
 }
 
-/* A report's own page: an elevated ledger document sheet with its controls in a recessed band, then the statement. */
+/* A report's own page: an elevated ledger document sheet with its statement tabs and controls, then the statement. */
 .rt-report-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0;
   min-width: 0;
+}
+
+.rt-report-page > * {
+  min-width: 0;
+}
+
+.rt-report-page > .rt-sectiontabs {
+  padding-inline: clamp(1rem, 2.5vw, 1.5rem);
+  border-bottom: 1px solid var(--rt-divider);
 }
 
 .rt-report-page .rt-report {
@@ -712,17 +724,4 @@
 .rt-report-page > .rt-hint,
 .rt-report-page > .rt-notice {
   margin: 1rem clamp(1rem, 2.5vw, 1.5rem);
-}
-
-/* The page's title is the statement's name, so on the screen the statement does not say it again; it
-   still names the statement's region for a screen reader, and it is printed, where the page's title is not. */
-@media screen {
-  .rt-report-page .rt-report-context h2 {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
 }

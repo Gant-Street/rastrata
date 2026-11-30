@@ -15,6 +15,8 @@ import type {
 } from "./types.ts";
 
 const HOUR = 3_600_000;
+const clip = (text: string, max: number): string =>
+  text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
 
 export function toBackupRecord(stored: StoredBackup): BackupRecord {
   const { manifest, verification } = stored;
@@ -100,7 +102,7 @@ export function buildBackupStatus(facts: StatusFacts): BackupStatus {
     : null;
   const warnings: BackupWarning[] = [];
   const warn = (code: string, tone: BackupWarning["tone"], message: string) =>
-    warnings.push({ code, tone, message });
+    warnings.push({ code, tone, message: clip(message, 600) });
 
   if (facts.backups.length === 0)
     warn(
@@ -191,7 +193,7 @@ export function buildBackupStatus(facts: StatusFacts): BackupStatus {
       scheduler: !settings.enabled ? "off" : facts.scheduler.active ? "active" : "not_running",
       lastRunAt: facts.automatic.lastRunAt,
       lastRunOk: facts.automatic.lastRunOk,
-      lastError: facts.automatic.lastError,
+      lastError: facts.automatic.lastError === null ? null : clip(facts.automatic.lastError, 600),
       nextRunAt: settings.enabled && facts.scheduler.active ? next : null,
     },
     activeJob: facts.activeJob

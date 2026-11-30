@@ -117,8 +117,8 @@ test("money is grouped by moving characters, never by arithmetic", () => {
 test("file sizes and names read the way a person expects, and a name cannot disguise itself", () => {
   expect(formatBytes(1)).toBe("1 byte");
   expect(formatBytes(820)).toBe("820 bytes");
-  expect(formatBytes(14540)).toBe("14.2 KiB");
-  expect(formatBytes(3 * 1024 * 1024)).toBe("3.0 MiB");
+  expect(formatBytes(14540)).toBe("14.2 KB");
+  expect(formatBytes(3 * 1024 * 1024)).toBe("3.0 MB");
   expect(shownName("a‮exe.csv")).toBe("a exe.csv");
   expect(shownName("  spaced   out \n name.csv ")).toBe("spaced out name.csv");
 });

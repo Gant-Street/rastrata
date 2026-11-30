@@ -154,7 +154,7 @@ test("a statement is reconciled from the keyboard, finished, then voided with a 
   await incomeBox.focus();
   await page.keyboard.press("x");
   await expect(difference).toHaveText("0.00");
-  await expect(page.getByText("Balanced. Ready to finish.")).toBeVisible();
+  await expect(page.getByText("Balanced to the cent. Ready to finish.")).toBeVisible();
   // The saved state is honest: Finish waits until the ticks are stored.
   await expect(page.getByText("All changes saved.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Finish reconciliation" })).toBeEnabled();
@@ -205,10 +205,13 @@ test("a statement is reconciled from the keyboard, finished, then voided with a 
   await expect(notYet.getByText(`Your books on ${shown.date("2026-01-31")}`)).toBeVisible();
   await expect(notYet).toContainText("1,209.90");
   await expect(notYet).toContainText("1,190.00");
-  await expect(notYet.getByRole("link", { name: /View entry/ })).toHaveAttribute(
-    "href",
-    /^\/journal\/.+\?revision=\d+$/,
-  );
+  // The entry opens in the sheet over the record, and the record stays where it was.
+  await notYet.getByRole("button", { name: /View entry/ }).click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByRole("region", { name: "Entry lines" })).toBeVisible();
+  await expect(page).toHaveURL(/\/reconcile\/[^/]+$/);
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // Download report, from the keyboard alone: the file is the service's, with a byte order mark added so that
   // a spreadsheet reads it right.
@@ -339,16 +342,16 @@ test("a lost reply stops the screen and resuming sends the original request, nev
     await route.abort("failed");
   });
   await page.getByRole("button", { name: "Select all transactions" }).click();
-  await expect(page.getByText("The last change may not have been saved")).toBeVisible();
+  await expect(page.getByText("Could not confirm your last change")).toBeVisible();
   await expect(page.getByRole("button", { name: "Finish reconciliation" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Select all transactions" })).toBeDisabled();
   await expect(page.getByText("All changes saved.")).toHaveCount(0);
   await page.unroute("**/v1/reconcile.setCleared");
   await page.reload();
   // After a reload the retained request is still there, exactly as it was.
-  await expect(page.getByText("The last change may not have been saved")).toBeVisible();
-  await page.getByRole("button", { name: "Resume original request" }).click();
-  await expect(page.getByText("The last change may not have been saved")).toHaveCount(0);
+  await expect(page.getByText("Could not confirm your last change")).toBeVisible();
+  await page.getByRole("button", { name: "Check status" }).click();
+  await expect(page.getByText("Could not confirm your last change")).toHaveCount(0);
   await expect(page.getByText("All changes saved.")).toBeVisible();
   expect(sent).toBe(1);
   // The service applied it once: all four lines are ticked (they add up to 1,190.00), so the

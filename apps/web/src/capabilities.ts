@@ -18,6 +18,7 @@ export interface Capabilities {
   readonly banks: boolean;
   readonly billing: boolean;
   readonly stripeApp: boolean;
+  readonly rampApp: boolean;
   readonly agents: boolean;
   readonly backups: boolean;
 }
@@ -36,6 +37,7 @@ const unlearned: Capabilities = {
   banks: false,
   billing: false,
   stripeApp: false,
+  rampApp: false,
   agents: true,
   backups: true,
 };

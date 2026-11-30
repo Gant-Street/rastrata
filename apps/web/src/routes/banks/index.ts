@@ -4,18 +4,19 @@ import { screen } from "../screen.ts";
 
 const BanksPage = screen(() => import("./page.tsx"), "BanksPage");
 
-// The hosted service's bank connections: an owner connects a bank in Stripe's window, and chooses which account in the books each of its accounts belongs to. The page sits under Accounts
-// ("Connect a bank" in that page's head opens it, and Search finds it by name), only where the service can connect a bank (the control plane has Stripe's keys); on a service that keeps a
-// credential beside the book, the SimpleFIN bank connection is Settings, Connections. Its address is what it always was.
+// The hosted service's bank connections: an owner connects a bank in Stripe's window, and chooses which account in the books each of its accounts belongs to. The page lives in Settings
+// under Connections (and "Connect a bank" on Accounts opens it too), only where the service can connect a bank (the control plane has Stripe's keys); on a service that keeps a
+// credential beside the book, the SimpleFIN bank connection is Settings, Connections.
 export const ui: LaneUi = {
   routes: [
     {
       path: "/settings/banks",
       component: whenTheServiceCan("banks", BanksPage),
       nav: {
-        section: "accounts",
+        section: "settings",
         label: "Bank accounts",
-        parent: "/accounts",
+        group: "Connections",
+        order: 40,
         needs: "banks",
         keywords: [
           "bank",

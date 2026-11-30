@@ -27,7 +27,7 @@ const tints: Record<string, { light: Rgb; dark: Rgb }> = {
   muted: { light: mix("#000", 64, "#fff"), dark: mix("#fff", 68, "#000") },
   border: { light: mix("#000", 88, "#fff"), dark: mix("#fff", 88, "#000") },
   "border-subtle": { light: mix("#000", 20, "#fff"), dark: mix("#fff", 24, "#000") },
-  divider: { light: mix("#000", 11, "#fff"), dark: mix("#fff", 16, "#000") },
+  divider: { light: mix("#000", 11, "#fff"), dark: mix("#fff", 21, "#000") },
   hover: { light: mix("#000", 4, "#fff"), dark: mix("#fff", 8, "#000") },
   pressed: { light: mix("#000", 8, "#fff"), dark: mix("#fff", 14, "#000") },
   "disabled-surface": { light: mix("#000", 6, "#fff"), dark: mix("#fff", 11, "#000") },

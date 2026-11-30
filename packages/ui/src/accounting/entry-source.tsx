@@ -2,11 +2,12 @@ import { Show, type JSX } from "solid-js";
 import { Button } from "../button";
 import { Details, DetailsList } from "../kit/details";
 import { entryWords } from "./entry-words";
+import { isOpaqueProviderReference } from "./evidence-display";
 
 export interface EntrySourceProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The stable ID of the event the entry records (a bank transaction, an invoice). */
+  /** The stable ID of the event the entry records (kept off screen; never shown as raw API data). */
   sourceId: string;
   /** What the event was, in the source's own words. */
   description: string;
@@ -21,23 +22,24 @@ export interface EntrySourceProps {
   children?: JSX.Element;
 }
 
-/** "Where this entry came from": the event an entry records (a bank transaction, an invoice), by which
- * the ledger refuses to book the same event twice. It is shown, under a disclosure, only when the
- * form is opened for a source (an entry's details lead here) or for a draft that carries one; an
- * entry typed by hand has no such fold. The facts are the source's own and are not edited here: the
- * ID, what happened, and where the evidence is. */
+/** "Where this entry came from": human-readable description and linked entries for a draft tied to a
+ * source event. Raw source IDs and internal operation identifiers stay in the API and CLI. */
 export function EntrySource(props: EntrySourceProps): JSX.Element {
   const w = entryWords.source;
+  const items = () => [
+    ...(props.description.trim() === ""
+      ? []
+      : [{ label: w.description, value: props.description }]),
+    ...(isOpaqueProviderReference(props.evidence)
+      ? []
+      : [{ label: w.evidence, value: props.evidence.trim() }]),
+  ];
   return (
     <div class="rt-entry-source-fold">
       <Details summary={w.summary} open={props.open} onOpenChange={props.onOpenChange}>
-        <DetailsList
-          items={[
-            { label: w.sourceId, value: props.sourceId, mono: true, copy: true },
-            { label: w.description, value: props.description },
-            ...(props.evidence.trim() === "" ? [] : [{ label: w.evidence, value: props.evidence }]),
-          ]}
-        />
+        <Show when={items().length > 0}>
+          <DetailsList items={items()} />
+        </Show>
         <Show when={props.onInspect}>
           <div class="rt-entry-source-actions">
             <Button

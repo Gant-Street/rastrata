@@ -151,6 +151,24 @@ export const readAgain: { waits: readonly number[] } = { waits: READ_AGAIN_MS };
 /** No read is asked again once this long has passed since it was first asked: by then the person is told. */
 export const READ_AGAIN_WITHIN_MS = 6000;
 
+/** Whether a background revalidation returned the same meaningful payload as what was shown.
+ * `changes.list` stamps every unpinned response with the live server clock (`asOf`), so ignoring
+ * `asOf` when all other fields match prevents a stale-while-revalidate tick on Home from triggering
+ * a global re-fetch cascade across every mounted loader. */
+function sameHeldAnswer(name: ApplicationOperation, shown: string, fresh: string): boolean {
+  if (shown === fresh) return true;
+  if (name !== "changes.list") return false;
+  try {
+    const prev = JSON.parse(shown) as Record<string, unknown>;
+    const next = JSON.parse(fresh) as Record<string, unknown>;
+    const { asOf: _prevAsOf, ...prevRest } = prev;
+    const { asOf: _nextAsOf, ...nextRest } = next;
+    return held.same(prevRest, nextRest);
+  } catch {
+    return false;
+  }
+}
+
 /** One pending write per workflow. Exact requests survive reload and are saved
  * before dispatch; a failed local save cannot send an untracked write. */
 export class BrowserApplicationClient {
@@ -199,6 +217,17 @@ export class BrowserApplicationClient {
    * other request waits to be resumed. */
   discard(workflow: string): void {
     this.storage.removeItem(this.key(workflow));
+  }
+
+  /** Synchronously reads a held answer already in memory without hitting the network or counting a hit.
+   * Used by screens to paint Frame 0 whole on in-app navigation (zero blank frame or skeleton flash)
+   * while a normal `read()` confirms quietly behind it. */
+  peek<K extends ApplicationOperation>(
+    name: K,
+    input: ApplicationInputs[K],
+  ): ApplicationOutputs[K] | undefined {
+    if (!held.holds(name, input)) return undefined;
+    return held.peekValue<ApplicationOutputs[K]>(this.bookId, name, input);
   }
 
   /** A read of the service. What the page has read already is given at once, and the service is asked again behind it (held.ts); a read of a kind that is not held, or of what the page has not
@@ -267,11 +296,12 @@ export class BrowserApplicationClient {
       const text = JSON.stringify(await this.fetchRead(name, input));
       held.put(key, text, since);
       // What the service says is not what was given: whatever showed it reads again.
-      if (text !== shown && since === held.currentEpoch()) held.announceChanged();
+      if (!sameHeldAnswer(name, shown, text) && since === held.currentEpoch())
+        held.announceChanged(key);
     } catch {
       held.drop(key);
       // What was shown can no longer be confirmed: whatever showed it reads again, and says what went wrong.
-      if (since === held.currentEpoch()) held.announceChanged();
+      if (since === held.currentEpoch()) held.announceChanged(key);
     }
   }
 
@@ -339,7 +369,7 @@ export class BrowserApplicationClient {
             JSON.stringify(JSON.parse(pending.body).input) !== JSON.stringify(input)
           )
             throw new ApplicationRequestError(
-              "Resume the original request before sending another write.",
+              "Check the status of your previous change before making another.",
               "request_pending",
               true,
             );
@@ -401,7 +431,7 @@ export class BrowserApplicationClient {
           JSON.stringify(JSON.parse(pending.body).input) !== JSON.stringify(input)
         )
           throw new ApplicationRequestError(
-            "Resume the original request before sending another write.",
+            "Check the status of your previous change before making another.",
             "request_pending",
             true,
           );
@@ -498,7 +528,7 @@ export class BrowserApplicationClient {
     } catch {
       throw new ApplicationRequestError(
         workflow
-          ? "The result is uncertain. Resume the original request; do not create a replacement."
+          ? "We could not confirm whether your last change saved. Check its status before making another change."
           : "The application could not be read.",
         workflow ? "operation_unresolved" : "service_unavailable",
         !!workflow,

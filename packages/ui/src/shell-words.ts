@@ -12,7 +12,17 @@ export const shellWords = {
     new: "New",
     newList: "Create something new",
     settings: "Settings",
+    help: "Help",
     book: (name: string) => `Books of ${name}`,
+  },
+  account: {
+    label: "Account",
+    labelFor: (email: string) => `Account: ${email}`,
+    theme: "Theme",
+    light: "Light",
+    system: "System",
+    dark: "Dark",
+    signOut: "Sign out",
   },
   tabs: {
     /** "Transactions pages": the name of the row of tabs under the header. */

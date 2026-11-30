@@ -371,12 +371,12 @@ export const tieoutScreen = {
 // ---- The Xero import ------------------------------------------------------------------------------
 
 export const choices: readonly MappingChoiceView[] = [
-  { value: "1000", label: "1000 · Business checking" },
-  { value: "1010", label: "1010 · Business savings" },
-  { value: "2000", label: "2000 · Business credit card" },
-  { value: "2500", label: "2500 · Sales tax payable" },
-  { value: "4000", label: "4000 · Sales" },
-  { value: "6000", label: "6000 · Software and subscriptions" },
+  { value: "1000", label: "1000 Business checking" },
+  { value: "1010", label: "1010 Business savings" },
+  { value: "2000", label: "2000 Business credit card" },
+  { value: "2500", label: "2500 Sales tax payable" },
+  { value: "4000", label: "4000 Sales" },
+  { value: "6000", label: "6000 Software and subscriptions" },
 ];
 
 const account = (
@@ -404,7 +404,7 @@ export const chartRows: readonly XeroAccountView[] = [
     balance: "12840.37",
     confidence: "certain",
     basis: "name",
-    mapsTo: "1000 · Business checking",
+    mapsTo: "1000 Business checking",
   }),
   account({
     code: "091",
@@ -414,7 +414,7 @@ export const chartRows: readonly XeroAccountView[] = [
     balance: "-580.00",
     confidence: "likely",
     basis: "similar",
-    mapsTo: "2000 · Business credit card",
+    mapsTo: "2000 Business credit card",
   }),
   account({
     code: "200",
@@ -422,7 +422,7 @@ export const chartRows: readonly XeroAccountView[] = [
     type: "Revenue",
     confidence: "certain",
     basis: "code",
-    mapsTo: "4000 · Sales",
+    mapsTo: "4000 Sales",
   }),
   account({
     code: "470",
@@ -438,7 +438,7 @@ export const chartRows: readonly XeroAccountView[] = [
     type: "Overhead",
     confidence: "check",
     basis: "similar",
-    candidates: [{ value: "6000", label: "6000 · Software and subscriptions" }],
+    candidates: [{ value: "6000", label: "6000 Software and subscriptions" }],
   }),
   account({
     code: "820",
@@ -516,7 +516,7 @@ export const tbStep: TbStepView = {
         name: "Business checking",
         net: "12840.37",
         status: "mapped",
-        mapsTo: "1000 · Business checking",
+        mapsTo: "1000 Business checking",
         balance: "12840.37",
       },
       {
@@ -525,7 +525,7 @@ export const tbStep: TbStepView = {
         name: "Studio card",
         net: "-580.00",
         status: "mapped",
-        mapsTo: "2000 · Business credit card",
+        mapsTo: "2000 Business credit card",
         balance: "580.00",
       },
       {
@@ -534,7 +534,7 @@ export const tbStep: TbStepView = {
         name: "Sales",
         net: "-9100.00",
         status: "profit_loss",
-        mapsTo: "4000 · Sales",
+        mapsTo: "4000 Sales",
         balance: null,
       },
       {
@@ -579,7 +579,7 @@ export const atBlocks: readonly AtBlockView[] = [
     xeroCode: "090",
     name: "Business checking",
     status: "mapped",
-    mapsTo: "1000 · Business checking",
+    mapsTo: "1000 Business checking",
     lines: 41,
     debit: "9120.55",
     credit: "7432.10",
@@ -738,7 +738,7 @@ export const xeroScreen = {
         ...chartStep.preview,
         rows: chartRows.map((row) =>
           row.code === "470"
-            ? { ...row, value: "4000", mapsTo: "4000 · Sales", basis: "override" as const }
+            ? { ...row, value: "4000", mapsTo: "4000 Sales", basis: "override" as const }
             : row,
         ),
       },

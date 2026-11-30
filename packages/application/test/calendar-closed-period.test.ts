@@ -23,9 +23,9 @@ async function closedMarch() {
   return f;
 }
 
-const REOPEN = 'Reopen March 2026 first (periods.prepare with operation "reopen")';
+const REOPEN = "Reopen March 2026 first";
 
-test("an entry dated in a closed month is refused with the month, its dates and the way forward", async () => {
+test("an entry dated in a closed month is refused with the month and the way forward", async () => {
   const f = await closedMarch();
   const posted = await f.post("2026-03-20", "10.00", ["1000", "4000"], "LATE");
   expect(posted.plan.ok).toBe(true);
@@ -33,10 +33,11 @@ test("an entry dated in a closed month is refused with the month, its dates and 
   // The kernel's code stays, so whatever branches on it still can; the words are for people.
   const [problem] = posted.plan.data.problems;
   expect(problem.code).toBe("fiscal_period_admission");
-  expect(problem.message).toContain("March 2026 (2026-03-01 to 2026-03-31) is closed");
+  expect(problem.message).toContain("March 2026 is closed");
   expect(problem.message).toContain("nothing can be posted into it");
   expect(problem.message).toContain(REOPEN);
   expect(problem.message).not.toContain("period-03");
+  expect(problem.message).not.toContain("periods.prepare");
   expect(posted.plan.data.diagnostics[0]).toBe(problem.message);
 });
 
@@ -54,9 +55,10 @@ test("reversing an entry that sits in a closed month says which month, and an op
   const [problem] = refused.problems;
   expect(problem.code).toBe("fiscal_period_admission");
   expect(problem.message).toContain(
-    "The entry is dated 2026-03-10, in March 2026 (2026-03-01 to 2026-03-31), which is closed",
+    "The entry is dated Mar 10, 2026, in March 2026, which is closed",
   );
   expect(problem.message).toContain(REOPEN);
+  expect(problem.message).not.toContain("periods.prepare");
   // An entry in an open month reverses without a word.
   const april = await f.postOk("2026-04-05", "20.00", ["1000", "4000"], "APR");
   const fine = (

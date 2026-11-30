@@ -167,7 +167,7 @@ test("Settings -> Plugins: empty state, install dialog, role mapping, tokens, an
   await scan(page, "plugins empty state");
   await captureMatrix(page, "plugins-empty");
 
-  // 2. Open Install dialog: showcases 1-click verified catalog (Stripe) + collapsible manifest JSON fold
+  // 2. Open Install dialog: the verified catalog (Stripe) in one tab, a custom manifest in the other
   await page.getByRole("button", { name: "Install a plugin" }).click();
   const dialog = page.getByRole("dialog", { name: "Install a plugin" });
   await expect(dialog).toBeVisible();
@@ -175,8 +175,8 @@ test("Settings -> Plugins: empty state, install dialog, role mapping, tokens, an
   await scan(page, "plugins install dialog catalog");
   await captureMatrix(page, "plugins-install-dialog");
 
-  // Expand custom manifest JSON fold and install a custom BankLine connector
-  await dialog.getByRole("button", { name: "Install from manifest JSON" }).click();
+  // The custom manifest tab installs a custom BankLine connector
+  await dialog.getByRole("tab", { name: "Custom manifest" }).click();
   await dialog.getByLabel("Manifest JSON").fill(JSON.stringify(BANK_MANIFEST, null, 2));
   await expect(dialog.getByText("api.demobank.test")).toBeVisible();
   await dialog.getByRole("button", { name: "Install", exact: true }).last().click();
@@ -224,14 +224,18 @@ test("Settings -> Plugins: empty state, install dialog, role mapping, tokens, an
   await scan(page, "plugins installed and needs setup");
   await captureMatrix(page, "plugins-connected");
 
-  // 3. Map Shopify Fees via Ark SelectField and save -> attention clears
+  // 3. Map Shopify Fees in the Configure sheet via Ark SelectField and save -> attention clears
   const shopifySection = page.locator("section.rt-plugin", { hasText: "Shopify" });
+  await shopifySection.getByRole("button", { name: "Choose accounts" }).click();
+  const configure = page.getByRole("dialog", { name: "Configure Shopify" });
+  await expect(configure).toBeVisible();
   await pick(
     page,
-    shopifySection.getByRole("combobox", { name: "Shopify Fees" }),
+    configure.getByRole("combobox", { name: "Shopify Fees" }),
     "Payment Processing Fees",
   );
-  await shopifySection.getByRole("button", { name: "Save" }).click();
+  await configure.getByRole("button", { name: "Save" }).click();
+  await expect(configure).toBeHidden();
   await expect(shopifySection.getByText("Saved")).toBeVisible();
   await expect(page.getByText("Choose an account for Shopify Fees.")).toBeHidden();
 

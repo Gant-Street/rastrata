@@ -1,25 +1,32 @@
 // Components for this lane. Export them here; the package index re-exports this file.
 export { TaxAdjustmentsImport, TaxAdjustmentsPreview } from "./adjustments";
-export { TaxChecks } from "./checks";
 export {
   attentionCount,
   describeCheck,
   emptyVendorValues,
   groupChecks,
   hasVendorErrors,
+  isNegativeAmount,
+  lineHasActivity,
   PAYEE_MAX,
   PAYEE_MIN,
   parsePayees,
+  readinessOf,
+  salesFiguresAreZero,
   salesPeriodLabel,
   severityOf,
   type TaxCheckItem,
   type TaxCheckSeverity,
+  type TaxReadiness as TaxReadinessData,
   vendorErrors,
   vendorFields,
   vendorValues,
+  visibleWorksheet,
+  worksheetSummary,
 } from "./logic";
-export { TaxPackPanel } from "./pack";
-export { TaxSalesView } from "./sales";
+export { TaxExportPanel, TaxPackFiles } from "./pack";
+export { TaxReadiness } from "./readiness";
+export { SALES_PERIODS, TaxSalesView } from "./sales";
 export { TaxState } from "./state";
 export type {
   TaxAdjustmentEntryView,
@@ -57,14 +64,16 @@ export type {
   TaxWorksheetPartView,
 } from "./types";
 export { TaxVendorForm } from "./vendor-form";
-export { TaxVendorsView } from "./vendors";
+export { TaxAccountPicker, TaxVendorsView } from "./vendors";
 export { SAID_BY_THE_CHECKS, TaxWarnings } from "./warnings";
 export { reasonText, words as taxWords } from "./words";
 export {
   hasAdjustments,
-  TaxNotes,
+  TaxNotesTip,
   TaxReconciliation,
+  TaxSourceList,
   TaxUnmapped,
+  TaxWorksheetSummary,
   TaxWorksheetTable,
   TaxWorksheetView,
 } from "./worksheet";

@@ -113,7 +113,7 @@ test.describe("register", () => {
     await page.getByRole("button", { name: "Workshop equipment", exact: true }).click();
     const reference = page.getByRole("textbox", { name: "Reference", exact: true });
     // Let the dialog finish moving focus in before typing, so we test the key and not a race.
-    await expect(page.getByRole("button", { name: "Back to entries" })).toBeFocused();
+    await expect(page.getByRole("button", { name: "Close", exact: true })).toBeFocused();
     await reference.click();
     await reference.press("End");
     await page.keyboard.press("/");

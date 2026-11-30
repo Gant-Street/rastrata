@@ -13,7 +13,8 @@ import {
   ClosedMonths,
   closedMonths,
   closedThrough,
-  CloseLead,
+  type CloseTab,
+  CloseTabs,
   closeLeft,
   type CloseLinks,
   closeLook,
@@ -37,6 +38,7 @@ import {
   useToast,
 } from "@rastrata/ui";
 import { createEffect, createMemo, createSignal, on, onCleanup, onMount, Show } from "solid-js";
+import { AppLink } from "../app-link";
 import { ApplicationRequestError, BrowserApplicationClient } from "../application-client";
 import { capabilities } from "../capabilities";
 import { createLoader } from "../loader";
@@ -106,10 +108,14 @@ export function PeriodsPage() {
   const w = closeWords;
   const toast = useToast();
   const client = new BrowserApplicationClient(window.localStorage);
-  const list = createLoader(() => client.read("periods.list", {}));
+  const list = createLoader(() => client.read("periods.list", {}), {
+    peek: () => client.peek("periods.list", {}),
+  });
   // What the person may do: one who may not close sees how far the books are closed and what is left, and
   // is not offered a button that would be refused. Until it is read, nothing is held back.
-  const book = createLoader(() => client.read("book.get", {}));
+  const book = createLoader(() => client.read("book.get", {}), {
+    peek: () => client.peek("book.get", {}),
+  });
   const mayClose = () => book.value()?.permissions.includes("close") ?? true;
   const start = parseLocation(window.location.search);
   // A year-end write that was sent and never answered opens the guided flow, where it is resumed.
@@ -117,9 +123,10 @@ export function PeriodsPage() {
   const [chosen, setChosen] = createSignal<number | undefined>(waiting?.year ?? start.year);
   const [yearEnd, setYearEnd] = createSignal(start.yearEnd || waiting !== null);
   const [yearEndWaiting, setYearEndWaiting] = createSignal(false);
-  /** The year's fold as the person left it; until they touch it, it is open when the year needs them. */
-  const [yearFold, setYearFold] = createSignal<boolean | undefined>(
-    start.year !== undefined ? true : undefined,
+  /** The view of the sheet as the person left it; until they choose one, the sheet opens the one that needs
+   * them. An address that names a year opens the year. */
+  const [tab, setTab] = createSignal<CloseTab | undefined>(
+    start.year !== undefined ? "year" : undefined,
   );
   /** Where the cursor goes once the write that was just committed has finished. */
   const [focusAfter, setFocusAfter] = createSignal<string | undefined>(undefined);
@@ -157,6 +164,9 @@ export function PeriodsPage() {
     const id = focusAfter();
     if (id === undefined || changes.blocked()) return;
     setFocusAfter(undefined);
+    // How far the books are closed is said in the first view: after a close or a reopening, that view is
+    // shown, so the line the cursor moves to is on the screen.
+    if (id === CLOSE_THROUGH_ID) setTab("now");
     queueMicrotask(() => document.getElementById(id)?.focus());
   });
   const checklists = createChecklists(client);
@@ -363,7 +373,7 @@ export function PeriodsPage() {
   };
   const closeYearEnd = () => {
     setYearEnd(false);
-    setYearFold(true);
+    setTab("year");
     setYearEndWaiting(retainedYearEnd(client) !== null);
     queueMicrotask(() => {
       const button = document.getElementById(CALENDAR_CLOSE_YEAR_ID);
@@ -441,9 +451,9 @@ export function PeriodsPage() {
                 <Notice title={w.noBookTitle}>
                   <p>{w.noBookBody}</p>
                   <p>
-                    <a {...buttonAttrs({ variant: "secondary", size: "sm" })} href="/">
+                    <AppLink {...buttonAttrs({ variant: "secondary", size: "sm" })} href="/">
                       Go to Home
-                    </a>
+                    </AppLink>
                   </p>
                 </Notice>
               }
@@ -487,74 +497,86 @@ export function PeriodsPage() {
                     onResume={() => void changes.resume()}
                   />
                 </Show>
-                <Show when={changes.error()}>
+                <Show when={!changes.retained() ? changes.error() : ""}>
                   {(message) => (
                     <Notice title={words.requestFailedTitle} tone="problem" role="alert">
                       <p>{message()}</p>
                     </Notice>
                   )}
                 </Show>
-                <CloseLead
-                  id={CLOSE_THROUGH_ID}
+                <CloseTabs
+                  leadId={CLOSE_THROUGH_ID}
                   through={through().through ? formatDate(through().through as string) : null}
-                  hasWork={card() !== null}
+                  hasCard={card() !== null}
+                  yearNeeds={yearNeeds()}
+                  closedCount={closed().length}
+                  stale={closed().filter((period) => period.closeSuperseded).length}
                   unit={unit()}
-                />
-                <Show when={card()}>
-                  {(shown) => (
-                    <CloseCard
-                      label={nameOf(shown().period)}
-                      state={cardState()}
-                      left={cardFacts().left}
-                      look={cardFacts().look}
-                      notes={cardFacts().notes}
-                      variance={cardVariance()}
-                      closing={running()}
+                  value={tab()}
+                  onChange={setTab}
+                  card={
+                    <Show when={card()}>
+                      {(shown) => (
+                        <CloseCard
+                          label={nameOf(shown().period)}
+                          state={cardState()}
+                          left={cardFacts().left}
+                          look={cardFacts().look}
+                          notes={cardFacts().notes}
+                          variance={cardVariance()}
+                          closing={running()}
+                          blocked={changes.blocked() || running()}
+                          mayClose={mayClose()}
+                          stopped={stopped()}
+                          buttonId={CLOSE_BUTTON_ID}
+                          onClose={() => void closeNow()}
+                          onRetry={retry}
+                          panel={panel("close")}
+                          unit={unit()}
+                        />
+                      )}
+                    </Show>
+                  }
+                  year={
+                    <Show when={yearView()}>
+                      {(shown) => (
+                        <CloseYear
+                          year={shown()}
+                          years={toYears(current())}
+                          onYear={setChosen}
+                          booksBegan={current().calendar.booksBegan}
+                          blocked={changes.blocked() || running()}
+                          main={card() === null}
+                          mayClose={mayClose()}
+                          onCloseYear={openYearEnd}
+                        />
+                      )}
+                    </Show>
+                  }
+                  closed={
+                    <ClosedMonths
+                      months={closed().map((period) => ({
+                        id: period.id,
+                        label: nameOf(period),
+                        superseded: period.closeSuperseded,
+                        reportHref: period.closingReportHref,
+                      }))}
                       blocked={changes.blocked() || running()}
-                      mayClose={mayClose()}
-                      stopped={stopped()}
-                      buttonId={CLOSE_BUTTON_ID}
-                      onClose={() => void closeNow()}
-                      onRetry={retry}
-                      panel={panel("close")}
+                      mayReopen={mayClose()}
+                      onReopen={(id) =>
+                        changes.begin({ kind: "period", periodId: id, operation: "reopen" })
+                      }
+                      panel={panel("reopen")}
                       unit={unit()}
                     />
-                  )}
-                </Show>
-                <div class="rt-close-folds">
-                  <Show when={yearView()}>
-                    {(shown) => (
-                      <CloseYear
-                        year={shown()}
-                        years={toYears(current())}
-                        onYear={setChosen}
-                        booksBegan={current().calendar.booksBegan}
-                        blocked={changes.blocked() || running()}
-                        main={card() === null}
-                        mayClose={mayClose()}
-                        open={yearFold() ?? yearNeeds()}
-                        onOpenChange={setYearFold}
-                        onCloseYear={openYearEnd}
-                      />
-                    )}
-                  </Show>
-                  <ClosedMonths
-                    months={closed().map((period) => ({
-                      id: period.id,
-                      label: nameOf(period),
-                      superseded: period.closeSuperseded,
-                      reportHref: period.closingReportHref,
-                    }))}
-                    blocked={changes.blocked() || running()}
-                    mayReopen={mayClose()}
-                    onReopen={(id) =>
-                      changes.begin({ kind: "period", periodId: id, operation: "reopen" })
-                    }
-                    panel={panel("reopen")}
-                    unit={unit()}
-                  />
-                  <CloseCalendar calendar={toCalendar(current())} history={toHistory(current())} />
-                </div>
+                  }
+                  history={
+                    <CloseCalendar
+                      calendar={toCalendar(current())}
+                      history={toHistory(current())}
+                    />
+                  }
+                />
               </div>
             }
           >

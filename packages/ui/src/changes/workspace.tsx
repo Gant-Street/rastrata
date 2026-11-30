@@ -6,6 +6,7 @@ import { Notice } from "../notice";
 import { PageHeader } from "../page-header";
 import { Pager } from "../pager";
 import { ChangeList } from "./change-list";
+import { type ChangeOpenEntry, ChangeOpenEntryContext } from "./change-row";
 import { ChangesFilters } from "./filters";
 import { emptyKind, groupByDay, type MarkVerdict, markVerdict, unreadSources } from "./logic";
 import { ChangesNotes, UnreadNotice } from "./notes";
@@ -41,6 +42,9 @@ export interface ChangesWorkspaceProps {
   onLook: () => void;
   /** Where a change's own page is, or nothing. The screen has no addresses of its own. */
   hrefFor: (subject: SubjectView) => string | undefined;
+  /** Opens a change's journal entry beside the list (the host's transaction sheet), so reading what changed
+   * stays on this page. Anything else a change is about is still a link to its place. */
+  onOpenEntry?: ChangeOpenEntry | undefined;
 }
 
 /** Changes: one list of what changed in the books, who made it and when, newest first, with the person's
@@ -91,6 +95,9 @@ function Loaded(props: ChangesWorkspaceProps & { list: ChangeListView }) {
   const groups = () => groupByDay(props.list.changes, props.today, props.timeZone);
   const pastTheEnd = () => props.list.changes.length === 0 && props.list.count > 0;
   const empty = () => props.list.count === 0;
+  const verdict = () => (props.busy ? NOT_NOW : markVerdict(props.list, props.state));
+  const showLookButton = () =>
+    verdict().ok && (props.look.kind === "idle" || props.look.kind === "saving");
   return (
     <div class="rt-changes-body" data-stale={props.load === "failed" ? "" : undefined}>
       <ChangesSummary
@@ -98,22 +105,37 @@ function Loaded(props: ChangesWorkspaceProps & { list: ChangeListView }) {
         timeZone={props.timeZone}
         busy={props.busy}
         onReload={props.onReload}
+        action={
+          <Show when={showLookButton()}>
+            <Button
+              type="button"
+              label={words.lookButton}
+              pendingLabel={words.lookSaving}
+              size="sm"
+              pending={props.look.kind === "saving"}
+              onClick={() => props.onLook()}
+            />
+          </Show>
+        }
+        footer={
+          <ReviewBar
+            embedded
+            verdict={verdict()}
+            look={props.look}
+            lastReview={props.list.lastReview}
+            asOf={props.list.asOf}
+            caller={props.list.caller}
+            timeZone={props.timeZone}
+            onLook={props.onLook}
+            onReload={props.onReload}
+            onClear={props.onClear}
+            onFromLastLook={() => props.onChange({ since: "look" })}
+          />
+        }
       />
       <Show when={unread().length > 0}>
         <UnreadNotice sources={unread()} />
       </Show>
-      <ReviewBar
-        verdict={props.busy ? NOT_NOW : markVerdict(props.list, props.state)}
-        look={props.look}
-        lastReview={props.list.lastReview}
-        asOf={props.list.asOf}
-        caller={props.list.caller}
-        timeZone={props.timeZone}
-        onLook={props.onLook}
-        onReload={props.onReload}
-        onClear={props.onClear}
-        onFromLastLook={() => props.onChange({ since: "look" })}
-      />
       <Show when={empty()}>
         <Empty {...props} />
       </Show>
@@ -134,12 +156,14 @@ function Loaded(props: ChangesWorkspaceProps & { list: ChangeListView }) {
         </EmptyState>
       </Show>
       <Show when={props.list.changes.length > 0}>
-        <ChangeList
-          groups={groups()}
-          caller={props.list.caller}
-          timeZone={props.timeZone}
-          hrefFor={props.hrefFor}
-        />
+        <ChangeOpenEntryContext.Provider value={props.onOpenEntry}>
+          <ChangeList
+            groups={groups()}
+            caller={props.list.caller}
+            timeZone={props.timeZone}
+            hrefFor={props.hrefFor}
+          />
+        </ChangeOpenEntryContext.Provider>
       </Show>
       <Show when={props.list.count > props.list.pageSize}>
         <Pager
@@ -160,6 +184,7 @@ function Empty(props: ChangesWorkspaceProps & { list: ChangeListView }) {
     <Switch>
       <Match when={kind() === "filtered"}>
         <EmptyState
+          mark="filter-empty"
           title={words.emptyFiltered.title}
           live
           action={
@@ -178,6 +203,8 @@ function Empty(props: ChangesWorkspaceProps & { list: ChangeListView }) {
       </Match>
       <Match when={kind() === "after-look"}>
         <EmptyState
+          mark="reviewed"
+          tone="accomplished"
           title={words.emptyAfterLook.title}
           live
           action={
@@ -194,6 +221,7 @@ function Empty(props: ChangesWorkspaceProps & { list: ChangeListView }) {
       </Match>
       <Match when={kind() === "window"}>
         <EmptyState
+          mark="filter-empty"
           title={words.emptyWindow.title}
           live
           action={
@@ -209,7 +237,7 @@ function Empty(props: ChangesWorkspaceProps & { list: ChangeListView }) {
         </EmptyState>
       </Match>
       <Match when={kind() === "book"}>
-        <EmptyState title={words.emptyBook.title} live>
+        <EmptyState mark="ledger-start" title={words.emptyBook.title} live>
           {words.emptyBook.body}
         </EmptyState>
       </Match>

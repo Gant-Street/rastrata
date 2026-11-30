@@ -37,11 +37,11 @@ export const xeroWords = {
   loading: "Loading…",
   retry: "Try again",
   requestFailed: "That request did not complete. Nothing was changed.",
-  uncertainTitle: "An earlier request was not confirmed",
+  uncertainTitle: "Could not confirm your last change",
   uncertainBody:
-    "The reply was lost, so it is not known whether it was saved. Resume it: the same request is sent again, and it is never done twice.",
-  resume: "Resume original request",
-  resuming: "Resuming…",
+    "We could not confirm whether your last change saved. Check its status before making another change; nothing will be saved twice.",
+  resume: "Check status",
+  resuming: "Checking…",
 
   checklistXeroTitle: "Moving from Xero",
   checklistXeroIntro:
@@ -71,7 +71,8 @@ export const xeroWords = {
   sourceTieout: "Found by the comparison with Xero",
   sourceManual: "Added by hand",
   opened: (by: string, at: string) => `Opened by ${by}, ${formatInstant(at)}`,
-  closed: (by: string, at: string) => `Closed by ${by}, ${formatInstant(at)}`,
+  closed: (by: string, at: string) =>
+    at ? `Closed by ${by}, ${formatInstant(at)}` : `Closed by ${by}`,
   resolutionHeading: "What was found",
   closeGap: "Close this gap",
   closeFormTitle: (title: string) => `Close: ${title}`,
@@ -106,8 +107,6 @@ export const xeroWords = {
   rangeLegend: "Which months",
   rangeFrom: "From",
   rangeTo: "To",
-  rangeHint:
-    "Leave both empty to compare every month after the start date that Xero has figures for.",
   toleranceLabel: "Days apart",
   toleranceHint:
     "How many days apart a transaction in each book may be and still be the same transaction.",
@@ -203,7 +202,7 @@ export const xeroWords = {
     `${n(mapped)} of ${n(accounts)} Xero accounts are mapped or left out on purpose.`,
   statusUnmapped: (count: number) =>
     `${n(count)} ${plural(count, "account with a balance has", "accounts with a balance have")} no account here yet.`,
-  statusTrialBalances: "Trial balances stored, as at",
+  statusTrialBalances: "Trial balances stored, as of",
   statusTransactions: "Account transactions stored",
   statusRange: (from: string, to: string, lines: number) =>
     `${formatDateRange(from, to)}, ${n(lines)} transactions`,
@@ -274,7 +273,7 @@ export const xeroWords = {
   bankTag: "Bank account",
 
   tbTitle: "Trial balance",
-  tbIntro: "A trial balance as at the day before the start date gives the opening balances.",
+  tbIntro: "A trial balance as of the day before the start date gives the opening balances.",
   tbKind: "Xero's Trial Balance report (Reporting, Trial Balance, Export, CSV)",
   tbOrder: "How dates read",
   tbOrderMdy: "Month first (a US organization)",
@@ -283,14 +282,14 @@ export const xeroWords = {
   tbIncludePl: "Carry income and expense balances into the opening balances",
   tbIncludePlHint:
     "They are year-to-date amounts that would show in the month the start date falls in. Leave them out unless you want them there; the difference lands in the offset.",
-  tbAsOf: (date: string) => `As at ${formatDate(date)}.`,
+  tbAsOf: (date: string) => `As of ${formatDate(date)}.`,
   tbBalanced: "Debits and credits balance on every column the file has.",
   tbNotBalanced:
     "The columns do not balance, so rows are missing. Export the report again; do not edit it. Nothing can be kept from this file.",
   tbCutoverYes: (date: string) =>
     `That is the day before the start date, ${formatDate(date)}: right for opening balances.`,
   tbCutoverNo: (asOf: string, dayBefore: string) =>
-    `The start date is one day after ${formatDate(dayBefore)}, but this trial balance is as at ${formatDate(asOf)}. It is right for the comparison, not for opening balances.`,
+    `The start date is one day after ${formatDate(dayBefore)}, but this trial balance is as of ${formatDate(asOf)}. It is right for the comparison, not for opening balances.`,
   tbCaption: "Accounts in the trial balance",
   colTbAccount: "Xero account",
   colTbNet: "Debit less credit",
@@ -340,6 +339,7 @@ export const xeroWords = {
   atTotalsDiffer: "Does not agree",
   atTotalsNone: "None in the file",
   atSample: "First transactions",
+  atLineCount: (count: number) => `${n(count)} ${plural(count, "transaction", "transactions")}`,
   atBlocksNote: (blocks: number, lines: number) =>
     `${n(blocks)} ${plural(blocks, "account", "accounts")}, ${n(lines)} ${plural(lines, "transaction", "transactions")}.`,
 
@@ -347,7 +347,6 @@ export const xeroWords = {
   reconciledIntro:
     "The comparison trusts Xero only through the date each of its bank and card accounts was reconciled to its statement.",
   reconciledThrough: (name: string) => `Reconciled through, ${name}`,
-  reconciledHint: "Leave empty when it was not reconciled.",
   reconciledNone: "Import the chart first: the bank and card accounts are listed from it.",
   saveReconciled: "Save the dates",
   savingReconciled: "Saving…",

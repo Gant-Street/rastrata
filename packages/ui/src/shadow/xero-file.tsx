@@ -32,12 +32,14 @@ export function FileChoice(props: {
       <Show when={props.step.fileError}>
         <FieldError id={`${id}-error`}>{props.step.fileError}</FieldError>
       </Show>
-      <p role="status" class="rt-hint" data-facts>
-        <Show when={props.step.busy}>{words.reading}</Show>
-        <Show when={!props.step.busy && props.step.fileName}>
-          {(name) => <bdi>{words.readFile(name())}</bdi>}
-        </Show>
-      </p>
+      <Show when={props.step.busy || props.step.fileName}>
+        <p role="status" class="rt-hint" data-facts>
+          <Show when={props.step.busy}>{words.reading}</Show>
+          <Show when={!props.step.busy && props.step.fileName}>
+            {(name) => <bdi>{words.readFile(name())}</bdi>}
+          </Show>
+        </p>
+      </Show>
     </FileField>
   );
 }

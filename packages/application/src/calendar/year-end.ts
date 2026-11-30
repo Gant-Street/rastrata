@@ -1,4 +1,5 @@
 import { hashCanonical } from "@rastrata/kernel";
+import { proseDate } from "../reports/dates.ts";
 import type { PeriodView } from "./periods.ts";
 
 /** Pure parts of the year-end close: identities, wording and the checklist. The orchestration, which
@@ -70,6 +71,8 @@ export interface YearEndFacts {
 }
 
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
+const clip = (text: string, max: number): string =>
+  text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
 
 /** What the person should know before closing the year. Every item is a fact the book can state; none
  * blocks the close (the kernel's own rules do that), and none claims more than it checked. Checks that
@@ -82,7 +85,7 @@ export function yearEndChecks(facts: YearEndFacts): YearEndCheck[] {
     label: "The trial balance balances",
     status: facts.balanced ? "pass" : "attention",
     detail: facts.balanced
-      ? `Debits and credits are both ${facts.debit} ${facts.currency} as of ${facts.endsOn}.`
+      ? `Debits and credits are both ${facts.debit} ${facts.currency} as of ${proseDate(facts.endsOn)}.`
       : `Debits are ${facts.debit} and credits are ${facts.credit} ${facts.currency}. They should be equal; do not close until they are.`,
   });
   checks.push({
@@ -98,8 +101,8 @@ export function yearEndChecks(facts: YearEndFacts): YearEndCheck[] {
     status: notEnded.length === 0 ? "pass" : "attention",
     detail:
       notEnded.length === 0
-        ? `The last day of the year, ${facts.endsOn}, is before today (${facts.today}).`
-        : `${notEnded.length} of the ${facts.open.length} ${plural(facts.open.length, "period", "periods")} to close ${plural(notEnded.length, "has", "have")} not ended; the year runs to ${facts.endsOn} and today is ${facts.today}. Closing a period stops new postings dated in it.`,
+        ? `The last day of the year, ${proseDate(facts.endsOn)}, is before today (${proseDate(facts.today)}).`
+        : `${notEnded.length} of the ${facts.open.length} ${plural(facts.open.length, "period", "periods")} to close ${plural(notEnded.length, "has", "have")} not ended; the year runs to ${proseDate(facts.endsOn)} and today is ${proseDate(facts.today)}. Closing a period stops new postings dated in it.`,
   });
   const superseded = facts.open.filter((period) => period.closeSuperseded);
   checks.push({
@@ -117,7 +120,7 @@ export function yearEndChecks(facts: YearEndFacts): YearEndCheck[] {
     label: "Earlier years are closed",
     status: earliest ? "attention" : "pass",
     detail: earliest
-      ? `${facts.earlierOpen.length} ${plural(facts.earlierOpen.length, "period", "periods")} of earlier fiscal years ${plural(facts.earlierOpen.length, "is", "are")} still open or ${plural(facts.earlierOpen.length, "needs", "need")} closing again, the oldest ${earliest.label} (${earliest.startsOn} to ${earliest.endsOn}). Closing this year first leaves a gap in the locked books.`
+      ? `${facts.earlierOpen.length} ${plural(facts.earlierOpen.length, "period", "periods")} of earlier fiscal years ${plural(facts.earlierOpen.length, "is", "are")} still open or ${plural(facts.earlierOpen.length, "needs", "need")} closing again, the oldest ${earliest.label} ${earliest.startsOn.slice(0, 4)}. Closing this year first leaves a gap in the locked books.`
       : "Every period of an earlier fiscal year has a current close.",
   });
   if (facts.beforeBooks.length > 0 && facts.booksBegan !== null)
@@ -125,7 +128,10 @@ export function yearEndChecks(facts: YearEndFacts): YearEndCheck[] {
       id: "before-books",
       label: "Periods before the books began",
       status: "pass",
-      detail: `${facts.beforeBooks.map((period) => `${period.label} ${period.startsOn.slice(0, 4)}`).join(", ")} ${plural(facts.beforeBooks.length, "ends", "end")} before the books began on ${facts.booksBegan}, the cutover date. ${plural(facts.beforeBooks.length, "It holds", "They hold")} none of the books' own activity, so ${plural(facts.beforeBooks.length, "it is", "they are")} not counted as open, and the year-end closes ${plural(facts.beforeBooks.length, "it", "them")} with the rest.`,
+      detail: clip(
+        `${facts.beforeBooks.map((period) => `${period.label} ${period.startsOn.slice(0, 4)}`).join(", ")} ${plural(facts.beforeBooks.length, "ends", "end")} before the books began on ${proseDate(facts.booksBegan)}, the cutover date. ${plural(facts.beforeBooks.length, "It holds", "They hold")} none of the books' own activity, so ${plural(facts.beforeBooks.length, "it is", "they are")} not counted as open, and the year-end closes ${plural(facts.beforeBooks.length, "it", "them")} with the rest.`,
+        600,
+      ),
     });
   checks.push({
     id: "drafts",

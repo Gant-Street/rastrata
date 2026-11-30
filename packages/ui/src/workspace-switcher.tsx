@@ -1,5 +1,6 @@
 import { Menu as ArkMenu } from "@ark-ui/solid/menu";
 import { createSignal, For, type JSX, Show } from "solid-js";
+import { Portal } from "solid-js/web";
 import { Check, ChevronDown, Plus } from "./icons";
 import { shellWords } from "./shell-words";
 
@@ -43,6 +44,9 @@ export function WorkspaceSwitcher(props: {
     <div class="rt-ws">
       <ArkMenu.Root
         loopFocus
+        lazyMount
+        unmountOnExit
+        positioning={{ strategy: "fixed", placement: "bottom-start", gutter: 6, flip: true }}
         open={open()}
         onOpenChange={(detail) => {
           setOpen(detail.open);
@@ -67,66 +71,74 @@ export function WorkspaceSwitcher(props: {
           <span class="rt-ws-name">{props.currentName}</span>
           <ChevronDown class="rt-ws-chevron" aria-hidden="true" />
         </ArkMenu.Trigger>
-        <ArkMenu.Content class="rt-ws-panel">
-          <div class="rt-ws-heading">{words.heading}</div>
-          <Show
-            when={!props.loading || readyWorkspaces().length > 0}
-            fallback={<p class="rt-ws-empty">{words.loading}</p>}
-          >
-            <For each={readyWorkspaces()}>
-              {(item) => {
-                const active = () => item.id === props.currentId;
-                return (
+        <Portal>
+          <ArkMenu.Positioner>
+            <ArkMenu.Content class="rt-ws-panel">
+              <ArkMenu.ItemGroup>
+                <ArkMenu.ItemGroupLabel class="rt-ws-heading">
+                  {words.heading}
+                </ArkMenu.ItemGroupLabel>
+                <Show
+                  when={!props.loading || readyWorkspaces().length > 0}
+                  fallback={<p class="rt-ws-empty">{words.loading}</p>}
+                >
+                  <For each={readyWorkspaces()}>
+                    {(item) => {
+                      const active = () => item.id === props.currentId;
+                      return (
+                        <ArkMenu.Item
+                          value={item.id}
+                          class="rt-ws-item"
+                          data-active={active() ? "" : undefined}
+                        >
+                          <span class="rt-ws-item-check" aria-hidden="true">
+                            <Show when={active()}>
+                              <Check />
+                            </Show>
+                          </span>
+                          <span class="rt-ws-item-body">
+                            <span class="rt-ws-item-name">{item.name}</span>
+                            <Show when={item.readOnly}>
+                              <span class="rt-ws-item-note">{words.readOnly}</span>
+                            </Show>
+                          </span>
+                        </ArkMenu.Item>
+                      );
+                    }}
+                  </For>
+                </Show>
+              </ArkMenu.ItemGroup>
+              <ArkMenu.Separator class="rt-ws-separator" />
+              <ArkMenu.Item value="__create__" class="rt-ws-item rt-ws-create">
+                <span class="rt-ws-item-check" aria-hidden="true">
+                  <Plus />
+                </span>
+                <span class="rt-ws-item-body">
+                  <span class="rt-ws-item-name">{words.create}</span>
+                </span>
+              </ArkMenu.Item>
+              <Show when={props.manageHref}>
+                {(href) => (
                   <ArkMenu.Item
-                    value={item.id}
-                    class="rt-ws-item"
-                    data-active={active() ? "" : undefined}
-                  >
-                    <span class="rt-ws-item-check" aria-hidden="true">
-                      <Show when={active()}>
-                        <Check />
-                      </Show>
-                    </span>
-                    <span class="rt-ws-item-body">
-                      <span class="rt-ws-item-name">{item.name}</span>
-                      <Show when={item.readOnly}>
-                        <span class="rt-ws-item-note">{words.readOnly}</span>
-                      </Show>
-                    </span>
-                  </ArkMenu.Item>
-                );
-              }}
-            </For>
-          </Show>
-          <ArkMenu.Separator class="rt-ws-separator" />
-          <ArkMenu.Item value="__create__" class="rt-ws-item rt-ws-create">
-            <span class="rt-ws-item-check" aria-hidden="true">
-              <Plus />
-            </span>
-            <span class="rt-ws-item-body">
-              <span class="rt-ws-item-name">{words.create}</span>
-            </span>
-          </ArkMenu.Item>
-          <Show when={props.manageHref}>
-            {(href) => (
-              <ArkMenu.Item
-                value="__manage__"
-                asChild={(part) => (
-                  <a
-                    {...(part() as JSX.AnchorHTMLAttributes<HTMLAnchorElement>)}
-                    class="rt-ws-item rt-ws-manage"
-                    href={href()}
-                  >
-                    <span class="rt-ws-item-check" aria-hidden="true" />
-                    <span class="rt-ws-item-body">
-                      <span class="rt-ws-item-name">{words.manage}</span>
-                    </span>
-                  </a>
+                    value="__manage__"
+                    asChild={(part) => (
+                      <a
+                        {...(part() as JSX.AnchorHTMLAttributes<HTMLAnchorElement>)}
+                        class="rt-ws-item rt-ws-manage"
+                        href={href()}
+                      >
+                        <span class="rt-ws-item-check" aria-hidden="true" />
+                        <span class="rt-ws-item-body">
+                          <span class="rt-ws-item-name">{words.manage}</span>
+                        </span>
+                      </a>
+                    )}
+                  />
                 )}
-              />
-            )}
-          </Show>
-        </ArkMenu.Content>
+              </Show>
+            </ArkMenu.Content>
+          </ArkMenu.Positioner>
+        </Portal>
       </ArkMenu.Root>
     </div>
   );

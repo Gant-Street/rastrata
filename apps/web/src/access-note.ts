@@ -8,7 +8,7 @@ export interface Who {
   readonly role?: Role | undefined;
 }
 
-/** What the footer says about who can use this service. It is read from the service itself (the
+/** What the account menu says about who can use this service, when it has no address to show. It is read from the service itself (the
  * `ownerAccess` of `book.get`), so it is true of the one this page talks to: a locked service (the
  * installed one) says the owner lock is on. An open one (the development API) says nothing about it: the page
  * never calls itself a development build. Until the service has answered, or when it cannot, it claims nothing. */
@@ -19,9 +19,9 @@ export function accessNote(
   /** Who it is, on a service with accounts. */
   who?: Who,
 ): string {
-  if (who) return `Signed in as ${who.email}${who.role ? ` · ${ROLE_LABEL[who.role]}` : ""}`;
+  if (who) return `Signed in as ${who.email}${who.role ? `, ${ROLE_LABEL[who.role]}` : ""}`;
   if (signedIn) return "Signed in as the owner";
-  if (ownerAccess === "key") return "Runs on this computer only · The owner lock is on";
+  if (ownerAccess === "key") return "Runs on this computer only. The owner lock is on";
   return "";
 }
 
@@ -39,7 +39,7 @@ export interface Warmup {
 
 export const notReading: Warmup = { reading: false, secondsLeft: null, failure: null };
 
-/** "Reading your books, about 40 seconds": what the footer says while the service reads them. The
+/** "Reading your books, about 40 seconds": what the banner at the top says while the service reads them. The
  * time is a guess and is worded as one; the command line says the same in the same words. */
 export function readingNote(secondsLeft: number | null): string {
   if (secondsLeft === null) return "Reading your books";
@@ -52,23 +52,5 @@ export function readingNote(secondsLeft: number | null): string {
   return `Reading your books, about ${formatCount(Math.round(secondsLeft / 3600))} hours`;
 }
 
-/** What the footer says when the service is up but could not read the book. */
+/** What the banner at the top says when the service is up but could not read the book. */
 export const unreadableNote = "Your books could not be read: run rastrata doctor in a terminal";
-
-/** The footer's line: what the service is doing about the book (when it is reading it, or could not),
- * then who can use it. */
-export function footerNote(
-  ownerAccess: "open" | "key" | undefined,
-  warmup: Warmup = notReading,
-  signedIn = false,
-  who?: Who,
-): string {
-  const access = accessNote(ownerAccess, signedIn, who);
-  const doing =
-    warmup.failure !== null
-      ? unreadableNote
-      : warmup.reading
-        ? readingNote(warmup.secondsLeft)
-        : "";
-  return [doing, access].filter(Boolean).join(" · ");
-}

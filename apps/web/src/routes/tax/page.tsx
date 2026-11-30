@@ -1,26 +1,35 @@
 import {
+  browserKeeps,
+  ExportMenu,
   PageHeader,
-  TaxChecks,
+  PageSkeleton,
+  SALES_PERIODS,
+  SectionTabs,
+  Segment,
+  salesFiguresAreZero,
+  TaxReadiness,
   TaxYearBar,
   taxWords,
+  type NavTab,
   type TaxFormId,
-  type TaxSalesPeriodKind,
 } from "@rastrata/ui";
 import { createEffect, createMemo, createSignal, Show } from "solid-js";
+import { AppLink } from "../../app-link";
 import { BrowserApplicationClient } from "../../application-client";
 import { createKeyedLoader } from "../../loader";
-import { AccountantTab } from "./accountant-tab";
 import {
   defaultTaxState,
   type MealsPercent,
   parseTaxState,
   serializeTaxState,
+  TAX_TABS,
   type TaxScreenState,
   type TaxTab,
+  type TaxToolbar,
 } from "./controller";
+import { ExportTab } from "./export-tab";
 import { describeFailure, TaxFailure } from "./failure";
 import { TaxFormChoices } from "./form-choices";
-import { PackTab } from "./pack-tab";
 import { SalesTab } from "./sales-tab";
 import { VendorsTab } from "./vendors-tab";
 import { WorksheetTab } from "./worksheet-tab";
@@ -29,17 +38,25 @@ import { keepChoices, TAX_CHOICES } from "../reports/last-choices";
 /** Each tool is a page of its own, opened from the list of reports and named as the list names it. */
 const PAGE_TITLE: Record<TaxTab, string> = {
   worksheet: taxWords.pageWorksheet,
-  pack: taxWords.pagePack,
   vendors: taxWords.pageVendors,
   sales: taxWords.pageSales,
-  accountant: taxWords.pageAccountant,
+  export: taxWords.pageExport,
 };
 
-/** The Tax screen: the year, what to look at first, and the tools for getting the books ready for a return:
- * the worksheet, the year-end pack, the 1099 vendor list, the sales tax summary and the accountant's pack.
- * Rastrata books and reports. It gives no tax advice and files nothing; each tool says what it is in one
- * sentence, and the how-tos (Help) hold the rest. Everything is read with plain signals, so a read never takes the page or the focus away; the year, the tab
- * and the options live in the address. */
+const TAB_LABEL: Record<TaxTab, string> = {
+  worksheet: taxWords.tabWorksheet,
+  vendors: taxWords.tabVendors,
+  sales: taxWords.tabSales,
+  export: taxWords.tabExport,
+};
+
+/** The Tax screen: four tools in the order a person gets a year ready (the worksheet, the 1099 vendors,
+ * sales tax, and the export for the CPA), one row of choices over them (the year and the tool's own
+ * choices on the left, its one Export menu on the right), and one line that says whether the year is
+ * ready, with the checklist a press away. Rastrata books and reports. It gives no tax advice and files
+ * nothing; each tool says what it is in one sentence, and the how-tos (Help) hold the rest. Everything is
+ * read with plain signals, so a read never takes the page or the focus away; the year, the tab and the
+ * options live in the address. */
 export function TaxPage() {
   const client = new BrowserApplicationClient(window.localStorage);
   const [state, setState] = createSignal<TaxScreenState>(
@@ -47,12 +64,16 @@ export function TaxPage() {
   );
   const update = (patch: Partial<TaxScreenState>) =>
     setState((current) => ({ ...current, ...patch }));
+  // What the tool on screen puts in the row of choices: its downloads and, for sales tax, the periods.
+  const [toolbar, setToolbar] = createSignal<TaxToolbar | null>(null);
 
   // The address follows the screen, so a reload, a link and the back button agree with it.
   createEffect(() => {
     const query = serializeTaxState(state());
     // The year and the form are carried to the next tax tool opened from the list of reports.
     keepChoices(TAX_CHOICES, query, ["tab"]);
+    // Only while the address is still this page's: it must not write over the next page's.
+    if (window.location.pathname !== "/tax") return;
     const next = `${window.location.pathname}${query ? `?${query}` : ""}`;
     if (next !== `${window.location.pathname}${window.location.search}`)
       window.history.replaceState(window.history.state, "", next);
@@ -65,6 +86,10 @@ export function TaxPage() {
       equals: (left, right) => left.year === right.year,
     }),
     (input) => client.read("taxSummary.get", input.year === null ? {} : { taxYear: input.year }),
+    {
+      peek: (input) =>
+        client.peek("taxSummary.get", input.year === null ? {} : { taxYear: input.year }),
+    },
   );
   // The year the tools read: the one chosen, else the one the service chose.
   const year = () => state().year ?? summary.value()?.taxYear;
@@ -78,6 +103,35 @@ export function TaxPage() {
     summary.error() !== undefined && describeFailure(summary.error()).state === "calendar";
   const chooseAgain = () => update({ year: null });
 
+  const tabs = createMemo<readonly NavTab[]>(() =>
+    TAX_TABS.map((key) => {
+      const query = serializeTaxState({ ...state(), tab: key });
+      return {
+        path: query ? `/tax?${query}` : "/tax",
+        label: TAB_LABEL[key],
+        current: state().tab === key ? "page" : undefined,
+      };
+    }),
+  );
+  const currentTabHref = () => (state().tab === "worksheet" ? "/tax" : `/tax?tab=${state().tab}`);
+  // The sales tax check is counted only where it changes something: not on its own screen, which says
+  // it in full, and nowhere when the account collected, paid and holds nothing (Stripe's charges with no
+  // tax figure then change no figure). It stays in the checklist either way.
+  const quietChecks = () => {
+    const sales = summary.value()?.checks.find((check) => check.key === "sales");
+    return state().tab === "sales" || (sales !== undefined && salesFiguresAreZero(sales))
+      ? ["sales"]
+      : [];
+  };
+  const switchToTaxHref = (href: string, event: MouseEvent): boolean => {
+    if (browserKeeps(event) || !href.startsWith("/tax")) return false;
+    const url = new URL(href, window.location.origin);
+    if (url.pathname !== "/tax") return false;
+    event.preventDefault();
+    update({ tab: parseTaxState(url.search).tab });
+    return true;
+  };
+
   // Only the tab on screen has content, so the others are neither read nor laid out.
   // A memo: the tool is drawn again only when it is another tool, never when the year or a choice changes.
   const tool = createMemo(() => state().tab);
@@ -88,26 +142,20 @@ export function TaxPage() {
         year={year}
         form={() => state().form}
         meals={() => state().meals}
+        onToolbar={setToolbar}
       />
-    ) : value === "pack" ? (
-      <PackTab
+    ) : value === "vendors" ? (
+      <VendorsTab client={client} year={year} onChanged={readChecksAgain} onToolbar={setToolbar} />
+    ) : value === "sales" ? (
+      <SalesTab client={client} year={year} period={() => state().period} onToolbar={setToolbar} />
+    ) : (
+      <ExportTab
         client={client}
         year={year}
         form={() => state().form}
         meals={() => state().meals}
         bookRevision={revision}
       />
-    ) : value === "vendors" ? (
-      <VendorsTab client={client} year={year} onChanged={readChecksAgain} />
-    ) : value === "sales" ? (
-      <SalesTab
-        client={client}
-        year={year}
-        period={() => state().period}
-        onPeriod={(period: TaxSalesPeriodKind) => update({ period })}
-      />
-    ) : (
-      <AccountantTab client={client} year={year} bookRevision={revision} />
     );
 
   return (
@@ -122,11 +170,7 @@ export function TaxPage() {
         fallback={
           <Show
             when={summary.error() !== undefined}
-            fallback={
-              <p class="rt-hint" role="status">
-                {taxWords.loading}
-              </p>
-            }
+            fallback={<PageSkeleton shape="table" label={taxWords.loading} />}
           >
             <TaxFailure
               error={summary.error()}
@@ -138,31 +182,75 @@ export function TaxPage() {
       >
         {(loaded) => (
           <div class="rt-tax-tabs rt-tax-page">
+            <SectionTabs
+              label={taxWords.tabsLabel}
+              tabs={tabs()}
+              renderLink={(entry, extras) => (
+                <AppLink
+                  href={entry.path}
+                  class={extras.class}
+                  current={entry.current}
+                  onClick={(event) => {
+                    switchToTaxHref(entry.path, event);
+                  }}
+                >
+                  {extras.children}
+                </AppLink>
+              )}
+            />
             <TaxYearBar
               years={years()}
               year={year() ?? loaded().taxYear}
               disabled={summary.loading()}
               onYear={(next) => update({ year: next })}
+              actions={
+                <Show when={!uncovered() && (toolbar()?.exports.length ?? 0) > 0}>
+                  <ExportMenu
+                    label={taxWords.exportMenu}
+                    actions={toolbar()?.exports ?? []}
+                    disabled={toolbar()?.busy ?? false}
+                  />
+                </Show>
+              }
             >
-              {/* The worksheet and the pack are built from the same two choices. */}
-              <Show when={!uncovered() && (state().tab === "worksheet" || state().tab === "pack")}>
+              <Show when={!uncovered() && state().tab === "worksheet"}>
                 <TaxFormChoices
                   form={() => state().form}
                   defaultForm={() => loaded().form.id}
+                  sources={() => toolbar()?.sources ?? loaded().form.sources}
                   meals={() => state().meals}
                   onForm={(form: TaxFormId) => update({ form })}
                   onMeals={(meals: MealsPercent) => update({ meals })}
                 />
               </Show>
+              <Show when={!uncovered() && state().tab === "sales" && toolbar()?.periods}>
+                <Segment
+                  label={taxWords.salesPeriodLabel}
+                  value={state().period}
+                  options={SALES_PERIODS}
+                  onChange={(period) => update({ period })}
+                />
+              </Show>
             </TaxYearBar>
             <Show when={!uncovered()}>
-              <TaxChecks
+              <TaxReadiness
                 checks={loaded().checks}
-                // The form's draft status is said where the form is chosen: the worksheet and the pack.
-                omitNotes={
-                  state().tab === "worksheet" || state().tab === "pack" ? undefined : ["draft"]
-                }
                 year={year() ?? loaded().taxYear}
+                quiet={quietChecks()}
+                // The form's draft status is said in the worksheet's caption.
+                omitNotes={["draft"]}
+                currentHref={currentTabHref()}
+                renderLink={(href, children) => (
+                  // A link to another tool of this page changes the tab in place; any other goes through the router.
+                  <AppLink
+                    href={href}
+                    onClick={(event) => {
+                      switchToTaxHref(href, event);
+                    }}
+                  >
+                    {children}
+                  </AppLink>
+                )}
                 state={
                   summary.error() !== undefined ? "error" : summary.loading() ? "loading" : "ready"
                 }

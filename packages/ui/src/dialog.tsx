@@ -89,6 +89,8 @@ export function Dialog(props: DialogProps) {
         ? { closeOnInteractOutside: props.closeOnInteractOutside }
         : {})}
       {...(props.closeOnEscape !== undefined ? { closeOnEscape: props.closeOnEscape } : {})}
+      lazyMount
+      unmountOnExit
       onOpenChange={(detail) => props.onOpenChange?.(detail.open)}
     >
       <Show when={props.triggerLabel}>

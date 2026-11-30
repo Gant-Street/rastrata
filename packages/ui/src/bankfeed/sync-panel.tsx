@@ -1,7 +1,9 @@
-import { For, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { Button } from "../button";
+import { Dialog } from "../dialog";
 import { formatCount, formatFiguresInText, formatInstant, transactionsIn } from "../format";
 import { ArrowRight, Check, TriangleAlert } from "../icons";
+import { UiLink } from "../kit/link";
 import { Notice } from "../notice";
 import type {
   BankfeedPauseView,
@@ -10,7 +12,6 @@ import type {
   BankfeedSyncState,
 } from "./types";
 import { words } from "./words";
-import { Details } from "../kit/details";
 
 /** Run a sync and see what it did. A sync reads the posted transactions of the linked accounts and
  * queues them in the Inbox; it never posts. The result is always the service's own answer, and a lost
@@ -33,6 +34,8 @@ export function BankfeedSyncPanel(props: {
   onResume: () => void;
 }) {
   const running = () => props.state === "running";
+  // The earlier syncs are a table a person opens when they want it, in a dialog, not a fold under the panel.
+  const [historyOpen, setHistoryOpen] = createSignal(false);
   return (
     <section class="rt-bankfeed-section" aria-labelledby="rt-bankfeed-sync">
       <h2 id="rt-bankfeed-sync">{words.syncTitle}</h2>
@@ -72,7 +75,7 @@ export function BankfeedSyncPanel(props: {
           <Notice title={words.syncPaused} tone="review" role="status">
             <p>{pause().message}</p>
             <Show when={pause().until}>
-              <p>{words.pausedUntil(formatInstant(pause().until as string))}</p>
+              <p>{words.pausedUntil(pause().until as string)}</p>
             </Show>
           </Notice>
         )}
@@ -152,9 +155,9 @@ export function BankfeedSyncPanel(props: {
                 </div>
               </Show>
               <Show when={last.newLines > 0 || last.heldLines > 0}>
-                <a class="rt-bankfeed-link-out" href={props.inboxHref}>
+                <UiLink class="rt-bankfeed-link-out" href={props.inboxHref}>
                   {words.reviewInbox} <ArrowRight aria-hidden="true" class="rt-dir-icon" />
-                </a>
+                </UiLink>
               </Show>
             </div>
           );
@@ -170,8 +173,23 @@ export function BankfeedSyncPanel(props: {
           </p>
         )}
       </Show>
-      <Details flush summary={words.historyTitle}>
-        <Show when={props.history.length > 0} fallback={<p>{words.historyEmpty}</p>}>
+      <Show when={props.history.length > 0}>
+        <div class="rt-bankfeed-actions">
+          <Button
+            variant="secondary"
+            size="sm"
+            label={words.historyTitle}
+            aria-haspopup="dialog"
+            onClick={() => setHistoryOpen(true)}
+          />
+        </div>
+        <Dialog
+          open={historyOpen()}
+          onOpenChange={setHistoryOpen}
+          title={words.historyTitle}
+          closeLabel={words.historyClose}
+          class="rt-bankfeed-history"
+        >
           <div class="rt-table-scroll">
             <table class="rt-table">
               <caption class="rt-sr-only">{words.historyTitle}</caption>
@@ -199,8 +217,8 @@ export function BankfeedSyncPanel(props: {
               </tbody>
             </table>
           </div>
-        </Show>
-      </Details>
+        </Dialog>
+      </Show>
     </section>
   );
 }

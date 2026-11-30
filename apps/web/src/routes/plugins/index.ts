@@ -1,3 +1,4 @@
+import { whenTheServiceCan } from "../../service-needs.tsx";
 import type { LaneUi } from "../registry.ts";
 import { screen } from "../screen.ts";
 
@@ -7,11 +8,13 @@ export const ui: LaneUi = {
   routes: [
     {
       path: "/settings/plugins",
-      component: PluginsPage,
+      component: whenTheServiceCan("connections", PluginsPage),
       nav: {
         section: "settings",
         label: "Plugins",
-        order: 50,
+        group: "Connections",
+        order: 55,
+        needs: "connections",
         keywords: ["plugins", "connectors", "integrations", "mercury", "stripe", "shopify", "sync"],
       },
     },

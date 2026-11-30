@@ -108,7 +108,11 @@ export async function annotateFromReview(
     const words = item ? decisionWords(item, state) : null;
     if (words === null) return record;
     annotated += 1;
-    return { ...record, how: sanitizeText(`${record.how}; ${words}`, 240) };
+    const how =
+      record.how === ""
+        ? `${words.charAt(0).toUpperCase()}${words.slice(1)}`
+        : `${record.how}; ${words}`;
+    return { ...record, how: sanitizeText(how, 240) };
   });
   return { records: out, outcome: { read: true, reason: null, annotated } };
 }

@@ -1687,6 +1687,9 @@
           "type": "string",
           "maxLength": 16000
         },
+        "annotation": {
+          "$ref": "#/$defs/EntryAnnotationView"
+        },
         "lines": {
           "type": "array",
           "items": {
@@ -7475,6 +7478,330 @@
       ],
       "additionalProperties": false
     },
+    "EntryAttachmentInput": {
+      "type": "object",
+      "properties": {
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "receipt",
+            "invoice",
+            "check_image",
+            "contract",
+            "other"
+          ]
+        },
+        "filename": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 2000
+        }
+      },
+      "required": [
+        "sha256",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "EntryAttachmentView": {
+      "type": "object",
+      "properties": {
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "receipt",
+            "invoice",
+            "check_image",
+            "contract",
+            "other"
+          ]
+        },
+        "filename": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mediaType": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "summary": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 2000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "attachedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "attachedBy": {
+          "type": "string",
+          "maxLength": 100
+        }
+      },
+      "required": [
+        "sha256",
+        "kind",
+        "filename",
+        "mediaType",
+        "size",
+        "summary",
+        "attachedAt",
+        "attachedBy"
+      ],
+      "additionalProperties": false
+    },
+    "EntryAnnotationView": {
+      "type": "object",
+      "properties": {
+        "journalId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "workpaper": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 16000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "externalRef": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "payeeId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "taxTag": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "de_minimis_safe_harbor",
+                "mixed_use",
+                "owner_draw",
+                "owner_contribution",
+                "reportable_1099",
+                "non_deductible"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "businessPct": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EntryAttachmentView"
+          },
+          "maxItems": 100
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 100
+        }
+      },
+      "required": [
+        "journalId",
+        "workpaper",
+        "externalRef",
+        "payeeId",
+        "taxTag",
+        "businessPct",
+        "attachments",
+        "updatedAt",
+        "updatedBy"
+      ],
+      "additionalProperties": false
+    },
+    "EntryAnnotateInput": {
+      "type": "object",
+      "properties": {
+        "journalId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "workpaper": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 16000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "externalRef": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "payeeId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "taxTag": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "de_minimis_safe_harbor",
+                "mixed_use",
+                "owner_draw",
+                "owner_contribution",
+                "reportable_1099",
+                "non_deductible"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "businessPct": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EntryAttachmentInput"
+          },
+          "maxItems": 20
+        }
+      },
+      "required": [
+        "journalId"
+      ],
+      "additionalProperties": false
+    },
+    "EntryAnnotationReadInput": {
+      "type": "object",
+      "properties": {
+        "journalId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        }
+      },
+      "required": [
+        "journalId"
+      ],
+      "additionalProperties": false
+    },
+    "EntryAnnotationReadResult": {
+      "type": "object",
+      "properties": {
+        "annotation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EntryAnnotationView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "annotation"
+      ],
+      "additionalProperties": false
+    },
     "HistoryMapping": {
       "type": "object",
       "properties": {
@@ -8448,6 +8775,17 @@
           "type": "string",
           "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{2}$"
         },
+        "memo": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EntryAttachmentInput"
+          },
+          "maxItems": 10
+        },
         "legs": {
           "type": "array",
           "items": {
@@ -8549,6 +8887,50 @@
       ],
       "additionalProperties": false
     },
+    "InboxEnrichment": {
+      "type": "object",
+      "properties": {
+        "workpaper": {
+          "type": "string",
+          "maxLength": 16000
+        },
+        "externalRef": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "payeeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "taxTag": {
+          "type": "string",
+          "enum": [
+            "de_minimis_safe_harbor",
+            "mixed_use",
+            "owner_draw",
+            "owner_contribution",
+            "reportable_1099",
+            "non_deductible"
+          ]
+        },
+        "businessPct": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EntryAttachmentInput"
+          },
+          "maxItems": 20
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
     "InboxDecision": {
       "type": "object",
       "properties": {
@@ -8605,6 +8987,9 @@
         "reason": {
           "type": "string",
           "maxLength": 500
+        },
+        "enrichment": {
+          "$ref": "#/$defs/InboxEnrichment"
         }
       },
       "required": [
@@ -8798,6 +9183,10 @@
         "beforeCutover": {
           "type": "integer",
           "minimum": 0
+        },
+        "pending": {
+          "type": "integer",
+          "minimum": 0
         }
       },
       "required": [
@@ -8812,6 +9201,77 @@
       ],
       "additionalProperties": false
     },
+    "InboxPendingItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "provider": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "accountKey": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "providerId": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "ledgerAccountId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "amount": {
+          "type": "string",
+          "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{2}$"
+        },
+        "currency": {
+          "type": "string",
+          "maxLength": 3
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "counterparty": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "seenAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "id",
+        "provider",
+        "accountKey",
+        "providerId",
+        "ledgerAccountId",
+        "date",
+        "amount",
+        "currency",
+        "description",
+        "seenAt"
+      ],
+      "additionalProperties": false
+    },
     "InboxPage": {
       "type": "object",
       "properties": {
@@ -8819,6 +9279,13 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/InboxItem"
+          },
+          "maxItems": 200
+        },
+        "pending": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/InboxPendingItem"
           },
           "maxItems": 200
         },
@@ -9228,6 +9695,43 @@
         "narration": {
           "type": "string",
           "maxLength": 1000
+        },
+        "workpaper": {
+          "type": "string",
+          "maxLength": 16000
+        },
+        "externalRef": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "payeeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "taxTag": {
+          "type": "string",
+          "enum": [
+            "de_minimis_safe_harbor",
+            "mixed_use",
+            "owner_draw",
+            "owner_contribution",
+            "reportable_1099",
+            "non_deductible"
+          ]
+        },
+        "businessPct": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EntryAttachmentInput"
+          },
+          "maxItems": 20
         },
         "allowDuplicate": {
           "type": "boolean"
@@ -14887,6 +15391,17 @@
           "type": "string",
           "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{2}$"
         },
+        "memo": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EntryAttachmentInput"
+          },
+          "maxItems": 10
+        },
         "excerpt": {
           "type": "string",
           "maxLength": 4096
@@ -14997,6 +15512,48 @@
         "accountKey",
         "asOf",
         "balance"
+      ],
+      "additionalProperties": false
+    },
+    "PluginPendingLineInput": {
+      "type": "object",
+      "properties": {
+        "accountKey": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "providerId": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "transactedOn": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "amount": {
+          "type": "string",
+          "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{2}$"
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "counterparty": {
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "accountKey",
+        "providerId",
+        "transactedOn",
+        "amount",
+        "currency",
+        "description"
       ],
       "additionalProperties": false
     },
@@ -15139,6 +15696,16 @@
             "$ref": "#/$defs/PluginBankLineInput"
           },
           "maxItems": 500
+        },
+        "pendingLines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PluginPendingLineInput"
+          },
+          "maxItems": 200
+        },
+        "replacePending": {
+          "type": "boolean"
         },
         "events": {
           "type": "array",
@@ -27570,6 +28137,17 @@
           "type": "string",
           "maxLength": 100
         },
+        "displayName": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 120
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "defaultCurrency": {
           "type": "string",
           "maxLength": 3
@@ -28031,6 +28609,10 @@
               "type": "null"
             }
           ]
+        },
+        "defaultSyncFrom": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
         },
         "roles": {
           "type": "array",
@@ -31050,7 +31632,7 @@
           "items": {
             "$ref": "#/$defs/TaxPackFile"
           },
-          "maxItems": 12
+          "maxItems": 20
         },
         "manifestSha256": {
           "type": "string",
@@ -32171,6 +32753,30 @@
       },
       "output": {
         "$ref": "#/$defs/JournalPostResult"
+      }
+    },
+    {
+      "name": "entries.annotate",
+      "description": "Append supporting substantiation to a posted journal entry without changing its financial figures or disturbing reconciliations: workpaper notes, external invoice/order/check references, explicit canonical payee attribution, tax classification tags, business-use percentage, and SHA-256 verified receipt/invoice attachments uploaded via POST /v1/uploads with X-Upload-For: evidence. Audit-logged and idempotent under operationId.",
+      "permission": "draft",
+      "writes": true,
+      "input": {
+        "$ref": "#/$defs/EntryAnnotateInput"
+      },
+      "output": {
+        "$ref": "#/$defs/EntryAnnotationView"
+      }
+    },
+    {
+      "name": "entries.annotation",
+      "description": "Read the merged append-only substantiation (workpaper notes, external reference, payee override, tax tag, business-use percentage and attached receipts) for one posted journal entry.",
+      "permission": "read",
+      "writes": false,
+      "input": {
+        "$ref": "#/$defs/EntryAnnotationReadInput"
+      },
+      "output": {
+        "$ref": "#/$defs/EntryAnnotationReadResult"
       }
     },
     {

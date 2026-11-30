@@ -20,6 +20,27 @@ export type Loader<T> = {
   readonly set: (value: T) => void;
 };
 
+export interface LoaderOptions<T> {
+  /** Synchronously read a value already held in memory so Frame 0 paints whole with zero blank flash.
+   * Unlike `initial` (which came from `opening.ts` and skips the first fetch), a peeked value still
+   * confirms quietly through `fetcher` (0 network while fresh, stale-while-revalidate when older)
+   * without flipping `loading` to true or replacing unchanged data. */
+  readonly peek?: () => T | undefined;
+}
+
+export interface KeyedLoaderOptions<K, T> {
+  /** Synchronously read a held value for `key` before falling back to an async fetch, so switching
+   * routes, tabs, pages or filters paints on Frame 0 whenever memory already holds the answer. */
+  readonly peek?: (key: K) => T | undefined;
+}
+
+const isLoaderOptions = <T>(value: T | LoaderOptions<T> | undefined): value is LoaderOptions<T> =>
+  value !== undefined &&
+  value !== null &&
+  typeof value === "object" &&
+  "peek" in value &&
+  typeof (value as LoaderOptions<T>).peek === "function";
+
 function createState<T>(loadingAtFirst: boolean, shownHeld = false) {
   const [value, setValue] = createSignal<T | undefined>(undefined);
   const [loading, setLoading] = createSignal(loadingAtFirst);
@@ -33,8 +54,13 @@ function createState<T>(loadingAtFirst: boolean, shownHeld = false) {
   let lastKeys: ReadonlySet<string> = new Set();
   let confirming = false;
   let again = false;
-  const stopListening = onChanged(() => {
-    if (held && !gone) void confirm();
+  const stopListening = onChanged((changedKey) => {
+    if (gone) return;
+    if (changedKey === undefined) {
+      if (held || lastKeys.size > 0) void confirm();
+      return;
+    }
+    if ((held && lastKeys.size === 0) || lastKeys.has(changedKey)) void confirm();
   });
   onCleanup(() => {
     gone = true;
@@ -76,10 +102,11 @@ function createState<T>(loadingAtFirst: boolean, shownHeld = false) {
     value,
     loading,
     error,
-    async run(fetcher: () => Promise<T>): Promise<void> {
+    async run(fetcher: () => Promise<T>, options?: { silent?: boolean }): Promise<void> {
       const mine = ++latest;
       reading = fetcher;
-      setLoading(true);
+      const silent = options?.silent === true && value() !== undefined;
+      if (!silent) setLoading(true);
       const before = heldGiven();
       const told = announcements();
       const run = beginRun();
@@ -88,7 +115,7 @@ function createState<T>(loadingAtFirst: boolean, shownHeld = false) {
         if (wanted(mine)) {
           held = heldGiven() !== before || held;
           batch(() => {
-            setValue(() => next);
+            if (!silent || !same(next, value())) setValue(() => next);
             setError(() => undefined);
             setLoading(false);
           });
@@ -105,6 +132,15 @@ function createState<T>(loadingAtFirst: boolean, shownHeld = false) {
         run.end();
         lastKeys = run.keys;
       }
+    },
+    /** Seed a synchronously peeked value from `held` before confirming quietly behind it. */
+    seed(next: T): void {
+      held = true;
+      batch(() => {
+        if (!same(next, value())) setValue(() => next);
+        setError(() => undefined);
+        setLoading(false);
+      });
     },
     /** What this loader read of what the page holds, to be let go of when it is asked to read again from the service. */
     forget(): void {
@@ -136,20 +172,31 @@ function createState<T>(loadingAtFirst: boolean, shownHeld = false) {
 }
 
 /** Reads once when it is created, and again on `reload`. Given `initial` (a value already read, such as one the
- * page read before it drew itself: opening.ts), it starts with that value and reads only on `reload`. */
-export function createLoader<T>(fetcher: () => Promise<T>, initial?: T): Loader<T> {
-  // A value the page read before it drew itself (opening.ts) may have been given from what the page holds: it is read again if that is found to be different.
-  const state = createState<T>(initial === undefined, initial !== undefined);
+ * page read before it drew itself: opening.ts), it starts with that value and reads only on `reload`. Given
+ * `{ peek }`, it starts synchronously from held memory when available and confirms quietly behind it. */
+export function createLoader<T>(
+  fetcher: () => Promise<T>,
+  initialOrOptions?: T | LoaderOptions<T>,
+): Loader<T> {
+  const peeked = isLoaderOptions(initialOrOptions) ? initialOrOptions.peek?.() : undefined;
+  const initial = isLoaderOptions(initialOrOptions) ? undefined : initialOrOptions;
+  const seeded = initial !== undefined ? initial : peeked;
+  // A value the page read before it drew itself (opening.ts) or peeked from held memory may be confirmed behind it.
+  const state = createState<T>(seeded === undefined, seeded !== undefined);
   const reload = () => state.run(fetcher);
   const refresh = () => {
     state.forget();
     return state.run(fetcher);
   };
-  if (initial === undefined) void reload();
-  else {
+  if (initial !== undefined) {
     state.use(fetcher);
     state.set(initial);
     state.catchUp();
+  } else if (peeked !== undefined) {
+    state.seed(peeked);
+    void state.run(fetcher, { silent: true });
+  } else {
+    void reload();
   }
   return {
     value: state.value,
@@ -163,11 +210,13 @@ export function createLoader<T>(fetcher: () => Promise<T>, initial?: T): Loader<
 
 /** Reads whenever `key()` changes, and not at all while it is undefined (nothing can be asked yet).
  * A key that is a new object with the same content reads again, so make the key with a memo that says
- * when two keys are the same. `loading` turns on in the same update that changes the key, so there is
- * no moment when the old answer looks like the answer to the new question. */
+ * when two keys are the same. `loading` turns on in the same update that changes the key (unless `peek`
+ * already holds the answer synchronously in memory, in which case Frame 0 paints immediately and confirms
+ * quietly behind it). */
 export function createKeyedLoader<K, T>(
   key: Accessor<K | undefined>,
   fetcher: (key: K) => Promise<T>,
+  options?: KeyedLoaderOptions<K, T>,
 ): Loader<T> {
   const state = createState<T>(false);
   let asked: K | undefined;
@@ -175,8 +224,17 @@ export function createKeyedLoader<K, T>(
     const next = key();
     untrack(() => {
       asked = next;
-      if (next === undefined) state.cancel();
-      else void state.run(() => fetcher(next));
+      if (next === undefined) {
+        state.cancel();
+        return;
+      }
+      const peeked = options?.peek?.(next);
+      if (peeked !== undefined) {
+        state.seed(peeked);
+        void state.run(() => fetcher(next), { silent: true });
+      } else {
+        void state.run(() => fetcher(next));
+      }
     });
   });
   return {

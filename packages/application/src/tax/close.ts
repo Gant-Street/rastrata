@@ -111,9 +111,9 @@ export function closeStatement(close: YearClose, bookRevision: string): string {
   const open = close.periods.filter((period) => period.state === "open");
   const superseded = close.periods.filter((period) => period.state === "superseded");
   if (close.state === "closed" && close.last)
-    return `Every period in this range is closed with a current close. The last close, for ${close.last.label} (${close.last.startsOn} to ${close.last.endsOn}), was recorded at book revision ${close.last.closingRevision} with report population ${close.last.reportPopulationHash}. This was built from book revision ${bookRevision}${bookRevision === close.last.closingRevision ? ", the revision the books were closed at" : ", after the books were closed; a closed period takes no new postings, so its figures are the ones that were closed"}.`;
+    return `Every period in this range is closed with a current close. The last close was for ${close.last.label} ${close.last.startsOn.slice(0, 4)}.${bookRevision === close.last.closingRevision ? "" : " A closed period takes no new postings, so its figures are unchanged since it closed."}`;
   if (close.state === "open")
-    return `No period in this range is closed, so the books for it can still change. This is the books as they stand at book revision ${bookRevision}.`;
+    return "No period in this range is closed, so the books for it can still change.";
   const parts = [
     `${close.closed} of ${close.periods.length} ${plural(close.periods.length, "period", "periods")} in this range ${plural(close.closed, "is", "are")} closed with a current close.`,
   ];
@@ -125,6 +125,5 @@ export function closeStatement(close: YearClose, bookRevision: string): string {
     parts.push(
       `${superseded.length} ${plural(superseded.length, "is", "are")} locked but ${plural(superseded.length, "its close was", "their closes were")} superseded by a reopening (${labelsOf(superseded)}), so ${plural(superseded.length, "it needs", "they need")} closing again before ${plural(superseded.length, "its close describes", "their closes describe")} the books.`,
     );
-  parts.push(`This is the books as they stand at book revision ${bookRevision}.`);
   return parts.join(" ");
 }

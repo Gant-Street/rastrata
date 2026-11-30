@@ -1,7 +1,6 @@
 import { createUniqueId, For, Show, type JSX } from "solid-js";
 import { CheckField } from "../accounting-controls";
 import { Button } from "../button";
-import { formatDate } from "../format";
 import { Money } from "../money";
 import { Notice, Status } from "../notice";
 import { IssueList } from "./issues";
@@ -15,9 +14,9 @@ const ORDERS: readonly { value: DateOrder; label: string }[] = [
   { value: "dmy", label: words.tbOrderDmy },
 ];
 
-/** Step two: a Xero trial balance. Read as at its date, each account's balance is shown the way the
+/** Step two: a Xero trial balance. Read as of its date, each account's balance is shown the way the
  * book reads it, with what was left out and why. It can be kept for the comparison, and, when it is
- * as at the day before the cutover, taken to the opening balances screen. Xero's bank balances are
+ * as of the day before the cutover, taken to the opening balances screen. Xero's bank balances are
  * Xero's books, not the statements: the opening balances screen is where each is replaced. */
 export function TrialBalanceStep(props: { step: TbStepView }): JSX.Element {
   const uid = createUniqueId();
@@ -46,9 +45,7 @@ export function TrialBalanceStep(props: { step: TbStepView }): JSX.Element {
         {(preview) => (
           <>
             <p>
-              <Show when={preview().asOf}>
-                {(date) => <>{words.tbAsOf(formatDate(date()))} </>}
-              </Show>
+              <Show when={preview().asOf}>{(date) => <>{words.tbAsOf(date())} </>}</Show>
               {preview().balanced ? words.tbBalanced : ""}
             </p>
             <Show when={!preview().balanced}>
@@ -161,9 +158,11 @@ export function TrialBalanceStep(props: { step: TbStepView }): JSX.Element {
               />
             </div>
             <p class="rt-hint">{words.useAsOpeningHint}</p>
-            <p role="status" class="rt-xero-status">
-              {step().keep.message ?? ""}
-            </p>
+            <Show when={step().keep.message}>
+              <p role="status" class="rt-xero-status">
+                {step().keep.message}
+              </p>
+            </Show>
           </>
         )}
       </Show>

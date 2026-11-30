@@ -1,6 +1,7 @@
-import { createSignal } from "solid-js";
+import { createSignal, For } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { Button, EmptyState, Notice, TextField } from "../../src";
+import { LEDGER_MARK_NAMES, LedgerMark } from "../../src/kit/ledger-marks";
 import { Frame, darkUnlessAsked } from "./frame";
 
 const meta = {
@@ -146,4 +147,143 @@ export const Dark: Story = {
     </Frame>
   ),
   decorators: [darkUnlessAsked],
+};
+
+/* ---- Marks ------------------------------------------------------------------------------------------- */
+
+function MarkGallery() {
+  return (
+    <ul
+      style={{
+        display: "grid",
+        "grid-template-columns": "repeat(auto-fill, minmax(8rem, 1fr))",
+        gap: "1.5rem 1rem",
+        margin: 0,
+        padding: 0,
+        "list-style": "none",
+      }}
+    >
+      <For each={LEDGER_MARK_NAMES}>
+        {(name) => (
+          <li style={{ display: "grid", "justify-items": "start", gap: "0.5rem" }}>
+            <span style={{ display: "flex", "align-items": "end", gap: "0.75rem" }}>
+              <LedgerMark name={name} />
+              <LedgerMark name={name} size={40} />
+            </span>
+            <code
+              class="rt-hint"
+              style={{ "font-family": "var(--rt-mono)", "font-size": "0.75rem" }}
+            >
+              {name}
+            </code>
+          </li>
+        )}
+      </For>
+    </ul>
+  );
+}
+
+/** The ten isometric marks, each at 48 px and at 40 px: one projection, one stroke, one way of lighting a
+ * face (paper on top, the well to the left, a 45° hatch to the right), in the theme's own colours and never
+ * in orange. */
+export const Marks: Story = {
+  render: () => (
+    <Frame width="64rem" label="Every mark at 48 and 40 pixels.">
+      <MarkGallery />
+    </Frame>
+  ),
+};
+
+/** The marks in the dark theme. */
+export const MarksDark: Story = {
+  render: () => (
+    <Frame width="64rem" label="Every mark at 48 and 40 pixels.">
+      <MarkGallery />
+    </Frame>
+  ),
+  decorators: [darkUnlessAsked],
+};
+
+function AccomplishedStates() {
+  return (
+    <div style={{ display: "grid", gap: "0" }}>
+      <EmptyState mark="caught-up" tone="accomplished" title="All caught up" headingLevel={2}>
+        Every transaction has been decided. New ones will wait here as your bank sends them.
+      </EmptyState>
+      <EmptyState mark="caught-up" tone="accomplished" title="All clear" headingLevel={2}>
+        Nothing needs you right now.
+      </EmptyState>
+      <EmptyState mark="balanced" tone="accomplished" title="Balanced to the cent" headingLevel={2}>
+        Checking matches its October statement, and the reconciliation is saved.
+      </EmptyState>
+      <EmptyState
+        mark="closed-book"
+        tone="accomplished"
+        title="Fiscal year 2026 closed"
+        headingLevel={2}
+        action={<Button label="Download the year's reports" variant="secondary" />}
+      >
+        Its figures are locked, and the year's profit has moved to retained earnings.
+      </EmptyState>
+    </div>
+  );
+}
+
+/** Where the emptiness is the person's own work done, a mark above a human sentence says so: no banner, no
+ * colour, no burst. Only for a success that has happened. */
+export const Accomplished: Story = {
+  render: () => (
+    <Frame label="Work done: caught up, all clear, balanced, a year closed.">
+      <AccomplishedStates />
+    </Frame>
+  ),
+};
+
+/** The same, in the dark theme. */
+export const AccomplishedDark: Story = {
+  render: () => (
+    <Frame label="Work done: caught up, all clear, balanced, a year closed.">
+      <AccomplishedStates />
+    </Frame>
+  ),
+  decorators: [darkUnlessAsked],
+};
+
+/** A place that is ready for its first thing, with the mark that says what it is for. */
+export const Ready: Story = {
+  render: () => (
+    <Frame label="Ready for the first thing: marks beside the default tone.">
+      <EmptyState
+        mark="ready-inbox"
+        title="Ready for your first transactions"
+        action={<Button label="Connect a bank" />}
+      >
+        Connect a bank or import a statement, and each transaction will wait here for you to decide.
+      </EmptyState>
+      <EmptyState
+        mark="rules-sort"
+        title="No rules yet"
+        action={<Button label="New rule" variant="secondary" />}
+      >
+        A rule files the transactions you see every month, the same way each time.
+      </EmptyState>
+      <EmptyState
+        mark="filter-empty"
+        title="No transactions match"
+        action={<Button label="Clear the search" variant="secondary" />}
+      >
+        Try a shorter search or a wider range of dates.
+      </EmptyState>
+    </Frame>
+  ),
+};
+
+/** A phone's column: the sentences wrap within it, and on a phone's screen (under 30rem) the mark draws at
+ * 40 px. */
+export const AccomplishedNarrow: Story = {
+  render: () => (
+    <Frame width="22.5rem">
+      <AccomplishedStates />
+    </Frame>
+  ),
 };

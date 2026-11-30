@@ -2,6 +2,7 @@ import { createUniqueId, For, type JSX, Show } from "solid-js";
 import { buttonAttrs } from "./button";
 import { ChevronRight } from "./icons";
 import type { HomeStartView } from "./home-types";
+import { UiLink } from "./kit/link";
 
 /** The start of a new book: one thing to do, said as a title, a sentence and one button, with the second
  * way to do it as a second button beside it. Under a rule, a row for each person it might be for (moving
@@ -16,14 +17,14 @@ export function HomeStart(props: { start: HomeStartView }): JSX.Element {
       </h2>
       <p class="rt-start-text">{props.start.text}</p>
       <p class="rt-start-actions">
-        <a {...buttonAttrs({ variant: "primary" })} href={props.start.action.href}>
+        <UiLink {...buttonAttrs({ variant: "primary" })} href={props.start.action.href}>
           {props.start.action.label}
-        </a>
+        </UiLink>
         <Show when={props.start.alt}>
           {(alt) => (
-            <a {...buttonAttrs({ variant: "secondary" })} href={alt().href}>
+            <UiLink {...buttonAttrs({ variant: "secondary" })} href={alt().href}>
               {alt().label}
-            </a>
+            </UiLink>
           )}
         </Show>
       </p>
@@ -32,7 +33,7 @@ export function HomeStart(props: { start: HomeStartView }): JSX.Element {
           <For each={props.start.lines}>
             {(line) => (
               <li data-line={line.id}>
-                <a
+                <UiLink
                   class="rt-start-row"
                   href={line.href}
                   aria-labelledby={`${headingId}-${line.id}`}
@@ -45,7 +46,7 @@ export function HomeStart(props: { start: HomeStartView }): JSX.Element {
                     {line.text}
                   </span>
                   <ChevronRight aria-hidden="true" />
-                </a>
+                </UiLink>
               </li>
             )}
           </For>

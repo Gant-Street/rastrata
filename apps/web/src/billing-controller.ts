@@ -148,6 +148,8 @@ export interface BillingOptions {
   readonly go: (address: string) => void;
   /** Called after checkout completes so the shell refreshes the workspace banner immediately. */
   readonly onChanged?: () => void;
+  /** Last known view for this workspace, so returning to Billing paints on Frame 0 while `load()` confirms. */
+  readonly initial?: BillingPageView;
 }
 
 const messageOf = (cause: unknown, fallback: string): string =>
@@ -166,6 +168,7 @@ export class BillingController {
 
   constructor(options: BillingOptions) {
     this.#options = options;
+    if (options.initial) this.#state = { step: "ready", view: options.initial };
   }
 
   get state(): BillingPageState {

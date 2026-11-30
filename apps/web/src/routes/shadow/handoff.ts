@@ -4,7 +4,7 @@
 export const OPENING_HANDOFF_KEY = "rastrata:opening-from-xero";
 
 export interface OpeningHandoff {
-  /** The date the trial balance is as at, when the file said. */
+  /** The date the trial balance is as of, when the file said. */
   readonly asOf: string | null;
   readonly balances: readonly { readonly accountId: string; readonly balance: string }[];
 }

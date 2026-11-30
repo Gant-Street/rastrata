@@ -2,9 +2,12 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/Gant-Street/rastrata/apps/terminal/internal/api"
@@ -37,6 +40,21 @@ func init() {
 		Name:    "book update",
 		Summary: "Rename the business or change preferences and accounting policies: book update [--name=TEXT] [--date-format=medium|numeric|iso] [--show-account-numbers=true|false] [--accept=post|draft] [--policies-file=FILE|- | --clear-policies]",
 		Run:     runBookUpdate,
+	})
+	Register(Command{
+		Name:    "entries annotate",
+		Summary: "Attach notes, references, payee attribution, tax tags, business-use %, or receipts to a posted journal entry: entries annotate JOURNAL_ID [--workpaper=TEXT | --workpaper-file=FILE] [--external-ref=TEXT] [--payee=ID] [--tax-tag=TAG] [--business-pct=0..100] [--attach=FILE] [--attach-kind=receipt|invoice|check_image|contract|other] [--attach-summary=TEXT] [--clear=FIELDS]",
+		Run:     runEntriesAnnotate,
+	})
+	Register(Command{
+		Name:    "entries annotation",
+		Summary: "Read merged substantiation and attached receipts for a posted journal entry: entries annotation JOURNAL_ID",
+		Run:     runEntriesAnnotation,
+	})
+	Register(Command{
+		Name:    "entries evidence",
+		Summary: "Download an attached receipt or invoice by SHA-256: entries evidence SHA256 --out=FILE",
+		Run:     runEntriesEvidence,
 	})
 }
 
@@ -233,4 +251,213 @@ func runBookUpdate(r Runner, ctx context.Context, o Options, c *api.Client) int 
 		return inboxUsage(r, o, "give something to change", usage)
 	}
 	return inboxCall(r, ctx, o, c, "book.update", input)
+}
+
+func detectEvidenceMediaType(path string, data []byte) (string, error) {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".pdf":
+		return "application/pdf", nil
+	case ".jpg", ".jpeg":
+		return "image/jpeg", nil
+	case ".png":
+		return "image/png", nil
+	case ".webp":
+		return "image/webp", nil
+	case ".txt":
+		return "text/plain", nil
+	case ".json":
+		return "application/json", nil
+	}
+	if len(data) >= 5 && string(data[:5]) == "%PDF-" {
+		return "application/pdf", nil
+	}
+	if len(data) >= 3 && data[0] == 0xff && data[1] == 0xd8 && data[2] == 0xff {
+		return "image/jpeg", nil
+	}
+	if len(data) >= 8 && string(data[:8]) == "\x89PNG\r\n\x1a\n" {
+		return "image/png", nil
+	}
+	if len(data) >= 12 && string(data[:4]) == "RIFF" && string(data[8:12]) == "WEBP" {
+		return "image/webp", nil
+	}
+	return "", fmt.Errorf("unsupported evidence file type %q (supported: .pdf, .jpg, .png, .webp, .txt, .json)", filepath.Ext(path))
+}
+
+func uploadEvidenceAttachment(ctx context.Context, c *api.Client, path, kind, summary string) (map[string]any, error) {
+	if kind == "" {
+		kind = "receipt"
+	}
+	switch kind {
+	case "receipt", "invoice", "check_image", "contract", "other":
+	default:
+		return nil, fmt.Errorf("--attach-kind must be receipt, invoice, check_image, contract or other")
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	mediaType, err := detectEvidenceMediaType(path, data)
+	if err != nil {
+		return nil, err
+	}
+	name := filepath.Base(path)
+	receipt, err := c.UploadEvidence(ctx, data, mediaType, name)
+	if err != nil {
+		return nil, err
+	}
+	att := map[string]any{
+		"sha256":   receipt.SHA256,
+		"kind":     kind,
+		"filename": name,
+	}
+	if summary != "" {
+		att["summary"] = summary
+	}
+	return att, nil
+}
+
+func readWorkpaperFile(r Runner, path string) (string, error) {
+	var reader io.Reader = r.Input
+	if path != "-" {
+		file, err := os.Open(path)
+		if err != nil {
+			return "", err
+		}
+		defer file.Close()
+		reader = file
+	}
+	raw, err := io.ReadAll(io.LimitReader(reader, 16001))
+	if err != nil {
+		return "", err
+	}
+	if len(raw) > 16000 {
+		return "", fmt.Errorf("workpaper file exceeds 16,000 characters")
+	}
+	return string(raw), nil
+}
+
+func parseBusinessPctFlag(raw string) (int, error) {
+	pct, err := strconv.Atoi(strings.TrimSpace(raw))
+	if err != nil || pct < 0 || pct > 100 {
+		return 0, fmt.Errorf("--business-pct must be a whole number from 0 to 100")
+	}
+	return pct, nil
+}
+
+func runEntriesAnnotate(r Runner, ctx context.Context, o Options, c *api.Client) int {
+	const usage = "entries annotate JOURNAL_ID [--workpaper=TEXT | --workpaper-file=FILE|-] [--external-ref=TEXT] [--payee=ID] [--tax-tag=de_minimis_safe_harbor|mixed_use|owner_draw|owner_contribution|reportable_1099|non_deductible] [--business-pct=0..100] [--attach=FILE] [--attach-kind=receipt|invoice|check_image|contract|other] [--attach-summary=TEXT] [--clear=workpaper,external-ref,payee,tax-tag,business-pct]"
+	allowed := []string{"workpaper", "workpaper-file", "external-ref", "payee", "tax-tag", "business-pct", "attach", "attach-kind", "attach-summary", "clear"}
+	if problem := inboxFlagProblem(o, allowed, allowed); problem != "" {
+		return inboxUsage(r, o, problem, usage)
+	}
+	if len(o.Args) != 3 {
+		return inboxUsage(r, o, "give one posted journal id", usage)
+	}
+	journalID := strings.TrimSpace(o.Args[2])
+	if journalID == "" {
+		return inboxUsage(r, o, "give one posted journal id", usage)
+	}
+	input := map[string]any{"journalId": journalID}
+
+	_, hasWp := o.Flags["workpaper"]
+	wpFile, hasWpFile := o.Flags["workpaper-file"]
+	if hasWp && hasWpFile {
+		return inboxUsage(r, o, "use --workpaper or --workpaper-file, not both", usage)
+	}
+	if hasWp {
+		input["workpaper"] = o.Flags["workpaper"]
+	} else if hasWpFile {
+		text, err := readWorkpaperFile(r, wpFile)
+		if err != nil {
+			return r.localError(o, "input_unavailable", err.Error(), 2)
+		}
+		input["workpaper"] = text
+	}
+	if ref, given := o.Flags["external-ref"]; given {
+		input["externalRef"] = ref
+	}
+	if payee, given := o.Flags["payee"]; given {
+		input["payeeId"] = strings.TrimSpace(payee)
+	}
+	if tag, given := o.Flags["tax-tag"]; given {
+		input["taxTag"] = strings.TrimSpace(tag)
+	}
+	if rawPct, given := o.Flags["business-pct"]; given {
+		pct, err := parseBusinessPctFlag(rawPct)
+		if err != nil {
+			return inboxUsage(r, o, err.Error(), usage)
+		}
+		input["businessPct"] = pct
+	}
+	if clearRaw, given := o.Flags["clear"]; given {
+		for _, field := range inboxList(clearRaw) {
+			switch field {
+			case "workpaper":
+				input["workpaper"] = nil
+			case "external-ref":
+				input["externalRef"] = nil
+			case "payee":
+				input["payeeId"] = nil
+			case "tax-tag":
+				input["taxTag"] = nil
+			case "business-pct":
+				input["businessPct"] = nil
+			default:
+				return inboxUsage(r, o, fmt.Sprintf("unknown --clear field %q (use workpaper, external-ref, payee, tax-tag, business-pct)", field), usage)
+			}
+		}
+	}
+	if attachPath, given := o.Flags["attach"]; given {
+		att, err := uploadEvidenceAttachment(ctx, c, attachPath, o.Flags["attach-kind"], o.Flags["attach-summary"])
+		if err != nil {
+			return r.result(o, api.Response{}, err, "")
+		}
+		input["attachments"] = []map[string]any{att}
+	}
+	if len(input) == 1 {
+		return inboxUsage(r, o, "provide at least one annotation field, attachment, or --clear option", usage)
+	}
+	return inboxCall(r, ctx, o, c, "entries.annotate", input)
+}
+
+func runEntriesAnnotation(r Runner, ctx context.Context, o Options, c *api.Client) int {
+	const usage = "entries annotation JOURNAL_ID"
+	if problem := inboxFlagProblem(o, nil, nil); problem != "" {
+		return inboxUsage(r, o, problem, usage)
+	}
+	if len(o.Args) != 3 {
+		return inboxUsage(r, o, "give one posted journal id", usage)
+	}
+	return inboxCall(r, ctx, o, c, "entries.annotation", map[string]any{"journalId": strings.TrimSpace(o.Args[2])})
+}
+
+func runEntriesEvidence(r Runner, ctx context.Context, o Options, c *api.Client) int {
+	const usage = "entries evidence SHA256 --out=FILE"
+	allowed := []string{"out"}
+	if problem := inboxFlagProblem(o, allowed, allowed); problem != "" {
+		return inboxUsage(r, o, problem, usage)
+	}
+	if len(o.Args) != 3 {
+		return inboxUsage(r, o, "give one 64-character evidence SHA-256", usage)
+	}
+	sha := strings.TrimSpace(o.Args[2])
+	outPath := strings.TrimSpace(o.Flags["out"])
+	if outPath == "" {
+		return inboxUsage(r, o, "provide --out=FILE to write the downloaded evidence file", usage)
+	}
+	data, mediaType, filename, err := c.DownloadEvidence(ctx, sha)
+	if err != nil {
+		return r.result(o, api.Response{}, err, "")
+	}
+	if err := os.WriteFile(outPath, data, 0o600); err != nil {
+		return r.localError(o, "output_unwritable", err.Error(), 2)
+	}
+	payload, _ := json.Marshal(map[string]any{
+		"sha256":    sha,
+		"mediaType": mediaType,
+		"filename":  filename,
+		"size":      len(data),
+		"out":       outPath,
+	})
+	return r.result(o, api.Response{Version: api.Version, BookID: c.BookID, OK: true, Data: payload}, nil, "")
 }

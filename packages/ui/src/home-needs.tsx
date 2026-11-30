@@ -2,6 +2,7 @@ import { createUniqueId, For, type JSX, Show } from "solid-js";
 import { PageSkeleton } from "./skeleton";
 import { Button, buttonAttrs } from "./button";
 import { EmptyState } from "./kit/empty-state";
+import { UiLink } from "./kit/link";
 import { ToneMarker } from "./kit/tone-marker";
 import type { NeedRowView } from "./home-types";
 import { homeWords } from "./home-words";
@@ -40,11 +41,16 @@ export function NeedsYou(props: {
       aria-busy={props.state === "loading"}
     >
       <div class="rt-needs-head">
-        <Heading level={props.headingLevel ?? 2} id={headingId}>
+        <Heading
+          level={props.headingLevel ?? 2}
+          id={headingId}
+          ariaLabel={
+            props.state === "ready" && props.total > 0
+              ? `${words.heading}, ${props.total}`
+              : undefined
+          }
+        >
           {words.heading}
-          <Show when={props.state === "ready" && props.total > 0}>
-            <span class="rt-sr-only">, {props.total}</span>
-          </Show>
         </Heading>
         <Show when={props.state === "ready" && props.total > 0}>
           <p class="rt-needs-count" aria-hidden="true">
@@ -54,7 +60,7 @@ export function NeedsYou(props: {
       </div>
       <Show
         when={props.state === "ready"}
-        fallback={<PageSkeleton shape="statement" label={words.checking} />}
+        fallback={<PageSkeleton shape="rows" label={words.checking} />}
       >
         <Show when={props.unread}>
           {(text) => (
@@ -74,7 +80,20 @@ export function NeedsYou(props: {
         </Show>
         <Show
           when={!empty()}
-          fallback={<EmptyState live>{props.isNew ? words.noneYet : words.none}</EmptyState>}
+          fallback={
+            <Show
+              when={props.isNew}
+              fallback={
+                <EmptyState live mark="caught-up" tone="accomplished" title={words.noneTitle}>
+                  {words.none}
+                </EmptyState>
+              }
+            >
+              <EmptyState live mark="ready-inbox" title={words.noneYetTitle}>
+                {words.noneYet}
+              </EmptyState>
+            </Show>
+          }
         >
           <Show when={props.rows.length > 0}>
             <ul class="rt-needs-list" aria-label={words.listLabel}>
@@ -103,34 +122,39 @@ function NeedRow(props: { row: NeedRowView; main: boolean }): JSX.Element {
       <Show
         when={props.main}
         fallback={
-          <a
+          <UiLink
             {...buttonAttrs({ variant: "secondary", size: "sm" })}
             href={props.row.href}
             aria-describedby={textId}
           >
             {props.row.verb}
-          </a>
+          </UiLink>
         }
       >
-        <a
+        <UiLink
           {...buttonAttrs({ variant: "primary", size: "sm" })}
           href={props.row.href}
           aria-describedby={textId}
         >
           {props.row.verb}
-        </a>
+        </UiLink>
       </Show>
     </li>
   );
 }
 
-function Heading(props: { level: 2 | 3; id: string; children: JSX.Element }): JSX.Element {
+function Heading(props: {
+  level: 2 | 3;
+  id: string;
+  ariaLabel?: string | undefined;
+  children: JSX.Element;
+}): JSX.Element {
   return props.level === 2 ? (
-    <h2 id={props.id} class="rt-home-heading">
+    <h2 id={props.id} class="rt-home-heading" aria-label={props.ariaLabel}>
       {props.children}
     </h2>
   ) : (
-    <h3 id={props.id} class="rt-home-heading">
+    <h3 id={props.id} class="rt-home-heading" aria-label={props.ariaLabel}>
       {props.children}
     </h3>
   );

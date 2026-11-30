@@ -30,9 +30,9 @@ export const chartMessages = {
     currency: "Currency",
     currencyHint: "This cannot be changed after the book is created.",
     currencyChoices: {
-      USD: "USD · US dollar",
-      EUR: "EUR · Euro",
-      GBP: "GBP · British pound",
+      USD: "USD — US dollar",
+      EUR: "EUR — Euro",
+      GBP: "GBP — British pound",
     } as Record<string, string>,
   },
   kind: {
@@ -87,16 +87,15 @@ export const chartMessages = {
     columnActions: "Actions",
     code: (name: string) => `Code for ${name}`,
     name: (code: string) => `Name of account ${code}`,
-    cashFlow: (name: string) => `Cash-flow class for ${name}`,
+    cashFlow: (name: string) => `Cash flow for ${name}`,
     taxLine: (name: string) => `Tax line for ${name}`,
     noTaxLine: "No tax line",
     notSet: "Not set",
     taxLineHelp:
-      "A line of the IRS form for the tax year shown, offered where the line takes this kind of account. Rastrata files nothing.",
+      "A line of the IRS form for the tax year shown, offered where the line takes this kind of account.",
     remove: (name: string) => `Remove ${name}`,
     add: (group: string) => `Add an account to ${group}`,
     newAccount: "New account",
-    roleKey: (key: string) => `Role: ${key}`,
     groups: {
       asset: "Assets",
       liability: "Liabilities",
@@ -189,62 +188,49 @@ export const chartMessages = {
       noncash: "Non-cash",
     } as Record<string, string>,
     tagNames: {
-      cashFlowClass: "Cash-flow class",
+      cashFlowClass: "Cash flow",
       taxLine: "Tax line",
-      roleKey: "Role key",
     } as Record<string, string>,
+    advancedSummary: "Effective date and history",
     effectiveOn: "Effective from",
-    effectiveOnHint:
-      "Reports from this date on use the new tags. Earlier dates keep what they had. Nothing in your books changes.",
     dateInvalid: "Enter a real date from 2000 to 2100.",
     dateBeforeOpened: (date: string) =>
       `This account opened on ${formatDate(date)}. Choose that date or later.`,
-    fromOpening: (date: string) => `Use the date the account opened (${formatDate(date)})`,
-    fromToday: "Use today",
-    closedTitle: (count: number) =>
-      count === 1 ? "This date reaches a closed period" : "This date reaches closed periods",
-    closedBody: (periods: readonly string[]) =>
-      `${periods.join("; ")}. Saving changes how reports for ${
-        periods.length === 1 ? "it group" : "them group"
-      } this account, so they will differ from the reports recorded when ${
-        periods.length === 1 ? "it was" : "they were"
-      } closed. Choose a date after the last closed period to leave ${
-        periods.length === 1 ? "it" : "them"
-      } as it was.`,
-    cashFlow: "Cash-flow class",
-    cashFlowHint:
-      "Where this account's changes belong in the cash-flow statement. Cash accounts are where money sits.",
+    fromOpening: "Account start",
+    fromToday: "Today",
+    closedSingleTitle: (label: string, range: string) =>
+      `Includes closed period ${label} (${range})`,
+    closedManyTitle: (count: number, from: string, to: string) =>
+      `Includes ${count} closed months (${from} – ${to})`,
+    closedBody: (count: number) =>
+      count === 1
+        ? "Reports for that month will reflect the updated tag."
+        : "Reports for those months will reflect the updated tag.",
+    changeEffectiveDate: "Change effective date",
+    cashFlow: "Cash flow",
     notSet: "Not set",
     taxLine: "Tax line",
-    taxLineHint: "Leave it empty if none fits.",
     noForms: "No tax lines are available for this book.",
     noTaxLine: "No tax line",
     unknownLine: (line: string) =>
       `The current tag, ${line}, is not a line on the form shown. It is kept unless you choose another.`,
-    roleKey: "Role key",
-    roleKeyHint:
-      "Optional. A short key other parts of Rastrata use to find this account, such as stripe.balance. Each key belongs to one account. Leave it empty to clear it.",
-    roleKeyInvalid: (max: number) =>
-      `Use lower-case words joined by dots or hyphens, such as stripe.balance (at most ${max} characters).`,
-    save: "Save tags",
+    save: "Save",
     saving: "Saving…",
-    close: "Close",
-    savedTitle: "Tags saved",
-    saved: (date: string) =>
-      `The tags apply from ${formatDate(date)}. Earlier dates keep what they had.`,
+    cancel: "Cancel",
+    savedTitle: "Saved",
+    saved: (date: string) => `Applies from ${formatDate(date)}.`,
     unchangedTitle: "Nothing changed",
-    unchanged: (date: string) =>
-      `The account already had these tags on ${formatDate(date)}. Choose a different value, or a different date, to change them.`,
-    errorTitle: "The tags were not saved",
-    uncertainTitle: "The result of the last save is not known",
+    unchanged: (date: string) => `The account already has this tag from ${formatDate(date)}.`,
+    errorTitle: "Could not save tags",
+    uncertainTitle: "Save did not confirm",
     uncertain:
-      "The reply was lost, so the change may have been saved. Resume the original request to find out; do not make the change again.",
-    resume: "Resume original request",
-    historyTitle: "History of this account's tags",
-    historyLoading: "Loading the history…",
-    historyEmpty: "No tags have ever been set on this account.",
-    eventSetup: "Set when the book was created.",
-    eventRecorded: (date: string) => `Recorded on ${formatDate(date)}.`,
+      "We could not confirm whether your last change saved. Check its status before making another change.",
+    resume: "Check status",
+    historyTitle: "History",
+    historyLoading: "Loading history…",
+    historyEmpty: "No tag changes recorded yet.",
+    eventSetup: "Set when the book was created",
+    eventRecorded: (date: string) => `Recorded ${formatDate(date)}`,
     eventSet: (name: string, value: string) => `${name}: ${value}`,
     eventCleared: (name: string) => `${name}: cleared`,
   },

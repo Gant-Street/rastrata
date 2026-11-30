@@ -27,8 +27,8 @@ export const WorksheetScheduleC: Story = {
   ),
 };
 
-export const WorksheetNotesOpen: Story = {
-  name: "Worksheet: the notes and their sources, opened from the fold at the foot",
+export const WorksheetEmptyLines: Story = {
+  name: "Worksheet: with the empty form lines shown",
   render: () => (
     <Frame>
       <TaxWorksheetView
@@ -36,7 +36,7 @@ export const WorksheetNotesOpen: Story = {
         activityHref={activity}
         unmappedActivityHref={activity}
         fixHref="/accounts"
-        notesOpen
+        showEmpty
       />
     </Frame>
   ),

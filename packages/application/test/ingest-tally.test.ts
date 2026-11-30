@@ -20,7 +20,10 @@ function reference(store: Store, where = "1", bindings: (string | number)[] = []
     .query(
       `SELECT i.status AS status, COUNT(*) AS n FROM app_ingest_items i WHERE ${where} GROUP BY i.status`,
     )
-    .all(...bindings) as { status: keyof InboxCounts; n: number }[];
+    .all(...bindings) as {
+    status: "new" | "proposed" | "drafted" | "posted" | "excluded";
+    n: number;
+  }[];
   const counts = {
     total: 0,
     new: 0,

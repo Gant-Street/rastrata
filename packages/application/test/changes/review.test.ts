@@ -106,9 +106,7 @@ describe("what a review covers", () => {
     // Everything up to the review was looked at: the book has not changed since.
     expect(listed.changes).toEqual([]);
     expect(listed.count).toBe(0);
-    expect(listed.window.since).toMatch(
-      /^the last time the changes were marked as looked at \(Apr 2, 2026\)$/,
-    );
+    expect(listed.window.since).toMatch(/^your last review \(Apr 2, 2026\)$/);
     m.advance();
     await post(agent, "Agent entry after the look", "21.00");
     await post(m.owner, "Owner entry after the look", "22.00");

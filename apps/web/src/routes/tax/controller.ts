@@ -1,10 +1,31 @@
-import type { TaxFormId, TaxSalesPeriodKind } from "@rastrata/ui/tax/types";
+import type { ExportAction } from "@rastrata/ui";
+import type { TaxFormId, TaxSalesPeriodKind, TaxSourceView } from "@rastrata/ui/tax/types";
+
+/** What the tool on screen puts in the row of choices: its downloads, for the one Export menu, and
+ * whether the periods of sales tax apply (only when there is a sales tax account to read by period). */
+export interface TaxToolbar {
+  readonly exports: readonly ExportAction[];
+  /** A download is being made: the menu waits for it. */
+  readonly busy?: boolean | undefined;
+  readonly periods?: boolean | undefined;
+  /** Where the form on screen comes from, for the help beside the form's choice. */
+  readonly sources?: readonly TaxSourceView[] | undefined;
+}
 
 /** What the Tax screen keeps in its address, and the small pure helpers around it: so a reload, a link and the
  * back button all land on the same year, tab and options. Nothing here reads a clock or the page. */
 
-export const TAX_TABS = ["worksheet", "pack", "vendors", "sales", "accountant"] as const;
+/** The four tools, in the order a person gets a year ready: the figures, the 1099s, sales tax, and what
+ * goes to the CPA. */
+export const TAX_TABS = ["worksheet", "vendors", "sales", "export"] as const;
 export type TaxTab = (typeof TAX_TABS)[number];
+
+/** Tabs that were folded into another: the year-end pack and the accountant pack are both in Export &
+ * CPA now, so an old link or bookmark lands there. */
+const TAB_ALIASES: Readonly<Record<string, TaxTab>> = {
+  pack: "export",
+  accountant: "export",
+};
 
 export const TAX_FORMS: readonly TaxFormId[] = ["scheduleC", "form1120S", "form1065"];
 export const MEALS_CHOICES = [50, 80] as const;
@@ -46,7 +67,11 @@ export function parseTaxState(search: string): TaxScreenState {
   const meals = query.get("meals");
   const period = query.get("period");
   return {
-    tab: isTab(tab) ? tab : defaults.tab,
+    tab: isTab(tab)
+      ? tab
+      : tab !== null && Object.hasOwn(TAB_ALIASES, tab)
+        ? (TAB_ALIASES[tab] ?? defaults.tab)
+        : defaults.tab,
     year: year !== null && /^(19|20|21)[0-9]{2}$/.test(year) ? Number(year) : defaults.year,
     form: isForm(form) ? form : defaults.form,
     meals: meals === "80" ? 80 : defaults.meals,
@@ -66,8 +91,18 @@ export function serializeTaxState(state: TaxScreenState): string {
   return query.toString();
 }
 
+/** The address of a Tax page as it stands, to come back to from an account's activity. Unlike
+ * `serializeTaxState`, it always names the tab, so the page it is handed to can say where it leads. */
+export function taxBackHref(state: TaxScreenState): string {
+  const query = new URLSearchParams({ tab: state.tab });
+  for (const [key, value] of new URLSearchParams(serializeTaxState(state)))
+    if (key !== "tab") query.set(key, value);
+  return `/tax?${query.toString()}`;
+}
+
 /** Where an account's activity for some dates is, in the population a tax figure was read from. The page this
- * leads to checks the population and says so if the book has moved since. */
+ * leads to checks the population and says so if the book has moved since, and offers `back` (a Tax page's own
+ * address) as the way back. */
 export function activityHref(input: {
   accountId: string;
   /** The whole range the figure was read for, and the population of that range. */
@@ -77,6 +112,8 @@ export function activityHref(input: {
   /** The dates of the postings to show. */
   from: string;
   to: string;
+  /** The Tax page the figure was on. */
+  back?: string | undefined;
 }): string {
   const query = new URLSearchParams({
     accountId: input.accountId,
@@ -86,6 +123,7 @@ export function activityHref(input: {
     from: input.from,
     to: input.to,
   });
+  if (input.back?.startsWith("/tax")) query.set("back", input.back);
   return `/ledger?${query.toString()}`;
 }
 

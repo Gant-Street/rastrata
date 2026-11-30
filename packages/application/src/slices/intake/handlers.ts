@@ -426,7 +426,7 @@ const recipeSave: SliceHandler = (input, { service, access, operationId }) => {
 };
 
 const recipeList: SliceHandler = (_input, { service }) =>
-  scrub({ recipes: listRecipes(intakeState(service)).map(savedView) });
+  scrub({ recipes: listRecipes(intakeState(service)).slice(0, 100).map(savedView) });
 
 // ---- The friction log ------------------------------------------------------------------------
 

@@ -386,9 +386,9 @@ describe("counts, percentages, sizes and durations", () => {
   test("a size is in the units a person reads", () => {
     expect(formatBytes(1)).toBe("1 byte");
     expect(formatBytes(820)).toBe("820 bytes");
-    expect(formatBytes(14540)).toBe("14.2 KiB");
-    expect(formatBytes(3 * 1024 * 1024)).toBe("3.0 MiB");
-    expect(formatBytes(1536 * 1024 * 1024)).toBe("1.5 GiB");
+    expect(formatBytes(14540)).toBe("14.2 KB");
+    expect(formatBytes(3 * 1024 * 1024)).toBe("3.0 MB");
+    expect(formatBytes(1536 * 1024 * 1024)).toBe("1.5 GB");
   });
 
   test("a duration is short and exact enough to trust", () => {

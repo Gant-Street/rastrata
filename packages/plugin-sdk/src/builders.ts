@@ -1,4 +1,4 @@
-import { sanitizeText } from "./redact.ts";
+import { sanitizeMultilineText, sanitizeText } from "./redact.ts";
 import type {
   BalanceCheck,
   BankLine,
@@ -8,6 +8,8 @@ import type {
   IngestPlugin,
   LedgerEvent,
   LedgerEventInput,
+  PendingLine,
+  PendingLineInput,
   PluginManifest,
 } from "./types.ts";
 import {
@@ -15,6 +17,7 @@ import {
   validateBalanceCheck,
   validateLine,
   validateManifest,
+  validatePendingLine,
 } from "./validate.ts";
 
 /** Create typed `emit` builders scoped to a plugin's manifest.
@@ -29,6 +32,19 @@ export function createEmit<const M extends PluginManifest>(
   return {
     bankLine(input: BankLineInput): BankLine {
       const rawIndex = input.rawIndex ?? nextIndex++;
+      const memo =
+        input.memo !== undefined ? sanitizeMultilineText(input.memo, 2000) || undefined : undefined;
+      const attachments =
+        input.attachments && input.attachments.length > 0
+          ? input.attachments.map((att) => ({
+              sha256: att.sha256,
+              kind: att.kind,
+              ...(att.filename !== undefined ? { filename: sanitizeText(att.filename, 200) } : {}),
+              ...(att.summary !== undefined
+                ? { summary: sanitizeMultilineText(att.summary, 2000) }
+                : {}),
+            }))
+          : undefined;
       const line: BankLine = {
         kind: "bankLine",
         provider: manifest.id,
@@ -44,9 +60,27 @@ export function createEmit<const M extends PluginManifest>(
           : {}),
         ...(input.reference !== undefined ? { reference: sanitizeText(input.reference, 200) } : {}),
         ...(input.runningBalance !== undefined ? { runningBalance: input.runningBalance } : {}),
+        ...(memo !== undefined ? { memo } : {}),
+        ...(attachments !== undefined ? { attachments } : {}),
         ...(input.excerpt !== undefined ? { excerpt: input.excerpt } : {}),
       };
       assertValidIssues(validateLine(line, manifest, `bankLine[${rawIndex}]`));
+      return line;
+    },
+
+    pendingLine(input: PendingLineInput): PendingLine {
+      const line: PendingLine = {
+        accountKey: input.accountKey,
+        providerId: input.providerId,
+        date: input.date,
+        amount: input.amount,
+        currency: input.currency.toUpperCase(),
+        description: sanitizeText(input.description, 1000),
+        ...(input.counterparty !== undefined
+          ? { counterparty: sanitizeText(input.counterparty, 200) }
+          : {}),
+      };
+      assertValidIssues(validatePendingLine(line, `pendingLine[${input.providerId}]`));
       return line;
     },
 

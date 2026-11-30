@@ -109,7 +109,7 @@ export function ReverseDialog(props: ReverseDialogProps): JSX.Element {
       <p class="rt-reverse-summary">
         <bdi>{props.description}</bdi>
         <span class="rt-reverse-facts">
-          <DateValue value={props.entryDate} /> · <Money value={props.amount} />
+          <DateValue value={props.entryDate} /> — <Money value={props.amount} />
         </span>
       </p>
       <p class="rt-hint">{w.intro}</p>
@@ -165,7 +165,7 @@ export function ReverseDialog(props: ReverseDialogProps): JSX.Element {
           </ul>
         </Notice>
       </Show>
-      <Show when={props.error}>
+      <Show when={!props.uncertain ? props.error : undefined}>
         {(message) => (
           <Notice title={w.problemTitle} tone="problem" role="alert">
             <p>{message()}</p>

@@ -38,7 +38,7 @@ export const words = {
   selected: (count: number) => `Selected (${transactions(count)})`,
   clearedBalance: "Cleared balance",
   figures: "Reconciliation figures",
-  balanced: "Balanced. Ready to finish.",
+  balanced: "Balanced to the cent. Ready to finish.",
   balancedRecord: "Balanced: the transactions add up to the statement exactly.",
   higher: (amount: string) => `The statement is ${amount} higher than your selected transactions.`,
   lower: (amount: string) => `The statement is ${amount} lower than your selected transactions.`,
@@ -58,10 +58,10 @@ export const words = {
   refresh: "Refresh transactions",
   saved: "All changes saved.",
   saving: "Saving…",
-  uncertainTitle: "The last change may not have been saved",
+  uncertainTitle: "Could not confirm your last change",
   uncertainBody:
-    "The reply was lost. Resume the original request before changing anything else; nothing is sent twice.",
-  resume: "Resume original request",
+    "We could not confirm whether your last change saved. Check its status before making another change; nothing will be saved twice.",
+  resume: "Check status",
   failed: "The last change could not be saved. Reload this reconciliation to see what is stored.",
   staleTitle: "The books changed after these transactions were loaded",
   staleBody:
@@ -80,15 +80,13 @@ export const words = {
   startAction: "Reconcile an account",
   startTitle: "Reconcile an account",
   startTitleFor: (account: string) => `Reconcile ${account}`,
-  startIntro:
-    "Enter the date the statement ends and the balance it ends with, exactly as printed. Then tick the transactions that are on it until the difference is 0.00.",
+  startIntro: "Enter the ending date and balance from your bank statement.",
   account: "Account",
   required: "required",
   statementDate: "Statement end date",
   statementDateHint: "The last day the statement covers.",
   statementBalanceField: "Statement ending balance",
-  statementBalanceHint:
-    "Exactly as printed, with two decimal places. A card's balance owed is positive; an overdrawn bank account is negative.",
+  statementBalanceHint: "Use two decimal places; negative for an overdrawn bank account.",
   start: "Start reconciling",
   starting: "Starting…",
   startErrors: "Check the statement details",
@@ -101,9 +99,9 @@ export const words = {
   filledFromImport: (balance: string, date: string) =>
     `Filled in from the statement file you imported, which ends ${formatDate(date)} with ${balance}. Check it against your statement and change it if it differs.`,
   startFailed: "The reconciliation could not be started.",
-  retainedTitle: "An original request is retained",
+  retainedTitle: "Previous reconciliation needs confirmation",
   retainedBody:
-    "The reply to starting a reconciliation was lost. Resume it; nothing is sent twice.",
+    "We could not confirm whether starting this reconciliation saved. Check its status before trying again.",
 
   // Lists
   statusCaption: "Accounts",
@@ -129,7 +127,8 @@ export const words = {
   linesCol: "Transactions",
   statusCol: "Status",
   open: "Open",
-  noHistory: "No reconciliations yet. Reconcile an account to start one.",
+  noHistoryTitle: "No reconciliations yet",
+  noHistory: "Each statement you check an account against is kept here.",
   historyFailed: "The history could not be loaded",
   inProgress: "In progress",
   completed: "Completed",
@@ -147,7 +146,7 @@ export const words = {
   outstandingFailedTitle: "What was not yet on the statement could not be worked out",
   outstandingFailedBody: "Nothing in your books has changed.",
   outstandingExplain:
-    "Transactions in your books dated on or before the statement date that the statement does not show: a check not yet cashed, a deposit still on its way. They are worked out from the books as they were when this was finished, so a transaction entered later is not here.",
+    "Transactions recorded on or before the statement date that had not yet cleared, such as an uncashed check or a deposit in transit.",
   outstandingNone: (date: string) =>
     `Nothing was outstanding: every transaction in your books on or before ${formatDate(date)} is on this statement.`,
   tieStatement: "Statement balance",

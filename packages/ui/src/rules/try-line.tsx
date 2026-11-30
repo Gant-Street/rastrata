@@ -5,13 +5,13 @@ import { RuleInput, RuleSelect } from "./fields";
 import type { RuleOption, RuleTryResult, RuleTryValues } from "./types";
 import { words } from "./words";
 import { formatMoney } from "../format";
-import { Details } from "../kit/details";
 
 /** Try a rule on one line of text without saving anything: a memo from an email, a line from a
  * statement. It says whether the rule applies, which conditions held and which did not, and the
  * entry it would suggest. What is typed is only compared; it is never run, never put into a
  * pattern and never shown as markup. This is a panel, not a form of its own (it sits inside the
- * rule form), so Enter here tries the line and does not save the rule. */
+ * rule form, as the editor's second tab beside what the rule matches), so Enter here tries the
+ * line and does not save the rule. */
 export function RuleTryLine(props: {
   values: RuleTryValues;
   onChange: (next: RuleTryValues) => void;
@@ -23,8 +23,6 @@ export function RuleTryLine(props: {
   problem?: string | undefined;
   errors?: Readonly<{ description?: string; amount?: string }> | undefined;
   result: RuleTryResult | null;
-  /** Open the panel at first. */
-  open?: boolean | undefined;
 }) {
   const enter = () => {
     if (!props.pending) props.onRun();
@@ -38,7 +36,7 @@ export function RuleTryLine(props: {
           ? words.tryUnusable(result.detail)
           : words.tryNoMatch;
   return (
-    <Details class="rt-rules-try" flush defaultOpen={props.open ?? false} summary={words.tryTitle}>
+    <section class="rt-rules-try" aria-label={words.tryTitle}>
       <div class="rt-rules-try-body">
         <p class="rt-hint">{words.tryIntro}</p>
         <div class="rt-rules-try-fields">
@@ -63,7 +61,7 @@ export function RuleTryLine(props: {
             value={props.values.amount}
             inputMode="decimal"
             maxLength={20}
-            placeholder="-12.40"
+            placeholder={words.amountPlaceholder}
             error={props.errors?.amount}
             onEnter={enter}
             onInput={(amount) => props.onChange({ ...props.values, amount })}
@@ -147,6 +145,6 @@ export function RuleTryLine(props: {
           </Show>
         </div>
       </div>
-    </Details>
+    </section>
   );
 }

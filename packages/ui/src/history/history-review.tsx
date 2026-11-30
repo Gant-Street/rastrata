@@ -1,9 +1,9 @@
-import { createMemo, For, type JSX, Show } from "solid-js";
+import { createMemo, createSignal, For, type JSX, Show } from "solid-js";
 import { Button } from "../button";
 import { formatCount, formatDate, formatFiguresInText, formatMoney } from "../format";
-import { Details } from "../kit";
 import { Notice } from "../notice";
 import { Progress } from "../progress";
+import { Segment } from "../segment";
 import { SelectField } from "../select-field";
 import { HISTORY_ROLES, type HistoryPreviewView, type HistoryStage } from "./types";
 import { historyWords as w } from "./words";
@@ -11,9 +11,16 @@ import { historyWords as w } from "./words";
 /** How many of a file's problems are listed; the rest are counted. */
 const SHOWN_PROBLEMS = 8;
 
-/** Review before importing past entries: a compact 4-figure summary strip for single-year files (or a
- * breakdown table when a file spans multiple years), unmapped accounts pinned first with orange status
- * cells, automatically matched accounts collapsed in a fold, and an Import / Cancel bar at the foot. */
+type AccountView = "needs" | "auto";
+
+/** The two views of the file's accounts, each with how many it holds. */
+const needsLabel = (count: string): string => `Needs choice (${count})`;
+const autoLabel = (count: string): string => `Auto-matched (${count})`;
+
+/** Review before importing past entries: a compact 4-figure summary strip with the primary Import /
+ * Cancel action bar immediately reachable at the top, and one table of the file's accounts under a
+ * segment: the accounts needing a choice (pinned first, with orange status cells) or the ones matched
+ * automatically. */
 export function HistoryReview(props: {
   preview: HistoryPreviewView;
   /** The book's accounts, to choose for an account of the file. */
@@ -60,6 +67,11 @@ export function HistoryReview(props: {
     ),
   );
   const singleYear = createMemo(() => (preview().years.length === 1 ? preview().years[0] : null));
+  // One table of the file's accounts, and a segment above it that shows the ones needing a choice or the
+  // ones matched automatically. With only one kind there is nothing to switch.
+  const [chosenView, setChosenView] = createSignal<AccountView>("needs");
+  const view = (): AccountView =>
+    needsLook().length === 0 ? "auto" : autoMatched().length === 0 ? "needs" : chosenView();
 
   const accountRows = (rows: () => HistoryPreviewView["accounts"], showStatus: boolean) => (
     <section class="rt-table-scroll rt-history-accounts" tabindex="0" aria-label={w.accounts}>
@@ -79,7 +91,10 @@ export function HistoryReview(props: {
               const value = () => rowValue(row);
               const missing = () => value() === "";
               const suggested = () =>
-                showStatus && !missing() && props.choices[row.label] !== undefined;
+                showStatus &&
+                !missing() &&
+                !value().startsWith("+") &&
+                props.choices[row.label] !== undefined;
               return (
                 <tr>
                   <th scope="row" class={missing() ? "rt-history-row-missing" : undefined}>
@@ -128,53 +143,18 @@ export function HistoryReview(props: {
       <Show
         when={singleYear()}
         fallback={
-          <>
-            <Show when={preview().firstDate !== null && preview().lastDate !== null}>
-              <p class="rt-history-summary">
-                {w.summary(
-                  formatCount(preview().entries),
-                  formatDate(preview().firstDate as string),
-                  formatDate(preview().lastDate as string),
-                )}{" "}
-                <Show when={preview().alreadyImported > 0}>
-                  {w.alreadyIn(formatCount(preview().alreadyImported))}
-                </Show>
-              </p>
-            </Show>
-            <Show when={preview().years.length > 1}>
-              <section class="rt-history-block" aria-labelledby="rt-history-years">
-                <h2 id="rt-history-years">{w.years}</h2>
-                <section class="rt-table-scroll" tabindex="0" aria-label={w.years}>
-                  <table class="rt-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">{w.year}</th>
-                        <th scope="col" class="rt-number">
-                          {w.entries}
-                        </th>
-                        <th scope="col" class="rt-number">
-                          {w.debits}
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <For each={preview().years}>
-                        {(year) => (
-                          <tr>
-                            <th scope="row" class="rt-history-year">
-                              {year.fiscalYear}
-                            </th>
-                            <td class="rt-number">{formatCount(year.entries)}</td>
-                            <td class="rt-number">{formatMoney(year.total)}</td>
-                          </tr>
-                        )}
-                      </For>
-                    </tbody>
-                  </table>
-                </section>
-              </section>
-            </Show>
-          </>
+          <Show when={preview().firstDate !== null && preview().lastDate !== null}>
+            <p class="rt-history-summary">
+              {w.summary(
+                formatCount(preview().entries),
+                formatDate(preview().firstDate as string),
+                formatDate(preview().lastDate as string),
+              )}{" "}
+              <Show when={preview().alreadyImported > 0}>
+                {w.alreadyIn(formatCount(preview().alreadyImported))}
+              </Show>
+            </p>
+          </Show>
         }
       >
         {(year) => (
@@ -206,85 +186,6 @@ export function HistoryReview(props: {
             </Show>
           </>
         )}
-      </Show>
-
-      <Show when={props.dateOrder}>
-        {(order) => (
-          <div class="rt-history-order">
-            <SelectField
-              label={w.dateOrder}
-              hint={w.dateOrderHint}
-              value={order().value}
-              items={[
-                { value: "mdy", label: w.dateOrders.mdy },
-                { value: "dmy", label: w.dateOrders.dmy },
-              ]}
-              disabled={busy()}
-              onChange={(value) => order().onChange(value === "dmy" ? "dmy" : "mdy")}
-            />
-          </div>
-        )}
-      </Show>
-
-      <Show when={needsLook().length > 0}>
-        <section
-          class={
-            preview().unmapped > 0
-              ? "rt-history-block rt-history-block--attention"
-              : "rt-history-block"
-          }
-          aria-labelledby="rt-history-accounts"
-        >
-          <h2 id="rt-history-accounts">
-            {w.attentionHeading(
-              preview().unmapped,
-              formatCount(preview().unmapped),
-              needsLook().length,
-              formatCount(needsLook().length),
-            )}
-          </h2>
-          <p class="rt-hint">{preview().unmapped > 0 ? w.accountsHint : w.accountsReadyHint}</p>
-          {accountRows(needsLook, true)}
-        </section>
-      </Show>
-
-      <Show when={autoMatched().length > 0}>
-        <Details
-          summary={w.matchedFold(autoMatched().length, formatCount(autoMatched().length))}
-          defaultOpen={false}
-        >
-          <div class="rt-history-fold-body">{accountRows(autoMatched, false)}</div>
-        </Details>
-      </Show>
-
-      <Show when={preview().problemCount > 0}>
-        <section
-          class="rt-history-block rt-history-block--attention"
-          aria-labelledby="rt-history-problems"
-        >
-          <h2 id="rt-history-problems">{w.problems}</h2>
-          <ul>
-            <For each={preview().problems.slice(0, SHOWN_PROBLEMS)}>
-              {(item) => <li>{w.problem(item.row, formatFiguresInText(item.message))}</li>}
-            </For>
-          </ul>
-          <Show when={preview().problemCount > SHOWN_PROBLEMS}>
-            <p class="rt-hint">{w.moreProblems(preview().problemCount - SHOWN_PROBLEMS)}</p>
-          </Show>
-          <p class="rt-hint">{w.fixFile}</p>
-        </section>
-      </Show>
-
-      <Show when={preview().conflicts.length > 0}>
-        <section
-          class="rt-history-block rt-history-block--attention"
-          aria-labelledby="rt-history-conflicts"
-        >
-          <h2 id="rt-history-conflicts">{w.conflicts}</h2>
-          <For each={preview().conflicts}>
-            {(text) => <Notice title={formatFiguresInText(text)} tone="attention" />}
-          </For>
-        </section>
       </Show>
 
       <Show when={props.stopped}>
@@ -349,6 +250,129 @@ export function HistoryReview(props: {
             </p>
           </Show>
         </div>
+      </Show>
+
+      <Show when={props.dateOrder}>
+        {(order) => (
+          <div class="rt-history-order">
+            <SelectField
+              label={w.dateOrder}
+              hint={w.dateOrderHint}
+              value={order().value}
+              items={[
+                { value: "mdy", label: w.dateOrders.mdy },
+                { value: "dmy", label: w.dateOrders.dmy },
+              ]}
+              disabled={busy()}
+              onChange={(value) => order().onChange(value === "dmy" ? "dmy" : "mdy")}
+            />
+          </div>
+        )}
+      </Show>
+
+      <Show when={preview().problemCount > 0}>
+        <section
+          class="rt-history-block rt-history-block--attention"
+          aria-labelledby="rt-history-problems"
+        >
+          <h2 id="rt-history-problems">{w.problems}</h2>
+          <ul>
+            <For each={preview().problems.slice(0, SHOWN_PROBLEMS)}>
+              {(item) => <li>{w.problem(item.row, formatFiguresInText(item.message))}</li>}
+            </For>
+          </ul>
+          <Show when={preview().problemCount > SHOWN_PROBLEMS}>
+            <p class="rt-hint">{w.moreProblems(preview().problemCount - SHOWN_PROBLEMS)}</p>
+          </Show>
+          <p class="rt-hint">{w.fixFile}</p>
+        </section>
+      </Show>
+
+      <Show when={preview().conflicts.length > 0}>
+        <section
+          class="rt-history-block rt-history-block--attention"
+          aria-labelledby="rt-history-conflicts"
+        >
+          <h2 id="rt-history-conflicts">{w.conflicts}</h2>
+          <For each={preview().conflicts}>
+            {(text) => <Notice title={formatFiguresInText(text)} tone="attention" />}
+          </For>
+        </section>
+      </Show>
+
+      <Show when={preview().years.length > 1}>
+        <section class="rt-history-block" aria-labelledby="rt-history-years">
+          <h2 id="rt-history-years">{w.years}</h2>
+          <section class="rt-table-scroll" tabindex="0" aria-label={w.years}>
+            <table class="rt-table">
+              <thead>
+                <tr>
+                  <th scope="col">{w.year}</th>
+                  <th scope="col" class="rt-number">
+                    {w.entries}
+                  </th>
+                  <th scope="col" class="rt-number">
+                    {w.debits}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <For each={preview().years}>
+                  {(year) => (
+                    <tr>
+                      <th scope="row" class="rt-history-year">
+                        {year.fiscalYear}
+                      </th>
+                      <td class="rt-number">{formatCount(year.entries)}</td>
+                      <td class="rt-number">{formatMoney(year.total)}</td>
+                    </tr>
+                  )}
+                </For>
+              </tbody>
+            </table>
+          </section>
+        </section>
+      </Show>
+
+      <Show when={preview().accounts.length > 0}>
+        <section
+          class={
+            preview().unmapped > 0
+              ? "rt-history-block rt-history-block--attention"
+              : "rt-history-block"
+          }
+          aria-labelledby="rt-history-accounts"
+        >
+          <h2 id="rt-history-accounts">
+            {needsLook().length > 0
+              ? w.attentionHeading(
+                  preview().unmapped,
+                  formatCount(preview().unmapped),
+                  needsLook().length,
+                  formatCount(needsLook().length),
+                )
+              : w.matchedFold(autoMatched().length, formatCount(autoMatched().length))}
+          </h2>
+          <Show when={needsLook().length > 0}>
+            <p class="rt-hint">{preview().unmapped > 0 ? w.accountsHint : w.accountsReadyHint}</p>
+          </Show>
+          <Show when={needsLook().length > 0 && autoMatched().length > 0}>
+            <div class="rt-history-view">
+              <Segment
+                label={w.accounts}
+                value={view()}
+                options={[
+                  { value: "needs", label: needsLabel(formatCount(needsLook().length)) },
+                  { value: "auto", label: autoLabel(formatCount(autoMatched().length)) },
+                ]}
+                onChange={setChosenView}
+              />
+            </div>
+          </Show>
+          <Show when={view() === "needs"} fallback={accountRows(autoMatched, false)}>
+            {accountRows(needsLook, true)}
+          </Show>
+        </section>
       </Show>
     </div>
   );

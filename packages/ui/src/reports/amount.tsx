@@ -1,4 +1,6 @@
 import { Show } from "solid-js";
+import { formatMoney } from "../format";
+import { UiLink } from "../kit/link";
 import { useUi } from "../locale";
 import { Money } from "../money";
 
@@ -15,16 +17,24 @@ export function Amount(props: { value: string; href?: string | undefined; contex
   const content = () => <Money value={props.value} class="rt-amount" />;
   return (
     <Show when={props.href} fallback={content()}>
-      <a
-        class="rt-amount-link"
-        href={props.href}
-        title={ui.messages.reports.table.viewTransactions}
-      >
-        {content()}
-        <Show when={props.context}>
-          <span class="rt-sr-only">, {props.context}</span>
-        </Show>
-      </a>
+      {(href) => (
+        <UiLink
+          class="rt-amount-link"
+          href={href()}
+          title={ui.messages.reports.table.viewTransactions}
+        >
+          <Show when={props.context} fallback={content()}>
+            {(context) => (
+              <>
+                <span aria-hidden="true">{content()}</span>
+                <span class="rt-sr-only">
+                  {formatMoney(props.value)}, {context()}
+                </span>
+              </>
+            )}
+          </Show>
+        </UiLink>
+      )}
     </Show>
   );
 }

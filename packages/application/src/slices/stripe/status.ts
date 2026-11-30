@@ -3,6 +3,7 @@ import type { ApplicationService } from "../../service.ts";
 import { describeKey } from "../../stripe/credentials.ts";
 import { ROLE_LABELS, STRIPE_ROLES } from "../../stripe/roles.ts";
 import { type ChartRead, readChart } from "./chart.ts";
+import { firstDay } from "./defaults.ts";
 import { addDays } from "../../stripe/dates.ts";
 import { depositOf } from "./deposits.ts";
 import { planForBook } from "./matching.ts";
@@ -71,7 +72,9 @@ export const snapshotWire = (s: BalanceSnapshot) => ({
   available: s.available,
   pending: s.pending,
   total: s.total,
-  otherCurrencies: s.otherCurrencies.map((o) => ({ currency: o.currency, total: o.total })),
+  otherCurrencies: s.otherCurrencies
+    .slice(0, 20)
+    .map((o) => ({ currency: o.currency, total: o.total })),
 });
 
 const ONE_HOUR = 3_600_000;
@@ -214,10 +217,12 @@ export async function stripeStatus(service: ApplicationService, input: { books?:
         : null,
     key: describeKey(runtime.keySource),
     settings: settings ? settingsWire(settings) : null,
+    ...(setup ? { defaultSyncFrom: firstDay(service, setup, todayOf(runtime)) } : {}),
     roles: roles.map(roleWire),
     account: connection.accountId
       ? {
           id: connection.accountId,
+          displayName: connection.displayName,
           defaultCurrency: connection.defaultCurrency ?? "",
           timeZone: connection.timeZone,
         }

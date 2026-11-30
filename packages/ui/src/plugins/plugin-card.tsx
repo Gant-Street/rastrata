@@ -5,6 +5,7 @@ import {
   createUniqueId,
   For,
   type JSX,
+  on,
   Show,
 } from "solid-js";
 import { RowMenu } from "../accounting/row-menu";
@@ -12,8 +13,8 @@ import type { RowAction } from "../accounting-types";
 import { CopyButton } from "../agent/copy";
 import { Button } from "../button";
 import { DateField } from "../date-field";
+import { Dialog } from "../dialog";
 import { formatInstant } from "../format";
-import { Details } from "../kit/details";
 import { Notice } from "../notice";
 import { SelectField } from "../select-field";
 import { TextField } from "../text-field";
@@ -41,7 +42,7 @@ function formatRoleProblem(role: PluginRoleRowView): string | null {
 /** One installed plugin block in the ledger language:
  * 2px ink rule (turns orange only when a required account is unmapped or a sync errored),
  * square ink mark, name, subtle version/host, dateline, Ark RowMenu, compact summary rows,
- * and a collapsible Options fold (open by default only when something needs you). */
+ * and a Configure button that opens the accounts and settings in a sheet at the side. */
 export function PluginCard(props: {
   plugin: PluginDetailItem;
   accounts: readonly PluginAccountOption[];
@@ -67,7 +68,19 @@ export function PluginCard(props: {
     () => plugin().enabled && (missingRequired().length > 0 || cursorErrors().length > 0),
   );
 
-  const [optionsOpen, setOptionsOpen] = createSignal(needsAttention() || Boolean(props.saved));
+  // Configure is a sheet at the side; it opens only when asked (Configure, or Choose accounts when a required
+  // account is missing), and closes once what it holds is saved.
+  const [optionsOpen, setOptionsOpen] = createSignal(false);
+  let configureButton: HTMLButtonElement | undefined;
+  createEffect(
+    on(
+      () => props.saved,
+      (saved) => {
+        if (saved) setOptionsOpen(false);
+      },
+      { defer: true },
+    ),
+  );
 
   // Local editable state for role overrides, account bindings, and non-secret config entries.
   const [roleOverrides, setRoleOverrides] = createSignal<Record<string, string>>({});
@@ -114,7 +127,7 @@ export function PluginCard(props: {
   const metaLine = createMemo(() => {
     const host = plugin().domains[0];
     const extra = plugin().domains.length > 1 ? ` +${plugin().domains.length - 1}` : "";
-    return host ? `v${plugin().version} · ${host}${extra}` : `v${plugin().version}`;
+    return host ? `v${plugin().version} — ${host}${extra}` : `v${plugin().version}`;
   });
 
   const clearingLabel = createMemo(() => {
@@ -155,13 +168,6 @@ export function PluginCard(props: {
 
   const menuActions = createMemo<RowAction[]>(() => {
     const actions: RowAction[] = [];
-    if (props.canConfigure) {
-      actions.push({
-        id: "configure",
-        label: words.actionConfigure,
-        onSelect: () => setOptionsOpen(true),
-      });
-    }
     if (props.canManageTokens) {
       actions.push({
         id: "tokens",
@@ -320,7 +326,7 @@ export function PluginCard(props: {
                 </span>
                 <span class={row.ledgerAccountId ? "" : "rt-plugin-quiet"}>
                   {row.ledgerAccountId
-                    ? (accountLabelById().get(row.ledgerAccountId) ?? row.ledgerAccountId)
+                    ? (accountLabelById().get(row.ledgerAccountId) ?? "Unavailable account")
                     : (clearingLabel() ?? words.unassignedAccount)}
                 </span>
                 <span class="rt-plugin-row-updated">
@@ -333,11 +339,32 @@ export function PluginCard(props: {
       </Show>
 
       <Show when={props.canConfigure}>
-        <Details
-          flush
+        <div class="rt-plugin-configure">
+          <Button
+            ref={(element) => {
+              configureButton = element;
+            }}
+            variant="secondary"
+            size="sm"
+            label={words.actionConfigure}
+            aria-haspopup="dialog"
+            onClick={() => setOptionsOpen(true)}
+          />
+          <Show when={props.saved && !optionsOpen()}>
+            <p role="status" class="rt-plugin-saved">
+              {words.saved}
+            </p>
+          </Show>
+        </div>
+        <Dialog
           open={optionsOpen()}
           onOpenChange={setOptionsOpen}
-          summary={words.optionsTitle}
+          placement="end"
+          title={words.configureTitle(plugin().name)}
+          closeLabel={words.closeSheet}
+          // A form someone has typed into is not thrown away by a stray click; Escape and Close still close it.
+          closeOnInteractOutside={false}
+          finalFocusEl={() => configureButton ?? null}
         >
           <form class="rt-plugin-form" onSubmit={handleSubmit} noValidate>
             <Show when={props.saveError}>
@@ -497,14 +524,9 @@ export function PluginCard(props: {
                 pending={props.saving ?? false}
                 disabled={props.busy ?? false}
               />
-              <Show when={props.saved}>
-                <p role="status" class="rt-plugin-saved">
-                  {words.saved}
-                </p>
-              </Show>
             </div>
           </form>
-        </Details>
+        </Dialog>
       </Show>
     </section>
   );

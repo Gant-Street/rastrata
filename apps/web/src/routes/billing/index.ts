@@ -14,7 +14,8 @@ export const ui: LaneUi = {
       nav: {
         section: "settings",
         label: "Billing",
-        order: 40,
+        group: "Workspace",
+        order: 30,
         needs: "billing",
         keywords: [
           "billing",

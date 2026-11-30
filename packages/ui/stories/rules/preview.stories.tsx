@@ -53,7 +53,6 @@ function Try(props: { result?: RuleTryResult | null; problem?: string; open?: bo
       onRun={() => {}}
       problem={props.problem}
       result={props.result ?? null}
-      open={props.open ?? true}
     />
   );
 }

@@ -30,12 +30,12 @@ type Calls = Pick<
   "agentKeys" | "createAgentCode" | "revokeAgentKey" | "scope" | "workspace" | "session"
 >;
 
-/** What a person may let an agent do, the usual one first. They match the service's presets (`TOKEN_PRESETS`).
+/** What a person may let an agent do, Auto (full access) first as the default. They match the service's presets (`TOKEN_PRESETS`).
  * The same three, in the same order, as the UI package's `AGENT_CHOICES`. */
 export const CHOICES: readonly AgentChoice[] = [
+  { id: "auto", permissions: ["read", "draft", "post", "configure", "correct", "close"] },
   { id: "draft", permissions: ["read", "draft"] },
   { id: "read-only", permissions: ["read"] },
-  { id: "auto", permissions: ["read", "draft", "post", "configure", "correct", "close"] },
 ];
 
 /** An agent that ran out stays on the list this long, so that one that stopped working is explained. */
@@ -86,6 +86,8 @@ export interface AgentKeysOptions {
   readonly now?: () => Date;
   /** The choice to begin with, when the person had made one before signing in again. */
   readonly choice?: AgentChoiceId | undefined;
+  /** Last known view for this workspace, so returning to Agents paints on Frame 0 while `load()` confirms. */
+  readonly initial?: AgentKeysView;
 }
 
 /** What the list calls the person an agent acts for, when it is not the one reading it. */
@@ -107,6 +109,7 @@ export class AgentKeysController {
     this.#account = options.account;
     this.#now = options.now ?? (() => new Date());
     this.#wanted = options.choice;
+    if (options.initial) this.#state = { step: "ready", view: options.initial };
   }
 
   get state(): AgentKeysState {

@@ -100,7 +100,7 @@ test("each rule says when it applies and what it then suggests, in words, and wh
   await expect(github.locator(".rt-rules-then")).toHaveText("Software");
   // A person who wrote it is "You"; an agent is named. A rule limited to accounts says which.
   await expect(page.locator("tbody tr", { hasText: "Stripe payouts" }).first()).toContainText(
-    "You ·",
+    "You,",
   );
   await expect(github).toContainText("Agent: Claude");
   await expect(
@@ -111,18 +111,21 @@ test("each rule says when it applies and what it then suggests, in words, and wh
   );
 });
 
-test("how a rule is doing is in a disclosure in its row, and the counts are the page's one line", async ({
+test("how a rule is doing opens from its match count, and the counts are the page's one line", async ({
   page,
 }) => {
   await page.goto(story("list--default"));
   const aws = page.locator("tbody tr", { hasText: "AWS" }).first();
   // The row says how often it was used; the rest is one click away.
-  await expect(aws.locator(".rt-rules-used")).toContainText("24");
-  await expect(aws.getByText("Matched", { exact: true })).toBeHidden();
-  await aws.getByRole("button", { name: "Performance" }).click();
-  await expect(aws.getByText("Matched", { exact: true })).toBeVisible();
-  await expect(aws.getByText("Overridden", { exact: true })).toBeVisible();
-  await expect(aws.getByText("Last matched")).toBeVisible();
+  await expect(aws.locator(".rt-rules-used")).toContainText("24 matches");
+  await expect(page.getByText("Matched", { exact: true })).toHaveCount(0);
+  await aws.getByRole("button", { name: /^24 matches for AWS/ }).click();
+  const facts = page.getByRole("dialog", { name: /^Performance of AWS/ });
+  await expect(facts.getByText("Matched", { exact: true })).toBeVisible();
+  await expect(facts.getByText("Overridden", { exact: true })).toBeVisible();
+  await expect(facts.getByText("Last matched")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(facts).toHaveCount(0);
 
   await page.goto(story("list--figure-ready"));
   await expect(page.getByText(/63%/)).toBeVisible();
@@ -131,17 +134,16 @@ test("how a rule is doing is in a disclosure in its row, and the counts are the 
       "134 of 212 recent transactions are decided by a rule (waiting for review or posted in the last 90 days).",
     ),
   ).toBeVisible();
-  // The facts behind it are under a disclosure.
-  await expect(page.getByText("Waiting for review", { exact: true })).toBeHidden();
+  // The facts behind it open from the info button beside it.
+  await expect(page.getByText("Waiting for review", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "How the rules are doing" }).click();
   await expect(page.getByText("Waiting for review", { exact: true })).toBeVisible();
 });
 
-test("no rules says what to do, and leaves the one action to the page's head", async ({ page }) => {
+test("no rules says what to do, with the one way to start", async ({ page }) => {
   await page.goto(story("list--empty"));
   await expect(page.getByText("No rules yet")).toBeVisible();
-  // The page's head has the one "New rule": the empty list does not offer it a second time.
-  await expect(page.getByRole("link", { name: "New rule" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "New rule" })).toHaveCount(1);
 });
 
 test("a book with nothing posted is the list alone: no figure, no facts, no classifier", async ({
@@ -161,15 +163,13 @@ test("a book with nothing posted is the list alone: no figure, no facts, no clas
 test("the classifier has nothing to press, except when a history is too long to learn from on its own", async ({
   page,
 }) => {
-  // The card is a fold, shut at rest: the page is the list of rules.
-  const open = () => page.getByRole("button", { name: "Suggested accounts" }).click();
+  // One bar under the rules: a switch and a line, nothing folded away.
   await page.goto(story("classifier--ready"));
-  await open();
+  await expect(page.getByRole("switch", { name: "Learn from past decisions" })).toBeChecked();
   await expect(page.getByText(/Learned from 1,204 transactions across 14 accounts/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "How well it does on your books" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Train now" })).toHaveCount(0);
   await page.goto(story("classifier--not-ready"));
-  await open();
   // Too little to score: the measurement is not shown, and nothing says it is missing.
   await expect(page.getByText(/Learned from 2 transactions/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "How well it does on your books" })).toHaveCount(
@@ -177,7 +177,6 @@ test("the classifier has nothing to press, except when a history is too long to 
   );
   await expect(page.getByText(/nothing to measure/)).toHaveCount(0);
   await page.goto(story("classifier--long-history"));
-  await open();
   await expect(page.getByText(/more than it learns from on its own at once/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Train now" })).toBeVisible();
   await expect(page.getByText(/trained/)).toHaveCount(0);

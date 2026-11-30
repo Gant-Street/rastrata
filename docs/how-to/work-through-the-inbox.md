@@ -61,7 +61,7 @@ its transactions **lines**.
    - **Split** the transaction between several categories, from its pane; the parts must add up to the
      transaction to the cent, and the screen says how much is left to assign.
    - **Exclude** with a reason, for transactions that are not business (a personal purchase). They stay
-     visible and can be returned to review.
+     visible under **Filter** (**Show excluded**) and can be returned to review.
    - Leave it for later.
 5. **Transfers** between your own accounts are one entry for both transactions: accept either side and
    both move together.

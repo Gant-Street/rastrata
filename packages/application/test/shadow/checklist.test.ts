@@ -125,7 +125,7 @@ test("Inbox lines waiting and a draft reconciliation are shown against their acc
     checklist.verdict.blocking.filter((r: { code: string }) => r.code === "inbox_waiting"),
   ).toHaveLength(1);
   const reason = checking.reasons.find((r: { code: string }) => r.code === "never_reconciled");
-  expect(reason.message).toContain("A draft for 2026-10-31 is open with a difference of");
+  expect(reason.message).toContain("A draft for Oct 31, 2026 is open with a difference of");
 });
 
 test("reconciled to the statements, nothing waiting and a verified backup: ready, and the month closes", async () => {
@@ -199,7 +199,7 @@ test("two month ends closed and reconciled complete the shadow run", async () =>
   const before = await f.ok("cutover.checklist", {});
   expect(before.period.label).toBe("November 2026");
   expect(row(before, "1000").reasons[0]).toMatchObject({ code: "not_through_period" });
-  expect(row(before, "1000").reasons[0].message).toContain("reconciled through 2026-10-31");
+  expect(row(before, "1000").reasons[0].message).toContain("reconciled through Oct 31, 2026");
   // The card had no November activity but is still reconciled through its last statement.
   await f.reconcile("1000", "2026-11-30", "10450.01");
   await f.reconcile("2000", "2026-11-30", "580.00");
@@ -340,7 +340,7 @@ test("a runtime without backups is reported, and the verdict stays at not yet", 
   await f.reconcile("2000", "2026-10-31", "580.00");
   const checklist = await f.ok("cutover.checklist", {});
   expect(checklist.backups.available).toBe(false);
-  expect(checklist.backups.reason).toContain("cannot make backups");
+  expect(checklist.backups.reason).toContain("not available in this setup");
   expect(checklist.verdict.state).toBe("not_yet");
   expect(codes(checklist.verdict.blocking)).toEqual(["backups_unavailable"]);
 });

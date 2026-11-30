@@ -94,7 +94,6 @@ describe("every route has a place in the navigation", () => {
       .sort();
     expect(named).toEqual([
       "All transactions /journal under /inbox",
-      "Bank accounts /settings/banks under /accounts",
       "Bring in history /settings/history under /settings/bring-in",
       "Compare with Xero /tie-out under /settings/bring-in",
       "Import from Xero /xero under /settings/bring-in",
@@ -103,7 +102,6 @@ describe("every route has a place in the navigation", () => {
       "Reconcile /reconcile under /accounts",
       "Rules /rules under /inbox",
       "Start date and opening balances /opening under /settings/bring-in",
-      "Stripe /settings/stripe under /accounts",
       "Taxes /tax under /reports",
       "Things to check /gaps under /settings/bring-in",
       "Workspace /settings/workspace under /settings",
@@ -117,6 +115,7 @@ describe("every route has a place in the navigation", () => {
       "banks",
       "billing",
       "stripeApp",
+      "rampApp",
       "stripe",
       "agents",
       "backups",
@@ -392,6 +391,7 @@ describe("the map is the plan's map", () => {
       connections: true,
       banks: false,
       stripeApp: false,
+      rampApp: false,
       billing: false,
       agents: true,
       backups: true,
@@ -401,12 +401,12 @@ describe("the map is the plan's map", () => {
     ).toEqual([
       "Business /settings",
       "Agents /settings/agent",
-      "Plugins /settings/plugins",
       "Connections /settings/connections",
+      "Plugins /settings/plugins",
       "Backups and export /settings/backups",
       "Bring in your books /settings/bring-in",
       "Close the books /periods",
-      "Changes /changes",
+      "Activity /changes",
     ]);
     // A hosted service with accounts and many books: the people are listed, and no connection and no agent is offered.
     const hosted = availableRoutes(navRoutes, {
@@ -414,6 +414,7 @@ describe("the map is the plan's map", () => {
       connections: false,
       banks: false,
       stripeApp: false,
+      rampApp: false,
       billing: false,
       agents: false,
       backups: false,
@@ -421,18 +422,18 @@ describe("the map is the plan's map", () => {
     expect(tabRoutes(hosted, "settings").map((route) => route.nav.label)).toEqual([
       "Business",
       "Members",
-      "Plugins",
       "Bring in your books",
       "Close the books",
-      "Changes",
+      "Activity",
     ]);
-    // The service as it runs for customers: people, an agent, billing, a bank and Stripe through the
-    // service's own keys. (Bank accounts and Stripe move onto the accounts in step 4 of the plan.)
+    // The service as it runs for customers: Workspace (Business, Members, Billing), Connections
+    // (Bank accounts, Stripe, Agents), Books (Bring in your books, Close the books, Activity).
     const production = availableRoutes(navRoutes, {
       accounts: true,
       connections: false,
       banks: true,
       stripeApp: true,
+      rampApp: true,
       billing: true,
       agents: true,
       backups: false,
@@ -440,12 +441,14 @@ describe("the map is the plan's map", () => {
     expect(tabRoutes(production, "settings").map((route) => route.nav.label)).toEqual([
       "Business",
       "Members",
-      "Agents",
       "Billing",
-      "Plugins",
+      "Bank accounts",
+      "Stripe",
+      "Ramp",
+      "Agents",
       "Bring in your books",
       "Close the books",
-      "Changes",
+      "Activity",
     ]);
     const under = (parent: string) =>
       allRoutes

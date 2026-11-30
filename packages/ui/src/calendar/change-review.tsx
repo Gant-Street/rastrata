@@ -2,6 +2,7 @@ import { createEffect, For, on, Show, type JSX } from "solid-js";
 import { Button } from "../button";
 import { ErrorSummary } from "../error-summary";
 import { formatDateRange, formatFiguresInText } from "../format";
+import { UiLink } from "../kit/link";
 import { Notice } from "../notice";
 import { TextField } from "../text-field";
 import type { ChangePlanView, ChangeStage, PeriodView } from "./types";
@@ -60,7 +61,7 @@ export function PeriodChangePanel(props: {
       </h2>
       <p>
         <bdi>
-          {props.period.label} · {formatDateRange(props.period.startsOn, props.period.endsOn)}
+          {props.period.label} — {formatDateRange(props.period.startsOn, props.period.endsOn)}
         </bdi>
       </p>
       <p class="rt-cal-note">
@@ -127,7 +128,7 @@ export function PeriodChangePanel(props: {
             <Show when={plan().reportHref}>
               {(href) => (
                 <p>
-                  <a href={href()}>{words.closingReport}</a>
+                  <UiLink href={href()}>{words.closingReport}</UiLink>
                 </p>
               )}
             </Show>

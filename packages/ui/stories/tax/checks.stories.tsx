@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { TaxChecks, TaxYearBar } from "../../src";
+import { ExportMenu, TaxReadiness, TaxYearBar } from "../../src";
 import { allClear, checks, normalMidYear } from "./fixtures";
 import { Frame } from "./frame";
 
 const meta = {
-  title: "Lanes/Tax/Checks",
+  title: "Lanes/Tax/Readiness",
   parameters: { layout: "padded", a11y: { test: "error" } },
 } satisfies Meta;
 export default meta;
@@ -12,122 +12,97 @@ type Story = StoryObj<typeof meta>;
 
 const noop = () => undefined;
 
-export const ChecksMixed: Story = {
-  name: "Checks: two change the figures, the facts are notes, the good practice is closed",
+export const ReadinessToReview: Story = {
+  name: "Readiness: two things change the figures, counted in orange",
   render: () => (
     <Frame>
-      <TaxChecks checks={checks} year={2026} state="ready" />
+      <TaxReadiness checks={checks} year={2026} state="ready" />
     </Frame>
   ),
 };
 
-export const ChecksMixedGoodPracticeOpen: Story = {
-  name: "Checks: the good practice, open: what is not done first, and what could not be checked",
+export const ReadinessChecklistOpen: Story = {
+  name: "Readiness: the checklist, open: what to review first, then what is left, then what is done",
   render: () => (
     <Frame>
-      <TaxChecks checks={checks} year={2026} state="ready" goodPracticeOpen />
+      <TaxReadiness checks={checks} year={2026} state="ready" defaultOpen />
     </Frame>
   ),
 };
 
-export const ChecksNormalMidYear: Story = {
-  name: "Checks: an ordinary book in its first year shows no orange at all",
+export const ReadinessNormalMidYear: Story = {
+  name: "Readiness: an ordinary book in its first year shows no orange at all",
   render: () => (
     <Frame>
-      <TaxChecks checks={normalMidYear} year={2026} state="ready" />
+      <TaxReadiness checks={normalMidYear} year={2026} state="ready" />
     </Frame>
   ),
 };
 
-export const ChecksAllClear: Story = {
-  name: "Checks: everything that can be done has been",
+export const ReadinessAllClear: Story = {
+  name: "Readiness: everything that can be done has been",
   render: () => (
     <Frame>
-      <TaxChecks checks={allClear} year={2026} state="ready" />
+      <TaxReadiness checks={allClear} year={2026} state="ready" />
     </Frame>
   ),
 };
 
-export const ChecksSingularAndPlural: Story = {
-  name: "Checks: one transaction, and its link names it",
+export const ReadinessLoading: Story = {
+  name: "Readiness: loading",
   render: () => (
     <Frame>
-      <TaxChecks
-        checks={checks.map((check) =>
-          check.key === "inbox" || check.key === "unmapped"
-            ? {
-                ...check,
-                count: 1,
-                detail: "1 line dated in this range is still in the Inbox and not posted.",
-              }
-            : check,
-        )}
-        year={2026}
-        state="ready"
-      />
+      <TaxReadiness checks={[]} year={2026} state="loading" />
     </Frame>
   ),
 };
 
-export const ChecksLoading: Story = {
-  name: "Checks: loading",
+export const ReadinessError: Story = {
+  name: "Readiness: could not be read",
   render: () => (
     <Frame>
-      <TaxChecks checks={[]} year={2026} state="loading" />
+      <TaxReadiness checks={[]} year={2026} state="error" onRetry={noop} />
     </Frame>
   ),
 };
 
-export const ChecksRefreshing: Story = {
-  name: "Checks: read again, the last answer stays",
+export const ReadinessStale: Story = {
+  name: "Readiness: could not be read again, the last answer says so",
   render: () => (
     <Frame>
-      <TaxChecks checks={checks} year={2026} state="loading" />
+      <TaxReadiness checks={checks} year={2026} state="error" onRetry={noop} />
     </Frame>
   ),
 };
 
-export const ChecksError: Story = {
-  name: "Checks: could not be read",
-  render: () => (
-    <Frame>
-      <TaxChecks checks={[]} year={2026} state="error" onRetry={noop} />
-    </Frame>
-  ),
-};
-
-export const ChecksStale: Story = {
-  name: "Checks: could not be read again, the last answer says so",
-  render: () => (
-    <Frame>
-      <TaxChecks checks={checks} year={2026} state="error" onRetry={noop} />
-    </Frame>
-  ),
-};
-
-export const ChecksRtl: Story = {
-  name: "Checks: right-to-left page",
+export const ReadinessRtl: Story = {
+  name: "Readiness: right-to-left page",
   render: () => (
     <Frame dir="rtl">
-      <TaxChecks checks={checks} year={2026} state="ready" goodPracticeOpen />
+      <TaxReadiness checks={checks} year={2026} state="ready" defaultOpen />
     </Frame>
   ),
 };
 
 export const YearBar: Story = {
-  name: "Year bar: the year",
+  name: "Year bar: the year and the one Export menu",
   render: () => (
     <Frame>
-      <TaxYearBar years={[2025, 2026]} year={2026} onYear={noop} />
-    </Frame>
-  ),
-};
-
-export const ChecksOnAnotherTool: Story = {
-  name: "Checks: a tool that is not built from the form leaves the form's draft status out",
-  render: () => (
-    <Frame>
-      <TaxChecks checks={checks} year={2026} state="ready" omitNotes={["draft"]} />
+      <TaxYearBar
+        years={[2025, 2026]}
+        year={2026}
+        onYear={noop}
+        actions={
+          <ExportMenu
+            label="Export"
+            actions={[
+              { id: "worksheet", label: "Worksheet (CSV)", onSelect: noop },
+              { id: "accounts", label: "Accounts (CSV)", onSelect: noop },
+              { id: "postings", label: "Postings (CSV)", onSelect: noop },
+            ]}
+          />
+        }
+      />
     </Frame>
   ),
 };

@@ -63,6 +63,7 @@ export type {
   InboxItemView,
   InboxLegView,
   InboxLineView,
+  InboxPendingView,
   InboxProgress,
   InboxProposalView,
   InboxProvenanceView,

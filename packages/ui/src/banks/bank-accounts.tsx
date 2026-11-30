@@ -2,6 +2,7 @@ import { For, type JSX, Show } from "solid-js";
 import { RowMenu } from "../accounting/row-menu";
 import type { RowAction } from "../accounting-types";
 import { Button } from "../button";
+import { UiLink } from "../kit/link";
 import { Money } from "../money";
 import { PageHeader } from "../page-header";
 import { bankWords as words } from "./words";
@@ -41,6 +42,9 @@ export interface BankGroup {
         readonly action?: { readonly label: string; readonly onSelect: () => void } | undefined;
       }
     | undefined;
+  /** Trigger an immediate refresh for this bank; absent when not allowed or already disconnected. */
+  readonly onSync?: (() => void) | undefined;
+  readonly syncing?: boolean | undefined;
   readonly accounts: readonly BankAccountLine[];
 }
 
@@ -70,9 +74,9 @@ export function BankAccounts(props: {
     props.renderLink ? (
       props.renderLink(href, children, label)
     ) : (
-      <a href={href} aria-label={label}>
+      <UiLink href={href} aria-label={label}>
         {children}
-      </a>
+      </UiLink>
     );
   const empty = () => props.groups.length === 0;
   const buttons = () => (
@@ -139,6 +143,19 @@ export function BankAccounts(props: {
               <Show when={group.dateline}>
                 <span class="rt-bankacct-dateline">{group.dateline}</span>
               </Show>
+              <Show when={!group.attention?.action ? group.onSync : undefined}>
+                {(sync) => (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    label={words.syncNow}
+                    pendingLabel={words.syncing}
+                    pending={group.syncing ?? false}
+                    disabled={props.busy ?? false}
+                    onClick={() => sync()()}
+                  />
+                )}
+              </Show>
               <Show when={group.attention?.action}>
                 {(action) => (
                   <Button
@@ -166,7 +183,6 @@ export function BankAccounts(props: {
                         <strong>{account.name}</strong>
                         <Show when={account.ending}>
                           <span class="rt-bankacct-ending">
-                            <span aria-hidden="true">··</span>
                             <span class="rt-sr-only">{words.ending} </span>
                             {account.ending}
                           </span>

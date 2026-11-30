@@ -1,11 +1,11 @@
 import { Show } from "solid-js";
-import { Check } from "../icons";
+import { LedgerMark } from "../kit/ledger-marks";
 import type { ReconcileFigures } from "./types";
 import { words } from "./words";
 import { formatMoney, formatMoneyAbsolute, isNegativeMoney } from "../format";
 
 /** The figure a reconciliation exists to state is the difference, so it is the largest thing on
- * the page. It is announced politely as it changes. Balanced is a word and a check mark, never a
+ * the page. It is announced politely as it changes. Balanced is a sentence and the balance mark, never a
  * color. The other figures show how it is made: the statement balance, what earlier statements
  * cleared, and what is ticked now. */
 export function ReconcileSummary(props: {
@@ -32,7 +32,8 @@ export function ReconcileSummary(props: {
           <span class="rt-recon-difference-figure">{formatMoney(props.figures.difference)}</span>
           <span class="rt-recon-difference-note">
             <Show when={balanced()} fallback={note()}>
-              <Check aria-hidden="true" /> {props.finished ? words.balancedRecord : words.balanced}
+              <LedgerMark name="balanced" size={28} class="rt-recon-balanced-mark" />
+              {props.finished ? words.balancedRecord : words.balanced}
             </Show>
           </span>
         </div>

@@ -91,11 +91,15 @@ const definitions: Readonly<Record<string, Schema>> = {
     /** Something to know about a usable key, for example that it is not restricted. */
     warning: nullable(text(400)),
   }),
-  StripeAccountInfo: object({
-    id: text(100),
-    defaultCurrency: text(3),
-    timeZone: nullable(text(64)),
-  }),
+  StripeAccountInfo: object(
+    {
+      id: text(100),
+      displayName: nullable(text(120)),
+      defaultCurrency: text(3),
+      timeZone: nullable(text(64)),
+    },
+    ["id", "defaultCurrency", "timeZone"],
+  ),
   StripeSyncRun: object({
     id,
     startedAt: instant,
@@ -179,6 +183,8 @@ const definitions: Readonly<Record<string, Schema>> = {
       link: nullable(ref("StripeConnectionLink")),
       key: ref("StripeKey"),
       settings: nullable(ref("StripeSettings")),
+      /** The first day Stripe will import from when settings have not been saved yet (cutover date, day after imported history, or book start). */
+      defaultSyncFrom: date,
       roles: array(ref("StripeRoleStatus"), 8),
       account: nullable(ref("StripeAccountInfo")),
       lastSync: nullable(ref("StripeSyncRun")),

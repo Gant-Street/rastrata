@@ -8,9 +8,12 @@ import {
   useRouter,
 } from "@tanstack/solid-router";
 import {
+  AccountMenu,
   AppHeader,
   AppNav,
+  LinkProvider,
   Logo,
+  Notice,
   SectionTabs,
   useToast,
   WorkspaceSwitcher,
@@ -27,16 +30,16 @@ import {
   Suspense,
 } from "solid-js";
 import { Dynamic } from "solid-js/web";
-import { footerNote, type Who } from "./access-note";
+import { accessNote, readingNote, unreadableNote, type Who } from "./access-note";
 import type { WorkspaceSummary } from "./account";
 import { openWorkspace, setupPending } from "./new-book";
-import { AppLink, goTo, onIntent } from "./app-link";
+import { AppLink, goTo, intendTo, onIntent } from "./app-link";
 import { BrowserApplicationClient, WRITE_EVENT } from "./application-client";
 import { BillingBanner } from "./billing-banner";
 import { bannerFor } from "./billing-controller";
 import { currentAccount } from "./boot";
 import { capabilities } from "./capabilities";
-import { clear as forgetHeld } from "./held";
+import { announceChanged, clear as forgetHeld } from "./held";
 import { createLoader } from "./loader";
 import { endOpening, fromOpening } from "./opening";
 import { availableRoutes, buildHeader, buildNewActions, pageNameOf, sectionLabel } from "./nav";
@@ -73,7 +76,8 @@ import {
   WORKSPACE_RENAMED_EVENT,
   workspaceReadOnly,
 } from "./standing";
-import { ThemeSwitch } from "./theme-switch";
+import { ROLE_LABEL } from "./members-controller";
+import { chooseTheme, currentTheme } from "./theme-switch";
 import { CreateWorkspaceDialog } from "./workspace-create-dialog";
 
 /** "⌘K" on a Mac, "Ctrl K" elsewhere: the keys that open Search, as the platform writes them. */
@@ -85,7 +89,7 @@ function Shell() {
   const router = useRouter();
   const client = new BrowserApplicationClient(window.localStorage);
   const toast = useToast();
-  // What the page read before it drew itself (opening.ts) is what each of these starts from, so the header and the footer are whole in the first draw.
+  // What the page read before it drew itself (opening.ts) is what each of these starts from, so the header is whole in the first draw.
   const bookOpening = fromOpening("book", () => client.read("book.get", {}));
   const book = createLoader(bookOpening.fetcher, bookOpening.initial);
   // A service with accounts has people who sign in with their own addresses: the owner's key is not how anyone gets in, so the dialog that asks for it is never shown,
@@ -234,8 +238,8 @@ function Shell() {
     }
     toast.show({ message: "Could not sign out. Try again in a moment." });
   }
-  // The installed service reads the book once each time it starts. While it does, the footer says so,
-  // and asks again every two seconds so that the time counts down and the note goes when it is done. The
+  // The installed service reads the book once each time it starts. While it does, a banner at the top says so,
+  // and asks again every two seconds so that the time counts down and the banner goes when it is done. The
   // same answer says whether this is a hosted service, which is what lets the owner sign out of it.
   const serviceOpening = fromOpening("service", () => readService());
   const service = createLoader(serviceOpening.fetcher, serviceOpening.initial);
@@ -248,7 +252,7 @@ function Shell() {
   // Signed in to a hosted service: it answered a read of the book, and the session has not ended since.
   const signedIn = () =>
     service.value()?.hosted === true && book.value() !== undefined && !signedOut();
-  // On a service with accounts the footer says who: the address, and the role in the workspace that is open (the book says it, in `member`).
+  // On a service with accounts the account menu says who: the address, and the role in the workspace that is open (the book says it, in `member`).
   const personOpening = fromOpening("person", async () => {
     if (!account) return null;
     const session = await account.session();
@@ -258,6 +262,10 @@ function Shell() {
   const who = (): Who | undefined => {
     const email = person.value()?.email;
     return email ? { email, role: book.value()?.member?.role } : undefined;
+  };
+  const roleLabel = (): string | undefined => {
+    const role = who()?.role;
+    return role ? ROLE_LABEL[role] : undefined;
   };
 
   // A service that has a book mode and no book yet is a first run: the setup is the whole page, so the
@@ -291,7 +299,7 @@ function Shell() {
     return here.route.nav.title?.(location().pathname) ?? pageNameOf(routes, here) ?? "Rastrata";
   };
   createEffect(() => {
-    document.title = `${pageName()} · ${bookName() ?? "Rastrata"}`;
+    document.title = `${pageName()} — ${bookName() ?? "Rastrata"}`;
   });
   const [announced, setAnnounced] = createSignal("");
   createEffect(
@@ -352,6 +360,20 @@ function Shell() {
       }
       void standing.reload();
     };
+    // When returning to an open tab after a minute away, silently re-check held views so newly
+    // synced bank, Ramp, or Stripe transactions appear without reloading or flashing skeletons.
+    const TAB_REFRESH_AFTER_MS = 60_000;
+    let hiddenAt = 0;
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        hiddenAt = Date.now();
+        return;
+      }
+      if (hiddenAt > 0 && Date.now() - hiddenAt >= TAB_REFRESH_AFTER_MS) {
+        hiddenAt = 0;
+        announceChanged();
+      }
+    };
     if (account) void loadWorkspaces();
     window.addEventListener("keydown", onKey);
     window.addEventListener("rastrata:book-created", reread);
@@ -359,6 +381,7 @@ function Shell() {
     window.addEventListener(SIGN_IN_REQUIRED_EVENT, needSignIn);
     window.addEventListener(BILLING_UPDATED_EVENT, onBillingUpdated);
     window.addEventListener(WORKSPACE_RENAMED_EVENT, onWorkspaceRenamed);
+    document.addEventListener("visibilitychange", onVisibility);
     onCleanup(() => {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("rastrata:book-created", reread);
@@ -366,6 +389,7 @@ function Shell() {
       window.removeEventListener(SIGN_IN_REQUIRED_EVENT, needSignIn);
       window.removeEventListener(BILLING_UPDATED_EVENT, onBillingUpdated);
       window.removeEventListener(WORKSPACE_RENAMED_EVENT, onWorkspaceRenamed);
+      document.removeEventListener("visibilitychange", onVisibility);
     });
   });
   // The dialogs the lanes offer (Spend money, Receive money, Transfer) open over any page, so the one that
@@ -403,6 +427,21 @@ function Shell() {
       if (back?.isConnected) back.focus();
     }, 0);
   };
+  // The same page opened again, with another query or the same one (a Search result for `/inbox?item=…` while the Inbox is open, Reports while a report is, Back
+  // from `?tab=excluded`), is made again once the router has the address, as a load of the page would make it, but from what this page already holds: each screen
+  // reads its query when it opens. Opened means a new entry in the history (a link, or Back and Forward to another one), so the page's own writing of its query
+  // into its entry (the dates of a report) is not a visit. Nor is a move to a `#part` of the page.
+  onCleanup(
+    router.subscribe("onResolved", ({ fromLocation, toLocation, pathChanged }) => {
+      if (!fromLocation || pathChanged) return;
+      const before = fromLocation.state.__TSR_key;
+      const after = toLocation.state.__TSR_key;
+      if (before === undefined || after === undefined || before === after) return;
+      if (fromLocation.searchStr === toLocation.searchStr && fromLocation.hash !== toLocation.hash)
+        return;
+      setPageVersion((version) => version + 1);
+    }),
+  );
   const dialogEntry = () => allDialogs.find((candidate) => candidate.id === dialog());
   createEffect(
     on(
@@ -428,166 +467,170 @@ function Shell() {
   );
 
   return (
-    <div class="app-shell rt-theme">
-      <a class="skip-link" href="#main">
-        Skip to content
-      </a>
-      {/* A live region without the status role: a page's own messages ("Draft saved") are role=status, and
+    <LinkProvider onNavigate={(href) => goTo(router, href)} onIntent={intendTo}>
+      <div class="app-shell rt-theme">
+        <a class="skip-link" href="#main">
+          Skip to content
+        </a>
+        {/* A live region without the status role: a page's own messages ("Draft saved") are role=status, and
           a reader or a test that looks for the status of the page must find that one, not this. */}
-      <p class="rt-sr-only" aria-live="polite" aria-atomic="true">
-        {announced()}
-      </p>
-      <AppHeader
-        name={bookName()}
-        book={
-          account ? (
-            <WorkspaceSwitcher
-              currentName={bookName() ?? currentWorkspaceName() ?? "Workspace"}
-              currentId={account.scope()}
-              workspaces={workspaceOptions()}
-              loading={workspacesLoading()}
-              onOpen={() => void loadWorkspaces()}
-              onSelect={switchWorkspace}
-              onCreate={() => setCreatingWorkspace(true)}
-              manageHref="/start?choose=1"
+        <p class="rt-sr-only" aria-live="polite" aria-atomic="true">
+          {announced()}
+        </p>
+        <AppHeader
+          name={bookName()}
+          book={
+            account ? (
+              <WorkspaceSwitcher
+                currentName={bookName() ?? currentWorkspaceName() ?? "Workspace"}
+                currentId={account.scope()}
+                workspaces={workspaceOptions()}
+                loading={workspacesLoading()}
+                onOpen={() => void loadWorkspaces()}
+                onSelect={switchWorkspace}
+                onCreate={() => setCreatingWorkspace(true)}
+                manageHref="/start?choose=1"
+              />
+            ) : undefined
+          }
+          wordmark={
+            <Link to="/" class="wordmark">
+              <Logo />
+            </Link>
+          }
+          account={
+            // Always there, the first run included: who is signed in, the theme, and the way out.
+            <AccountMenu
+              email={who()?.email}
+              role={roleLabel()}
+              note={who() ? undefined : accessNote(book.value()?.ownerAccess, signedIn())}
+              theme={currentTheme()}
+              onTheme={chooseTheme}
+              // On a service with accounts a person who cannot read the book just now can still leave.
+              onSignOut={signedIn() || account ? () => void leave() : undefined}
             />
-          ) : undefined
-        }
-        wordmark={
-          <Link to="/" class="wordmark">
-            <Logo />
-          </Link>
-        }
-      >
-        <Show when={!firstRun()}>
-          <AppNav
-            sections={header().sections}
-            settings={header().settings}
-            newActions={workspaceReadOnly() ? [] : newActions}
-            location={location().pathname}
-            shortcut={searchShortcut()}
-            onSearch={() => setSearching(true)}
-            onAction={(id) => startAction(id, "new")}
-            renderLink={(entry, extras) => (
-              <AppLink
-                href={entry.path}
-                {...extras.attrs}
-                class={extras.class}
-                current={entry.current}
-                onClick={extras.onClick}
-              >
-                {extras.children}
-              </AppLink>
-            )}
-          />
-        </Show>
-      </AppHeader>
-      <Show when={!firstRun() && header().tabs.length > 0 && header().tabsOf}>
-        {(section) => (
-          <SectionTabs
-            label={`${sectionLabel(section())} pages`}
-            tabs={header().tabs}
-            renderLink={(entry, extras) => (
-              <AppLink href={entry.path} class={extras.class} current={entry.current}>
-                {extras.children}
-              </AppLink>
-            )}
-          />
-        )}
-      </Show>
-      <Show when={!firstRun()}>
-        <BillingBanner banner={bannerFor(standing.value())} />
-      </Show>
-      <div class="app-body" data-layout={header().settingsList.length > 0 ? "settings" : undefined}>
-        <Show when={header().settingsList.length > 0}>
-          <SectionTabs
-            label="Settings"
-            orientation="vertical"
-            tabs={header().settingsList}
-            renderLink={(entry, extras) => (
-              <AppLink href={entry.path} class={extras.class} current={entry.current}>
-                {extras.children}
-              </AppLink>
-            )}
-          />
-        </Show>
-        <main id="main" class="app-main" tabIndex={-1}>
-          <Show when={pageVersion()} keyed>
-            {(_version) => <Outlet />}
-          </Show>
-        </main>
-      </div>
-      <footer class="app-footer">
-        <span>{footerNote(book.value()?.ownerAccess, warmup(), signedIn(), who())}</span>
-        <span class="footer-actions">
-          {/* The one way to Help, on every page: the how-to for the page a person is on, or the list. */}
+          }
+        >
           <Show when={!firstRun()}>
-            <AppLink
-              class="footer-action"
-              href={helpHref(location().pathname, location().searchStr, helpAudience())}
-            >
-              Help
-            </AppLink>
+            <AppNav
+              sections={header().sections}
+              settings={header().settings}
+              helpHref={helpHref(location().pathname, location().searchStr, helpAudience())}
+              newActions={workspaceReadOnly() ? [] : newActions}
+              location={location().pathname}
+              shortcut={searchShortcut()}
+              onSearch={() => setSearching(true)}
+              onAction={(id) => startAction(id, "new")}
+              renderLink={(entry, extras) => (
+                <AppLink
+                  href={entry.path}
+                  {...extras.attrs}
+                  class={extras.class}
+                  current={entry.current}
+                  onClick={extras.onClick}
+                >
+                  {extras.children}
+                </AppLink>
+              )}
+            />
           </Show>
-          <Show when={account}>
-            {/* The page that lists the person's workspaces, to open another or to make one (it is the sign-in page, so it is a page load and not a route). */}
-            <a class="footer-action" href="/start?choose=1">
-              Workspaces
-            </a>
+        </AppHeader>
+        <Show when={!firstRun() && header().tabs.length > 0 && header().tabsOf}>
+          {(section) => (
+            <SectionTabs
+              label={`${sectionLabel(section())} pages`}
+              tabs={header().tabs}
+              renderLink={(entry, extras) => (
+                <AppLink href={entry.path} class={extras.class} current={entry.current}>
+                  {extras.children}
+                </AppLink>
+              )}
+            />
+          )}
+        </Show>
+        <Show when={!firstRun()}>
+          <BillingBanner banner={bannerFor(standing.value())} />
+        </Show>
+        {/* The installed service reading its books as it starts, or unable to: said at the top until it is done. */}
+        <Show when={warmup()?.failure != null || warmup()?.reading}>
+          <div class="app-notice">
+            <Notice
+              title={
+                warmup()?.failure != null
+                  ? unreadableNote
+                  : readingNote(warmup()?.secondsLeft ?? null)
+              }
+              tone={warmup()?.failure != null ? "problem" : "calm"}
+            />
+          </div>
+        </Show>
+        <div
+          class="app-body"
+          data-layout={header().settingsList.length > 0 ? "settings" : undefined}
+        >
+          <Show when={header().settingsList.length > 0}>
+            <SectionTabs
+              label="Settings"
+              orientation="vertical"
+              tabs={header().settingsList}
+              renderLink={(entry, extras) => (
+                <AppLink href={entry.path} class={extras.class} current={entry.current}>
+                  {extras.children}
+                </AppLink>
+              )}
+            />
           </Show>
-          {/* On a service with accounts a person who cannot read the book just now can still leave. */}
-          <Show when={signedIn() || account}>
-            <button type="button" class="footer-action" onClick={() => void leave()}>
-              Sign out
-            </button>
-          </Show>
-          <ThemeSwitch />
-        </span>
-      </footer>
-      <Show when={!firstRun()}>
-        <SearchHost
-          open={searching}
-          setOpen={setSearching}
-          sources={sources}
-          client={client}
-          onChoose={(hit) => {
-            if (hit.id === "workspace:create") setCreatingWorkspace(true);
-            else if (hit.id.startsWith("workspace:"))
-              switchWorkspace(hit.id.slice("workspace:".length));
-            else if (hit.dialog) showDialog(hit.dialog, "elsewhere");
-            else if (hit.href) goTo(router, hit.href);
-          }}
-        />
-      </Show>
-      <Show when={account && creatingWorkspace()}>
-        <CreateWorkspaceDialog
-          open={true}
-          account={account as NonNullable<typeof account>}
-          onClose={() => setCreatingWorkspace(false)}
-          onOpened={() => window.location.assign("/")}
-        />
-      </Show>
-      <Show when={dialogEntry()}>
-        {(entry) => (
-          // The dialog's file is fetched when it is first wanted (routes/screen.ts), usually long before: until it is here nothing shows, and the page behind stays as it is.
-          <Suspense fallback={null}>
-            <Dynamic component={entry().component} open={true} onClose={closeDialog} />
-          </Suspense>
-        )}
-      </Show>
-      <Show when={signedOut()}>
-        <SignInScreen
-          notice={notKept() ? SESSION_NOT_KEPT_MESSAGE : undefined}
-          onSignedIn={() => {
-            signedInAt = Date.now();
-            setNotKept(false);
-            setSignedOut(false);
-            void book.reload();
-            setPageVersion((version) => version + 1);
-          }}
-        />
-      </Show>
-    </div>
+          <main id="main" class="app-main" tabIndex={-1}>
+            <Show when={pageVersion()} keyed>
+              {(_version) => <Outlet />}
+            </Show>
+          </main>
+        </div>
+        <Show when={!firstRun()}>
+          <SearchHost
+            open={searching}
+            setOpen={setSearching}
+            sources={sources}
+            client={client}
+            onChoose={(hit) => {
+              if (hit.id === "workspace:create") setCreatingWorkspace(true);
+              else if (hit.id.startsWith("workspace:"))
+                switchWorkspace(hit.id.slice("workspace:".length));
+              else if (hit.dialog) showDialog(hit.dialog, "elsewhere");
+              else if (hit.href) goTo(router, hit.href);
+            }}
+          />
+        </Show>
+        <Show when={account && creatingWorkspace()}>
+          <CreateWorkspaceDialog
+            open={true}
+            account={account as NonNullable<typeof account>}
+            onClose={() => setCreatingWorkspace(false)}
+            onOpened={() => window.location.assign("/")}
+          />
+        </Show>
+        <Show when={dialogEntry()}>
+          {(entry) => (
+            // The dialog's file is fetched when it is first wanted (routes/screen.ts), usually long before: until it is here nothing shows, and the page behind stays as it is.
+            <Suspense fallback={null}>
+              <Dynamic component={entry().component} open={true} onClose={closeDialog} />
+            </Suspense>
+          )}
+        </Show>
+        <Show when={signedOut()}>
+          <SignInScreen
+            notice={notKept() ? SESSION_NOT_KEPT_MESSAGE : undefined}
+            onSignedIn={() => {
+              signedInAt = Date.now();
+              setNotKept(false);
+              setSignedOut(false);
+              void book.reload();
+              setPageVersion((version) => version + 1);
+            }}
+          />
+        </Show>
+      </div>
+    </LinkProvider>
   );
 }
 
@@ -604,7 +647,7 @@ const rootRoute = createRootRoute({
     <section role="alert">
       <h1>Unable to open this page</h1>
       <p>Reload the page to try again.</p>
-      <a href="/">Go home</a>
+      <AppLink href="/">Go home</AppLink>
     </section>
   ),
 });
@@ -675,6 +718,10 @@ export const router = createRouter({
     ...laneRoutes,
   ]),
 });
+// The screens read their query from the page's address when they open, and the router's history writes a new address into the browser a moment after it tells
+// the router (in a microtask), while the router changes what the page shows at once. Written at once instead, before the router hears of it (this listener is the
+// first: the router's own is added when the page is drawn), so a screen opened by a move reads the address it was opened for.
+router.history.subscribe(() => router.history.flush());
 
 declare module "@tanstack/solid-router" {
   interface Register {

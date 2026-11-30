@@ -61,24 +61,16 @@
 
 /* ---- Before connecting ------------------------------------------------------------------- */
 
-.rt-bankfeed-before {
+/* One sentence before the token is asked for, and How to connect under it. */
+.rt-bankfeed-lead {
   display: grid;
+  justify-items: start;
   gap: var(--rt-space-3);
-  padding: var(--rt-space-4);
-  border: 1px solid var(--rt-border);
+  max-width: 40rem;
 }
 
-.rt-bankfeed-before h3 {
+.rt-bankfeed-lead p {
   margin: 0;
-  font-size: 1rem;
-}
-
-.rt-bankfeed-before ul,
-.rt-bankfeed-before ol {
-  display: grid;
-  gap: var(--rt-space-2);
-  margin: 0;
-  padding-inline-start: 1.25rem;
 }
 
 .rt-bankfeed-connect {

@@ -221,7 +221,7 @@ export function ChangeAccountDialog(props: ChangeAccountDialogProps): JSX.Elemen
         <Done rows={props.rows} target={props.target} summaryRef={(el) => (summary = el)} />
       </Show>
 
-      <Show when={props.error}>
+      <Show when={!props.uncertain ? props.error : undefined}>
         {(message) => (
           <Notice
             title={stage() === "done" ? w.stoppedTitle : w.planFailedTitle}
@@ -258,7 +258,14 @@ function Result(props: { row: MoveRow }): JSX.Element {
       fallback={
         <span>
           <strong>{w.notMoved}</strong>
-          <Show when={props.row.why}>{(why) => <small>{formatFiguresInText(why())}</small>}</Show>
+          <Show when={props.row.why}>
+            {(why) => (
+              <>
+                {" "}
+                <small>{formatFiguresInText(why())}</small>
+              </>
+            )}
+          </Show>
         </span>
       }
     >
@@ -380,9 +387,21 @@ function Done(props: {
                   <li>
                     <bdi dir="auto">{row.description || "—"}</bdi>
                     <Show when={row.why}>
-                      {(why) => <small>{formatFiguresInText(why())}</small>}
+                      {(why) => (
+                        <>
+                          {" "}
+                          <small>{formatFiguresInText(why())}</small>
+                        </>
+                      )}
                     </Show>
-                    <Show when={leftWords(row.left)}>{(left) => <small>{left()}</small>}</Show>
+                    <Show when={leftWords(row.left)}>
+                      {(left) => (
+                        <>
+                          {" "}
+                          <small>{left()}</small>
+                        </>
+                      )}
+                    </Show>
                   </li>
                 )}
               </For>

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strings"
 	"time"
 )
 
@@ -251,6 +252,49 @@ func (c *Client) Resume(ctx context.Context, id string) (Response, error) {
 }
 
 var exportIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$`)
+var sha256HexPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+// DownloadEvidence fetches an attached supporting receipt, invoice, or check image (`GET /v1/evidence/:sha256`).
+func (c *Client) DownloadEvidence(ctx context.Context, sha256 string) (data []byte, mediaType, filename string, err error) {
+	if !sha256HexPattern.MatchString(sha256) {
+		return nil, "", "", c.Failure("invalid_input", "Evidence SHA-256 must be 64 lowercase hex characters", "", false)
+	}
+	endpoint := c.Endpoint + "/v1/evidence/" + sha256
+	response, err := c.do(ctx, func() (*http.Request, error) {
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+		if err != nil {
+			return nil, err
+		}
+		request.Header.Set("User-Agent", "rastrata-terminal/0.1")
+		return request, nil
+	})
+	if err != nil {
+		return nil, "", "", c.asFailure(err, "connection_failed", ServiceUnavailable, "", true)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		raw, _ := io.ReadAll(io.LimitReader(response.Body, 65536))
+		var envelope Response
+		if json.Unmarshal(raw, &envelope) == nil && envelope.Error != nil {
+			return nil, "", "", &Error{Response: envelope, Status: response.StatusCode}
+		}
+		return nil, "", "", c.Failure("evidence_download_failed", fmt.Sprintf("Could not download evidence %s (HTTP %d)", sha256[:12], response.StatusCode), "", response.StatusCode >= 500)
+	}
+	data, err = io.ReadAll(io.LimitReader(response.Body, MaxUploadBytes+1))
+	if err != nil || len(data) > MaxUploadBytes {
+		return nil, "", "", c.Failure("response_invalid", "Evidence file is incomplete or exceeds 16 MiB", "", false)
+	}
+	mediaType = response.Header.Get("Content-Type")
+	if cd := response.Header.Get("Content-Disposition"); cd != "" {
+		if idx := strings.Index(cd, `filename="`); idx >= 0 {
+			rest := cd[idx+len(`filename="`):]
+			if end := strings.Index(rest, `"`); end >= 0 {
+				filename = rest[:end]
+			}
+		}
+	}
+	return data, mediaType, filename, nil
+}
 
 // DownloadExport fetches the ZIP archive of a completed open export (`GET /v1/exports/:id`).
 func (c *Client) DownloadExport(ctx context.Context, exportID string) ([]byte, error) {

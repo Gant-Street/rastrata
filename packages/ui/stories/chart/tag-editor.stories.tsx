@@ -109,6 +109,43 @@ export const ReachesAClosedPeriod: StoryObj<typeof Editor> = {
   ),
 };
 
+export const ReachesManyClosedPeriods: StoryObj<typeof Editor> = {
+  render: () => (
+    <Editor
+      account={{
+        ...(accounts[11] as AccountView),
+        code: "4010",
+        name: "Subscription Income",
+        role: "income",
+        openedOn: "2025-04-11",
+        tags: {},
+      }}
+      today="2026-11-28"
+      closed={[
+        { label: "April", startsOn: "2025-04-01", endsOn: "2025-04-30" },
+        { label: "May", startsOn: "2025-05-01", endsOn: "2025-05-31" },
+        { label: "June", startsOn: "2025-06-01", endsOn: "2025-06-30" },
+        { label: "July", startsOn: "2025-07-01", endsOn: "2025-07-31" },
+        { label: "August", startsOn: "2025-08-01", endsOn: "2025-08-31" },
+        { label: "September", startsOn: "2025-09-01", endsOn: "2025-09-30" },
+        { label: "October", startsOn: "2025-10-01", endsOn: "2025-10-31" },
+        { label: "November", startsOn: "2025-11-01", endsOn: "2025-11-30" },
+        { label: "December", startsOn: "2025-12-01", endsOn: "2025-12-31" },
+        { label: "January", startsOn: "2026-01-01", endsOn: "2026-01-31" },
+        { label: "February", startsOn: "2026-02-01", endsOn: "2026-02-28" },
+        { label: "March", startsOn: "2026-03-01", endsOn: "2026-03-31" },
+        { label: "April", startsOn: "2026-04-01", endsOn: "2026-04-30" },
+        { label: "May", startsOn: "2026-05-01", endsOn: "2026-05-31" },
+        { label: "June", startsOn: "2026-06-01", endsOn: "2026-06-30" },
+        { label: "July", startsOn: "2026-07-01", endsOn: "2026-07-31" },
+        { label: "August", startsOn: "2026-08-01", endsOn: "2026-08-31" },
+        { label: "September", startsOn: "2026-09-01", endsOn: "2026-09-30" },
+        { label: "October", startsOn: "2026-10-01", endsOn: "2026-10-31" },
+      ]}
+    />
+  ),
+};
+
 export const Saved: StoryObj<typeof Editor> = {
   render: () => (
     <Editor

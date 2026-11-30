@@ -173,7 +173,7 @@
         "code": "6025",
         "name": "Stripe fees",
         "marked": false,
-        "suggested": true,
+        "suggested": false,
         "taxLine": "scheduleC.line10"
       },
       {

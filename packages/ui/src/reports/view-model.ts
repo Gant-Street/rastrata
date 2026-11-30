@@ -263,12 +263,13 @@ export function balanceSheetLines(
     skipped += rows.length - shown.length;
     for (const row of shown) lines.push(accountLine(row, data, hrefs, m, "fiscalYear"));
     if (role === "equity") {
-      // The earnings are worked out from the postings, not held in an account, and the statement says so.
       lines.push(
         ...totalLine("prior-earnings", "calculated", totals.get("priorEarnings"), comparing, {
-          note: m.views.earningsNote,
+          label: m.views.priorEarnings,
         }),
-        ...totalLine("current-earnings", "calculated", totals.get("currentEarnings"), comparing),
+        ...totalLine("current-earnings", "calculated", totals.get("currentEarnings"), comparing, {
+          label: m.views.currentEarnings,
+        }),
         ...totalLine("total-equity", "subtotal", totals.get("totalEquity"), comparing),
       );
     } else {
@@ -325,9 +326,8 @@ export function trialBalanceLines(
     lines.push({
       key: "retained-earnings",
       kind: "calculated",
-      label: earlier.label,
+      label: m.views.priorEarnings,
       figures: [side(earlier.debit), side(earlier.credit)],
-      note: m.views.earningsNote,
     });
   lines.push({
     key: "total",
@@ -591,9 +591,18 @@ export function balanceSheetMonthlyLines(
     if (role === "equity") {
       lines.push(
         ...monthlyTotalLine("prior-earnings", "calculated", columns, totalsOf, "priorEarnings", {
-          note: m.views.earningsNote,
+          label: m.views.priorEarnings,
         }),
-        ...monthlyTotalLine("current-earnings", "calculated", columns, totalsOf, "currentEarnings"),
+        ...monthlyTotalLine(
+          "current-earnings",
+          "calculated",
+          columns,
+          totalsOf,
+          "currentEarnings",
+          {
+            label: m.views.currentEarnings,
+          },
+        ),
         ...monthlyTotalLine("total-equity", "subtotal", columns, totalsOf, "totalEquity"),
       );
     } else {

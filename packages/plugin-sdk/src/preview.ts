@@ -38,6 +38,15 @@ export function formatPreviewTable(
       }
     }
 
+    for (const pending of batch.pendingLines ?? []) {
+      totalLines += 1;
+      const amt = pending.amount.padStart(11);
+      const label = pending.counterparty?.trim() || pending.description;
+      lines.push(
+        `  ${pending.date}  ${amt} ${pending.currency}  [PENDING] ${label} [${pending.providerId}]`,
+      );
+    }
+
     for (const check of batch.balances ?? []) {
       lines.push(`  Balance check · ${check.accountKey} as of ${check.asOf}: ${check.balance}`);
     }

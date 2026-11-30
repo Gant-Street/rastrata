@@ -45,15 +45,18 @@ const TYPES: Readonly<Record<string, string>> = {
   ".webmanifest": "application/manifest+json",
 };
 
-/** Headers every response of the installed service carries: the app cannot be framed, and no other
- * site can read its responses. */
+/** Headers every response of the installed service carries: the app cannot be framed, no other
+ * site can read its responses, and search engines never index the authenticated application. */
 const HARDENING: Readonly<Record<string, string>> = {
   "x-content-type-options": "nosniff",
   "x-frame-options": "DENY",
   "referrer-policy": "no-referrer",
   "cross-origin-resource-policy": "same-origin",
   "cross-origin-opener-policy": "same-origin",
+  "x-robots-tag": "noindex, nofollow",
 };
+
+const ROBOTS_TXT = "User-agent: *\nDisallow: /\n";
 
 export interface WebApp {
   /** How many files the build has. */
@@ -110,9 +113,9 @@ export function contentSecurityPolicy(
   return [
     "default-src 'none'",
     `script-src 'self' ${scriptHashes.join(" ")}${options.captcha ? ` ${TURNSTILE}` : ""}`.trim(),
-    ...(options.captcha ? [`frame-src ${TURNSTILE}`] : []),
+    options.captcha ? `frame-src ${TURNSTILE}` : "frame-src blob:",
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data:",
+    "img-src 'self' data: blob:",
     // The build inlines some of its fonts as data: URIs.
     "font-src 'self' data:",
     "connect-src 'self'",
@@ -214,6 +217,17 @@ export async function loadWebApp(
         path = decodeURIComponent(new URL(request.url).pathname);
       } catch {
         return null;
+      }
+      if (path === "/robots.txt") {
+        return new Response(request.method === "HEAD" ? null : ROBOTS_TXT, {
+          status: 200,
+          headers: {
+            ...HARDENING,
+            "content-type": "text/plain; charset=utf-8",
+            "content-length": String(ROBOTS_TXT.length),
+            "cache-control": "public, max-age=86400",
+          },
+        });
       }
       // A link in an invitation, and `/start` (where the application sends someone who has to choose a workspace), open the sign-in page for everyone, signed in or not: that
       // page reads what the link is for, signs the person in if need be, lets them choose or make a workspace, and lets them in.

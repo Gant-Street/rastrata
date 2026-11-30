@@ -1,5 +1,6 @@
 import { type Accessor, createEffect, createMemo, Index, type JSX, on, Show } from "solid-js";
 import { formatCount } from "./format";
+import { UiLink } from "./kit/link";
 import type { NavLinkEntry, NavTab } from "./nav-types";
 
 export interface TabLinkExtras {
@@ -56,9 +57,9 @@ export function SectionTabs(props: {
         extras,
       )
     ) : (
-      <a class={extras.class} href={tab().path} aria-current={tab().current}>
+      <UiLink class={extras.class} href={tab().path} aria-current={tab().current}>
         {children}
-      </a>
+      </UiLink>
     );
   };
   // On a phone the row scrolls sideways, and a page whose tab is far along it would open with that tab out of sight: when the page (and so the current tab) changes, the row is scrolled
@@ -66,8 +67,10 @@ export function SectionTabs(props: {
   let row: HTMLUListElement | undefined;
   const here = createMemo(() => props.tabs.findIndex((tab) => tab.current !== undefined));
   const bringIntoView = (index: number) => {
-    const item = index >= 0 ? row?.children[index] : undefined;
-    if (!row?.isConnected || !item || row.scrollWidth <= row.clientWidth) return;
+    if (!row?.isConnected || index < 0 || row.scrollWidth <= row.clientWidth) return;
+    const active = row.querySelector<HTMLElement>("[aria-current]");
+    const item = active?.closest("li") ?? row.children[index];
+    if (!item) return;
     const box = row.getBoundingClientRect();
     const mine = item.getBoundingClientRect();
     if (mine.left >= box.left && mine.right <= box.right) return;
@@ -80,14 +83,38 @@ export function SectionTabs(props: {
       void document.fonts?.ready.then(() => requestAnimationFrame(() => bringIntoView(here())));
     }),
   );
+  const grouped = () =>
+    props.orientation === "vertical" && props.tabs.some((tab) => tab.group !== undefined);
   return (
     <nav
       class="rt-sectiontabs"
       data-orientation={props.orientation ?? "horizontal"}
+      data-grouped={grouped() ? "" : undefined}
       aria-label={props.label}
     >
       <ul ref={row}>
-        <Index each={props.tabs}>{(tab) => <li>{link(tab)}</li>}</Index>
+        <Index each={props.tabs}>
+          {(tab, index) => (
+            <>
+              <Show
+                when={
+                  props.orientation === "vertical" &&
+                  tab().group &&
+                  tab().group !== (index > 0 ? props.tabs[index - 1]?.group : undefined)
+                }
+              >
+                <li
+                  class="rt-sectiontabs-group"
+                  data-first={index === 0 ? "" : undefined}
+                  aria-hidden="true"
+                >
+                  {tab().group}
+                </li>
+              </Show>
+              <li>{link(tab)}</li>
+            </>
+          )}
+        </Index>
       </ul>
     </nav>
   );

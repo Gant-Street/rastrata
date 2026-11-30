@@ -162,7 +162,7 @@ test("a line a payout books cannot be decided, excluded, restored or posted on i
       ["skipped", "covered"],
       ["skipped", "covered"],
     ]);
-    expect(result.results[0].message).toContain("po_1");
+    expect(result.results[0].message).toBe("This line is already covered by a payout.");
   }
   // A filter that matches them selects only the payout.
   const accepted = await act(f, "inbox.accept", { filter: { provider: "stripe" } });

@@ -4,6 +4,7 @@ import { SelectField } from "../select-field";
 import { PageSkeleton } from "../skeleton";
 import { Button, buttonAttrs } from "../button";
 import { Check } from "../icons";
+import { UiLink } from "../kit/link";
 import { Notice } from "../notice";
 import { BalanceTable } from "./balance-table";
 import { CutoverStep } from "./cutover-step";
@@ -119,7 +120,9 @@ function NextSteps(props: { steps: readonly NextStepView[] }) {
         <For each={props.steps}>
           {(step) => (
             <li>
-              <a href={step.href}>{step.title}</a>
+              <UiLink {...buttonAttrs({ variant: "secondary", size: "sm" })} href={step.href}>
+                {step.title}
+              </UiLink>
             </li>
           )}
         </For>
@@ -185,9 +188,9 @@ export function OpeningScreen(props: OpeningScreenProps): JSX.Element {
         actions={
           <Show when={posted() && props.opening.entryHref}>
             {(href) => (
-              <a {...buttonAttrs({ variant: "secondary" })} href={href()}>
+              <UiLink {...buttonAttrs({ variant: "secondary" })} href={href()}>
                 {words.entryLink}
-              </a>
+              </UiLink>
             )}
           </Show>
         }
@@ -208,7 +211,7 @@ export function OpeningScreen(props: OpeningScreenProps): JSX.Element {
       </Show>
 
       <Show when={!props.noBook && props.state === "ready"}>
-        <Show when={props.error}>
+        <Show when={props.error && !props.uncertain}>
           <Notice title={words.requestFailed} tone="error" role="alert">
             {props.error}
           </Notice>
@@ -374,7 +377,7 @@ export function OpeningScreen(props: OpeningScreenProps): JSX.Element {
                   </Notice>
                 </Show>
                 <Show when={props.plan.entry}>{(entry) => <EntryReview entry={entry()} />}</Show>
-                <Show when={props.post.error}>
+                <Show when={props.post.error && !props.uncertain}>
                   <Notice title={words.postRejected} tone="error" role="alert">
                     {props.post.error}
                   </Notice>

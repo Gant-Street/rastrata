@@ -84,7 +84,6 @@
       "name": "@rastrata/web",
       "version": "0.0.0",
       "dependencies": {
-        "@ark-ui/solid": "5.40.0",
         "@rastrata/telemetry": "workspace:*",
         "@rastrata/ui": "workspace:*",
         "@tanstack/solid-router": "1.170.43",
@@ -123,6 +122,7 @@
       },
       "devDependencies": {
         "@gantstreet/rastrata-plugin-sdk": "workspace:*",
+        "@rastrata/plugin-ramp": "workspace:*",
         "@rastrata/plugin-stripe": "workspace:*",
         "@types/bun": "1.4.4",
         "typescript": "7.0.2",
@@ -163,9 +163,20 @@
         "typescript": "7.0.2",
       },
     },
+    "packages/plugin-ramp": {
+      "name": "@rastrata/plugin-ramp",
+      "version": "1.1.0",
+      "dependencies": {
+        "@gantstreet/rastrata-plugin-sdk": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "typescript": "7.0.2",
+      },
+    },
     "packages/plugin-sdk": {
       "name": "@gantstreet/rastrata-plugin-sdk",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "devDependencies": {
         "@types/bun": "1.4.4",
         "typescript": "7.0.2",
@@ -573,6 +584,8 @@
     "@rastrata/ledger-service": ["@rastrata/ledger-service@workspace:apps/ledger-service"],
 
     "@rastrata/mcp": ["@rastrata/mcp@workspace:apps/mcp"],
+
+    "@rastrata/plugin-ramp": ["@rastrata/plugin-ramp@workspace:packages/plugin-ramp"],
 
     "@rastrata/plugin-stripe": ["@rastrata/plugin-stripe@workspace:packages/plugin-stripe"],
 

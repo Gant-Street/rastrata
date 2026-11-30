@@ -461,6 +461,11 @@
 }
 
 .rt-bank-row-line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.75rem;
+  row-gap: 0.125rem;
   font-size: 0.875rem;
   color: var(--rt-muted);
   overflow-wrap: anywhere;
@@ -731,9 +736,56 @@
 }
 
 .rt-tag-editor-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
   margin: 0;
-  font-weight: 700;
   overflow-wrap: anywhere;
+}
+
+.rt-tag-editor-code {
+  font: 500 0.8125rem / 1.4 var(--rt-mono);
+  color: var(--rt-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.rt-tag-editor-name {
+  font-weight: 600;
+  color: var(--rt-ink);
+}
+
+/* Each tab's panel, a step below the tab list. */
+.rt-tag-editor-panel {
+  padding-top: var(--rt-space-3);
+}
+
+/* The day the tag applies from, in one line, and the button that opens it for change. */
+.rt-tag-editor-applies {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rt-space-2) var(--rt-space-3);
+  padding-top: var(--rt-space-3);
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-tag-editor-applies-text {
+  margin: 0;
+  color: var(--rt-muted);
+  font-size: 0.9375rem;
+}
+
+.rt-tag-editor-applies-text .rt-date {
+  color: var(--rt-ink);
+}
+
+.rt-tag-editor-advanced {
+  display: grid;
+  gap: var(--rt-space-3);
+  padding-top: var(--rt-space-3);
+  border-top: 1px solid var(--rt-divider);
 }
 
 .rt-tag-editor-quick {
@@ -746,7 +798,7 @@
 .rt-tag-editor-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--rt-space-3);
+  gap: var(--rt-space-2);
   padding-top: var(--rt-space-3);
   border-top: 1px solid var(--rt-divider);
 }
@@ -754,26 +806,52 @@
 .rt-tag-history {
   display: grid;
   gap: var(--rt-space-2);
-  padding-top: var(--rt-space-3);
-  border-top: var(--rt-rule);
 }
 
-.rt-tag-history h3 {
-  margin: 0;
-  font-size: 1.0625rem;
-  letter-spacing: -0.03em;
-}
-
-.rt-tag-history ol {
+.rt-tag-history-list {
   display: grid;
-  gap: var(--rt-space-3);
+  gap: var(--rt-space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .rt-tag-event {
+  display: grid;
+  gap: 0.125rem;
+  padding-bottom: var(--rt-space-2);
+  border-bottom: 1px solid var(--rt-divider);
   overflow-wrap: anywhere;
+}
+
+.rt-tag-event:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.rt-tag-event-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--rt-space-3);
+  font-size: 0.875rem;
+}
+
+.rt-tag-event-label {
+  font-weight: 500;
+  color: var(--rt-ink);
+}
+
+.rt-tag-event-date {
+  flex: none;
+  font: 500 0.75rem / 1.4 var(--rt-mono);
+  color: var(--rt-muted);
+  white-space: nowrap;
+}
+
+.rt-tag-event-sub {
+  font-size: 0.75rem;
+  color: var(--rt-muted);
 }
 
 /* What is not the normal state of an account, said under its name: closed, or watched at month end. */

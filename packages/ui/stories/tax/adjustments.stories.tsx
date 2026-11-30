@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { Button, TaxAdjustmentsImport, taxWords } from "../../src";
+import { TaxAdjustmentsImport } from "../../src";
 import { Frame } from "./frame";
 import { previewAlready, previewFileProblem, previewNew, previewProblems } from "./fixtures";
 
@@ -15,7 +15,6 @@ const common = {
   journalHref: "/journal",
   onFile: noop,
   onImport: noop,
-  extra: <Button variant="quiet" label={taxWords.accountantTemplate} onClick={noop} />,
 } as const;
 
 export const AdjustmentsChoose: Story = {

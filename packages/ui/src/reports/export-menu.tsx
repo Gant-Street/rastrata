@@ -1,8 +1,8 @@
 import { Menu } from "@ark-ui/solid/menu";
 import { For } from "solid-js";
-import { Portal } from "solid-js/web";
 import { buttonAttrs } from "../button";
 import { ChevronDown } from "../icons";
+import { FloatingPortal } from "../portal";
 
 /** One thing the menu can do. */
 export interface ExportAction {
@@ -26,6 +26,8 @@ export function ExportMenu(props: {
 }) {
   return (
     <Menu.Root
+      lazyMount
+      unmountOnExit
       positioning={{ placement: "bottom-end" }}
       defaultOpen={props.defaultOpen ?? false}
       onSelect={(detail) => props.actions.find((action) => action.id === detail.value)?.onSelect()}
@@ -34,7 +36,7 @@ export function ExportMenu(props: {
         {props.label}
         <ChevronDown aria-hidden="true" class="rt-export-chevron" />
       </Menu.Trigger>
-      <Portal>
+      <FloatingPortal>
         <Menu.Positioner>
           <Menu.Content class="rt-popup">
             <For each={props.actions}>
@@ -46,7 +48,7 @@ export function ExportMenu(props: {
             </For>
           </Menu.Content>
         </Menu.Positioner>
-      </Portal>
+      </FloatingPortal>
     </Menu.Root>
   );
 }

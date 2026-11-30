@@ -37,18 +37,19 @@ export function bankStanding(
   const detail = [
     words.accountsLinked(status.linked),
     read ? words.lastRead(formatInstant(read)) : words.neverRead,
-  ].join(" · ");
+  ].join(", ");
   const needsLook = status.attention.length > 0 || status.problems.length > 0;
   return needsLook
     ? { status: words.needsAttention, tone: "attention", detail }
     : { status: words.connected, tone: "calm", detail };
 }
 
-/** Stripe, the same way: no key, a key (test or live), or a key that cannot be used. */
+/** Stripe, the same way: not connected, connected (by key or linked account), or needing attention. */
 export function stripeStanding(
   status:
     | {
         key: { present: boolean; mode: string | null; problem: string | null };
+        link?: { livemode: boolean } | null;
         lastSync: { finishedAt: string | null } | null;
       }
     | undefined,
@@ -56,12 +57,14 @@ export function stripeStanding(
 ): Standing {
   if (failed) return { status: words.failed, tone: "problem", detail: undefined };
   if (!status) return { status: words.checking, tone: "calm", detail: undefined };
-  if (!status.key.present) return { status: words.notConnected, tone: "calm", detail: undefined };
+  const connected = status.key.present || status.link != null;
+  if (!connected) return { status: words.notConnected, tone: "calm", detail: undefined };
   const read = status.lastSync?.finishedAt;
+  const mode = status.key.mode ?? (status.link ? (status.link.livemode ? "live" : "test") : null);
   const detail = [
-    ...(status.key.mode ? [words.keyMode(status.key.mode)] : []),
+    ...(mode ? [words.keyMode(mode)] : []),
     read ? words.lastRead(formatInstant(read)) : words.neverRead,
-  ].join(" · ");
+  ].join(", ");
   return status.key.problem
     ? { status: words.needsAttention, tone: "attention", detail }
     : { status: words.connected, tone: "calm", detail };
@@ -71,8 +74,12 @@ export function stripeStanding(
  * The state is read here (two cheap reads) so a person sees which is set up without opening either. */
 export function ConnectionsPage() {
   const client = new BrowserApplicationClient(window.localStorage);
-  const bank = createLoader(() => client.read("bankfeed.status", {}));
-  const stripe = createLoader(() => client.read("stripe.status", {}));
+  const bank = createLoader(() => client.read("bankfeed.status", {}), {
+    peek: () => client.peek("bankfeed.status", {}),
+  });
+  const stripe = createLoader(() => client.read("stripe.status", {}), {
+    peek: () => client.peek("stripe.status", {}),
+  });
   const bankState = () => bankStanding(bank.value(), bank.error() !== undefined);
   const stripeState = () => stripeStanding(stripe.value(), stripe.error() !== undefined);
   return (
@@ -96,7 +103,7 @@ export function ConnectionsPage() {
           tone={stripeState().tone}
           detail={stripeState().detail}
           body={words.stripeBody}
-          action={stripe.value()?.key.present ? words.open : words.set}
+          action={stripe.value()?.key.present || stripe.value()?.link ? words.open : words.set}
           href="/settings/stripe"
           busy={stripe.loading()}
           link={link}

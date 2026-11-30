@@ -1,9 +1,9 @@
 import { Popover } from "@ark-ui/solid/popover";
 import { Show, type JSX } from "solid-js";
-import { Portal } from "solid-js/web";
 import { buttonAttrs } from "./button";
 import { Info } from "./icons";
 import { useUi } from "./locale";
+import { FloatingPortal } from "./portal";
 
 /**
  * Help in context. A small button opens a popover with the explanation, so the form stays
@@ -19,7 +19,7 @@ export function HelpTip(props: {
 }) {
   const ui = useUi();
   return (
-    <Popover.Root positioning={{ placement: "bottom-start" }}>
+    <Popover.Root lazyMount unmountOnExit positioning={{ placement: "bottom-start" }}>
       <Show
         when={props.label}
         fallback={
@@ -33,7 +33,7 @@ export function HelpTip(props: {
       >
         <Popover.Trigger {...buttonAttrs({ variant: "secondary" })}>{props.label}</Popover.Trigger>
       </Show>
-      <Portal>
+      <FloatingPortal>
         <Popover.Positioner>
           <Popover.Content class="rt-popup rt-help rt-theme">
             <Show when={props.title}>
@@ -42,7 +42,7 @@ export function HelpTip(props: {
             <Popover.Description class="rt-help-body">{props.children}</Popover.Description>
           </Popover.Content>
         </Popover.Positioner>
-      </Portal>
+      </FloatingPortal>
     </Popover.Root>
   );
 }

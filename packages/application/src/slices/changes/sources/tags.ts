@@ -9,6 +9,7 @@ import { actorOf } from "../../../changes/actors.ts";
 import type { Candidate } from "../../../changes/candidate.ts";
 import { type ActorRef, UNKNOWN_ACTOR } from "../../../changes/kinds.ts";
 import { shortDate } from "../../../changes/ledger.ts";
+import { formOfLine, knownTaxLine } from "../../../chart/tax-lines.ts";
 import type { AccountList, AccountTagHistory } from "../../../client-contracts.gen.ts";
 import { sanitizeText } from "../../../ingest/text.ts";
 import { callOperation } from "../call.ts";
@@ -16,10 +17,58 @@ import { changesState, type TagRow } from "../store.ts";
 import { asInstant, type SourceReader } from "./types.ts";
 
 const WHAT: Readonly<Record<string, string>> = {
-  cashFlowClass: "cash-flow class",
+  cashFlowClass: "cash flow",
   taxLine: "tax line",
-  roleKey: "role key",
+  roleKey: "account role",
 };
+
+const FORM_NAMES: Readonly<Record<string, string>> = {
+  scheduleC: "Schedule C",
+  form1120S: "Form 1120-S",
+  form1065: "Form 1065",
+  form1125A: "Form 1125-A",
+};
+
+const CASH_FLOW_NAMES: Readonly<Record<string, string>> = {
+  cash: "Cash",
+  operating: "Operating",
+  investing: "Investing",
+  financing: "Financing",
+  noncash: "Non-cash",
+};
+
+const ROLE_NAMES: Readonly<Record<string, string>> = {
+  "payouts.in-transit": "Payouts in transit",
+  "revenue.sales": "Sales",
+  "tax.sales": "Sales tax payable",
+  refunds: "Refunds",
+  chargebacks: "Chargebacks and disputes",
+  "stripe.fees": "Stripe fees",
+  "stripe.adjustments": "Other Stripe adjustments",
+  "stripe.balance": "Stripe balance",
+  "catchall.expense": "Watched uncategorized expense",
+  "catchall.income": "Watched uncategorized income",
+};
+
+function formatTagValue(tag: string, value: string): string {
+  if (tag === "taxLine") {
+    const formId = formOfLine(value);
+    const found = knownTaxLine(value);
+    if (formId && found) {
+      const form = FORM_NAMES[formId] ?? formId;
+      return `${form} line ${found.number} — ${found.label}`;
+    }
+    const match = /^([a-zA-Z0-9]+)\.line([0-9a-zA-Z]+)$/.exec(value);
+    if (match) {
+      const form = FORM_NAMES[match[1] as string] ?? (match[1] as string);
+      return `${form} line ${match[2]}`;
+    }
+    return sanitizeText(value, 60);
+  }
+  if (tag === "cashFlowClass") return CASH_FLOW_NAMES[value] ?? sanitizeText(value, 60);
+  if (tag === "roleKey") return ROLE_NAMES[value] ?? sanitizeText(value, 60);
+  return sanitizeText(value, 60);
+}
 
 export const tagsSource: SourceReader = {
   name: "tags",
@@ -65,7 +114,7 @@ export const tagsSource: SourceReader = {
       const summary =
         row.value === null
           ? `Cleared the ${what} of account ${account} (from ${shortDate(row.effectiveOn)}).`
-          : `Set the ${what} of account ${account} to ${sanitizeText(row.value, 60)} (from ${shortDate(row.effectiveOn)}).`;
+          : `Set the ${what} of account ${account} to ${formatTagValue(row.tag, row.value)} (from ${shortDate(row.effectiveOn)}).`;
       const id = `tag:${row.accountId}:${n}`;
       const record = {
         id,

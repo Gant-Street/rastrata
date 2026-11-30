@@ -186,3 +186,84 @@ export async function loadHomeFacts(
     changes,
   };
 }
+
+/** Synchronously constructs `HomeFacts` from answers already held in memory (such as after unlocking the
+ * encrypted device copy or returning from another view). Returns `undefined` if any required held read is
+ * missing, so Frame-0 hydration never shows a false "could not be checked" warning or wrong start state. */
+export function peekHomeFacts(
+  client: BrowserApplicationClient,
+  setup: BookSetup,
+  today: string,
+  now: Date = new Date(),
+  role: Role | null = null,
+  fallbackBackup?: Read<BackupStatus>,
+): HomeFacts | undefined {
+  const caps = capabilities();
+  const backup: Read<BackupStatus> | undefined = caps.backups
+    ? fallbackBackup
+    : { ok: false, message: "The service keeps the backups." };
+  if (!backup) return undefined;
+
+  const accounts = client.peek?.("accounts.list", {});
+  const inbox = client.peek?.("inbox.summary", {});
+  const reconcile = client.peek?.("reconcile.status", {});
+  const imports = client.peek?.("import.history", {});
+  const periods = client.peek?.("periods.list", {});
+  const stripe = client.peek?.("stripe.status", { books: false });
+  const bankfeed = client.peek?.("bankfeed.status", { books: false });
+  const changes = client.peek?.("changes.list", { since: "lastReview", pageSize: 1 });
+  if (
+    !accounts ||
+    !inbox ||
+    !reconcile ||
+    !imports ||
+    !periods ||
+    !stripe ||
+    !bankfeed ||
+    !changes
+  ) {
+    return undefined;
+  }
+
+  let banks: Read<BanksStatus>;
+  if (caps.banks) {
+    const read = client.peek?.("banks.status", { books: false });
+    if (!read) return undefined;
+    banks = { ok: true, value: read };
+  } else {
+    banks = { ok: false, message: "The service connects no bank this way.", denied: true };
+  }
+
+  let tokens: Read<AgentTokenList>;
+  if (may(role, "provision")) {
+    const read = client.peek?.("tokens.list", {});
+    if (!read) return undefined;
+    tokens = { ok: true, value: read };
+  } else {
+    tokens = { ok: false, message: "Not this sign-in's to read.", denied: true };
+  }
+
+  const target = closingTarget(periods, today);
+  const closing = client.peek?.("cutover.checklist", target ? { periodId: target.id } : {});
+  if (!closing) return undefined;
+
+  return {
+    today,
+    now,
+    role,
+    setup,
+    accounts: { ok: true, value: accounts },
+    inbox: { ok: true, value: inbox },
+    reconcile: { ok: true, value: reconcile },
+    imports: { ok: true, value: imports },
+    backup,
+    periods: { ok: true, value: periods },
+    target,
+    closing: { ok: true, value: closing },
+    stripe: { ok: true, value: stripe },
+    bankfeed: { ok: true, value: bankfeed },
+    banks,
+    tokens,
+    changes: { ok: true, value: changes },
+  };
+}

@@ -133,7 +133,7 @@ export function ImportLineTable(props: {
                           {safeText(
                             [line.counterparty, line.reference ? `Ref ${line.reference}` : ""]
                               .filter(Boolean)
-                              .join(" · "),
+                              .join(", "),
                           )}
                         </small>
                       </Show>

@@ -51,7 +51,7 @@ test("reviewed register and narrow form layouts retain their visual baseline", a
     maxDiffPixelRatio: 0.005,
   });
   await page.getByRole("textbox", { name: "Reference", exact: true }).fill("Unsaved reference");
-  await page.getByRole("button", { name: "Back to entries" }).click();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
   await expect(
     page.getByRole("alertdialog").getByRole("button", { name: "Keep editing" }),
   ).toBeFocused();

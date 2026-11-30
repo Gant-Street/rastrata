@@ -701,3 +701,70 @@ test("a submit rewrites only the open lines that hold a proposal: a row set to w
     ).n,
   ).toBe(0);
 });
+
+test("gap-filling with a full-year CSV skips lines already brought by a live bank feed on the same account", async () => {
+  const f = await ingestFixture();
+  // Live bank feed already pulled Feb 10 & Feb 15 onto account 1000.
+  f.port.submit({
+    ...batchOf(f.port, [], {
+      provider: "bank",
+      sourceKey: "bank:fca_1",
+      ledgerAccountId: "1000",
+    }),
+    lines: [
+      bankLine(
+        {
+          date: "2026-02-10",
+          amount: "-25.00",
+          description: "CLOUDFLARE",
+          providerId: "fctxn_1",
+        },
+        0,
+        "bank",
+        "bank:fca_1",
+      ),
+      bankLine(
+        {
+          date: "2026-02-15",
+          amount: "-5.00",
+          description: "COFFEE",
+          providerId: "fctxn_2",
+        },
+        1,
+        "bank",
+        "bank:fca_1",
+      ),
+    ],
+  });
+  // User uploads a full-range CSV (Jan 5 gap + overlapping Feb 10 + two $5 coffees on Feb 15).
+  const report = f.port.submit(
+    batchOf(
+      f.port,
+      [
+        { date: "2026-01-05", amount: "-40.00", description: "GAP EXPENSE" },
+        { date: "2026-02-10", amount: "-25.00", description: "CLOUDFLARE INC" },
+        { date: "2026-02-15", amount: "-5.00", description: "COFFEE SHOP" },
+        { date: "2026-02-15", amount: "-5.00", description: "SECOND COFFEE" },
+      ],
+      { provider: "csv", accountKey: "csv:1000", ledgerAccountId: "1000" },
+    ),
+  );
+  // Jan 5 gap + 2nd Feb 15 coffee are imported; Feb 10 & 1st Feb 15 are skipped as cross-source overlaps.
+  expect(report.newCount).toBe(2);
+  expect(report.overlapCount).toBe(2);
+  expect(report.dispositions[1]?.reason).toContain("another source on this account");
+  // Re-submitting the same CSV imports nothing new.
+  const again = f.port.submit(
+    batchOf(
+      f.port,
+      [
+        { date: "2026-01-05", amount: "-40.00", description: "GAP EXPENSE" },
+        { date: "2026-02-10", amount: "-25.00", description: "CLOUDFLARE INC" },
+        { date: "2026-02-15", amount: "-5.00", description: "COFFEE SHOP" },
+        { date: "2026-02-15", amount: "-5.00", description: "SECOND COFFEE" },
+      ],
+      { provider: "csv", accountKey: "csv:1000", ledgerAccountId: "1000" },
+    ),
+  );
+  expect(again.newCount).toBe(0);
+});

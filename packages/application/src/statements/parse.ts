@@ -1,4 +1,5 @@
 import type { BalanceCheck } from "../ingest-types.ts";
+import { truncate } from "../ingest/text.ts";
 import { analyzeBalances, type BalanceAnalysis } from "./balance.ts";
 import { type CsvTable, type Delimiter, MAX_RECORDS, sniffDelimiter, tokenizeCsv } from "./csv.ts";
 import {
@@ -191,7 +192,7 @@ export function parseStatement(request: ParseRequest): StatementParse {
     }
     if (isZip(bytes)) {
       try {
-        const table = sheetTable(bytes);
+        const table = sheetTable(bytes, { preferSheet: /^bank statement$/i });
         return parseCsvTable(request, table, "", "utf-8", diagnostics, bytes.length, ",");
       } catch {
         diagnostics.error(
@@ -267,18 +268,30 @@ function parseOfxFile(
     to: account.to,
     balance: account.balance,
   }));
+  const summarizeAccounts = (list: readonly { readonly label: string }[]): string => {
+    if (list.length === 0) return "none";
+    const shown = list.slice(0, 10).map((account) => account.label);
+    const extra = list.length - shown.length;
+    return extra > 0 ? `${shown.join(", ")} and ${extra} more` : shown.join(", ");
+  };
   let selected = parsed.accounts.find((account) => account.key === request.ofxAccount);
   if (request.ofxAccount !== undefined && !selected)
     diagnostics.error(
       "unknown_account",
-      `The file has no account ${quoteCell(request.ofxAccount, 80)}. It holds: ${parsed.accounts.map((account) => account.label).join(", ") || "none"}.`,
+      truncate(
+        `The file has no account ${quoteCell(request.ofxAccount, 80)}. It holds: ${summarizeAccounts(parsed.accounts)}.`,
+        2000,
+      ),
     );
   if (!selected && request.ofxAccount === undefined) {
     if (parsed.accounts.length === 1) selected = parsed.accounts[0];
     else if (parsed.accounts.length > 1)
       diagnostics.error(
         "multiple_accounts",
-        `This file holds ${parsed.accounts.length} accounts (${parsed.accounts.map((account) => account.label).join(", ")}). Choose the one to import.`,
+        truncate(
+          `This file holds ${parsed.accounts.length} accounts (${summarizeAccounts(parsed.accounts)}). Choose the one to import.`,
+          2000,
+        ),
       );
   }
   const lines = selected ? selected.lines : [];

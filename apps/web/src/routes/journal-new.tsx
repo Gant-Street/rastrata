@@ -70,6 +70,23 @@ async function loadSetup(client: BrowserApplicationClient): Promise<Setup | null
   };
 }
 
+function peekSetup(client: BrowserApplicationClient): Setup | null | undefined {
+  const status = client.peek?.("book.get", {});
+  if (!status) return undefined;
+  if (!status.setup) return null;
+  const chart = client.peek?.("accounts.list", {});
+  if (!chart) return undefined;
+  return {
+    fiscalYear: status.setup.fiscalYear,
+    booksStartOn: status.setup.booksStartOn,
+    currency: status.setup.currency,
+    accounts: accountOptions(chart.accounts),
+    names: new Map<string, string>(
+      chart.accounts.map((account): [string, string] => [account.id, account.name]),
+    ),
+  };
+}
+
 /** Said the same way whatever the draft, so "has it changed since it was reviewed" is a comparison of
  * what a person typed and not of how it was written down. */
 const canonical = (data: {
@@ -115,10 +132,14 @@ export function NewJournal() {
   const opening = query.get("opening") === "1";
   const application = new BrowserApplicationClient(window.localStorage);
   // Held in plain signals (see loader.ts): reading the book never suspends the page.
-  const setup = createLoader(() => loadSetup(application));
+  const setup = createLoader(() => loadSetup(application), {
+    peek: () => peekSetup(application),
+  });
   // The book's calendar says where a new entry's date starts, and a date outside it is met with an offer to
   // extend it, not a bare refusal.
-  const calendar = createLoader(() => application.read("periods.list", {}));
+  const calendar = createLoader(() => application.read("periods.list", {}), {
+    peek: () => application.peek?.("periods.list", {}),
+  });
 
   const [date, setDate] = createSignal("");
   const [reference, setReference] = createSignal("");
@@ -249,8 +270,8 @@ export function NewJournal() {
     const draftId = query.get("draft");
     if (!draftId) {
       if (opening) {
-        setReference("OPENING-1");
-        setDescription("Opening balances with explicit offset account");
+        setReference("");
+        setDescription("Opening balances");
       }
       return;
     }
@@ -615,23 +636,22 @@ export function NewJournal() {
                       {(record) => (
                         <section aria-label={w.source.recordLabel} class="rt-entry-source">
                           <p>{w.source.status(record().status, record().drafts.count)}</p>
-                          <Show when={record().postingOperationId}>
-                            <p>{w.source.operation(record().postingOperationId as string)}</p>
+                          <Show when={record().drafts.drafts.length > 0}>
+                            <ul>
+                              <For each={record().drafts.drafts}>
+                                {(draft, index) => (
+                                  <li>
+                                    <AppLink
+                                      href={`/journal/new?draft=${encodeURIComponent(draft.id)}`}
+                                    >
+                                      {w.source.draftLink(index() + 1)}
+                                    </AppLink>{" "}
+                                    ({w.source.draftState(draft.status)})
+                                  </li>
+                                )}
+                              </For>
+                            </ul>
                           </Show>
-                          <ul>
-                            <For each={record().drafts.drafts}>
-                              {(draft) => (
-                                <li>
-                                  <AppLink
-                                    href={`/journal/new?draft=${encodeURIComponent(draft.id)}`}
-                                  >
-                                    {w.source.draftLink(draft.id)}
-                                  </AppLink>{" "}
-                                  · {w.source.draftState(draft.status, draft.version)}
-                                </li>
-                              )}
-                            </For>
-                          </ul>
                           <Show when={record().drafts.count > record().drafts.pageSize}>
                             <p>{w.source.draftsPage(record().drafts.page)}</p>
                             <Button
@@ -653,9 +673,6 @@ export function NewJournal() {
                               onClick={() => inspectSource(record().drafts.page + 1)}
                             />
                           </Show>
-                          <Show when={record().outcomeSequence}>
-                            <p>{w.source.outcome(record().outcomeSequence as string)}</p>
-                          </Show>
                           <For each={record().corrections}>
                             {(link) => (
                               <p>
@@ -667,7 +684,7 @@ export function NewJournal() {
                                     ? ui.messages.register.entryNumber(
                                         link.correctionPostingSequence,
                                       )
-                                    : link.correctionJournalId}
+                                    : w.source.viewEntry}
                                 </AppLink>
                               </p>
                             )}
@@ -686,15 +703,13 @@ export function NewJournal() {
                     </Show>
                   </EntrySource>
                 </Show>
-                <Show when={error()}>
+                <Show when={!pending() && error()}>
                   <Notice title={w.review.problemTitle} tone="problem" role="alert">
                     <p>{error()}</p>
                   </Notice>
                 </Show>
                 <Show when={saved()?.recoveredFromOperationId}>
-                  <p class="rt-hint">
-                    {w.recovery.recovered(saved()?.recoveredFromOperationId as string)}
-                  </p>
+                  <p class="rt-hint">{w.recovery.recovered()}</p>
                 </Show>
                 <Show when={pending()}>
                   <Notice title={w.retained.title} tone="attention" role="status">
@@ -750,7 +765,7 @@ export function NewJournal() {
                         {(journal) => (
                           <>
                             <p>
-                              <DateValue value={journal.date} /> · {journal.narration}
+                              <DateValue value={journal.date} /> — {journal.narration}
                             </p>
                             <table>
                               <thead>
@@ -765,7 +780,7 @@ export function NewJournal() {
                                   {(line) => (
                                     <tr>
                                       <th scope="row">
-                                        {book().names.get(line.accountId) ?? line.accountId}
+                                        {book().names.get(line.accountId) ?? "Unavailable account"}
                                       </th>
                                       <td>
                                         <Money value={line.debit} />

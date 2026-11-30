@@ -148,11 +148,12 @@ function accountTiles(reads: BankingReads): BankTileData[] {
   return tiles;
 }
 
-/** Stripe, as a tile: shown when the book has the Stripe accounts, a key, or anything imported from
- * Stripe, so a book with no Stripe in it is not offered one. Not connected is a state of the tile,
- * with the one way in, and never a warning. */
+/** Stripe, as a tile: shown when the book has the Stripe accounts, a connection (a key or a linked
+ * Stripe account), or anything imported from Stripe, so a book with no Stripe in it is not offered
+ * one. Not connected is a state of the tile, with the one way in, and never a warning. */
 function stripeTile(reads: BankingReads): BankTileData | null {
   const stripe = reads.stripe ?? null;
+  const connected = Boolean(stripe && (stripe.key.present || stripe.link != null));
   const sources: readonly InboxSource[] = reads.inbox.sources.filter(
     (source) => source.provider === "stripe",
   );
@@ -162,17 +163,27 @@ function stripeTile(reads: BankingReads): BankTileData | null {
       ? reads.accounts.accounts.find((account) => account.id === balanceRole.accountId)
       : undefined) ??
     reads.accounts.accounts.find((account) => account.tags?.roleKey === "stripe.balance");
-  if (!(stripe?.key.present ?? false) && !chart && sources.length === 0) return null;
+  if (!connected && !chart && sources.length === 0) return null;
   const snapshot = stripe?.balance.snapshot ?? null;
+  const ties = stripe?.balance.ties === true;
+  const chartBalance = chart?.balance ?? null;
+  // Rastrata books Stripe by payout, so the Stripe balance account clears to 0.00 after each payout
+  // while recent sales wait inside Stripe for the next payout. When Stripe and Rastrata agree to the
+  // cent, show Stripe's balance with "Waiting for payout" instead of a false discrepancy (`0.00` /
+  // `Stripe says ...`). Only show `Stripe says ...` when the two figures genuinely differ.
+  const payoutPending =
+    snapshot !== null && ties && (chartBalance === null || chartBalance === "0.00");
+  const bookBalance = payoutPending ? snapshot.total : chartBalance;
+  const waitingForPayout = payoutPending && snapshot.total !== "0.00";
   // Where the service cannot connect Stripe (no credential of its own and no Stripe app on the control
   // plane), the tile has no connection to speak of: it shows the balance and the way Stripe is booked.
   const connection: BankTileData["connection"] | undefined =
     stripe && has(capabilities(), "stripe")
       ? {
           kind: "stripe",
-          // A key with a problem or a sync that failed is a fault; a key that works whose accounts are not
+          // A key with a problem or a sync that failed is a fault; a connection whose accounts are not
           // chosen yet is the next step, and the tile does not call it one.
-          state: !stripe.key.present
+          state: !connected
             ? "not_connected"
             : stripe.key.problem !== null
               ? "attention"
@@ -189,14 +200,15 @@ function stripeTile(reads: BankingReads): BankTileData | null {
     code: chart?.code ?? "",
     name: "Stripe",
     kind: "stripe",
-    bookBalance: chart?.balance ?? null,
-    ...(snapshot
+    bookBalance,
+    ...(!payoutPending && snapshot
       ? {
           statementBalance: snapshot.total,
           statementAsOf: snapshot.readAt,
           statementSource: "feed" as const,
         }
       : {}),
+    ...(waitingForPayout ? { waitingForPayout: true } : {}),
     toReview: sum(sources.map((source) => source.counts.toReview)),
     imported: sources.some((source) => source.counts.total > 0),
     ...(connection ? { connection } : {}),
@@ -249,19 +261,33 @@ async function readBanking(client: BrowserApplicationClient): Promise<BankingRea
   return buildBanking({ accounts, inbox, status, checks: checks?.checks ?? [], feed, stripe });
 }
 
+function peekBanking(client: BrowserApplicationClient): BankingRead | undefined {
+  const accounts = client.peek?.("accounts.list", {});
+  const inbox = client.peek?.("inbox.summary", {});
+  const status = client.peek?.("reconcile.status", {});
+  if (!accounts || !inbox || !status) return undefined;
+  const checks = client.peek?.("inbox.balanceChecks", {});
+  const feed = client.peek?.("bankfeed.status", { books: false }) ?? null;
+  const stripe = client.peek?.("stripe.status", { books: false }) ?? null;
+  return buildBanking({ accounts, inbox, status, checks: checks?.checks ?? [], feed, stripe });
+}
+
 /** The banking summary for a client, held in plain signals (never a suspending resource): the last
  * answer stays on screen while the next is read, and a read that fails after one succeeded says the
  * figures may be out of date rather than replacing them with nothing. Create it inside a reactive
  * owner; `bankingSummary()` is the one the application shares. */
 export function createBankingSummary(client: BrowserApplicationClient): BankingSummary {
   let finishedAt = 0;
-  const reads = createLoader(async () => {
-    try {
-      return await readBanking(client);
-    } finally {
-      finishedAt = Date.now();
-    }
-  });
+  const reads = createLoader(
+    async () => {
+      try {
+        return await readBanking(client);
+      } finally {
+        finishedAt = Date.now();
+      }
+    },
+    { peek: () => peekBanking(client) },
+  );
   const tiles = createMemo(() => reads.value()?.tiles ?? []);
   return {
     tiles,

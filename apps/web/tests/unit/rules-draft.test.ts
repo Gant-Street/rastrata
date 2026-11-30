@@ -336,7 +336,7 @@ describe("problems", () => {
     // It is still shown when a stored rule names it.
     const offered = chart.withCurrent(chart.bookable, ["a-6150"]);
     expect(offered.find((option) => option.value === "a-6150")?.label).toBe(
-      "6150 · Subscriptions (closed)",
+      "6150 Subscriptions (closed)",
     );
   });
 
@@ -845,14 +845,14 @@ describe("the chart", () => {
     expect(groups).toEqual(["Expenses", "Income", "Assets", "Liabilities", "Equity"]);
     expect(
       chart.bookable.filter((option) => option.group === "Expenses").map((o) => o.label),
-    ).toEqual(["6100 · Software", "6300 · Meals", "6900 · Personal"]);
+    ).toEqual(["6100 Software", "6300 Meals", "6900 Personal"]);
   });
 
   test("your own accounts are the assets and liabilities, in code order", () => {
     expect(chart.own.map((option) => option.label)).toEqual([
-      "1010 · Checking",
-      "1020 · Savings",
-      "2100 · Credit card",
+      "1010 Checking",
+      "1020 Savings",
+      "2100 Credit card",
     ]);
   });
 

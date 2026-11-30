@@ -40,21 +40,32 @@ const PLUGIN_ACCEPTED = new Set([
   "application/x-gzip",
 ]);
 
+/** Media types accepted as supporting evidence (receipts, invoices, check images, plain notes). */
+export const EVIDENCE_MEDIA_TYPES = new Set([
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "text/plain",
+  "application/json",
+]);
+
+type UploadPurpose = "statement" | "stripe" | "plugin" | "evidence";
+
 /** What an upload is for. A statement file is the default. A Stripe pull delivers its answers in a
  * bundle (`X-Upload-For: stripe`, `application/gzip`). An ingestion plugin archives raw payloads
- * with `X-Upload-For: plugin` (JSON, CSV, XML, gzip, or octet-stream). */
-function purposeOf(header: string | null): "statement" | "stripe" | "plugin" {
+ * with `X-Upload-For: plugin`. Supporting receipts, invoices and check images use `X-Upload-For: evidence`. */
+function purposeOf(header: string | null): UploadPurpose {
   if (header === null || header === "") return "statement";
   const value = header.trim().toLowerCase();
-  if (value === "stripe") return "stripe";
-  if (value === "plugin") return "plugin";
+  if (value === "stripe" || value === "plugin" || value === "evidence") return value;
   throw new ApplicationError(
     "invalid_input",
-    "X-Upload-For must be stripe, plugin, or omitted for a statement file.",
+    "X-Upload-For must be stripe, plugin, evidence, or omitted for a statement file.",
   );
 }
 
-function mediaTypeOf(header: string | null, purpose: "statement" | "stripe" | "plugin"): string {
+function mediaTypeOf(header: string | null, purpose: UploadPurpose): string {
   const base = (header ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
   if (purpose === "stripe") {
     if (base !== "application/gzip" && base !== "application/x-gzip")
@@ -75,6 +86,15 @@ function mediaTypeOf(header: string | null, purpose: "statement" | "stripe" | "p
       );
     return base;
   }
+  if (purpose === "evidence") {
+    if (!EVIDENCE_MEDIA_TYPES.has(base))
+      throw new ApplicationError(
+        "media_type_unsupported",
+        "Evidence attachments must be PDF, JPEG, PNG, WebP, plain text, or JSON.",
+        415,
+      );
+    return base;
+  }
   if (base === "") return "application/octet-stream";
   if (!ACCEPTED.has(base))
     throw new ApplicationError(
@@ -83,6 +103,69 @@ function mediaTypeOf(header: string | null, purpose: "statement" | "stripe" | "p
       415,
     );
   return base;
+}
+
+const startsWith = (bytes: Uint8Array, prefix: readonly number[]): boolean =>
+  bytes.byteLength >= prefix.length && prefix.every((byte, index) => bytes[index] === byte);
+
+/** Rejects spoofed Content-Type headers and active HTML/SVG payloads on evidence uploads. */
+function verifyEvidenceBytes(bytes: Uint8Array, mediaType: string): void {
+  const mismatch = (expected: string): never => {
+    throw new ApplicationError(
+      "media_type_unsupported",
+      `File bytes do not match declared content type ${mediaType} (expected ${expected}).`,
+      415,
+    );
+  };
+  if (mediaType === "application/pdf") {
+    if (!startsWith(bytes, [0x25, 0x50, 0x44, 0x46, 0x2d])) mismatch("%PDF- header");
+    return;
+  }
+  if (mediaType === "image/jpeg") {
+    if (!startsWith(bytes, [0xff, 0xd8, 0xff])) mismatch("JPEG header");
+    return;
+  }
+  if (mediaType === "image/png") {
+    if (!startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+      mismatch("PNG header");
+    return;
+  }
+  if (mediaType === "image/webp") {
+    if (
+      bytes.byteLength < 12 ||
+      !startsWith(bytes, [0x52, 0x49, 0x46, 0x46]) ||
+      bytes[8] !== 0x57 ||
+      bytes[9] !== 0x45 ||
+      bytes[10] !== 0x42 ||
+      bytes[11] !== 0x50
+    )
+      mismatch("RIFF/WEBP header");
+    return;
+  }
+  let decoded: string;
+  try {
+    decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    mismatch("valid UTF-8");
+    return;
+  }
+  if (decoded.includes("\u0000")) mismatch("UTF-8 without NUL bytes");
+  if (mediaType === "application/json") {
+    try {
+      JSON.parse(decoded);
+    } catch {
+      mismatch("valid JSON");
+    }
+    return;
+  }
+  const head = decoded.trimStart().slice(0, 32).toLowerCase();
+  if (head.startsWith("<!doctype html") || head.startsWith("<html") || head.startsWith("<svg")) {
+    throw new ApplicationError(
+      "media_type_unsupported",
+      "HTML and SVG documents are not accepted as evidence attachments.",
+      415,
+    );
+  }
 }
 
 /** A file name is attacker-controlled text. Keep the last path segment, drop control and
@@ -195,6 +278,7 @@ export async function receiveUpload(
   const name = cleanFileName(request.headers.get("x-upload-name"));
   const port = ingestFor(service);
   const bytes = await readBody(request);
+  if (purpose === "evidence") verifyEvidenceBytes(bytes, mediaType);
   const receipt = checkedReceipt(bytes, port.archive(bytes, mediaType, name));
   return {
     sha256: receipt.sha256,

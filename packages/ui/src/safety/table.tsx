@@ -1,15 +1,19 @@
+import { Popover } from "@ark-ui/solid/popover";
 import { createSignal, createUniqueId, For, Show } from "solid-js";
-import { Button } from "../button";
+import { Button, buttonAttrs } from "../button";
+import { EmptyState } from "../kit/empty-state";
+import { FloatingPortal } from "../portal";
 import { CheckList } from "./checks";
-import { countText, exactTime, relativeTime, sizeText } from "./format";
+import { exactTime, relativeTime, sizeText } from "./format";
 import { words } from "./words";
 import type { BackupView, SafetyClock } from "./types";
-import { Details } from "../kit/details";
 
 /** Newest backups shown before "show all": a person looks at the last few, and a long history is
  * one button away. */
 const PREVIEW = 10;
 
+/** Whether the backup passed its last check and when, as a small button: what was checked opens beside it
+ * in a popover, so the table stays one line a backup. */
 function CheckCell(props: { backup: BackupView; clock: SafetyClock }) {
   const verification = () => props.backup.verification;
   return (
@@ -19,22 +23,24 @@ function CheckCell(props: { backup: BackupView; clock: SafetyClock }) {
     >
       <Show when={verification()} fallback={<span>{words.checkLine.never}</span>}>
         {(found) => (
-          <>
-            <Details
-              class={`rt-safe-row-details${found().passed ? "" : " rt-safe-row-failed"}`}
-              plain
-              flush
-              defaultOpen={!found().passed}
-              summary={
-                <>
-                  {found().passed ? words.checkLine.passed : words.checkLine.failed},{" "}
-                  {relativeTime(props.clock, found().verifiedAt)}
-                </>
-              }
+          <Popover.Root lazyMount unmountOnExit positioning={{ placement: "bottom-start" }}>
+            <Popover.Trigger
+              {...buttonAttrs({ variant: "quiet", size: "sm" })}
+              class="rt-button rt-safe-check-trigger"
+              data-failed={found().passed ? undefined : ""}
             >
-              <CheckList checks={found().checks} />
-            </Details>
-          </>
+              {found().passed ? words.checkLine.passed : words.checkLine.failed},{" "}
+              {relativeTime(props.clock, found().verifiedAt)}
+            </Popover.Trigger>
+            <FloatingPortal>
+              <Popover.Positioner>
+                <Popover.Content class="rt-popup rt-help rt-safe-check-popover rt-theme">
+                  <Popover.Title class="rt-help-title">{words.checksTitle}</Popover.Title>
+                  <CheckList checks={found().checks} />
+                </Popover.Content>
+              </Popover.Positioner>
+            </FloatingPortal>
+          </Popover.Root>
         )}
       </Show>
     </Show>
@@ -43,8 +49,8 @@ function CheckCell(props: { backup: BackupView; clock: SafetyClock }) {
 
 /**
  * The backups, newest first. Each row says how it was made, how big it is, how far the ledger had got
- * and whether it has been checked, with the checks one disclosure away (open by default when one
- * failed). A row's actions are real buttons that name their backup. Money is not shown here; sizes
+ * and whether it has been checked, with what was checked one click away in a popover (a failed check is
+ * said in red on its button). A row's actions are real buttons that name their backup. Money is not shown here; sizes
  * and positions are tabular. The table scrolls inside its own container on a narrow screen.
  */
 export function BackupTable(props: {
@@ -65,12 +71,9 @@ export function BackupTable(props: {
       <Show
         when={props.backups.length > 0}
         fallback={
-          <div class="rt-safe-empty">
-            <p>
-              <strong>{words.listEmpty}</strong>
-            </p>
-            <p class="rt-hint">{words.listEmptyBody}</p>
-          </div>
+          <EmptyState mark="archive-box" title={words.listEmpty}>
+            {words.listEmptyBody}
+          </EmptyState>
         }
       >
         <section
@@ -88,9 +91,6 @@ export function BackupTable(props: {
                 <th scope="col" class="amount">
                   {words.colSize}
                 </th>
-                <th scope="col" class="amount" title={words.positionHelp}>
-                  {words.colPosition}
-                </th>
                 <th scope="col">{words.colCheck}</th>
                 <th scope="col">{words.colActions}</th>
               </tr>
@@ -105,7 +105,6 @@ export function BackupTable(props: {
                     </th>
                     <td>{words.reasonLabel(backup.reason)}</td>
                     <td class="amount">{sizeText(backup.bytes)}</td>
-                    <td class="amount">{countText(backup.head.sequence, props.clock.locale)}</td>
                     <td>
                       <CheckCell backup={backup} clock={props.clock} />
                     </td>

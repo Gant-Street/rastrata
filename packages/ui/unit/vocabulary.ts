@@ -53,6 +53,12 @@ export const rules: readonly Rule[] = [
     ],
   },
   {
+    id: "middle-dot",
+    say: "clean spacing, comma, or em-dash instead of a middle dot",
+    was: "Code 1000 · Bank, USD · US dollar",
+    banned: [/·/],
+  },
+  {
     id: "inbox",
     say: "For review",
     was: "Inbox",
@@ -280,35 +286,18 @@ export const exemptions: readonly Exemption[] = [
     reason: "the rows of a CSV file keep their own names (Book revision, Population hash)",
   },
   {
-    rule: "source-id",
-    file: "packages/ui/src/accounting/words.ts",
-    reason: "the label of the source event under Where this entry came from on the entry page",
-  },
-  {
-    rule: "chart-advanced",
-    file: "packages/ui/src/chart/messages.ts",
-    reason:
-      "the advanced columns of the chart (behind Show advanced columns) and the tag editor's fields name the tags",
-  },
-  {
-    rule: "chart-advanced",
-    file: "packages/ui/src/accounting/chart-words.ts",
-    reason:
-      "the cash-flow class and role key are under Advanced in the New account drawer, shut until asked for",
-  },
-  {
     rule: "iso-date",
     file: "packages/ui/src/statements/words.ts",
     text: "Year-month-day (2026-03-25)",
     reason: "the example of a file's date format, written the way the file writes it",
   },
-  // pending:begin
   {
-    rule: "source-id",
-    file: "packages/ui/src/accounting/entry-words.ts",
-    reason:
-      "the label of the source's ID, inside the disclosure 'Where this entry came from', which only a form opened for a source shows",
+    rule: "journal",
+    file: "packages/ui/src/history/words.ts",
+    text: "Journal Report",
+    reason: "Xero's own report name in the Xero export instructions",
   },
+  // pending:begin
   // pending:end
 ];
 

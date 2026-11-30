@@ -1,6 +1,7 @@
 import type { JSX } from "solid-js";
 import { buttonAttrs } from "../button";
 import { formatCount, formatDate } from "../format";
+import { UiLink } from "../kit/link";
 import type { ButtonLinkProps } from "../settings/button-link";
 import { historyWords as w } from "./words";
 
@@ -26,9 +27,9 @@ export function HistoryDone(props: {
           return props.link ? (
             props.link({ ...attrs, href: item.href, children: item.label })
           ) : (
-            <a {...attrs} href={item.href}>
+            <UiLink {...attrs} href={item.href}>
               {item.label}
-            </a>
+            </UiLink>
           );
         })}
       </p>

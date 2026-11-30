@@ -38,6 +38,11 @@ export {
   type BusinessEntityValues,
   type BusinessValues,
 } from "./business-form";
-export { listAccountLabel, setShowsAccountNumbers, showsAccountNumbers } from "./display";
+export {
+  formatTransactionDescription,
+  listAccountLabel,
+  setShowsAccountNumbers,
+  showsAccountNumbers,
+} from "./display";
 export { QuickEntryDialog, type QuickEntryDialogProps } from "./quick-entry-dialog";
 export { businessWords, quickWords, undoWords } from "./words";

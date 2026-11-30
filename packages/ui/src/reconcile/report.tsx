@@ -3,6 +3,8 @@ import { Button } from "../button";
 import { DateValue } from "../date-value";
 import { Money } from "../money";
 import { Notice } from "../notice";
+import { PageSkeleton } from "../skeleton";
+import { ReconcileEntryLink, type ReconcileOpenEntry } from "./record-lines";
 import type { ReconcileOutstandingView, ReportFileState } from "./types";
 import { words } from "./words";
 
@@ -19,6 +21,9 @@ export function ReconcileOutstanding(props: {
   /** Why it could not be worked out, in the service's words, when it could not. */
   error?: string | undefined;
   onRetry?: () => void;
+  /** Opens a line's entry beside the record instead of leading to its page. The view's lines carry their
+   * `journalId` for it. */
+  onOpenEntry?: ReconcileOpenEntry | undefined;
 }) {
   const headingId = `${createUniqueId()}-heading`;
   return (
@@ -30,7 +35,7 @@ export function ReconcileOutstanding(props: {
             <span class="rt-recon-column-count">
               {words.recordCount(view().lines.length)}
               <Show when={view().lines.length > 0}>
-                {" · "}
+                {" — "}
                 <span class="rt-recon-amount">
                   <Money value={view().total} />
                 </span>
@@ -59,9 +64,7 @@ export function ReconcileOutstanding(props: {
               </Show>
             </Notice>
           ) : (
-            <p role="status" class="rt-recon-state">
-              {words.outstandingLoading}
-            </p>
+            <PageSkeleton shape="rows" label={words.outstandingLoading} />
           )
         }
       >
@@ -88,7 +91,6 @@ export function ReconcileOutstanding(props: {
                   </dd>
                 </div>
               </dl>
-              <p class="rt-hint">{words.tieSentence}</p>
               <p class="rt-hint">{words.outstandingExplain}</p>
               <Show
                 when={view().lines.length > 0}
@@ -118,15 +120,8 @@ export function ReconcileOutstanding(props: {
                               <DateValue value={line.date} />
                             </td>
                             <td class="rt-recon-description">
-                              <bdi>{line.description}</bdi>
-                              <Show when={line.href}>
-                                {(href) => (
-                                  <a class="rt-recon-entry-link" href={href()}>
-                                    {words.viewEntry}
-                                    <span class="rt-sr-only"> {line.description}</span>
-                                  </a>
-                                )}
-                              </Show>
+                              <bdi>{line.description}</bdi>{" "}
+                              <ReconcileEntryLink line={line} onOpenEntry={props.onOpenEntry} />
                             </td>
                             <td class="amount rt-recon-amount">
                               <Money value={line.amount} />

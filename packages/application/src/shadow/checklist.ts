@@ -9,8 +9,35 @@
  *
  * A fact that could not be read is `null`, never zero: the verdict then says what could not be
  * checked and stays at "not yet". A missing check is never a pass. */
-import { sanitizeText } from "../ingest/text.ts";
+import { sanitizeText, shortDate } from "../ingest/text.ts";
 import { compareMoney, isMoney, parseMoney } from "../money.ts";
+
+const MAX_REASON_MESSAGE = 600;
+const reasonMessage = (text: string): string => sanitizeText(text, MAX_REASON_MESSAGE);
+
+/** Combine a lead sentence with an optional longer explanation without exceeding `max` characters,
+ * preferring complete sentences or a clean word boundary with an ellipsis. */
+function joinBounded(lead: string, detail: string, max = MAX_REASON_MESSAGE): string {
+  const cleanLead = sanitizeText(lead, max);
+  const cleanDetail = sanitizeText(detail, 1500);
+  if (!cleanDetail) return cleanLead;
+  const full = `${cleanLead} ${cleanDetail}`;
+  if (full.length <= max) return full;
+  const budget = max - cleanLead.length - 1;
+  if (budget <= 1) return cleanLead;
+  const sentences = cleanDetail.split(/(?<=[.!?])\s+/);
+  let kept = "";
+  for (const sentence of sentences) {
+    const next = kept ? `${kept} ${sentence}` : sentence;
+    if (next.length > budget) break;
+    kept = next;
+  }
+  if (kept.length > 0) return `${cleanLead} ${kept}`;
+  const cut = sanitizeText(cleanDetail, budget - 1);
+  const lastSpace = cut.lastIndexOf(" ");
+  const trimmed = lastSpace > Math.floor(budget / 2) ? cut.slice(0, lastSpace) : cut;
+  return `${cleanLead} ${trimmed}…`;
+}
 
 export type AccountKind = "bank" | "card";
 export type AccountReason = "chosen" | "reconciled" | "imported" | "cash";
@@ -302,7 +329,7 @@ export function evaluateStripe(stripe: StripeFacts): {
   const blocking: Reason[] = [];
   const attention: Reason[] = [];
   const note = (list: Reason[], code: string, message: string) =>
-    list.push({ code, section: "stripe", message });
+    list.push({ code, section: "stripe", message: reasonMessage(message) });
   if (!stripe.compared)
     note(
       blocking,
@@ -313,13 +340,18 @@ export function evaluateStripe(stripe: StripeFacts): {
     note(
       blocking,
       "stripe_differs",
-      `Stripe holds ${stripe.difference} that has not been imported. ${stripe.explanation}`.trim(),
+      joinBounded(
+        `Stripe holds ${stripe.difference} that has not been imported.`,
+        stripe.explanation,
+      ),
     );
   else if (stripe.stale)
     note(
       attention,
       "stripe_stale",
-      `Stripe's balance was last compared at ${stripe.readAt ?? "an unknown time"}. Sync again to refresh it.`,
+      stripe.readAt
+        ? `Stripe's balance was last checked on ${shortDate(stripe.readAt.slice(0, 10))}. Sync again to refresh it.`
+        : "Stripe's balance has not been checked recently. Sync again to refresh it.",
     );
   const { mismatched, waiting, held, unmatched } = stripe.payouts;
   if (mismatched > 0)
@@ -354,7 +386,7 @@ export function evaluateStripe(stripe: StripeFacts): {
     note(
       attention,
       "stripe_deposits_overdue",
-      `${overdue} booked Stripe ${plural(overdue, "payout was", "payouts were")} due at the bank${stripe.payouts.oldestOverdueOn ? ` (the oldest on ${stripe.payouts.oldestOverdueOn})` : ""} and ${plural(overdue, "has", "have")} no matched bank deposit. That is not normal for a payout that old: import the bank statement that covers ${plural(overdue, "its date", "those dates")}, or look in the bank for the deposit.`,
+      `${overdue} booked Stripe ${plural(overdue, "payout was", "payouts were")} due at the bank${stripe.payouts.oldestOverdueOn ? ` (oldest ${shortDate(stripe.payouts.oldestOverdueOn)})` : ""} and ${plural(overdue, "has", "have")} no matched bank deposit. That is not normal for a payout that old: import the bank statement that covers ${plural(overdue, "its date", "those dates")}, or look in the bank for the deposit.`,
     );
   return {
     result: {
@@ -500,10 +532,10 @@ function evaluateAccount(account: AccountFacts, period: PeriodFacts | null): Eva
   if (!active)
     return { result: { ...base, status: "no_activity", reasons: [] }, blocking, attention };
   const note = (list: Reason[], code: string, section: Section, message: string) =>
-    list.push({ code, section, message, accountId: account.id });
+    list.push({ code, section, message: reasonMessage(message), accountId: account.id });
   if (period !== null && !through) {
     const draft = account.draft
-      ? ` A draft for ${account.draft.statementDate} is open with a difference of ${account.draft.difference}.`
+      ? ` A draft for ${shortDate(account.draft.statementDate)} is open with a difference of ${account.draft.difference}.`
       : "";
     if (last === null)
       note(
@@ -517,7 +549,7 @@ function evaluateAccount(account: AccountFacts, period: PeriodFacts | null): Eva
         blocking,
         "not_through_period",
         "accounts",
-        `${label(account)} is reconciled through ${last.date}. Reconcile a statement dated on or after ${period.endsOn}.${draft}`,
+        `${label(account)} is reconciled through ${shortDate(last.date)}. Reconcile a statement dated on or after ${shortDate(period.endsOn)}.${draft}`,
       );
   }
   if (account.waiting && account.waiting.count > 0)
@@ -525,7 +557,7 @@ function evaluateAccount(account: AccountFacts, period: PeriodFacts | null): Eva
       blocking,
       "inbox_waiting",
       "inbox",
-      `${account.waiting.count} Inbox ${plural(account.waiting.count, "line", "lines")} for ${label(account)}${period ? ` dated through ${period.endsOn}` : ""} still ${plural(account.waiting.count, "needs", "need")} a decision or a posting${account.waiting.oldestOn ? ` (oldest ${account.waiting.oldestOn})` : ""}.`,
+      `${account.waiting.count} Inbox ${plural(account.waiting.count, "line", "lines")} for ${label(account)}${period ? ` through ${shortDate(period.endsOn)}` : ""} still ${plural(account.waiting.count, "needs", "need")} a decision or a posting${account.waiting.oldestOn ? ` (oldest ${shortDate(account.waiting.oldestOn)})` : ""}.`,
     );
   if (
     last !== null &&
@@ -536,7 +568,7 @@ function evaluateAccount(account: AccountFacts, period: PeriodFacts | null): Eva
       attention,
       "uncleared_before_statement",
       "accounts",
-      `${label(account)} has postings dated as early as ${account.uncleared.oldestOn} that are not on a reconciliation, though it is reconciled through ${last.date}. They are fine only if they are outstanding, such as a check not yet cashed.`,
+      `${label(account)} has postings dated as early as ${shortDate(account.uncleared.oldestOn)} that are not on a reconciliation, though it is reconciled through ${shortDate(last.date)}. They are fine only if they are outstanding, such as a check not yet cashed.`,
     );
   return {
     result: {
@@ -562,14 +594,18 @@ export function evaluateChecklist(facts: ChecklistFacts): ChecklistResult {
     blocking.push({
       code: "section_unavailable",
       section: gap.section,
-      message: `${gap.reason} Until it can be read, the month cannot be called ready.`,
+      message: reasonMessage(
+        `${gap.reason} Until it can be read, the month cannot be called ready.`,
+      ),
     });
 
   if (period !== null && period.status === "open" && !period.ended)
     blocking.push({
       code: "period_not_ended",
       section: "periods",
-      message: `${period.label} ends on ${period.endsOn}; it cannot close before then.`,
+      message: reasonMessage(
+        `${period.label} ends on ${shortDate(period.endsOn)}; it cannot close before then.`,
+      ),
     });
 
   // Until the period has ended there is nothing to prove yet: the one reason is the date.
@@ -588,7 +624,9 @@ export function evaluateChecklist(facts: ChecklistFacts): ChecklistResult {
       blocking.push({
         code: "inbox_waiting",
         section: "inbox",
-        message: `${facts.inbox.waiting} Inbox ${plural(facts.inbox.waiting, "line", "lines")}${period ? ` dated through ${period.endsOn}` : ""} still ${plural(facts.inbox.waiting, "needs", "need")} a decision or a posting${facts.inbox.oldestOn ? ` (oldest ${facts.inbox.oldestOn})` : ""}.`,
+        message: reasonMessage(
+          `${facts.inbox.waiting} Inbox ${plural(facts.inbox.waiting, "line", "lines")}${period ? ` through ${shortDate(period.endsOn)}` : ""} still ${plural(facts.inbox.waiting, "needs", "need")} a decision or a posting${facts.inbox.oldestOn ? ` (oldest ${shortDate(facts.inbox.oldestOn)})` : ""}.`,
+        ),
       });
     if (facts.cutover?.basis === "recorded" && facts.opening !== "posted")
       blocking.push({
@@ -608,7 +646,9 @@ export function evaluateChecklist(facts: ChecklistFacts): ChecklistResult {
       blocking.push({
         code: "backups_unavailable",
         section: "backups",
-        message: `${backups.reason ?? "The backups could not be checked."} Until they can be read, the month cannot be called ready.`,
+        message: reasonMessage(
+          `${backups.reason ?? "The backups could not be checked."} Until they can be read, the month cannot be called ready.`,
+        ),
       });
     else {
       if (backups.verifiedAt === null)
@@ -635,7 +675,9 @@ export function evaluateChecklist(facts: ChecklistFacts): ChecklistResult {
         blocking.push({
           code: "drill_failed",
           section: "backups",
-          message: `The last restore drill (${backups.drill.ranAt.slice(0, 10)}) failed. A backup that does not restore is not a backup.`,
+          message: reasonMessage(
+            `The last restore drill on ${shortDate(backups.drill.ranAt.slice(0, 10))} failed. A backup that does not restore is not a backup.`,
+          ),
         });
     }
   }

@@ -1,6 +1,6 @@
 import { createUniqueId, For, Show } from "solid-js";
 import { Button } from "../button";
-import { countText, exactTime, relativeTime, sizeText } from "./format";
+import { exactTime, relativeTime, sizeText } from "./format";
 import { words } from "./words";
 import type { ExportView, SafetyClock } from "./types";
 
@@ -44,8 +44,8 @@ export function ExportSection(props: {
                   <small>({relativeTime(props.clock, item.createdAt)})</small>
                 </span>
                 <small>
-                  {words.exportCounts(item.counts.journals, item.counts.accounts)} · ledger position{" "}
-                  {countText(item.head.sequence, props.clock.locale)} · {sizeText(item.bytes)}
+                  {words.exportCounts(item.counts.journals, item.counts.accounts)},{" "}
+                  {sizeText(item.bytes)}
                 </small>
                 <bdi class="rt-safe-path">{item.location}</bdi>
               </li>

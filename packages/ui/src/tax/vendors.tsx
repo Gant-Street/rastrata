@@ -1,21 +1,25 @@
-import { createUniqueId, For, type JSX, Show } from "solid-js";
+import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import { CheckField } from "../accounting-controls";
 import { Button } from "../button";
+import { Dialog } from "../dialog";
 import { formatCount, formatDate, formatDateRange, formatMoney } from "../format";
-import { Details, EmptyState } from "../kit";
+import { EmptyState, ListSearch, ToneMarker } from "../kit";
+import { UiLink } from "../kit/link";
 import { Money } from "../money";
 import { Notice, Status } from "../notice";
 import { ReportBusy } from "../reports/report-state";
-import { SAID_BY_THE_CHECKS, TaxWarnings } from "./warnings";
-import { TaxNotes } from "./worksheet";
+import { Segment } from "../segment";
 import type {
   TaxPayeeRowView,
+  TaxReportableAccountView,
   TaxVendorAttention,
   TaxVendorReporting,
   TaxVendorRowView,
   TaxVendorsData,
   TaxVendorW9,
 } from "./types";
+import { SAID_BY_THE_CHECKS, TaxWarnings } from "./warnings";
+import { TaxNotesTip } from "./worksheet";
 import { words } from "./words";
 
 const REPORTING_WORD: Record<TaxVendorReporting, string> = {
@@ -34,75 +38,97 @@ const ATTENTION_WORD: Record<TaxVendorAttention, string> = {
   method_unconfirmed: words.attentionMethod,
 };
 
-/** The reporting threshold for the year. The service says it; the numbers are the IRS's, read from its own
- * pages on the day shown. The figure is on the page; its exceptions and where it was read are one fold
- * under it, closed. */
-function Threshold(props: { data: TaxVendorsData }) {
-  const titleId = createUniqueId();
-  return (
-    <section class="rt-tax-threshold" aria-labelledby={titleId}>
-      <h3 id={titleId}>{words.thresholdLabel(props.data.threshold.taxYear)}</h3>
-      <p class="rt-tax-threshold-amount">
-        <Money value={props.data.threshold.amount} />
-      </p>
-      <Details summary={words.thresholdSources}>
-        <Show when={props.data.threshold.note}>
-          <p class="rt-hint">{props.data.threshold.note}</p>
-        </Show>
-        <ul class="rt-tax-sources">
-          <For each={props.data.threshold.sources}>
-            {(source) => (
-              <li>
-                <a href={source.url} rel="noopener noreferrer" target="_blank">
-                  {words.sourceRead(source.title, source.readOn)}
-                </a>
-              </li>
-            )}
-          </For>
-        </ul>
-      </Details>
-    </section>
-  );
-}
+/** An account worth showing first: one a person tracks, one the form's lines suggest, or one that has
+ * money in it this year. */
+const isPrimaryAccount = (account: TaxReportableAccountView): boolean =>
+  account.marked ||
+  account.suggested ||
+  (account.balance !== undefined && account.balance !== "0.00");
 
-/** The accounts a person marks as holding payments that may need a 1099. Only marked accounts are counted. */
-function ReportableAccounts(props: {
-  data: TaxVendorsData;
+/** The accounts a person tracks as holding payments that may need a 1099, chosen in a dialog: a search
+ * box, the suggested and active accounts first, then every other expense account. Each choice is saved
+ * as it is made (only tracked accounts are counted); Done closes it. */
+export function TaxAccountPicker(props: {
+  open: boolean;
+  accounts: readonly TaxReportableAccountView[];
   pendingId?: string | null | undefined;
   error?: string | undefined;
   onMark: (accountId: string, marked: boolean) => void;
+  onClose: () => void;
 }) {
-  const titleId = createUniqueId();
+  const [query, setQuery] = createSignal("");
+  const matches = createMemo(() => {
+    const text = query().trim().toLowerCase();
+    return text === ""
+      ? props.accounts
+      : props.accounts.filter(
+          (account) =>
+            account.name.toLowerCase().includes(text) || account.code.toLowerCase().includes(text),
+        );
+  });
+  const groups = createMemo(() => {
+    const primary = matches().filter(isPrimaryAccount);
+    const other = matches().filter((account) => !isPrimaryAccount(account));
+    return [
+      { key: "primary", label: words.pickerSuggested, accounts: primary },
+      { key: "other", label: words.pickerOther, accounts: other },
+    ].filter((group) => group.accounts.length > 0);
+  });
   return (
-    <section class="rt-tax-accounts" aria-labelledby={titleId}>
-      <h3 id={titleId}>{words.accountsTitle}</h3>
+    <Dialog
+      open={props.open}
+      class="rt-tax-pickerdialog"
+      onOpenChange={(open) => {
+        if (!open) props.onClose();
+      }}
+      title={words.pickerTitle}
+      closeLabel={words.formDialogClose}
+      footer={<Button variant="primary" label={words.pickerDone} onClick={props.onClose} />}
+    >
       <Show when={props.error}>
         <Notice title={props.error ?? ""} tone="error" role="alert" />
       </Show>
       <Show
-        when={props.data.accounts.length > 0}
+        when={props.accounts.length > 0}
         fallback={<EmptyState>{words.accountsNone}</EmptyState>}
       >
-        <ul class="rt-tax-accountchoices">
-          <For each={props.data.accounts}>
-            {(account) => (
-              <li>
-                <CheckField
-                  label={account.name}
-                  checked={account.marked}
-                  disabled={props.pendingId === account.accountId}
-                  onChange={(marked) => props.onMark(account.accountId, marked)}
-                />
-                <span class="rt-tax-accountcode">{account.code}</span>
-                <Show when={account.suggested && !account.marked}>
-                  <Status>{words.accountSuggested}</Status>
-                </Show>
-              </li>
-            )}
-          </For>
-        </ul>
+        <ListSearch
+          label={words.pickerSearch}
+          placeholder={words.pickerPlaceholder}
+          value={query()}
+          onInput={setQuery}
+        />
+        <Show
+          when={groups().length > 0}
+          fallback={<EmptyState live>{words.pickerNone}</EmptyState>}
+        >
+          <div class="rt-tax-picker">
+            <For each={groups()}>
+              {(group) => (
+                <section class="rt-tax-pickergroup" aria-label={group.label}>
+                  <h3>{group.label}</h3>
+                  <ul class="rt-tax-accountchoices">
+                    <For each={group.accounts}>
+                      {(account) => (
+                        <li>
+                          <CheckField
+                            label={account.name}
+                            checked={account.marked}
+                            disabled={props.pendingId === account.accountId}
+                            onChange={(marked) => props.onMark(account.accountId, marked)}
+                          />
+                          <span class="rt-tax-accountcode">{account.code}</span>
+                        </li>
+                      )}
+                    </For>
+                  </ul>
+                </section>
+              )}
+            </For>
+          </div>
+        </Show>
       </Show>
-    </section>
+    </Dialog>
   );
 }
 
@@ -123,24 +149,41 @@ function VendorRow(props: {
         >
           {vendor().name}
         </button>
-        <small>
-          {vendor().payeeKeys.join("; ")}
-          <Show when={props.row.meetsThreshold}> · {words.atOrOver}</Show>
-        </small>
+        <Show when={vendor().payeeKeys.length > 0}>
+          {" "}
+          <small>{vendor().payeeKeys.join("; ")}</small>
+        </Show>
+        <Show when={props.row.meetsThreshold}>
+          {" "}
+          <small>{words.atOrOver}</small>
+        </Show>
         <Show when={props.payeeHref}>
           {(href) => (
-            <small>
-              <a href={href()(vendor().id)} aria-label={words.vendorPayeeLinkFor(vendor().name)}>
-                {words.vendorPayeeLink}
-              </a>
-            </small>
+            <>
+              {" "}
+              <small>
+                <UiLink
+                  href={href()(vendor().id)}
+                  aria-label={words.vendorPayeeLinkFor(vendor().name)}
+                >
+                  {words.vendorPayeeLink}
+                </UiLink>
+              </small>
+            </>
           )}
         </Show>
       </th>
       <td>{REPORTING_WORD[vendor().reporting]}</td>
       <td>
         {W9_WORD[vendor().w9]}
-        <Show when={vendor().w9On}>{(date) => <small>{formatDate(date())}</small>}</Show>
+        <Show when={vendor().w9On}>
+          {(date) => (
+            <>
+              {" "}
+              <small>{formatDate(date())}</small>
+            </>
+          )}
+        </Show>
       </td>
       <td class="rt-number">
         <Money value={props.row.counted} />
@@ -174,6 +217,7 @@ function PayeeRow(props: { row: TaxPayeeRowView; onMake: (payee: string) => void
       <th scope="row">
         <span class="rt-tax-payee">{props.row.payee}</span>
         <Show when={props.row.ambiguous}>
+          {" "}
           <small>{words.payeeAmbiguous}</small>
         </Show>
       </th>
@@ -201,10 +245,12 @@ function PayeeRow(props: { row: TaxPayeeRowView; onMake: (payee: string) => void
   );
 }
 
-/** The 1099 vendor list for a year: the threshold, the accounts that are counted, each vendor with what it
- * was paid (what counts, what the processor reports, what the rules leave out), what each needs, and the
- * payees that are not vendors yet. A list, not a form: nothing is filed and no taxpayer identification
- * number is ever asked for. The payees and the totals are on the page when there is something in them. */
+/** The 1099 vendor list for a year. Three cells say where things stand: the reporting threshold (where
+ * it comes from is one help button away), the accounts tracked as holding contractor payments (chosen
+ * in a dialog), and how many vendors need something. Under them, the vendors with what each was paid
+ * (what counts, what the processor reports, what the rules leave out) and what each needs, and, when
+ * there are any, the payees that are not vendors yet, one segment over. A list, not a form: nothing is
+ * filed and no taxpayer identification number is ever asked for. */
 export function TaxVendorsView(props: {
   data: TaxVendorsData;
   busy?: boolean | undefined;
@@ -216,28 +262,87 @@ export function TaxVendorsView(props: {
   onMakeVendor: (payee: string) => void;
   /** Where a vendor is in Money by payee, for the link under its name. A vendor is a payee with the same id. */
   payeeHref?: ((vendorId: string) => string) | undefined;
-  exportControls?: JSX.Element;
-  /** Start with the notes open (stories and tests). */
-  notesOpen?: boolean | undefined;
+  /** Start with the account picker open (stories and tests). */
+  pickerOpen?: boolean | undefined;
+  /** Start on the payees (stories and tests). */
+  view?: "vendors" | "payees" | undefined;
 }) {
-  const vendorsId = createUniqueId();
-  const payeesId = createUniqueId();
-  const counting = () => props.data.accounts.some((account) => account.marked);
+  const listId = createUniqueId();
+  const [picking, setPicking] = createSignal(props.pickerOpen ?? false);
+  const [view, setView] = createSignal<"vendors" | "payees">(props.view ?? "vendors");
+  const tracked = () => props.data.accounts.filter((account) => account.marked).length;
+  const needing = () => props.data.vendors.filter((row) => row.attention.length > 0).length;
+  const hasPayees = () => props.data.payees.length > 0;
+  const showing = () => (hasPayees() ? view() : "vendors");
   return (
     <ReportBusy busy={props.busy ?? false}>
       <div class="rt-tax-vendors">
         <TaxWarnings warnings={props.data.warnings} omit={SAID_BY_THE_CHECKS} />
-        <Threshold data={props.data} />
-        <ReportableAccounts
-          data={props.data}
-          pendingId={props.pendingAccountId}
-          error={props.accountsError}
-          onMark={props.onMarkAccount}
-        />
+        <section class="rt-kpi rt-tax-kpi rt-tax-vendorsummary" aria-label={words.summaryVendors}>
+          <dl class="rt-kpi-grid" style={{ "--rt-kpi-cols": 3 }}>
+            <div class="rt-kpi-item" data-kpi="threshold">
+              <dt class="rt-kpi-label">
+                {words.thresholdCell}
+                <TaxNotesTip
+                  topic={words.thresholdTip}
+                  lead={props.data.threshold.note}
+                  notes={props.data.notes.filter((note) => note.key !== "threshold")}
+                  sources={props.data.threshold.sources}
+                />
+              </dt>
+              <dd class="rt-kpi-value">
+                <Money value={props.data.threshold.amount} />
+              </dd>
+            </div>
+            <div class="rt-kpi-item" data-kpi="tracked">
+              <dt class="rt-kpi-label">{words.trackedCell}</dt>
+              <dd class="rt-kpi-value" data-text="">
+                {tracked() === 0 ? words.trackedNone : words.accountsCount(tracked())}
+              </dd>
+              <dd class="rt-kpi-note">
+                <Button
+                  variant={tracked() === 0 ? "primary" : "secondary"}
+                  size="sm"
+                  label={words.chooseAccounts}
+                  onClick={() => setPicking(true)}
+                />
+              </dd>
+            </div>
+            <div
+              class="rt-kpi-item"
+              data-kpi="attention"
+              data-tone={needing() > 0 ? "attention" : undefined}
+            >
+              <dt class="rt-kpi-label">{words.attentionCell}</dt>
+              <dd class="rt-kpi-value" data-text="">
+                <Show
+                  when={needing() > 0}
+                  fallback={props.data.vendors.length > 0 ? words.allSet : words.nothingToReview}
+                >
+                  <ToneMarker tone="attention" />
+                  {words.attentionVendors(needing())}
+                </Show>
+              </dd>
+            </div>
+          </dl>
+        </section>
 
-        <section class="rt-tax-vendorlist" aria-labelledby={vendorsId}>
+        <section class="rt-tax-vendorlist" aria-labelledby={listId}>
           <div class="rt-tax-sectionhead">
-            <h3 id={vendorsId}>{words.vendorsList}</h3>
+            <h2 id={listId} class={hasPayees() ? "rt-sr-only" : undefined}>
+              {words.vendorsList}
+            </h2>
+            <Show when={hasPayees()}>
+              <Segment
+                label={words.workspaceLabel}
+                value={view()}
+                options={[
+                  { value: "vendors", label: words.vendorsTab(props.data.vendors.length) },
+                  { value: "payees", label: words.payeesTab(props.data.payees.length) },
+                ]}
+                onChange={setView}
+              />
+            </Show>
             <Button
               variant="secondary"
               size="sm"
@@ -245,56 +350,58 @@ export function TaxVendorsView(props: {
               onClick={props.onAddVendor}
             />
           </div>
-          <Show
-            when={props.data.vendors.length > 0}
-            fallback={<EmptyState>{words.vendorsNone}</EmptyState>}
-          >
-            <section
-              class="rt-table-scroll"
-              tabindex={0}
-              aria-label={words.tableScroll(words.vendorsList)}
+          <Show when={showing() === "vendors"}>
+            <Show
+              when={props.data.vendors.length > 0}
+              fallback={
+                <EmptyState mark="tax-folder" title={words.vendorsEmptyTitle} headingLevel={3}>
+                  {words.vendorsEmpty}
+                </EmptyState>
+              }
             >
-              <table class="rt-table rt-tax-vendortable">
-                <thead>
-                  <tr>
-                    <th scope="col">{words.vendorColumn}</th>
-                    <th scope="col">{words.vendorReporting}</th>
-                    <th scope="col">{words.vendorW9}</th>
-                    <th scope="col" class="rt-number">
-                      {words.vendorCounted}
-                    </th>
-                    <th scope="col" class="rt-number">
-                      {words.vendorCard}
-                    </th>
-                    <th scope="col" class="rt-number">
-                      {words.vendorOther}
-                    </th>
-                    <th scope="col">{words.vendorAttention}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <For each={props.data.vendors}>
-                    {(row) => (
-                      <VendorRow
-                        row={row}
-                        onEdit={props.onEditVendor}
-                        payeeHref={props.payeeHref}
-                      />
-                    )}
-                  </For>
-                </tbody>
-              </table>
-            </section>
+              <section
+                class="rt-table-scroll"
+                tabindex={0}
+                aria-label={words.tableScroll(words.vendorsList)}
+              >
+                <table class="rt-table rt-tax-vendortable">
+                  <thead>
+                    <tr>
+                      <th scope="col">{words.vendorColumn}</th>
+                      <th scope="col">{words.vendorReporting}</th>
+                      <th scope="col">{words.vendorW9}</th>
+                      <th scope="col" class="rt-number">
+                        {words.vendorCounted}
+                      </th>
+                      <th scope="col" class="rt-number">
+                        {words.vendorCard}
+                      </th>
+                      <th scope="col" class="rt-number">
+                        {words.vendorOther}
+                      </th>
+                      <th scope="col">{words.vendorAttention}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <For each={props.data.vendors}>
+                      {(row) => (
+                        <VendorRow
+                          row={row}
+                          onEdit={props.onEditVendor}
+                          payeeHref={props.payeeHref}
+                        />
+                      )}
+                    </For>
+                  </tbody>
+                </table>
+              </section>
+            </Show>
           </Show>
-        </section>
-
-        <Show when={props.data.payees.length > 0}>
-          <section class="rt-tax-payees" aria-labelledby={payeesId}>
-            <h3 id={payeesId}>{words.payeesTitle}</h3>
+          <Show when={showing() === "payees"}>
             <section
               class="rt-table-scroll"
               tabindex={0}
-              aria-label={words.tableScroll(words.payeesTitle)}
+              aria-label={words.tableScroll(words.payeesTab(props.data.payees.length))}
             >
               <table class="rt-table rt-tax-payeetable">
                 <thead>
@@ -325,10 +432,10 @@ export function TaxVendorsView(props: {
                 </tbody>
               </table>
             </section>
-          </section>
-        </Show>
+          </Show>
+        </section>
 
-        <Show when={counting()}>
+        <Show when={tracked() > 0}>
           <p class="rt-tax-totals" data-facts="">
             {words.totalsLine(
               formatMoney(props.data.totals.counted),
@@ -337,13 +444,15 @@ export function TaxVendorsView(props: {
             )}
           </p>
         </Show>
-        <div class="rt-tax-exports">{props.exportControls}</div>
-        {/* The threshold note is said with the threshold, above, with its sources. */}
-        <TaxNotes
-          notes={props.data.notes.filter((note) => note.key !== "threshold")}
-          defaultOpen={props.notesOpen}
-        />
       </div>
+      <TaxAccountPicker
+        open={picking()}
+        accounts={props.data.accounts}
+        pendingId={props.pendingAccountId}
+        error={props.accountsError}
+        onMark={props.onMarkAccount}
+        onClose={() => setPicking(false)}
+      />
     </ReportBusy>
   );
 }

@@ -1,4 +1,5 @@
 import { createUniqueId, For, Show } from "solid-js";
+import { UiLink } from "../kit/link";
 import { useUi } from "../locale";
 import { Pager } from "../pager";
 import { Amount } from "./amount";
@@ -32,7 +33,7 @@ export function AccountActivityView(props: {
   return (
     <div class="rt-report">
       <ReportContext
-        title={`${props.data.account.code} · ${props.data.account.name}`}
+        title={`${props.data.account.code} ${props.data.account.name}`}
         period={period()}
         basis={props.data.basis}
         bookName={props.bookName}
@@ -45,9 +46,11 @@ export function AccountActivityView(props: {
           : m().ledger.fiscalYearToDate}
       </p>
       <Show when={props.backHref}>
-        <p class="rt-report-no-print">
-          <a href={props.backHref}>{m().activity.back}</a>
-        </p>
+        {(back) => (
+          <p class="rt-report-no-print">
+            <UiLink href={back()}>{m().activity.back}</UiLink>
+          </p>
+        )}
       </Show>
       <section
         class="rt-table-scroll"
@@ -92,7 +95,7 @@ export function AccountActivityView(props: {
                     <DateValue value={line.date} />
                   </td>
                   <th scope="row">
-                    <a href={props.entryHref(line.journalId)}>{line.narration}</a>
+                    <UiLink href={props.entryHref(line.journalId)}>{line.narration}</UiLink>
                   </th>
                   <td class="rt-number">
                     <Amount value={line.debit} />
@@ -115,7 +118,7 @@ export function AccountActivityView(props: {
           <tfoot>
             <tr>
               <th scope="row" colspan={2}>
-                {m().activity.totals} · {m().activity.postings(props.data.count)}
+                {m().activity.totals} ({m().activity.postings(props.data.count)})
               </th>
               <td class="rt-number">
                 <Amount value={props.data.totalDebit} />

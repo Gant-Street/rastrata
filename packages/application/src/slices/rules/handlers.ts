@@ -85,7 +85,7 @@ function listWire(
     orderedBy: order?.madeBy ?? null,
     orderedAt: order?.madeAt ?? null,
     window: measured?.window ?? null,
-    rules: rules.map((rule) => {
+    rules: rules.slice(0, MAX_ACTIVE_RULES).map((rule) => {
       const usage = measured?.usage.get(rule.id);
       return { ...toRecord(rule, chart), ...(usage ? { usage } : {}) };
     }),
@@ -140,7 +140,7 @@ const get = async (input: Record<string, unknown>, { service }: SliceContext) =>
   const chart = await readChart(service);
   return {
     rule: toRecord(rule, chart),
-    history: readRevisions(service.store, rule.id).map(toRevision),
+    history: readRevisions(service.store, rule.id).slice(-1000).map(toRevision),
   };
 };
 

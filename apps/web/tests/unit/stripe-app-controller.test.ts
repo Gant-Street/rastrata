@@ -101,7 +101,7 @@ test("a connection that stopped says why in words, and the owner may connect aga
     "different Stripe account",
   );
   expect(viewOf("owner", stopped("stripe_mode_changed"), null).problem).toContain(
-    "real sales or practice data",
+    "live or test mode",
   );
   expect(viewOf("owner", stopped(null), null).problem).toBeNull();
 
@@ -369,7 +369,14 @@ test("the Stripe page is offered by either way to have Stripe: a tab of Settings
     },
     { path: "/settings/stripe", nav: { section: "settings", label: "Stripe", needs: "stripeApp" } },
   ];
-  const base = { accounts: true, banks: false, billing: false, agents: false, backups: false };
+  const base = {
+    accounts: true,
+    banks: false,
+    billing: false,
+    rampApp: false,
+    agents: false,
+    backups: false,
+  };
   expect(
     availableRoutes(routes, { ...base, connections: false, stripeApp: true }).map(
       (r) => r.nav.label,

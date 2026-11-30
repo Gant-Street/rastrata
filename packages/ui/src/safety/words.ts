@@ -120,7 +120,6 @@ export const words = {
   colMade: "Made",
   colWhy: "How",
   colSize: "Size",
-  colPosition: "Ledger position",
   colCheck: "Check",
   colActions: "Actions",
   reasonLabel: (reason: "manual" | "scheduled" | "startup" | "shutdown") =>
@@ -139,7 +138,6 @@ export const words = {
   verifyRow: (when: string) => `Check the backup made ${when}`,
   drillRow: (when: string) => `Test a restore of the backup made ${when}`,
   rowFailedHint: "The details say which check failed.",
-  positionHelp: "How far your ledger had got when the backup was taken.",
   unrecordedTitle: "Files in the backup folder that are not backups",
   unrecordedBody:
     "These have no valid record beside them, so Rastrata will not use or restore them. Leave them alone or remove them yourself.",

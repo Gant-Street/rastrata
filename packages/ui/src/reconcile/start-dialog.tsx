@@ -153,7 +153,7 @@ export function ReconcileStartDialog(props: {
       <Show when={list().length > 0}>
         <ErrorSummary errors={list()} title={words.startErrors} attempt={attempt()} />
       </Show>
-      <Show when={shown().form}>
+      <Show when={!props.retained && shown().form}>
         <Notice title={words.dialogError} tone="error" role="alert">
           {shown().form}
         </Notice>

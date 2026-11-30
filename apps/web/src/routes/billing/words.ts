@@ -15,5 +15,6 @@ export const billingWords = {
   manageBody:
     "Change the card, switch between monthly and yearly, see your invoices, or cancel, in Stripe's customer portal.",
   manage: "Manage subscription",
+  complimentaryHeadline: "Included in your plan",
   onlyOwner: "The billing owner of this workspace manages billing.",
 };

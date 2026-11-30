@@ -8,7 +8,7 @@ import type { Screen } from "./screen.ts";
 
 /** The places of the product (the header lists them in this order; Settings is last and apart): the four
  * a person works in, from the plan of 2026-11-11 (docs/reference/ux-simplify-plan.md). Every route belongs
- * to exactly one. Help is not a place: it is on no bar, its link is in the footer of every page, and its
+ * to exactly one. Help is not a place: it is on no bar, its link is an icon in the header of every page, and its
  * pages have a section of their own so that they sit under none of the others. */
 export type NavSection = "home" | "transactions" | "accounts" | "reports" | "settings" | "help";
 
@@ -23,6 +23,8 @@ export interface RouteNav {
   readonly label?: string;
   /** Sorts the tabs of a section: lower comes first. The first tab is where the section's link goes. */
   readonly order?: number;
+  /** Optional group heading in the vertical Settings rail ("Workspace", "Connections", "Books"). */
+  readonly group?: string;
   /** The page this one sits under (`/journal` for an entry; `/settings/bring-in` for Move from Xero). */
   readonly parent?: string;
   /** Other words a person might use for this page ("inbox" for For review); Search finds it by them. */

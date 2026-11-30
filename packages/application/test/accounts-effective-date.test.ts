@@ -29,8 +29,8 @@ test("an account dated on or before the latest entry is refused with the date to
     // The ledger's code stays; the words say which date the books are at and which to use.
     const [problem] = refused.problems;
     expect(problem.code).toBe("fiscal_period_admission");
-    expect(problem.message).toContain("dated 2026-03-10");
-    expect(problem.message).toContain(`Use ${suggested} or later`);
+    expect(problem.message).toContain("dated Mar 10, 2026");
+    expect(problem.message).toContain("Use Mar 11, 2026 or later");
     expect(problem.message).not.toContain("Configuration evolution");
   }
   // The day after the latest entry, the date the Accounts screen suggests, is accepted.

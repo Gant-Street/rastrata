@@ -52,6 +52,7 @@ bun run test
 | `packages/booklog/` | AGPL-3.0 | Hash-chained book log and snapshotting |
 | `packages/plugin-sdk/` | MIT | Zero-dependency SDK, runner, and test harness for Rastrata ingestion plugins |
 | `packages/plugin-stripe/` | MIT | Official Stripe payout, evidence, and bank-clearing plugin |
+| `packages/plugin-ramp/` | MIT | Official Ramp corporate card, pending authorizations, and OCR receipt plugin |
 | `packages/telemetry/` | AGPL-3.0 | Static OpenTelemetry metric and span catalog |
 | `packages/ui/` | AGPL-3.0 | SolidJS + Ark UI ledger design system |
 | `apps/api/` | AGPL-3.0 | Application HTTP server and single-file `rastrata-service` binary |

@@ -58,8 +58,9 @@ export const quickWords = {
   loadFailed: "Your accounts could not be read. Nothing was changed.",
   retry: "Try again",
   /** A request whose reply was lost. */
-  uncertain: "The last request may not have finished. Resume it before you start another.",
-  resume: "Resume original request",
+  uncertain:
+    "We could not confirm whether your last transaction saved. Check its status before starting another.",
+  resume: "Check status",
   /** Why a field is wrong, and what to do. */
   errors: {
     date: "Choose the date.",
@@ -134,7 +135,8 @@ export const undoWords = {
    * differ from that statement until the transaction is posted again. */
   afterReconciled:
     "It was already on a reconciliation, so your books differ from that statement until it is posted again.",
-  uncertain: "The last undo may not have finished. Resume it: nothing is done twice.",
+  uncertain:
+    "We could not confirm whether the undo finished. Check its status; nothing will be done twice.",
   /** The reason recorded when drafts are taken back to For review with Undo (a draft has nothing to reverse). */
   restoreReason: "Undone.",
 } as const;
@@ -201,6 +203,6 @@ export const businessWords = {
   failed: "Your changes could not be saved. Nothing was changed.",
   loadFailed: "Your settings could not be read.",
   retry: "Try again",
-  uncertain: "The last save may not have finished. Resume it: nothing is saved twice.",
-  resume: "Resume original request",
+  uncertain: "We could not confirm whether your settings saved. Check status before saving again.",
+  resume: "Check status",
 } as const;

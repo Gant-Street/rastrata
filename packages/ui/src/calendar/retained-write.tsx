@@ -9,7 +9,6 @@ export function RetainedWrite(props: { busy?: boolean; onResume: () => void }) {
   return (
     <Notice title={words.uncertainTitle} tone="review" role="status">
       <p>{words.retainedBody}</p>
-      <p>{words.retained}</p>
       <Button
         label={words.resume}
         variant="secondary"

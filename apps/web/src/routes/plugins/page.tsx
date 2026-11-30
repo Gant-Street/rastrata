@@ -25,16 +25,31 @@ export function PluginsPage() {
   const canConfigure = () => may(role(), "configure") && !workspaceReadOnly();
   const canManageTokens = () => may(role(), "provision") && !workspaceReadOnly();
 
-  const chart = createLoader(() => client.read("accounts.list", {}));
-  const pluginsLoader = createLoader(async () => {
-    const listed = await client.read("plugins.list", {});
-    const details = await Promise.all(
-      listed.plugins.map((summary) =>
-        client.read("plugins.status", { pluginId: summary.pluginId }),
-      ),
-    );
-    return details.map(toPluginDetailItem);
+  const chart = createLoader(() => client.read("accounts.list", {}), {
+    peek: () => client.peek("accounts.list", {}),
   });
+  const pluginsLoader = createLoader(
+    async () => {
+      const listed = await client.read("plugins.list", {});
+      const details = await Promise.all(
+        listed.plugins.map((summary) =>
+          client.read("plugins.status", { pluginId: summary.pluginId }),
+        ),
+      );
+      return details.map(toPluginDetailItem);
+    },
+    {
+      peek: () => {
+        const listed = client.peek("plugins.list", {});
+        if (!listed) return undefined;
+        const details = listed.plugins.map((summary) =>
+          client.peek("plugins.status", { pluginId: summary.pluginId }),
+        );
+        if (details.some((item) => item === undefined)) return undefined;
+        return details.map((item) => toPluginDetailItem(item as NonNullable<typeof item>));
+      },
+    },
+  );
 
   // Optimistic local overlay so toggles, saves, and removals respond in <100 ms.
   const [optimistic, setOptimistic] = createSignal<PluginDetailItem[] | null>(null);

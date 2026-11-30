@@ -94,6 +94,8 @@ export interface MembersOptions {
   readonly forget: () => void;
   /** The address of the page that lets a person choose a workspace. */
   readonly startPath: string;
+  /** Last known view for this workspace, so returning to Team paints on Frame 0 while `load()` confirms. */
+  readonly initial?: MembersView;
 }
 
 export class MembersController {
@@ -104,6 +106,10 @@ export class MembersController {
 
   constructor(options: MembersOptions) {
     this.#options = options;
+    if (options.initial) {
+      this.#state = { step: "ready", view: options.initial };
+      this.#me = options.initial.me;
+    }
   }
 
   get state(): MembersState {
@@ -150,15 +156,17 @@ export class MembersController {
       this.#set({ step: "problem", message: "No workspace is open." });
       return null;
     }
+    const [session, detail] = await Promise.all([
+      this.#me === null ? account.session() : Promise.resolve(null),
+      account.workspace(id),
+    ]);
     if (this.#me === null) {
-      const session = await account.session();
-      if (!session.ok || session.value === null) {
-        this.#fail(session.ok ? "You are signed out. Sign in again." : session.message);
+      if (!session?.ok || session.value === null) {
+        this.#fail(session && !session.ok ? session.message : "You are signed out. Sign in again.");
         return null;
       }
       this.#me = session.value;
     }
-    const detail = await account.workspace(id);
     if (!detail.ok) {
       this.#fail(detail.message);
       return null;

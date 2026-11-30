@@ -697,12 +697,15 @@ test("through the real ingestion pipeline: preview, commit, retry, re-import, an
   });
   // The balance check compares the bank's ledger balance with the books and shows the difference.
   expect(again.body.data.balances[0].difference).not.toBeNull();
-  // The same account as a CSV, from a different file, is a different source: it is not folded in.
+  // Importing the same account's transactions again as a CSV skips lines already brought in by QFX.
   const csv = await f.store(fixtureBytes("chase-checking.csv"));
   const imported = await f.call("import.commit", { sha256: csv, ledgerAccountId: "1010" }, id());
-  expect(imported.body.data.waiting).toBe(checking.count);
+  expect(imported.body.data).toMatchObject({
+    waiting: 0,
+    counts: { overlap: checking.count, new: 0 },
+  });
   const list = await f.call("inbox.list", {});
-  if (list.status === 200) expect(list.body.data.counts.total).toBe(checking.count * 2);
+  if (list.status === 200) expect(list.body.data.counts.total).toBe(checking.count);
 });
 
 test("the history lists committed imports newest first, with the file, the account and what each did", async () => {

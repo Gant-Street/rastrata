@@ -4,8 +4,9 @@ import { screen } from "../screen.ts";
 
 const StripePage = screen(() => import("./page.tsx"), "StripePage");
 
-// Stripe is one of the two cards on Settings, Connections; its page sits under that one. Where the service keeps no credential and so has no Connections page (a hosted one), the page
-// sits under Accounts, where Stripe has its row: an owner connects Stripe with the button there. Its address is what it always was.
+// Stripe is one of the two cards on Settings, Connections for self-hosted services; on the hosted service,
+// where the owner connects Stripe with one button, it lives directly in Settings under Connections (and is
+// also linked from Accounts).
 export const ui: LaneUi = {
   routes: [
     {
@@ -17,9 +18,10 @@ export const ui: LaneUi = {
       path: "/settings/stripe",
       component: whenTheServiceCan("stripe", StripePage),
       nav: {
-        section: "accounts",
+        section: "settings",
         label: "Stripe",
-        parent: "/accounts",
+        group: "Connections",
+        order: 45,
         needs: "stripeApp",
         keywords: ["stripe", "payouts", "connect", "sales", "fees"],
       },

@@ -5,6 +5,7 @@ import { catchallWords } from "../catchall/words";
 import { buttonAttrs } from "../button";
 import { formatCount } from "../format";
 import { ChevronRight } from "../icons";
+import { UiLink } from "../kit/link";
 import { Money } from "../money";
 import { type ChartGroup, type ChartGroupId, normalBalance } from "./chart-logic";
 import type { AccountView } from "./chart-types";
@@ -56,10 +57,13 @@ export function ChartGroups(props: ChartGroupsProps): JSX.Element {
             <Collapsible.Trigger class="rt-chart-group-head" disabled={props.searching === true}>
               <ChevronRight aria-hidden="true" class="rt-chart-group-chevron" />
               <span class="rt-chart-group-name">
-                {m().groups[group.id]}{" "}
-                <span class="rt-chart-group-count">
-                  <span aria-hidden="true">({formatCount(group.accounts.length)})</span>
-                  <span class="rt-sr-only">{m().groupCount(group.accounts.length)}</span>
+                <span aria-hidden="true">
+                  {m().groups[group.id]}{" "}
+                  <span class="rt-chart-group-count">({formatCount(group.accounts.length)})</span>
+                </span>
+                <span class="rt-sr-only">
+                  {m().groups[group.id]}
+                  {m().groupCount(group.accounts.length)}
                 </span>
               </span>
               <span class="rt-chart-group-total">
@@ -86,9 +90,9 @@ export function ChartGroups(props: ChartGroupsProps): JSX.Element {
                                 {account.code}
                               </span>
                             </Show>
-                            <a href={props.accountHref(account)}>
+                            <UiLink href={props.accountHref(account)}>
                               <bdi>{account.name}</bdi>
-                            </a>
+                            </UiLink>
                           </span>
                           <Show when={account.closedOn}>
                             <small class="rt-chart-note">

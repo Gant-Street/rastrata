@@ -44,7 +44,7 @@ export type ChartView = {
   withCurrent: (options: readonly RuleOption[], ids: readonly string[]) => readonly RuleOption[];
 };
 
-const nameOf = (account: AccountRow) => `${account.code} · ${account.name}`;
+const nameOf = (account: AccountRow) => `${account.code} ${account.name}`;
 
 export function chartView(accounts: readonly AccountRow[]): ChartView {
   const byId = new Map(accounts.map((account) => [account.id, account] as const));

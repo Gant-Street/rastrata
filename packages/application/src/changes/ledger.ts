@@ -73,12 +73,12 @@ export function isoInstant(value: string): string {
 
 const text = (value: string, max: number): string => sanitizeText(value, max);
 
-/** How a command was committed, in words. */
+/** How a command was committed, in words. Returns empty string when the change summary already states it. */
 export function howCommitted(operation: string | null): string {
-  if (operation === null) return "How it was committed was not recorded";
+  if (operation === null) return "";
   switch (operation) {
     case "operations.commit":
-      return "Committed a prepared plan";
+      return "";
     case "journal.post":
       return "Entered by hand and posted";
     case "inbox.post":
@@ -93,9 +93,7 @@ export function howCommitted(operation: string | null): string {
     case "book.configure":
       return "Set up the book";
     default:
-      return operation.startsWith("legacy.")
-        ? "Committed from an older screen"
-        : `Committed with ${text(operation, 60)}`;
+      return operation.startsWith("legacy.") ? "Committed from an older screen" : "";
   }
 }
 
@@ -169,7 +167,8 @@ function entryOf(context: Context, booked: BookedJournal): NonNullable<ChangeRec
     if (seen.has(id)) continue;
     seen.add(id);
     const account = context.accounts.get(id);
-    if (names.length < 8) names.push(account ? text(`${account.code} ${account.name}`, 160) : id);
+    if (names.length < 8)
+      names.push(account ? text(`${account.code} ${account.name}`, 160) : "Unavailable account");
   }
   return {
     journalId: booked.journal.id as string,
@@ -227,7 +226,7 @@ function configParts(revision: RevisionRecord): ConfigPart[] {
         kind: "account.closed",
         subject,
         sentence: () =>
-          `Closed account ${code} ${name}, so nothing more can be posted to it from ${account.closedOn}.`,
+          `Closed account ${code} ${name}, so nothing more can be posted to it from ${shortDate(account.closedOn as string)}.`,
       });
     } else if (
       was.name !== account.name ||

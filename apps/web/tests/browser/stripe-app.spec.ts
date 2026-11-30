@@ -303,7 +303,7 @@ test("an owner connects Stripe with the button, the first reading books every pa
     // The reading finishes by itself: the block says when, and the books are read again. Nobody was asked to save anything first.
     await expect(block.getByText(/^Updated /)).toBeVisible({ timeout: 60_000 });
     await expect(rows).toHaveCount(6);
-    await expect(main.getByText("New payouts are imported every day.")).toBeVisible();
+    await expect(main.getByText("New payouts sync automatically.")).toBeVisible();
     // A payout in the books is not marked; the way to match its bank deposit is the cell itself.
     await expect(rows.getByRole("link", { name: "Match", exact: true })).toHaveCount(5);
     await expect(rows.filter({ hasText: "Returned to Stripe" })).toHaveCount(1);

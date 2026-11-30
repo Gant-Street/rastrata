@@ -255,8 +255,8 @@ export async function tieOutReport(
   });
 
   const byAccount = new Map(accounts.map((account) => [account.accountId, account]));
-  const periods: TieoutPeriod[] = results.map((result) => {
-    const rows: TieoutAccount[] = result.accounts.map((item) => {
+  const periods: TieoutPeriod[] = results.slice(0, 60).map((result) => {
+    const rows: TieoutAccount[] = result.accounts.slice(0, 500).map((item) => {
       const role = byAccount.get(item.accountId)?.role ?? item.role;
       const explained =
         item.status === "differs" && item.residual === 0n && item.unmatched !== null;
@@ -283,13 +283,13 @@ export async function tieOutReport(
       from: result.from,
       to: result.to,
       xeroReconciled: result.xeroReconciled,
-      notReconciled: result.xeroNotReconciled.map((bank) => ({
+      notReconciled: result.xeroNotReconciled.slice(0, 60).map((bank) => ({
         code: bank.code,
         name: bank.name,
         through: bank.through,
       })),
       accounts: rows,
-      unmapped: result.unmapped.map((item) => ({
+      unmapped: result.unmapped.slice(0, 500).map((item) => ({
         code: item.code,
         name: item.name,
         net: formatMoney(item.net),

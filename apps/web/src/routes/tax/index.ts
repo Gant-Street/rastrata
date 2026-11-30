@@ -3,8 +3,8 @@ import { screen } from "../screen.ts";
 
 const TaxPage = screen(() => import("./page.tsx"), "TaxPage");
 
-/** Taxes is a page under Reports: the list's Tax time group opens it on each of its five tools (worksheet,
- * year-end pack, 1099 vendors, sales tax, accountant pack). */
+/** Taxes is a page under Reports: the list's Tax time group opens it on each of its four tools (worksheet,
+ * 1099 vendors, sales tax, export for the CPA). */
 export const ui: LaneUi = {
   routes: [
     {
@@ -21,6 +21,8 @@ export const ui: LaneUi = {
           "sales tax",
           "year-end pack",
           "accountant pack",
+          "cpa packet",
+          "export",
           "worksheet",
         ],
       },

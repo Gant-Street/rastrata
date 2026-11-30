@@ -44,7 +44,7 @@ export function chartOptions(accounts: readonly AccountRow[]): BankfeedChartOpti
         account.closedOn === null &&
         !STRIPE_ROLE_KEYS.has(account.tags?.roleKey ?? ""),
     )
-    .map((account) => ({ value: account.id, label: `${account.code} · ${account.name}` }));
+    .map((account) => ({ value: account.id, label: `${account.code} ${account.name}` }));
 }
 
 const UNSUPPORTED: Readonly<Record<string, string>> = {

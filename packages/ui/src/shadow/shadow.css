@@ -348,16 +348,12 @@
 /* Three steps, side by side where there is room: what to do next is short, and it should not push the rest of
    the page (the start date and where each statement source begins) off the screen. */
 .rt-shadow-next ol {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: var(--rt-space-3) var(--rt-space-6);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rt-space-2);
   margin: var(--rt-space-2) 0 0;
   padding: 0;
   list-style: none;
-}
-
-.rt-shadow-next a {
-  font-weight: 700;
 }
 
 /* The month's sections are headed like the page's other tables, not like the page. */

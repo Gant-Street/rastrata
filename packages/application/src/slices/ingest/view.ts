@@ -1,8 +1,10 @@
 /** Turns stored rows into the shapes the Inbox operations return, and answers the counting
  * questions (how many lines in each status, per source). Nothing here changes anything. */
 import type {
+  EntryAttachmentInput,
   InboxCounts,
   InboxDecision,
+  InboxEnrichment,
   InboxItem,
   InboxLine,
   InboxProposal,
@@ -12,6 +14,7 @@ import type { StoredProposal } from "../../ingest/proposals.ts";
 import { sanitizeText } from "../../ingest/text.ts";
 import type { BankLine, IngestLine, LedgerEvent } from "../../ingest-types.ts";
 import type { ApplicationStore } from "../../storage.ts";
+import { pendingCount } from "./pending.ts";
 import type { ReconciledLine } from "./reconciled.ts";
 import { type ItemRow, type ItemStatus, parseFlags } from "./store.ts";
 
@@ -50,6 +53,17 @@ export function toInboxLine(line: IngestLine): InboxLine {
     ...(bank.counterparty !== undefined ? { counterparty: bank.counterparty } : {}),
     ...(bank.reference !== undefined ? { reference: bank.reference } : {}),
     ...(bank.runningBalance !== undefined ? { runningBalance: bank.runningBalance } : {}),
+    ...(bank.memo !== undefined ? { memo: bank.memo } : {}),
+    ...(bank.attachments !== undefined && bank.attachments.length > 0
+      ? {
+          attachments: bank.attachments.map((att) => ({
+            sha256: att.sha256,
+            kind: att.kind,
+            ...(att.filename !== undefined ? { filename: att.filename } : {}),
+            ...(att.summary !== undefined ? { summary: att.summary } : {}),
+          })),
+        }
+      : {}),
   };
 }
 
@@ -135,6 +149,39 @@ export function toInboxDecision(stored: string): InboxDecision {
         value: link.value,
       }))
     : undefined;
+  const rawEnrichment =
+    decision.enrichment && typeof decision.enrichment === "object"
+      ? (decision.enrichment as Record<string, unknown>)
+      : null;
+  const enrichment: InboxEnrichment | undefined = rawEnrichment
+    ? {
+        ...(text(rawEnrichment.workpaper) !== undefined
+          ? { workpaper: text(rawEnrichment.workpaper) as string }
+          : {}),
+        ...(text(rawEnrichment.externalRef) !== undefined
+          ? { externalRef: text(rawEnrichment.externalRef) as string }
+          : {}),
+        ...(text(rawEnrichment.payeeId) !== undefined
+          ? { payeeId: text(rawEnrichment.payeeId) as string }
+          : {}),
+        ...(text(rawEnrichment.taxTag) !== undefined
+          ? { taxTag: text(rawEnrichment.taxTag) as NonNullable<InboxEnrichment["taxTag"]> }
+          : {}),
+        ...(typeof rawEnrichment.businessPct === "number"
+          ? { businessPct: rawEnrichment.businessPct }
+          : {}),
+        ...(Array.isArray(rawEnrichment.attachments)
+          ? {
+              attachments: (rawEnrichment.attachments as EntryAttachmentInput[]).map((att) => ({
+                sha256: att.sha256,
+                kind: att.kind,
+                ...(att.filename !== undefined ? { filename: att.filename } : {}),
+                ...(att.summary !== undefined ? { summary: att.summary } : {}),
+              })),
+            }
+          : {}),
+      }
+    : undefined;
   const kind = text(decision.kind) as InboxDecision["kind"];
   return {
     kind,
@@ -155,6 +202,7 @@ export function toInboxDecision(stored: string): InboxDecision {
       ? { coveredBy: text(decision.coveredBy) as string }
       : {}),
     ...(links ? { links } : {}),
+    ...(enrichment && Object.keys(enrichment).length > 0 ? { enrichment } : {}),
   };
 }
 
@@ -278,7 +326,8 @@ export function inboxCounts(
   counts.covered = covered;
   counts.postable = counts.drafted - coveredDrafted;
   counts.toReview = counts.new + counts.proposed - covered;
-  return counts;
+  const pending = pendingCount(store, scope);
+  return pending > 0 ? { ...counts, pending } : counts;
 }
 
 /** One provider account with its mapping, cutover date and counts, or null if it is unknown. */

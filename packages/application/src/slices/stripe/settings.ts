@@ -188,7 +188,7 @@ export function resolveRoles(
         state: "missing",
         accountId: null,
         code: null,
-        problem: `No account is chosen for ${label}, and no open account carries the role key ${role}. Choose one here, or give an account that role key in your chart of accounts.`,
+        problem: `No account is chosen for ${label}. Choose one in Stripe settings or assign that role in your chart of accounts.`,
       };
     if (tagged.length > 1)
       return {
@@ -196,13 +196,13 @@ export function resolveRoles(
         state: "ambiguous",
         accountId: null,
         code: null,
-        problem: `Accounts ${codes(tagged)} all carry the role key ${role}, so Rastrata cannot tell which is ${label}. Choose one here, or leave the key on one account.`,
+        problem: `Accounts ${codes(tagged)} are all assigned to ${label}, so Rastrata cannot tell which to use. Choose one in Stripe settings or keep the role on a single account.`,
       };
     const wrong = wrongKind(only);
     if (wrong)
       return unusable(
         only,
-        `${wrong} It carries the role key ${role}: choose another account here, or move the key.`,
+        `${wrong} Choose another account in Stripe settings, or reassign it in your chart of accounts.`,
       );
     return { ...base, state: "tagged", accountId: only.id, code: only.code, problem: null };
   });
@@ -314,9 +314,12 @@ export function applyConfigure(
     accountKey: current.accountKey,
   };
   if (!isDate(next.syncFrom) || next.syncFrom < "2000-01-01" || next.syncFrom > addDays(today, 1))
-    invalid("syncFrom must be a real date no later than today.", "input.syncFrom");
+    invalid("The start date must be a real date no later than today.", "input.syncFrom");
   if (!isTimeZone(next.timeZone))
-    invalid("timeZone must be an IANA time zone such as America/Denver or UTC.", "input.timeZone");
+    invalid(
+      "The time zone must be a valid IANA time zone, such as America/Denver or UTC.",
+      "input.timeZone",
+    );
   validateMapping(next.mapping, chart);
   return next;
 }

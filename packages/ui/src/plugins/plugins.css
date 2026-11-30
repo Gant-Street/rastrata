@@ -239,20 +239,25 @@
   font-size: 0.875rem;
 }
 
-.rt-plugin > .rt-details {
-  padding-inline: clamp(1rem, 2vw, 1.25rem);
+/* Configure, at the foot of each plugin block, with "Saved" beside it after a save. */
+.rt-plugin-configure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rt-space-3);
+  padding: 0.75rem clamp(1rem, 2vw, 1.25rem);
+  border-top: 1px solid var(--rt-divider);
 }
 
 .rt-plugin-summary-line p {
   margin: 0;
 }
 
-/* Options fold inside each plugin block. */
+/* The Configure sheet's form. */
 .rt-plugin-form {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--rt-space-4);
-  padding-top: var(--rt-space-3);
 }
 
 .rt-plugin-section-title {
@@ -351,11 +356,13 @@
   min-width: 0;
 }
 
+/* A tab's panel in the install dialog, a step below the tab list. */
 .rt-plugin-catalog {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--rt-space-3);
   min-width: 0;
+  padding-top: var(--rt-space-3);
 }
 
 .rt-plugin-catalog-list {

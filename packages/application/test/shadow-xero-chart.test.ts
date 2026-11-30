@@ -119,6 +119,26 @@ test("a file with no header, or a header and no accounts, says so", () => {
   );
 });
 
+test("bank accounts with blank codes in real Xero exports are kept and keyed by name", () => {
+  const text = csv([
+    ["*Code", "*Name", "*Type", "*Tax Code", "Balance"],
+    ["", "BUS COMPLETE CHK", "Bank", "Tax Exempt", "2608.73"],
+    ["", "Cash (Checking)", "Bank", "Tax Exempt", "22622.51"],
+    ["", "E. LAWSON", "Bank", "Tax Exempt", "-1360.57"],
+    ["200", "Sales", "Revenue", "Tax on Sales", "13805.00"],
+  ]);
+  const chart = parseXeroChart(text);
+  expect(chart.issues).toEqual([]);
+  expect(
+    chart.accounts.map((a) => ({ code: a.code, name: a.name, bank: a.bank, role: a.role })),
+  ).toEqual([
+    { code: "BUS COMPLETE CHK", name: "BUS COMPLETE CHK", bank: true, role: "asset" },
+    { code: "Cash (Checking)", name: "Cash (Checking)", bank: true, role: "asset" },
+    { code: "E. LAWSON", name: "E. LAWSON", bank: true, role: "asset" },
+    { code: "200", name: "Sales", bank: false, role: "income" },
+  ]);
+});
+
 test("hostile cells are text: cleaned, bounded and never followed", () => {
   const text = csv([
     ["*Code", "*Name", "*Type", "Balance", "Description"],

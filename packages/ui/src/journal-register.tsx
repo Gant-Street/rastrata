@@ -30,6 +30,7 @@ import { Money } from "./money";
 import { Button } from "./button";
 import { Notice, Status } from "./notice";
 import { EmptyState } from "./kit/empty-state";
+import { UiLink } from "./kit/link";
 import { FilterFold, FilterFoldButton, FilterFoldPanel } from "./kit/filter-fold";
 import { ListSearch } from "./kit/list-search";
 import { CalendarField, CheckField } from "./accounting-controls";
@@ -39,9 +40,13 @@ import {
   accountFlow,
   correctionNote,
   entryDirection,
+  outsideFilterSelectionCount,
   plainNarration,
+  serverRegisterFilters,
   sideText,
 } from "./accounting-logic";
+import { formatDate } from "./format";
+import { formatTransactionDescription } from "./entries/display";
 import { registerActionsId, RowMenu } from "./accounting/row-menu";
 import { useUi } from "./locale";
 import type {
@@ -92,8 +97,8 @@ export const selectionActionId = (id: string): string => `rt-register-selection-
 export type JournalRegisterProps = {
   state: "ready" | "loading" | "empty" | "error" | "refreshing";
   compact?: boolean;
-  /** What stands at the start of the line of tools, before the search box: the page's views ("For review ·
-   * All"). With it the list is a view of a page and carries no heavy rule of its own above its tools. */
+  /** What stands at the start of the line of tools, before the search box: the page's views ("For review",
+   * "All"). With it the list is a view of a page and carries no heavy rule of its own above its tools. */
   lead?: JSX.Element;
   entries: RegisterEntry[];
   accounts: readonly AccountChoice[];
@@ -132,6 +137,10 @@ export type JournalRegisterProps = {
   /** While the book's calendar is being read, or when it could not be. */
   fiscalState?: "ready" | "loading" | "error" | undefined;
   entryHref?: (entry: RegisterEntry) => string | undefined;
+  /** Opens a posted entry beside the list (the host's transaction sheet) instead of leading to its page, so the
+   * filters, the page and the scroll stay as they are. Given the entry and the button that was pressed, for the
+   * focus to go back to. A draft still leads to `entryHref`. */
+  onOpenEntry?: ((entry: RegisterEntry, trigger: HTMLElement | null) => void) | undefined;
   footnote?: string;
   /** Turns on the Type filter: the types to offer (`bank`, `stripe`, `manual`, `opening`). */
   typeOptions?: readonly string[];
@@ -336,37 +345,35 @@ export function JournalRegister(props: JournalRegisterProps) {
     table.resetColumnFilters();
     setQuery("");
   };
-  const hasFilters = () =>
-    props.server
-      ? Boolean(
-          props.server.text ||
-            props.server.from ||
-            props.server.to ||
-            props.server.accountId ||
-            props.server.status ||
-            props.server.type,
-        )
-      : Boolean(query() || columnFilters().length);
+  const activeFilters = createMemo<readonly { id: string; value: unknown }[]>(() =>
+    props.server ? serverRegisterFilters(props.server) : columnFilters(),
+  );
+  const hasFilters = () => Boolean(query() || activeFilters().length > 0);
   /** How many of the folded filters are on (the search is in the open, so it is not one of them). */
-  const filtersOn = () =>
-    props.server
-      ? [
-          props.server.from && props.server.to,
-          props.server.accountId,
-          props.server.status,
-          props.server.type,
-        ].filter(Boolean).length
-      : columnFilters().length;
-  const filterLabel = (id: string, value: unknown) =>
-    id === "accounts"
-      ? m().filterAccount(
-          props.accounts.find((account) => account.value === (value as string[])[0])?.label ?? "",
-        )
-      : id === "isoDate"
-        ? m().filterDates(...(value as [string, string]))
-        : id === "type"
-          ? m().filterType(m().types[String(value)] ?? String(value))
-          : m().filterStatus(ui.messages.status[String(value)] ?? String(value));
+  const filtersOn = () => activeFilters().length;
+  const outsideCount = createMemo(() =>
+    outsideFilterSelectionCount(
+      selected(),
+      props.server
+        ? props.entries.map((entry) => entry.id)
+        : table.getFilteredRowModel().rows.map((row) => row.id),
+      props.server ? { page: props.server.page, count: props.server.count } : undefined,
+    ),
+  );
+  const filterLabel = (id: string, value: unknown) => {
+    if (id === "accounts") {
+      const accountId = (value as string[])[0] ?? "";
+      return m().filterAccount(
+        props.accounts.find((account) => account.value === accountId)?.label ?? accountId,
+      );
+    }
+    if (id === "isoDate") {
+      const [from = "", to = ""] = (value as readonly string[]) ?? [];
+      return from && to ? m().filterDates(from, to) : `Dates: ${formatDate(from || to)}`;
+    }
+    if (id === "type") return m().filterType(m().types[String(value)] ?? String(value));
+    return m().filterStatus(ui.messages.status[String(value)] ?? String(value));
+  };
   const returnFocus = () => {
     const trigger = entryButtons.get(inspected()?.id ?? "");
     return trigger?.isConnected ? trigger : (searchInput ?? null);
@@ -424,7 +431,9 @@ export function JournalRegister(props: JournalRegisterProps) {
    * gave it unless that adds something. */
   const spokenOf = (entry: RegisterEntry) => entry.description?.trim() || entry.reference;
   const descriptionOf = (entry: RegisterEntry) =>
-    plainNarration(spokenOf(entry), entry.id, props.corrections, m().entryNumber);
+    formatTransactionDescription(
+      plainNarration(spokenOf(entry), entry.id, props.corrections, m().entryNumber),
+    );
   /** What the row's link says: the description, or the entry's number when it was given none. */
   const nameOf = (entry: RegisterEntry) => descriptionOf(entry).trim() || labelOf(entry);
   /** The state a row says, and only when it is not simply posted: a draft, or an entry that was reversed
@@ -437,7 +446,10 @@ export function JournalRegister(props: JournalRegisterProps) {
         : undefined;
   const referenceNote = (entry: RegisterEntry) => {
     const reference = entry.reference.trim();
-    return reference && reference !== spokenOf(entry).trim() ? reference : "";
+    if (!reference || reference === spokenOf(entry).trim()) return "";
+    if (/^(?:stripe:)?po_[A-Za-z0-9_]+$/i.test(reference)) return "";
+    const formatted = formatTransactionDescription(reference);
+    return formatted && formatted !== descriptionOf(entry).trim() ? formatted : "";
   };
   const calendarFocus = () =>
     props.focusedDate ??
@@ -523,8 +535,8 @@ export function JournalRegister(props: JournalRegisterProps) {
                       .map((account) => ({
                         value: account.value,
                         label: account.name
-                          ? `${account.name} · ${account.code ?? account.value}`
-                          : `${account.label} · ${account.path}`,
+                          ? `${account.name} (${account.code ?? account.value})`
+                          : `${account.label} — ${account.path}`,
                       })),
                   ]}
                 />
@@ -582,7 +594,7 @@ export function JournalRegister(props: JournalRegisterProps) {
                   onClick={() => setQuery("")}
                 />
               </Show>
-              <For each={columnFilters()}>
+              <For each={activeFilters()}>
                 {(filter) => (
                   <Button
                     variant="secondary"
@@ -610,13 +622,11 @@ export function JournalRegister(props: JournalRegisterProps) {
           <div class="rt-register-selection-bar">
             <div class="rt-register-selection-info">
               <strong dir="auto">{m().selectedAcross(selected().length)}</strong>
-              <span class="rt-register-selection-outside" dir="auto">
-                {m().outsideFilters(
-                  selected().filter(
-                    (id) => !table.getFilteredRowModel().rows.some((row) => row.id === id),
-                  ).length,
-                )}
-              </span>
+              <Show when={outsideCount() > 0}>
+                <span class="rt-register-selection-outside" dir="auto">
+                  {m().outsideFilters(outsideCount())}
+                </span>
+              </Show>
             </div>
             <div class="rt-row">
               <Show when={props.onReviewSelected}>
@@ -676,12 +686,17 @@ export function JournalRegister(props: JournalRegisterProps) {
                   when={hasFilters()}
                   fallback={
                     <EmptyState
+                      mark="ledger-start"
                       title={m().noEntriesTitle}
                       action={
                         props.newEntryHref ? (
-                          <a href={props.newEntryHref} class="rt-button" data-variant="primary">
+                          <UiLink
+                            href={props.newEntryHref}
+                            class="rt-button"
+                            data-variant="primary"
+                          >
                             {m().createFirst}
-                          </a>
+                          </UiLink>
                         ) : undefined
                       }
                     >
@@ -691,10 +706,11 @@ export function JournalRegister(props: JournalRegisterProps) {
                 >
                   <EmptyState
                     live
+                    mark="filter-empty"
                     title={m().noMatchesTitle}
                     action={
                       <Button
-                        label={columnFilters().length ? m().resetFilters : m().clearSearch}
+                        label={activeFilters().length > 0 ? m().resetFilters : m().clearSearch}
                         variant="secondary"
                         onClick={clearFilters}
                       />
@@ -799,31 +815,52 @@ export function JournalRegister(props: JournalRegisterProps) {
                         <td role="cell" class="rt-register-cell-date">
                           <DateValue value={row.original.isoDate} />
                         </td>
-                        {/* The description is the way into the entry: a link to its own page (where its
-                            number is), or, in a list whose entries have no page, the button that
-                            opens it beside the list. A state is said only when it is not the normal
-                            one: a draft, or an entry that was reversed. */}
+                        {/* The description is the way into the entry: a button that opens a posted entry
+                            in the host's sheet beside the list, a link to its own page (where its number
+                            is), or, in a list whose entries have no page, the button that opens it beside
+                            the list. A state is said only when it is not the normal one: a draft, or an
+                            entry that was reversed. */}
                         <th scope="row" role="rowheader" class="rt-register-cell-description">
                           <Show
-                            when={props.entryHref?.(row.original)}
+                            when={
+                              props.onOpenEntry && row.original.status !== "Draft"
+                                ? props.onOpenEntry
+                                : undefined
+                            }
                             fallback={
+                              <Show
+                                when={props.entryHref?.(row.original)}
+                                fallback={
+                                  <button
+                                    ref={(element) => entryButtons.set(row.id, element)}
+                                    type="button"
+                                    class="rt-register-entry-button"
+                                    onClick={() => {
+                                      setInspected({ ...row.original });
+                                      setInspectorOpen(true);
+                                    }}
+                                  >
+                                    <bdi>{nameOf(row.original)}</bdi>
+                                  </button>
+                                }
+                              >
+                                {(href) => (
+                                  <UiLink class="rt-register-entry-link" href={href()}>
+                                    <bdi>{nameOf(row.original)}</bdi>
+                                  </UiLink>
+                                )}
+                              </Show>
+                            }
+                          >
+                            {(open) => (
                               <button
-                                ref={(element) => entryButtons.set(row.id, element)}
                                 type="button"
                                 class="rt-register-entry-button"
-                                onClick={() => {
-                                  setInspected({ ...row.original });
-                                  setInspectorOpen(true);
-                                }}
+                                data-entry-id={row.original.id}
+                                onClick={(event) => open()(row.original, event.currentTarget)}
                               >
                                 <bdi>{nameOf(row.original)}</bdi>
                               </button>
-                            }
-                          >
-                            {(href) => (
-                              <a class="rt-register-entry-link" href={href()}>
-                                <bdi>{nameOf(row.original)}</bdi>
-                              </a>
                             )}
                           </Show>
                           <Show when={stateOf(row.original)}>

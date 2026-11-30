@@ -17,11 +17,14 @@ import type {
   TaxWorksheet,
 } from "../../client-contracts.gen.ts";
 import { ApplicationError } from "../../errors.ts";
+import { proseDate } from "../../reports/dates.ts";
 import { labelsOf, type YearClose, yearClose } from "../../tax/close.ts";
 import type { SliceContext } from "../types.ts";
 import { callOperation } from "./operations.ts";
 
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
+const clip = (text: string, max: number): string =>
+  text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
 
 /** A read of another lane that may fail: its own refusal means "could not be checked". */
 async function attempt<T>(work: () => Promise<T>): Promise<T | null> {
@@ -51,7 +54,7 @@ function periodsCheck(close: YearClose): TaxCheck {
       title: "Periods closed",
       detail: `All ${ended.length} ${plural(ended.length, "period", "periods")} that have ended in this range ${plural(ended.length, "is", "are")} closed with a current close.${
         close.state === "closed" && close.last
-          ? ` The last close, for ${close.last.label}, was recorded at book revision ${close.last.closingRevision}.`
+          ? ` The last close was for ${close.last.label} ${close.last.startsOn.slice(0, 4)}.`
           : ""
       }`,
     };
@@ -134,29 +137,38 @@ async function reconcileCheck(context: SliceContext, to: string, today: string):
     (row) => row.lastReconciledDate === null || row.lastReconciledDate < target,
   );
   const describe = (row: (typeof tracked)[number]) =>
-    `${row.account.name} ${row.lastReconciledDate === null ? "has never been reconciled" : `is reconciled to ${row.lastReconciledDate}`}`;
+    `${row.account.name} ${row.lastReconciledDate === null ? "has never been reconciled" : `is reconciled through ${proseDate(row.lastReconciledDate)}`}`;
   if (to > today)
     return {
       key: "reconcile",
       status: "ok",
       title: "Accounts reconciled",
-      detail: `The year is not over. ${tracked.map(describe).join("; ")}.`,
+      detail: clip(
+        `The year is not over. ${tracked
+          .slice(0, 4)
+          .map(describe)
+          .join("; ")}${tracked.length > 4 ? "; and more" : ""}.`,
+        900,
+      ),
     };
   return behind.length === 0
     ? {
         key: "reconcile",
         status: "ok",
         title: "Accounts reconciled",
-        detail: `Every tracked account is reconciled to ${target} or later.`,
+        detail: `Every tracked account is reconciled through ${proseDate(target)} or later.`,
       }
     : {
         key: "reconcile",
         status: "attention",
         title: "Accounts reconciled",
-        detail: `${behind.length} of ${tracked.length} ${plural(tracked.length, "account is", "accounts are")} not reconciled to ${target}: ${behind
-          .slice(0, 4)
-          .map(describe)
-          .join("; ")}${behind.length > 4 ? "; and more" : ""}.`,
+        detail: clip(
+          `${behind.length} of ${tracked.length} ${plural(tracked.length, "account is", "accounts are")} not reconciled through ${proseDate(target)}: ${behind
+            .slice(0, 4)
+            .map(describe)
+            .join("; ")}${behind.length > 4 ? "; and more" : ""}.`,
+          900,
+        ),
         href: "/reconcile",
         count: behind.length,
       };
@@ -215,7 +227,7 @@ function salesCheck(sales: TaxSalesSummary): TaxCheck {
       status: "unknown",
       title: "Sales tax",
       detail:
-        "No liability account is tagged tax.sales, so sales tax could not be checked. If you collect sales tax, tag the account that holds it in your chart of accounts. If you do not, there is nothing to do.",
+        "No liability account is marked for sales tax, so sales tax could not be checked. If you collect sales tax, tag the account that holds it in your chart of accounts. If you do not, there is nothing to do.",
       href: "/accounts",
     };
   const codes = new Set(sales.warnings.map((warning) => warning.code));
@@ -300,14 +312,14 @@ export async function taxChecks(
       key: "books_start",
       status: "attention",
       title: "Start of the books",
-      detail: `The books start on ${input.booksStartOn}. Activity from ${worksheet.from} until then is in your earlier system, not here.`,
+      detail: `The books start on ${proseDate(input.booksStartOn)}. Activity from ${proseDate(worksheet.from)} until then is in your earlier system, not here.`,
     });
   if (worksheet.to > today)
     checks.push({
       key: "year_not_ended",
       status: "attention",
       title: "Year not over",
-      detail: `The range ends on ${worksheet.to}, after today (${today}). These are the figures so far.`,
+      detail: `The range ends on ${proseDate(worksheet.to)}, after today (${proseDate(today)}). These are the figures so far.`,
     });
   return checks;
 }

@@ -14,7 +14,9 @@ import { createStore } from "solid-js/store";
 import { Dynamic } from "solid-js/web";
 import { Button } from "../button";
 import { ErrorSummary } from "../error-summary";
-import { Details } from "../kit/details";
+import { Dialog } from "../dialog";
+import { formatCount } from "../format";
+import { useUi } from "../locale";
 import { Notice } from "../notice";
 import { TextField } from "../text-field";
 import {
@@ -43,6 +45,9 @@ import { PageSkeleton } from "../skeleton";
 import { ChoiceCards, ChoiceCheck } from "./choice-cards";
 import { mergeChartMessages, type ChartMessageOverrides } from "./messages";
 import { StepIndicator } from "./step-indicator";
+
+/** The button on the review that opens the chart the wizard will create, with how many accounts it holds. */
+const previewLabel = (count: number): string => `Preview chart (${formatCount(count)})`;
 
 export interface ChartRequest {
   readonly templateId: string;
@@ -153,9 +158,10 @@ export function SetupWizard(props: SetupWizardProps): JSX.Element {
   const errorFor = (id: string) => problems().find((problem) => problem.id === id)?.message ?? "";
   const addOn = (id: string) => choices.addOns.includes(id);
   const taxYear = () => clampTaxYear(choices.firstYear, props.taxYears);
-  // The review is the summary and the Create book button. The chart is a long list, folded under its
-  // heading for whoever wants to look.
+  // The review is the summary and the Create book button. The chart is a long list, so it opens in a sheet
+  // at the side for whoever wants to look, and the review stays short.
   const [chartOpen, setChartOpen] = createSignal(false);
+  const ui = useUi();
   // The choices arrived after the wizard opened: the first type of business is chosen, as it is when they are there from the start.
   createEffect(() => {
     const first = props.templates[0];
@@ -480,25 +486,35 @@ export function SetupWizard(props: SetupWizardProps): JSX.Element {
                   </Notice>
                 </Match>
                 <Match when={chart.status === "ready"}>
-                  <Details
-                    summary={m().review.chartHeading(chart.accounts.length)}
+                  <div class="rt-wizard-preview">
+                    <Button
+                      variant="secondary"
+                      label={previewLabel(chart.accounts.length)}
+                      aria-haspopup="dialog"
+                      onClick={() => setChartOpen(true)}
+                    />
+                  </div>
+                  <Dialog
                     open={chartOpen()}
                     onOpenChange={setChartOpen}
-                  >
-                    <div class="rt-stack">
-                      <p class="rt-wizard-lead">
+                    placement="end"
+                    title={m().review.chartHeading(chart.accounts.length)}
+                    closeLabel={ui.messages.dialog.close}
+                    description={
+                      <>
                         <Show when={primaryForm()}>
                           {(form) => `${m().review.taxNotice(formShortName(form()))} `}
                         </Show>
                         {m().review.chartChange}
-                      </p>
-                      <ChartPreview
-                        accounts={chart.accounts}
-                        taxForms={chart.taxForms}
-                        messages={props.messages ?? {}}
-                      />
-                    </div>
-                  </Details>
+                      </>
+                    }
+                  >
+                    <ChartPreview
+                      accounts={chart.accounts}
+                      taxForms={chart.taxForms}
+                      messages={props.messages ?? {}}
+                    />
+                  </Dialog>
                 </Match>
               </Switch>
             </div>,

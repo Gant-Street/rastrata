@@ -2,6 +2,7 @@ import { type JSX, Show } from "solid-js";
 import { Button, buttonAttrs } from "../button";
 import { formatFiguresInText } from "../format";
 import { EmptyState } from "../kit";
+import { UiLink } from "../kit/link";
 import { Notice } from "../notice";
 import { words } from "./words";
 
@@ -29,9 +30,9 @@ export function TaxState(props: {
             props.renderLink ? (
               props.renderLink("/", words.noBookLink)
             ) : (
-              <a {...buttonAttrs({ variant: "secondary" })} href="/">
+              <UiLink {...buttonAttrs({ variant: "secondary" })} href="/">
                 {words.noBookLink}
-              </a>
+              </UiLink>
             )
           }
         >

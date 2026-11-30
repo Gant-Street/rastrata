@@ -39,10 +39,10 @@ function legsOf(item: InboxItemView): readonly InboxLegView[] {
 }
 
 /** The name a person knows an account by in a list: its name (with its number before it when the owner
- * asked for numbers), or whatever identifies it when the chart does not list it. */
+ * asked for numbers), or a plain fallback when the chart does not list it. */
 export function nameOfAccount(accounts: readonly AccountOption[], id: string): string {
   const found = accounts.find((account) => account.value === id);
-  if (!found) return id;
+  if (!found) return "Unavailable account";
   return listAccountLabel(found.label, found.code);
 }
 

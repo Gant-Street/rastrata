@@ -153,15 +153,21 @@ export function checkProposal(raw: unknown, check: ProposalCheck): ProposalOutco
   return { ok: true, proposal: { id: proposalId(body), ...body } };
 }
 
-/** Best first. A match to an entry that is already booked always comes first, whatever else is
- * suggested: every other suggestion would make a new entry for a payment that is already in the
- * books, so what a person sees and accepts first must be the one that makes none. Then more
- * confident, then by proposer and kind so ties are stable, then by id. */
+/** Best first. A match to an entry that is already booked always comes first, followed by a
+ * cross-source duplicate exclusion, whatever else is suggested: every other suggestion would make
+ * a new entry for a payment that is already in the books, so what a person sees and accepts first
+ * must be the one that makes none. Then more confident, then by proposer and kind so ties are
+ * stable, then by id. */
 export function orderProposals(proposals: readonly StoredProposal[]): StoredProposal[] {
-  const makesNoEntry = (proposal: StoredProposal): number => (proposal.kind === "match" ? 0 : 1);
+  const rank = (proposal: StoredProposal): number =>
+    proposal.kind === "match"
+      ? 0
+      : proposal.kind === "exclude" && proposal.proposer === "duplicate"
+        ? 1
+        : 2;
   return [...proposals].sort(
     (left, right) =>
-      makesNoEntry(left) - makesNoEntry(right) ||
+      rank(left) - rank(right) ||
       right.confidence - left.confidence ||
       (left.proposer < right.proposer ? -1 : left.proposer > right.proposer ? 1 : 0) ||
       (left.kind < right.kind ? -1 : left.kind > right.kind ? 1 : 0) ||

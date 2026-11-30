@@ -2,7 +2,7 @@
 
 At the end of a year an accountant usually wants two things from you: your books, in a form they can open
 without logging in to anything, and a way to send back the entries they would make (accruals, depreciation, a
-correction) that you can read before any of it touches your books. **Pack for your accountant**, under **Reports**, **Tax time**,
+correction) that you can read before any of it touches your books. **Export & CPA**, under **Reports**, **Tax time**,
 does both.
 
 <!-- help: skip -->
@@ -30,9 +30,13 @@ For why an import is drafts only, and what the tool does and does not know, see
 
 ## Send them your books
 
-1. Open **Reports**, then **Pack for your accountant** under **Tax time**, and choose the **tax year**.
-2. Press **Build the accountant pack**. The page lists each file, what it is and its size (**Pack details** at the foot has the book revision
-   and the SHA-256 of the manifest and of each file):
+1. Open **Reports**, then **Export & CPA** under **Tax time**, and choose the **tax year**.
+2. Press **Download CPA packet (zip)** to build and save everything in one archive — the year-end financial
+   statements, the tax worksheet, the 1099 and sales tax lists, the full ledger, reconciliations, change log and
+   adjusting-entries template, all from one book revision with a single SHA-256 `manifest.json`. Or open
+   **Other exports** beside it for the standalone **Accountant workpapers pack (zip)**, **Year-end summary pack (zip)**,
+   or blank **Adjusting entries template (CSV)**. After a download, the page lists each file, what it is and its size
+   (**Pack details** has the book revision and the SHA-256 of the manifest and of each file):
    - `README.md`: what is in the folder, how to send entries back (the columns, the rules, an example), what is
      not in it, how to read `changes.csv` and the reconciliation files, how to check it.
    - `chart-of-accounts.csv`: every account as it stood on the last day of the year, with its type, normal side,
@@ -62,16 +66,12 @@ For why an import is drafts only, and what the tool does and does not know, see
    - `trial-balance.csv` and `general-ledger.csv`: the same exports the Reports screen makes, byte for byte.
    - `adjusting-entries-template.csv`: the header row alone.
    - `manifest.json`: every file with its size and SHA-256.
-3. **Download the accountant pack (zip)** and send it. Nothing in it requires Rastrata to read. An entry that
-   a correction replaced is listed too, with a link both ways, because an accountant wants the history; the trial
-   balance and ledger are the net.
-4. The year-end pack ([Get your books ready for tax time](get-your-books-ready-for-tax-time.md)) carries the
-   statements, the worksheet and the 1099 and sales tax lists. To hand your accountant everything in one
-   archive, choose **Download CPA packet (zip)** — it combines the accountant pack, the year-end statements,
-   the tax worksheet, 1099 schedules, and a single SHA-256 `manifest.json` from one book revision.
+3. Send the zip to your accountant. Nothing in it requires Rastrata to read. An entry that a correction replaced
+   is listed too, with a link both ways, because an accountant wants the history; the trial balance and ledger are
+   the net.
 
-If the page reads the books again and they have moved on, it marks the pack as no longer current and offers to
-build it again; a pack already saved is never changed.
+If the page reads the books again and they have moved on, it marks the last download listing as no longer current so
+you can download a fresh copy; a pack already saved is never changed.
 
 ## Take their entries back
 
@@ -90,7 +90,7 @@ Each entry has at least two lines and its debits equal its credits. Dates are ye
 plain decimals only on purpose: `03/04/2026` and `250,00` mean different things in different places, and a guess
 here would be a wrong entry.
 
-1. On **Pack for your accountant**, under **Bring their adjusting entries in**, press **Choose a file** and pick the CSV.
+1. On **Export & CPA**, under **Bring their adjusting entries in**, press **Choose a file** and pick the CSV.
    Press **Check the file**. The file is read in your browser and sent to Rastrata as text; nothing is run or opened.
 2. **What importing would do** shows every entry with its lines, and a status in words:
    - **New**: importing would save a draft.

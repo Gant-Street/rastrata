@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { type APIRequestContext, expect, type Locator, type Page, test } from "@playwright/test";
 import axe from "axe-core";
 import { setChecked, transactionRow } from "../support/accounting";
-import { chartRow, openAccount, openAccountDetails, showWholeChart } from "../support/chart";
+import { chartRow, openAccount, showWholeChart } from "../support/chart";
 import { shown } from "../support/shown";
 
 declare global {
@@ -302,20 +302,23 @@ test("the owner asks to watch Other expenses from the chart, and the chart says 
   await showWholeChart(page);
   await expect(chartRow(page, "Other expenses").getByText("Watched at month end")).toHaveCount(0);
 
-  // Watching is offered on an account's own page, under Account details. An account that is neither an
+  // Watching is offered in the account header's More actions menu. An account that is neither an
   // expense nor an income is not offered it, nor is one that is another key's.
-  const watchButton = page.getByRole("button", { name: /^(Watch|Stop watching) this account$/ });
+  const watchItem = page.getByRole("menuitem", { name: /^(Watch|Stop watching) this account$/ });
+  const moreMenu = () => page.getByRole("button", { name: /^More actions for / });
   await openAccount(page, "Checking");
-  await openAccountDetails(page);
-  await expect(page.getByRole("button", { name: "Edit tags", exact: true })).toBeVisible();
-  await expect(watchButton).toHaveCount(0);
+  await moreMenu().click();
+  await expect(page.getByRole("menuitem", { name: "Edit tags", exact: true })).toBeVisible();
+  await expect(watchItem).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await openAccount(page, "Sales");
-  await openAccountDetails(page);
-  await expect(watchButton).toHaveCount(0);
+  await moreMenu().click();
+  await expect(watchItem).toHaveCount(0);
+  await page.keyboard.press("Escape");
 
   await openAccount(page, "Other expenses");
-  await openAccountDetails(page);
-  await page.getByRole("button", { name: "Watch this account", exact: true }).click();
+  await moreMenu().click();
+  await page.getByRole("menuitem", { name: "Watch this account", exact: true }).click();
   const watch = page.getByRole("dialog", { name: "Watch Other expenses" });
   await expect(watch).toBeVisible();
   await expect(watch).toContainText(
@@ -327,8 +330,8 @@ test("the owner asks to watch Other expenses from the chart, and the chart says 
   await watch.getByRole("button", { name: "Watch this account" }).click();
   await expect(page.getByText("Other expenses is watched at month end.")).toBeVisible();
   await expect(watch).toHaveCount(0);
-  // Focus is back on the button that opened the dialog, which now offers to stop.
-  await expect(page.getByRole("button", { name: "Stop watching this account" })).toBeFocused();
+  // Focus is back on the header menu button that opened the dialog.
+  await expect(moreMenu()).toBeFocused();
 
   // The books say the same: one account carries the mark.
   const chart = await api(request, "accounts.list", {});
@@ -339,12 +342,15 @@ test("the owner asks to watch Other expenses from the chart, and the chart says 
   expect(errors).toEqual([]);
 
   // Stopping is offered on the account that is watched, and nothing else about the books changes.
-  await page.getByRole("button", { name: "Stop watching this account" }).click();
+  await moreMenu().click();
+  await page.getByRole("menuitem", { name: "Stop watching this account" }).click();
   const stop = page.getByRole("dialog", { name: "Stop watching Other expenses" });
   await expect(stop).toContainText("Nothing in your books changes.");
   await stop.getByRole("button", { name: "Cancel" }).click();
   await expect(stop).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Stop watching this account" })).toBeVisible();
+  await moreMenu().click();
+  await expect(page.getByRole("menuitem", { name: "Stop watching this account" })).toBeVisible();
+  await page.keyboard.press("Escape");
 
   // The chart says it is watched, under the account's name.
   await page.goto("/accounts");
@@ -550,8 +556,8 @@ test("a reply that is lost on the way is resumed after a reload, and nothing is 
     return route.abort("connectionreset");
   });
   await change.getByRole("button", { name: /^Move 2 transactions$/ }).click();
-  await expect(change.getByText("Waiting for the answer")).toBeVisible();
-  await expect(change.getByRole("button", { name: "Resume" })).toBeEnabled();
+  await expect(change.getByText("Could not confirm your last change")).toBeVisible();
+  await expect(change.getByRole("button", { name: "Check status" })).toBeEnabled();
   // Moving is not offered beside a request that is waiting.
   await expect(change.getByRole("button", { name: /^Move 2 transactions$/ })).toHaveCount(0);
   await shot(page, "change-account-waiting");
@@ -567,13 +573,13 @@ test("a reply that is lost on the way is resumed after a reload, and nothing is 
   const waiting = page
     .getByRole("status")
     .filter({ hasText: /\S/ })
-    .filter({ hasText: "A change of account is waiting for an answer" });
+    .filter({ hasText: "Previous account change needs confirmation" });
   await expect(waiting).toBeVisible();
   await shot(page, "change-account-waiting-page");
-  await waiting.getByRole("button", { name: "Resume" }).click();
+  await waiting.getByRole("button", { name: "Check status" }).click();
   const again = dialog(page);
-  await expect(again.getByText("Waiting for the answer")).toBeVisible();
-  await again.getByRole("button", { name: "Resume" }).click();
+  await expect(again.getByText("Could not confirm your last change")).toBeVisible();
+  await again.getByRole("button", { name: "Check status" }).click();
   await expect(again.getByText("2 transactions moved to Meals.")).toBeVisible();
   await again.getByRole("button", { name: "Done" }).click();
   await expect(again).toHaveCount(0);

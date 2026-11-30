@@ -2,6 +2,7 @@ import { createSignal, For, type JSX, Show } from "solid-js";
 import { Button, buttonAttrs } from "../button";
 import { DateField } from "../date-field";
 import { formatCount, formatDate, formatFiguresInText, formatMoney } from "../format";
+import { UiLink } from "../kit/link";
 import { Notice } from "../notice";
 import type { ButtonLinkProps } from "../settings/button-link";
 import { ImportFileDrop } from "../statements/file-drop";
@@ -11,10 +12,12 @@ import { historyWords } from "./words";
 const w = historyWords.compare;
 const ZERO = "0.00";
 
-/** Focused trial balance check for a year: reads As at date and YTD columns automatically when present,
+/** Focused trial balance check for a year: reads As of date and YTD columns automatically when present,
  * highlights discrepancies with one orange top rule and orange cell, and offers inline Close when tied. */
 export function HistoryCompare(props: {
   fiscalYear?: number | null | undefined;
+  /** Suppress the inner heading/subtitle when the page header already displays them. */
+  hideTitle?: boolean | undefined;
   fileName?: string | undefined;
   fileSize?: number | undefined;
   state: "idle" | "reading" | "uploading" | "error";
@@ -73,44 +76,51 @@ export function HistoryCompare(props: {
           ? "rt-history-block rt-history-block--attention rt-history-compare"
           : "rt-history-block rt-history-compare"
       }
-      aria-labelledby="rt-history-compare-title"
+      aria-labelledby={props.hideTitle ? undefined : "rt-history-compare-title"}
     >
-      <div class="rt-history-compare-head">
-        <div>
-          <h2 id="rt-history-compare-title">
-            {props.fiscalYear ? w.yearTitle(props.fiscalYear) : w.title}
-          </h2>
-          <Show when={props.fileName || shownDate()}>
-            <p class="rt-hint">
-              {[props.fileName, shownDate() ? `As at ${formatDate(shownDate() as string)}` : null]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
+      <Show when={!props.hideTitle || (props.result && !missingDateOnly() && !needsManualDate())}>
+        <div class="rt-history-compare-head">
+          <Show when={!props.hideTitle} fallback={<div />}>
+            <div>
+              <h2 id="rt-history-compare-title">
+                {props.fiscalYear ? w.yearTitle(props.fiscalYear) : w.title}
+              </h2>
+              <Show when={props.fileName || shownDate()}>
+                <p class="rt-hint">
+                  {[
+                    props.fileName,
+                    shownDate() ? `As of ${formatDate(shownDate() as string)}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                </p>
+              </Show>
+            </div>
+          </Show>
+          <Show when={props.result && !missingDateOnly() && !needsManualDate()}>
+            <div class="rt-history-actions-group">
+              <Button
+                variant="secondary"
+                size="sm"
+                label={w.changeDate}
+                disabled={props.busy}
+                onClick={() => setEditingDate(true)}
+              />
+              <Show when={props.onReset}>
+                {(reset) => (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    label={w.differentFile}
+                    disabled={props.busy}
+                    onClick={() => reset()()}
+                  />
+                )}
+              </Show>
+            </div>
           </Show>
         </div>
-        <Show when={props.result && !missingDateOnly() && !needsManualDate()}>
-          <div class="rt-history-actions-group">
-            <Button
-              variant="secondary"
-              size="sm"
-              label={w.changeDate}
-              disabled={props.busy}
-              onClick={() => setEditingDate(true)}
-            />
-            <Show when={props.onReset}>
-              {(reset) => (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  label={w.differentFile}
-                  disabled={props.busy}
-                  onClick={() => reset()()}
-                />
-              )}
-            </Show>
-          </div>
-        </Show>
-      </div>
+      </Show>
 
       <div class="rt-stack">
         <Show when={!props.result || props.result.problemCount > 0 || missingDateOnly()}>
@@ -209,9 +219,9 @@ export function HistoryCompare(props: {
                             {props.link ? (
                               props.link({ ...closeAttrs, href: "/periods", children: w.next })
                             ) : (
-                              <a {...closeAttrs} href="/periods">
+                              <UiLink {...closeAttrs} href="/periods">
                                 {w.next}
-                              </a>
+                              </UiLink>
                             )}
                           </p>
                         </Show>

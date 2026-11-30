@@ -281,7 +281,8 @@ describe("it fails loudly instead of giving a figure that may be wrong", () => {
       const behind = await other.owner.call("reconcile.report", { id: done.record.id });
       expect(behind.status).toBe(409);
       expect(behind.body.error.code).toBe("reconcile_report_unavailable");
-      expect(behind.body.error.message).toMatch(/revision 99999/);
+      expect(behind.body.error.message).toMatch(/newer state of the books/);
+      expect(behind.body.error.message).not.toMatch(/book revision/);
     } finally {
       await other.close();
     }

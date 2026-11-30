@@ -102,9 +102,9 @@ test("only an open asset or liability that is not a Stripe account may take a fe
     chartAccount({ id: "h", code: "1100", role: "asset", tags: { roleKey: "cash" } }),
   ]);
   expect(options).toEqual([
-    { value: "a", label: "1000 · Business Checking" },
-    { value: "b", label: "2000 · Company Card" },
-    { value: "h", label: "1100 · Account 1100" },
+    { value: "a", label: "1000 Business Checking" },
+    { value: "b", label: "2000 Company Card" },
+    { value: "h", label: "1100 Account 1100" },
   ]);
 });
 

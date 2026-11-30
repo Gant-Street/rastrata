@@ -16,10 +16,12 @@
  * The built-in proposers are here too: the transfer matcher and the matcher to existing entries.
  * They are ordinary registrations; nothing about them is special to the pipeline. */
 import type { BookState } from "@rastrata/kernel";
-import { addDays, sanitizeText } from "../../ingest/text.ts";
+import { addDays, sanitizeText, shortDate } from "../../ingest/text.ts";
 import { sha256Hex, stableStringify } from "../../ingest/hash.ts";
 import {
+  CROSS_SOURCE_DUPLICATE_DAYS,
   DEFAULT_MATCH_CONFIG,
+  chooseCrossSourceDuplicate,
   chooseTransfer,
   journalConfidence,
   rankJournals,
@@ -235,10 +237,90 @@ function journalProposer(config: MatchConfig): Proposer {
   };
 }
 
+/** A bank line that matches an already-posted or drafted line from a different source on the same
+ * chart account within ±3 days (for example a CSV import using transaction date and a later OAuth
+ * or bank feed sync using settlement date). Proposes excluding the duplicate, which never writes
+ * to a closed period. */
+function duplicateProposer(): Proposer {
+  return {
+    name: "duplicate",
+    propose(item: IngestItem, context: ProposalContext): readonly Proposal[] {
+      const line = item.line;
+      if (line.kind !== "bankLine" || item.ledgerAccountId === null || !context.nearby) return [];
+      if (item.flags?.includes("foreign_currency") || !isMoney(line.amount)) return [];
+      if (parseMoney(line.amount) === 0n) return [];
+      const others = context
+        .nearby({
+          amount: line.amount,
+          from: addDays(line.postedOn, -CROSS_SOURCE_DUPLICATE_DAYS),
+          to: addDays(line.postedOn, CROSS_SOURCE_DUPLICATE_DAYS),
+          kind: "bankLine",
+          statuses: ["posted", "drafted"],
+          limit: 50,
+        })
+        .filter(
+          (other) =>
+            other.id !== item.id &&
+            other.ledgerAccountId !== null &&
+            other.ledgerAccountId === item.ledgerAccountId &&
+            other.line.kind === "bankLine" &&
+            other.line.currency === line.currency &&
+            !(other.line.provider === line.provider && other.line.accountKey === line.accountKey),
+        );
+      if (others.length === 0) return [];
+      const choice = chooseCrossSourceDuplicate(
+        {
+          date: line.postedOn,
+          description: line.description,
+          ...(line.counterparty !== undefined ? { counterparty: line.counterparty } : {}),
+        },
+        others.flatMap((other) =>
+          other.line.kind === "bankLine" &&
+          (other.status === "posted" || other.status === "drafted")
+            ? [
+                {
+                  itemId: other.id,
+                  date: other.line.postedOn,
+                  status: other.status,
+                  description: other.line.description,
+                  ...(other.line.counterparty !== undefined
+                    ? { counterparty: other.line.counterparty }
+                    : {}),
+                },
+              ]
+            : [],
+        ),
+      );
+      if (!choice) return [];
+      const stateWord = choice.status === "posted" ? "posted" : "drafted";
+      const target = choice.label ? `“${choice.label}”` : "an entry";
+      const timing =
+        choice.days === 0
+          ? "same date"
+          : `${choice.days} ${choice.days === 1 ? "day" : "days"} apart`;
+      return [
+        {
+          proposer: "duplicate",
+          kind: "exclude",
+          confidence: choice.confidence / 100,
+          reasons: [
+            `Likely duplicate of ${target} already ${stateWord} from another source on ${shortDate(choice.date)} (same amount, ${timing}).`,
+          ],
+        },
+      ];
+    },
+  };
+}
+
 const configRevision = (service: ApplicationService): string =>
   sha256Hex(stableStringify(matchConfig(service.store))).slice(0, 16);
 
 export const BUILTIN_PROPOSERS: readonly ProposerRegistration[] = [
+  {
+    name: "duplicate",
+    create: () => duplicateProposer(),
+    revision: () => "v1",
+  },
   {
     name: "journal-match",
     create: (service) => journalProposer(matchConfig(service.store)),

@@ -261,8 +261,8 @@ func runInboxShow(r Runner, ctx context.Context, o Options, c *api.Client) int {
 }
 
 func runInboxCategorize(r Runner, ctx context.Context, o Options, c *api.Client) int {
-	const usage = "inbox categorize (ITEM_ID... | filter options | --all) (--account=ID | --split=ID=AMOUNT,ID=AMOUNT) [--narration=TEXT] [--allow-duplicate] [--expect=N] [--limit=N]"
-	allowed := inboxActionFlags("account", "split", "narration", "allow-duplicate")
+	const usage = "inbox categorize (ITEM_ID... | filter options | --all) (--account=ID | --split=ID=AMOUNT,ID=AMOUNT) [--narration=TEXT] [--workpaper=TEXT] [--external-ref=TEXT] [--payee=ID] [--tax-tag=TAG] [--business-pct=0..100] [--attach=FILE] [--attach-kind=KIND] [--attach-summary=TEXT] [--allow-duplicate] [--expect=N] [--limit=N]"
+	allowed := inboxActionFlags("account", "split", "narration", "workpaper", "external-ref", "payee", "tax-tag", "business-pct", "attach", "attach-kind", "attach-summary", "allow-duplicate")
 	if problem := inboxFlagProblem(o, allowed, inboxValued(allowed)); problem != "" {
 		return inboxUsage(r, o, problem, usage)
 	}
@@ -290,6 +290,32 @@ func runInboxCategorize(r Runner, ctx context.Context, o Options, c *api.Client)
 	}
 	if narration, given := o.Flags["narration"]; given {
 		input["narration"] = narration
+	}
+	if workpaper, given := o.Flags["workpaper"]; given {
+		input["workpaper"] = workpaper
+	}
+	if ref, given := o.Flags["external-ref"]; given {
+		input["externalRef"] = ref
+	}
+	if payee, given := o.Flags["payee"]; given {
+		input["payeeId"] = strings.TrimSpace(payee)
+	}
+	if tag, given := o.Flags["tax-tag"]; given {
+		input["taxTag"] = strings.TrimSpace(tag)
+	}
+	if rawPct, given := o.Flags["business-pct"]; given {
+		pct, err := parseBusinessPctFlag(rawPct)
+		if err != nil {
+			return inboxUsage(r, o, err.Error(), usage)
+		}
+		input["businessPct"] = pct
+	}
+	if attachPath, given := o.Flags["attach"]; given {
+		att, err := uploadEvidenceAttachment(ctx, c, attachPath, o.Flags["attach-kind"], o.Flags["attach-summary"])
+		if err != nil {
+			return r.result(o, api.Response{}, err, "")
+		}
+		input["attachments"] = []map[string]any{att}
 	}
 	if err := inboxAllowDuplicate(o, input); err != nil {
 		return inboxUsage(r, o, err.Error(), usage)

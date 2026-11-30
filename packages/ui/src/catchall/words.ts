@@ -85,14 +85,14 @@ export const catchallWords = {
 
     working: (done: number, total: number) => `Moving ${done} of ${total}…`,
     workingLabel: "Moving transactions",
-    uncertainTitle: "Waiting for the answer",
+    uncertainTitle: "Could not confirm your last change",
     uncertain:
-      "The request was sent and no answer came back. It is kept: resume it to finish, and nothing is done twice.",
-    resume: "Resume",
+      "We could not confirm whether your last change finished. Check its status to continue; nothing will be applied twice.",
+    resume: "Check status",
     stoppedTitle: "The change stopped",
-    waitingTitle: "A change of account is waiting for an answer",
+    waitingTitle: "Previous account change needs confirmation",
     waiting:
-      "A change of account was sent and no answer came back. Resume it to find out what was done and to finish; nothing is done twice.",
+      "We could not confirm whether your last account change finished. Check its status before making another change; nothing will be applied twice.",
     result: {
       moved: (count: number, target: string) =>
         `${count} ${plural(count, "transaction", "transactions")} moved to ${target}.`,
@@ -133,9 +133,9 @@ export const catchallWords = {
     failed: "Your chart of accounts has not been changed.",
     inUse:
       "Another account was marked in the meantime. Close this, read the chart again and choose once more.",
-    uncertainTitle: "Waiting for the answer",
+    uncertainTitle: "Could not confirm your last change",
     uncertain:
-      "The change was sent and no answer came back. It is kept: resume it to finish, and nothing is done twice.",
-    resume: "Resume",
+      "We could not confirm whether your last change saved. Check its status before making another change.",
+    resume: "Check status",
   },
 };

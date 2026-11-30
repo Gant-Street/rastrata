@@ -3,7 +3,7 @@ import { takeEarlyService } from "./early";
 
 /** Reads what GET /health says about the service reading its book. Anything else (a development
  * server with no such answer, a service that is down, a reply that is not what a Rastrata service
- * says) is "not reading": the footer claims nothing it was not told. */
+ * says) is "not reading": the page claims nothing it was not told. */
 export function warmupOf(body: unknown): Warmup {
   if (typeof body !== "object" || body === null) return notReading;
   const health = body as { service?: unknown; warmup?: unknown };

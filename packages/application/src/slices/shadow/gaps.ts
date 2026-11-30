@@ -159,7 +159,7 @@ export async function recordTieOut(
         `unmapped:${item.code}`,
         "unmapped",
         `Xero account ${item.code} ${item.name} is not mapped`,
-        `It holds ${item.net} (debits less credits) in Xero and no account of the book stands for it. Map it, or leave it out on purpose with xero mapping set.`,
+        `It holds ${item.net} (debits less credits) in Xero and no account of the book stands for it. Map it to an account, or mark it as skipped.`,
       );
     }
   }

@@ -5,6 +5,8 @@ import { safetyStore } from "./store.ts";
 import type { BackupReason, StoredBackup } from "./types.ts";
 
 const HOUR = 3_600_000;
+const clip = (text: string, max: number): string =>
+  text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
 
 export type CycleTrigger = "startup" | "interval" | "shutdown";
 
@@ -110,7 +112,10 @@ export async function runAutomaticCycle(
         result = { ...result, ...verified };
         if (verified.verification && !verified.verification.passed) {
           const failed = verified.verification.checks.find((check) => check.status === "failed");
-          report.error = `The backup ${target.manifest.id} failed verification${failed ? `: ${failed.message}` : "."}`;
+          report.error = clip(
+            `The backup ${target.manifest.id} failed verification${failed ? `: ${failed.message}` : "."}`,
+            600,
+          );
         }
       }
       if (!report.error) report.removed = (await applyRetention(service)).removed;
@@ -123,7 +128,7 @@ export async function runAutomaticCycle(
   if (report.verifiedId && !report.createdId) report.action = "verify";
   if (finished.state === "failed") {
     report.action = "failed";
-    report.error = finished.error?.message ?? "The automatic backup did not finish";
+    report.error = clip(finished.error?.message ?? "The automatic backup did not finish", 600);
   }
   const at = runtime.now();
   await host

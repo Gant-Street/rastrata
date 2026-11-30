@@ -1,5 +1,6 @@
 import { children, type JSX, Show } from "solid-js";
 import { ChevronLeft } from "./icons";
+import { UiLink } from "./kit/link";
 import { shellWords } from "./shell-words";
 
 export type PageHeaderProps = {
@@ -48,10 +49,10 @@ export function PageHeader(props: PageHeaderProps): JSX.Element {
     >
       <Show when={props.back}>
         {(back) => (
-          <a class="rt-page-back" href={back().href}>
+          <UiLink class="rt-page-back" href={back().href}>
             <ChevronLeft aria-hidden="true" class="rt-dir-icon" />
             {backLabel()}
-          </a>
+          </UiLink>
         )}
       </Show>
       <div class="rt-page-title-row">

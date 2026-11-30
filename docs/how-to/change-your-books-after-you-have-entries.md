@@ -68,8 +68,13 @@ much, which is a problem to find before you stop using the old book.
 
 ## 5. Close the years and move over
 
-Close each year ([Close a fiscal year](close-a-fiscal-year.md)), then do the day-to-day work in the new book. Keep
-the old book, or its [open export](back-up-and-restore.md), for as long as you must keep records.
+Close each year ([Close a fiscal year](close-a-fiscal-year.md)), then do the day-to-day work in the new book.
+<!-- help: hosted -->
+Keep the old workspace, or its [exported books](export-or-delete-your-workspace.md), for as long as you must keep records.
+<!-- help: end -->
+<!-- help: installed -->
+Keep the old book, or its [open export](back-up-and-restore.md), for as long as you must keep records.
+<!-- help: end -->
 
 ## When it is not worth it
 

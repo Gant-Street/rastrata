@@ -310,7 +310,7 @@ test("Stripe connected after the cutover is recorded starts on the cutover date"
   await f.ok("cutover.set", { cutoverDate: "2026-11-01" });
   const configured = await f.ok("stripe.configure", {});
   expect(configured.settings.syncFrom).toBe("2026-11-01");
-  expect(configured.notes.join(" ")).toContain("Imports begin on 2026-11-01");
+  expect(configured.notes.join(" ")).toContain("Imports begin on Nov 1, 2026");
   // The owner's own choice still wins, and so does a later change to the cutover.
   const chosen = await f.ok("stripe.configure", { syncFrom: "2026-11-10" });
   expect(chosen.settings.syncFrom).toBe("2026-11-10");

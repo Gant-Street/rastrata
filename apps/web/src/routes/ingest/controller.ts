@@ -1,4 +1,8 @@
-import type { InboxActionReport, InboxListInput } from "@rastrata/application/client-contracts";
+import type {
+  AccountList,
+  InboxActionReport,
+  InboxListInput,
+} from "@rastrata/application/client-contracts";
 import type {
   AcceptMode,
   AccountOption as InboxAccountOption,
@@ -8,6 +12,7 @@ import type {
   InboxDetailView,
   InboxFilterState,
   InboxItemView,
+  InboxPendingView,
   InboxProgress,
   InboxSourceView,
   InboxTab,
@@ -17,6 +22,7 @@ import { accountOptions } from "@rastrata/ui";
 import { words } from "@rastrata/ui/ingest/words";
 import { batch, createEffect, createSignal, on, onCleanup, onMount } from "solid-js";
 import { ApplicationRequestError, BrowserApplicationClient } from "../../application-client";
+import { onChanged, same, settled } from "../../held";
 import { restoreDrafts, undoLines, type UndoSummary } from "../entries/undo";
 import { addressFor, addressForTab, scopedCounts, serverFilter, viewFromAddress } from "./view";
 
@@ -24,6 +30,8 @@ import { addressFor, addressForTab, scopedCounts, serverFilter, viewFromAddress 
  * reply is resumed under its original identity, never replaced. */
 const WORKFLOW = "inbox:action";
 const PAGE_SIZE = 50;
+/** Quietly check for newly synced pending or settled transactions while Transactions stays open. */
+const LIVE_REFRESH_MS = 60_000;
 /** Transactions per call: drafting is quick, posting goes through the ledger and is not. A call is one entry of the log, which the hosted tail holds to a megabyte as stored: accepting a payout
  * of Stripe's comes to about three kilobytes of it, so a hundred leave room to spare. */
 const STEP = { accept: 100, categorize: 100, exclude: 500, restore: 200, post: 25 } as const;
@@ -45,6 +53,22 @@ type Choice = {
   accountId?: string;
   splits?: readonly { accountId: string; amount: string }[];
   narration?: string;
+  workpaper?: string;
+  externalRef?: string;
+  taxTag?:
+    | "de_minimis_safe_harbor"
+    | "mixed_use"
+    | "owner_draw"
+    | "owner_contribution"
+    | "reportable_1099"
+    | "non_deductible";
+  businessPct?: number;
+  attachments?: readonly {
+    sha256: string;
+    kind: "receipt" | "invoice" | "check_image" | "contract" | "other";
+    filename?: string;
+    summary?: string;
+  }[];
   allowDuplicate?: boolean;
 };
 
@@ -84,23 +108,86 @@ export interface InboxOptions {
  * repeated under a new identity. Accepting records the transaction (the same accept and post the
  * terminal has, one after the other, for exactly the same ids) unless the book is set to keep drafts.
  * Nothing it shows is a guess: while a change is being confirmed the figures say so. */
+const toInboxAccounts = (chart: AccountList): readonly InboxAccountOption[] =>
+  accountOptions(chart.accounts).map((option, index) => ({
+    ...option,
+    role: chart.accounts[index]?.role,
+  }));
+
+const isUnfiltered = (filters: InboxFilterState): boolean =>
+  filters.text === "" &&
+  filters.from === "" &&
+  filters.to === "" &&
+  filters.source === "" &&
+  filters.account === "" &&
+  filters.coveredBy === "";
+
 export function createInbox(options: InboxOptions = {}) {
   const client = new BrowserApplicationClient(window.localStorage);
   const view = viewFromAddress(window.location.search);
+  const suggestionsInput = (filterState: InboxFilterState): InboxListInput => ({
+    filter: { ...serverFilter("review", filterState), hasProposal: true },
+    pageSize: 1,
+  });
+
+  // Synchronously hydrate Frame 0 from held memory so returning to Transactions (or arriving from
+  // Home when caught up or after hover-prefetch) paints whole immediately with zero 0px blank gap
+  // and zero delayed skeleton flash, while confirming quietly behind it.
+  const initialInput: InboxListInput = {
+    filter: serverFilter(view.tab, view.filters),
+    sort: view.filters.sort,
+    page: 1,
+    pageSize: PAGE_SIZE,
+  };
+  const cachedList = client.peek("inbox.list", initialInput);
+  const cachedSummary = client.peek("inbox.summary", {});
+  const cachedAccounts = client.peek("accounts.list", {});
+  const caughtUpFromSummary =
+    cachedList === undefined &&
+    view.tab === "review" &&
+    isUnfiltered(view.filters) &&
+    cachedSummary !== undefined &&
+    cachedSummary.counts.toReview === 0 &&
+    (cachedSummary.counts.pending ?? 0) === 0;
+  const initialReady = cachedList !== undefined || caughtUpFromSummary;
+  const initialItems = (cachedList?.items ?? []) as readonly InboxItemView[];
+  const initialPending = (cachedList?.pending ?? []) as readonly InboxPendingView[];
+  const initialMatching = cachedList?.count ?? 0;
+  const initialCounts: InboxCountsView = cachedList
+    ? { ...zero, ...cachedList.counts }
+    : caughtUpFromSummary
+      ? { ...zero, ...cachedSummary.counts }
+      : zero;
+  const cachedSuggestions =
+    view.tab === "review" && view.filters.coveredBy === ""
+      ? initialMatching === 0 && initialReady
+        ? 0
+        : client.peek("inbox.list", suggestionsInput(view.filters))?.count
+      : 0;
+
   const [tab, setTabSignal] = createSignal<InboxTab>(view.tab);
   const [filters, setFiltersSignal] = createSignal<InboxFilterState>(view.filters);
   const [page, setPageSignal] = createSignal(1);
-  const [state, setState] = createSignal<"loading" | "ready" | "error">("loading");
+  const [state, setState] = createSignal<"loading" | "ready" | "error">(
+    initialReady ? "ready" : "loading",
+  );
   const [refreshing, setRefreshing] = createSignal(false);
-  const [items, setItems] = createSignal<readonly InboxItemView[]>([]);
-  const [matching, setMatching] = createSignal(0);
-  const [suggestions, setSuggestions] = createSignal(0);
-  const [counts, setCounts] = createSignal<InboxCountsView>(zero);
-  const [sources, setSources] = createSignal<readonly InboxSourceView[]>([]);
-  const [accounts, setAccounts] = createSignal<readonly InboxAccountOption[]>([]);
+  const [items, setItems] = createSignal<readonly InboxItemView[]>(initialItems);
+  const [pending, setPending] = createSignal<readonly InboxPendingView[]>(initialPending);
+  const [matching, setMatching] = createSignal(initialMatching);
+  const [suggestions, setSuggestions] = createSignal(cachedSuggestions ?? 0);
+  const [counts, setCounts] = createSignal<InboxCountsView>(initialCounts);
+  const [sources, setSources] = createSignal<readonly InboxSourceView[]>(
+    (cachedSummary?.sources ?? []) as readonly InboxSourceView[],
+  );
+  const [accounts, setAccounts] = createSignal<readonly InboxAccountOption[]>(
+    cachedAccounts ? toInboxAccounts(cachedAccounts) : [],
+  );
   // A transaction named in the address is open from the first paint, not after the first read.
   const wanted = new URLSearchParams(window.location.search).get("item");
-  const [activeId, setActiveId] = createSignal<string | null>(wanted);
+  const [activeId, setActiveId] = createSignal<string | null>(
+    wanted ?? initialItems[0]?.id ?? null,
+  );
   const [selected, setSelected] = createSignal<ReadonlySet<string>>(new Set());
   const [allMatching, setAllMatching] = createSignal(false);
   const [detail, setDetail] = createSignal<{
@@ -119,7 +206,11 @@ export function createInbox(options: InboxOptions = {}) {
   let stopped = false;
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   let detailTimer: ReturnType<typeof setTimeout> | undefined;
+  let confirming = false;
+  let confirmAgain = false;
+  let gone = false;
   onCleanup(() => {
+    gone = true;
     clearTimeout(searchTimer);
     clearTimeout(detailTimer);
   });
@@ -139,52 +230,66 @@ export function createInbox(options: InboxOptions = {}) {
       return;
     }
     try {
-      const result = await client.read("inbox.list", {
-        filter: { ...serverFilter("review", filters()), hasProposal: true },
-        pageSize: 1,
-      });
+      const result = await client.read("inbox.list", suggestionsInput(filters()));
       if (mine === generation) setSuggestions(result.count);
     } catch {
       if (mine === generation) setSuggestions(0);
     }
   }
 
-  async function load() {
+  async function load(silent = false) {
     const mine = ++generation;
-    setRefreshing(true);
+    const req = input();
+    const askSuggestions = tab() === "review" && filters().coveredBy === "";
+    if (!silent) setRefreshing(true);
     try {
-      const [result] = await Promise.all([
-        client.read("inbox.list", input()),
-        loadSuggestions(mine),
-      ]);
+      // Skip the parallel `hasProposal: true` RPC when we already know nothing awaits review,
+      // and only ask for it if the returned page turns out to hold items.
+      const skipSuggestionsUpfront =
+        !askSuggestions || (counts().toReview === 0 && isUnfiltered(filters()));
+      const result = skipSuggestionsUpfront
+        ? await client.read("inbox.list", req)
+        : (await Promise.all([client.read("inbox.list", req), loadSuggestions(mine)]))[0];
       if (mine !== generation) return;
+      if (skipSuggestionsUpfront) {
+        if (askSuggestions && result.count > 0) void loadSuggestions(mine);
+        else setSuggestions(0);
+      }
       const last = Math.max(1, Math.ceil(result.count / PAGE_SIZE));
       if (page() > last) {
         setPageSignal(last);
-        return load();
+        return load(silent);
       }
-      setItems(result.items as readonly InboxItemView[]);
-      setMatching(result.count);
-      setCounts({ ...zero, ...result.counts });
-      setState("ready");
+      const nextPending = (result.pending ?? []) as readonly InboxPendingView[];
+      batch(() => {
+        if (!same(result.items, items())) setItems(result.items as readonly InboxItemView[]);
+        if (!same(nextPending, pending())) setPending(nextPending);
+        setMatching(result.count);
+        const nextCounts = { ...zero, ...result.counts };
+        if (!same(nextCounts, counts())) setCounts(nextCounts);
+        setState("ready");
+      });
       const current = activeId();
       if (!current || (pinned === null && !result.items.some((item) => item.id === current)))
         setActiveId(result.items[0]?.id ?? null);
     } catch (cause) {
       if (mine !== generation) return;
       if (cause instanceof ApplicationRequestError && cause.code === "book_not_configured") {
-        setItems([]);
-        setMatching(0);
-        setCounts(zero);
-        setState("ready");
-        setNote({
-          tone: "attention",
-          title: words.results.setupTitle,
-          lines: [words.results.setupBody],
+        batch(() => {
+          setItems([]);
+          setPending([]);
+          setMatching(0);
+          setCounts(zero);
+          setState("ready");
+          setNote({
+            tone: "attention",
+            title: words.results.setupTitle,
+            lines: [words.results.setupBody],
+          });
         });
         return;
       }
-      if (items().length === 0) setState("error");
+      if (items().length === 0 && pending().length === 0) setState("error");
       else
         setNote({
           tone: "problem",
@@ -199,22 +304,42 @@ export function createInbox(options: InboxOptions = {}) {
   async function loadSides() {
     try {
       const [summary, chart] = await Promise.all([
-        client.read("inbox.summary", {}, { fresh: true }),
-        client.read("accounts.list", {}, { fresh: true }),
+        client.read("inbox.summary", {}),
+        client.read("accounts.list", {}),
       ]);
-      setSources(summary.sources as readonly InboxSourceView[]);
-      // The names first and the numbers muted, a group account never offered: the kit builds them from
-      // the chart. The role stays beside each, because what an entry does to a balance depends on it.
-      setAccounts(
-        accountOptions(chart.accounts).map((option, index) => ({
-          ...option,
-          role: chart.accounts[index]?.role,
-        })),
-      );
+      const nextSources = summary.sources as readonly InboxSourceView[];
+      const nextAccounts = toInboxAccounts(chart);
+      batch(() => {
+        if (!same(nextSources, sources())) setSources(nextSources);
+        if (!same(nextAccounts, accounts())) setAccounts(nextAccounts);
+      });
     } catch {
       // The list itself reports failures; without accounts the pickers are simply empty.
     }
   }
+
+  async function confirmHeld(): Promise<void> {
+    if (confirming) {
+      confirmAgain = true;
+      return;
+    }
+    confirming = true;
+    try {
+      do {
+        confirmAgain = false;
+        await settled();
+        if (gone || busy()) return;
+        await Promise.all([load(true), loadSides()]);
+      } while (confirmAgain && !gone);
+    } finally {
+      confirming = false;
+    }
+  }
+  onCleanup(
+    onChanged(() => {
+      if (!gone && !busy()) void confirmHeld();
+    }),
+  );
 
   async function loadDetail(id: string | null) {
     const mine = ++detailGeneration;
@@ -245,6 +370,32 @@ export function createInbox(options: InboxOptions = {}) {
     setAllMatching(false);
   };
 
+  /** Apply a synchronously peeked view from `held` before confirming quietly behind it. */
+  const loadFromHeldOrFetch = () => {
+    const peeked = client.peek("inbox.list", input());
+    if (peeked !== undefined) {
+      const nextCounts = { ...zero, ...peeked.counts };
+      const peekedSuggestions =
+        tab() === "review" && filters().coveredBy === ""
+          ? peeked.count === 0
+            ? 0
+            : client.peek("inbox.list", suggestionsInput(filters()))?.count
+          : 0;
+      const nextPending = (peeked.pending ?? []) as readonly InboxPendingView[];
+      batch(() => {
+        if (!same(peeked.items, items())) setItems(peeked.items as readonly InboxItemView[]);
+        if (!same(nextPending, pending())) setPending(nextPending);
+        setMatching(peeked.count);
+        if (!same(nextCounts, counts())) setCounts(nextCounts);
+        if (peekedSuggestions !== undefined) setSuggestions(peekedSuggestions);
+        setState("ready");
+      });
+      void load(true);
+    } else {
+      void load();
+    }
+  };
+
   // Changing what is listed starts again from the first page with nothing ticked.
   createEffect(
     on(
@@ -252,7 +403,7 @@ export function createInbox(options: InboxOptions = {}) {
       () => {
         clearSelection();
         setPageSignal(1);
-        void load();
+        loadFromHeldOrFetch();
       },
       { defer: true },
     ),
@@ -262,7 +413,7 @@ export function createInbox(options: InboxOptions = {}) {
       page,
       () => {
         clearSelection();
-        void load();
+        loadFromHeldOrFetch();
       },
       { defer: true },
     ),
@@ -284,9 +435,13 @@ export function createInbox(options: InboxOptions = {}) {
     } catch {
       setUncertain(true);
     }
-    void Promise.all([load(), loadSides()]).then(() => {
+    void Promise.all([load(initialReady), loadSides()]).then(() => {
       if (wanted) void loadDetail(wanted);
     });
+    const liveTimer = setInterval(() => {
+      if (!gone && !busy() && document.visibilityState === "visible") void confirmHeld();
+    }, LIVE_REFRESH_MS);
+    onCleanup(() => clearInterval(liveTimer));
   });
 
   const setFilters = (patch: Partial<InboxFilterState>) => {
@@ -309,13 +464,22 @@ export function createInbox(options: InboxOptions = {}) {
   /** The chosen account is in the address, so a reload or a link keeps it. */
   function rememberAccount(account: string) {
     const url = new URL(window.location.href);
-    window.history.replaceState(null, "", `${url.pathname}${addressFor(url.search, account)}`);
+    // The entry's state is the router's (which entry of the history this is): it is kept.
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${url.pathname}${addressFor(url.search, account)}`,
+    );
   }
 
   /** So is the view: what is ready to post and what was set aside each have an address of their own. */
   function rememberTab(value: InboxTab) {
     const url = new URL(window.location.href);
-    window.history.replaceState(null, "", `${url.pathname}${addressForTab(url.search, value)}`);
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${url.pathname}${addressForTab(url.search, value)}`,
+    );
   }
 
   // ---- Actions ----------------------------------------------------------------------------------
@@ -558,6 +722,13 @@ export function createInbox(options: InboxOptions = {}) {
         ...(choice.accountId ? { accountId: choice.accountId } : {}),
         ...(choice.splits ? { splits: choice.splits } : {}),
         ...(choice.narration ? { narration: choice.narration } : {}),
+        ...(choice.workpaper ? { workpaper: choice.workpaper } : {}),
+        ...(choice.externalRef ? { externalRef: choice.externalRef } : {}),
+        ...(choice.taxTag ? { taxTag: choice.taxTag } : {}),
+        ...(choice.businessPct !== undefined ? { businessPct: choice.businessPct } : {}),
+        ...(choice.attachments && choice.attachments.length > 0
+          ? { attachments: choice.attachments }
+          : {}),
         ...(choice.allowDuplicate ? { allowDuplicate: true } : {}),
       }),
     exclude: (target, reason) => void run("exclude", target, { reason }),
@@ -661,6 +832,7 @@ export function createInbox(options: InboxOptions = {}) {
     sources,
     accounts,
     items,
+    pending,
     matching,
     suggestions,
     mode: (): AcceptMode => options.acceptMode?.() ?? "post",

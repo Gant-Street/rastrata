@@ -1,6 +1,9 @@
 import { ApplicationError } from "../errors.ts";
+import { sanitizeText } from "../ingest/text.ts";
+import { isProfitLossRole } from "../reports/chart.ts";
 import type { ApplicationService } from "../service.ts";
 import { datesIn, titleLines } from "../shadow/xero/report.ts";
+import { historyStore } from "../slices/history/store.ts";
 import { ingestFor } from "../slices/statements/ports.ts";
 import { parseAmount } from "../statements/amounts.ts";
 import { type CsvTable, sniffDelimiter, tokenizeCsv } from "../statements/csv.ts";
@@ -53,8 +56,26 @@ const ACCOUNT = ["account", "accountname", "acct", "name", "accounts"];
 const CODE = ["accountcode", "code", "acctcode", "accountnumber", "acctnumber", "accountno"];
 const DEBIT = ["debit", "debits", "dr", "debitamount"];
 const CREDIT = ["credit", "credits", "cr", "creditamount"];
-const YTD_DEBIT = ["ytddebit", "ytddebits", "yeartodatedebit", "yeartodatedebits"];
-const YTD_CREDIT = ["ytdcredit", "ytdcredits", "yeartodatecredit", "yeartodatecredits"];
+const YTD_DEBIT = [
+  "ytddebit",
+  "ytddebits",
+  "yeartodatedebit",
+  "yeartodatedebits",
+  "debityeartodate",
+  "debitsyeartodate",
+  "debitytd",
+  "debitsytd",
+];
+const YTD_CREDIT = [
+  "ytdcredit",
+  "ytdcredits",
+  "yeartodatecredit",
+  "yeartodatecredits",
+  "credityeartodate",
+  "creditsyeartodate",
+  "creditytd",
+  "creditsytd",
+];
 const BALANCE = ["balance", "amount", "net", "netbalance", "endingbalance", "ytdbalance"];
 
 /** Normalize a column header: drop Xero's leading `*` and trailing currency tags such as `(USD)`. */
@@ -100,7 +121,7 @@ export async function tieOut(
   if (!archived)
     throw new ApplicationError(
       "file_not_found",
-      "That file has not been uploaded. Upload it first (POST /v1/uploads, or the command line), then name it by its SHA-256.",
+      "That file has not been uploaded to this book yet. Upload it first, then try again.",
       404,
     );
   let table: CsvTable;
@@ -118,7 +139,8 @@ export async function tieOut(
   let problemCount = 0;
   const problem = (row: number, code: string, message: string) => {
     problemCount += 1;
-    if (problems.length < MAX_PROBLEMS) problems.push({ row, code, message });
+    if (problems.length < MAX_PROBLEMS)
+      problems.push({ row, code: code.slice(0, 40), message: sanitizeText(message, 600) });
   };
 
   // The header: the first row that names an account and amounts. When both period and YTD columns
@@ -214,10 +236,24 @@ export async function tieOut(
   const { aggregate } = await service.readAggregate();
   const state = aggregate.state;
   const book = planBook(service, state);
+  const remembered = historyStore(service).savedMappings();
   const resolve = accountResolver(
     book.accounts,
-    Object.fromEntries((input.map ?? []).map((pair) => [pair.account, pair.to])),
+    {
+      ...remembered,
+      ...Object.fromEntries((input.map ?? []).map((pair) => [pair.account, pair.to])),
+    },
+    book.xero?.mapping,
   );
+  const equityAccounts = state.admissionSnapshot.accounts.filter(
+    (account) => account.role === "equity",
+  );
+  const retainedAccount =
+    equityAccounts.find(
+      (account) => !account.closedOn && /retained\s+earnings/i.test(account.name),
+    ) ?? equityAccounts.find((account) => /retained\s+earnings/i.test(account.name));
+  const usedYtdColumns = columns.ytdDebit !== undefined && columns.ytdCredit !== undefined;
+  const SYNTHETIC_RETAINED = "Retained earnings";
   const cell = (fields: readonly string[], position: number | undefined) =>
     position === undefined ? "" : (fields[position] ?? "").trim();
   const money = (row: number, label: string, value: string): bigint => {
@@ -233,6 +269,7 @@ export async function tieOut(
   const expected = new Map<string, bigint>();
   const unmapped = new Map<string, bigint>();
   let fileTotal = 0n;
+  let fileHasRetained = false;
   for (const record of table.records.slice(headerAt + 1)) {
     const fields = record.fields;
     if (fields.every((field) => field.trim() === "")) continue;
@@ -257,25 +294,54 @@ export async function tieOut(
     if (balance === 0n) continue;
     fileTotal += balance;
     const account = resolve(code, name);
-    if (account) expected.set(account.code, (expected.get(account.code) ?? 0n) + balance);
-    else {
-      const label = `${code} ${name}`.trim();
+    if (account) {
+      if (retainedAccount && account.code === retainedAccount.code) fileHasRetained = true;
+      expected.set(account.code, (expected.get(account.code) ?? 0n) + balance);
+    } else if (!retainedAccount && /\bretained\s+earnings\b/i.test(name)) {
+      // Sole-proprietor / single-member LLC charts roll prior-year earnings into a calculated
+      // Retained earnings line without a dedicated chart account: match the old books' Retained Earnings row to it.
+      fileHasRetained = true;
+      expected.set(SYNTHETIC_RETAINED, (expected.get(SYNTHETIC_RETAINED) ?? 0n) + balance);
+    } else {
+      const label = sanitizeText(`${code} ${name}`.trim(), 220);
       unmapped.set(label, (unmapped.get(label) ?? 0n) + balance);
     }
   }
 
-  // What the book holds, to the end of the day asked for.
+  // What the book holds, to the end of the day asked for. When the file is a fiscal-year trial balance
+  // (explicit YTD columns such as Xero's "Debit - Year to date", or carrying a Retained Earnings line),
+  // match buildTrialBalance: balance-sheet accounts carry cumulative balances, income and expense carry
+  // fiscal-year-to-date balances, and earlier years' earnings roll forward into Retained earnings.
   const names = new Map(
     state.admissionSnapshot.accounts.map((account) => [account.id as string, account]),
   );
+  const retained =
+    equityAccounts.find(
+      (account) => expected.has(account.code) && /retained\s+earnings/i.test(account.name),
+    ) ?? retainedAccount;
+  const rolloverProfitLoss = usedYtdColumns || fileHasRetained;
+  const fiscalYear = rolloverProfitLoss
+    ? book.fiscalYears.find((year) => year.startsOn <= asOf && asOf <= year.endsOn)
+    : undefined;
   const held = new Map<string, bigint>();
+  let priorEarnings = 0n;
   for (const booked of state.journals) {
-    if ((booked.journal.accountingDate as string) > asOf) continue;
+    const date = booked.journal.accountingDate as string;
+    if (date > asOf) continue;
     for (const posting of booked.journal.postings) {
       const account = names.get(posting.accountId as string);
       if (!account) continue;
-      held.set(account.code, (held.get(account.code) ?? 0n) + hundredths(posting.bookValue.amount));
+      const amount = hundredths(posting.bookValue.amount);
+      if (fiscalYear && isProfitLossRole(account.role) && date < fiscalYear.startsOn) {
+        priorEarnings += amount;
+      } else {
+        held.set(account.code, (held.get(account.code) ?? 0n) + amount);
+      }
     }
+  }
+  if (priorEarnings !== 0n) {
+    const code = retained?.code ?? SYNTHETIC_RETAINED;
+    held.set(code, (held.get(code) ?? 0n) + priorEarnings);
   }
 
   const codes = new Set([...expected.keys(), ...held.keys()]);
@@ -306,9 +372,10 @@ export async function tieOut(
     tied: differing === 0 && unmapped.size === 0 && problemCount === 0,
     accounts: rows.slice(0, 500).map(({ gap: _gap, ...row }) => row),
     differing,
-    unmapped: [...unmapped.entries()]
-      .slice(0, 100)
-      .map(([label, balance]) => `${label}: ${signed(balance)}`),
+    unmapped: [...unmapped.entries()].slice(0, 100).map(([label, balance]) => {
+      const suffix = `: ${signed(balance)}`;
+      return `${sanitizeText(label, Math.max(0, 260 - suffix.length))}${suffix}`.slice(0, 260);
+    }),
     fileTotal: signed(fileTotal),
     problems,
     problemCount,

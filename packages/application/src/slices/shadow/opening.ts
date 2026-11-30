@@ -15,6 +15,7 @@ import type {
 } from "../../client-contracts.gen.ts";
 import { ApplicationError } from "../../errors.ts";
 import { deriveUuid, sha256Hex, stableStringify } from "../../ingest/hash.ts";
+import { shortDate } from "../../ingest/text.ts";
 import { addDays } from "../../reports/dates.ts";
 import type { ApplicationService } from "../../service.ts";
 import {
@@ -181,7 +182,7 @@ function calendarFacts(
     issues.push(
       error(
         "date_after_calendar",
-        `The book's calendar ends on ${lastDate}. Record ${cutoverDate} as the start date first (cutover.set): the calendar grows to cover it.`,
+        `The book's calendar ends on ${shortDate(lastDate)}. Record ${shortDate(cutoverDate)} as the cutover date first so the calendar grows to cover it.`,
       ),
     );
     return { calendar: null, issues, entryDate: null };
@@ -238,7 +239,7 @@ export async function reviewOpening(
     if (!archived)
       throw new ApplicationError(
         "file_not_found",
-        "That file has not been uploaded. Upload it first (POST /v1/uploads, or the command line), then name it by its SHA-256.",
+        "That file has not been uploaded to this book yet. Upload it first, then try again.",
         404,
       );
     let csvText = "";
@@ -304,7 +305,7 @@ export async function reviewOpening(
     issues.push(
       error(
         "cutover_not_set",
-        `The cutover date has not been recorded. Record ${date} first (rastrata cutover set --date ${date}): the opening entry and the Inbox's start dates must be the same day.`,
+        `The cutover date has not been recorded yet. Record ${shortDate(date)} as the cutover date first so the opening entry and the Inbox start on the same day.`,
       ),
     );
   else if (recorded.cutoverOn !== date)

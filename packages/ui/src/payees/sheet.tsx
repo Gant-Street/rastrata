@@ -3,8 +3,10 @@ import { Button, buttonAttrs } from "../button";
 import { Dialog } from "../dialog";
 import { formatDate, formatInstant } from "../format";
 import { Details } from "../kit";
+import { UiLink } from "../kit/link";
 import { Notice } from "../notice";
 import { Pager } from "../pager";
+import { PageSkeleton } from "../skeleton";
 import { whoWrote } from "./logic";
 import { Figure } from "./tables";
 import type { PayeeDetailData, PayeeRefView, PayeeSubject, PayeeTransactionView } from "./types";
@@ -151,9 +153,12 @@ export function PayeeSheet(props: {
                 <p class="rt-hint">{words.sheetTax}</p>
                 <Show when={props.taxHref}>
                   <p>
-                    <a {...buttonAttrs({ variant: "secondary", size: "sm" })} href={props.taxHref}>
+                    <UiLink
+                      {...buttonAttrs({ variant: "secondary", size: "sm" })}
+                      href={props.taxHref ?? ""}
+                    >
                       {words.sheetTaxLink}
-                    </a>
+                    </UiLink>
                   </p>
                 </Show>
               </Show>
@@ -175,9 +180,7 @@ export function PayeeSheet(props: {
             {readFailure()}
           </Match>
           <Match when={props.detail === undefined}>
-            <p class="rt-hint" role="status">
-              {words.sheetLoading}
-            </p>
+            <PageSkeleton shape="table" label={words.sheetLoading} />
           </Match>
           <Match when={props.detail}>
             {(detail) => (
@@ -211,7 +214,7 @@ export function PayeeSheet(props: {
                           {(row) => (
                             <tr>
                               <th scope="row" class="rt-payees-date">
-                                <a
+                                <UiLink
                                   href={props.entryHref(row.journalId)}
                                   aria-label={words.openEntryFor(
                                     row.date,
@@ -219,7 +222,7 @@ export function PayeeSheet(props: {
                                   )}
                                 >
                                   {formatDate(row.date)}
-                                </a>
+                                </UiLink>
                               </th>
                               <td>
                                 <What row={row} showKey={props.subject.kind === "payee"} />

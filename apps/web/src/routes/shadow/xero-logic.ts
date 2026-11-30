@@ -32,7 +32,7 @@ export const MAX_REQUEST_TEXT_BYTES = 124_000;
 export const requestBytes = (text: string): number =>
   new TextEncoder().encode(JSON.stringify(text)).length;
 
-const label = (code: string, name: string): string => `${code} · ${name}`;
+const label = (code: string, name: string): string => `${code} ${name}`;
 
 /** The accounts of the book a Xero account may be mapped to: open ones, in code order. */
 export function mappingChoices(
@@ -206,11 +206,11 @@ export function cutoverNote(preview: TbPreview): string | null {
   if (!cutover || preview.asOf === null) return null;
   return cutover.asOfIsDayBefore
     ? `That is the day before the start date, ${formatDate(cutover.date)}: right for opening balances.`
-    : `The start date is ${formatDate(cutover.date)}, so opening balances want a trial balance as at ${formatDate(cutover.dayBefore)}. This one is as at ${formatDate(preview.asOf)}: it is right for the comparison, not for opening balances.`;
+    : `The start date is ${formatDate(cutover.date)}, so opening balances want a trial balance as of ${formatDate(cutover.dayBefore)}. This one is as of ${formatDate(preview.asOf)}: it is right for the comparison, not for opening balances.`;
 }
 
 /** Whether the balances can be taken to the opening balances screen: the file balances, has
- * something mapped, and is as at the day before the cutover. */
+ * something mapped, and is as of the day before the cutover. */
 export function canUseAsOpening(preview: TbPreview | undefined): boolean {
   return (
     preview?.balanced === true &&

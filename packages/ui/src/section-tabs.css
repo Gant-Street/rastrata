@@ -67,53 +67,77 @@
   background: var(--rt-tone-attention);
 }
 
-/* ---- The Settings list: an elevated paper rail beside the Settings page sheet ------------------------ */
+/* ---- The Settings list: grouped left rail sitting cleanly on the workspace desk --------------------- */
 
 .rt-sectiontabs[data-orientation="vertical"] {
-  background: var(--rt-paper);
+  position: sticky;
+  top: calc(var(--rt-sticky-top, 3.5rem) + 1.25rem);
+  background: transparent;
   padding-inline: 0;
-  border: 1px solid var(--rt-sheet-border);
-  border-top: var(--rt-rule);
-  box-shadow: var(--rt-shadow-sheet);
+  border: 0;
+  box-shadow: none;
 }
 
 .rt-sectiontabs[data-orientation="vertical"] ul {
   flex-direction: column;
-  gap: 0;
+  gap: 0.125rem;
   overflow: visible;
   border-top: 0;
 }
 
+.rt-sectiontabs[data-orientation="vertical"] .rt-sectiontabs-group {
+  margin-top: 1.125rem;
+  padding: 0 0.75rem 0.375rem;
+  color: var(--rt-muted);
+  font: 600 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  user-select: none;
+}
+
+.rt-sectiontabs[data-orientation="vertical"] .rt-sectiontabs-group[data-first] {
+  margin-top: 0;
+}
+
 .rt-sectiontabs[data-orientation="vertical"] .rt-sectiontab {
+  position: relative;
   display: flex;
   margin-bottom: 0;
-  padding: 0.75rem 0.875rem 0.75rem 1rem;
-  border-bottom: 1px solid var(--rt-divider);
-  border-inline-start: 3px solid transparent;
+  padding: 0.5rem 0.75rem 0.5rem 0.875rem;
+  border-bottom: 0;
+  border-radius: var(--rt-radius-control);
+  font-size: 0.875rem;
   white-space: normal;
   transition:
     background-color var(--rt-motion),
-    color var(--rt-motion),
-    border-color var(--rt-motion);
-}
-
-.rt-sectiontabs[data-orientation="vertical"] li:last-child .rt-sectiontab {
-  border-bottom: 0;
+    color var(--rt-motion);
 }
 
 .rt-sectiontabs[data-orientation="vertical"] .rt-sectiontab:hover {
-  border-bottom-color: var(--rt-divider);
   background: var(--rt-hover);
+  color: var(--rt-ink);
 }
 
 .rt-sectiontabs[data-orientation="vertical"] .rt-sectiontab[aria-current] {
-  background: var(--rt-well);
-  border-bottom-color: var(--rt-divider);
-  border-inline-start-color: var(--rt-ink);
+  background: color-mix(in srgb, var(--rt-ink) 6%, transparent);
+  color: var(--rt-ink);
+  font-weight: 600;
+}
+
+.rt-sectiontabs[data-orientation="vertical"] .rt-sectiontab[aria-current]::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0.375rem;
+  bottom: 0.375rem;
+  width: 2.5px;
+  background: var(--rt-ink);
 }
 
 @media (max-width: 56rem) {
   .rt-sectiontabs[data-orientation="vertical"] {
+    position: static;
+    background: var(--rt-paper);
     border-inline: 0;
     border-top: 0;
     border-bottom: 1px solid var(--rt-header-border);
@@ -129,18 +153,26 @@
     border-top: 0;
   }
 
+  .rt-sectiontabs[data-orientation="vertical"] .rt-sectiontabs-group {
+    display: none;
+  }
+
   .rt-sectiontabs[data-orientation="vertical"] .rt-sectiontab {
     display: inline-flex;
     padding: 0.625rem 0 0.5rem;
-    border-inline-start: 0;
+    border-radius: 0;
     border-bottom: 2px solid transparent;
     background: transparent;
+    font-size: 0.9375rem;
     white-space: nowrap;
+  }
+
+  .rt-sectiontabs[data-orientation="vertical"] .rt-sectiontab[aria-current]::before {
+    display: none;
   }
 
   .rt-sectiontabs[data-orientation="vertical"] .rt-sectiontab:hover,
   .rt-sectiontabs[data-orientation="vertical"] .rt-sectiontab[aria-current] {
-    border-inline-start-color: transparent;
     background: transparent;
   }
 

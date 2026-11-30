@@ -123,7 +123,7 @@ test("the year-end says nothing is wrong with the months before the books began,
   const before = year.checks.find((c: { id: string }) => c.id === "before-books");
   expect(before).toMatchObject({ status: "pass" });
   expect(before.detail).toContain(
-    "January 2026, February 2026 end before the books began on 2026-03-01",
+    "January 2026, February 2026 end before the books began on Mar 1, 2026",
   );
   expect(before.detail).toContain("not counted as open");
   // Nothing in the checklist is a reason to wait.

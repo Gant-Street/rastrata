@@ -3,6 +3,7 @@ import { createMemo, createUniqueId, For, Show, type JSX } from "solid-js";
 import { FieldError, FieldHint } from "./field";
 import { Check, ChevronDown } from "./icons";
 import { useUi } from "./locale";
+import { FloatingPortal } from "./portal";
 
 export type SelectItem = {
   label: string;
@@ -125,23 +126,25 @@ export function SelectField(props: SelectFieldProps) {
       <Show when={props.error}>
         <FieldError id={`${id}-error`}>{props.error}</FieldError>
       </Show>
-      <Select.Positioner>
-        <Select.Content class="rt-popup">
-          <For each={groups()}>
-            {(group) => (
-              <Show when={group.heading !== ""} fallback={<For each={group.items}>{option}</For>}>
-                <Select.ItemGroup>
-                  {/* The heading the account picker's groups have. */}
-                  <Select.ItemGroupLabel class="rt-account-group">
-                    {group.heading}
-                  </Select.ItemGroupLabel>
-                  <For each={group.items}>{option}</For>
-                </Select.ItemGroup>
-              </Show>
-            )}
-          </For>
-        </Select.Content>
-      </Select.Positioner>
+      <FloatingPortal>
+        <Select.Positioner>
+          <Select.Content class="rt-popup">
+            <For each={groups()}>
+              {(group) => (
+                <Show when={group.heading !== ""} fallback={<For each={group.items}>{option}</For>}>
+                  <Select.ItemGroup>
+                    {/* The heading the account picker's groups have. */}
+                    <Select.ItemGroupLabel class="rt-account-group">
+                      {group.heading}
+                    </Select.ItemGroupLabel>
+                    <For each={group.items}>{option}</For>
+                  </Select.ItemGroup>
+                </Show>
+              )}
+            </For>
+          </Select.Content>
+        </Select.Positioner>
+      </FloatingPortal>
       <Show when={props.name}>
         <Select.HiddenSelect />
       </Show>

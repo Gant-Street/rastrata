@@ -1,9 +1,10 @@
 import { Show } from "solid-js";
-import { Button } from "../button";
+import { Button, buttonAttrs } from "../button";
+import { DateField } from "../date-field";
 import { FilterFoldButton, FilterFoldPanel } from "../kit/filter-fold";
+import { UiLink } from "../kit/link";
 import { ListSearch } from "../kit/list-search";
 import { SelectField } from "../select-field";
-import { DateField } from "../date-field";
 import type { AccountChoiceItem } from "./bank-tile-types";
 import { emptyFilters, type InboxFilterState, type InboxSourceView } from "./types";
 import { words } from "./words";
@@ -79,8 +80,9 @@ export function InboxSearch(props: {
   );
 }
 
-/** What the Filter button opens: the order, the dates and which file or connection a transaction came
- * from. A line above it says when only the transactions a payout books are showing. */
+/** What the Filter button opens: the order, the dates, which file or connection a transaction came
+ * from, and — when excluded transactions exist — the quiet door to inspect or restore them without
+ * putting a growing lifetime count on For review. */
 export function InboxFilterPanel(props: {
   filters: InboxFilterState;
   sources: readonly InboxSourceView[];
@@ -90,9 +92,18 @@ export function InboxFilterPanel(props: {
   onChange: (patch: Partial<InboxFilterState>) => void;
   /** Open the settings of the provider account the list is narrowed to. */
   onSourceSettings?: (source: InboxSourceView) => void;
+  /** Where excluded transactions live; offered only while the book has excluded items and another view is open. */
+  excludedHref?: string | undefined;
+  onShowExcluded?: ((event: MouseEvent) => void) | undefined;
 }) {
   const chosenSource = () =>
     props.sources.find((source) => sourceKeyOf(source) === props.filters.source);
+  const hasActions = () =>
+    Boolean(
+      (props.onSourceSettings && chosenSource()) ||
+        foldedCount(props.filters) > 0 ||
+        props.excludedHref,
+    );
   return (
     <FilterFoldPanel class="rt-inbox-filter-more">
       <SelectField
@@ -128,34 +139,47 @@ export function InboxFilterPanel(props: {
         ]}
         onChange={(value) => props.onChange({ source: value === EVERY ? "" : value })}
       />
-      <div class="rt-inbox-filter-clear">
-        <Show when={props.onSourceSettings && chosenSource()}>
-          {(source) => (
+      <Show when={hasActions()}>
+        <div class="rt-inbox-filter-clear">
+          <Show when={props.onSourceSettings && chosenSource()}>
+            {(source) => (
+              <Button
+                variant="quiet"
+                size="sm"
+                label={words.sourceDialogTitle}
+                onClick={() => props.onSourceSettings?.(source())}
+              />
+            )}
+          </Show>
+          <Show when={foldedCount(props.filters) > 0}>
             <Button
               variant="quiet"
               size="sm"
-              label={words.sourceDialogTitle}
-              onClick={() => props.onSourceSettings?.(source())}
+              label={words.clearFilters}
+              disabled={props.disabled ?? false}
+              onClick={() =>
+                props.onChange({
+                  ...emptyFilters,
+                  text: props.filters.text,
+                  account: props.filters.account,
+                  coveredBy: props.filters.coveredBy,
+                })
+              }
             />
-          )}
-        </Show>
-        <Show when={foldedCount(props.filters) > 0}>
-          <Button
-            variant="quiet"
-            size="sm"
-            label={words.clearFilters}
-            disabled={props.disabled ?? false}
-            onClick={() =>
-              props.onChange({
-                ...emptyFilters,
-                text: props.filters.text,
-                account: props.filters.account,
-                coveredBy: props.filters.coveredBy,
-              })
-            }
-          />
-        </Show>
-      </div>
+          </Show>
+          <Show when={props.excludedHref}>
+            {(href) => (
+              <UiLink
+                {...buttonAttrs({ variant: "secondary", size: "md" })}
+                href={href()}
+                onClick={(event) => props.onShowExcluded?.(event)}
+              >
+                {words.showExcluded}
+              </UiLink>
+            )}
+          </Show>
+        </div>
+      </Show>
     </FilterFoldPanel>
   );
 }
@@ -164,9 +188,7 @@ export function InboxFilterPanel(props: {
 export function CoveredChip(props: { coveredBy: string; onClear: () => void }) {
   return (
     <p class="rt-inbox-chip" role="status">
-      <span>
-        {words.onlyCovered} <bdi>{props.coveredBy}</bdi>
-      </span>
+      <span>{words.onlyCovered}</span>
       <Button variant="quiet" size="sm" label={words.clearCovered} onClick={props.onClear} />
     </p>
   );

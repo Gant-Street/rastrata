@@ -23,6 +23,7 @@ export type SkeletonShape =
   | "table"
   | "report"
   | "statement"
+  | "rows"
   | "form"
   | "tiles"
   | "chart";
@@ -143,6 +144,16 @@ function Outline(props: { shape: SkeletonShape }) {
       <Match when={props.shape === "statement"}>
         <div class="rt-page-skeleton-body rt-skeleton-report" aria-hidden="true">
           <StatementRows />
+        </div>
+      </Match>
+      <Match when={props.shape === "rows"}>
+        <div class="rt-page-skeleton-body rt-skeleton-report" aria-hidden="true">
+          {blocks(2, (index) => (
+            <div class="rt-skeleton-tr">
+              <div class="rt-skeleton rt-skeleton-cell" style={{ width: `${[54, 42][index]}%` }} />
+              <div class="rt-skeleton rt-skeleton-cell rt-skeleton-figure" />
+            </div>
+          ))}
         </div>
       </Match>
     </Switch>

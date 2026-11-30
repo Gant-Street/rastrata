@@ -326,6 +326,39 @@
   background: var(--rt-selection);
 }
 
+/* Pending bank and card authorizations: read-only, muted ink, square status cell. */
+.rt-inbox-table tbody tr[data-pending],
+.rt-inbox-table tbody tr[data-pending]:hover {
+  cursor: default;
+  color: var(--rt-muted);
+  background: color-mix(in srgb, var(--rt-well) 55%, transparent);
+}
+
+.rt-inbox-pending-title {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  font-weight: 500;
+  color: var(--rt-muted);
+}
+
+.rt-inbox-pending-cell {
+  display: inline-block;
+  padding: 0.1875rem 0.5rem;
+  border: 1px solid var(--rt-divider);
+  border-radius: 0;
+  background: transparent;
+  color: var(--rt-muted);
+  font: 500 0.6875rem / 1.2 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.rt-inbox-pending-mobile-account {
+  display: none;
+}
+
 /* "Where you are" is marked only while it means something: the transaction that is open beside the list,
    or the row the keyboard is working in. A list at rest marks no row. */
 .rt-inbox-panes[data-open] .rt-inbox-table tbody tr[data-active],
@@ -388,12 +421,29 @@
   overflow-wrap: anywhere;
 }
 
-.rt-inbox-source {
+.rt-inbox-source,
+.rt-inbox-description > .rt-inbox-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem 0.625rem;
   margin-top: 0.125rem;
 }
 
-.rt-inbox-inline-date,
-.rt-inbox-inline-sep {
+.rt-inbox-receipt-ind {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  white-space: nowrap;
+}
+
+.rt-inbox-receipt-ind svg {
+  width: 0.75rem;
+  height: 0.75rem;
+  flex: none;
+}
+
+.rt-inbox-inline-date {
   display: none;
 }
 
@@ -511,32 +561,14 @@
   max-width: 34rem;
 }
 
-/* What was set aside: one quiet line under the list. */
-.rt-inbox-excluded {
-  margin: 0;
-  font-size: 0.875rem;
-}
-
-.rt-inbox-excluded a,
-.rt-inbox-excluded a:visited {
-  color: var(--rt-muted);
-}
-
-.rt-inbox-excluded a:hover {
-  color: var(--rt-text);
-}
-
+/* Inside the sheet the empty block spans the sheet so centered states align symmetrically. */
 .rt-inbox-main .rt-inbox-empty {
-  padding: 2rem 1.25rem;
+  max-width: none;
+  padding: 1.5rem 1.25rem;
 }
 
 .rt-inbox-main .rt-inbox-state {
   padding: 2rem 1.25rem;
-}
-
-.rt-inbox-main .rt-inbox-excluded {
-  padding: 0.75rem 1rem;
-  border-top: 1px solid var(--rt-divider);
 }
 
 /* The keyboard shortcuts, in the dialog "?" opens. */
@@ -570,7 +602,7 @@
 
 .rt-inbox-detail {
   display: grid;
-  gap: var(--rt-space-3);
+  gap: 0.875rem;
   min-width: 0;
 }
 
@@ -578,66 +610,193 @@
   margin: 0;
 }
 
-.rt-inbox-detail-title {
-  font: 500 0.6875rem / 1.4 var(--rt-mono);
-  letter-spacing: var(--rt-label-tracking);
-  text-transform: uppercase;
+.rt-inbox-detail-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rt-space-3);
+}
+
+.rt-inbox-detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.875rem;
+  font-size: 0.8125rem;
   color: var(--rt-muted);
 }
 
-.rt-inbox-detail-head {
-  display: grid;
-  gap: var(--rt-space-1);
-  justify-items: start;
-  padding-bottom: var(--rt-space-2);
+.rt-inbox-detail-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-inline-end: -0.375rem;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--rt-muted);
+  cursor: pointer;
+  flex: none;
 }
 
-.rt-inbox-detail-head > p {
+.rt-inbox-detail-close:hover {
+  background: var(--rt-hover);
+  color: var(--rt-ink);
+}
+
+.rt-inbox-detail-close:focus-visible {
+  outline: 2px solid var(--rt-accent);
+  outline-offset: 2px;
+}
+
+.rt-inbox-detail-close svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.rt-inbox-facts {
+  display: grid;
+  gap: 0.75rem;
   margin: 0;
+  min-width: 0;
+}
+
+.rt-inbox-detail-hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--rt-space-4);
+  min-width: 0;
+}
+
+.rt-inbox-detail-identity {
+  display: grid;
+  gap: 0.1875rem;
+  min-width: 0;
+}
+
+.rt-inbox-detail-merchant {
+  margin: 0;
+  font-size: 1.1875rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--rt-ink);
+  overflow-wrap: anywhere;
+}
+
+.rt-inbox-detail-descriptor {
+  margin: 0;
+  font: 400 0.75rem / 1.35 var(--rt-mono);
+  color: var(--rt-muted);
+  overflow-wrap: anywhere;
 }
 
 .rt-inbox-detail-amount {
-  font-size: 2rem;
-  font-weight: 700;
-  letter-spacing: -0.05em;
-  line-height: 1.1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.125rem;
+  margin: 0;
+  flex: none;
+  text-align: end;
 }
 
-/* The actions come first and stay in view as the pane scrolls. */
-.rt-inbox-actionbar {
-  position: sticky;
-  top: 0;
-  z-index: 3;
+.rt-inbox-detail-amount .rt-inbox-amount {
+  font: 700 1.1875rem / 1.15 var(--rt-mono);
+  letter-spacing: -0.02em;
+  color: var(--rt-ink);
+}
+
+.rt-inbox-detail-direction {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--rt-muted);
+}
+
+.rt-inbox-context {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.rt-inbox-memo {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--rt-ink);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.rt-inbox-context-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.875rem;
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+}
+
+.rt-inbox-decision {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rt-divider);
+  min-width: 0;
+}
+
+.rt-inbox-decision > * {
+  margin: 0;
+}
+
+.rt-inbox-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rt-space-2);
+  margin-bottom: -0.375rem;
+}
+
+.rt-inbox-field-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--rt-ink);
+  cursor: default;
+}
+
+.rt-inbox-reason {
+  margin: -0.25rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+  overflow-wrap: anywhere;
+}
+
+.rt-inbox-detail-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rt-space-2);
+  padding-top: 0.25rem;
+}
+
+.rt-inbox-detail-actions-main {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--rt-space-2);
-  padding-block: var(--rt-space-2);
-  background: var(--rt-paper);
-  border-bottom: 1px solid var(--rt-ink);
 }
 
-.rt-inbox-actionbar a.rt-button {
-  text-decoration: none;
-  color: var(--rt-text);
-}
-
-.rt-inbox-actionbar-end {
-  margin-inline-start: auto;
-}
-
-.rt-inbox-detail-description {
+.rt-inbox-inline-action {
   margin: 0;
-  font-size: 1.0625rem;
-  font-weight: 700;
-  line-height: 1.35;
 }
 
-.rt-inbox-detail-direction {
-  font-size: 0.875rem;
-  font-weight: 600;
-  letter-spacing: 0;
-  color: var(--rt-muted);
+a.rt-inbox-menu-link,
+a.rt-inbox-menu-link:hover,
+a.rt-inbox-menu-link:visited {
+  text-decoration: none;
+  color: inherit;
 }
 
 .rt-inbox-facts-list {
@@ -662,13 +821,6 @@
   overflow-wrap: anywhere;
 }
 
-.rt-inbox-why-section {
-  display: grid;
-  gap: var(--rt-space-1);
-  padding-top: var(--rt-space-2);
-  border-top: 1px solid var(--rt-divider);
-}
-
 /* Engraved double-entry balance impact well inside the docked Inspector sheet. */
 .rt-inbox-record {
   display: grid;
@@ -679,7 +831,6 @@
   border-bottom: 1px solid var(--rt-divider);
 }
 
-.rt-inbox-why-section > *,
 .rt-inbox-record > * {
   margin: 0;
 }
@@ -700,32 +851,6 @@
   border-bottom: 1px solid var(--rt-divider);
 }
 
-.rt-inbox-action-line {
-  font-weight: 600;
-}
-
-.rt-inbox-facts {
-  display: grid;
-  margin: 0;
-}
-
-.rt-inbox-facts > div {
-  display: grid;
-  gap: 0.125rem;
-  padding: var(--rt-space-2) 0;
-  border-bottom: 1px solid var(--rt-divider);
-}
-
-.rt-inbox-facts dt {
-  font-size: 0.75rem;
-  color: var(--rt-muted);
-}
-
-.rt-inbox-facts dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
 .rt-inbox-text[data-clamped] {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -738,7 +863,7 @@
   display: grid;
   gap: var(--rt-space-2);
   padding-top: var(--rt-space-3);
-  border-top: var(--rt-rule);
+  border-top: 1px solid var(--rt-divider);
 }
 
 .rt-inbox-section > * {
@@ -746,7 +871,7 @@
 }
 
 .rt-inbox-section h3 {
-  font-size: 1rem;
+  font-size: 0.9375rem;
   letter-spacing: -0.02em;
 }
 
@@ -784,43 +909,19 @@
   padding: var(--rt-space-1) var(--rt-space-2);
 }
 
-.rt-inbox-proposal-actions,
-.rt-inbox-form-actions {
+.rt-inbox-proposal-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--rt-space-3);
 }
 
-.rt-inbox-action-link {
-  font-weight: 600;
-}
-
-.rt-inbox-rule-link {
-  margin: 0;
-  font-weight: 600;
-}
-
-.rt-inbox-hash {
-  font-size: 0.75rem;
-  overflow-wrap: anywhere;
-}
-
-.rt-inbox-excerpt {
-  max-height: 12rem;
-  overflow: auto;
-  margin: 0;
-  padding: var(--rt-space-2) var(--rt-space-3);
-  border: 1px solid var(--rt-border-subtle);
-  background: var(--rt-surface-subtle);
-  font: 0.8125rem / 1.5 var(--rt-mono);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
 .rt-inbox-history {
   display: grid;
   gap: var(--rt-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .rt-inbox-history li {
@@ -909,8 +1010,7 @@
     display: table-cell;
   }
 
-  .rt-inbox-inline-date,
-  .rt-inbox-inline-sep {
+  .rt-inbox-inline-date {
     display: inline;
   }
 
@@ -977,6 +1077,14 @@
     align-self: start;
     justify-self: end;
     font-weight: 600;
+  }
+
+  .rt-inbox-table tbody tr[data-pending] td.rt-inbox-col-amount {
+    font-weight: 500;
+  }
+
+  .rt-inbox-pending-dash {
+    display: none;
   }
 
   .rt-inbox-table tbody td.rt-inbox-col-category {
@@ -1050,7 +1158,15 @@
     column-gap: 0.5rem;
   }
 
-  .rt-inbox-description > .rt-inbox-open .rt-inbox-clamp {
+  .rt-inbox-description > .rt-inbox-open .rt-inbox-clamp,
+  .rt-inbox-description > .rt-inbox-pending-title .rt-inbox-clamp {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .rt-inbox-pending-mobile-account {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1059,6 +1175,7 @@
 
   .rt-inbox-description > .rt-inbox-source {
     margin-top: 0;
+    flex-wrap: nowrap;
     white-space: nowrap;
   }
 
@@ -1070,4 +1187,113 @@
   .rt-inbox-account-name {
     display: none;
   }
+}
+
+.rt-inbox-receipt-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.rt-inbox-receipt-btn,
+.rt-inbox-receipt-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5625rem 0.75rem;
+  border: 1px solid var(--rt-border-subtle);
+  border-radius: var(--rt-radius-control);
+  background: var(--rt-paper);
+  color: var(--rt-ink);
+  font: inherit;
+  text-align: start;
+  box-sizing: border-box;
+}
+
+.rt-inbox-receipt-btn {
+  cursor: pointer;
+  box-shadow: 0 1px 1px color-mix(in srgb, var(--rt-ink) 4%, transparent);
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.rt-inbox-receipt-btn:hover {
+  background: var(--rt-hover);
+  border-color: var(--rt-field-border);
+}
+
+.rt-inbox-receipt-btn:focus-visible {
+  outline: 2px solid var(--rt-accent);
+  outline-offset: 2px;
+}
+
+.rt-inbox-receipt-left {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.rt-inbox-receipt-icon {
+  width: 0.9375rem;
+  height: 0.9375rem;
+  color: var(--rt-muted);
+  flex: none;
+}
+
+.rt-inbox-receipt-name {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--rt-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rt-inbox-receipt-action {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--rt-ink);
+  flex: none;
+}
+
+.rt-inbox-enrichment {
+  padding-top: 0.125rem;
+}
+
+.rt-inbox-detail .rt-details-toggle {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--rt-muted);
+}
+
+.rt-inbox-detail .rt-details-toggle:hover {
+  color: var(--rt-ink);
+}
+
+.rt-inbox-enrichment-fields {
+  display: grid;
+  gap: 0.625rem;
+  padding-top: 0.5rem;
+}
+
+.rt-inbox-staged-files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.375rem;
+}
+
+.rt-inbox-staged-files li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
 }

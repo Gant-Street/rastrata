@@ -217,8 +217,6 @@ describe("what Help says", () => {
     );
     expect(left.sort()).toEqual(
       [
-        // "Keep the old book, or its open export": the export is in Settings, Business.
-        "hosted change-your-books-after-you-have-entries: back-up-and-restore.md",
         // An installed copy came with the guide these name.
         "installed back-up-and-restore: install-rastrata.md",
         "installed back-up-and-restore: install-rastrata.md",

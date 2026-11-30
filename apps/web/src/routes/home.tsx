@@ -1,5 +1,4 @@
 import type { BookContext, BookSetup } from "@rastrata/application/client-contracts";
-import { sumMoney } from "@rastrata/application/money";
 import {
   Button,
   formatWeekdayDate,
@@ -15,16 +14,19 @@ import {
   PageSkeleton,
 } from "@rastrata/ui";
 import { createEffect, createMemo, createSignal, Match, onMount, Show, Switch } from "solid-js";
+import { authorizationScope } from "../ambient";
 import { BrowserApplicationClient } from "../application-client";
+import { currentEpoch, peekValue } from "../held";
 import { createLoader } from "../loader";
 import { fromOpening } from "../opening";
 import { noteSetupPending, openWorkspace, setupPending } from "../new-book";
 import { announceBook, PendingSetup, prefetchSetupChoices, SetupFlow } from "./chart/setup-flow";
-import { loadHomeFacts } from "./home-facts";
-import { loadMoney } from "./home-money";
+import { homeCashSummary } from "./home-cash";
+import { type HomeFacts, loadHomeFacts, peekHomeFacts } from "./home-facts";
+import { loadMoney, type MoneyView, peekMoney } from "./home-money";
 import { needsYou } from "./home-needs";
 import { homeStart } from "./home-start";
-import { currentRole } from "../role";
+import { currentRole, peekRole } from "../role";
 import { BankTiles } from "./ingest/bank-tiles";
 import { bankingSummary } from "./ingest/summary";
 
@@ -33,6 +35,31 @@ const readBook = () => new BrowserApplicationClient(window.localStorage).read("b
 function enabledBook(status: Awaited<ReturnType<typeof readBook>>): BookContext {
   if (!status.enabled) throw new Error("Local book mode is not enabled.");
   return status;
+}
+
+/** What Home last drew for the open workspace, kept across in-app navigation so returning from
+ * Transactions, Accounts, Reports or Settings draws the complete Home layout on the first frame
+ * (zero skeleton flash, zero KPI/column jumps) while fresh data confirms quietly behind it.
+ * Tracked alongside `held`'s write epoch so any mutation invalidates stale numbers instead of
+ * showing old counts when returning from For review. */
+interface HomeSnapshot {
+  readonly scope: string;
+  readonly epoch: number;
+  book?: BookContext;
+  facts?: HomeFacts;
+  money?: MoneyView;
+}
+let snapshot: HomeSnapshot | undefined;
+function homeSnapshot(): HomeSnapshot {
+  const scope = authorizationScope();
+  const epoch = currentEpoch();
+  if (!snapshot || snapshot.scope !== scope || snapshot.epoch !== epoch) {
+    snapshot = { scope, epoch };
+  }
+  return snapshot;
+}
+function clearHomeSnapshot(): void {
+  snapshot = undefined;
 }
 
 const MONEY_KEY = "rastrata:home:money";
@@ -65,17 +92,41 @@ function noteMoneySeen(workspace: string | null, seen: boolean): void {
  * reading or could not read, so a slow one never holds the rest back, suspends the page or drops focus;
  * until it is known whether the book is new, one quiet skeleton stands in, so the wrong page is never
  * shown first. */
-function Today(props: { setup: BookSetup; focusTitle: boolean }) {
+function Today(props: { setup: BookSetup; role?: BookContext["member"]; focusTitle: boolean }) {
   const client = new BrowserApplicationClient(window.localStorage);
   const today = localToday();
-  const facts = createLoader(async () =>
-    loadHomeFacts(client, props.setup, today, new Date(), await currentRole()),
+  const snap = homeSnapshot();
+  // Hydrate synchronously on Frame 0 from either the current-epoch in-memory snapshot or held reads
+  // (including answers unlocked from the encrypted device copy on hard reload), then silently confirm
+  // behind the painted layout with zero skeleton flash or `data-read` flicker.
+  const peekFacts = () => {
+    const knownRole = peekRole(props.role?.role ?? null);
+    const fromSnap = snap.facts && homeStart(snap.facts) === null ? snap.facts : undefined;
+    if (fromSnap) return fromSnap;
+    const fromHeld = peekHomeFacts(client, props.setup, today, new Date(), knownRole);
+    return fromHeld && homeStart(fromHeld) === null ? fromHeld : undefined;
+  };
+  const peekMoneyView = () => snap.money ?? peekMoney(client, props.setup, today);
+  const facts = createLoader(
+    async () => loadHomeFacts(client, props.setup, today, new Date(), await currentRole()),
+    { peek: peekFacts },
   );
-  const money = createLoader(() => loadMoney(client, props.setup, today));
-  // The accounts come from the summary the whole application shares; arriving here reads it again, whether
-  // or not there is an account to show yet.
+  const money = createLoader(() => loadMoney(client, props.setup, today), {
+    peek: peekMoneyView,
+  });
+  createEffect(() => {
+    const read = facts.value();
+    if (read) homeSnapshot().facts = read;
+  });
+  createEffect(() => {
+    const read = money.value();
+    if (read) homeSnapshot().money = read;
+  });
+  // The accounts come from the summary the whole application shares; it already reloads on every
+  // write and updates on held changes, so mount only checks after 30 s instead of triggering a
+  // duplicate burst alongside `loadHomeFacts`.
   const banking = bankingSummary();
-  onMount(() => void banking.reload(2_000));
+  onMount(() => void banking.reload(30_000));
   const needs = createMemo(() => {
     const read = facts.value();
     return read ? needsYou(read) : undefined;
@@ -125,21 +176,21 @@ function Today(props: { setup: BookSetup; focusTitle: boolean }) {
     const items: HomeKpiItem[] = [];
     const cash = (props.setup.basis ?? "accrual") === "cash";
     const accountRead = facts.value()?.accounts;
+    const reconcileRead = facts.value()?.reconcile;
+    const stripeRead = facts.value()?.stripe;
     if (accountRead?.ok) {
-      const cashAccounts = accountRead.value.accounts.filter(
-        (account) =>
-          account.role === "asset" &&
-          account.closedOn === null &&
-          (account.tags?.cashFlowClass === "cash" ||
-            account.tags?.kind === "bank" ||
-            account.tags?.roleKey === "stripe.balance"),
-      );
-      if (cashAccounts.length > 0) {
+      const summary = homeCashSummary({
+        accounts: accountRead.value.accounts,
+        reconcile: reconcileRead?.ok ? reconcileRead.value : null,
+        stripe: stripeRead?.ok ? stripeRead.value : null,
+        tiles: banking.state() === "ready" ? banking.tiles() : null,
+      });
+      if (summary) {
         items.push({
           id: "cash",
           label: homeWords.summary.cashOnHand,
-          value: sumMoney(cashAccounts.map((account) => account.balance)),
-          note: homeWords.summary.cashNote(cashAccounts.length),
+          value: summary.value,
+          note: summary.note,
           href: "/accounts",
         });
       }
@@ -176,13 +227,20 @@ function Today(props: { setup: BookSetup; focusTitle: boolean }) {
     }
     return items;
   });
+  // Wait for both facts and money to settle before rendering real KPI items so the strip never
+  // snaps from 0 -> 1 -> 4 or 0 -> 3 -> 4 columns on a first visit; while loading an established
+  // book, HomeKpi holds its 4-column height in place so nothing below shifts.
+  const kpiReady = () =>
+    (facts.value() !== undefined || facts.error() !== undefined) &&
+    (money.value() !== undefined || money.error() !== undefined);
+  const showKpi = () => !start() && (kpiReady() ? kpiItems().length > 0 : drawnBefore);
   // A person who has just made their books lands here, and a screen reader starts at the title.
   let title: HTMLHeadingElement | undefined;
   onMount(() => {
     if (props.focusTitle) title?.focus();
   });
   return (
-    <div class="rt-today" data-read={settled() ? "" : undefined}>
+    <div class="rt-today" data-read={settled() && !facts.loading() ? "" : undefined}>
       <PageHeader
         size="home"
         title={homeWords.title}
@@ -199,8 +257,12 @@ function Today(props: { setup: BookSetup; focusTitle: boolean }) {
       <Show when={!reading()} fallback={<PageSkeleton label={homeWords.book.opening} />}>
         <Show when={start()}>{(view) => <HomeStart start={view()} />}</Show>
 
-        <Show when={!start() && kpiItems().length > 0}>
-          <HomeKpi items={kpiItems()} />
+        <Show when={showKpi()}>
+          <HomeKpi
+            items={kpiReady() ? kpiItems() : []}
+            loading={!kpiReady()}
+            currency={props.setup.currency}
+          />
         </Show>
 
         <Show when={showNeeds() || showMoney()}>
@@ -247,13 +309,25 @@ function Today(props: { setup: BookSetup; focusTitle: boolean }) {
 }
 
 export function Home() {
-  // The book the page read before it drew itself (opening.ts), when this is the page it opened on: Home is then Home
-  // from its first draw, with no placeholder standing where its title will be.
+  // The book the page read before it drew itself (opening.ts), or already held in memory from
+  // another view of the same workspace: Home is then Home from its first draw, with no placeholder
+  // standing where its title will be.
   const opening = fromOpening("book", readBook, "home");
-  const book = createLoader(
-    () => opening.fetcher().then(enabledBook),
-    opening.initial?.enabled ? enabledBook(opening.initial) : undefined,
-  );
+  const openingBook = opening.initial?.enabled ? enabledBook(opening.initial) : undefined;
+  const book = openingBook
+    ? createLoader(() => opening.fetcher().then(enabledBook), openingBook)
+    : createLoader(() => opening.fetcher().then(enabledBook), {
+        peek: () => {
+          const currentSnap = homeSnapshot();
+          if (currentSnap.book?.enabled) return currentSnap.book;
+          const heldBook = peekValue<BookContext>("local-book", "book.get", {});
+          return heldBook?.enabled ? enabledBook(heldBook) : undefined;
+        },
+      });
+  createEffect(() => {
+    const read = book.value();
+    if (read) homeSnapshot().book = read;
+  });
   // A workspace whose books this browser last saw still to be set up (or that the sign-in card has just made) shows
   // the setup at once, and it stays (with whatever was typed) when the book arrives and says the same.
   const workspace = openWorkspace();
@@ -279,6 +353,7 @@ export function Home() {
   // takes focus, because the wizard that held it has just gone.
   const [created, setCreated] = createSignal(false);
   const made = () => {
+    clearHomeSnapshot();
     setCreated(true);
     return book.reload();
   };
@@ -303,6 +378,7 @@ export function Home() {
               variant="secondary"
               label={homeWords.book.retry}
               onClick={() => {
+                clearHomeSnapshot();
                 announceBook();
                 void book.reload();
               }}
@@ -320,7 +396,7 @@ export function Home() {
           </Notice>
         </Match>
         <Match when={view() === "today" && book.value()?.setup}>
-          {(setup) => <Today setup={setup()} focusTitle={created()} />}
+          {(setup) => <Today setup={setup()} role={book.value()?.member} focusTitle={created()} />}
         </Match>
       </Switch>
     </section>

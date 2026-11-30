@@ -1,4 +1,11 @@
-import { HelpTip, SelectField, taxWords, type TaxFormId } from "@rastrata/ui";
+import {
+  HelpTip,
+  SelectField,
+  TaxSourceList,
+  taxWords,
+  type TaxFormId,
+  type TaxSourceView,
+} from "@rastrata/ui";
 import { type Accessor, Show } from "solid-js";
 import { type MealsPercent, TAX_FORMS } from "./controller";
 
@@ -12,16 +19,18 @@ const MEALS_ITEMS = [
   { value: "80", label: taxWords.meals80 },
 ] as const;
 
-/** The two choices that decide what the worksheet and the year-end pack are built from: which form (the
- * one the book's tax-line tags point at until a person chooses another) and, for Schedule C, the share of
- * business meals that goes on line 24b. They sit in the row of choices beside the year, so the table comes
- * straight after them, and they are kept in the address. The pack is built from the same choices, which is
- * why they are not inside the worksheet's own tab. */
+/** The two choices that decide what the worksheet (and the packs that carry it) is built from: which form
+ * (the one the book's tax-line tags point at until a person chooses another), with where the form comes
+ * from one help button away, and, for Schedule C, the share of business meals that goes on line 24b. They
+ * sit in the row of choices beside the year, so the table comes straight after them, and they are kept in
+ * the address. */
 export function TaxFormChoices(props: {
   /** The form a person chose, or null for the one the book's tags point at. */
   form: Accessor<TaxFormId | null>;
   /** The form the book's tags point at, as the service says it. */
   defaultForm: Accessor<string | undefined>;
+  /** Where the form the service read comes from: the IRS pages, with the day each was read. */
+  sources: Accessor<readonly TaxSourceView[]>;
   meals: Accessor<MealsPercent>;
   onForm: (form: TaxFormId) => void;
   onMeals: (meals: MealsPercent) => void;
@@ -40,6 +49,11 @@ export function TaxFormChoices(props: {
         value={shownForm()}
         onChange={(value) => props.onForm(value as TaxFormId)}
       />
+      <Show when={props.sources().length > 0}>
+        <HelpTip topic={taxWords.formSources} title={taxWords.formSources}>
+          <TaxSourceList sources={props.sources()} />
+        </HelpTip>
+      </Show>
       <Show when={shownForm() === "scheduleC"}>
         <SelectField
           label={taxWords.mealsLabel}

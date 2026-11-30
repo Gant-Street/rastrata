@@ -2,6 +2,8 @@ import type { ApplicationInputs, ApplicationOutputs } from "@rastrata/applicatio
 import {
   BalanceSheetMonthlyView,
   BalanceSheetView,
+  browserKeeps,
+  Button,
   canBeByMonth,
   canBeCompared,
   canShare,
@@ -25,13 +27,16 @@ import {
   Loading,
   ReportState,
   IndexList,
+  SectionTabs,
   serializeState,
+  taxWords,
   TrialBalanceView,
   monthWindows,
   useUi,
   yearContaining,
   type CompareChoice,
   type DateRangeValue,
+  type NavTab,
   type ReportCalendar,
   type ReportColumns,
   type ReportHrefs,
@@ -49,13 +54,12 @@ import {
   Switch,
   type JSX,
 } from "solid-js";
-import { useLocation } from "@tanstack/solid-router";
 import { AppLink } from "../app-link";
 import { ApplicationRequestError, BrowserApplicationClient } from "../application-client";
 import { createKeyedLoader, createLoader, type Loader } from "../loader";
 import { Failure } from "./reports/failure";
 import { keepChoices, lastChoices, STATEMENT_CHOICES, TAX_CHOICES } from "./reports/last-choices";
-import { type MonthlyInput, readMonthly } from "./reports/monthly";
+import { type MonthlyInput, peekMonthly, readMonthly } from "./reports/monthly";
 
 type Core = ApplicationOutputs["reports.get"];
 type CashFlow = ApplicationOutputs["reports.cashFlow"];
@@ -68,6 +72,13 @@ type Ledger = ApplicationOutputs["reports.generalLedger"];
  * a figure that has gone stale is better named than silently kept. */
 
 const CORE_TABS: readonly ReportTab[] = ["profit-loss", "balance-sheet", "trial-balance"];
+const STATEMENT_TABS: readonly ReportTab[] = [
+  "profit-loss",
+  "balance-sheet",
+  "cash-flow",
+  "trial-balance",
+  "general-ledger",
+];
 
 const sameContent = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -133,21 +144,12 @@ function saveFile(filename: string, mediaType: string, content: string): void {
  * when it does (`?tab=balance-sheet`, or any address a figure or a link wrote, which is the profit and
  * loss unless it says otherwise). */
 export function ReportsPage() {
-  const location = useLocation();
-  // Which report the address asks for: none (the list), or a statement by name. An address a figure or a
-  // link wrote may not name one, and is the profit and loss. A report changes the rest of its own address
-  // as its dates change, so only the statement's name decides when the page is made again: a link from
-  // one statement to another reads the new address, and a change of dates keeps the page and the focus.
-  const asked = createMemo((): string[] => {
-    const query = location().searchStr.replace(/^\?/, "");
-    if (query === "") return [];
-    return [new URLSearchParams(query).get("tab") ?? "profit-loss"];
-  });
-  return (
-    <For each={asked()} fallback={<ReportsIndex />}>
-      {() => <StatementPage />}
-    </For>
-  );
+  // Which the address asks for, read when the page opens: the list when it names nothing, a report when it
+  // names anything (an address a figure or a link wrote may not name the statement, and is the profit and
+  // loss). Every visit opens the page again, from the list to a report and back (the shell, router.tsx), so
+  // the page reads its address once; a report then writes the rest of it as its dates change, which keeps
+  // the page and the focus.
+  return window.location.search.replace(/^\?/, "") === "" ? <ReportsIndex /> : <StatementPage />;
 }
 
 /** The list: Statements, Detail and Tax time. One link a row; nothing else is on the page. */
@@ -182,10 +184,9 @@ function ReportsIndex() {
       label: t().index.taxTime,
       entries: [
         { href: tax("worksheet"), label: t().index.taxWorksheet },
-        { href: tax("pack"), label: t().index.yearEndPack },
         { href: tax("vendors"), label: t().index.vendors },
         { href: tax("sales"), label: t().index.salesTax },
-        { href: tax("accountant"), label: t().index.accountantPack },
+        { href: tax("export"), label: taxWords.pageExport },
       ],
     },
   ];
@@ -231,17 +232,30 @@ function StatementPage() {
   const today = localToday();
 
   // Every read here is a loader, not a resource: see loader.ts for why a read may never suspend.
-  const calendar = createLoader(() => client.read("reports.calendar", {}));
-  const book = createLoader(() =>
-    client.read("book.get", {}).then((context) => context.setup?.name ?? null),
+  // Seed synchronously from `held` when in memory so returning to a statement paints on Frame 0.
+  const calendar = createLoader(() => client.read("reports.calendar", {}), {
+    peek: () => client.peek("reports.calendar", {}),
+  });
+  const book = createLoader(
+    () => client.read("book.get", {}).then((context) => context.setup?.name ?? null),
+    {
+      peek: () => {
+        const context = client.peek("book.get", {});
+        return context ? (context.setup?.name ?? null) : undefined;
+      },
+    },
   );
   const years = () => calendar.value()?.fiscalYears ?? [];
   /** The book's fiscal years and today: every period the date range offers is worked out from them. */
   const fiscal = createMemo((): ReportCalendar => ({ years: years(), today }));
 
-  const [ready, setReady] = createSignal(false);
-  const [state, setState] = createSignal<ReportScreenState>(defaultState());
-  const [notice, setNotice] = createSignal<string | undefined>();
+  const initialCalendar = calendar.value();
+  const initialParsed = initialCalendar
+    ? parseState(window.location.search, { years: initialCalendar.fiscalYears, today })
+    : undefined;
+  const [ready, setReady] = createSignal(initialParsed !== undefined);
+  const [state, setState] = createSignal<ReportScreenState>(initialParsed?.state ?? defaultState());
+  const [notice, setNotice] = createSignal<string | undefined>(initialParsed?.notice);
   const [stale, setStale] = createSignal(false);
   createEffect(() => {
     const loaded = calendar.value();
@@ -269,6 +283,8 @@ function StatementPage() {
       }),
       ["tab"],
     );
+    // Only while the address is still this page's: a read that lands as a link is followed must not write over the next page's.
+    if (window.location.pathname !== "/reports") return;
     const next = `${window.location.pathname}${query ? `?${query}` : ""}`;
     if (next !== `${window.location.pathname}${window.location.search}`)
       window.history.replaceState(window.history.state, "", next);
@@ -330,8 +346,10 @@ function StatementPage() {
     () => byMonth(),
     (): MonthlyInput | undefined => (monthCount() > 0 && !tooManyMonths() ? base() : undefined),
   );
-  const monthly = createKeyedLoader(monthlyInput, (input) =>
-    readMonthly((request) => client.read("reports.get", request), input),
+  const monthly = createKeyedLoader(
+    monthlyInput,
+    (input) => readMonthly((request) => client.read("reports.get", request), input),
+    { peek: (input) => peekMonthly((request) => client.peek("reports.get", request), input) },
   );
   const flowInput = whileActive(
     () => tab() === "cash-flow",
@@ -347,10 +365,16 @@ function StatementPage() {
       return shared && { ...shared, page: state().page };
     },
   );
-  const core = createKeyedLoader(coreInput, (input) => client.read("reports.get", input));
-  const flow = createKeyedLoader(flowInput, (input) => client.read("reports.cashFlow", input));
-  const ledger = createKeyedLoader(ledgerInput, (input) =>
-    client.read("reports.generalLedger", input),
+  const core = createKeyedLoader(coreInput, (input) => client.read("reports.get", input), {
+    peek: (input) => client.peek("reports.get", input),
+  });
+  const flow = createKeyedLoader(flowInput, (input) => client.read("reports.cashFlow", input), {
+    peek: (input) => client.peek("reports.cashFlow", input),
+  });
+  const ledger = createKeyedLoader(
+    ledgerInput,
+    (input) => client.read("reports.generalLedger", input),
+    { peek: (input) => client.peek("reports.generalLedger", input) },
   );
   const reloadAll = () => {
     setStale(false);
@@ -530,6 +554,7 @@ function StatementPage() {
               data={data()}
               hrefs={flowHrefs(data())}
               bookName={book.value() ?? undefined}
+              hideTitle
             />
           )}
         </Loaded>
@@ -541,6 +566,7 @@ function StatementPage() {
               data={data()}
               hrefs={ledgerHrefs(data())}
               bookName={book.value() ?? undefined}
+              hideTitle
               onPage={(page) => update({ page })}
             />
           )}
@@ -555,6 +581,7 @@ function StatementPage() {
                 hrefsFor={coreHrefs}
                 bookName={book.value() ?? undefined}
                 showZero={state().showZero}
+                hideTitle
               />
             )}
           </Loaded>
@@ -569,6 +596,7 @@ function StatementPage() {
                 hrefsFor={coreHrefs}
                 bookName={book.value() ?? undefined}
                 showZero={state().showZero}
+                hideTitle
               />
             )}
           </Loaded>
@@ -582,6 +610,7 @@ function StatementPage() {
               hrefs={coreHrefs(data())}
               bookName={book.value() ?? undefined}
               showZero={state().showZero}
+              hideTitle
             />
           )}
         </Loaded>
@@ -594,6 +623,7 @@ function StatementPage() {
               hrefs={coreHrefs(data())}
               bookName={book.value() ?? undefined}
               showZero={state().showZero}
+              hideTitle
             />
           )}
         </Loaded>
@@ -606,6 +636,7 @@ function StatementPage() {
               hrefs={coreHrefs(data())}
               bookName={book.value() ?? undefined}
               showZero={state().showZero}
+              hideTitle
             />
           )}
         </Loaded>
@@ -658,6 +689,14 @@ function StatementPage() {
     return `${tabLabel(tab())}, ${describeRange({ from: shared.from, to: shared.asOf })}${shares}.`;
   };
 
+  const statementTabs = createMemo<readonly NavTab[]>(() =>
+    STATEMENT_TABS.map((key) => ({
+      path: `/reports?${serializeState({ ...state(), tab: key, page: 1 })}`,
+      label: tabLabel(key),
+      current: tab() === key ? "page" : undefined,
+    })),
+  );
+
   return (
     <section class="app-reports">
       <PageHeader
@@ -683,9 +722,38 @@ function StatementPage() {
               </p>
             </Show>
             <Show when={state().revision}>
-              <p class="rt-hint">{t().pinned}</p>
+              <Notice title={t().pinnedTitle} tone="info" role="status">
+                <p>{t().pinned}</p>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  label={t().pinnedAction}
+                  onClick={() => update({ revision: undefined })}
+                />
+              </Notice>
             </Show>
             <div class="rt-report-page rt-sheet">
+              <SectionTabs
+                label={t().index.statements}
+                tabs={statementTabs()}
+                renderLink={(entry, extras) => (
+                  <AppLink
+                    href={entry.path}
+                    class={extras.class}
+                    current={entry.current}
+                    onClick={(event) => {
+                      if (browserKeeps(event)) return;
+                      const url = new URL(entry.path, window.location.origin);
+                      const next = url.searchParams.get("tab") as ReportTab | null;
+                      if (!next || !STATEMENT_TABS.includes(next)) return;
+                      event.preventDefault();
+                      update({ tab: next, page: 1 });
+                    }}
+                  >
+                    {extras.children}
+                  </AppLink>
+                )}
+              />
               <ReportControls
                 calendar={fiscal()}
                 range={state().range}

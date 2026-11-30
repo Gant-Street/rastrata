@@ -1,16 +1,18 @@
 import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
-import { PageSkeleton } from "../skeleton";
 import { Button } from "../button";
-import { ErrorSummary } from "../error-summary";
-import { Notice } from "../notice";
 import { DateField } from "../date-field";
-import { TextField } from "../text-field";
+import { DateValue } from "../date-value";
+import { ErrorSummary } from "../error-summary";
+import { formatDateRange, formatMonthShort } from "../format";
+import { Notice } from "../notice";
+import { SelectField } from "../select-field";
+import { PageSkeleton } from "../skeleton";
+import { Tabs } from "../tabs";
 import {
+  formatTaxLineId,
   isBalanceSheetType,
   isRealDate,
   reachedPeriods,
-  ROLE_KEY_MAX,
-  ROLE_KEY_PATTERN,
   taxLineOptions,
 } from "./chart-logic";
 import type {
@@ -24,9 +26,6 @@ import type {
   TaxFormChoice,
 } from "./chart-types";
 import { type ChartMessageOverrides, mergeChartMessages } from "./messages";
-import { SelectField } from "../select-field";
-import { formatDate, formatDateRange } from "../format";
-import { DateValue } from "../date-value";
 
 const CLASSES: readonly CashFlowClass[] = [
   "cash",
@@ -36,13 +35,18 @@ const CLASSES: readonly CashFlowClass[] = [
   "noncash",
 ];
 
+/** The name of the editor's first tab, beside "History". */
+const TAGS_TAB = "Tags";
+
+type TagTab = "tags" | "history";
+
 export interface TagEditorProps {
   account: AccountView;
   /** The forms whose lines an income or cost account may use, for the tax year being shown. */
   taxForms: readonly TaxFormChoice[];
   /** The words shown for a tax line id; see AccountsTable. */
   taxLineText: (id: string) => string | undefined;
-  /** The date offered first: today. */
+  /** Today's calendar date (YYYY-MM-DD). */
   today: string;
   closedPeriods: readonly ClosedPeriod[];
   /** Every recorded change to this account's tags, oldest first; null while it loads. */
@@ -61,30 +65,72 @@ export interface TagEditorProps {
 }
 
 /**
- * Edit the tags of one account from a date. Tags are versioned by effective date: a change from a
- * date supersedes the earlier value from then on and earlier dates keep what they had, so the form
- * says which reports will change and warns, before saving, when the date reaches into a closed
- * period. Only the tag that applies to the account's type is offered (cash-flow class for
- * balance-sheet accounts, a tax line for income and costs), plus the role key.
+ * Edit the tax line (income/expense) or cash-flow group (balance sheet) of one account, in two tabs: Tags,
+ * the tag and the day it applies from, and History, every change recorded. First-time tagging applies from
+ * the account's start date so the full year maps cleanly; changing an existing tag applies from today. The
+ * day is said in one line under the tag, and Change effective date opens the date there.
+ * Internal engine role keys stay strictly in the API and CLI and are preserved untouched.
  */
 export function TagEditor(props: TagEditorProps): JSX.Element {
   const m = createMemo(() => mergeChartMessages(props.messages).tagEditor);
   const balanceSheet = () => isBalanceSheetType(props.account.role);
-  const [effectiveOn, setEffectiveOn] = createSignal(
-    props.today < props.account.openedOn ? props.account.openedOn : props.today,
-  );
+  const hasPrimaryTag = () =>
+    balanceSheet()
+      ? Boolean(props.account.tags.cashFlowClass)
+      : Boolean(props.account.tags.taxLine);
+  const defaultEffectiveOn = () => {
+    if (!hasPrimaryTag()) return props.account.openedOn;
+    return props.today < props.account.openedOn ? props.account.openedOn : props.today;
+  };
+  const [effectiveOn, setEffectiveOn] = createSignal(defaultEffectiveOn());
   const [flow, setFlow] = createSignal(props.account.tags.cashFlowClass ?? "");
   const [taxLine, setTaxLine] = createSignal(props.account.tags.taxLine ?? "");
-  const [roleKey, setRoleKey] = createSignal(props.account.tags.roleKey ?? "");
   const [problems, setProblems] = createSignal<ChartProblem[]>([]);
   const [attempt, setAttempt] = createSignal(0);
+  /** The date is open for change (the person asked, or it holds a problem). */
+  const [dateOpen, setDateOpen] = createSignal(false);
+  const [tab, setTab] = createSignal<TagTab>("tags");
 
   const options = createMemo(() => taxLineOptions(props.taxForms, props.account.role));
   const known = () => options().some((option) => option.value === props.account.tags.taxLine);
   const flowChoices = () =>
     props.account.role === "asset" ? CLASSES : CLASSES.filter((item) => item !== "cash");
-  const reached = createMemo(() => reachedPeriods(props.closedPeriods, effectiveOn()));
+  const reached = createMemo(() =>
+    reachedPeriods(props.closedPeriods, effectiveOn()).sort((a, b) =>
+      a.startsOn.localeCompare(b.startsOn),
+    ),
+  );
+  const closedSummary = createMemo(() => {
+    const list = reached();
+    const first = list[0];
+    const last = list.at(-1);
+    if (!first || !last) return null;
+    if (list.length === 1) {
+      return {
+        title: m().closedSingleTitle(first.label, formatDateRange(first.startsOn, first.endsOn)),
+        body: m().closedBody(1),
+      };
+    }
+    return {
+      title: m().closedManyTitle(
+        list.length,
+        formatMonthShort(first.startsOn),
+        formatMonthShort(last.endsOn),
+      ),
+      body: m().closedBody(list.length),
+    };
+  });
   const form = () => props.taxForms[0];
+  const visibleHistory = createMemo(() =>
+    props.history === null ? null : props.history.filter((event) => event.tag !== "roleKey"),
+  );
+
+  /** Open the date on the Tags tab and put the cursor in it. */
+  function changeDate(): void {
+    setTab("tags");
+    setDateOpen(true);
+    queueMicrotask(() => document.getElementById("tag-effective-on")?.focus());
+  }
 
   function submit(event: SubmitEvent): void {
     event.preventDefault();
@@ -95,55 +141,203 @@ export function TagEditor(props: TagEditorProps): JSX.Element {
       found.push({ id: "tag-effective-on", message: m().dateInvalid });
     else if (date < props.account.openedOn)
       found.push({ id: "tag-effective-on", message: m().dateBeforeOpened(props.account.openedOn) });
-    const key = roleKey().trim();
-    if (key !== "" && (key.length > ROLE_KEY_MAX || !ROLE_KEY_PATTERN.test(key)))
-      found.push({ id: "tag-role-key", message: m().roleKeyInvalid(ROLE_KEY_MAX) });
     setProblems(found);
     if (found.length > 0) {
+      // A problem is never hidden: the date opens on its tab before the summary moves focus to it.
+      setTab("tags");
+      setDateOpen(true);
       setAttempt((value) => value + 1);
       return;
     }
     props.onSave({
       effectiveOn: date,
-      tags: {
-        ...(balanceSheet()
-          ? { cashFlowClass: flow() === "" ? null : (flow() as CashFlowClass) }
-          : { taxLine: taxLine() === "" ? null : taxLine() }),
-        roleKey: key === "" ? null : key,
-      },
+      tags: balanceSheet()
+        ? { cashFlowClass: flow() === "" ? null : (flow() as CashFlowClass) }
+        : { taxLine: taxLine() === "" ? null : taxLine() },
     });
   }
 
-  const eventText = (event: TagEvent): string => {
+  const eventLabel = (event: TagEvent): string => {
     const name = m().tagNames[event.tag] ?? event.tag;
     if (event.value === null) return m().eventCleared(name);
-    const value =
-      event.tag === "taxLine"
-        ? (props.taxLineText(event.value) ?? event.value)
-        : event.tag === "cashFlowClass"
-          ? (m().classes[event.value] ?? event.value)
-          : event.value;
-    return m().eventSet(name, value);
+    if (event.tag === "taxLine")
+      return props.taxLineText(event.value) ?? formatTaxLineId(event.value);
+    if (event.tag === "cashFlowClass") return m().classes[event.value] ?? event.value;
+    return m().eventSet(name, event.value);
   };
+
+  const tagsPanel = (): JSX.Element => (
+    <div class="rt-stack rt-tag-editor-panel">
+      <Show
+        when={balanceSheet()}
+        fallback={
+          <SelectField
+            label={m().taxLine}
+            id="tag-tax-line"
+            {...(form() ? {} : { hint: m().noForms })}
+            value={taxLine()}
+            disabled={props.saving === true}
+            items={[
+              { value: "", label: m().noTaxLine },
+              ...(taxLine() !== "" && !options().some((option) => option.value === taxLine())
+                ? [{ value: taxLine(), label: formatTaxLineId(taxLine()) }]
+                : []),
+              ...options().map((option) => ({
+                value: option.value,
+                label: option.label,
+              })),
+            ]}
+            onChange={setTaxLine}
+          />
+        }
+      >
+        <SelectField
+          label={m().cashFlow}
+          id="tag-cash-flow"
+          value={flow()}
+          disabled={props.saving === true}
+          items={[
+            { value: "", label: m().notSet },
+            ...flowChoices().map((item) => ({ value: item, label: m().classes[item] ?? item })),
+          ]}
+          onChange={setFlow}
+        />
+      </Show>
+
+      <Show when={!known() && props.account.tags.taxLine && !balanceSheet()}>
+        <p class="rt-hint">{m().unknownLine(formatTaxLineId(props.account.tags.taxLine ?? ""))}</p>
+      </Show>
+
+      <Show when={closedSummary()}>
+        {(info) => (
+          <Notice title={info().title} tone="review" role="status">
+            <p>{info().body}</p>
+          </Notice>
+        )}
+      </Show>
+
+      <Show
+        when={dateOpen()}
+        fallback={
+          <div class="rt-tag-editor-applies">
+            <p class="rt-tag-editor-applies-text">
+              {m().effectiveOn} <DateValue value={effectiveOn()} />
+            </p>
+            <Button
+              variant="secondary"
+              size="sm"
+              label={m().changeEffectiveDate}
+              disabled={props.saving === true}
+              onClick={changeDate}
+            />
+          </div>
+        }
+      >
+        <div class="rt-tag-editor-advanced">
+          <DateField
+            label={m().effectiveOn}
+            id="tag-effective-on"
+            required
+            min={props.account.openedOn}
+            max="2100-12-31"
+            error={problems().find((item) => item.id === "tag-effective-on")?.message ?? ""}
+            value={effectiveOn()}
+            disabled={props.saving === true}
+            onChange={setEffectiveOn}
+          />
+          <div class="rt-tag-editor-quick">
+            <Button
+              variant="secondary"
+              size="sm"
+              label={m().fromOpening}
+              disabled={props.saving === true}
+              onClick={() => setEffectiveOn(props.account.openedOn)}
+            />
+            <Button
+              variant="secondary"
+              size="sm"
+              label={m().fromToday}
+              disabled={props.saving === true}
+              onClick={() =>
+                setEffectiveOn(
+                  props.today < props.account.openedOn ? props.account.openedOn : props.today,
+                )
+              }
+            />
+          </div>
+        </div>
+      </Show>
+    </div>
+  );
+
+  const historyPanel = (): JSX.Element => (
+    <div class="rt-tag-history rt-tag-editor-panel">
+      <Show
+        when={visibleHistory() !== null}
+        fallback={<PageSkeleton shape="table" label={m().historyLoading} />}
+      >
+        <Show
+          when={(visibleHistory() ?? []).length > 0}
+          fallback={<p class="rt-hint">{m().historyEmpty}</p>}
+        >
+          <ol class="rt-tag-history-list">
+            <For each={visibleHistory() ?? []}>
+              {(event) => (
+                <li class="rt-tag-event">
+                  <div class="rt-tag-event-top">
+                    <span class="rt-tag-event-label">
+                      <bdi>{eventLabel(event)}</bdi>
+                    </span>
+                    <span class="rt-tag-event-date">
+                      <DateValue value={event.effectiveOn} />
+                    </span>
+                  </div>
+                  <span class="rt-tag-event-sub">
+                    {event.source === "setup"
+                      ? m().eventSetup
+                      : m().eventRecorded(event.recordedAt)}
+                  </span>
+                </li>
+              )}
+            </For>
+          </ol>
+        </Show>
+      </Show>
+    </div>
+  );
+
+  // Each panel is drawn once, so what is typed into one stays while the other tab is shown.
+  const tagsContent = tagsPanel();
+  const historyContent = historyPanel();
 
   return (
     <form class="rt-tag-editor" onSubmit={submit} noValidate>
       <p class="rt-tag-editor-account">
-        <bdi>{props.account.code}</bdi> · <bdi>{props.account.name}</bdi>
-        <span class="rt-hint"> · {m().types[props.account.role] ?? props.account.role}</span>
+        <span class="rt-tag-editor-code">
+          <bdi>{props.account.code}</bdi>
+        </span>
+        <span class="rt-tag-editor-name">
+          <bdi>{props.account.name}</bdi>
+        </span>
       </p>
+
       <Show when={problems().length > 0}>
         <ErrorSummary errors={problems()} attempt={attempt()} />
       </Show>
       <Show when={props.uncertain}>
         <Notice title={m().uncertainTitle} tone="review" role="status">
           <p>{m().uncertain}</p>
-          <Button variant="secondary" label={m().resume} onClick={() => props.onResume()} />
+          <Button
+            variant="secondary"
+            size="sm"
+            label={m().resume}
+            onClick={() => props.onResume()}
+          />
         </Notice>
       </Show>
-      <Show when={props.error}>
+      <Show when={props.error && !props.uncertain}>
         <Notice title={m().errorTitle} tone="error" role="alert">
-          {props.error}
+          <p>{props.error}</p>
         </Notice>
       </Show>
       <Show when={props.result}>
@@ -158,103 +352,17 @@ export function TagEditor(props: TagEditorProps): JSX.Element {
           </Notice>
         )}
       </Show>
-      <div class="rt-stack">
-        <DateField
-          label={m().effectiveOn}
-          id="tag-effective-on"
-          required
-          min={props.account.openedOn}
-          max="2100-12-31"
-          hint={m().effectiveOnHint}
-          error={problems().find((item) => item.id === "tag-effective-on")?.message ?? ""}
-          value={effectiveOn()}
-          disabled={props.saving === true}
-          onChange={(value) => setEffectiveOn(value)}
-        />
-        <div class="rt-tag-editor-quick">
-          <Button
-            variant="secondary"
-            size="sm"
-            label={m().fromOpening(props.account.openedOn)}
-            disabled={props.saving === true}
-            onClick={() => setEffectiveOn(props.account.openedOn)}
-          />
-          <Button
-            variant="secondary"
-            size="sm"
-            label={m().fromToday}
-            disabled={props.saving === true}
-            onClick={() =>
-              setEffectiveOn(
-                props.today < props.account.openedOn ? props.account.openedOn : props.today,
-              )
-            }
-          />
-        </div>
-        <Show when={reached().length > 0}>
-          <Notice title={m().closedTitle(reached().length)} tone="review" role="status">
-            <p>
-              {m().closedBody(
-                reached().map(
-                  (period) =>
-                    `${period.label} (${formatDateRange(period.startsOn, period.endsOn)})`,
-                ),
-              )}
-            </p>
-          </Notice>
-        </Show>
-        <Show
-          when={balanceSheet()}
-          fallback={
-            <SelectField
-              label={m().taxLine}
-              id="tag-tax-line"
-              hint={form() ? m().taxLineHint : m().noForms}
-              value={taxLine()}
-              disabled={props.saving === true}
-              items={[
-                { value: "", label: m().noTaxLine },
-                ...(taxLine() !== "" && !options().some((option) => option.value === taxLine())
-                  ? [{ value: taxLine(), label: taxLine() }]
-                  : []),
-                ...options().map((option) => ({
-                  value: option.value,
-                  label: `${option.label}`,
-                })),
-              ]}
-              onChange={setTaxLine}
-            />
-          }
-        >
-          <SelectField
-            label={m().cashFlow}
-            id="tag-cash-flow"
-            hint={m().cashFlowHint}
-            value={flow()}
-            disabled={props.saving === true}
-            items={[
-              { value: "", label: m().notSet },
-              ...flowChoices().map((item) => ({ value: item, label: m().classes[item] ?? item })),
-            ]}
-            onChange={setFlow}
-          />
-        </Show>
-        <TextField
-          label={m().roleKey}
-          id="tag-role-key"
-          autocomplete="off"
-          spellcheck={false}
-          maxLength={60}
-          hint={m().roleKeyHint}
-          error={problems().find((item) => item.id === "tag-role-key")?.message ?? ""}
-          value={roleKey()}
-          disabled={props.saving === true}
-          onInput={(event) => setRoleKey(event.currentTarget.value)}
-        />
-        <Show when={!known() && props.account.tags.taxLine && !balanceSheet()}>
-          <p class="rt-hint">{m().unknownLine(props.account.tags.taxLine ?? "")}</p>
-        </Show>
-      </div>
+
+      <Tabs
+        label={props.account.name}
+        value={tab()}
+        onChange={(value) => setTab(value === "history" ? "history" : "tags")}
+        items={[
+          { value: "tags", label: TAGS_TAB, content: tagsContent },
+          { value: "history", label: m().historyTitle, content: historyContent },
+        ]}
+      />
+
       <div class="rt-tag-editor-actions">
         <Button
           type="submit"
@@ -263,35 +371,8 @@ export function TagEditor(props: TagEditorProps): JSX.Element {
           pendingLabel={m().saving}
           disabled={props.uncertain === true}
         />
-        <Button variant="secondary" label={m().close} onClick={() => props.onClose()} />
+        <Button variant="secondary" label={m().cancel} onClick={() => props.onClose()} />
       </div>
-      <section class="rt-tag-history" aria-labelledby="tag-history-title">
-        <h3 id="tag-history-title">{m().historyTitle}</h3>
-        <Show
-          when={props.history !== null}
-          fallback={<PageSkeleton shape="table" label={m().historyLoading} />}
-        >
-          <Show
-            when={(props.history ?? []).length > 0}
-            fallback={<p class="rt-hint">{m().historyEmpty}</p>}
-          >
-            <ol>
-              <For each={props.history}>
-                {(event) => (
-                  <li class="rt-tag-event">
-                    <DateValue value={event.effectiveOn} /> · {eventText(event)}
-                    <small class="rt-chart-note">
-                      {event.source === "setup"
-                        ? m().eventSetup
-                        : m().eventRecorded(formatDate(event.recordedAt))}
-                    </small>
-                  </li>
-                )}
-              </For>
-            </ol>
-          </Show>
-        </Show>
-      </section>
     </form>
   );
 }

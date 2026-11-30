@@ -4,6 +4,7 @@ import { For, type JSX, onMount, Show } from "solid-js";
 import { Button } from "../button";
 import { formatMoney } from "../format";
 import { Notice } from "../notice";
+import { PageSkeleton } from "../skeleton";
 import type { HistoryRow, ImportCommitData } from "./types";
 import { words } from "./words";
 
@@ -98,9 +99,7 @@ export function ImportHistoryList(props: {
         <Notice title={words.historyFailed} tone="error" role="alert" />
       </Show>
       <Show when={props.state === "loading"}>
-        <p class="rt-hint" role="status">
-          Loading…
-        </p>
+        <PageSkeleton shape="rows" label="Loading recent imports…" />
       </Show>
       <Show when={props.rows.length > 0}>
         <section class="rt-table-scroll" tabindex={0} aria-label={words.historyScroll}>

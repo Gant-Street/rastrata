@@ -1,5 +1,6 @@
 import { For, Show } from "solid-js";
 import { EmptyState } from "../kit";
+import { UiLink } from "../kit/link";
 import { useUi } from "../locale";
 import { Amount } from "./amount";
 import { DateValue } from "../date-value";
@@ -65,7 +66,7 @@ export function LedgerAccounts(props: {
                     <small>
                       {t().postings(account.lines)}
                       {account.balanceKind === "fiscalYearToDate"
-                        ? ` · ${t().fiscalYearToDate}`
+                        ? `. ${t().fiscalYearToDate}`
                         : ""}
                     </small>
                   </th>
@@ -168,7 +169,7 @@ export function LedgerLines(props: {
                       </td>
                       <th scope="row">
                         <Show when={line.entryHref} fallback={line.description}>
-                          <a href={line.entryHref}>{line.description}</a>
+                          {(href) => <UiLink href={href()}>{line.description}</UiLink>}
                         </Show>
                         <Show when={line.sequence}>
                           {(sequence) => (

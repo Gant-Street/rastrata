@@ -12,6 +12,7 @@ import {
   type FiscalPeriodId,
   type Instant,
 } from "@rastrata/kernel";
+import { ApplicationError } from "../errors.ts";
 import { compileCoreReports } from "../reports.ts";
 import type { ExtensionPlan } from "./extend.ts";
 import type { YearStartPlan } from "./year-start.ts";
@@ -62,7 +63,7 @@ export function closePeriodCommand(
   reason: string,
 ): BookCommand {
   const period = state.periods.find((item) => item.id === periodId);
-  if (!period) throw new TypeError("Period not found");
+  if (!period) throw new ApplicationError("period_not_found", "Period not found", 404);
   const report = compileCoreReports(state, period.endsOn);
   return sealCommand({
     ...periodCore(state, context, period.id, reason),
@@ -91,7 +92,7 @@ export function reopenPeriodCommand(
   reason: string,
 ): BookCommand {
   const period = state.periods.find((item) => item.id === periodId);
-  if (!period) throw new TypeError("Period not found");
+  if (!period) throw new ApplicationError("period_not_found", "Period not found", 404);
   return sealCommand({ ...periodCore(state, context, period.id, reason), type: "reopenPeriod" });
 }
 

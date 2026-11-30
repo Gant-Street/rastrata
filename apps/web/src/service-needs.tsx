@@ -1,4 +1,5 @@
 import { buttonAttrs, Notice, PageHeader } from "@rastrata/ui";
+import { AppLink } from "./app-link";
 import { type Need, capabilities, has } from "./capabilities";
 import type { Screen } from "./routes/screen";
 
@@ -31,6 +32,13 @@ const STAND_INS: Readonly<
     description: "Import your Stripe payouts automatically.",
     notice: "Stripe is read from your own computer",
     body: "This workspace keeps no Stripe key. The command line on your computer reads Stripe with a key that stays there and hands each payout to your books.",
+    action: { label: "Open For review", href: "/inbox" },
+  },
+  rampApp: {
+    title: "Ramp",
+    description: "Import your Ramp card transactions and receipts automatically.",
+    notice: "Ramp is not connected through this service",
+    body: "You can still import cleared Ramp transactions and receipts from your own computer using the Ramp plugin and command line.",
     action: { label: "Open For review", href: "/inbox" },
   },
   // A service whose control plane has no keys for Stripe, or that has no accounts, cannot connect a bank for the person.
@@ -80,9 +88,9 @@ function Unavailable(props: { readonly need: keyof typeof STAND_INS }) {
       <Notice title={words.notice} tone="info">
         <p>{words.body}</p>
         {words.action ? (
-          <a {...buttonAttrs({ variant: "secondary", size: "md" })} href={words.action.href}>
+          <AppLink {...buttonAttrs({ variant: "secondary", size: "md" })} href={words.action.href}>
             {words.action.label}
-          </a>
+          </AppLink>
         ) : null}
       </Notice>
     </section>

@@ -1,5 +1,5 @@
 import { SegmentGroup } from "@ark-ui/solid/segment-group";
-import { For, type JSX } from "solid-js";
+import { Index, type JSX } from "solid-js";
 
 export interface SegmentOption<T extends string> {
   readonly value: T;
@@ -32,15 +32,15 @@ export function Segment<T extends string>(props: {
       }}
     >
       <SegmentGroup.Indicator />
-      <For each={props.options}>
+      <Index each={props.options}>
         {(option) => (
-          <SegmentGroup.Item value={option.value}>
-            <SegmentGroup.ItemText>{option.label}</SegmentGroup.ItemText>
+          <SegmentGroup.Item value={option().value}>
+            <SegmentGroup.ItemText>{option().label}</SegmentGroup.ItemText>
             <SegmentGroup.ItemControl />
             <SegmentGroup.ItemHiddenInput />
           </SegmentGroup.Item>
         )}
-      </For>
+      </Index>
     </SegmentGroup.Root>
   );
 }

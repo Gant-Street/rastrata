@@ -21,7 +21,9 @@ const CONFIGURE = "classifier:configure";
  * never sent twice. The card shows nothing on a book it has nothing to say about. The classifier
  * only suggests; nothing here posts. */
 export function ClassifierPanel(props: { client: BrowserApplicationClient; chart: ChartView }) {
-  const status = createLoader(() => props.client.read("classifier.status", {}));
+  const status = createLoader(() => props.client.read("classifier.status", {}), {
+    peek: () => props.client.peek?.("classifier.status", {}),
+  });
   const [training, setTraining] = createSignal(false);
   const [saving, setSaving] = createSignal(false);
   const [message, setMessage] = createSignal<{ tone: "ok" | "error"; text: string } | undefined>();

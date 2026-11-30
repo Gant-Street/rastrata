@@ -135,8 +135,8 @@ test("nothing is guessed from a name or a code: an account without the key is no
   expect(of(roles, "stripe.balance").state).toBe("tagged");
   for (const role of ["stripe.fees", "payouts.in-transit", "refunds", "revenue.sales"]) {
     expect(of(roles, role)).toMatchObject({ state: "missing", accountId: null });
-    expect(of(roles, role).problem).toContain(`role key ${role}`);
-    expect(of(roles, role).problem).toContain("Choose one here");
+    expect(of(roles, role).problem).toContain("No account is chosen for");
+    expect(of(roles, role).problem).toContain("Choose one in Stripe settings");
   }
   expect(isReady(roles)).toBe(false);
   expect(unresolvedRoles(roles).map((r) => r.role)).toEqual([
@@ -154,7 +154,7 @@ test("two open accounts with one key are ambiguous, listed by code, and a closed
   const ambiguous = resolveRoles(settings(), chart, keys(twice), "2026-03-09");
   expect(of(ambiguous, "revenue.sales")).toMatchObject({ state: "ambiguous", accountId: null });
   expect(of(ambiguous, "revenue.sales").problem).toBe(
-    "Accounts 4000, 4010 all carry the role key revenue.sales, so Rastrata cannot tell which is Sales. Choose one here, or leave the key on one account.",
+    "Accounts 4000, 4010 are all assigned to Sales, so Rastrata cannot tell which to use. Choose one in Stripe settings or keep the role on a single account.",
   );
   // Choosing settles it.
   const chosen = resolveRoles(
@@ -221,7 +221,7 @@ test("a key on the wrong kind of account is reported as unusable with the accoun
   const roles = resolveRoles(settings(), chart, keys(wrong), "2026-03-09");
   expect(of(roles, "revenue.sales")).toMatchObject({ state: "unusable", code: "6025" });
   expect(of(roles, "revenue.sales").problem).toBe(
-    "Sales must be an income account; 6025 is expense. It carries the role key revenue.sales: choose another account here, or move the key.",
+    "Sales must be an income account; 6025 is expense. Choose another account in Stripe settings, or reassign it in your chart of accounts.",
   );
   expect(of(roles, "stripe.fees")).toMatchObject({ state: "unusable", code: "4010" });
 });

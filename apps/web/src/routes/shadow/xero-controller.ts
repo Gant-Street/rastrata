@@ -101,8 +101,11 @@ function createFileStep() {
 
 /** Import from Xero: four steps, each reading a file and showing it before anything is kept. The
  * screen renders; this decides. Nothing is kept until a person chooses to keep it, and a lost reply
- * is resumed, never repeated. */
-export function createXeroController(client: BrowserApplicationClient) {
+ * is resumed, never repeated. `go` opens another page of the application (the router's `goTo`). */
+export function createXeroController(
+  client: BrowserApplicationClient,
+  go: (address: string) => void,
+) {
   const accounts = createLoader(() => client.read("accounts.list", {}));
   const status = createLoader(() => client.read("xero.status", {}));
   const choices = createMemo(() => mappingChoices(accounts.value()?.accounts ?? []));
@@ -337,7 +340,7 @@ export function createXeroController(client: BrowserApplicationClient) {
       setTbError(words.requestFailed);
       return;
     }
-    window.location.assign("/opening");
+    go("/opening");
   }
 
   const tbView = createMemo((): TbStepView["preview"] => {

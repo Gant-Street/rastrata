@@ -384,7 +384,7 @@ test("a working day is what needs you, the money, then the accounts, with one ma
   await expect(page.getByText("Finish setting up")).toHaveCount(0);
 });
 
-test("before anything is posted there is no chart, and what needs you keeps its column", async ({
+test("before anything is posted there is no chart, and what needs you fills the row", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -392,7 +392,7 @@ test("before anything is posted there is no chart, and what needs you keeps its 
   await expect(page.locator(".rt-inout")).toHaveCount(0);
   const needsBox = await page.locator("section.rt-needs").boundingBox();
   const whole = await page.locator(".rt-home-columns").boundingBox();
-  expect(needsBox?.width).toBeLessThan((whole?.width ?? 0) * 0.6);
+  expect(Math.abs((needsBox?.width ?? 0) - (whole?.width ?? 0))).toBeLessThan(2);
 });
 
 test("a book with everything done says nothing needs it, once", async ({ page }) => {

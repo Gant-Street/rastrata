@@ -1,3 +1,4 @@
+import { sanitizeText } from "../ingest/text.ts";
 import { parseAmount } from "../statements/amounts.ts";
 import { type CsvRecord, type CsvTable, sniffDelimiter, tokenizeCsv } from "../statements/csv.ts";
 import { isZip, sheetTable } from "../statements/xlsx.ts";
@@ -163,7 +164,8 @@ export function parseHistory(bytes: Uint8Array, order: DateOrderChoice = "auto")
   let problemCount = 0;
   const problem = (row: number, code: string, message: string) => {
     problemCount += 1;
-    if (problems.length < MAX_PROBLEMS) problems.push({ row, code, message });
+    if (problems.length < MAX_PROBLEMS)
+      problems.push({ row, code: code.slice(0, 40), message: sanitizeText(message, 600) });
   };
   if (table.truncated)
     problem(
@@ -279,7 +281,7 @@ export function parseHistory(bytes: Uint8Array, order: DateOrderChoice = "auto")
       const heading = /^ID\s+(\S+)\s*(.*)$/i.exec((alone[0] as string).trim());
       if (heading) {
         headed = {
-          key: heading[1] as string,
+          key: sanitizeText(heading[1] as string, 60),
           words: (heading[2] ?? "").trim().slice(0, 200),
           row: record.number,
         };
@@ -306,6 +308,8 @@ export function parseHistory(bytes: Uint8Array, order: DateOrderChoice = "auto")
         code = bracketed[2] as string;
       }
     }
+    code = sanitizeText(code, 80);
+    name = sanitizeText(name, 200);
 
     // The amounts of the line.
     let debit = 0n;
@@ -372,8 +376,10 @@ export function parseHistory(bytes: Uint8Array, order: DateOrderChoice = "auto")
     if (startsNew) {
       finish();
       groupNumber += 1;
-      const key =
-        at.journal !== undefined && journalCell !== "" ? journalCell : String(groupNumber);
+      const key = sanitizeText(
+        at.journal !== undefined && journalCell !== "" ? journalCell : String(groupNumber),
+        60,
+      );
       let date = lastDate;
       let bad = false;
       if (dateCell !== "") {

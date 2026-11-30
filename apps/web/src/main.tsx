@@ -24,7 +24,7 @@ const boot = await bootAccounts({
 });
 if (!boot.redirecting) {
   // The page is drawn once and whole: the book's name, who is signed in and what the workspace owes are read before the first draw (opening.ts), so nothing
-  // arrives in the header or the footer after them. A service that is slow to answer does not hold the page back for long.
+  // arrives in the header after them. A service that is slow to answer does not hold the page back for long.
   // A workspace this browser last saw with its books still to be set up draws the setup at once (new-book.ts): nothing of the book is in that page's header.
   await openingRead(OPENING_WAIT_MS, setupPending(openWorkspace()) ? ["book"] : []);
   // A business named in a script that is not Latin has its typeface file before the header is drawn, so that the name is not drawn in one face and then another (packages/ui/src/fonts-ready.ts).

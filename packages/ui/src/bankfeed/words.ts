@@ -17,20 +17,10 @@ export const words = {
 
   // ---- Not connected: what it is, before anything is asked -------------------------------------------
   connectionTitle: "Connection",
-  beforeSummary: "Before you connect: what it costs, who sees your data, and how to connect",
-  whatTitle: "What you are agreeing to",
-  whatPoints: [
-    "The SimpleFIN Bridge is a separate paid service. Your bank data passes through it and through the aggregator it uses (MX) on its way here. Read the Bridge's privacy and security pages before you decide.",
-    "It costs money: about $15 a year when this was written. Check the Bridge's own page for the price today.",
-    "Whether your bank works depends on the bank, and business accounts are covered less often than personal ones. Search the Bridge's list of banks before you pay.",
-    "The Bridge expects about 24 requests a day and disables an access that asks too often. Rastrata counts every request and stops at 20 in any 24 hours.",
-  ] as readonly string[],
-  stepsTitle: "How to connect",
-  steps: [
-    "Create an account at the SimpleFIN Bridge, add your bank there, and create a setup token.",
-    "Paste the setup token. It works once.",
-    "Choose which accounts to read and which chart account each is recorded to.",
-  ] as readonly string[],
+  /** The one sentence before the token is asked for; what it costs and who sees the data is in Help. */
+  connectLead:
+    "The SimpleFIN Bridge is a separate paid service that reads your bank: create a setup token there and paste it here.",
+  howToConnect: "How to connect",
   tokenLabel: "Setup token",
   tokenHint:
     "Paste it here and nowhere else: never into a chat or a message. Rastrata trades it for an access URL and saves that in a private file on this computer, in no backup and no export. The field is cleared as soon as you connect, and the token is never shown again.",
@@ -121,8 +111,7 @@ export const words = {
   linkAccount: "Chart account",
   chooseAccount: "Choose an account",
   firstDay: "First day to read",
-  firstDayHint:
-    "Leave it empty to start on your start date, or on the first day of the fiscal year if there is none. Transactions before it are set aside.",
+  firstDayHint: "Earlier transactions are set aside.",
   chooseFirst: "Choose the chart account this one is recorded to.",
   link: "Link this account",
   linking: "Linking…",
@@ -173,8 +162,8 @@ export const words = {
   reviewInbox: "Review the transactions",
   requestsLine: (used: number, limit: number, budget: number) =>
     `Requests to the Bridge in the last 24 hours: ${formatCount(used)} of about ${formatCount(limit)}. Rastrata stops at ${formatCount(budget)} so the Bridge never disables the access.`,
-  historyTitle: "Earlier syncs",
-  historyEmpty: "No earlier syncs.",
+  historyTitle: "Sync history",
+  historyClose: "Close",
   columns: { when: "Started", by: "By", result: "Result", transactions: "New transactions" },
   runResult: (run: Pick<BankfeedRunView, "disposition" | "errorCode">): string => {
     switch (run.disposition) {

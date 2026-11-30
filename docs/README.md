@@ -16,6 +16,7 @@ Documentation is organized by the reader's need following [Diátaxis](https://di
 - [Change your accounting method, fiscal year or currency after you have entries](how-to/change-your-books-after-you-have-entries.md)
 - [Close a fiscal year](how-to/close-a-fiscal-year.md)
 - [Connect the Rastrata plugin to ChatGPT](how-to/connect-chatgpt-plugin.md)
+- [Connect Ramp in a hosted workspace](how-to/connect-ramp-in-a-hosted-workspace.md)
 - [Connect Stripe in a hosted workspace](how-to/connect-stripe-in-a-hosted-workspace.md)
 - [Connect Stripe](how-to/connect-stripe.md)
 - [Connect your agent to a hosted workspace](how-to/connect-your-agent-to-a-hosted-workspace.md)

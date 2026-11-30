@@ -1,5 +1,6 @@
 import { type Accessor, createEffect, createSignal, on, onCleanup, onMount } from "solid-js";
 import { type BrowserApplicationClient, WRITE_EVENT } from "./application-client";
+import { onChanged } from "./held";
 import type { NavRoute } from "./nav";
 
 /** The live numbers beside tabs (what is waiting for review), by the path of the tab. A route offers one
@@ -54,9 +55,13 @@ export function createNavCounts(options: {
     const again = () => {
       if (options.ready()) soon();
     };
+    const stopHeld = onChanged(() => {
+      if (options.ready()) read();
+    });
     window.addEventListener(WRITE_EVENT, again);
     window.addEventListener("focus", again);
     onCleanup(() => {
+      stopHeld();
       window.removeEventListener(WRITE_EVENT, again);
       window.removeEventListener("focus", again);
     });

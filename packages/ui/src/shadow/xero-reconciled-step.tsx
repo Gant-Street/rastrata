@@ -31,7 +31,6 @@ export function ReconciledStep(props: { step: ReconciledStepView }): JSX.Element
                 <li>
                   <DateField
                     label={words.reconciledThrough(listAccountLabel(row().name, row().code))}
-                    hint={words.reconciledHint}
                     value={row().through}
                     onChange={(value) => step().onThrough(row().code, value)}
                     {...(row().error ? { error: row().error as string } : {})}
@@ -54,9 +53,11 @@ export function ReconciledStep(props: { step: ReconciledStepView }): JSX.Element
               disabled={!step().save.canSave}
             />
           </div>
-          <p role="status" class="rt-xero-status">
-            {step().save.message ?? ""}
-          </p>
+          <Show when={step().save.message}>
+            <p role="status" class="rt-xero-status">
+              {step().save.message}
+            </p>
+          </Show>
         </form>
       </Show>
     </section>

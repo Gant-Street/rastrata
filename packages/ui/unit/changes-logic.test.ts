@@ -99,7 +99,7 @@ describe("who made a change", () => {
     expect(byWords({ kind: "person", label: "member" })).toEqual({ text: "By a member" });
     expect(byWords(SERVICE)).toEqual({ text: "By Rastrata" });
     expect(byWords(WEEKLY)).toEqual({ text: "By the agent", name: "weekly-run" });
-    expect(byWords(UNKNOWN)).toEqual({ text: "Who made it was not recorded" });
+    expect(byWords(UNKNOWN)).toEqual({ text: "" });
   });
 
   test("the person looking is you", () => {
@@ -115,7 +115,7 @@ describe("who made a change", () => {
     expect(makerName(WEEKLY)).toBe("the agent weekly-run");
     expect(makerName(WEEKLY, WEEKLY)).toBe("you, the agent weekly-run");
     expect(makerName(ACCOUNTANT)).toBe("an accountant");
-    expect(makerName(UNKNOWN)).toBe("not recorded");
+    expect(makerName(UNKNOWN)).toBe("recorded automatically");
     expect(makerName(SERVICE)).toBe("Rastrata");
   });
 
@@ -146,7 +146,7 @@ describe("the makers to choose from", () => {
       ["agent@tok_2", "the agent weekly-run (2)"],
       ["owner", "you, the owner (2)"],
       ["person@user_3", "an accountant (1)"],
-      ["unknown", "not recorded (4)"],
+      ["unknown", "recorded automatically (4)"],
     ]);
   });
 

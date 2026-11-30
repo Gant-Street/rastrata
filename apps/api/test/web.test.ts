@@ -135,12 +135,17 @@ test("the web app: the index, the files of the build, and the index again for an
     expect(await deep.text(), path).toBe(INDEX);
   }
   // A request that is not for a page does not get one: a missing script is a 404, not HTML.
-  for (const path of ["/journal/new", "/assets/missing.js", "/robots.txt"]) {
+  for (const path of ["/journal/new", "/assets/missing.js", "/missing.txt"]) {
     const missing = await fetch(`${base}${path}`);
     expect(missing.status, path).toBe(404);
     expect(missing.headers.get("cache-control"), path).toBe("no-store");
     expect(await missing.text()).toBe("Not found");
   }
+  const robots = await fetch(`${base}/robots.txt`);
+  expect(robots.status).toBe(200);
+  expect(robots.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+  expect(robots.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+  expect(await robots.text()).toBe("User-agent: *\nDisallow: /\n");
   // HEAD says how big, and sends nothing.
   const head = await fetch(`${base}/`, { method: "HEAD", headers: { accept: "text/html" } });
   expect(head.status).toBe(200);
@@ -549,4 +554,9 @@ test("inline scripts are allowed by their hash and nothing else", () => {
   ).toEqual([hashOf("a"), hashOf("b")]);
   expect(inlineScriptHashes("<p>no script</p>")).toEqual([]);
   expect(contentSecurityPolicy([])).toContain("script-src 'self';");
+  expect(contentSecurityPolicy([])).toContain("frame-src blob:");
+  expect(contentSecurityPolicy([])).toContain("img-src 'self' data: blob:");
+  expect(contentSecurityPolicy([], { captcha: true })).toContain(
+    "frame-src https://challenges.cloudflare.com;",
+  );
 });

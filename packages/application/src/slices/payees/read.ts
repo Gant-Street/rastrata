@@ -23,6 +23,7 @@ import { payeeText } from "../../payees/match.ts";
 import { isProfitLossRole } from "../../reports/chart.ts";
 import { reportContext, resolveRange } from "../../reports/columns.ts";
 import type { SliceContext } from "../types.ts";
+import { entriesStore, readAllEntryAnnotations } from "../entries/store.ts";
 import { readTaxState } from "../tax/store.ts";
 import { type Payee, type PayeeState, payeesRuntime, readPayeeState } from "./store.ts";
 import { readJournalTexts } from "./sources.ts";
@@ -36,6 +37,7 @@ export interface Loaded {
   /** The payees that have 1099 details. */
   readonly vendors: ReadonlySet<string>;
   readonly texts: ReadonlyMap<string, JournalText>;
+  readonly overrides: ReadonlyMap<string, string>;
   readonly textsRead: boolean;
   readonly from: string;
   readonly to: string;
@@ -112,6 +114,12 @@ export async function load(input: Record<string, unknown>, context: SliceContext
   const accountIds = onlyAccounts(input, reports.accounts);
   const { payeeState, vendors } = payeesOf(context, input);
   const { texts, read } = await readJournalTexts(context, range.from, to);
+  const payeeIds = new Set(payeeState.payees.map((payee) => payee.id));
+  const overrides = new Map<string, string>();
+  for (const [journalId, annotation] of readAllEntryAnnotations(entriesStore(context.service))) {
+    if (annotation.payeeId !== null && payeeIds.has(annotation.payeeId))
+      overrides.set(journalId, annotation.payeeId);
+  }
   return {
     state,
     payeeState,
@@ -119,6 +127,7 @@ export async function load(input: Record<string, unknown>, context: SliceContext
     names: new Map(payeeState.payees.map((payee) => [payee.id, payee.name])),
     vendors,
     texts,
+    overrides,
     textsRead: read,
     from: range.from,
     to,
@@ -127,13 +136,13 @@ export async function load(input: Record<string, unknown>, context: SliceContext
 }
 
 /** The identity of a report by payee: the ledger half (the profit and loss of the same range), the
- * payees' words and the text behind each journal. */
+ * payees' words, explicit entry payee overrides and the text behind each journal. */
 export function populationOf(ledgerPopulationHash: string, loaded: Loaded): string {
   return hashCanonical({
     type: "PayeeTotalsPopulation",
     version: PAYEE_TOTALS_VERSION,
     ledgerPopulationHash,
-    attributionHash: attributionHash(loaded.records, loaded.texts),
+    attributionHash: attributionHash(loaded.records, loaded.texts, loaded.overrides),
     from: loaded.from,
     to: loaded.to,
     accountIds: loaded.accountIds ?? null,
@@ -195,7 +204,7 @@ export function transactionWire(
       .join("; ")
       .slice(0, 400),
     payee: outcome.kind === "payee" ? refOf(names, outcome.payeeId) : null,
-    key: outcome.kind === "payee" ? outcome.key : null,
+    key: outcome.kind === "payee" ? outcome.key || null : null,
     reverses: effect.reverses,
   };
 }

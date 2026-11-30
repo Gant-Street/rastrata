@@ -22,7 +22,7 @@ export {
   toCents,
 } from "./money.ts";
 export { formatPreviewTable } from "./preview.ts";
-export { redact, sanitizeText } from "./redact.ts";
+export { redact, sanitizeMultilineText, sanitizeText } from "./redact.ts";
 export type {
   AccountRoleKind,
   AuthSpec,
@@ -33,6 +33,7 @@ export type {
   ConfigField,
   EmitHelpers,
   EventLeg,
+  EvidenceUploader,
   GuardedHttp,
   InferAuth,
   InferConfig,
@@ -42,10 +43,14 @@ export type {
   JsonResponse,
   LedgerEvent,
   LedgerEventInput,
+  LineAttachment,
+  LineAttachmentKind,
   LineOrigin,
   NormalizeContext,
   NormalizeResult,
   OfferedAccount,
+  PendingLine,
+  PendingLineInput,
   PluginCapability,
   PluginManifest,
   PullBatch,
@@ -61,4 +66,5 @@ export {
   validateBalanceCheck,
   validateLine,
   validateManifest,
+  validatePendingLine,
 } from "./validate.ts";

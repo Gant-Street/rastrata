@@ -29,7 +29,7 @@ export const reviewSource: SearchSource = {
       (item): SearchHit => ({
         id: item.id,
         label: item.line.description,
-        detail: `${formatDate(item.line.date)} · ${formatMoney(item.line.amount)}`,
+        detail: `${formatDate(item.line.date)} — ${formatMoney(item.line.amount)}`,
         href: `/inbox?item=${encodeURIComponent(item.id)}`,
         kind: "review",
       }),
@@ -57,7 +57,7 @@ export const transactionsSource: SearchSource = {
       return {
         id: entry.id,
         label: entry.description?.trim() || entry.reference.trim() || formatDate(entry.isoDate),
-        detail: facts.join(" · "),
+        detail: facts.join(" — "),
         href: draft
           ? `/journal/new?draft=${encodeURIComponent(entry.id)}`
           : `/journal/${encodeURIComponent(entry.id)}`,
@@ -99,11 +99,13 @@ export const accountsSource: SearchSource = {
   },
 };
 
-/** What is waiting for review, for the tab's count. */
+/** What is waiting for review, for the tab's count. Reads through `held` so navigating between screens
+ * that already refreshed `inbox.summary` does not fire a redundant POST 300ms later; writes clear `held`
+ * immediately so counts always refresh after any action. */
 export async function reviewCount(
   client: BrowserApplicationClient,
   signal: AbortSignal,
 ): Promise<number | undefined> {
-  const summary = await client.read("inbox.summary", {}, { signal, fresh: true });
+  const summary = await client.read("inbox.summary", {}, { signal });
   return summary.counts.toReview;
 }

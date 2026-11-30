@@ -4,7 +4,9 @@ import {
   accountName,
   correctionNote,
   entryDirection,
+  outsideFilterSelectionCount,
   plainNarration,
+  serverRegisterFilters,
   sideText,
 } from "../src/accounting-logic";
 import type { AccountChoice, JournalLine, RegisterCorrection } from "../src/accounting-types";
@@ -182,5 +184,38 @@ describe("a side of an entry is a short list", () => {
     expect(sideText(["A", "B", "C"], 3, more)).toBe("A, B, C");
     expect(sideText(["A", "B", "C", "D", "E"], 3, more)).toBe("A, B, C, 2 more");
     expect(sideText([], 3, more)).toBe("");
+  });
+});
+
+describe("server-mode register filter chips and selection counts", () => {
+  test("derives active non-search filter entries from server props", () => {
+    expect(
+      serverRegisterFilters({ from: "", to: "", accountId: "", status: "", type: "" }),
+    ).toEqual([]);
+    expect(
+      serverRegisterFilters({
+        from: "2026-01-01",
+        to: "2026-01-31",
+        accountId: "6200",
+        type: "bank",
+        status: "Posted",
+      }),
+    ).toEqual([
+      { id: "isoDate", value: ["2026-01-01", "2026-01-31"] },
+      { id: "accounts", value: ["6200"] },
+      { id: "type", value: "bank" },
+      { id: "status", value: "Posted" },
+    ]);
+  });
+
+  test("omits outside-filter count when zero or across multiple server pages, and counts accurately otherwise", () => {
+    expect(outsideFilterSelectionCount(["e1", "e2"], ["e1", "e2"])).toBe(0);
+    expect(outsideFilterSelectionCount(["e1", "e2", "e3"], ["e1"])).toBe(2);
+    // Single-page server response: all matches are visible, so excluded selections are known.
+    expect(outsideFilterSelectionCount(["e1", "e2"], ["e1"], { page: 1, count: 1 })).toBe(1);
+    expect(outsideFilterSelectionCount(["e1"], [], { page: 1, count: 0 })).toBe(1);
+    // Multi-page server response: rows on other pages are not reported as outside current filters.
+    expect(outsideFilterSelectionCount(["e1", "e2"], ["e1"], { page: 1, count: 20 })).toBe(0);
+    expect(outsideFilterSelectionCount(["e1", "e2"], ["e2"], { page: 2, count: 2 })).toBe(0);
   });
 });

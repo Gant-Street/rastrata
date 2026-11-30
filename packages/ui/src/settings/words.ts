@@ -23,6 +23,11 @@ export const settingsWords = {
       cancel: "Cancel",
       done: (month: string) => `Your fiscal year now starts in ${month}.`,
       failed: "The fiscal year was not changed.",
+      uncertainTitle: "Could not confirm your last change",
+      uncertainBody:
+        "We could not confirm whether your change saved. Check its status before making another change.",
+      resume: "Check status",
+      resuming: "Checking…",
     },
     method: "Accounting method",
     currency: "Currency",
@@ -87,6 +92,7 @@ export const settingsWords = {
       count === 1 ? "1 account linked" : `${count} accounts linked`,
     lastRead: (when: string) => `Last read ${when}`,
     neverRead: "Not read yet",
-    keyMode: (mode: string) => `${mode} key`,
+    keyMode: (mode: string) =>
+      mode ? `${mode[0]?.toUpperCase() ?? ""}${mode.slice(1)} key` : "Key",
   },
 } as const;

@@ -68,6 +68,7 @@ export const ui: LaneUi = {
       nav: {
         section: "settings",
         label: "Close the books",
+        group: "Books",
         order: 70,
         keywords: ["periods", "lock", "close", "month end", "fiscal year", "cutover", "reopen"],
       },

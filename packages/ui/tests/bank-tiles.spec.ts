@@ -29,9 +29,7 @@ test("each account is a cell: its name, the books' balance and one line, and the
   const checking = tile(page, "Business checking");
   await expect(checking).toContainText(shown.money("20729.65"));
   await expect(checking.locator(".rt-bank-tile-line")).toHaveText(
-    new RegExp(
-      `^Bank says ${shown.money("21004.15").replace(".", "\\.")}\\s*·\\s*,?\\s*8 to review$`,
-    ),
+    new RegExp(`^Bank says ${shown.money("21004.15").replace(".", "\\.")},\\s*8 to review$`),
   );
   const open = checking.getByRole("link", { name: "Business checking", exact: true });
   await expect(open).toHaveAttribute("href", "#account-acc_1000");
@@ -52,9 +50,10 @@ test("each account is a cell: its name, the books' balance and one line, and the
   await expect(savings).toContainText(shown.money("6000.00"));
   await expect(savings.locator(".rt-bank-tile-line")).toHaveCount(0);
 
-  // A card that owes money is a negative figure, with a real minus sign.
+  // A card that owes money shows its positive liability balance with a quiet "Balance owed" note.
   const owed = tile(page, "Business credit card");
-  await expect(owed).toContainText(shown.money("-1250.00"));
+  await expect(owed).toContainText(shown.money("1250.00"));
+  await expect(owed).toContainText("Balance owed");
 
   // Stripe, with nothing connected: it says only that, and its one link is the way in.
   const stripe = tile(page, "Stripe");
@@ -78,7 +77,6 @@ test("a figure the bank agrees with is not said twice, and an account with nothi
 }) => {
   await page.goto(story("all-reviewed"));
   await expect(tiles(page)).toHaveCount(3);
-  await expect(page.locator(".rt-bank-tile-line")).toHaveCount(0);
   await expect(page.locator(".rt-bank-tile[data-attention]")).toHaveCount(0);
   await expect(page.getByText(/Bank says|to review/)).toHaveCount(0);
 });
@@ -94,9 +92,7 @@ test("a connection that needs attention says so on its account; Stripe says its 
   await expect(broken.getByRole("link")).toHaveCount(1);
   const stripe = tile(page, "Stripe");
   await expect(stripe.locator(".rt-bank-tile-line")).toHaveText(
-    new RegExp(
-      `^Stripe says ${shown.money("2431.17").replace(".", "\\.")}\\s*·\\s*,?\\s*3 to review$`,
-    ),
+    new RegExp(`^Stripe says ${shown.money("2431.17").replace(".", "\\.")},\\s*3 to review$`),
   );
   await expect(stripe.getByRole("link", { name: "Stripe", exact: true })).toHaveAttribute(
     "href",
@@ -117,6 +113,17 @@ test("Stripe with a key that works and no accounts chosen yet: the cell's link i
     "href",
     "#connect-stripe",
   );
+  await expect(stripe).not.toHaveAttribute("data-attention", "");
+});
+
+test("Stripe whose unpaid sales agree with Rastrata shows its balance as waiting for payout", async ({
+  page,
+}) => {
+  await page.goto(story("stripe-waiting-for-payout"));
+  const stripe = tile(page, "Stripe");
+  await expect(stripe).toContainText(shown.money("14.26"));
+  await expect(stripe.locator(".rt-bank-tile-line")).toHaveText("Waiting for payout");
+  await expect(stripe).not.toContainText("Stripe says");
   await expect(stripe).not.toHaveAttribute("data-attention", "");
 });
 

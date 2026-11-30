@@ -1,111 +1,114 @@
 import type { ApplicationOutputs } from "@rastrata/application/client-contracts";
-import { Button, TaxAdjustmentsImport, TaxPackPanel, taxWords, zipFiles } from "@rastrata/ui";
+import {
+  TaxAdjustmentsImport,
+  TaxExportPanel,
+  taxWords,
+  zipFiles,
+  type TaxFormId,
+  type TaxPackView,
+} from "@rastrata/ui";
 import { type Accessor, createSignal } from "solid-js";
 import { ApplicationRequestError, type BrowserApplicationClient } from "../../application-client";
 import {
   ADJUSTMENTS_TEMPLATE,
   MAX_ADJUSTMENT_BYTES,
   MAX_ADJUSTMENT_CHARACTERS,
+  type MealsPercent,
 } from "./controller";
 import { saveBytes, saveCsv } from "./download";
 import { failureText } from "./failure";
 
-type Pack = ApplicationOutputs["taxAccountant.build"];
 type Preview = ApplicationOutputs["taxAdjustments.preview"];
 type Imported = ApplicationOutputs["taxAdjustments.import"];
 
 const IMPORT_WORKFLOW = "tax:adjustments";
 
-/** Working with an accountant: send them the books (the chart, every journal with where it came from, the
- * statements and an empty template), and bring their adjusting entries back in. An import only saves drafts
- * for the owner to review in the Journal: nothing is posted. The file is read here as text, shown as a
- * preview with every problem and its row, and imported only when the person presses the button. */
-export function AccountantTab(props: {
+/** Export for the CPA, and their adjusting entries coming back.
+ *
+ * Going out, one obvious path: the CPA packet (the year's statements, the tax worksheet, the 1099 list,
+ * the sales tax summary, the full ledger, the reconciliations and the empty adjusting-entries template, in
+ * one zip) downloads in one press. The narrower year-end summary pack, the accountant's workpapers and the
+ * empty template are in a quiet menu beside it, each also one press. A zip is built by the service from
+ * one version of the books and saved on this machine; what it held is listed under the buttons, and shown
+ * as stale when the books move on. A failure is said, never swallowed.
+ *
+ * Coming back: an import only saves drafts for the owner to review: nothing is posted. The file is read
+ * here as text, shown as a preview with every problem and its row, and imported only when the person
+ * presses the button. A write whose reply was lost is uncertain, never repeated silently. */
+export function ExportTab(props: {
   client: BrowserApplicationClient;
   year: Accessor<number | undefined>;
+  /** The form and the meals the worksheet in the packs is built from: the worksheet's own choices. */
+  form: Accessor<TaxFormId | null>;
+  meals: Accessor<MealsPercent>;
+  /** The revision of the books as the page last read them. */
   bookRevision: Accessor<string | undefined>;
 }) {
-  // ---- The pack going out ------------------------------------------------------------------------
-  const [pack, setPack] = createSignal<Pack | null>(null);
-  const [packPhase, setPackPhase] = createSignal<"idle" | "building" | "failed">("idle");
-  const [packFailure, setPackFailure] = createSignal<string | undefined>();
-  const [downloading, setDownloading] = createSignal(false);
-  const [downloadingCpa, setDownloadingCpa] = createSignal(false);
-  const [packMessage, setPackMessage] = createSignal("");
-  const packState = () => {
-    if (packPhase() === "building") return "building" as const;
-    if (packPhase() === "failed" && !pack()) return "failed" as const;
-    const built = pack();
-    if (!built) return "idle" as const;
+  // ---- What goes out -----------------------------------------------------------------------------
+  const [building, setBuilding] = createSignal<"cpa" | "pack" | "accountant" | null>(null);
+  const [last, setLast] = createSignal<TaxPackView | null>(null);
+  const [failure, setFailure] = createSignal<string | undefined>();
+  const [message, setMessage] = createSignal("");
+  const stale = () => {
+    const built = last();
+    if (!built) return false;
     const revision = props.bookRevision();
-    return built.taxYear !== props.year() ||
-      (revision !== undefined && revision !== built.bookRevision)
-      ? ("stale" as const)
-      : ("ready" as const);
+    return (
+      built.taxYear !== props.year() || (revision !== undefined && revision !== built.bookRevision)
+    );
   };
 
-  async function build() {
+  /** The worksheet's choices, for the packs that carry it. */
+  const worksheetInput = (taxYear: number) => {
+    const form = props.form();
+    return {
+      taxYear,
+      ...(form ? { form } : {}),
+      ...(form === null || form === "scheduleC" ? { mealsPercent: props.meals() } : {}),
+    };
+  };
+
+  function saveZip(built: TaxPackView) {
+    const bytes = zipFiles(
+      built.folder,
+      built.files.map((file) => ({ path: file.path, content: file.content })),
+    );
+    return saveBytes(`${built.folder}.zip`, "application/zip", bytes);
+  }
+
+  /** Build one zip and save it, in one press. */
+  async function download(kind: "cpa" | "pack" | "accountant") {
     const taxYear = props.year();
-    if (taxYear === undefined) return;
-    setPackPhase("building");
-    setPackFailure(undefined);
-    setPackMessage("");
+    if (taxYear === undefined || building() !== null) return;
+    setBuilding(kind);
+    setFailure(undefined);
+    setMessage("");
     try {
-      setPack(await props.client.read("taxAccountant.build", { taxYear }));
-      setPackPhase("idle");
+      const built: TaxPackView =
+        kind === "cpa"
+          ? await props.client.read("taxCpaPacket.build", worksheetInput(taxYear))
+          : kind === "pack"
+            ? await props.client.read("taxPack.build", worksheetInput(taxYear))
+            : await props.client.read("taxAccountant.build", { taxYear });
+      setMessage(taxWords.packSaved(saveZip(built)));
+      setLast(built);
     } catch (cause) {
-      setPackFailure(failureText(cause, taxWords.packFailed));
-      setPackPhase("failed");
-    }
-  }
-
-  function downloadPack() {
-    const built = pack();
-    if (!built) return;
-    setDownloading(true);
-    try {
-      const bytes = zipFiles(
-        built.folder,
-        built.files.map((file) => ({ path: file.path, content: file.content })),
+      setFailure(
+        failureText(cause, kind === "cpa" ? taxWords.cpaPacketFailed : taxWords.packFailed),
       );
-      setPackMessage(
-        taxWords.packSaved(saveBytes(`${built.folder}.zip`, "application/zip", bytes)),
-      );
-    } catch (cause) {
-      setPackMessage(failureText(cause, taxWords.packFailed));
     } finally {
-      setDownloading(false);
+      setBuilding(null);
     }
   }
 
-  async function downloadCpaPacket() {
-    const taxYear = props.year();
-    if (taxYear === undefined || downloadingCpa()) return;
-    setDownloadingCpa(true);
-    setPackFailure(undefined);
-    setPackMessage("");
-    try {
-      const built = await props.client.read("taxCpaPacket.build", { taxYear });
-      const bytes = zipFiles(
-        built.folder,
-        built.files.map((file) => ({ path: file.path, content: file.content })),
-      );
-      setPackMessage(
-        taxWords.packSaved(saveBytes(`${built.folder}.zip`, "application/zip", bytes)),
-      );
-    } catch (cause) {
-      setPackFailure(failureText(cause, taxWords.cpaPacketFailed));
-    } finally {
-      setDownloadingCpa(false);
-    }
-  }
-
-  const downloadTemplate = () =>
-    setPackMessage(
+  function downloadTemplate() {
+    setFailure(undefined);
+    setMessage(
       taxWords.packSaved(
         saveCsv("adjusting-entries-template.csv", "text/csv; charset=utf-8", ADJUSTMENTS_TEMPLATE),
       ),
     );
+  }
 
   // ---- The adjusting entries coming back ---------------------------------------------------------
   const [phase, setPhase] = createSignal<
@@ -188,12 +191,13 @@ export function AccountantTab(props: {
         await check(chosen.text, chosen.name);
         return;
       }
-      if (cause instanceof ApplicationRequestError && cause.uncertain) setUncertain(true);
-      setProblem(
-        cause instanceof ApplicationRequestError && cause.uncertain
-          ? taxWords.importUncertain
-          : failureText(cause, taxWords.importFailed),
-      );
+      if (cause instanceof ApplicationRequestError && cause.uncertain) {
+        setUncertain(true);
+        setProblem(undefined);
+      } else {
+        setUncertain(retained());
+        setProblem(failureText(cause, taxWords.importFailed));
+      }
       setPhase(file() && preview() ? "checked" : "idle");
     }
   }
@@ -210,41 +214,36 @@ export function AccountantTab(props: {
         setPhase("imported");
       }
     } catch (cause) {
-      setProblem(failureText(cause, taxWords.importFailed));
+      const stillPending = retained();
+      setUncertain(stillPending);
+      setProblem(stillPending ? undefined : failureText(cause, taxWords.importFailed));
       setPhase(file() && preview() ? "checked" : "idle");
     }
   }
 
   return (
-    <div class="rt-tax-accountant">
-      <TaxPackPanel
-        heading={taxWords.accountantSendTitle}
-        buildLabel={taxWords.accountantBuild}
-        buildingLabel={taxWords.accountantBuilding}
-        downloadLabel={taxWords.accountantDownload}
-        state={packState()}
-        pack={pack()}
-        onBuild={() => void build()}
-        onDownload={downloadPack}
-        downloading={downloading()}
-        message={packMessage()}
-        failure={packFailure()}
-        extra={
-          <>
-            <Button
-              variant="secondary"
-              label={taxWords.cpaPacketDownload}
-              pending={downloadingCpa()}
-              pendingLabel={taxWords.cpaPacketBuilding}
-              onClick={() => void downloadCpaPacket()}
-            />
-            <Button
-              variant="quiet"
-              label={taxWords.accountantTemplate}
-              onClick={downloadTemplate}
-            />
-          </>
-        }
+    <div class="rt-tax-export">
+      <TaxExportPanel
+        building={building() === "cpa"}
+        busy={building() !== null}
+        onDownloadCpa={() => void download("cpa")}
+        others={[
+          {
+            id: "pack",
+            label: taxWords.exportYearEnd,
+            onSelect: () => void download("pack"),
+          },
+          {
+            id: "accountant",
+            label: taxWords.exportAccountant,
+            onSelect: () => void download("accountant"),
+          },
+          { id: "template", label: taxWords.exportTemplate, onSelect: downloadTemplate },
+        ]}
+        message={building() !== null && building() !== "cpa" ? taxWords.exporting : message()}
+        failure={failure()}
+        pack={last()}
+        stale={stale()}
       />
       <section class="rt-tax-pack" aria-labelledby="tax-bring-title">
         <h2 id="tax-bring-title">{taxWords.accountantBringTitle}</h2>

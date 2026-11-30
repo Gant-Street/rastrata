@@ -3,6 +3,7 @@ import { createMemo, createSignal, createUniqueId, For, type JSX, Show } from "s
 import { buttonAttrs } from "./button";
 import { FieldError, FieldHint } from "./field";
 import { ChevronDown } from "./icons";
+import { FloatingPortal } from "./portal";
 
 /** A box to type in with a short list of the usual answers under it: Ark's combobox, taking what is typed as
  * well as what is chosen. It is for a value that has more right answers than a list should hold (a time zone:
@@ -88,15 +89,15 @@ export function ComboField(props: {
       <Show when={props.error}>
         <FieldError id={`${id}-error`}>{props.error}</FieldError>
       </Show>
-      <Combobox.Positioner>
-        {/* Nothing listed is no list: what is typed is the answer, and an empty box under the field would say
-            there is something to choose. Pressing in the list keeps focus in the field. */}
-        <div
-          class="rt-popup rt-account-popup"
-          hidden={matches().length === 0}
-          onPointerDown={(event) => event.preventDefault()}
-        >
-          <Combobox.Content class="rt-account-list">
+      <FloatingPortal>
+        <Combobox.Positioner>
+          {/* Nothing listed is no list: what is typed is the answer, and an empty box under the field would say
+              there is something to choose. Pressing in the list keeps focus in the field. */}
+          <Combobox.Content
+            class="rt-popup rt-account-popup rt-account-list"
+            hidden={matches().length === 0}
+            onPointerDown={(event) => event.preventDefault()}
+          >
             <For each={matches()}>
               {(item) => (
                 <Combobox.Item class="rt-item" item={item}>
@@ -105,8 +106,8 @@ export function ComboField(props: {
               )}
             </For>
           </Combobox.Content>
-        </div>
-      </Combobox.Positioner>
+        </Combobox.Positioner>
+      </FloatingPortal>
     </Combobox.Root>
   );
 }

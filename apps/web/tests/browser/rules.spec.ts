@@ -192,13 +192,12 @@ test("with no rules the screen says so, measures what the rules would decide, an
   await page.getByRole("main").getByRole("link", { name: "Rules", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Rules", level: 1 })).toBeFocused();
   await expect(page.getByText("No rules yet", { exact: true }).first()).toBeVisible();
-  // 0 of the 14 transactions (5 in For review, 9 posted) are decided by a rule: one line under the title.
-  await expect(page.getByText(/0 of 14 recent transactions are decided by a rule/)).toBeVisible();
-  // The one action is in the page header, and the empty state offers it too.
-  await expect(page.getByRole("link", { name: "New rule" }).first()).toBeVisible();
+  // With no rules there is no "0%" to read: the empty state says what to do, with the one action.
+  await expect(page.getByText(/decided by a rule/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "How the rules are doing" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "New rule" })).toHaveCount(1);
   // The classifier learned from the posted lines by itself when For review was first read: nobody
-  // trained it, and the card says what it learned from, with no badge.
-  await page.getByRole("button", { name: "Suggested accounts" }).click();
+  // trained it, and its bar says what it learned from, with no badge.
   await expect(page.getByText(/Learned from \d+ transactions? across \d+ accounts?/)).toBeVisible();
   await expect(page.getByText("Not ready", { exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -235,7 +234,7 @@ test("a rule is written, checked against the book before it is saved, and saved"
   await expect(page.getByText("1 of the 5 transactions waiting for review.")).toBeVisible();
   await expect(page.getByText("4 of the 9 transactions posted in the last 90 days.")).toBeVisible();
 
-  await pick(page, page.getByLabel("Account", { exact: true }), "6100 · Software");
+  await pick(page, page.getByRole("combobox", { name: "Account", exact: true }), "6100 Software");
   // Three of the four posted transactions were recorded to Software; one went to Hosting, and the check says so.
   await expect(
     page.getByText(
@@ -266,7 +265,7 @@ test("a rule is written, checked against the book before it is saved, and saved"
   const row = page.locator("tbody tr", { hasText: "GitHub subscriptions" });
   await expect(row.locator(".rt-rules-when")).toContainText("Description contains “github”");
   await expect(row.locator(".rt-rules-then")).toHaveText("Software");
-  await expect(row).toContainText("You ·");
+  await expect(row).toContainText("You,");
   // Measured over For review and the last 90 days: it matched 5 transactions and decided all 5.
   await expect(row.locator(".rt-rules-used")).toHaveText(/^5/);
   await expect(page.getByText(/5 of 14 recent transactions are decided by a rule/)).toBeVisible();
@@ -307,11 +306,20 @@ test("the specific rule goes above the general one from the keyboard, and the or
   // The general rule matches the same 5 transactions, but the specific rule above it decides all of them.
   const generalRow = page.locator("tbody tr", { hasText: "Cloud and software" });
   const github = page.locator("tbody tr", { hasText: "GitHub subscriptions" });
-  // Matched, decided and overridden are in each row's Performance disclosure.
-  const counts = (row: Locator) =>
-    row
-      .locator(".rt-rules-performance dd")
-      .evaluateAll((all) => all.slice(0, 3).map((cell) => cell.textContent?.match(/^\d+/)?.[0]));
+  // Matched, decided and overridden open from each row's match count, in a small panel.
+  const counts = async (row: Locator) => {
+    const trigger = row.locator(".rt-rules-used button");
+    if ((await trigger.count()) === 0) return null;
+    await trigger.click();
+    const panel = page.locator(".rt-rules-facts-pop .rt-rules-performance dd");
+    await panel.first().waitFor();
+    const values = await panel.evaluateAll((all) =>
+      all.slice(0, 3).map((cell) => cell.textContent?.match(/^\d+/)?.[0]),
+    );
+    await page.keyboard.press("Escape");
+    await panel.first().waitFor({ state: "detached" });
+    return values;
+  };
   await expect.poll(() => counts(generalRow)).toEqual(["5", "0", "5"]);
   await expect.poll(() => counts(github)).toEqual(["5", "5", "0"]);
   await expect(page.getByText(/8 of 14 recent transactions are decided by a rule/)).toBeVisible();
@@ -336,11 +344,11 @@ test("the specific rule goes above the general one from the keyboard, and the or
     await route.abort("failed");
   });
   await page.getByRole("button", { name: "Move Cloud and software down" }).click();
-  await expect(page.getByRole("button", { name: "Resume original request" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Check status" })).toBeVisible();
   await page.unroute("**/v1/rules.reorder");
   await page.reload();
-  await page.getByRole("button", { name: "Resume original request" }).click();
-  await expect(page.getByRole("button", { name: "Resume original request" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Check status" }).click();
+  await expect(page.getByRole("button", { name: "Check status" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "AWS" })).toBeVisible();
   expect(await names(page)).toEqual(["GitHub subscriptions", "Cloud and software", "AWS"]);
   const detail = await api(request, "rules.get", { ruleId: general.id });
@@ -383,10 +391,13 @@ test("a rule is opened, edited, tried on a transaction, and saved with its histo
   await page.getByRole("link", { name: "GitHub subscriptions" }).click();
   await expect(page.getByRole("heading", { name: "Edit rule", level: 1 })).toBeFocused();
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue("GitHub subscriptions");
-  await expect(page.getByLabel("Account", { exact: true })).toHaveAttribute("data-value", "6100");
+  await expect(page.getByRole("combobox", { name: "Account", exact: true })).toHaveAttribute(
+    "data-value",
+    "6100",
+  );
   // History starts with its creation, by a person.
   await expect(page.getByRole("heading", { name: "History" })).toBeVisible();
-  await expect(page.getByText("Revision 1")).toBeVisible();
+  await expect(page.getByText("Revision 1")).toHaveCount(0);
   await expect(page.getByText("Created.")).toBeVisible();
 
   // A description with a field; the check shows how it reads on the first transaction the rule applies to.
@@ -397,7 +408,7 @@ test("a rule is opened, edited, tried on a transaction, and saved with its histo
   await expect(page.getByText(/Software: Git[Hh]ub/).first()).toBeVisible();
 
   // Try a transaction without saving anything: one that matches and one that does not.
-  await page.getByText("Try a transaction", { exact: true }).click();
+  await page.getByRole("tab", { name: "Test a transaction" }).click();
   await page.getByLabel("Description", { exact: true }).last().fill("GITHUB MARKETPLACE 8812");
   await page.getByLabel("Amount", { exact: true }).last().fill("-12.40");
   await page.getByRole("button", { name: "Try it" }).click();
@@ -415,7 +426,9 @@ test("a rule is opened, edited, tried on a transaction, and saved with its histo
   await page.getByLabel("Amount", { exact: true }).last().fill("12");
   await page.getByRole("button", { name: "Try it" }).click();
   await expect(
-    page.getByText("Enter a signed amount with two decimals, for example -12.40."),
+    page.getByText(
+      "Enter an amount with two decimals, negative for money out (for example, -50.00).",
+    ),
   ).toBeVisible();
 
   // Saving keeps the history: revision 2, by a person, and what changed. A lost reply is resumed.
@@ -424,16 +437,19 @@ test("a rule is opened, edited, tried on a transaction, and saved with its histo
     await route.abort("failed");
   });
   await page.getByRole("button", { name: "Save rule" }).click();
-  await expect(page.getByRole("button", { name: "Resume original request" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Check status" })).toBeVisible();
   await page.unroute("**/v1/rules.update");
   await page.reload();
-  await page.getByRole("button", { name: "Resume original request" }).click();
+  await page.getByRole("button", { name: "Check status" }).click();
   await expect(page.getByText("Saved “GitHub subscriptions”.")).toBeVisible();
   await page.getByRole("link", { name: "GitHub subscriptions" }).click();
-  await expect(page.getByText(`Revision ${before + 1}`)).toBeVisible();
   await expect(page.getByText("Changed: what it suggests.")).toBeVisible();
-  // The reply was lost and resumed: the change was made once.
-  await expect(page.getByText(`Revision ${before + 2}`)).toHaveCount(0);
+  // The reply was lost and checked: the change was made once.
+  expect(
+    (await api(request, "rules.list", {})).rules.find(
+      (rule: { name: string }) => rule.name === "GitHub subscriptions",
+    )?.revision,
+  ).toBe(before + 1);
 });
 
 test("a rule changed elsewhere while it is being edited is not overwritten", async ({
@@ -469,7 +485,7 @@ test("a rule changed elsewhere while it is being edited is not overwritten", asy
   await page.getByRole("button", { name: "Save rule" }).click();
   await expect(page.getByText("This rule changed while you were editing")).toBeVisible();
   await expect(page.getByLabel("Note")).toHaveValue("My note");
-  await page.getByRole("button", { name: "Load the newer revision" }).click();
+  await page.getByRole("button", { name: "Load latest version" }).click();
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue("AWS (renamed elsewhere)");
   // The history says an agent made the change, and who.
   await expect(page.getByText("Agent: Claude")).toBeVisible();
@@ -489,7 +505,7 @@ test("a rule is started from a transaction in For review, and For review then su
   // The suggestion dropped what changes from month to month and kept the merchant.
   await expect(page.getByLabel("Condition 1: Text to look for")).toHaveValue(/netflix/i);
   await page.getByLabel("Name", { exact: true }).fill("Netflix");
-  await pick(page, page.getByLabel("Account", { exact: true }), "6900 · Personal");
+  await pick(page, page.getByRole("combobox", { name: "Account", exact: true }), "6900 Personal");
   await page.getByRole("button", { name: "Create rule" }).click();
   await expect(page.getByText("Saved “Netflix”.")).toBeVisible();
   // For review's own suggestion for that transaction now comes from the rule.
@@ -514,7 +530,7 @@ test("hostile text in a rule is only ever text", async ({ page }) => {
   await page
     .getByLabel("Condition 1: Text to look for")
     .fill("$(rm -rf /) {{amount}} <script>window.__pwned=2</script> .*");
-  await pick(page, page.getByLabel("Account", { exact: true }), "6900 · Personal");
+  await pick(page, page.getByRole("combobox", { name: "Account", exact: true }), "6900 Personal");
   await page.getByLabel("Description for the entry").fill("<b>{description}</b>");
   await page.getByRole("button", { name: "Create rule" }).click();
   await expect(page.getByRole("link", { name })).toBeVisible();
@@ -531,59 +547,31 @@ test("hostile text in a rule is only ever text", async ({ page }) => {
   ).toBeUndefined();
 });
 
-test("the local classifier learned by itself, is measured on this book's own history, and its thresholds changed", async ({
+test("suggested accounts learned by itself and can be switched off and back on", async ({
   page,
   request,
 }) => {
   await page.goto("/rules");
-  await page.getByRole("button", { name: "Suggested accounts" }).click();
   // It learned when For review was first read, and this history is short enough to learn from on
   // its own: there is nothing to press.
   await expect(page.getByText(/Learned from \d+ transactions? across \d+ accounts?/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Train now" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Update suggestions" })).toHaveCount(0);
   const { trainedAt, heldBack } = await api(request, "classifier.status", {});
   expect(heldBack).toBe(0);
   await expect(
-    page.getByText(`Last trained ${shown.instant(trainedAt)}.`, { exact: true }),
+    page.getByText(`Last updated ${shown.instant(trainedAt)}.`, { exact: true }),
   ).toBeVisible();
-  // The figures are exact counts, replayed in date order on this book's own history.
-  await expect(page.getByRole("heading", { name: "How well it does on your books" })).toBeVisible();
-  await expect(
-    page.getByText(/each of \d+ transactions? was suggested for by a classifier/),
-  ).toBeVisible();
-  await expect(page.getByText("Right when it suggests").first()).toBeVisible();
-  await page.getByRole("button", { name: "If you only trusted the surest suggestions" }).click();
-  await expect(page.getByRole("row", { name: /^99%/ })).toBeVisible();
-
-  // Thresholds are a click away, under Advanced: out-of-range values are caught where they are
-  // typed; a good change is saved.
-  await page.getByRole("button", { name: "Advanced" }).click();
-  await page.getByLabel("Agreement (percent)").fill("20");
-  await page.getByRole("button", { name: "Save thresholds" }).click();
-  await expect(page.getByText("Enter a whole number from 50 to 100.")).toBeVisible();
-  await expect(page.getByLabel("Agreement (percent)")).toBeFocused();
-  await page.getByLabel("Agreement (percent)").fill("80");
-  await page.getByRole("button", { name: "Save thresholds" }).click();
-  await expect(
-    page.getByText("Thresholds saved. The figures were measured again with them."),
-  ).toBeVisible();
-  await page.reload();
-  await page.getByRole("button", { name: "Suggested accounts" }).click();
-  await page.getByRole("button", { name: "Advanced" }).click();
-  await expect(page.getByLabel("Agreement (percent)")).toHaveValue("80");
-  // Switched off, it says so.
-  await page.getByText("Switched on", { exact: true }).click();
-  await page.getByRole("button", { name: "Save thresholds" }).click();
-  // The fold says so beside its name while it is shut.
-  const fold = page.getByRole("button", { name: "Suggested accounts" });
-  await fold.click();
+  // Internal ML evaluation tables and hyperparameter sliders are never shown in the web UI.
+  await expect(page.getByLabel("Agreement (percent)")).toHaveCount(0);
+  // Switched off, it saves immediately and says so beside the switch.
+  const learn = page.getByRole("switch", { name: "Learn from past decisions" });
+  await expect(learn).toBeChecked();
+  await page.getByText("Learn from past decisions", { exact: true }).click();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   await expect(page.getByText("Switched off", { exact: true }).first()).toBeVisible();
-  await fold.click();
-  await page.getByText("Switched on", { exact: true }).click();
-  await page.getByRole("button", { name: "Save thresholds" }).click();
-  await expect(
-    page.getByText("Thresholds saved. The figures were measured again with them."),
-  ).toBeVisible();
+  await expect(learn).not.toBeChecked();
+  await page.getByText("Learn from past decisions", { exact: true }).click();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   await expect(page.getByText("Switched off", { exact: true })).toHaveCount(0);
 });
 
@@ -688,8 +676,11 @@ test("a rule is written and saved from the keyboard alone, in an order that make
   // Choosing an account must not take the focus away: the check answers while the person is still
   // on the control, and the next Tab goes on from there.
   await page.waitForTimeout(800);
-  await expect(page.getByLabel("Account", { exact: true })).toBeFocused();
-  await expect(page.getByLabel("Account", { exact: true })).toHaveAttribute("data-value", "6200");
+  await expect(page.getByRole("combobox", { name: "Account", exact: true })).toBeFocused();
+  await expect(page.getByRole("combobox", { name: "Account", exact: true })).toHaveAttribute(
+    "data-value",
+    "6200",
+  );
   // The live check has answered by the time the button is reached.
   await expect(page.getByText(/Matches \d+ of the \d+ transactions/)).toBeVisible();
   await tabTo(page, "rule-action-narration", 3);

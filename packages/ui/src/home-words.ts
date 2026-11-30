@@ -51,10 +51,12 @@ export const homeWords = {
     heading: "Needs you",
     listLabel: "Things that need you",
     checking: "Checking…",
-    /** Every check was read and none found anything. */
-    none: "Nothing needs you right now.",
+    /** Every check was read and none found anything: the person's own work is done. */
+    noneTitle: "All clear",
+    none: "Everything in your books is up to date. New items will show up here when they need a decision.",
     /** A new book has nothing to check yet, and is not a list of warnings. */
-    noneYet: "Nothing needs you yet.",
+    noneYetTitle: "Ready when you are",
+    noneYet: "Connect a bank or import a statement to get started.",
     more: (hidden: number): string => `${count(hidden, "more thing", "more things")} after these.`,
     /** A check that could not be read says so; it never reads as "nothing". */
     unread: (names: readonly string[]): string => {
@@ -172,6 +174,10 @@ export const homeWords = {
     yearToDate: "This year",
     cashNote: (accounts: number): string =>
       accounts === 1 ? "1 cash account" : `${accounts} cash accounts`,
+    cashNoteInTransit: (accounts: number, amount: string): string =>
+      `${accounts === 1 ? "1 cash account" : `${accounts} cash accounts`}, plus ${amount} in transit`,
+    cashNoteOther: (accounts: number, other: number): string =>
+      `${accounts === 1 ? "1 cash account" : `${accounts} cash accounts`}, plus ${other} other`,
   },
 
   /** The bank, card and Stripe accounts: Home holds the heading, the tiles say the rest. */
@@ -184,12 +190,24 @@ export const homeWords = {
     heading: (cash: boolean): string => (cash ? "Money in and out" : "Income and expenses"),
     in: (cash: boolean): string => (cash ? "Money in" : "Income"),
     out: (cash: boolean): string => (cash ? "Money out" : "Expenses"),
-    inShort: (cash: boolean): string => (cash ? "In" : "Income"),
-    outShort: (cash: boolean): string => (cash ? "Out" : "Expenses"),
+    /** In less out, for the month a person points at. */
+    net: "Net",
     yearSoFar: "This year so far",
     profit: "Profit",
     chartLabel: (cash: boolean, months: number): string =>
-      `Bar chart of ${cash ? "money in and money out" : "income and expenses"} for each of the last ${months} months. The table after it has the figures.`,
+      `Bar chart of ${cash ? "money in and money out" : "income and expenses"} for each of the last ${months} months. Each month is a button with its figures, and the table after it has them all.`,
+    /** A month's button, for assistive technology: "October 2026: Money in 1,628.46, Money out 2,718.00,
+     * Net −1,089.54". The figures come formatted. */
+    monthLabel: (
+      cash: boolean,
+      month: string,
+      income: string,
+      expenses: string,
+      net: string,
+    ): string =>
+      `${month}: ${cash ? "Money in" : "Income"} ${income}, ${cash ? "Money out" : "Expenses"} ${expenses}, Net ${net}`,
+    /** A month with no figures (before the books began, or not read) says why. */
+    monthNote: (month: string, note: string): string => `${month}: ${note}`,
     tableCaption: (cash: boolean): string =>
       `${cash ? "Money in and out" : "Income and expenses"} by month`,
     month: "Month",

@@ -304,12 +304,22 @@ export function checkTypedLines(
     );
     const base = { index, accountId: typed.accountId };
     if (!candidate.inScope(typed.accountId)) {
-      const scoped = args.candidate.accountIds.map(label).join(", ");
+      const shown = args.candidate.accountIds.slice(0, 3).map((id) => clip(label(id), 50));
+      const extra = args.candidate.accountIds.length - shown.length;
+      const scoped =
+        extra > 0
+          ? `${shown.join(", ")} and ${extra} more ${extra === 1 ? "account" : "accounts"}`
+          : shown.join(", ");
       return {
         ...base,
         outcome: "no_match",
         held: [],
-        missed: [`the line is on ${label(typed.accountId)}; this rule applies only to ${scoped}`],
+        missed: [
+          clip(
+            `the line is on ${label(typed.accountId)}; this rule applies only to ${scoped}`,
+            300,
+          ),
+        ],
       };
     }
     if (!candidate.conditionsHold(line))
@@ -317,9 +327,15 @@ export function checkTypedLines(
         ...base,
         outcome: "no_match",
         held: [],
-        missed: candidate.missedConditions(line, label).slice(0, 20),
+        missed: candidate
+          .missedConditions(line, label)
+          .slice(0, 20)
+          .map((text) => clip(text, 300)),
       };
-    const held = candidate.heldConditions(line, label).slice(0, 20);
+    const held = candidate
+      .heldConditions(line, label)
+      .slice(0, 20)
+      .map((text) => clip(text, 300));
     const earlier = firstMatch(before, line);
     if (earlier)
       return {

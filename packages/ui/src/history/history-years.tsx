@@ -1,6 +1,6 @@
 import { For, type JSX, Show } from "solid-js";
 import { Button } from "../button";
-import { formatCount } from "../format";
+import { formatCount, localToday } from "../format";
 import { Notice } from "../notice";
 import type { HistoryYearStatusView } from "./types";
 import { historyWords } from "./words";
@@ -12,11 +12,14 @@ const w = historyWords.ledger;
  * status words, and one contextual action right on each row that still needs a step. */
 export function HistoryYears(props: {
   years: readonly HistoryYearStatusView[];
+  /** Current calendar day (YYYY-MM-DD); an in-progress fiscal year does not offer an inline Close button. */
+  today?: string | undefined;
   closingYear?: number | null | undefined;
   closeError?: string | undefined;
   onCloseYear?: ((fiscalYear: number) => void) | undefined;
   onCheckYear?: ((fiscalYear: number) => void) | undefined;
 }): JSX.Element {
+  const today = () => props.today ?? localToday();
   const hasDiff = () => props.years.some((year) => year.tieOut !== null && !year.tieOut.tied);
   return (
     <div class={hasDiff() ? "rt-history-block rt-history-block--attention" : "rt-history-block"}>
@@ -84,9 +87,9 @@ export function HistoryYears(props: {
                     <td class="rt-history-col-action">
                       <Show when={!year.closed}>
                         <Show
-                          when={tied() && props.onCloseYear}
+                          when={tied() && year.endsOn <= today() && props.onCloseYear}
                           fallback={
-                            <Show when={props.onCheckYear}>
+                            <Show when={!tied() && props.onCheckYear}>
                               {(check) => (
                                 <Button
                                   variant="secondary"

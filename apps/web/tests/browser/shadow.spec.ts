@@ -263,7 +263,7 @@ test("Xero's chart is read, decided and kept, and the mapping stands", async ({
   // What nothing in the book resembles is decided from the keyboard: one account is left out on
   // purpose, one is mapped to an account of the book.
   await pick(page, page.getByLabel("Account for Xero account 310"), "Leave out");
-  await pick(page, page.getByLabel("Account for Xero account 470"), "4000 · Design fees");
+  await pick(page, page.getByLabel("Account for Xero account 470"), "4000 Design fees");
   await expect(page.getByLabel("Account for Xero account 470")).toHaveAttribute(
     "data-value",
     "4000",
@@ -318,7 +318,7 @@ test("a trial balance is read as at the day before the cutover and fills the ope
   await page.getByRole("button", { name: "Use as opening balances" }).click();
   await expect(page).toHaveURL(/\/opening$/);
   await expect(
-    page.getByText(/Filled 2 balances from the Xero trial balance as at /),
+    page.getByText(/Filled 2 balances from the Xero trial balance as of /),
   ).toBeVisible();
   await expect(balance(page, "Operating account")).toHaveValue("12,000.00");
   await expect(balance(page, "Card balance")).toHaveValue("523.10");
@@ -602,7 +602,7 @@ test("the comparison with Xero says what could be compared, and the gap log keep
   expect(closed.gaps).toHaveLength(1);
   expect(closed.gaps[0].resolution).toBe("Not needed: the studio bills by hand.");
 
-  await page.getByRole("button", { name: /^Closed/ }).click();
+  await page.getByText(/^Closed/).click();
   await expect(page.getByText("Not needed: the studio bills by hand.")).toBeVisible();
   await page.getByRole("button", { name: "Reopen" }).click();
   await expect(page.getByText("No gap has been closed yet.", { exact: true })).toBeVisible();

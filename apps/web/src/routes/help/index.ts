@@ -8,7 +8,7 @@ const HelpPage = screen(() => import("./page.tsx"), "HelpPage");
 const HelpTopicPage = screen(() => import("./page.tsx"), "HelpTopicPage");
 
 /** Help: the list of topics and one page for each. It is not one of the four places and not a setting; its
- * link is in the footer of every page, where it opens the topic for that page. Search finds "Help" and
+ * link is the Help icon in the header of every page, where it opens the topic for that page. Search finds "Help" and
  * every topic by its name, and the browser tab says the topic that is open. */
 export const ui: LaneUi = {
   routes: [

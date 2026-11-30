@@ -15,6 +15,7 @@ import { buttonAttrs } from "../button";
 import { FieldError } from "../field";
 import { Check, ChevronDown, Plus } from "../icons";
 import { useUi } from "../locale";
+import { FloatingPortal } from "../portal";
 import { type AccountOption, groupedInOrder, matchAccounts, offeredAccounts } from "./accounts";
 import { guardLateRefocus } from "./late-refocus";
 
@@ -140,7 +141,7 @@ export function AccountPicker(props: AccountPickerProps): JSX.Element {
   const detail = () => {
     const account = current();
     if (!account) return undefined;
-    return [account.code, account.path].filter(Boolean).join(" · ");
+    return [account.code, account.path].filter(Boolean).join(" — ");
   };
   const [open, setOpen] = createSignal(false);
   // Ark gives the box focus from a frame of its own, when the list opens and when it closes. Focus is settled
@@ -186,8 +187,10 @@ export function AccountPicker(props: AccountPickerProps): JSX.Element {
       data-quiet={props.quiet ? "" : undefined}
       data-empty={selected() === "" ? "" : undefined}
       collection={collection()}
-      // A row's picker makes its list when it opens and lets it go when it closes.
-      {...(props.quiet === true ? { lazyMount: true, unmountOnExit: true, openOnClick: true } : {})}
+      // Every picker builds its list on open and drops it on close, so pages with many pickers pay nothing at rest.
+      lazyMount
+      unmountOnExit
+      {...(props.quiet === true ? { openOnClick: true } : {})}
       positioning={{ strategy: "fixed", gutter: 6, flip: true, hideWhenDetached: true }}
       disabled={props.disabled ?? false}
       invalid={Boolean(props.error)}
@@ -278,81 +281,84 @@ export function AccountPicker(props: AccountPickerProps): JSX.Element {
       <Show when={props.error}>
         <FieldError id={`${id}-error`}>{props.error}</FieldError>
       </Show>
-      <Combobox.Positioner>
-        {/* The popup's box. What the open list says when it has no accounts to show (reading, failed,
-            none yet, no match) is a status line in the box and not in the listbox, which may hold only
-            options. Pressing in the box keeps focus in the field, as it does in the list. */}
-        <div
-          class="rt-popup rt-account-popup"
-          hidden={!open()}
-          onPointerDown={(event) => event.preventDefault()}
-        >
-          <Show when={status()}>
-            <p class="rt-hint" role="status">
-              {status()}
-            </p>
-          </Show>
-          <Combobox.Content class="rt-account-list">
-            <Show when={allEntry()}>
-              {(entry) => (
-                <Combobox.Item
-                  class="rt-item rt-account-all"
-                  item={entry()}
-                  aria-label={entry().label}
-                >
-                  <Combobox.ItemText>{entry().label}</Combobox.ItemText>
-                  <Combobox.ItemIndicator>
-                    <Check aria-hidden="true" />
-                  </Combobox.ItemIndicator>
+      <FloatingPortal>
+        <Combobox.Positioner>
+          {/* The popup's box. What the open list says when it has no accounts to show (reading, failed,
+              none yet, no match) is a status line in the box and not in the listbox, which may hold only
+              options. Pressing in the box keeps focus in the field, as it does in the list. */}
+          <div
+            class="rt-popup rt-account-popup"
+            data-state={open() ? "open" : "closed"}
+            hidden={!open()}
+            onPointerDown={(event) => event.preventDefault()}
+          >
+            <Show when={status()}>
+              <p class="rt-hint" role="status">
+                {status()}
+              </p>
+            </Show>
+            <Combobox.Content class="rt-account-list">
+              <Show when={allEntry()}>
+                {(entry) => (
+                  <Combobox.Item
+                    class="rt-item rt-account-all"
+                    item={entry()}
+                    aria-label={entry().label}
+                  >
+                    <Combobox.ItemText>{entry().label}</Combobox.ItemText>
+                    <Combobox.ItemIndicator>
+                      <Check aria-hidden="true" />
+                    </Combobox.ItemIndicator>
+                  </Combobox.Item>
+                )}
+              </Show>
+              <For each={headings()}>
+                {(heading) => (
+                  <Combobox.ItemGroup>
+                    <Show when={heading !== ""}>
+                      <Combobox.ItemGroupLabel class="rt-account-group">
+                        {heading}
+                      </Combobox.ItemGroupLabel>
+                    </Show>
+                    <For each={matches().filter((item) => (item.group ?? "") === heading)}>
+                      {(item) => (
+                        <Combobox.Item
+                          class="rt-item"
+                          item={item}
+                          aria-label={item.code ? `${item.label}, ${item.code}` : item.label}
+                          aria-describedby={optionId(item)}
+                        >
+                          <div>
+                            <Combobox.ItemText>{item.label}</Combobox.ItemText>
+                            <Show when={item.code}>
+                              <span class="rt-account-code">{item.code}</span>
+                            </Show>
+                            <small id={optionId(item)} class="rt-account-path">
+                              {item.path}
+                              {item.reason ? `${item.path ? ", " : ""}${item.reason}` : ""}
+                            </small>
+                          </div>
+                          <Combobox.ItemIndicator>
+                            <Check aria-hidden="true" />
+                          </Combobox.ItemIndicator>
+                        </Combobox.Item>
+                      )}
+                    </For>
+                  </Combobox.ItemGroup>
+                )}
+              </For>
+              <Show when={props.onCreate && ready()}>
+                <Combobox.Item class="rt-item rt-account-create" item={entries().at(-1) as Entry}>
+                  <span>
+                    <Plus aria-hidden="true" />
+                    <Combobox.ItemText>{m().create}</Combobox.ItemText>
+                  </span>
                 </Combobox.Item>
-              )}
-            </Show>
-            <For each={headings()}>
-              {(heading) => (
-                <Combobox.ItemGroup>
-                  <Show when={heading !== ""}>
-                    <Combobox.ItemGroupLabel class="rt-account-group">
-                      {heading}
-                    </Combobox.ItemGroupLabel>
-                  </Show>
-                  <For each={matches().filter((item) => (item.group ?? "") === heading)}>
-                    {(item) => (
-                      <Combobox.Item
-                        class="rt-item"
-                        item={item}
-                        aria-label={item.code ? `${item.label}, ${item.code}` : item.label}
-                        aria-describedby={optionId(item)}
-                      >
-                        <div>
-                          <Combobox.ItemText>{item.label}</Combobox.ItemText>
-                          <Show when={item.code}>
-                            <span class="rt-account-code">{item.code}</span>
-                          </Show>
-                          <small id={optionId(item)} class="rt-account-path">
-                            {item.path}
-                            {item.reason ? `${item.path ? " · " : ""}${item.reason}` : ""}
-                          </small>
-                        </div>
-                        <Combobox.ItemIndicator>
-                          <Check aria-hidden="true" />
-                        </Combobox.ItemIndicator>
-                      </Combobox.Item>
-                    )}
-                  </For>
-                </Combobox.ItemGroup>
-              )}
-            </For>
-            <Show when={props.onCreate && ready()}>
-              <Combobox.Item class="rt-item rt-account-create" item={entries().at(-1) as Entry}>
-                <span>
-                  <Plus aria-hidden="true" />
-                  <Combobox.ItemText>{m().create}</Combobox.ItemText>
-                </span>
-              </Combobox.Item>
-            </Show>
-          </Combobox.Content>
-        </div>
-      </Combobox.Positioner>
+              </Show>
+            </Combobox.Content>
+          </div>
+        </Combobox.Positioner>
+      </FloatingPortal>
     </Combobox.Root>
   );
 }

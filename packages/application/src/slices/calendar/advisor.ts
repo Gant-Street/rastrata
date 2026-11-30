@@ -1,4 +1,5 @@
 import { periodViews, type PeriodView } from "../../calendar/periods.ts";
+import { proseDate } from "../../reports/dates.ts";
 import { booksBeganOn } from "../shadow/cutover-date.ts";
 import type { AdvisorContext, PlanWarning } from "../types.ts";
 
@@ -7,7 +8,6 @@ const plural = (count: number, one: string, many: string) => (count === 1 ? one 
 
 /** A period named so it is unambiguous in a book of several years. */
 const name = (period: PeriodView) => `${period.label} ${period.startsOn.slice(0, 4)}`;
-const span = (period: PeriodView) => `${period.startsOn} to ${period.endsOn}`;
 
 /** What the calendar has to say about a plan that is being prepared. Advisory: it never blocks.
  * - Closing a period that has not ended, or while an earlier one is still open, is allowed but is
@@ -36,13 +36,13 @@ export function calendarAdvisor({ service, command, state }: AdvisorContext): Pl
       return [
         {
           code: "period_already_closed",
-          message: `${name(period)} (${span(period)}) is already closed. To correct it, reopen it first.`,
+          message: `${name(period)} is already closed. To correct it, reopen it first.`,
         },
       ];
     if (!period.ended)
       warnings.push({
         code: "period_not_ended",
-        message: `${name(period)} (${span(period)}) has not ended: today is ${service.today()}. Closing it stops new postings dated in it.`,
+        message: `${name(period)} has not ended: today is ${proseDate(service.today())}. Closing it stops new postings dated in it.`,
       });
     const earlier = views.filter(
       (item) =>
@@ -54,7 +54,7 @@ export function calendarAdvisor({ service, command, state }: AdvisorContext): Pl
     if (oldest)
       warnings.push({
         code: "earlier_period_open",
-        message: `${earlier.length} earlier ${plural(earlier.length, "period is", "periods are")} still open or ${plural(earlier.length, "needs", "need")} closing again, the oldest ${name(oldest)} (${span(oldest)}). Closing out of order leaves a gap in the locked books. Close earlier periods first, or close the whole year in order with periods.yearEnd.`,
+        message: `${earlier.length} earlier ${plural(earlier.length, "period is", "periods are")} still open or ${plural(earlier.length, "needs", "need")} closing again, the oldest ${name(oldest)}. Closing out of order leaves a gap in the locked books. Close earlier periods first, or close the whole year in order.`,
       });
     return warnings;
   }

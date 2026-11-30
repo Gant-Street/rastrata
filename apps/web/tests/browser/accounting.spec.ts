@@ -230,10 +230,10 @@ test("All shows Date, Description, Category and Amount on one screen, never scro
   // said on the row that has one.
   await expect(table.getByRole("columnheader", { name: "No.", exact: true })).toHaveCount(0);
   await expect(table.getByRole("columnheader", { name: "Status", exact: true })).toHaveCount(0);
-  // An entry is its description, the link to its own page (never an identifier).
+  // An entry is its description, the button that opens it in the sheet beside the list (never an identifier).
   await expect(
-    rowOf(page, "LINEAR ORBIT").getByRole("link", { name: /LINEAR ORBIT/ }),
-  ).toHaveAttribute("href", /^\/journal\/[^/?]+/);
+    rowOf(page, "LINEAR ORBIT").getByRole("button", { name: /LINEAR ORBIT/ }),
+  ).toBeVisible();
   await numberOf(request, "LINEAR ORBIT");
   const text = await page.locator("main").innerText();
   expect(text).not.toMatch(/source-[0-9a-f]{20,}/);
@@ -323,16 +323,16 @@ test("an entry's page is titled by its number, shows what it says and blanks whe
   await expect(draw.getByRole("cell").nth(1)).toHaveText("");
   await expect(lines).not.toContainText("0.00");
   await expect(lines.getByRole("row").filter({ hasText: "Total" })).toContainText("48.76");
-  // No internal revision or 64-character fingerprint appears on the entry page; source event stays under
-  // "Where this entry came from".
+  // No internal revision, 64-character fingerprint, or raw source-event ID appears on the entry page.
   const main = page.locator("main");
   await expect(main).not.toContainText(/[0-9a-f]{32,}/, { useInnerText: true });
   await expect(main).not.toContainText("fingerprint", { useInnerText: true });
   await expect(main).not.toContainText("Book revision");
+  await expect(main).not.toContainText("Source event");
   await expect(main.getByRole("button", { name: "Details", exact: true })).toHaveCount(0);
-  await main.getByRole("button", { name: "Where this entry came from", exact: true }).click();
-  await expect(main).toContainText("Source event");
-  await expect(main).not.toContainText(/[0-9a-f]{64}/);
+  await expect(
+    main.getByRole("button", { name: "Where this entry came from", exact: true }),
+  ).toHaveCount(0);
 });
 
 test("reversing from the list with the keyboard: the dialog asks a date and a reason, posts in one step, and the pair names each other", async ({
@@ -562,8 +562,7 @@ test("Edit account, on the account's own page, renames and closes from a drawer 
   request,
 }) => {
   await openAccount(page, "Software tools");
-  await openAccountDetails(page);
-  // From the keyboard: the button is under Account details, with what else changes the account.
+  // From the keyboard: Edit account is in the page header.
   const edit = page.getByRole("button", { name: "Edit account", exact: true });
   await edit.focus();
   await page.keyboard.press("Enter");
@@ -587,7 +586,8 @@ test("Edit account, on the account's own page, renames and closes from a drawer 
   await expect(dialog).toContainText("This closes Software and tools on");
   await dialog.getByRole("button", { name: "Close account" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.locator(".rt-account-folds")).toContainText("Closed");
+  await openAccountDetails(page);
+  await expect(page.locator(".rt-account-details")).toContainText("Closed");
   await expect(page.getByRole("button", { name: "Edit account", exact: true })).toHaveCount(0);
   const chart = await call(request, "accounts.list", {});
   expect(chart.accounts.find((account: Json) => account.code === "6210").closedOn).not.toBeNull();
@@ -624,27 +624,35 @@ test("an account's register shows its transactions with a running balance, and e
   ]);
   await expect(table.getByRole("row", { name: /Balance before this period/ })).toBeVisible();
   const linear = table.getByRole("row").filter({ hasText: "LINEAR ORBIT" });
-  await expect(linear.getByRole("link", { name: "LINEAR ORBIT" })).toHaveAttribute(
-    "href",
-    /^\/journal\//,
-  );
+  // A transaction opens in the sheet beside the register, and closing it leaves the register as it was.
+  await linear.getByRole("button", { name: "LINEAR ORBIT" }).click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByRole("heading", { name: /LINEAR ORBIT/ })).toBeVisible();
+  await expect(page).toHaveURL(/\/ledger\?/);
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(linear.getByRole("button", { name: "LINEAR ORBIT" })).toBeFocused();
   // No debit on a payment: blank, not 0.00.
   await expect(linear.getByRole("cell").nth(1)).toHaveText("");
   // Nothing is said above the table but the account's name and the dates.
   await expect(
     page.getByText(/Balance at the end of this period|carries on from the start/),
   ).toHaveCount(0);
-  // What the account is sits in a fold under its transactions, shut until asked for.
-  const details = page.getByRole("button", { name: "Account details" });
-  await expect(details).toHaveAttribute("aria-expanded", "false");
-  await expect(page.locator(".rt-account-folds")).toContainText("Code 1000 · Asset");
+  // What the account is sits in the Details tab; Export CSV is in the page header menu.
+  const details = page.getByRole("tab", { name: "Details", exact: true });
+  await expect(details).toHaveAttribute("aria-selected", "false");
   await expect(page.locator("main")).not.toContainText(/[0-9a-f]{32,}/, { useInnerText: true });
   await page.screenshot({ path: test.info().outputPath("register-1440.png"), fullPage: true });
 
-  // Export is with the account's details: the file is this account's lines and no other's.
   await details.click();
+  await expect(page.locator(".rt-account-details")).toContainText("1000");
+  await expect(page.locator(".rt-account-details")).toContainText("Asset");
+  await page.getByRole("tab", { name: "Transactions", exact: true }).click();
+
+  // Export CSV is in the header menu: the file is this account's lines and no other's.
+  await page.getByRole("button", { name: /^More actions for / }).click();
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export" }).click();
+  await page.getByRole("menuitem", { name: "Export CSV" }).click();
   const file = await download;
   expect(file.suggestedFilename()).toMatch(
     /^account-register-\d{4}-\d{2}-\d{2}-to-\d{4}-\d{2}-\d{2}\.csv$/,
@@ -682,7 +690,7 @@ test("an amount on a report still opens that report's own activity, with its dat
   await expect(page.getByRole("heading", { level: 1, name: "Business checking" })).toBeVisible();
   // No internal Report details fold appears at the foot.
   await expect(page.getByRole("button", { name: "Report details", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Back to the report" })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "Back to report" })).toHaveAttribute(
     "href",
     "/reports?asOf=2026-03-31",
   );
@@ -754,7 +762,7 @@ test("Close the books says how far, has one card with what is left, and closes t
   await expect(through).toBeFocused();
   await expect(through).toHaveText(`Books are closed through ${shown.date("2026-03-31")}.`);
   await expect(card).toHaveCount(0);
-  await page.getByRole("button", { name: "Closed months (3)" }).click();
+  await page.getByRole("tab", { name: "Closed months (3)" }).click();
   for (const month of ["January", "February", "March"])
     await expect(page.getByRole("button", { name: `Reopen ${month} 2026` })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("closed-1440.png"), fullPage: true });

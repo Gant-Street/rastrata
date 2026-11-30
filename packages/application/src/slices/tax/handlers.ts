@@ -27,6 +27,7 @@ import { journalProvenance, packContributions } from "./accountant.ts";
 import { importAdjustments, previewOf, readAdjustments } from "./adjustments.ts";
 import { booksStartOn, revisionOf, tagsOf, taxRange } from "./context.ts";
 import { salesExportFile, salesPackFiles, salesRequest } from "./sales.ts";
+import { entriesStore, readAllEntryAnnotations } from "../entries/store.ts";
 import { readTaxState, taxRuntime } from "./store.ts";
 import {
   analyzeVendors,
@@ -90,6 +91,12 @@ async function vendorsRequest(
     product.reportable.size > 0
       ? await inboxPayees(context, from, to)
       : { payees: new Map(), read: true };
+  const overrides = new Map<string, string>();
+  if (product.reportable.size > 0) {
+    for (const [journalId, annotation] of readAllEntryAnnotations(entriesStore(service))) {
+      if (annotation.payeeId !== null) overrides.set(journalId, annotation.payeeId);
+    }
+  }
   return {
     taxYear,
     from,
@@ -98,6 +105,7 @@ async function vendorsRequest(
     tags: base?.tags ?? tagsOf(service, input),
     product,
     payees,
+    ...(overrides.size > 0 ? { overrides } : {}),
     payeesRead: read,
     today: service.today(),
   };
@@ -413,6 +421,13 @@ export const taxHandlers: SliceHandlers = {
       checks,
       close,
     });
+    for (const file of built.files)
+      if (file.content.length > MAX_FILE_CHARACTERS)
+        throw new ApplicationError(
+          "export_too_large",
+          "A file in this pack is too large to return in one piece. Choose a shorter date range.",
+          413,
+        );
     const { worksheet } = built;
     return {
       format: PACK_FORMAT,

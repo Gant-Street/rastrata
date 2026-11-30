@@ -63,7 +63,7 @@ export function YearSummary(props: {
       </div>
       <p class="rt-cal-year-dates">
         <bdi>{words.yearDates(props.year.startsOn, props.year.endsOn)}</bdi>
-        {" · "}
+        {" — "}
         {words.progress(props.year.closedCount, props.year.periodCount)}
       </p>
       <Show when={props.year.supersededCount > 0}>

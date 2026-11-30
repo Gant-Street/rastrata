@@ -2,10 +2,10 @@ import { FileUpload, useFileUpload } from "@ark-ui/solid/file-upload";
 import { type JSX, Show } from "solid-js";
 import { buttonAttrs } from "./button";
 
-/** Choose one file, with a button; where `drop` is set, the field is also a place to drop it. Ark owns the
- * choosing and the dropping. The field keeps no file of its own: it reports the file and the screen says
- * what became of it, so the same file can be chosen twice. A file of a kind the field does not ask for is
- * reported too: the screen, which reads it, says what is wrong with it in its own words. */
+/** Choose one or more files, with a button; where `drop` is set, the field renders Ark UI's
+ * native clickable, keyboard-accessible, drag-and-drop Dropzone. The field keeps no file of its
+ * own: it reports the file and clears Ark's store so choosing the same file again always reports
+ * it again. */
 export function FileField(props: {
   /** What the file is ("Xero's chart of accounts"). It names the field for assistive technology. */
   label: string;
@@ -13,7 +13,7 @@ export function FileField(props: {
   hideLabel?: boolean | undefined;
   /** A name of the caller's own for the label, where a screen sets it its own way. */
   labelClass?: string | undefined;
-  /** The button's words: "Choose a file", "Choose another file". */
+  /** The button's words in button-only mode ("Choose a file", "Choose another file"). */
   button: string;
   variant?: "primary" | "secondary" | undefined;
   /** The kinds of file the picker offers, as an input's `accept`: ".csv,text/csv". */
@@ -28,18 +28,18 @@ export function FileField(props: {
   onFiles?: ((files: File[]) => void) | undefined;
   /** More than one file was dropped; none is reported. */
   onTooMany?: (() => void) | undefined;
-  /** The field is a place to drop the file. */
+  /** Render as a clickable drag-and-drop dropzone instead of a standalone button. */
   drop?: boolean | undefined;
   /** Shows the look of a file held over the field without one, for stories and tests. */
   dragging?: boolean | undefined;
-  /** Above the button: a title, a hint. It is told whether a file is held over the field. */
+  /** Content rendered inside the dropzone (or above the button in button-only mode). */
   lead?: ((dragging: () => boolean) => JSX.Element) | undefined;
-  /** Beside the button, on its line. */
+  /** Rendered below the dropzone (e.g. a selected file chip) or beside the button in button-only mode. */
   beside?: JSX.Element;
-  /** Under the button: the file chosen, progress, what is wrong. */
+  /** Under the dropzone or button: progress, validation errors. */
   children?: JSX.Element;
   class?: string | undefined;
-  /** A name of the caller's own for the line the button is on. */
+  /** A name of the caller's own for the line the button is on in button-only mode. */
   actionsClass?: string | undefined;
 }): JSX.Element {
   const take = (accepted: File[], rejected: { file: File; errors: string[] }[]) => {
@@ -68,16 +68,13 @@ export function FileField(props: {
     allowDrop: props.drop ?? false,
     onFileChange: (detail) => {
       if (detail.acceptedFiles.length + detail.rejectedFiles.length === 0) return;
-      // Never a file of its own (see above): Ark says nothing of a file it already holds, and the same file
-      // chosen again must be reported again. It is let go of first and reported after, because the screen may
-      // turn the field off as soon as it has the file, and Ark does not clear a field that is off.
-      setTimeout(() => {
-        upload().clearFiles();
-        take(detail.acceptedFiles, detail.rejectedFiles);
-      }, 0);
+      // Clear Ark's internal list before notifying the caller so the same file can be re-selected
+      // even if the caller immediately disables the field while uploading.
+      upload().clearFiles();
+      take(detail.acceptedFiles, detail.rejectedFiles);
     },
   }));
-  const inside = (dragging: () => boolean) => (
+  const buttonMode = (dragging: () => boolean) => (
     <>
       {props.lead?.(dragging)}
       <div class={props.actionsClass ?? "rt-file-actions"}>
@@ -100,20 +97,18 @@ export function FileField(props: {
       {(() => {
         const dragging = () => (props.dragging ?? false) || upload().dragging;
         return (
-          <Show when={props.drop} fallback={inside(dragging)}>
-            {/* The place to drop is not itself a button: the button inside it is the way in for a keyboard,
-                and one way in is enough. */}
+          <Show when={props.drop} fallback={buttonMode(dragging)}>
             <FileUpload.Dropzone
               class="rt-file-drop"
-              disableClick
-              role="group"
               aria-label={props.label}
-              tabindex={-1}
+              aria-describedby={props.describedBy}
               data-dragging={dragging() ? "" : undefined}
               data-invalid={props.invalid ? "" : undefined}
             >
-              {inside(dragging)}
+              {props.lead?.(dragging)}
             </FileUpload.Dropzone>
+            {props.beside}
+            {props.children}
           </Show>
         );
       })()}

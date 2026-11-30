@@ -72,6 +72,8 @@ export interface PayeeTotalsInput {
   readonly payees: readonly PayeeRecord[];
   /** The Inbox line behind a journal, by journal id. A journal with none was written by hand. */
   readonly texts: ReadonlyMap<string, JournalText>;
+  /** Explicit per-journal payee overrides from entry annotations (journalId -> payeeId). */
+  readonly overrides?: ReadonlyMap<string, string>;
   /** Split every figure by calendar month. */
   readonly byMonth?: boolean;
   /** Only the postings on these income and expense accounts: the report then adds up to the profit and
@@ -218,6 +220,8 @@ interface Pending extends Omit<JournalEffect, "outcome"> {
   readonly candidates: readonly { readonly text: string; readonly from: TextFrom }[];
   /** Typed by hand: no bank, no provider and no source behind it. */
   readonly handmade: boolean;
+  /** Explicit payee override from an append-only entry annotation, if set on this journal or its reversed root. */
+  readonly overridePayeeId: string | null;
 }
 
 /** What the profit and loss says for a range, in the two sides the report adds up to: all of it, or
@@ -257,6 +261,7 @@ function read(
   to: string,
   texts: ReadonlyMap<string, JournalText>,
   only?: ReadonlySet<string>,
+  overrides?: ReadonlyMap<string, string>,
 ): Read {
   const context = reportContext(state, to);
   resolveRange(context, to, from);
@@ -317,6 +322,10 @@ function read(
         candidates.push({ text: source.description, from: "description" });
     } else candidates.push({ text: head.journal.narration, from: "narration" });
     const first = candidates[0];
+    const overridePayeeId =
+      overrides?.get(booked.journal.id as string) ??
+      overrides?.get(head.journal.id as string) ??
+      null;
     pending.push({
       journalId: booked.journal.id as string,
       date,
@@ -329,13 +338,20 @@ function read(
       reverses: root ? (root.journal.id as string) : null,
       candidates,
       handmade: !source && head.derivations.length === 0,
+      overridePayeeId,
     });
   }
   return { context, column, profit, pending };
 }
 
-/** Where a journal goes, given the payees the matcher knows. */
-function decide(pending: Pending, matcher: PayeeMatcher): Outcome {
+/** Where a journal goes, given the payees the matcher knows and any explicit entry annotation override. */
+function decide(
+  pending: Pending,
+  matcher: PayeeMatcher,
+  validPayees?: ReadonlyMap<string, PayeeRecord>,
+): Outcome {
+  if (pending.overridePayeeId !== null && validPayees?.has(pending.overridePayeeId))
+    return { kind: "payee", payeeId: pending.overridePayeeId, key: "" };
   if (pending.candidates.length === 0) return { kind: "none", why: "no_bank_text" };
   const found = matcher.match(pending.candidates.map((candidate) => candidate.text));
   if (found.kind === "vendor") return { kind: "payee", payeeId: found.vendorId, key: found.key };
@@ -362,7 +378,14 @@ interface Bucket {
 
 export function compilePayeeTotals(input: PayeeTotalsInput): PayeeTotals {
   const { state, from, to } = input;
-  const { context, column, profit, pending } = read(state, from, to, input.texts, input.accounts);
+  const { context, column, profit, pending } = read(
+    state,
+    from,
+    to,
+    input.texts,
+    input.accounts,
+    input.overrides,
+  );
   const windows = input.byMonth ? monthsOf(from, to) : [];
   if (windows.length > MAX_PAYEE_MONTHS)
     throw new ApplicationError(
@@ -375,8 +398,13 @@ export function compilePayeeTotals(input: PayeeTotalsInput): PayeeTotals {
   const payees = new Map(input.payees.map((payee) => [payee.id, payee]));
 
   const journals: JournalEffect[] = pending.map((one) => {
-    const { candidates: _candidates, handmade: _handmade, ...effect } = one;
-    return { ...effect, outcome: decide(one, matcher) };
+    const {
+      candidates: _candidates,
+      handmade: _handmade,
+      overridePayeeId: _overridePayeeId,
+      ...effect
+    } = one;
+    return { ...effect, outcome: decide(one, matcher, payees) };
   });
 
   // ---- aggregate -----------------------------------------------------------------------------
@@ -587,11 +615,16 @@ export function compilePayeeTotals(input: PayeeTotalsInput): PayeeTotals {
 }
 
 /** A hash of what the report was read from besides the ledger, so a population changes when a payee's
- * words or the text behind a journal does. */
+ * words, explicit entry payee overrides, or the text behind a journal does. */
 export function attributionHash(
   payees: readonly PayeeRecord[],
   texts: ReadonlyMap<string, JournalText>,
+  overrides?: ReadonlyMap<string, string>,
 ): string {
+  const sortedOverrides =
+    overrides && overrides.size > 0
+      ? [...overrides.entries()].sort(([a], [b]) => compareText(a, b))
+      : undefined;
   return hashCanonical({
     type: "PayeeAttribution",
     version: PAYEE_TOTALS_VERSION,
@@ -601,6 +634,7 @@ export function attributionHash(
     texts: [...texts.entries()]
       .sort(([a], [b]) => compareText(a, b))
       .map(([id, text]) => [id, text.counterparty, text.description, text.connector ?? null]),
+    ...(sortedOverrides ? { overrides: sortedOverrides } : {}),
   }).digest;
 }
 
@@ -637,6 +671,8 @@ export interface WordsTestInput {
   readonly to: string;
   readonly payees: readonly PayeeRecord[];
   readonly texts: ReadonlyMap<string, JournalText>;
+  /** Explicit per-journal payee overrides from entry annotations (journalId -> payeeId). */
+  readonly overrides?: ReadonlyMap<string, string>;
   /** The words as typed, one phrase to an entry; they are reduced to keys here. */
   readonly words: readonly string[];
   /** The payee being changed: its present words are replaced by these. Absent for a new payee. */
@@ -650,12 +686,22 @@ const SAMPLE = 5;
 export function testPayeeWords(
   input: WordsTestInput,
 ): WordsTest & { readonly ledgerPopulationHash: string } {
-  const { pending, column } = read(input.state, input.from, input.to, input.texts, input.accounts);
+  const { pending, column } = read(
+    input.state,
+    input.from,
+    input.to,
+    input.texts,
+    input.accounts,
+    input.overrides,
+  );
   const keys = [...new Set(input.words.map(payeeKey).filter((key) => key !== ""))];
   const self = input.payeeId ?? "\u0000new";
   const others = input.payees.filter((payee) => payee.id !== input.payeeId);
   const current = matcherFor(input.payees);
-  const next = matcherFor([...others, { id: self, name: "", words: keys, retired: false }]);
+  const nextList = [...others, { id: self, name: "", words: keys, retired: false }];
+  const next = matcherFor(nextList);
+  const currentPayees = new Map(input.payees.map((payee) => [payee.id, payee]));
+  const nextPayees = new Map(nextList.map((payee) => [payee.id, payee]));
   const mine = compileMatcher([{ id: self, keys }]);
   const sum = (): { received: bigint; spent: bigint; transactions: number } => ({
     received: 0n,
@@ -686,8 +732,8 @@ export function testPayeeWords(
   };
   const gained: Pending[] = [];
   for (const one of pending) {
-    const was = decide(one, current);
-    const will = decide(one, next);
+    const was = decide(one, current, currentPayees);
+    const will = decide(one, next, nextPayees);
     const wasMine = was.kind === "payee" && was.payeeId === self;
     const willBeMine = will.kind === "payee" && will.payeeId === self;
     if (willBeMine) {
@@ -721,7 +767,12 @@ export function testPayeeWords(
     .sort((a, b) => compareDescending(gross(a), gross(b)) || compareText(a.journalId, b.journalId))
     .slice(0, SAMPLE)
     .map((one) => {
-      const { candidates: _candidates, handmade: _handmade, ...effect } = one;
+      const {
+        candidates: _candidates,
+        handmade: _handmade,
+        overridePayeeId: _overridePayeeId,
+        ...effect
+      } = one;
       return {
         ...effect,
         outcome: { kind: "payee", payeeId: self, key: keys[0] ?? "" } as Outcome,

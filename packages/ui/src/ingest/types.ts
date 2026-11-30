@@ -10,6 +10,13 @@ export type InboxStatus = "new" | "proposed" | "drafted" | "posted" | "excluded"
  * what was set aside. (What is posted is in the books: the list of all transactions shows it.) */
 export type InboxTab = "review" | "ready" | "excluded";
 
+export interface InboxAttachmentView {
+  readonly sha256: string;
+  readonly kind: "receipt" | "invoice" | "check_image" | "contract" | "other";
+  readonly filename?: string;
+  readonly summary?: string;
+}
+
 export interface InboxLineView {
   readonly kind: "bankLine" | "event";
   readonly provider: string;
@@ -23,6 +30,8 @@ export interface InboxLineView {
   readonly counterparty?: string;
   readonly reference?: string;
   readonly runningBalance?: string;
+  readonly memo?: string;
+  readonly attachments?: readonly InboxAttachmentView[];
   readonly legs?: readonly {
     readonly role: string;
     readonly amount: string;
@@ -130,6 +139,20 @@ export interface InboxDetailView {
   readonly coveredCount?: number;
 }
 
+export interface InboxPendingView {
+  readonly id: string;
+  readonly provider: string;
+  readonly accountKey: string;
+  readonly providerId: string;
+  readonly ledgerAccountId: string | null;
+  readonly date: string;
+  readonly amount: string;
+  readonly currency: string;
+  readonly description: string;
+  readonly counterparty?: string;
+  readonly seenAt: string;
+}
+
 export interface InboxCountsView {
   readonly total: number;
   readonly new: number;
@@ -142,6 +165,8 @@ export interface InboxCountsView {
   /** Drafted lines that Post will post (a payout's lines are posted with the payout). */
   readonly postable?: number;
   readonly beforeCutover: number;
+  /** Unsettled bank and card authorizations currently pending (read-only; never included in toReview). */
+  readonly pending?: number;
 }
 
 export interface InboxSourceView {
@@ -218,6 +243,17 @@ export interface InboxActions {
       readonly accountId?: string;
       readonly splits?: readonly InboxSplitInput[];
       readonly narration?: string;
+      readonly workpaper?: string;
+      readonly externalRef?: string;
+      readonly taxTag?:
+        | "de_minimis_safe_harbor"
+        | "mixed_use"
+        | "owner_draw"
+        | "owner_contribution"
+        | "reportable_1099"
+        | "non_deductible";
+      readonly businessPct?: number;
+      readonly attachments?: readonly InboxAttachmentView[];
       readonly allowDuplicate?: boolean;
     },
   ): void;

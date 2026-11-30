@@ -8,7 +8,7 @@ import { bankingSummary, bankTileLinks } from "./summary";
  * figures are current without the page waiting for them. */
 export function BankTiles(props: { headingLevel?: 2 | 3 | 4 }) {
   const summary = bankingSummary();
-  onMount(() => void summary.reload(2_000));
+  onMount(() => void summary.reload(30_000));
   return (
     <BankTileBand
       tiles={summary.tiles()}

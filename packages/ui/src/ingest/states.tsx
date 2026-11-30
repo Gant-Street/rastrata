@@ -1,6 +1,7 @@
 import { Show } from "solid-js";
 import { Button, buttonAttrs } from "../button";
 import { EmptyState } from "../kit";
+import { UiLink } from "../kit/link";
 import type { InboxCountsView, InboxTab } from "./types";
 import { words } from "./words";
 
@@ -25,16 +26,17 @@ export function InboxEmpty(props: {
         when={props.counts.total > 0}
         fallback={
           <EmptyState
+            mark="ready-inbox"
             title={words.newBookTitle}
             {...(props.connectHref
               ? {
                   action: (
-                    <a
+                    <UiLink
                       {...buttonAttrs({ variant: "primary", size: "md" })}
                       href={props.connectHref}
                     >
                       {words.connectBank}
-                    </a>
+                    </UiLink>
                   ),
                 }
               : {})}
@@ -48,6 +50,7 @@ export function InboxEmpty(props: {
           fallback={
             <EmptyState
               live
+              mark="filter-empty"
               title={words.noMatchesTitle}
               action={
                 <Button
@@ -65,7 +68,7 @@ export function InboxEmpty(props: {
             when={props.tab === "review"}
             fallback={<EmptyState live>{words.tabEmpty[props.tab]}</EmptyState>}
           >
-            <EmptyState live title={words.caughtUpTitle}>
+            <EmptyState live mark="caught-up" tone="accomplished" title={words.caughtUpTitle}>
               {words.caughtUpBody}
             </EmptyState>
           </Show>

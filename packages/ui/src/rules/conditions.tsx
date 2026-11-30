@@ -53,6 +53,7 @@ function ConditionRow(props: {
   /** The word that joins this row to the one above: "When", "and", "or". */
   lead: string;
   lineAccounts: readonly RuleOption[];
+  providers?: readonly string[] | undefined;
   errors: Errors;
   disabled?: boolean | undefined;
   onChange: (next: (condition: RuleConditionDraft) => RuleConditionDraft) => void;
@@ -62,14 +63,15 @@ function ConditionRow(props: {
   const error = (part: string) => props.errors[path(part)];
   const named = (what: string) => `${props.name}: ${what}`;
   const providerOptions = (): readonly RuleOption[] => {
-    const known = PROVIDERS.map((provider) => ({
+    const list = props.providers ?? PROVIDERS;
+    const known = list.map((provider) => ({
       value: provider,
       label: words.providers[provider] ?? provider,
     }));
     const current = props.condition.value;
-    // A rule made elsewhere may name a source this list does not know; keep it selectable.
-    return current && !PROVIDERS.includes(current)
-      ? [...known, { value: current, label: current }]
+    // A rule made elsewhere may name a source this list does not offer (e.g. SimpleFIN on hosted); keep it readable.
+    return current && !list.includes(current)
+      ? [...known, { value: current, label: words.providers[current] ?? current }]
       : known;
   };
   return (
@@ -213,6 +215,7 @@ export function RuleConditions(props: {
   onChange: (next: RuleDraft) => void;
   /** The accounts a bank line can be on, for the "account" test. */
   lineAccounts: readonly RuleOption[];
+  providers?: readonly string[] | undefined;
   errors: Errors;
   disabled?: boolean | undefined;
 }) {
@@ -257,6 +260,7 @@ export function RuleConditions(props: {
                 name={words.conditionLabel(index + 1)}
                 lead={index === 0 ? words.leadWhen : joiner(props.draft.match)}
                 lineAccounts={props.lineAccounts}
+                providers={props.providers}
                 errors={props.errors}
                 disabled={props.disabled}
                 onChange={(next) =>
@@ -314,6 +318,7 @@ export function RuleConditions(props: {
                     name={words.groupConditionLabel(groupIndex + 1, index + 1)}
                     lead={index === 0 ? words.leadIf : joiner(group().mode)}
                     lineAccounts={props.lineAccounts}
+                    providers={props.providers}
                     errors={props.errors}
                     disabled={props.disabled}
                     onChange={(next) =>

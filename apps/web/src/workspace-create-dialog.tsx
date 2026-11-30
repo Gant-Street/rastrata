@@ -104,7 +104,7 @@ export function CreateWorkspaceDialog(props: {
         if (!open) close();
       }}
       title="New workspace"
-      description="Create an isolated set of books for another business you own. Covered under the same account plan."
+      description="Create a separate set of books for another business under your account."
       closeLabel="Close"
       closeOnInteractOutside={!busy()}
       initialFocusEl={() => document.getElementById(inputId)}

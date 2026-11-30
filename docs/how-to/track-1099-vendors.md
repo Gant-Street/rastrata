@@ -20,9 +20,7 @@ own pages say about the threshold, read on 2026-10-04:
   services, and medical payments are reportable), merchandise, freight and similar items, wages, payments to
   tax-exempt organizations and governments, and personal payments.
 
-The screen shows the threshold's exceptions and its sources under the figure (**Where this comes from**), and
-the IRS's own wording about card payments, payments that need no form and Form W-9, each with the page it was
-read from, at the foot (**Notes and sources**).
+The screen shows the threshold's exceptions and IRS sources behind the help button beside the threshold figure.
 <!-- help: skip -->
 The lane's verification record lists each page and what it says.
 <!-- help: end -->
@@ -47,17 +45,17 @@ The payee names come from your bank transactions, so it helps to have imported a
 ## Mark the accounts that hold these payments
 
 1. Open **Reports**, then **1099 vendors** under **Tax time**, and choose the **tax year**.
-2. **Accounts that hold these payments** lists your expense accounts. Only the ones you mark are counted. An
-   account marked **Suggested** is tagged with a Schedule C line the IRS instructions tie to 1099 reporting
-   (commissions and fees, contract labor, legal and professional services, rent); that is a hint, not a
-   decision. Mark the accounts that really hold payments to people who may need a form, for example
-   *Contract labor*.
-3. Each tick is saved as soon as you make it, and recorded with who made it and when. If it could not be
+2. Choose **Choose accounts** to select which expense accounts hold payments that may need a 1099. Only the ones
+   you mark are counted. An account marked **Suggested** is tagged with a Schedule C line the IRS instructions tie
+   to 1099 reporting (commissions and fees, contract labor, legal and professional services, rent) — excluding
+   payment-processor fee accounts — as a hint, not a decision. Mark the accounts that really hold payments to people
+   who may need a form, for example *Contract labor*.
+3. Each choice is saved as soon as you make it, and recorded with who made it and when. If it could not be
    saved the screen says nothing was changed.
 
 ## Add the people you paid
 
-1. **Paid, and not a vendor yet** lists payees found in the bank transactions of the marked accounts, largest first, with
+1. Switch to **Unassigned payees** to see payees found in the bank transactions of the marked accounts, largest first, with
    how many payments, on which dates, and exactly what the bank wrote. A payee that matches more than one vendor
    is given to none and says so. The list is on the page once a marked account has a payee that is not a vendor;
    until then, **Add a vendor** beside **Vendors** starts one from nothing.

@@ -145,8 +145,11 @@ const pane = (page: Page) => page.locator(".rt-inbox-detail");
 const accountSelect = (page: Page) => page.getByRole("combobox", { name: "Account", exact: true });
 /** The category on a row: filled in and quiet where one is suggested, a field that asks where none is. */
 const categoryOf = (row: ReturnType<typeof rows>) => row.locator(".rt-inbox-col-category");
-/** The line under the list that is the door to what was set aside. */
-const excludedLine = (page: Page) => page.getByRole("link", { name: /^\d+ excluded$/ });
+/** Opens the Excluded view through the Filter panel (no lifetime count sits under For review). */
+async function openExcluded(page: Page) {
+  await page.getByRole("button", { name: /^Filter/ }).click();
+  await page.getByRole("link", { name: "Show excluded" }).click();
+}
 
 async function chooseAccount(page: Page, label: string, text: string) {
   // Inside the dialog when one is open: the rows behind it have category fields of their own.
@@ -252,25 +255,24 @@ test("a first import is worked through from the keyboard: suggestions, Accept al
   await expect(first.locator(".rt-inbox-col-spent")).not.toHaveText("");
   await expect(page.locator(".rt-inbox-table")).not.toContainText("%");
   await expect(first.getByRole("button", { name: /^Why/ })).toHaveCount(0);
-  // The pane is closed until a transaction is opened; then it gives the whole reason, with the rule it
-  // came from, and says what accepting would record.
+  // The pane is closed until a transaction is opened; then it shows the pre-filled category, the rule
+  // reason, the actions, and keeps rules in the overflow menu with zero raw API provenance.
   await expect(pane(page)).toHaveCount(0);
   await first.locator(".rt-inbox-description").click();
   await expect(pane(page)).toBeVisible();
   await expect(pane(page)).toContainText("Software subscriptions");
-  await expect(pane(page).getByRole("link", { name: "Open rule" })).toHaveAttribute(
-    "href",
-    /\/rules\/[^/]+$/,
-  );
+  await expect(pane(page).getByRole("combobox", { name: "Category" })).toHaveValue("Software");
+  await expect(pane(page)).not.toContainText("As received");
+  await expect(pane(page)).not.toContainText("Provider's identifier");
   await expect(
     pane(page).getByRole("toolbar", { name: "Actions for this transaction" }),
   ).toBeVisible();
-  await expect(pane(page).getByRole("region", { name: "This will record" })).toContainText(
-    "Software",
+  await pane(page).getByRole("button", { name: "More actions" }).click();
+  await expect(page.getByRole("menuitem", { name: "Open rule" })).toHaveAttribute(
+    "href",
+    /\/rules\/[^/]+$/,
   );
-  await expect(pane(page).getByRole("region", { name: "This will record" })).toContainText(
-    "Checking",
-  );
+  await page.keyboard.press("Escape");
 
   // One button above the list accepts every suggestion in what is shown, and says how many.
   const bar = page.getByRole("region", { name: "Accept 12 suggested" });
@@ -420,8 +422,9 @@ test("a transaction is categorized with a split that must add up to the cent, th
   await dialog.getByRole("button", { name: "Personal expense" }).click();
   await dialog.getByRole("button", { name: "Exclude 1 transaction" }).click();
   await expect(note(page)).toContainText("Excluded 1 transaction");
-  // What was set aside is one quiet line under the list; it opens those transactions in place of the list.
-  await excludedLine(page).click();
+  // What was set aside is tucked quietly inside Filter (no growing excluded footer under For review).
+  await expect(page.getByText(/^\d+ excluded$/)).toHaveCount(0);
+  await openExcluded(page);
   await expect(rows(page)).toHaveCount(1);
   await rows(page).first().locator(".rt-inbox-description").click();
   await expect(pane(page)).toContainText("Personal expense");
@@ -464,11 +467,11 @@ test("a book that keeps drafts saves them in Ready to post, and a lost reply is 
       .getByRole("button", { name: /Create 2 draft entries/ })
       .click();
     await expect(
-      page.getByRole("alert").filter({ hasText: "may not have finished" }),
+      page.getByRole("alert").filter({ hasText: "Could not confirm your last action" }),
     ).toBeVisible();
     await page.unroute("**/v1/inbox.categorize");
-    await page.getByRole("button", { name: "Resume original request" }).click();
-    await expect(note(page)).toContainText("The original request finished");
+    await page.getByRole("button", { name: "Check status" }).click();
+    await expect(note(page)).toContainText("Your previous change finished");
     // Two transactions, two drafts: sent once or twice, the same operation identity did the work once.
     const after = (await api(request, "drafts.list", {})).count;
     expect(after - before).toBe(2);
@@ -703,12 +706,12 @@ test("a Stripe payout is one entry; the transactions it books are covered, liste
   await expect(page.getByText("Showing only the transactions booked by")).toBeVisible();
   await expect(rows(page)).toHaveCount(Math.min(booked, 50));
   for (const row of await rows(page).all()) {
-    await expect(row).toContainText(`Covered by ${providerId}`);
+    await expect(row).toContainText("Covered by payout");
     await expect(row.getByText("Covered", { exact: true })).toBeVisible();
   }
   await rows(page).first().locator(".rt-inbox-description").click();
   await expect(
-    page.getByText(`This transaction is booked together with ${providerId}`),
+    page.getByText("This transaction is booked together with its payout."),
   ).toBeVisible();
   await scan(page, "covered transaction");
   await rows(page)

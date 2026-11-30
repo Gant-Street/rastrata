@@ -2,7 +2,7 @@ import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 // The installed service is the web app and the API in one process, with a strict content policy and a
 // key it attaches itself. This starts the real compiled service (apps/api/tooling/build-service.ts) in
@@ -119,6 +119,7 @@ const ROUTES = [
   "/settings/agent",
   "/settings/plugins",
   "/settings/stripe",
+  "/settings/ramp",
   // Help: the list, a topic (read from the build's own files, under the content policy) and one that is not there.
   "/help",
   "/help/reconcile-an-account",
@@ -212,16 +213,28 @@ test("every screen loads from the installed service without breaking its content
   expect(problems).toEqual([]);
 });
 
-test("the footer says the owner lock is on", async ({ page }) => {
+/** Opens the account menu at the header's right edge and returns it. */
+async function accountMenu(page: Page) {
+  await page
+    .locator("header.app-header")
+    .getByRole("button", { name: /^Account/ })
+    .click();
+  const menu = page.locator(".rt-account-panel");
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
+test("the account menu says the owner lock is on", async ({ page }) => {
   await page.goto(`${base}/`);
-  await expect(page.locator("footer")).toContainText("The owner lock is on");
-  await expect(page.locator("footer")).not.toContainText("Authentication is not configured");
+  const menu = await accountMenu(page);
+  await expect(menu).toContainText("The owner lock is on");
+  await expect(menu).not.toContainText("Authentication is not configured");
 });
 
-test("the footer says the service is reading the books, and goes quiet when it is done", async ({
+test("a banner at the top says the service is reading the books, and goes when it is done", async ({
   page,
 }) => {
-  // The service says what it says about reading its book; the footer asks every two seconds while it
+  // The service says what it says about reading its book; the page asks every two seconds while it
   // is reading. (The service's own answers are tested against a real book in apps/api.)
   const answers: Record<string, unknown> = {
     reading: { warming: true, warmup: { state: "reading", done: 5, total: 100, secondsLeft: 41 } },
@@ -235,16 +248,15 @@ test("the footer says the service is reading the books, and goes quiet when it i
     }),
   );
   await page.goto(`${base}/`);
-  const footer = page.locator("footer");
-  await expect(footer).toContainText("Reading your books, about 40 seconds");
-  await expect(footer).toContainText("The owner lock is on");
+  const banner = page.locator(".app-notice");
+  await expect(banner).toContainText("Reading your books, about 40 seconds");
   now = "ready";
-  await expect(footer).not.toContainText("Reading your books", { timeout: 10_000 });
-  await expect(footer).toContainText("The owner lock is on");
+  await expect(banner).toHaveCount(0, { timeout: 10_000 });
+  await expect(await accountMenu(page)).toContainText("The owner lock is on");
   // A service that could not read them says so, and where to look.
   now = "failed";
   await page.reload();
-  await expect(footer).toContainText("Your books could not be read: run rastrata doctor");
+  await expect(banner).toContainText("Your books could not be read: run rastrata doctor");
 });
 
 test("the app's own requests are let in, and a program with no key is not", async ({

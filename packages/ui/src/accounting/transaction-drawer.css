@@ -1,0 +1,148 @@
+/* The side sheet of one posted transaction (transaction-drawer.tsx). It sits on the kit's side sheet
+   (`.rt-inspector`): a pale edge and a soft shadow. Here the title and its line stay at the top, the foot with the
+   buttons stays at the bottom, and only what is between them scrolls. The lines are a block under one 2px ink rule;
+   figures are mono and right-aligned; a side with no amount is a blank cell. */
+
+.rt-txn-drawer {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 36rem);
+  padding: 0;
+  overflow: hidden;
+}
+
+.rt-txn-drawer > .rt-dialog-header {
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: clamp(1rem, 3vw, 1.5rem) clamp(1rem, 3vw, 1.5rem) 0;
+}
+
+.rt-txn-drawer > .rt-dialog-header [data-part="title"] {
+  min-width: 0;
+  margin: 0;
+  font-size: 1.375rem;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+
+.rt-txn-drawer > .rt-dialog-header .rt-icon-button {
+  margin-block-start: -0.25rem;
+  margin-inline-end: -0.5rem;
+}
+
+.rt-txn-drawer > [data-part="description"] {
+  margin: 0;
+  padding: 0.375rem clamp(1rem, 3vw, 1.5rem) 1rem;
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-txn-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.875rem;
+  min-width: 0;
+  color: var(--rt-muted);
+  font-size: 0.8125rem;
+}
+
+.rt-txn-number {
+  font-family: var(--rt-mono);
+  font-size: 0.75rem;
+  letter-spacing: var(--rt-label-tracking);
+}
+
+.rt-txn-amount {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.375rem;
+  margin-inline-start: auto;
+  color: var(--rt-ink);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rt-txn-currency {
+  color: var(--rt-muted);
+  font-family: var(--rt-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: var(--rt-label-tracking);
+}
+
+.rt-txn-drawer > .rt-dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 1.25rem clamp(1rem, 3vw, 1.5rem) 1.5rem;
+  gap: 1.5rem;
+  align-content: start;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.rt-txn-drawer .rt-notice {
+  margin: 0;
+}
+
+.rt-txn-drawer .rt-notice .rt-button {
+  margin-block-start: 0.5rem;
+}
+
+.rt-txn-lines {
+  border-top: var(--rt-rule);
+  border-radius: 0;
+}
+
+.rt-txn-lines .rt-table th[scope="row"] {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.rt-txn-lines .rt-table .rt-number {
+  width: 7.5rem;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.rt-txn-notes-wait {
+  min-height: 4rem;
+}
+
+.rt-txn-drawer > .rt-dialog-actions {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0.75rem clamp(1rem, 3vw, 1.5rem);
+  background: var(--rt-surface);
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-txn-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.rt-txn-full-page {
+  margin-inline-start: auto;
+}
+
+@media (max-width: 30rem) {
+  .rt-txn-drawer {
+    width: 100%;
+  }
+
+  .rt-txn-lines .rt-table th,
+  .rt-txn-lines .rt-table td {
+    padding-inline: 0.375rem;
+  }
+
+  .rt-txn-lines .rt-table .rt-number {
+    width: auto;
+  }
+}

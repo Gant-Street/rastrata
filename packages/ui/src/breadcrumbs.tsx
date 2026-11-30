@@ -1,4 +1,5 @@
 import { For, Show } from "solid-js";
+import { UiLink } from "./kit/link";
 import { useUi } from "./locale";
 
 export type Crumb = { label: string; href?: string };
@@ -14,7 +15,7 @@ export function Breadcrumbs(props: { items: readonly Crumb[]; label?: string }) 
             <li>
               <Show
                 when={index() === props.items.length - 1 || !item.href}
-                fallback={<a href={item.href}>{item.label}</a>}
+                fallback={<UiLink href={item.href ?? ""}>{item.label}</UiLink>}
               >
                 <span aria-current={index() === props.items.length - 1 ? "page" : undefined}>
                   {item.label}

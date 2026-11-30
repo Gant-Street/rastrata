@@ -3,7 +3,8 @@ import { RowMenu } from "../accounting/row-menu";
 import type { RowAction } from "../accounting-types";
 import { Button } from "../button";
 import { DateValue } from "../date-value";
-import { formatFiguresInText, formatMoney } from "../format";
+import { formatDate, formatFiguresInText, formatMoney } from "../format";
+import { UiLink } from "../kit/link";
 import { Money } from "../money";
 import { Pager } from "../pager";
 import { PageSkeleton } from "../skeleton";
@@ -19,23 +20,28 @@ export interface StripeAttention {
 }
 
 /** The Stripe account and its payouts, in the ledger language (docs/reference/design-language.md), as a bank is on
- * Bank accounts: one rule over the block, a mark, what it is, when it was last read, and a row for each payout with
- * its date, where it stands and its amount. Nothing is marked on a payout that is in the books and matched to its
- * deposit; a payout that needs the person has an orange cell and says why, and a block that needs the person turns
- * its rule orange and says what, with the button. What Rastrata read and when, how it counted it, and a balance that
- * agrees are not said: they are the normal state. */
+ * Bank accounts: one rule over the block, a mark, the business name, when it was last synced, and a row for each
+ * payout with its date, where it stands and its amount. Nothing is marked on a payout that is in the books and
+ * matched to its deposit; a payout that needs the person has an orange cell and says why, and a block that needs
+ * the person turns its rule orange and says what, with the button. */
 export function StripeAccount(props: {
-  /** The Stripe account's identifier, or null before the first reading has learned it. */
+  /** The Stripe account's identifier, kept for callers that pass it; never shown raw in the header. */
   accountId: string | null;
-  /** A plain fact that is not the usual one: "Practice data", "Disconnected". */
+  /** The connected Stripe account's business/dashboard name (e.g. "Acme Goods"); falls back to "Stripe". */
+  accountName?: string | null | undefined;
+  /** First day being imported (YYYY-MM-DD), shown subtly beneath the account name. */
+  syncFrom?: string | null | undefined;
+  /** True while a sync is running; shows a clean importing state instead of "No payouts yet." on first sync. */
+  reading?: boolean | undefined;
+  /** A plain fact that is not the usual one: "Test mode", "Disconnected". */
   note?: string | undefined;
-  /** When it was last read, in words ("Updated today 6:27 PM"), or that it is being read now. */
+  /** When it was last synced, in words ("Updated today at 6:27 PM"), or that it is syncing now. */
   dateline?: string | null | undefined;
   /** What needs the person, most pressing first. */
   attention?: readonly StripeAttention[] | undefined;
   /** What is going on while a reading runs here, for a screen reader and the eye: "6 payouts booked so far…". */
   progress?: string | null | undefined;
-  /** What can be done to the account: read it now, disconnect it. */
+  /** Optional account actions inside the sheet header when not rendered in the page header. */
   actions?: readonly RowAction[] | undefined;
   rows: readonly StripePayoutView[];
   count: number;
@@ -45,6 +51,8 @@ export function StripeAccount(props: {
   /** The books' currency, for the heading of the amount column. */
   currency: string;
   inboxHref: string;
+  /** Optional deep-link builder for an individual payout's Match deposit link. */
+  payoutHref?: ((row: StripePayoutView) => string) | undefined;
   onPageChange: (page: number) => void;
   onRetry?: (() => void) | undefined;
   busy?: boolean | undefined;
@@ -52,8 +60,10 @@ export function StripeAccount(props: {
   renderLink?: ((href: string, children: JSX.Element) => JSX.Element) | undefined;
 }): JSX.Element {
   const link = (href: string, children: JSX.Element) =>
-    props.renderLink ? props.renderLink(href, children) : <a href={href}>{children}</a>;
+    props.renderLink ? props.renderLink(href, children) : <UiLink href={href}>{children}</UiLink>;
   const attention = () => props.attention ?? [];
+  const heading = () => props.accountName?.trim() || words.accountFallback;
+  const hrefFor = (row: StripePayoutView) => props.payoutHref?.(row) ?? props.inboxHref;
   return (
     <section
       class="rt-stripeacct"
@@ -62,20 +72,31 @@ export function StripeAccount(props: {
     >
       <header class="rt-stripeacct-head">
         <span class="rt-stripeacct-mark" aria-hidden="true">
-          S
+          <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
+            <path d="M7.34 5.95c0-.58.48-.8 1.27-.8 1.13 0 2.57.34 3.7.96V2.62C11.07 2.13 9.85 1.94 8.6 1.94 5.58 1.94 3.57 3.52 3.57 6.15c0 4.1 5.65 3.45 5.65 5.22 0 .68-.6.9-1.43.9-1.24 0-2.82-.51-4.08-1.2v3.54c1.39.6 2.8.85 4.08.85 3.1 0 5.23-1.53 5.23-4.2 0-4.43-5.68-3.64-5.68-5.31z" />
+          </svg>
         </span>
         <div class="rt-stripeacct-name">
-          <h2 id="rt-stripeacct-title">{words.payoutsTitle}</h2>
-          <Show when={props.accountId}>
-            <bdi class="rt-stripeacct-id">{props.accountId}</bdi>
-          </Show>
-          <Show when={props.note}>
-            <span class="rt-stripeacct-note">{props.note}</span>
+          <div class="rt-stripeacct-title-row">
+            <h2 id="rt-stripeacct-title">
+              <bdi>{heading()}</bdi>
+            </h2>
+            <Show when={props.note}>
+              <span class="rt-stripeacct-note">{props.note}</span>
+            </Show>
+          </div>
+          <Show when={props.syncFrom}>
+            {(from) => <p class="rt-stripeacct-sub">{words.importingSince(formatDate(from()))}</p>}
           </Show>
         </div>
-        <Show when={props.dateline}>
-          <span class="rt-stripeacct-dateline">{props.dateline}</span>
-        </Show>
+        <div class="rt-stripeacct-meta">
+          <Show when={props.dateline}>
+            <span class="rt-stripeacct-dateline">{props.dateline}</span>
+          </Show>
+          <Show when={props.count > 0 && !props.reading}>
+            <span class="rt-stripeacct-count">{words.payoutCount(props.count)}</span>
+          </Show>
+        </div>
         <Show when={(props.actions?.length ?? 0) > 0}>
           <RowMenu
             id="rt-stripeacct-actions"
@@ -133,7 +154,27 @@ export function StripeAccount(props: {
       >
         <Show
           when={props.rows.length > 0}
-          fallback={<p class="rt-stripeacct-empty">{words.payoutsEmpty}</p>}
+          fallback={
+            <Show
+              when={props.reading}
+              fallback={<p class="rt-stripeacct-empty">{words.payoutsEmpty}</p>}
+            >
+              <div class="rt-stripeacct-syncing" role="status">
+                <span>
+                  {props.syncFrom
+                    ? words.importingFrom(formatDate(props.syncFrom))
+                    : words.importingGeneric}
+                </span>
+                <span class="rt-stripeacct-cells" aria-hidden="true">
+                  <span class="rt-stripeacct-pcell" data-on="" />
+                  <span class="rt-stripeacct-pcell" data-on="" />
+                  <span class="rt-stripeacct-pcell" data-on="" />
+                  <span class="rt-stripeacct-pcell" />
+                  <span class="rt-stripeacct-pcell" />
+                </span>
+              </div>
+            </Show>
+          }
         >
           <div class="rt-stripeacct-labels" aria-hidden="true">
             <span>{words.payoutColumns.arrives}</span>
@@ -148,7 +189,7 @@ export function StripeAccount(props: {
                     <DateValue value={row.arrivalOn} />
                   </div>
                   <div class="rt-stripeacct-status">
-                    <PayoutStatus row={row} inboxHref={props.inboxHref} link={link} />
+                    <PayoutStatus row={row} href={hrefFor(row)} link={link} />
                   </div>
                   <div class="rt-stripeacct-amount">
                     <Money value={row.amount} />
@@ -178,7 +219,7 @@ export function StripeAccount(props: {
  * deposit is the cell itself; one that needs the person has the orange cell and says why. */
 function PayoutStatus(props: {
   row: StripePayoutView;
-  inboxHref: string;
+  href: string;
   link: (href: string, children: JSX.Element) => JSX.Element;
 }): JSX.Element {
   const row = () => props.row;
@@ -197,7 +238,7 @@ function PayoutStatus(props: {
           fallback={
             <>
               {row().booking === "held"
-                ? needs(words.payoutHeld, props.inboxHref)
+                ? needs(words.payoutHeld, props.href)
                 : row().booking === "mismatch"
                   ? needs(words.payoutOff(formatMoney(row().difference ?? "0.00")))
                   : needs(words.payoutNotBooked)}
@@ -221,7 +262,7 @@ function PayoutStatus(props: {
           </span>
         }
       >
-        {props.link(props.inboxHref, words.depositInbox)}
+        {props.link(props.href, words.depositInbox)}
       </Show>
     </Show>
   );

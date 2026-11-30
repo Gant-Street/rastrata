@@ -112,7 +112,7 @@ test("a transaction a payout covers is evidence: it cannot be decided on its own
   ] as const) {
     const result = await w.call(name, input, uuid());
     expect(result.body.data.results[0]).toMatchObject({ outcome: "skipped", code: "covered" });
-    expect(result.body.data.results[0].message).toContain(first.coveredBy.providerId);
+    expect(result.body.data.results[0].message).toBe("This line is already covered by a payout.");
   }
   const detail = (await w.call("inbox.get", { itemId: first.id })).body.data;
   expect(detail.proposals).toEqual([]);

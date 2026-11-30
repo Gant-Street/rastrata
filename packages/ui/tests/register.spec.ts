@@ -88,9 +88,9 @@ test.describe("TanStack register with Ark controls", () => {
     await expect(page.getByRole("cell", { name: "16,275.38", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Amount" })).toHaveCount(0);
     await search.fill("16,275.38");
-    await expect(page.getByText("No transactions match", { exact: true })).toBeVisible();
+    await expect(page.getByText("No matching transactions", { exact: true })).toBeVisible();
     await search.fill("Posted");
-    await expect(page.getByText("No transactions match", { exact: true })).toBeVisible();
+    await expect(page.getByText("No matching transactions", { exact: true })).toBeVisible();
   });
 });
 

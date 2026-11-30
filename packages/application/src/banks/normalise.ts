@@ -4,6 +4,7 @@ import { sha256Hex } from "../ingest/hash.ts";
 import { hasControlCharacters } from "../ingest/text.ts";
 import type { BankLine } from "../ingest-types.ts";
 import { formatMoney } from "../money.ts";
+import type { PendingLineInput } from "../slices/ingest/pending.ts";
 
 /** The transactions a bank connection brought, as lines for the ingestion pipeline. Pure: no clock, no network, no book.
  *
@@ -66,6 +67,8 @@ export interface Counts {
 
 export interface Normalised {
   readonly lines: readonly BankLine[];
+  readonly pendingLines: readonly PendingLineInput[];
+  readonly voidIds: readonly string[];
   readonly held: readonly HeldTransaction[];
   readonly counts: Counts;
 }
@@ -82,6 +85,8 @@ export function normaliseTransactions(
   options: { readonly accountKey: string },
 ): Normalised {
   const lines: BankLine[] = [];
+  const pendingLines: PendingLineInput[] = [];
+  const voidIds: string[] = [];
   const held: HeldTransaction[] = [];
   const first = new Map<string, string>();
   let pending = 0;
@@ -107,6 +112,24 @@ export function normaliseTransactions(
     const key = `id:${id}`;
     if (entry.status !== "posted") {
       pending += 1;
+      if (entry.status === "void") {
+        voidIds.push(id);
+      } else if (
+        entry.status === "pending" &&
+        isPlausibleEpoch(entry.transactedAt) &&
+        Number.isSafeInteger(entry.amount)
+      ) {
+        const pendingCurrency = currencyOf(entry.currency);
+        if (pendingCurrency !== null) {
+          pendingLines.push({
+            providerId: id,
+            transactedOn: utcDate(entry.transactedAt),
+            amount: formatMoney(signedCents(account.kind, entry.amount)),
+            currency: pendingCurrency,
+            description: typeof entry.description === "string" ? entry.description : "",
+          });
+        }
+      }
       continue;
     }
     const stamp = entry.postedAt ?? entry.transactedAt;
@@ -154,6 +177,8 @@ export function normaliseTransactions(
 
   return {
     lines,
+    pendingLines,
+    voidIds,
     held,
     counts: {
       received: transactions.length,

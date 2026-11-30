@@ -40,7 +40,7 @@ export const reportsMessages = {
   groups: {
     income: "Income",
     gain: "Gains",
-    unrealizedGain: "Unrealised gains",
+    unrealizedGain: "Unrealized gains",
     expense: "Expenses",
     asset: "Assets",
     liability: "Liabilities",
@@ -50,7 +50,7 @@ export const reportsMessages = {
     debit: "Debit",
     credit: "Credit",
     asOf: (date: string) => `As of ${formatDate(date)}`,
-    currency: (heading: string, currency: string) => `${heading} · ${currency}`,
+    currency: (heading: string, currency: string) => `${heading}, ${currency}`,
   },
   views: {
     loadingBook: "your reports",
@@ -59,18 +59,18 @@ export const reportsMessages = {
     debitsEqualCredits: "Debits equal credits",
     cashTie: "Cash ties out",
     cashAccountsNote: (names: string) => `Cash is the accounts tagged cash: ${names}.`,
-    earningsNote:
-      "Worked out from each year's postings and carried forward; no closing entry is posted.",
+    priorEarnings: "Retained earnings (prior years)",
+    currentEarnings: "Current year earnings",
     asOfPeriod: (date: string) => `As of ${formatDate(date)}`,
     heroNetIncome: "Net income",
     heroAssets: "Total assets",
     heroDebits: "Total debits",
     heroNetCash: "Net change in cash",
   },
-  /** Said above a report whose address pins an earlier version of the book (`revision=`), which is how a
-   * report is reproduced exactly. The version itself is under Report details. */
-  pinned:
-    "This report shows the book as it stood at an earlier version, so its figures can differ from today's. Remove “revision” from the address to see the current book.",
+  /** Said above a report whose address pins an earlier version of the book (`revision=`). */
+  pinnedTitle: "Earlier snapshot",
+  pinned: "You are viewing an earlier snapshot of your books, so figures may differ from today's.",
+  pinnedAction: "View current books",
   period: {
     /** Said where a statement waits for usable dates: the date range names what is wrong with them. */
     chooseDates: "Choose valid dates to see this statement.",
@@ -150,7 +150,7 @@ export const reportsMessages = {
     equals: "equals",
     plus: "plus",
     notBalancedBody:
-      "These figures should always agree. If you see this, do not rely on the report: the book or the report compiler has a fault.",
+      "These figures should always agree. Do not rely on this report; try reloading or contact support.",
   },
   actions: {
     print: "Print or save as PDF",
@@ -162,7 +162,7 @@ export const reportsMessages = {
   states: {
     loading: (what: string) => `Loading ${what}…`,
     updating: "Updating the report for the new dates…",
-    failedTitle: "The report could not be compiled",
+    failedTitle: "The report could not be loaded",
     failedBody: "Your books have not been changed. Try again.",
     retry: "Try again",
     noBookTitle: "No book connected",

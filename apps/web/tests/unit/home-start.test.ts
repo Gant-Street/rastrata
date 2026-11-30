@@ -20,6 +20,7 @@ const hosted = (over: Record<string, boolean> = {}) =>
     connections: false,
     banks: true,
     stripeApp: true,
+    rampApp: false,
     billing: true,
     agents: true,
     backups: false,

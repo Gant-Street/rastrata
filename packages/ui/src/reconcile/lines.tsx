@@ -2,9 +2,13 @@ import { createEffect, createMemo, createSignal, createUniqueId, For, Show } fro
 import { RowCheck } from "../row-check";
 import { PageSkeleton } from "../skeleton";
 import { words } from "./words";
-import type { ReconcileLine } from "./types";
 import { formatDate, formatMoney, formatMoneyAbsolute } from "../format";
 import { DateValue } from "../date-value";
+import {
+  ReconcileEntryLink,
+  type ReconcileEntryLine,
+  type ReconcileOpenEntry,
+} from "./record-lines";
 
 /** One column of lines (money out, or money in) with a checkbox on each. It is a list you drive
  * from the keyboard: one tab stop for the whole column, then j and k or the arrow keys to move,
@@ -15,7 +19,7 @@ export function ReconcileLines(props: {
   /** What the column holds, for names and empty states: "money out". */
   noun: string;
   /** The lines to show (already narrowed by any search). */
-  lines: readonly ReconcileLine[];
+  lines: readonly ReconcileEntryLine[];
   /** How many lines the column has before a search narrowed it. */
   totalCount: number;
   selected: ReadonlySet<string>;
@@ -25,6 +29,8 @@ export function ReconcileLines(props: {
   disabled?: boolean;
   state?: "ready" | "loading" | "error";
   onToggle: (ids: readonly string[], on: boolean) => void;
+  /** Opens a line's entry beside the reconciliation instead of leading away from it. */
+  onOpenEntry?: ReconcileOpenEntry | undefined;
 }) {
   const uid = createUniqueId();
   const headingId = `${uid}-heading`;
@@ -93,7 +99,7 @@ export function ReconcileLines(props: {
         <span class="rt-recon-column-count">
           {words.columnCount(props.selectedCount, props.totalCount)}
           <Show when={props.totalCount > 0}>
-            {" · "}
+            {" — "}
             <span class="rt-recon-amount">{formatMoney(props.selectedTotal)}</span>
           </Show>
         </span>
@@ -192,15 +198,8 @@ export function ReconcileLines(props: {
                         <td class="rt-recon-description">
                           <label for={inputId}>
                             <bdi>{line.description}</bdi>
-                          </label>
-                          <Show when={line.href}>
-                            {(href) => (
-                              <a class="rt-recon-entry-link" href={href()}>
-                                {words.viewEntry}
-                                <span class="rt-sr-only"> {line.description}</span>
-                              </a>
-                            )}
-                          </Show>
+                          </label>{" "}
+                          <ReconcileEntryLink line={line} onOpenEntry={props.onOpenEntry} />
                         </td>
                         <td class="amount rt-recon-amount">{formatMoneyAbsolute(line.amount)}</td>
                       </tr>

@@ -22,11 +22,12 @@ import {
 } from "@rastrata/ui";
 import { useRouter } from "@tanstack/solid-router";
 import { createMemo, createSignal, onCleanup, onMount, Show } from "solid-js";
+import { AppLink } from "../app-link";
 import { ApplicationRequestError, BrowserApplicationClient } from "../application-client";
 import { capabilities } from "../capabilities";
 import { createLoader } from "../loader";
 import { createAccountEditing } from "./accounting/account-editing";
-import { loadTaxLines } from "./accounting/tax-lines";
+import { loadTaxLines, peekTaxLines } from "./accounting/tax-lines";
 import { bankingSummary, bankTileLinks, connectBankPath } from "./ingest/summary";
 import { hasRetainedStart, StartReconciliation } from "./reconcile/start";
 
@@ -91,16 +92,19 @@ async function loadAccounts(): Promise<AccountList | null> {
 export function AccountsPage() {
   const w = chartWords;
   const router = useRouter();
-  // Every read is held in plain signals (see loader.ts), so reading the chart again after a save
-  // never suspends the page and the control just used keeps its focus.
-  const chart = createLoader(loadAccounts);
-  const taxLines = createLoader(() => loadTaxLines(client));
-  const calendar = createLoader(() => client.read("periods.list", {}));
+  // Every read is held in plain signals (see loader.ts), seeded synchronously from `held` when in
+  // memory so returning to Accounts paints whole on Frame 0 with zero blank flash, and reading again
+  // after a save never suspends the page or drops focus.
+  const chart = createLoader(loadAccounts, { peek: () => client.peek("accounts.list", {}) });
+  const taxLines = createLoader(() => loadTaxLines(client), { peek: () => peekTaxLines(client) });
+  const calendar = createLoader(() => client.read("periods.list", {}), {
+    peek: () => client.peek("periods.list", {}),
+  });
   const [query, setQuery] = createSignal("");
   let searchBox: HTMLInputElement | undefined;
   // The bank, card and Stripe accounts come from the summary the whole application shares.
   const banking = bankingSummary();
-  onMount(() => void banking.reload(2_000));
+  onMount(() => void banking.reload(30_000));
   // Where Stripe is connected with a button, its row is always here: this page is the way to Stripe's own,
   // so a book with nothing of Stripe in it yet still has the way in ("Not connected", Connect Stripe).
   const bankRows = createMemo((): readonly BankTileData[] => {
@@ -130,7 +134,7 @@ export function AccountsPage() {
   const editing = createAccountEditing({
     client,
     chart: chart.value,
-    reload: () => chart.reload(),
+    reload: () => Promise.all([chart.reload(), banking.reload(0)]).then(() => undefined),
     taxLines: taxLines.value,
     periods: calendar.value,
     newButtonId: NEW_BUTTON_ID,
@@ -214,9 +218,9 @@ export function AccountsPage() {
             />
             <Show when={connectBankPath()}>
               {(href) => (
-                <a {...buttonAttrs({ variant: "primary" })} href={href()}>
+                <AppLink {...buttonAttrs({ variant: "primary" })} href={href()}>
                   {w.connectBank}
-                </a>
+                </AppLink>
               )}
             </Show>
           </>

@@ -6,6 +6,7 @@ import { formatDate, formatFiguresInText, formatInstant, transactionsIn } from "
 import { Check, TriangleAlert } from "../icons";
 import { Money } from "../money";
 import { Notice } from "../notice";
+import { PageSkeleton } from "../skeleton";
 import type {
   BankfeedAccountView,
   BankfeedBalanceView,
@@ -22,7 +23,7 @@ import { words } from "./words";
 function FeedBalance(props: { balance: BankfeedBalanceView; currency: string }) {
   return (
     <div class="rt-bankfeed-balance">
-      <h4>{words.feedBalanceTitle(formatDate(props.balance.asOf))}</h4>
+      <h4>{words.feedBalanceTitle(props.balance.asOf)}</h4>
       <dl class="rt-bankfeed-facts">
         <div>
           <dt>{words.feedReported}</dt>
@@ -109,10 +110,10 @@ function AccountRow(props: {
       <p class="rt-hint">
         <Show when={account().bank}>
           <bdi>{account().bank}</bdi>
-          {" · "}
+          {" — "}
         </Show>
         <Show when={account().balanceOn} fallback={words.stateLabels[account().state]}>
-          {words.balanceAsOf(formatDate(account().balanceOn as string))}
+          {words.balanceAsOf(account().balanceOn as string)}
         </Show>
       </p>
       <p class="rt-bankfeed-state" data-state={account().state === "linked" ? "ok" : "attention"}>
@@ -268,7 +269,7 @@ export function BankfeedAccounts(props: {
           props.state === "error" ? (
             <Notice title={words.accountsFailed} tone="error" role="alert" />
           ) : (
-            <p role="status">{words.accountsLoading}</p>
+            <PageSkeleton shape="table" label={words.accountsLoading} />
           )
         }
       >

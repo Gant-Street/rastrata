@@ -1,10 +1,12 @@
 import type { ApplicationOutputs } from "@rastrata/application/client-contracts";
 import {
+  Button,
   defaultPayeesState,
   describeRange,
   ExportMenu,
   isUsableRange,
   localToday,
+  Notice,
   PageHeader,
   PayeeControls,
   PayeeDrawer,
@@ -97,19 +99,41 @@ export function PayeesPage(): JSX.Element {
   const today = localToday();
 
   // Every read here is a loader, not a resource: see loader.ts for why a read may never suspend.
-  const calendar = createLoader(() => client.read("reports.calendar", {}));
-  const book = createLoader(() =>
-    client.read("book.get", {}).then((context) => context.setup?.name ?? null),
+  const calendar = createLoader(() => client.read("reports.calendar", {}), {
+    peek: () => client.peek("reports.calendar", {}),
+  });
+  const book = createLoader(
+    () => client.read("book.get", {}).then((context) => context.setup?.name ?? null),
+    {
+      peek: () => {
+        const context = client.peek("book.get", {});
+        return context ? (context.setup?.name ?? null) : undefined;
+      },
+    },
   );
   const fiscal = createMemo(
     (): ReportCalendar => ({ years: calendar.value()?.fiscalYears ?? [], today }),
   );
 
-  const [ready, setReady] = createSignal(false);
-  const [state, setState] = createSignal<PayeesScreenState>(defaultPayeesState());
-  const [notice, setNotice] = createSignal<string | undefined>();
+  const initialCalendar = calendar.value();
+  const initialParsed = initialCalendar
+    ? parsePayeesState(window.location.search, { years: initialCalendar.fiscalYears, today })
+    : undefined;
+  const [ready, setReady] = createSignal(initialParsed !== undefined);
+  const [state, setState] = createSignal<PayeesScreenState>(
+    initialParsed?.state ?? defaultPayeesState(),
+  );
+  const [notice, setNotice] = createSignal<string | undefined>(initialParsed?.notice);
   /** The row whose transactions are open, and the page of them. */
-  const [subject, setSubject] = createSignal<PayeeSubject | null>(null);
+  const [subject, setSubject] = createSignal<PayeeSubject | null>(
+    initialParsed?.state.payee !== undefined
+      ? {
+          kind: "payee",
+          payeeId: initialParsed.state.payee,
+          label: payeesWords.payeeFallback,
+        }
+      : null,
+  );
   const [sheetPage, setSheetPage] = createSignal(1);
   const [editing, setEditing] = createSignal<Editing | null>(null);
   const [message, setMessage] = createSignal("");
@@ -178,7 +202,9 @@ export function PayeesPage(): JSX.Element {
     undefined,
     { equals: sameContent },
   );
-  const report = createKeyedLoader(reportKey, (input) => client.read("payees.totals", input));
+  const report = createKeyedLoader(reportKey, (input) => client.read("payees.totals", input), {
+    peek: (input) => client.peek("payees.totals", input),
+  });
 
   const detailKey = createMemo(
     () => {
@@ -443,7 +469,15 @@ export function PayeesPage(): JSX.Element {
               </p>
             </Show>
             <Show when={state().revision}>
-              <p class="rt-hint">{payeesWords.pinned}</p>
+              <Notice title={payeesWords.pinnedTitle} tone="info" role="status">
+                <p>{payeesWords.pinned}</p>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  label={payeesWords.pinnedAction}
+                  onClick={() => update({ revision: undefined })}
+                />
+              </Notice>
             </Show>
             <PayeeControls
               calendar={fiscal()}

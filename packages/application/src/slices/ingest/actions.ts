@@ -11,21 +11,26 @@ import type { BookedJournal, BookState } from "@rastrata/kernel";
 import { lockedPeriodForDate } from "../../calendar/periods.ts";
 import type { JournalDraftData, SavedDraft } from "../../contracts.ts";
 import type {
+  EntryAttachmentInput,
   InboxAcceptInput,
   InboxActionReport,
   InboxActionResult,
   InboxCategorizeInput,
   InboxConfigureSourceInput,
+  InboxEnrichment,
   InboxExcludeInput,
   InboxSourceChange,
 } from "../../client-contracts.gen.ts";
 import { ApplicationError } from "../../errors.ts";
 import { checkProposal, type StoredProposal } from "../../ingest/proposals.ts";
-import { sanitizeText } from "../../ingest/text.ts";
+import { sanitizeMultilineText, sanitizeText } from "../../ingest/text.ts";
 import type { IngestLine, ProposedLeg } from "../../ingest-types.ts";
 import { formatMoney, parseMoney } from "../../money.ts";
 import type { ApplicationService } from "../../service.ts";
 import type { ApplicationStore } from "../../storage.ts";
+import { payeesRuntime, readPayeeState } from "../payees/store.ts";
+import { EVIDENCE_MEDIA_TYPES } from "../statements/uploads.ts";
+import { blobInfo } from "./blobs.ts";
 import { type ChartAccount, chartOf, postingProblem } from "./ledger-view.ts";
 import { matchIndexFor } from "./match-index.ts";
 import { applyCutover, releaseCutover } from "./port.ts";
@@ -116,13 +121,16 @@ export function draftData(
   row: ItemRow,
   legs: readonly ProposedLeg[],
   narration?: string,
+  workpaper?: string,
 ): JournalDraftData {
   const text = textOf(row);
   const reference = sanitizeText(text, 80) || sanitizeText(row.provider_id ?? "", 80);
+  const cleanWorkpaper = workpaper ? sanitizeMultilineText(workpaper, 16_000) : "";
   return {
     date: row.posted_on,
     reference,
     narration: sanitizeText(narration ?? text, 1000) || reference || "Bank line",
+    ...(cleanWorkpaper ? { workpaper: cleanWorkpaper } : {}),
     source: {
       id: ledgerSourceId(row),
       description: sanitizeText(
@@ -170,10 +178,11 @@ function draftRows(
   decision: Record<string, unknown>,
   event: { readonly kind: string; readonly actor: string },
   narration?: string,
+  workpaper?: string,
 ): SavedDraft {
   const [first, pair] = rows;
   if (!first) throw new Error("draftRows needs a line");
-  const draft = ctx.service.createDraft(draftData(first, legs, narration));
+  const draft = ctx.service.createDraft(draftData(first, legs, narration, workpaper));
   for (const row of rows) {
     const updated = ctx.store
       .query(
@@ -188,7 +197,12 @@ function draftRows(
         pair ? (row === first ? pair.id : first.id) : null,
         row.id,
       );
-    if (updated.changes !== 1) throw new Error("An Inbox item changed while it was being drafted");
+    if (updated.changes !== 1)
+      throw new ApplicationError(
+        "item_changed",
+        "An Inbox item changed while it was being drafted.",
+        409,
+      );
     recordEvent(ctx.store, row.id, ctx.now, event.kind, event.actor, { draftId: draft.id });
   }
   invalidateNeighbours(ctx.store, rows);
@@ -214,7 +228,7 @@ function bankLineProblem(ctx: ActionContext, row: ItemRow): InboxActionResult | 
     return skipped(
       row,
       "source_unmapped",
-      "Choose which chart account this provider account belongs to first (inbox.configureSource).",
+      "Choose which chart account this source belongs to first.",
     );
   if (parseFlags(row.flags).includes("foreign_currency"))
     return skipped(
@@ -233,7 +247,8 @@ function guarded(row: ItemRow, work: () => InboxActionResult): InboxActionResult
   try {
     return work();
   } catch (error) {
-    if (error instanceof ApplicationError) return failed(row, error.code, error.message);
+    if (error instanceof ApplicationError && error.code !== "item_changed")
+      return failed(row, error.code, error.message);
     if (error instanceof TypeError) return failed(row, "draft_invalid", error.message);
     throw error;
   }
@@ -241,6 +256,84 @@ function guarded(row: ItemRow, work: () => InboxActionResult): InboxActionResult
 
 // ---------------------------------------------------------------------------------------------
 // categorize
+
+function resolveCategorizeEnrichment(
+  service: ApplicationService,
+  store: ApplicationStore,
+  input: InboxCategorizeInput,
+): InboxEnrichment | undefined {
+  if (input.payeeId !== undefined) {
+    const payees = readPayeeState(payeesRuntime(service).store);
+    if (!payees.payees.some((payee) => payee.id === input.payeeId)) {
+      throw new ApplicationError("payee_not_found", "That payee was not found.", 404, [
+        { path: "input.payeeId", message: "Unknown payee" },
+      ]);
+    }
+  }
+  if (
+    input.businessPct !== undefined &&
+    (!Number.isInteger(input.businessPct) || input.businessPct < 0 || input.businessPct > 100)
+  ) {
+    throw new ApplicationError(
+      "invalid_input",
+      "Business-use percentage must be a whole number from 0 to 100.",
+      400,
+      [{ path: "input.businessPct", message: "Must be an integer between 0 and 100" }],
+    );
+  }
+  const attachments: EntryAttachmentInput[] = [];
+  const seen = new Set<string>();
+  for (const [index, att] of (input.attachments ?? []).entries()) {
+    const info = blobInfo(store, att.sha256);
+    if (!info) {
+      throw new ApplicationError(
+        "evidence_not_uploaded",
+        "That supporting file has not been uploaded to this book yet. Upload it first, then attach it.",
+        400,
+        [{ path: `input.attachments[${index}].sha256`, message: "File not uploaded" }],
+      );
+    }
+    if (!EVIDENCE_MEDIA_TYPES.has(info.mediaType)) {
+      throw new ApplicationError(
+        "media_type_unsupported",
+        `Blob ${att.sha256.slice(0, 12)} has media type ${info.mediaType}, which is not an evidence attachment.`,
+        415,
+        [{ path: `input.attachments[${index}].sha256`, message: "Not an evidence media type" }],
+      );
+    }
+    if (seen.has(info.sha256)) continue;
+    seen.add(info.sha256);
+    const filename =
+      att.filename !== undefined
+        ? sanitizeText(att.filename, 200) || undefined
+        : info.name
+          ? sanitizeText(info.name, 200) || undefined
+          : undefined;
+    const summary =
+      att.summary !== undefined ? sanitizeMultilineText(att.summary, 2000) || undefined : undefined;
+    attachments.push({
+      sha256: info.sha256,
+      kind: att.kind,
+      ...(filename !== undefined ? { filename } : {}),
+      ...(summary !== undefined ? { summary } : {}),
+    });
+  }
+  const workpaper =
+    input.workpaper !== undefined
+      ? sanitizeMultilineText(input.workpaper, 16_000) || undefined
+      : undefined;
+  const externalRef =
+    input.externalRef !== undefined ? sanitizeText(input.externalRef, 200) || undefined : undefined;
+  const enrichment: InboxEnrichment = {
+    ...(workpaper !== undefined ? { workpaper } : {}),
+    ...(externalRef !== undefined ? { externalRef } : {}),
+    ...(input.payeeId !== undefined ? { payeeId: input.payeeId } : {}),
+    ...(input.taxTag !== undefined ? { taxTag: input.taxTag } : {}),
+    ...(input.businessPct !== undefined ? { businessPct: input.businessPct } : {}),
+    ...(attachments.length > 0 ? { attachments } : {}),
+  };
+  return Object.keys(enrichment).length > 0 ? enrichment : undefined;
+}
 
 export async function categorizeItems(
   service: ApplicationService,
@@ -260,6 +353,7 @@ export async function categorizeItems(
   // categorized into a second entry unless that is asked for.
   await ensureProposals(service);
   const ctx = await actionContext(service, principal, { journals: true });
+  const enrichment = resolveCategorizeEnrichment(service, ctx.store, input);
   return service.retainRequest(operationId, "inbox.categorize", input, () => {
     const eligible: Eligibility = {
       statuses: ["new", "proposed"],
@@ -278,7 +372,7 @@ export async function categorizeItems(
         results.push(matchRefusal(ctx, row, match));
         continue;
       }
-      results.push(guarded(row, () => categorizeRow(ctx, row, input)));
+      results.push(guarded(row, () => categorizeRow(ctx, row, input, enrichment)));
     }
     return report(results, resolved.remaining);
   });
@@ -308,6 +402,7 @@ function categorizeRow(
   ctx: ActionContext,
   row: ItemRow,
   choice: InboxCategorizeInput,
+  enrichment?: InboxEnrichment,
 ): InboxActionResult {
   const early = bankLineProblem(ctx, row);
   if (early) return early;
@@ -357,6 +452,7 @@ function categorizeRow(
     at: ctx.now,
     legs,
     ...(choice.narration ? { narration: sanitizeText(choice.narration, 1000) } : {}),
+    ...(enrichment ? { enrichment } : {}),
   };
   const draft = draftRows(
     ctx,
@@ -365,6 +461,7 @@ function categorizeRow(
     decision,
     { kind: "categorize", actor: ctx.principal },
     choice.narration,
+    enrichment?.workpaper,
   );
   return drafted(row, draft);
 }
@@ -606,7 +703,12 @@ function acceptMatch(
        WHERE id=? AND status IN ('new', 'proposed')`,
     )
     .run(journalId, decisionJson({ ...base, kind: "match" }), row.id);
-  if (updated.changes !== 1) throw new Error("An Inbox item changed while it was being matched");
+  if (updated.changes !== 1)
+    throw new ApplicationError(
+      "item_changed",
+      "An Inbox item changed while it was being matched.",
+      409,
+    );
   recordEvent(ctx.store, row.id, ctx.now, "match", proposal.proposer, { journalId });
   invalidateNeighbours(ctx.store, [row]);
   cascade(ctx, row.id);
@@ -630,7 +732,12 @@ function excludeRow(
        WHERE id=? AND status IN ('new', 'proposed')`,
     )
     .run(reason, ctx.now, decisionJson(decision), row.id);
-  if (updated.changes !== 1) throw new Error("An Inbox item changed while it was being excluded");
+  if (updated.changes !== 1)
+    throw new ApplicationError(
+      "item_changed",
+      "An Inbox item changed while it was being excluded.",
+      409,
+    );
   recordEvent(ctx.store, row.id, ctx.now, "exclude", actor, { reason });
   invalidateNeighbours(ctx.store, [row]);
 }
@@ -741,7 +848,8 @@ export async function configureSource(
           input.startOn,
           ctx.now,
         );
-      else restored = releaseCutover(store, input.provider, input.accountKey, input.startOn);
+      else
+        restored = releaseCutover(store, input.provider, input.accountKey, input.startOn, ctx.now);
       store
         .query("UPDATE app_ingest_sources SET start_on=? WHERE provider=? AND account_key=?")
         .run(input.startOn, input.provider, input.accountKey);

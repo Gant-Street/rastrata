@@ -44,37 +44,8 @@
   overflow-wrap: anywhere;
 }
 
-.rt-xero-filter {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--rt-space-2);
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-
-.rt-xero-filter-button {
-  min-height: 2.375rem;
-  padding: 0 var(--rt-space-4);
-  border: 1px solid var(--rt-border);
-  border-radius: var(--rt-radius);
-  background: var(--rt-surface);
-  color: var(--rt-text);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.rt-xero-filter-button[aria-pressed="true"] {
-  border-color: var(--rt-ink);
-  background: var(--rt-ink);
-  color: var(--rt-paper);
-}
-
-.rt-xero-filter-button:hover:not([aria-pressed="true"]) {
-  border-color: var(--rt-ink);
-  background: var(--rt-surface-subtle);
+.rt-shadow-step > .rt-segment {
+  justify-self: start;
 }
 
 .rt-xero-gaps {
@@ -161,6 +132,37 @@
   font-weight: 600;
 }
 
+/* The segment of the chart step's groups, over the one table; a lone group is named in its place. A long
+   row of groups scrolls sideways on a phone rather than widening the page. */
+.rt-xero-groups {
+  display: flex;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.rt-xero-group {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* A row that opens its account's transactions beside the table. */
+.rt-xero-row-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.rt-xero-row-button:hover,
+.rt-xero-row-button:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 .rt-xero-table th[scope="row"] {
   font-weight: 600;
   overflow-wrap: anywhere;
@@ -203,8 +205,16 @@
   gap: var(--rt-space-2);
 }
 
+.rt-xero-confidence,
+.rt-xero-result-plain {
+  display: inline-block;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--rt-muted);
+}
+
 .rt-xero-status {
-  min-height: 1.5em;
+  color: var(--rt-muted);
 }
 
 .rt-xero-next {

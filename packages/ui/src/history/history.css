@@ -4,23 +4,6 @@
   max-width: 58rem;
 }
 
-.rt-history-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  align-self: flex-start;
-  background: transparent;
-  border: 0;
-  padding: 0;
-  font: 500 0.875rem / 1.2 var(--rt-sans);
-  color: var(--rt-muted);
-  cursor: pointer;
-}
-
-.rt-history-back:hover {
-  color: var(--rt-ink);
-}
-
 .rt-history-head-actions {
   display: flex;
   align-items: center;
@@ -124,8 +107,10 @@
   color: var(--rt-muted);
 }
 
-.rt-history-fold-body {
-  padding-block-start: 0.75rem;
+/* The segment over the accounts table: needing a choice, or matched automatically. */
+.rt-history-view {
+  display: flex;
+  padding-block: 0.25rem 0.5rem;
 }
 
 .rt-history-cell {

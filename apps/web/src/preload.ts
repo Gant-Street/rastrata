@@ -4,6 +4,7 @@
  *    click anyway;
  *  - once the page is drawn, every screen is asked for, one at a time and only when the browser has nothing better to do (`preloadScreensWhenIdle`), the places first, so that nearly
  *    every click finds its screen already here. A connection that asks to save data, or a slow one, is left alone and gets the screens it points at. */
+import { preloadData } from "./preload-data";
 import { allDialogs, allRoutes } from "./routes/all";
 
 /** The places a person goes first: their screens are the first asked for. */
@@ -18,19 +19,19 @@ const patterns = allRoutes
   }))
   .sort((a, b) => a.parameters - b.parameters);
 
-/** Ask for the file of the screen that `address` opens, if it is not here yet. Never throws, and never waits. */
+/** Ask for the file and held reads of the screen that `address` opens, if not here yet. Never throws, and never waits. */
 export function preloadAddress(address: string): void {
-  let path: string;
+  let target: URL;
   try {
-    const target = new URL(address, window.location.origin);
+    target = new URL(address, window.location.origin);
     // An address on another site is not a screen of this one.
     if (target.origin !== window.location.origin) return;
-    path = target.pathname;
   } catch {
     return;
   }
-  const hit = patterns.find((entry) => entry.pattern.test(path));
+  const hit = patterns.find((entry) => entry.pattern.test(target.pathname));
   hit?.route.component.preload?.()?.catch(() => {});
+  if (hit && !savingData()) preloadData(target);
 }
 
 /** What the browser says of the connection (not in every browser): asking to save data, or a slow link, means the screens are not fetched until they are wanted. */

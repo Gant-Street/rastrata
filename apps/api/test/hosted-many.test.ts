@@ -1344,10 +1344,56 @@ test("the control plane's key tells a book which Stripe account the owner connec
     ["stripe.sync", {}],
     ["stripe.configure", {}],
     ["stripe.payouts", {}],
+    ["plugins.createToken", { pluginId: "ramp", label: "x" }],
+    ["plugins.configure", { pluginId: "ramp" }],
   ] as const) {
     const refused = await one.call(key, name, input, { writes: true, book: A });
     expect(refused.status, name).toBe(403);
   }
+  // It can install & push hosted plugins (Ramp OAuth) and upload plugin/evidence payloads, never statements.
+  const pluginInstalled = await one.call(
+    key,
+    "plugins.install",
+    {
+      manifest: {
+        id: "ramp",
+        version: "1.0.0",
+        name: "Ramp",
+        description: "Hosted Ramp card sync",
+        domains: ["api.ramp.com"],
+        authKind: "oauth2",
+        roles: [],
+      },
+    },
+    { writes: true, book: A },
+  );
+  expect(pluginInstalled.status, JSON.stringify(pluginInstalled.body)).toBe(200);
+  const pluginStatus = await one.call(key, "plugins.status", { pluginId: "ramp" }, { book: A });
+  expect(pluginStatus.status).toBe(200);
+  const rawUp = await fetch(`${one.base}/v1/uploads`, {
+    method: "POST",
+    headers: {
+      host: HOST,
+      authorization: `Bearer ${key}`,
+      "x-rastrata-book": A,
+      "x-upload-for": "plugin",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ data: [] }),
+  }).then(reply);
+  expect(rawUp.status).toBe(200);
+  const evUp = await fetch(`${one.base}/v1/uploads`, {
+    method: "POST",
+    headers: {
+      host: HOST,
+      authorization: `Bearer ${key}`,
+      "x-rastrata-book": A,
+      "x-upload-for": "evidence",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ receipt: true }),
+  }).then(reply);
+  expect(evUp.status).toBe(200);
   const statement = await fetch(`${one.base}/v1/uploads`, {
     method: "POST",
     headers: {

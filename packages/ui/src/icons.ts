@@ -18,3 +18,14 @@ export { default as ListFilter } from "lucide-solid/icons/list-filter";
 export { default as TriangleAlert } from "lucide-solid/icons/triangle-alert";
 export { default as Info } from "lucide-solid/icons/info";
 export { default as Trash } from "lucide-solid/icons/trash";
+export { default as Upload } from "lucide-solid/icons/upload";
+export { default as FileText } from "lucide-solid/icons/file-text";
+export { default as Paperclip } from "lucide-solid/icons/paperclip";
+export { default as Settings } from "lucide-solid/icons/settings";
+// circle-help is an alias with no types of its own; circle-question-mark is the same drawing.
+export { default as CircleHelp } from "lucide-solid/icons/circle-question-mark";
+export { default as LogOut } from "lucide-solid/icons/log-out";
+export { default as Sun } from "lucide-solid/icons/sun";
+export { default as Monitor } from "lucide-solid/icons/monitor";
+export { default as Moon } from "lucide-solid/icons/moon";
+export { default as User } from "lucide-solid/icons/user";

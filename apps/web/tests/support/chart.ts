@@ -25,9 +25,16 @@ export async function openAccount(page: Page, name: string): Promise<void> {
   await expect(page.getByRole("heading", { level: 1, name, exact: true })).toBeVisible();
 }
 
-/** Open the Account details fold of an account's page (what changes the account is in it). */
+/** Open the Details tab of an account's page (code, type, tax line, opened/closed dates). */
 export async function openAccountDetails(page: Page): Promise<void> {
-  const fold = page.getByRole("button", { name: "Account details", exact: true });
-  if ((await fold.getAttribute("aria-expanded")) !== "true") await fold.click();
-  await expect(fold).toHaveAttribute("aria-expanded", "true");
+  const tab = page.getByRole("tab", { name: "Details", exact: true });
+  if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+}
+
+/** Open the More actions menu in an account's page header (Export CSV, Edit tags, Watch). */
+export async function openAccountMenu(page: Page) {
+  const button = page.getByRole("button", { name: /^More actions for / });
+  await button.click();
+  return button;
 }

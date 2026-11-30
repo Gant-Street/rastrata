@@ -92,9 +92,13 @@ function Register(props: { data?: Partial<AccountRegisterData>; ledger?: boolean
       <PageHeader
         title="Business checking"
         description={
-          props.ledger
-            ? undefined
-            : "13,352.36 in your books · Bank says 13,401.12 as of Mar 24, 2026 · 2 to review"
+          props.ledger ? undefined : (
+            <span class="rt-bank-row-line">
+              <span>13,352.36 in your books</span>
+              <span>Bank says 13,401.12 as of Mar 24, 2026</span>
+              <span class="rt-bank-row-waiting">2 to review</span>
+            </span>
+          )
         }
         back={{ label: "Accounts", href: "/accounts" }}
       />

@@ -414,8 +414,10 @@ const coreDefinitions: Readonly<Record<string, Schema>> = {
       source: ref("JournalSource"),
       /** Optional evidence reference recorded on the entry's source event (plain untrusted text). */
       evidenceReference: text(1000),
-      /** Optional supporting workpaper note carried from the posted draft. Untrusted plain text. */
+      /** Optional supporting workpaper note carried from the posted draft or appended via entries.annotate. Untrusted plain text. */
       workpaper: text(16_000),
+      /** Optional append-only substantiation (workpaper, external reference, payee override, tax tag, attachments). */
+      annotation: ref("EntryAnnotationView"),
       lines: array(ref("EntryLine")),
     },
     [

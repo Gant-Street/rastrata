@@ -78,11 +78,11 @@ function RecordPage(props: {
     <section class="rt-recon-page">
       <PageHeader
         title={props.card ? "Card" : "Checking"}
-        back={{ label: "Reconcile", href: "/reconcile" }}
+        status={props.voided ? <Status tone="neutral">Voided</Status> : undefined}
         description={
           <>
-            Statement ending <strong>{formatDate("2026-01-31")}</strong>{" "}
-            <Status tone="neutral">{props.voided ? "Voided" : "Completed"}</Status>
+            Statement ending <strong>{formatDate("2026-01-31")}</strong>, completed{" "}
+            {formatDate("2026-02-02")}
           </>
         }
         actions={<ReconcileReportButton state={file()} onDownload={press} />}

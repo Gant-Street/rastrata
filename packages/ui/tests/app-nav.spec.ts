@@ -65,12 +65,12 @@ test("+ New is a menu: one short list of what can be started, and the keyboard w
   await page.goto(story("transactions"));
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   const create = nav.getByRole("button", { name: "New", exact: true });
-  const item = (name: string) => nav.getByRole("menuitem", { name, exact: true });
+  const item = (name: string) => page.getByRole("menuitem", { name, exact: true });
   await expect(create).toHaveAttribute("aria-expanded", "false");
   await expect(item("Journal entry")).toBeHidden();
   await create.click();
   await expect(create).toHaveAttribute("aria-expanded", "true");
-  const panel = nav.getByRole("menu", { name: "New" });
+  const panel = page.getByRole("menu", { name: "New" });
   await expect(panel.getByRole("menuitem")).toHaveText(["Transaction", "Journal entry", "Account"]);
   // A destination is still a link, so it opens in a new tab when asked to; a dialog is not.
   await expect(item("Journal entry")).toHaveAttribute("href", /journal\/new$/);
@@ -122,7 +122,7 @@ test("pressing elsewhere closes the open menu, and so does choosing from it", as
   await expect(create).toHaveAttribute("aria-expanded", "false");
   await create.click();
   await expect(create).toHaveAttribute("aria-expanded", "true");
-  await nav.getByRole("menuitem", { name: "Transaction", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Transaction", exact: true }).click();
   await expect(create).toHaveAttribute("aria-expanded", "false");
 });
 
@@ -137,14 +137,15 @@ test("a phone gets one Menu button holding Search, every place and New, and Esca
   await expect(menu).toBeVisible();
   await menu.click();
   await expect(menu).toHaveAttribute("aria-expanded", "true");
-  for (const name of ["Home", "Accounts", "Reports", "Settings"])
-    await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
+  const sheet = page.getByRole("dialog", { name: "Menu" });
+  for (const name of ["Home", "Accounts", "Reports", "Settings", "Help"])
+    await expect(sheet.getByRole("link", { name, exact: true })).toBeVisible();
   // The number waiting for review is in the list, beside Transactions.
-  await expect(nav.getByRole("link", { name: "Transactions 8", exact: true })).toBeVisible();
-  await expect(nav.getByRole("button", { name: "Search", exact: true })).toBeVisible();
+  await expect(sheet.getByRole("link", { name: "Transactions 8", exact: true })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Search", exact: true })).toBeVisible();
   for (const name of ["Journal entry", "Account"])
-    await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
-  await expect(nav.getByRole("button", { name: "Transaction", exact: true })).toBeVisible();
+    await expect(sheet.getByRole("link", { name, exact: true })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Transaction", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(menu).toHaveAttribute("aria-expanded", "false");
   await expect(menu).toBeFocused();
@@ -173,10 +174,40 @@ test("a book name too long for the header is cut with an ellipsis and keeps its 
   ).toBeVisible();
 });
 
-test("before a book exists the header is only the wordmark", async ({ page }) => {
+test("before a book exists the header is only the wordmark and the account menu", async ({
+  page,
+}) => {
   await page.goto(story("before-a-book"));
   await expect(page.getByRole("link", { name: "Rastrata" })).toBeVisible();
   await expect(page.getByRole("navigation")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Account/ })).toBeVisible();
+});
+
+test("Settings and Help are icons named for what they open, and the account menu holds the theme in place", async ({
+  page,
+}) => {
+  await page.goto(story("transactions"));
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  const help = nav.getByRole("link", { name: "Help", exact: true });
+  await expect(help).toHaveAttribute("title", "Help");
+  await expect(help).not.toHaveAttribute("aria-current", /.*/);
+  await expect(nav.getByRole("link", { name: "Settings", exact: true })).toHaveAttribute(
+    "title",
+    "Settings",
+  );
+  const account = page.getByRole("button", { name: "Account: eric.lawson@example.com" });
+  await expect(account).toHaveText("EL");
+  await account.click();
+  await page.locator('.rt-account-segment [title="Dark"]').click();
+  await expect(account).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
+  for (const width of [1440, 390, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    const fits = await page.evaluate(
+      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+    );
+    expect(fits, `${width} px`).toBe(true);
+  }
 });
 
 test("the tabs scroll sideways in a narrow window instead of wrapping", async ({ page }) => {

@@ -58,7 +58,7 @@ const AMOUNT_OPS = [
 ] as const;
 const IS_OPS = ["is", "not:is"] as const;
 
-export const PROVIDERS: readonly string[] = ["csv", "ofx", "qfx", "simplefin", "bank", "stripe"];
+export const PROVIDERS: readonly string[] = ["csv", "ofx", "qfx", "bank", "stripe"];
 
 export const isTextField = (field: RuleFieldName): boolean => TEXT_FIELDS.includes(field);
 

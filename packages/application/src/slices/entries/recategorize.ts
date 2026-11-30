@@ -39,6 +39,7 @@ import type {
 import { lockedPeriods } from "../../calendar/periods.ts";
 import { ApplicationError } from "../../errors.ts";
 import { sanitizeText } from "../../ingest/text.ts";
+import { proseDate } from "../../reports/dates.ts";
 import type { ApplicationService } from "../../service.ts";
 import type { ApplicationStore } from "../../storage.ts";
 import { type ActionContext, actionContext, categorizeOne, lineOf } from "../ingest/actions.ts";
@@ -171,7 +172,7 @@ function describe(row: ItemRow): Pick<
 /** The note on a transaction whose bank side is on a finished reconciliation. */
 const clearedWarning = (statementDate: string): Warning => ({
   code: "cleared_posting_corrected",
-  message: `This transaction is on a finished reconciliation (statement ending ${statementDate}). Moving it leaves the balance of the bank account as it was. The reversal and the new entry are two more items to reconcile on the next statement.`,
+  message: `This transaction is on a finished reconciliation (statement ending ${proseDate(statementDate)}). Moving it leaves the balance of the bank account as it was. The reversal and the new entry are two more items to reconcile on the next statement.`,
 });
 
 const skipWith = (
@@ -305,7 +306,7 @@ function assess(planning: Planning, row: ItemRow): Verdict {
       return skipWith(
         row,
         "fiscal_period_admission",
-        `${period.name} is closed, so a transaction dated ${date} cannot be changed. Reopen the month first.`,
+        `${period.name} is closed, so a transaction dated ${proseDate(date)} cannot be changed. Reopen the month first.`,
         accounts,
       );
   }

@@ -38,31 +38,30 @@ export function YearStartPanel(props: {
   const [plan, setPlan] = createSignal<PreparedOperation | null>(null);
   const [problem, setProblem] = createSignal("");
   const [changed, setChanged] = createSignal(false);
-  const [blocked, setBlocked] = createSignal(false);
+  const [uncertain, setUncertain] = createSignal(false);
+  const [resuming, setResuming] = createSignal(false);
 
   const sync = () => {
     try {
-      setBlocked(props.client.pending(CHANGE_WORKFLOW) !== null);
+      setUncertain(props.client.pending(CHANGE_WORKFLOW) !== null);
     } catch {
-      setBlocked(true);
+      setUncertain(true);
     }
   };
   sync();
 
-  function failed(cause: unknown) {
+  function failed(cause: unknown, keepClosed = false) {
     sync();
-    setProblem(
-      cause instanceof ApplicationRequestError && cause.uncertain
-        ? "The request did not get an answer. Resume it before changing anything else."
-        : cause instanceof Error
-          ? cause.message
-          : words.failed,
-    );
-    setStage(plan() ? "review" : "choosing");
+    if (cause instanceof ApplicationRequestError && cause.uncertain) {
+      setProblem("");
+    } else {
+      setProblem(cause instanceof Error ? cause.message : words.failed);
+    }
+    if (!keepClosed) setStage(plan() ? "review" : "choosing");
   }
 
   async function review() {
-    if (stage() === "preparing" || blocked() || chosen() === props.month) return;
+    if (stage() === "preparing" || resuming() || uncertain() || chosen() === props.month) return;
     setProblem("");
     setChanged(false);
     setStage("preparing");
@@ -72,6 +71,7 @@ export function YearStartPanel(props: {
         { fiscalYearStartMonth: chosen() },
         CHANGE_WORKFLOW,
       );
+      sync();
       if (!prepared.valid || reviewOf(prepared) === null) {
         setProblem(prepared.diagnostics.join("; ") || words.failed);
         setPlan(null);
@@ -87,7 +87,7 @@ export function YearStartPanel(props: {
 
   async function commit() {
     const current = plan();
-    if (!current?.valid || stage() === "committing" || blocked()) return;
+    if (!current?.valid || stage() === "committing" || resuming() || uncertain()) return;
     setProblem("");
     setStage("committing");
     try {
@@ -112,6 +112,50 @@ export function YearStartPanel(props: {
     }
   }
 
+  async function resume() {
+    if (resuming() || stage() === "preparing" || stage() === "committing") return;
+    setResuming(true);
+    setProblem("");
+    try {
+      const completion = await props.client.resume(CHANGE_WORKFLOW);
+      sync();
+      if (completion.name === "periods.changeYearStart") {
+        const prepared = completion.data;
+        const first = prepared.effects.calendar?.[0];
+        if (first) {
+          const month = Number(first.startsOn.split("-")[1]);
+          if (month >= 1 && month <= 12) setChosen(month);
+        }
+        if (!prepared.valid || reviewOf(prepared) === null) {
+          setProblem(prepared.diagnostics.join("; ") || words.failed);
+          setPlan(null);
+          setStage("choosing");
+          return;
+        }
+        setPlan(prepared);
+        setStage("review");
+      } else if (completion.name === "operations.commit") {
+        const receipt = completion.data;
+        if (receipt.disposition === "committed") {
+          setPlan(null);
+          setChanged(true);
+          setStage("closed");
+          props.onChanged();
+        } else {
+          setProblem(receipt.diagnostics.join("; ") || words.failed);
+          setPlan(null);
+          setStage("choosing");
+        }
+      } else {
+        props.onChanged();
+      }
+    } catch (cause) {
+      failed(cause, stage() === "closed");
+    } finally {
+      setResuming(false);
+    }
+  }
+
   return (
     <YearStartBlock
       month={props.month}
@@ -123,7 +167,9 @@ export function YearStartPanel(props: {
           : null
       }
       problem={problem()}
-      blocked={blocked()}
+      blocked={uncertain()}
+      uncertain={uncertain()}
+      resuming={resuming()}
       changed={changed()}
       onOpen={() => {
         setChosen(props.month);
@@ -144,6 +190,7 @@ export function YearStartPanel(props: {
         setProblem("");
         setStage("closed");
       }}
+      onResume={() => void resume()}
     />
   );
 }

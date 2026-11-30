@@ -1,11 +1,12 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { Button } from "../button";
+import { DateField } from "../date-field";
 import { Dialog } from "../dialog";
 import { ErrorSummary, type FormError } from "../error-summary";
 import { formatDate, formatInstant } from "../format";
-import { Details } from "../kit";
 import { Notice } from "../notice";
 import { SelectField } from "../select-field";
+import { type TabItem, Tabs } from "../tabs";
 import { TextArea, TextField } from "../text-field";
 import { hasVendorErrors, vendorErrors } from "./logic";
 import type {
@@ -67,11 +68,13 @@ const TIN_STATUS_ITEMS = [
   { value: "verified", label: words.tinVerified },
 ] as const;
 
-/** Add or change a vendor: its name, the payee texts that match it to bank lines, whether it needs a 1099
- * (and why not), the W-9, the classification, how it is paid and notes. There is no field for a taxpayer
+/** Add or change a vendor, in a sheet at the side like a payee's and an account's, in tabs: Details (its
+ * name, the payee texts that match it to bank transactions, whether it needs a 1099 and why not, the W-9,
+ * how it is paid, notes), Filing (the classification, legal name, email, TIN status and address, all
+ * optional) and, for a vendor with earlier versions, History. There is no field for a taxpayer
  * identification number and the form says never to type one. A problem is said beside its field and in a
- * summary that moves focus there; a refusal from the service is shown above the form and every answer
- * stays. Closing leaves nothing changed. */
+ * summary above the tabs, which opens the field's tab and moves focus there; a refusal from the service is
+ * shown above the form and every answer stays. Closing leaves nothing changed. */
 export function TaxVendorForm(props: {
   open: boolean;
   /** The vendor being changed, or null for a new one. */
@@ -115,35 +118,208 @@ export function TaxVendorForm(props: {
       ] as const
     ).flatMap(([id, message]) => (message ? [{ id: `tax-vendor-${id}`, message }] : []));
   });
-  const hasFilingDetails = () =>
-    Boolean(
-      props.initial.legalName ||
-        props.initial.email ||
-        (props.initial.tinStatus && props.initial.tinStatus !== "not_collected") ||
-        props.initial.addressLine1 ||
-        props.initial.addressCity ||
-        props.initial.addressPostalCode,
-    );
+  const [tab, setTab] = createSignal<"details" | "filing" | "history">("details");
+  /** Typed into: a stray click beside the sheet then leaves the answers where they are. */
+  const dirty = () => JSON.stringify(values()) !== JSON.stringify(props.initial);
   const submit = () => {
+    if (props.saving) return;
     const errors = vendorErrors(values());
     setShown(errors);
     if (hasVendorErrors(errors)) {
+      // The summary's links move focus to a field, so the field's tab is the one open: the details'
+      // first, since they come first in the summary.
+      const inDetails = Boolean(errors.name || errors.payees || errors.reason || errors.w9On);
+      setTab(inDetails ? "details" : "filing");
       setAttempt((count) => count + 1);
       return;
     }
     props.onSave(values());
   };
+  const history = () => (props.vendor ? (props.history ?? []) : []);
+  const details = (
+    <div class="rt-stack">
+      <TextField
+        id="tax-vendor-name"
+        label={words.formName}
+        value={values().name}
+        maxLength={120}
+        required
+        {...maybeError(shown().name)}
+        onInput={(event) => set("name", event.currentTarget.value)}
+      />
+      <TextArea
+        id="tax-vendor-payees"
+        label={words.formPayees}
+        hint={words.formPayeesHint}
+        rows={3}
+        value={values().payees}
+        {...maybeError(shown().payees)}
+        onInput={(event) => set("payees", event.currentTarget.value)}
+      />
+      <SelectField
+        label={words.formReporting}
+        items={REPORTING_ITEMS}
+        value={values().reporting}
+        onChange={(value) => set("reporting", value as TaxVendorReporting)}
+      />
+      <Show when={values().reporting === "no"}>
+        <SelectField
+          label={words.formReason}
+          items={REASON_ITEMS}
+          value={values().reason}
+          {...maybeError(shown().reason)}
+          onChange={(value) => set("reason", value as TaxVendorReason)}
+        />
+      </Show>
+      <div class="rt-tax-formrow">
+        <SelectField
+          label={words.formW9}
+          items={W9_ITEMS}
+          value={values().w9}
+          onChange={(value) => set("w9", value as TaxVendorW9)}
+        />
+        <Show when={values().w9 === "received"}>
+          <DateField
+            id="tax-vendor-w9On"
+            label={words.formW9On}
+            value={values().w9On}
+            {...maybeError(shown().w9On)}
+            onChange={(value) => set("w9On", value)}
+          />
+        </Show>
+      </div>
+      <SelectField
+        label={words.formPaidBy}
+        items={PAID_BY_ITEMS}
+        value={values().paidBy}
+        onChange={(value) => set("paidBy", value as TaxVendorPaidBy)}
+      />
+      <TextArea
+        id="tax-vendor-notes"
+        label={words.formNotes}
+        rows={2}
+        maxLength={500}
+        value={values().notes}
+        onInput={(event) => set("notes", event.currentTarget.value)}
+      />
+    </div>
+  );
+  const filing = (
+    <div class="rt-stack">
+      <SelectField
+        label={words.formClassification}
+        items={CLASSIFICATION_ITEMS}
+        value={values().classification === "" ? "none" : values().classification}
+        onChange={(value) =>
+          set("classification", value === "none" ? "" : (value as TaxVendorClassification))
+        }
+      />
+      <TextField
+        id="tax-vendor-legalName"
+        label={words.formLegalName}
+        hint={words.formLegalNameHint}
+        maxLength={200}
+        value={values().legalName ?? ""}
+        onInput={(event) => set("legalName", event.currentTarget.value)}
+      />
+      <div class="rt-tax-formrow">
+        <TextField
+          id="tax-vendor-email"
+          type="email"
+          label={words.formEmail}
+          maxLength={254}
+          value={values().email ?? ""}
+          {...maybeError(shown().email)}
+          onInput={(event) => set("email", event.currentTarget.value)}
+        />
+        <SelectField
+          label={words.formTinStatus}
+          hint={words.formTinStatusHint}
+          items={TIN_STATUS_ITEMS}
+          value={values().tinStatus ?? "not_collected"}
+          onChange={(value) => set("tinStatus", value as TaxVendorTinStatus)}
+        />
+      </div>
+      <TextField
+        id="tax-vendor-addressLine1"
+        label={words.formAddressLine1}
+        maxLength={200}
+        value={values().addressLine1 ?? ""}
+        onInput={(event) => set("addressLine1", event.currentTarget.value)}
+      />
+      <TextField
+        id="tax-vendor-addressLine2"
+        label={words.formAddressLine2}
+        maxLength={200}
+        value={values().addressLine2 ?? ""}
+        onInput={(event) => set("addressLine2", event.currentTarget.value)}
+      />
+      <div class="rt-tax-formrow">
+        <TextField
+          id="tax-vendor-addressCity"
+          label={words.formAddressCity}
+          maxLength={120}
+          value={values().addressCity ?? ""}
+          onInput={(event) => set("addressCity", event.currentTarget.value)}
+        />
+        <TextField
+          id="tax-vendor-addressState"
+          label={words.formAddressState}
+          maxLength={40}
+          value={values().addressState ?? ""}
+          onInput={(event) => set("addressState", event.currentTarget.value)}
+        />
+        <TextField
+          id="tax-vendor-addressPostalCode"
+          label={words.formAddressPostal}
+          maxLength={20}
+          value={values().addressPostalCode ?? ""}
+          onInput={(event) => set("addressPostalCode", event.currentTarget.value)}
+        />
+      </div>
+    </div>
+  );
+  const historyList = (
+    <section class="rt-tax-history" aria-label={words.formHistory}>
+      <ol>
+        <For each={history()}>
+          {(version) => (
+            <li>
+              {formatInstant(version.recordedAt)} — {version.name}
+              <Show when={version.w9On}> (W-9 {formatDate(version.w9On as string)})</Show>
+            </li>
+          )}
+        </For>
+      </ol>
+    </section>
+  );
+  // The same three items each time, so a tab that appears (the history, once it is read) leaves the others
+  // and what was typed in them where they are.
+  const detailsTab: TabItem = { value: "details", label: words.formTabDetails, content: details };
+  const filingTab: TabItem = { value: "filing", label: words.formTabFiling, content: filing };
+  const historyTab: TabItem = { value: "history", label: words.formHistory, content: historyList };
+  const tabs = createMemo<TabItem[]>(() =>
+    history().length > 0 ? [detailsTab, filingTab, historyTab] : [detailsTab, filingTab],
+  );
   return (
     <Dialog
       open={props.open}
+      placement="end"
+      class="rt-tax-vendorsheet"
+      closeOnInteractOutside={!dirty()}
       onOpenChange={(open) => {
-        if (!open) props.onClose();
+        if (!open && !props.saving) props.onClose();
       }}
       title={props.vendor ? words.formVendorEdit : words.formVendorNew}
       closeLabel={words.formDialogClose}
       footer={
         <>
-          <Button variant="quiet" label={words.formCancel} onClick={props.onClose} />
+          <Button
+            variant="quiet"
+            label={words.formCancel}
+            disabled={props.saving ?? false}
+            onClick={props.onClose}
+          />
           <Button
             variant="primary"
             label={words.formSave}
@@ -168,169 +344,13 @@ export function TaxVendorForm(props: {
         <Show when={summary().length > 0}>
           <ErrorSummary errors={summary()} attempt={attempt()} />
         </Show>
-        <TextField
-          id="tax-vendor-name"
-          label={words.formName}
-          value={values().name}
-          maxLength={120}
-          required
-          {...maybeError(shown().name)}
-          onInput={(event) => set("name", event.currentTarget.value)}
+        <Tabs
+          label={words.formTabsLabel}
+          items={tabs()}
+          value={tab()}
+          onChange={(value) => setTab(value as "details" | "filing" | "history")}
         />
-        <TextArea
-          id="tax-vendor-payees"
-          label={words.formPayees}
-          hint={words.formPayeesHint}
-          rows={3}
-          value={values().payees}
-          {...maybeError(shown().payees)}
-          onInput={(event) => set("payees", event.currentTarget.value)}
-        />
-        <SelectField
-          label={words.formReporting}
-          items={REPORTING_ITEMS}
-          value={values().reporting}
-          onChange={(value) => set("reporting", value as TaxVendorReporting)}
-        />
-        <Show when={values().reporting === "no"}>
-          <SelectField
-            label={words.formReason}
-            items={REASON_ITEMS}
-            value={values().reason}
-            placeholder=" "
-            {...maybeError(shown().reason)}
-            onChange={(value) => set("reason", value as TaxVendorReason)}
-          />
-        </Show>
-        <div class="rt-tax-formrow">
-          <SelectField
-            label={words.formW9}
-            items={W9_ITEMS}
-            value={values().w9}
-            onChange={(value) => set("w9", value as TaxVendorW9)}
-          />
-          <TextField
-            id="tax-vendor-w9On"
-            label={words.formW9On}
-            hint={words.formW9OnHint}
-            inputMode="numeric"
-            value={values().w9On}
-            {...maybeError(shown().w9On)}
-            onInput={(event) => set("w9On", event.currentTarget.value)}
-          />
-        </div>
-        <SelectField
-          label={words.formClassification}
-          items={CLASSIFICATION_ITEMS}
-          value={values().classification === "" ? "none" : values().classification}
-          onChange={(value) =>
-            set("classification", value === "none" ? "" : (value as TaxVendorClassification))
-          }
-        />
-        <SelectField
-          label={words.formPaidBy}
-          items={PAID_BY_ITEMS}
-          value={values().paidBy}
-          onChange={(value) => set("paidBy", value as TaxVendorPaidBy)}
-        />
-        <TextArea
-          id="tax-vendor-notes"
-          label={words.formNotes}
-          hint={words.formNotesHint}
-          rows={2}
-          maxLength={500}
-          value={values().notes}
-          onInput={(event) => set("notes", event.currentTarget.value)}
-        />
-        <Details summary={words.formFilingDetails} defaultOpen={hasFilingDetails()}>
-          <div class="rt-stack">
-            <TextField
-              id="tax-vendor-legalName"
-              label={words.formLegalName}
-              hint={words.formLegalNameHint}
-              maxLength={200}
-              value={values().legalName ?? ""}
-              onInput={(event) => set("legalName", event.currentTarget.value)}
-            />
-            <div class="rt-tax-formrow">
-              <TextField
-                id="tax-vendor-email"
-                type="email"
-                label={words.formEmail}
-                maxLength={254}
-                value={values().email ?? ""}
-                {...maybeError(shown().email)}
-                onInput={(event) => set("email", event.currentTarget.value)}
-              />
-              <SelectField
-                label={words.formTinStatus}
-                hint={words.formTinStatusHint}
-                items={TIN_STATUS_ITEMS}
-                value={values().tinStatus ?? "not_collected"}
-                onChange={(value) => set("tinStatus", value as TaxVendorTinStatus)}
-              />
-            </div>
-            <TextField
-              id="tax-vendor-addressLine1"
-              label={words.formAddressLine1}
-              maxLength={200}
-              value={values().addressLine1 ?? ""}
-              onInput={(event) => set("addressLine1", event.currentTarget.value)}
-            />
-            <TextField
-              id="tax-vendor-addressLine2"
-              label={words.formAddressLine2}
-              maxLength={200}
-              value={values().addressLine2 ?? ""}
-              onInput={(event) => set("addressLine2", event.currentTarget.value)}
-            />
-            <div class="rt-tax-formrow">
-              <TextField
-                id="tax-vendor-addressCity"
-                label={words.formAddressCity}
-                maxLength={120}
-                value={values().addressCity ?? ""}
-                onInput={(event) => set("addressCity", event.currentTarget.value)}
-              />
-              <TextField
-                id="tax-vendor-addressState"
-                label={words.formAddressState}
-                maxLength={40}
-                value={values().addressState ?? ""}
-                onInput={(event) => set("addressState", event.currentTarget.value)}
-              />
-              <TextField
-                id="tax-vendor-addressPostalCode"
-                label={words.formAddressPostal}
-                maxLength={20}
-                value={values().addressPostalCode ?? ""}
-                onInput={(event) => set("addressPostalCode", event.currentTarget.value)}
-              />
-            </div>
-          </div>
-        </Details>
       </form>
-      <Show when={props.vendor}>
-        <section class="rt-tax-history" aria-label={words.formHistory}>
-          <h3>{words.formHistory}</h3>
-          <Show
-            when={(props.history?.length ?? 0) > 0}
-            fallback={<p class="rt-hint">{words.formHistoryNone}</p>}
-          >
-            <ol>
-              <For each={props.history}>
-                {(version) => (
-                  <li>
-                    Version {version.version}, {formatInstant(version.recordedAt)}, by{" "}
-                    {version.principal}: {version.name}
-                    <Show when={version.w9On}>, W-9 {formatDate(version.w9On as string)}</Show>
-                  </li>
-                )}
-              </For>
-            </ol>
-          </Show>
-        </section>
-      </Show>
     </Dialog>
   );
 }

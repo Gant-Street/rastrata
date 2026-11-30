@@ -31,8 +31,8 @@ export function safetyHost(service: ApplicationService): SafetyHost {
       "backup_unavailable",
       // A runtime that makes exports and no backups is a hosted one: it keeps the history of the books itself, which is what a person is to be told.
       service.host.exports
-        ? "This service keeps the history of the books itself, so there are no backups to make or check here. To keep a copy of your own, make an export (export.create)."
-        : "This runtime cannot make backups or exports. Run the local application service (bun run dev:api) to use them.",
+        ? "This service keeps the history of your books itself, so there are no backups to make or check here. To keep a copy of your own, make an export."
+        : "Backups and exports are not available in this setup.",
       501,
     );
   return host;
@@ -44,7 +44,7 @@ export function exportHost(service: ApplicationService): ExportHost {
   if (!host)
     throw new ApplicationError(
       "backup_unavailable",
-      "This runtime cannot make exports. Run the local application service (bun run dev:api) to use them.",
+      "Exports are not available in this setup.",
       501,
     );
   return host;
@@ -112,7 +112,7 @@ async function pickBackup(service: ApplicationService, backupId?: string): Promi
     throw new ApplicationError(
       "backup_not_found",
       backupId
-        ? `There is no backup ${backupId}. Use backup.list to see the backups.`
+        ? "That backup was not found. Check your list of backups and try again."
         : "There are no backups yet. Create one first.",
       404,
     );

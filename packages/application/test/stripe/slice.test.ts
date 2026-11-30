@@ -86,7 +86,9 @@ test("before anything is configured, status resolves each role from the chart's 
     state: "missing",
     accountId: null,
   });
-  expect(roleOf(roles, "stripe.adjustments").problem).toMatch(/role key stripe\.adjustments/);
+  expect(roleOf(roles, "stripe.adjustments").problem).toMatch(
+    /No account is chosen for Other Stripe adjustments/,
+  );
   expect(data.account).toBeNull();
   expect(data.balance.snapshot).toBeNull();
   expect(data.balance.explanation).toMatch(/has not been read yet/);
@@ -111,8 +113,8 @@ test("the first configure keeps nothing the owner did not choose, says which acc
     7,
   );
   const notes = first.body.data.notes.join(" ");
-  expect(notes).toMatch(/Taken from the chart's role keys/);
-  expect(notes).toMatch(/refunds is account 4100/);
+  expect(notes).toMatch(/Matched from your chart of accounts/);
+  expect(notes).toMatch(/Refunds \(4100\)/);
   expect(notes).toMatch(/You can sync now/);
   expect(notes).toMatch(/No account is chosen for other Stripe adjustments/);
   const second = await w.call(
@@ -221,18 +223,18 @@ test("a book whose accounts carry no role keys is told which roles are missing, 
       accountId: null,
       required: true,
     });
-    expect(roleOf(roles, role).problem).toContain(`role key ${role}`);
+    expect(roleOf(roles, role).problem).toContain("Choose one in Stripe settings");
   }
   const notes = configured.body.data.notes.join(" ");
   expect(notes).toMatch(
-    /No account is chosen for Stripe fees, and no open account carries the role key stripe\.fees/,
+    /No account is chosen for Stripe fees\. Choose one in Stripe settings or assign that role in your chart of accounts\./,
   );
-  expect(notes).toMatch(/Stripe cannot sync until these accounts are settled/);
+  expect(notes).toMatch(/Stripe cannot sync until these accounts are chosen/);
   // The sync says the same, and asks Stripe nothing.
   const blocked = await w.call("stripe.sync", {}, uuid());
   expect(blocked.status).toBe(409);
   expect(blocked.body.error.code).toBe("stripe_not_configured");
-  expect(blocked.body.error.message).toContain("stripe.fees");
+  expect(blocked.body.error.message).toContain("Stripe fees");
   expect(w.stripe.seen).toEqual([]);
   // Choosing the accounts here settles it; the chart's keys were never needed.
   const choose = await w.call(
@@ -319,15 +321,16 @@ test("a book that was never told otherwise reads Stripe with the defaults, and t
     salesTax: "stripe",
   });
   expect(settled.settings.syncFrom).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-  // A later change of the options is a change, not a first save: the first day is fixed by then.
+  // The first day stays adjustable after syncing: moving it earlier resets the cursor cleanly.
   const moved = await w.call("stripe.configure", { syncFrom: "2026-01-15" }, uuid());
-  expect(moved.body.error.code).toBe("stripe_start_fixed");
+  expect(moved.status).toBe(200);
+  expect(moved.body.data.settings.syncFrom).toBe("2026-01-15");
   // What a book cannot know is still asked: an account for a role its chart does not name.
   const bare = await fresh({ book: UNTAGGED_BOOK });
   const asked = await bare.call("stripe.sync", {}, uuid());
   expect(asked.status).toBe(409);
   expect(asked.body.error.code).toBe("stripe_not_configured");
-  expect(asked.body.error.message).toContain("stripe.fees");
+  expect(asked.body.error.message).toContain("Stripe fees");
   expect(bare.stripe.seen).toEqual([]);
   expect((await bare.call("stripe.status")).body.data.configured).toBe(false);
 });
@@ -338,7 +341,7 @@ test("a sync without a key says exactly what to do", async () => {
   const missing = await keyless.call("stripe.sync", {}, uuid());
   expect(missing.status).toBe(409);
   expect(missing.body.error.code).toBe("stripe_key_missing");
-  expect(missing.body.error.message).toMatch(/RASTRATA_STRIPE_KEY|stripe\.key/);
+  expect(missing.body.error.message).toMatch(/read-only Stripe key/);
   expect(keyless.stripe.seen).toEqual([]);
 });
 
@@ -659,20 +662,26 @@ test("only one sync runs at a time", async () => {
   expect(w.port.items.size).toBe(30);
 });
 
-test("the first day cannot move after lines were imported, and settings survive", async () => {
+test("the first day can move forward or backward after lines were imported, without duplicates", async () => {
   const w = await fresh();
   await w.call("stripe.configure", { syncFrom: "2026-03-01" }, uuid());
   await w.call("stripe.sync", {}, uuid());
-  const moved = await w.call("stripe.configure", { syncFrom: "2026-02-01" }, uuid());
-  expect(moved.status).toBe(409);
-  expect(moved.body.error.code).toBe("stripe_start_fixed");
-  const same = await w.call(
+  // Moving earlier is allowed, resets the cursor, and re-syncing adds no duplicates.
+  const earlier = await w.call("stripe.configure", { syncFrom: "2026-02-01" }, uuid());
+  expect(earlier.status).toBe(200);
+  expect(earlier.body.data.settings.syncFrom).toBe("2026-02-01");
+  const resync = await w.call("stripe.sync", {}, uuid());
+  expect(resync.status).toBe(200);
+  expect(resync.body.data.run.disposition).toBe("complete");
+  // Moving later is allowed too, and other settings survive.
+  const later = await w.call(
     "stripe.configure",
     { syncFrom: "2026-03-01", matchWindowDays: 1 },
     uuid(),
   );
-  expect(same.body.ok).toBe(true);
-  expect(same.body.data.settings.matchWindowDays).toBe(1);
+  expect(later.body.ok).toBe(true);
+  expect(later.body.data.settings.syncFrom).toBe("2026-03-01");
+  expect(later.body.data.settings.matchWindowDays).toBe(1);
 });
 
 test("a book with the optional adjustments account resolves it and the payout that carries an adjustment can be proposed", async () => {

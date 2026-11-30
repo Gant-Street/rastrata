@@ -355,7 +355,14 @@ test("the account a read acts for is named in a header, the key is sent as a bea
   expect(headers["stripe-account"]).toBe("acct_1Customer0001");
   expect(headers["stripe-version"]).toBe("2026-09-30.endive");
   expect(init.method).toBe("GET");
-  expect(init.redirect).toBe("error");
+  expect(init.redirect).toBe("manual");
+});
+
+test("a redirect from Stripe is refused without being followed", async () => {
+  const redirecting = (async () =>
+    answerOf(302, "", { location: "https://evil.example/" })) as unknown as typeof fetch;
+  const get = stripeGetter({ key: KEY, fetch: redirecting, attempts: 1 });
+  expect(await get("/v1/account", "2026-09-30.endive").catch((e) => e)).toBeInstanceOf(PullError);
 });
 
 test("a read outside the lane is refused before anything is sent", async () => {
@@ -374,4 +381,14 @@ test("a read outside the lane is refused before anything is sent", async () => {
   ])
     expect(await get(request, "2026-09-30.endive").catch((e) => e)).toBeInstanceOf(PullError);
   expect(calls).toBe(0);
+});
+
+test("fetch is called without an object receiver so Cloudflare Workers native fetch never throws Illegal invocation", async () => {
+  const strictFetch = async function (this: unknown) {
+    if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");
+    return answerOf(200, '{"id":"acct_123"}');
+  } as unknown as typeof fetch;
+  const get = stripeGetter({ key: KEY, fetch: strictFetch, attempts: 1 });
+  const got = await get("/v1/account", "2026-09-30.endive");
+  expect(got.status).toBe(200);
 });

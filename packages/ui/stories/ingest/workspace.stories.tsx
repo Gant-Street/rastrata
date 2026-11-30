@@ -10,6 +10,7 @@ import {
   type InboxDetailView,
   type InboxFilterState,
   type InboxItemView,
+  type InboxPendingView,
   type InboxProgress,
   type InboxTab,
   InboxWorkspace,
@@ -31,6 +32,7 @@ import {
 
 type Scenario = {
   items?: InboxItemView[];
+  pending?: InboxPendingView[];
   counts?: InboxCountsView;
   matching?: number;
   /** The view of the page: what waits for review, what is ready to post, what was set aside. */
@@ -139,6 +141,28 @@ function Harness(props: Scenario) {
       title: `Undone: ${ids.length} waiting for review again (preview: nothing was stored).`,
       lines: [],
     });
+  const demoEvidence = async () => ({
+    blob: new Blob(
+      [
+        JSON.stringify(
+          {
+            merchant: "Apple Services",
+            date: "2026-11-18",
+            items: [{ description: "iPhone Duo", quantity: 1, total: "2181.91" }],
+            subtotal: "2010.98",
+            tax: "170.93",
+            total: "2181.91",
+          },
+          null,
+          2,
+        ),
+      ],
+      { type: "application/json" },
+    ),
+    mediaType: "application/json",
+    filename: "2026-11-18-apple-services-receipt.json",
+  });
+
   return (
     <UiProvider locale={props.locale ?? "en-US"}>
       <div class="rt-theme rt-inbox-story">
@@ -157,6 +181,7 @@ function Harness(props: Scenario) {
           sources={props.withSources === false ? [] : sources}
           accounts={accounts}
           items={pageItems()}
+          pending={props.pending}
           matching={matching()}
           suggestions={props.suggestions ?? view().filter((row) => row.suggestion).length}
           mode={props.mode ?? "post"}
@@ -184,6 +209,7 @@ function Harness(props: Scenario) {
           detail={detail()}
           onRetryDetail={() => undefined}
           actions={actions}
+          onLoadEvidence={demoEvidence}
           {...(props.undo === false ? {} : { onUndo: undo })}
           busy={props.busy ?? false}
           progress={props.progress ?? null}
@@ -412,3 +438,105 @@ export const PostedWithUndo: Story = { args: { listing: "posted", active: 0 } };
 
 /** Without Undo (a place that cannot take things back) the list shows no button for it. */
 export const PostedWithoutUndo: Story = { args: { listing: "posted", undo: false } };
+
+/** Ramp corporate card transaction carrying a cardholder memo, merchant category, opaque provider UUID,
+ * and an attached receipt with inline View and Download actions. */
+export const RampWithReceipt: Story = {
+  args: {
+    items: [
+      {
+        id: "ramp-item-1",
+        status: "new",
+        ledgerAccountId: "2010",
+        batchId: "batch-ramp-1",
+        flags: [],
+        proposalCount: 0,
+        ingestedAt: "2026-11-18T18:00:00Z",
+        line: {
+          kind: "bankLine",
+          provider: "ramp",
+          accountKey: "ramp:willow:card:usd",
+          providerId: "79e0a9ae-d5dd-4880-9d83-56a0ecc72e37",
+          rawIndex: 0,
+          date: "2026-11-18",
+          amount: "-2181.91",
+          currency: "USD",
+          description: "APPLE.COM/US",
+          counterparty: "Apple Services",
+          reference: "79e0a9ae-d5dd-4880-9d83-56a0ecc72e37",
+          memo: "iPhone Duo\nCardholder: Maya Chen | Ramp category: Electronics",
+          attachments: [
+            {
+              sha256: "a".repeat(64),
+              kind: "receipt",
+              filename: "ramp-receipt-a14fc6cd-3061-4b52-8b69-55b422847497.pdf",
+              summary: "Apple Services — iPhone Duo, Total $2,181.91",
+            },
+          ],
+        },
+      },
+      ...lines.slice(0, 4),
+    ],
+    counts: counts({ toReview: 5, total: 5 }),
+    active: 0,
+    pinned: true,
+    withSources: false,
+  },
+};
+
+/** Unsettled bank and card authorizations sit read-only above settled review rows with a square Pending cell. */
+export const PendingAuthorizations: Story = {
+  args: {
+    pending: [
+      {
+        id: "ramp\u0000ramp:card:usd\u0000auth-1",
+        provider: "ramp",
+        accountKey: "ramp:card:usd",
+        providerId: "auth-1",
+        ledgerAccountId: "2000",
+        date: "2026-03-21",
+        amount: "-48.20",
+        currency: "USD",
+        description: "LINEAR.APP",
+        counterparty: "Linear",
+        seenAt: "2026-03-21T16:10:00Z",
+      },
+      {
+        id: "bank\u0000bank:1000\u0000auth-2",
+        provider: "bank",
+        accountKey: "bank:1000",
+        providerId: "auth-2",
+        ledgerAccountId: "1000",
+        date: "2026-03-21",
+        amount: "-124.50",
+        currency: "USD",
+        description: "DELTA AIR LINES ATLANTA GA",
+        seenAt: "2026-03-21T15:02:00Z",
+      },
+    ],
+  },
+};
+
+/** When all settled transactions have been reviewed, pending holds remain visible without checkboxes or empty states. */
+export const PendingOnly: Story = {
+  args: {
+    items: lines.filter((row) => row.status !== "new" && row.status !== "proposed"),
+    counts: counts({ toReview: 0, new: 0, proposed: 0, pending: 1 }),
+    detail: "none",
+    pending: [
+      {
+        id: "ramp\u0000ramp:card:usd\u0000auth-3",
+        provider: "ramp",
+        accountKey: "ramp:card:usd",
+        providerId: "auth-3",
+        ledgerAccountId: "2000",
+        date: "2026-03-21",
+        amount: "-48.20",
+        currency: "USD",
+        description: "LINEAR.APP",
+        counterparty: "Linear",
+        seenAt: "2026-03-21T16:10:00Z",
+      },
+    ],
+  },
+};

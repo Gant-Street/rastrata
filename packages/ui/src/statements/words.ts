@@ -18,15 +18,19 @@ export const words = {
   accountsFailed: "Your accounts could not be loaded. Try again.",
 
   fileTitle: "Choose the file",
-  dropTitle: "Drop the file here",
+  dropTitle: "Upload a statement file",
+  dropAction: "Click to upload",
+  dropRest: "or drag and drop a file",
+  dropRestMultiple: "or drag and drop files",
+  dropFormats: "CSV, XLSX, OFX, QFX, or QBO (up to 16 MB)",
   dropOr: "or",
   choose: "Choose a file",
   chooseAnother: "Choose a different file",
-  dropActive: "Release to use this file",
+  replaceFile: "Replace",
+  dropActive: "Drop to upload",
   dropLabel: "Statement file",
   dropOne: "Drop one file at a time.",
-  tooLarge:
-    "That file is larger than 16 MiB. Download a shorter date range and import it in parts.",
+  tooLarge: "That file is larger than 16 MB. Download a shorter date range and import it in parts.",
   empty: "That file is empty.",
   notStatement: (kind: string) =>
     `That looks like ${kind}, which cannot be imported. Download the statement as CSV, XLSX, OFX, QFX or QBO from your bank instead.`,
@@ -61,16 +65,19 @@ export const words = {
         ? "Every transaction in this file was already imported."
         : `${found.fresh} new ${found.fresh === 1 ? "transaction" : "transactions"}${found.range ? `, ${found.range}` : ""}.`,
       found.fresh > 0 && found.already > 0 ? `${found.already} already imported.` : "",
-      found.keptOut > 0 ? `${found.keptOut} kept out.` : "",
+      found.keptOut > 0 ? `${found.keptOut} skipped.` : "",
       found.leftOut > 0 ? `${found.leftOut} ${found.leftOut === 1 ? "row" : "rows"} left out.` : "",
       found.endsAt ? `The statement ends at ${found.endsAt}.` : "",
     ]
       .filter(Boolean)
       .join(" "),
-  details: "Details",
-  /** Beside "Details" while it is shut: what is inside, in a few words. */
-  detailsPreview: (how: string, csv: boolean) =>
-    [how, "balance check", csv ? "columns" : ""].filter(Boolean).join(" · "),
+  /** The button, and the title of the sheet it opens, with how the file was read, its columns and the rarer
+   * options. A file with no columns of its own (OFX) has only the options. */
+  optionsButton: (csv: boolean) => (csv ? "Columns & options" : "Import options"),
+  closeOptions: "Close",
+  /** The balance check in one line, under what was found. */
+  balanceAgrees: "Balance check: the statement and your books agree.",
+  balanceOff: (amount: string) => `Balance check: a difference of ${amount}.`,
   readAs: "How the file was read",
   totals: "In this file",
   presetNote: (name: string) => `Read as the ${name} layout.`,
@@ -88,7 +95,7 @@ export const words = {
 
   newLines: "New transactions",
   alreadyImported: "Already imported",
-  keptOut: "Kept out on purpose",
+  keptOut: "Skipped",
   rowsLeftOut: "Rows left out",
   moneyIn: "Money in",
   moneyOut: "Money out",
@@ -103,7 +110,7 @@ export const words = {
   balanceReported: (date: string) => `The file says the balance was on ${formatDate(date)}`,
   balanceBooks: "Your books show",
   balanceWaiting: "Waiting for review",
-  balanceKept: "Kept out of the books",
+  balanceKept: "Skipped",
   balanceDifference: "Difference",
   balanceDiffers: "Until your opening balance is entered, a difference of that size is expected.",
   balanceUnmapped: "Not compared yet: this account has not been matched to a bank account.",
@@ -166,7 +173,7 @@ export const words = {
   chooseColumn: "Choose a column",
   stillToChoose: (parts: string) => `Still to choose: ${parts}.`,
   columnOption: (index: number, header: string, sample: string) =>
-    `${index}. ${header || "(no header)"}${sample ? ` · ${sample}` : ""}`,
+    `${index}. ${header || "(no header)"}${sample ? ` — ${sample}` : ""}`,
   saveProfile: "Save these choices for this account",
   profileName: "Name for these choices",
   profileSaved: (name: string) => `Saved as “${name}”.`,
@@ -175,12 +182,12 @@ export const words = {
 
   startOn: "Start date",
   startOnHint: "Transactions dated before this day are kept out.",
-  catchUp: "Adopt this file as history",
-  catchUpHint: "For months you entered by hand: nothing waits for review.",
+  catchUp: "Mark as already recorded",
+  catchUpHint: "For months already entered by hand — transactions will not wait for review.",
   moreOptions: "More options",
   startOptions: "Start date and history",
-  ignoreIds: "Ignore the bank's transaction ids",
-  ignoreIdsHint: "Only for a bank that repeats an id on different transactions.",
+  ignoreIds: "Allow duplicate bank IDs",
+  ignoreIdsHint: "Use only if your bank reuses the same ID on different transactions.",
   flipBalance: "Flip the sign of the statement balance",
   flipBalanceHint: "Only for a card issuer that shows what you owe as a positive balance.",
 
@@ -190,7 +197,7 @@ export const words = {
   showNew: "New transactions",
   showDuplicate: "Already imported",
   showOverlap: "Same date, amount and text as an earlier transaction",
-  showExcluded: "Kept out on purpose",
+  showExcluded: "Skipped",
   showProblems: "Transactions to look at",
   columnRow: "Row",
   columnDate: "Date",
@@ -199,7 +206,7 @@ export const words = {
   columnStatus: "Status",
   statusDuplicate: "Already imported",
   statusOverlap: "Already imported",
-  statusExcluded: "Kept out",
+  statusExcluded: "Skipped",
   statusInvalid: "Refused",
   noLinesFilter: "No transactions match this filter.",
   sampleScroll: "Transactions in this file, scroll horizontally on narrow screens",
@@ -228,11 +235,12 @@ export const words = {
     count === 0
       ? "Nothing new was imported"
       : `${count} ${count === 1 ? "transaction is" : "transactions are"} waiting for review`,
-  openInbox: "Open For review",
+  openInbox: "Review transactions",
   importAnother: "Import another file",
-  uncertainTitle: "The result is uncertain",
-  uncertainBody: "Your import may or may not have gone through. Resume it: do not start a new one.",
-  resume: "Resume original request",
+  uncertainTitle: "Could not confirm your import",
+  uncertainBody:
+    "We could not confirm whether your import finished. Check its status before starting another.",
+  resume: "Check status",
   resultCounts: "What the import did",
 
   historyTitle: "Recent imports",
@@ -243,7 +251,7 @@ export const words = {
   historyAccount: "Account",
   historyNew: "New",
   historyAlready: "Already imported",
-  historyKept: "Kept out",
+  historyKept: "Skipped",
   unnamedFile: "(unnamed file)",
   historyFailed: "The import history could not be loaded.",
 };

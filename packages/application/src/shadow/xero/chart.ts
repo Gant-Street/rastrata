@@ -154,8 +154,14 @@ export function parseXeroChart(text: string, options: ChartOptions = {}): XeroCh
       });
       break;
     }
-    const code = clean(cell(record.fields, "code"), 40);
+    const rawCode = clean(cell(record.fields, "code"), 40);
     const name = clean(cell(record.fields, "name"), 300);
+    const typeText = clean(cell(record.fields, "type"), 60);
+    const known = typeText === "" ? null : xeroType(typeText);
+    // Real Xero organizations often leave `*Code` empty on Bank / Credit Card accounts connected via feeds.
+    // Keep those bank accounts keyed by their name so they are never dropped from the chart or history import.
+    const synthesizedBankCode = rawCode === "" && name !== "" && known?.bank === true;
+    const code = synthesizedBankCode ? name.slice(0, XERO_NAME_MAX) : rawCode;
     if (code === "" || name === "") {
       issues.add({
         severity: "error",
@@ -176,7 +182,7 @@ export function parseXeroChart(text: string, options: ChartOptions = {}): XeroCh
       continue;
     }
     seen.set(code.toLowerCase(), record.number);
-    if (code.length > XERO_CODE_MAX)
+    if (!synthesizedBankCode && code.length > XERO_CODE_MAX)
       issues.add({
         severity: "warning",
         code: "code_too_long",
@@ -190,8 +196,6 @@ export function parseXeroChart(text: string, options: ChartOptions = {}): XeroCh
         message: `Row ${record.number}: the name is longer than the ${XERO_NAME_MAX} characters Xero allows.`,
         row: record.number,
       });
-    const typeText = clean(cell(record.fields, "type"), 60);
-    const known = typeText === "" ? null : xeroType(typeText);
     if (typeText !== "" && !known)
       issues.add({
         severity: "warning",

@@ -104,12 +104,16 @@ export function createChangesController(client: BrowserApplicationClient, today:
   const [request, setRequest] = createSignal<Request>({ state: first, pin: undefined, nonce });
   const [look, setLook] = createSignal<LookState>({ kind: "idle" });
 
-  const list = createKeyedLoader(request, async (asked) => {
-    const answer = await client.read("changes.list", queryOf(asked.state, today, asked.pin));
-    // The first page of a list names the moment it was read at; the others are read at that moment.
-    if (asked.pin === undefined && asked.nonce === nonce) pin = pinOf(answer);
-    return answer;
-  });
+  const list = createKeyedLoader(
+    request,
+    async (asked) => {
+      const answer = await client.read("changes.list", queryOf(asked.state, today, asked.pin));
+      // The first page of a list names the moment it was read at; the others are read at that moment.
+      if (asked.pin === undefined && asked.nonce === nonce) pin = pinOf(answer);
+      return answer;
+    },
+    { peek: (asked) => client.peek?.("changes.list", queryOf(asked.state, today, asked.pin)) },
+  );
 
   const state = createMemo(() => request().state);
   const busy = () => list.loading() && list.value() !== undefined;

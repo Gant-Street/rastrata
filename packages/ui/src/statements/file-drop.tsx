@@ -1,15 +1,18 @@
+import { FileUpload } from "@ark-ui/solid/file-upload";
 import { createSignal, createUniqueId, Show } from "solid-js";
+import { buttonAttrs } from "../button";
 import { FileField } from "../file-field";
 import { FieldError } from "../field";
+import { FileText, Upload } from "../icons";
 import { Progress } from "../progress";
 import { formatBytes } from "../format";
 import { shownName } from "./format";
 import type { UploadState } from "./types";
 import { words } from "./words";
 
-/** Drop a statement file here, or choose one. Dragging is a convenience: every action it offers is
- * also a button, so a keyboard, a screen reader and a phone work the same way. The component only
- * reports the file; the page decides whether it is acceptable and uploads it. */
+/** Clickable, keyboard-accessible, drag-and-drop file dropzone built natively on Ark UI's
+ * FileUpload.Dropzone. Clicking anywhere in the dropzone or pressing Enter/Space opens the
+ * system file picker; once a file is selected, a compact file chip sits cleanly beneath it. */
 export function ImportFileDrop(props: {
   state: UploadState;
   /** The file already chosen, when there is one. */
@@ -34,10 +37,11 @@ export function ImportFileDrop(props: {
   const busy = () => props.state === "reading" || props.state === "uploading";
   const inactive = () => props.disabled === true || busy();
   const problem = () => props.error ?? dropProblem();
+  const formatLine = () => props.copy?.hint ?? words.dropFormats;
   return (
     <FileField
       class="rt-imp-drop"
-      label={props.copy?.title ?? words.dropTitle}
+      label={props.copy?.title ?? words.dropLabel}
       hideLabel
       drop
       multiple={props.multiple}
@@ -50,10 +54,7 @@ export function ImportFileDrop(props: {
       }
       disabled={inactive()}
       invalid={Boolean(problem())}
-      describedBy={
-        [props.copy?.hint ? hintId : "", problem() ? errorId : ""].filter(Boolean).join(" ") ||
-        undefined
-      }
+      describedBy={[hintId, problem() ? errorId : ""].filter(Boolean).join(" ") || undefined}
       onFile={(file) => {
         setDropProblem("");
         props.onFile(file);
@@ -64,24 +65,43 @@ export function ImportFileDrop(props: {
         else if (files[0]) props.onFile(files[0]);
       }}
       onTooMany={() => setDropProblem(words.dropOne)}
-      actionsClass="rt-imp-drop-actions"
       lead={(dragging) => (
         <>
-          <p class="rt-imp-drop-title">
-            {dragging() ? words.dropActive : (props.copy?.title ?? words.dropTitle)}
+          <span class="rt-file-drop-icon" aria-hidden="true">
+            <Upload size={18} />
+          </span>
+          <p class="rt-file-drop-lead">
+            <Show
+              when={dragging()}
+              fallback={
+                <>
+                  <strong>{words.dropAction}</strong>{" "}
+                  {props.multiple ? words.dropRestMultiple : words.dropRest}
+                </>
+              }
+            >
+              <strong>{words.dropActive}</strong>
+            </Show>
           </p>
-          <Show when={props.copy?.hint}>
-            <p id={hintId} class="rt-hint">
-              {props.copy?.hint}
-            </p>
-          </Show>
+          <p id={hintId} class="rt-file-drop-meta">
+            {formatLine()}
+          </p>
         </>
       )}
       beside={
         <Show when={props.fileName && !busy()}>
-          <p class="rt-imp-drop-file">
-            {words.uploaded(shownName(props.fileName as string), formatBytes(props.fileSize ?? 0))}
-          </p>
+          <div class="rt-file-chip">
+            <div class="rt-file-chip-info">
+              <FileText size={16} aria-hidden="true" />
+              <span class="rt-file-chip-name">{shownName(props.fileName as string)}</span>
+              <Show when={(props.fileSize ?? 0) > 0}>
+                <span class="rt-file-chip-size">{formatBytes(props.fileSize ?? 0)}</span>
+              </Show>
+            </div>
+            <FileUpload.Trigger {...buttonAttrs({ variant: "secondary", size: "sm" })}>
+              {words.replaceFile}
+            </FileUpload.Trigger>
+          </div>
         </Show>
       }
     >

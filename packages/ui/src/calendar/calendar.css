@@ -288,6 +288,13 @@
   margin-top: var(--rt-space-6);
 }
 
+.rt-cal-history-title {
+  margin: 0 0 var(--rt-space-2);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
 .rt-cal-history ol,
 .rt-cal-history-list ol {
   margin: 0;
@@ -324,6 +331,16 @@
 
 .rt-cal-notes li + li {
   margin-top: var(--rt-space-1);
+}
+
+/* A row's notes open from its count: the count is a quiet button that keeps the row one line tall. */
+.rt-cal-plan td .rt-button {
+  margin-inline-start: -0.5rem;
+  white-space: nowrap;
+}
+
+.rt-cal-notes-pop {
+  max-width: min(26rem, calc(100vw - 2rem));
 }
 
 /* ---- Narrow screens ------------------------------------------------------------------------------- */

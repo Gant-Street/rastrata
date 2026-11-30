@@ -794,6 +794,326 @@ add(
     },
     schwab,
   );
+  // Xero Bank Reconciliation pack (Bank Statement worksheet): preamble, Opening Balance, Statement Lines, Closing Balance.
+  let xeroStmt = "";
+  xeroStmt += line(["Bank Statement", "", "", "", "", "", "", ""]);
+  xeroStmt += line(["Statements Co LLC", "", "", "", "", "", "", ""]);
+  xeroStmt += line([
+    "For the period January 1, 2026 to February 28, 2026",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+  ]);
+  xeroStmt += line(["Business Checking", "", "", "", "", "", "", ""]);
+  xeroStmt += "\n";
+  xeroStmt += line([
+    "Date",
+    "Description",
+    "Date imported into Xero",
+    "Reference",
+    "Reconciled",
+    "Source",
+    "Amount",
+    "Balance",
+  ]);
+  xeroStmt += "\n";
+  xeroStmt += line(["Opening Balance", "", "", "", "", "", "", ""]);
+  xeroStmt += line(["2026-01-01", "", "", "", "", "", "0", out(CHECKING_OPENING)]);
+  xeroStmt += "\n";
+  xeroStmt += line(["Statement Lines", "", "", "", "", "", "", ""]);
+  for (const row of checking)
+    xeroStmt += line([
+      row.date,
+      row.memo,
+      row.date,
+      row.check ?? "",
+      "No",
+      "Bank Feed",
+      out(row.cents),
+      out(row.balance),
+    ]);
+  xeroStmt += "\n";
+  xeroStmt += line(["Closing Balance", "", "", "", "", "", "", ""]);
+  xeroStmt += line(["2026-02-28", "", "", "", "", "", "0", out(checking.at(-1)?.balance ?? 0n)]);
+  add(
+    {
+      file: "xero-bank-statement.csv",
+      format: "csv",
+      detect: "xero-bank-statement",
+      story: "checking",
+      order: "oldest-first",
+      opening: out(CHECKING_OPENING),
+      closing: out(checking.at(-1)?.balance ?? 0n),
+      skipped: { filtered: 5 },
+      note: "Xero Bank Statement worksheet with Opening Balance, Statement Lines and Closing Balance sections.",
+    },
+    xeroStmt,
+  );
+  // Real Rho transaction export with Statement Descriptor, Settlement Date and one FAILED row.
+  let rhoExport = line([
+    "ID",
+    "Date",
+    "Description",
+    "Amount",
+    "Account Name",
+    "Type",
+    "User",
+    "Category",
+    "Status",
+    "Note",
+    "Account Type",
+    "Last 4",
+    "Memo",
+    "Settlement Date",
+    "Statement Descriptor",
+  ]);
+  for (const row of reversed(checking))
+    rhoExport += line([
+      `rho_${row.date}`,
+      `${row.date} 06:50:00`,
+      row.memo,
+      out(row.cents),
+      "Cash (Checking)",
+      row.cents < 0n ? "ACH_DEBIT" : "ACH_CREDIT",
+      "",
+      "",
+      "SETTLED",
+      "",
+      "CHECKING",
+      "0293",
+      "",
+      row.date,
+      row.memo,
+    ]);
+  rhoExport += line([
+    "rho_failed",
+    "2026-02-10 08:00:00",
+    "RETURNED TRANSFER",
+    "-1600.00",
+    "Cash (Checking)",
+    "ACH_DEBIT",
+    "",
+    "",
+    "FAILED",
+    "",
+    "CHECKING",
+    "0293",
+    "",
+    "",
+    "",
+  ]);
+  add(
+    {
+      file: "rho-export.csv",
+      format: "csv",
+      detect: "rho-export",
+      story: "checking",
+      order: "none",
+      skipped: { filtered: 1 },
+      note: "Rho Banking CSV export with Settlement Date and Statement Descriptor; one FAILED row skipped.",
+    },
+    rhoExport,
+  );
+  // Ramp corporate card CSV: Merchant Name, Ramp Category, Transaction Date (MM/DD/YY), Amount (purchases positive).
+  let rampCard = line([
+    "Merchant Name",
+    "Ramp Category",
+    "Merchant City",
+    "Merchant State",
+    "Merchant Country",
+    "Transaction Date",
+    "Amount",
+    "Original Currency Amount",
+    "Original Currency Code",
+    "Conversion Rate",
+    "User",
+    "Ramp Department",
+    "Ramp Location",
+    "Card Display Name",
+  ]);
+  for (const row of card) {
+    const [y, m, d] = row.date.split("-");
+    const shortDate = `${m}/${d}/${(y ?? "").slice(2)}`;
+    rampCard += line([
+      row.memo,
+      "SaaS / Software",
+      "Denver",
+      "CO",
+      "USA",
+      shortDate,
+      out(-row.cents),
+      out(-row.cents),
+      "USD",
+      "1.0",
+      "Owner",
+      "",
+      "",
+      "Business Card",
+    ]);
+  }
+  add(
+    {
+      file: "ramp-card.csv",
+      format: "csv",
+      detect: "ramp-card",
+      story: "card",
+      order: "none",
+      note: "Ramp corporate card export: Merchant Name as description, purchases positive (inverted).",
+    },
+    rampCard,
+  );
+  // Ramp Business Account CSV: Type, From, To, Amount, Date, Status, Memo, Source Account; skips SCHEDULED and ERROR.
+  let rampBank = line([
+    "Type",
+    "From",
+    "To",
+    "Amount",
+    "Date",
+    "Status",
+    "Originator ID",
+    "Remark",
+    "Memo",
+    "Initiated By",
+    "Requested By",
+    "Recipient",
+    "ACH Company ID",
+    "ACH Trace Number",
+    "Standard Entry Class",
+    "Addenda",
+    "IMAD Number",
+    "Check Number",
+    "Source Account",
+  ]);
+  for (const row of reversed(checking))
+    rampBank += line([
+      row.cents < 0n ? "Transfer" : "Deposit",
+      row.cents < 0n ? "Checking" : row.memo,
+      row.cents < 0n ? row.memo : "Checking",
+      out(row.cents),
+      row.date,
+      "COMPLETED",
+      "",
+      "",
+      row.memo,
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      row.check ?? "",
+      "Checking Account 0730",
+    ]);
+  rampBank += line([
+    "Deposit",
+    "Owner",
+    "Checking",
+    "500.00",
+    "2026-02-28",
+    "ERROR",
+    "",
+    "",
+    "Failed deposit",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "Checking Account 0730",
+  ]);
+  rampBank += line([
+    "Transfer",
+    "Checking",
+    "Investment",
+    "-1000.00",
+    "2026-02-28",
+    "SCHEDULED",
+    "",
+    "",
+    "Pending transfer",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "Checking Account 0730",
+  ]);
+  add(
+    {
+      file: "ramp-bank.csv",
+      format: "csv",
+      detect: "ramp-bank",
+      story: "checking",
+      order: "none",
+      skipped: { filtered: 2 },
+      note: "Ramp Business Account transfers CSV; ERROR and SCHEDULED rows skipped.",
+    },
+    rampBank,
+  );
+  // Ramp Investment / Treasury managed-portfolio-history CSV: skips SCHEDULED rows.
+  let rampInv = line([
+    "Date",
+    "Row Type",
+    "Type",
+    "Security",
+    "Wallet Account",
+    "Investment Account",
+    "Amount",
+    "Currency",
+    "Status",
+    "Memo",
+  ]);
+  for (const row of reversed(checking))
+    rampInv += line([
+      `${row.date}T14:00:00+00:00`,
+      "TRANSFER",
+      row.cents < 0n ? "WITHDRAWAL" : "DEPOSIT",
+      "JPMorgan Treasury MMF",
+      "Checking",
+      "Investment Account",
+      out(row.cents),
+      "USD",
+      "COMPLETED",
+      row.memo,
+    ]);
+  rampInv += line([
+    "2026-02-28T14:00:00+00:00",
+    "TRANSFER",
+    "DEPOSIT",
+    "JPMorgan Treasury MMF",
+    "Checking",
+    "Investment Account",
+    "3500.00",
+    "USD",
+    "SCHEDULED",
+    "Upcoming sweep",
+  ]);
+  add(
+    {
+      file: "ramp-investment.csv",
+      format: "csv",
+      detect: "ramp-investment",
+      story: "checking",
+      order: "none",
+      skipped: { filtered: 1 },
+      note: "Ramp Investment Account CSV; SCHEDULED rows skipped.",
+    },
+    rampInv,
+  );
 }
 
 // ---------------------------------------------------------------------------------------------

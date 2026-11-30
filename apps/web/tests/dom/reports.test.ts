@@ -146,7 +146,13 @@ test("a fresh book is set up and the default statement is the fiscal year to dat
   await expect(page.getByRole("heading", { name: "Profit and loss", level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Back to/ })).toHaveCount(0);
   await expect(page.getByRole("tab")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Profit and loss", level: 2 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Profit and loss", level: 2 })).toHaveCount(0);
+  // The statement switcher moves directly between the five statements without backing out to /reports.
+  await expect(
+    page
+      .getByRole("navigation", { name: "Statements" })
+      .getByRole("link", { name: "Balance sheet" }),
+  ).toBeVisible();
   // What the report is, in one line above the table: the book, the dates and the basis.
   await expect(page.locator(".rt-report-book")).toHaveText("Harbor Studio");
   await expect(page.locator(".rt-report-period")).toHaveText(
@@ -173,20 +179,25 @@ test("every statement states what it is, and says nothing of a check that holds"
   await page.clock.setFixedTime(TODAY);
   await page.goto("/reports?from=2026-03-01&to=2026-03-31");
   await openReport(page, "Balance sheet");
-  await expect(page.getByRole("heading", { name: "Balance sheet", level: 2 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Balance sheet", level: 2 })).toHaveCount(0);
   await expect(page.locator(".rt-report-period")).toHaveText(`As of ${shown.date("2026-03-31")}`);
   // A check that holds is not said: the totals of the statement already show it (Total assets, and Total
   // liabilities and equity beneath them). It is said, at the head, the moment it does not hold.
   await expect(page.getByRole("region", { name: "The accounting equation" })).toHaveCount(0);
   await expect(page.getByText("Balanced.")).toHaveCount(0);
   await expect(statement(page, "Balance sheet")).toContainText("6,800.00");
-  // Earnings of earlier years are worked out, never posted: the line says so in one sentence.
-  await expect(
-    page.getByText("Worked out from each year's postings and carried forward"),
-  ).toBeVisible();
+  // Prior-year and current-year calculated earnings use concise, mature labels without defensive copy.
+  await expect(statement(page, "Balance sheet")).toContainText("Retained earnings (prior years)");
+  await expect(statement(page, "Balance sheet")).toContainText("Current year earnings");
+  await expect(page.getByText("Worked out from each year's postings")).toHaveCount(0);
 
-  await openReport(page, "Cash flow");
-  await expect(page.getByRole("heading", { name: "Cash flow", level: 2 })).toBeVisible();
+  // Switch directly from the statement tab bar without backing out to the /reports hub.
+  await page
+    .getByRole("navigation", { name: "Statements" })
+    .getByRole("link", { name: "Cash flow", exact: true })
+    .click();
+  await expect(page.getByRole("heading", { name: "Cash flow", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Cash flow", level: 2 })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Cash ties out" })).toHaveCount(0);
   await expect(statement(page, "Cash flow")).toContainText("Net cash from operating activities");
   const flow = await api(request, "reports.cashFlow", { asOf: "2026-03-31", from: "2026-03-01" });
@@ -212,7 +223,7 @@ test("accounts with no activity in the period are left out, and a choice in View
 }) => {
   await page.clock.setFixedTime(TODAY);
   await page.goto("/reports?from=2026-03-01&to=2026-03-31");
-  await expect(page.getByRole("heading", { name: "Profit and loss", level: 2 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Profit and loss", level: 1 })).toBeVisible();
   // March had design fees and no supplies: the quiet account is not a row of zeros, and nothing is said of it
   // under the table (no sentence with a link in it); the way to see it is a choice in View.
   await expect(statement(page, "Profit and loss")).toContainText("Design fees");
@@ -250,10 +261,10 @@ test("an amount leads to the activity behind it, and back to the same statement"
   const table = page.getByRole("region", { name: /^Transactions of / });
   await expect(table).toContainText("Owner contribution");
   await expect(table).toContainText("Laptop");
-  await page.getByRole("link", { name: "Back to the report" }).click();
+  await page.getByRole("link", { name: "Back to report" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Balance sheet" })).toBeVisible();
 
-  // From an amount to the activity, then to the journal entry that made it.
+  // From an amount to the activity, then to the journal entry that made it, in the sheet over the lines.
   await openReport(page, "Profit and loss");
   await page
     .getByRole("link", { name: /activity for 4000 Design fees/ })
@@ -262,13 +273,15 @@ test("an amount leads to the activity behind it, and back to the same statement"
   await expect(page.getByRole("region", { name: /^Transactions of / })).toContainText("2,100.00");
   await page
     .getByRole("region", { name: /^Transactions of / })
-    .getByRole("link", { name: "November design fees" })
+    .getByRole("button", { name: "November design fees" })
     .click();
-  await expect(page.getByRole("heading", { level: 1, name: /^No\. \d+/ })).toBeVisible();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByRole("heading", { name: "November design fees" })).toBeVisible();
   // The header, the two lines and the total.
-  await expect(page.getByRole("region", { name: "Entry lines" }).getByRole("row")).toHaveCount(4);
-  // The journal entry was verified against the report it was opened from.
+  await expect(sheet.getByRole("region", { name: "Entry lines" }).getByRole("row")).toHaveCount(4);
+  // The lines behind the report's figure stay where they were, with the report's population.
   const report = await api(request, "reports.get", { asOf: "2026-06-15" });
+  expect(page.url()).toContain("/ledger?");
   expect(page.url()).toContain(`population=${report.populationHash}`);
 });
 
@@ -282,8 +295,20 @@ test("the toolbar is usable from the keyboard alone: its choices, the Export lis
   );
   await page.clock.setFixedTime(TODAY);
   await page.goto("/reports?tab=profit-loss");
-  // From the title, Tab reaches each choice in order.
+  // From the title, Tab walks the statement switcher and then reaches each toolbar choice in order.
   await page.getByRole("heading", { name: "Profit and loss", level: 1 }).focus();
+  for (const label of [
+    "Profit and loss",
+    "Balance sheet",
+    "Cash flow",
+    "Trial balance",
+    "General ledger",
+  ]) {
+    await page.keyboard.press("Tab");
+    await expect(
+      page.getByRole("navigation", { name: "Statements" }).getByRole("link", { name: label }),
+    ).toBeFocused();
+  }
   await page.keyboard.press("Tab");
   await expect(list(page, "Date range")).toBeFocused();
   await page.keyboard.press("Tab");
@@ -379,11 +404,11 @@ test("% of income: a comparison has a share of its own, divided by its own perio
   const before = shown.range("2025-10-01", "2025-12-31");
   await expect(statement(page, "Profit and loss").getByRole("columnheader")).toHaveText([
     "Account",
-    `${now} · USD`,
+    `${now}, USD`,
     `% of income, ${now}`,
-    `${before} · USD`,
+    `${before}, USD`,
     `% of income, ${before}`,
-    "Change · USD",
+    "Change, USD",
   ]);
   // Supplies: 80.00 is 8.9% of 900.00, and the 300.00 before is 25.0% of that period's 1,200.00 (it would be
   // 33.3% of this period's 900.00). Net income: 91.1% and 75.0%.
@@ -425,7 +450,7 @@ test("% of income: a period with no income shows no share and says so, and a com
   await page.clock.setFixedTime(TODAY);
   // December has supplies of 300.00 and no income at all.
   await page.goto("/reports?from=2025-12-01&to=2025-12-31&share=income");
-  await expect(page.getByRole("heading", { name: "Profit and loss", level: 2 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Profit and loss", level: 1 })).toBeVisible();
   await expect(page.getByText("No income to compare with", { exact: true })).toBeVisible();
   await expect(
     page.getByText(
@@ -578,7 +603,7 @@ test("by month: a figure leads to the transactions of its own month, in that mon
   await expect(page.getByRole("region", { name: /^Transactions of / })).toContainText(
     "March design fees",
   );
-  await page.getByRole("link", { name: "Back to the report" }).click();
+  await page.getByRole("link", { name: "Back to report" }).click();
   await expectView(page, "By month", true);
   await expect(table.getByRole("columnheader")).toHaveCount(MONTHS.length + 2);
 });
@@ -695,10 +720,10 @@ test("a report pinned to a version of the book says so without printing the vers
   await page.clock.setFixedTime(TODAY);
   const report = await api(request, "reports.get", { asOf: "2026-06-15" });
   await page.goto(`/reports?revision=${report.bookRevision}`);
-  const notice = page.getByText("This report shows the book as it stood at an earlier version");
+  const notice = page.getByText("You are viewing an earlier snapshot of your books");
   await expect(notice).toBeVisible();
   await expect(notice).not.toContainText(String(report.bookRevision));
-  await expect(page.getByRole("heading", { name: "Profit and loss", level: 2 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Profit and loss", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Report details", exact: true })).toHaveCount(0);
   expect(await page.locator("main").innerText()).not.toContain("Book revision");
 });

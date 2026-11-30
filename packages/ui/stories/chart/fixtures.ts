@@ -307,7 +307,7 @@ export const initialChoices: SetupChoices = {
 // ---- The Accounts screen ----
 export const lineText = (id: string): string | undefined => {
   const line = scheduleC.lines.find((item) => item.id === id);
-  return line ? `Schedule C line ${line.number} · ${line.label}` : undefined;
+  return line ? `Schedule C line ${line.number} — ${line.label}` : undefined;
 };
 
 export const account = (

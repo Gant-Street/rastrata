@@ -380,7 +380,14 @@ test("the web app is served beside the API with its policy, its cache rules and 
   const absent = await get("/assets/missing.js");
   expect(absent.status).toBe(404);
   expect(absent.headers.get("cache-control")).toBe("no-store");
-  expect((await get("/robots.txt")).status).toBe(404);
+  expect((await get("/missing.txt")).status).toBe(404);
+  // Crawlers are explicitly told not to index the hosted application.
+  const robots = await get("/robots.txt");
+  expect(robots.status).toBe(200);
+  expect(robots.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+  expect(robots.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+  expect(await robots.text()).toBe("User-agent: *\nDisallow: /\n");
+  expect(page.headers.get("x-robots-tag")).toBe("noindex, nofollow");
   // No listing of a directory, no way out of the build, whatever the path says.
   for (const path of [
     "/assets/",

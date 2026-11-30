@@ -63,7 +63,7 @@
 /* ---- Summary ---------------------------------------------------------------------------------- */
 
 .rt-safe-summary {
-  border-top: 2px solid var(--rt-accent);
+  border-top: var(--rt-rule);
 }
 
 .rt-safe-summary[data-tone="review"] {
@@ -183,7 +183,7 @@
 
 .rt-safe-job {
   padding-inline-start: var(--rt-space-4);
-  border-top: 2px solid var(--rt-accent);
+  border-top: var(--rt-rule);
 }
 
 .rt-safe-job h2 {
@@ -203,11 +203,11 @@
 
 .rt-safe-result {
   padding-inline-start: var(--rt-space-4);
-  border-top: 2px solid var(--rt-accent);
+  border-top: var(--rt-rule);
 }
 
 .rt-safe-result[data-tone="error"] {
-  border-inline-start-color: var(--rt-error);
+  border-top-color: var(--rt-error);
 }
 
 .rt-safe-result h2 {
@@ -304,11 +304,22 @@
   color: var(--rt-muted);
 }
 
-.rt-safe-row-failed .rt-details-toggle {
+/* The check's result is read as text in its cell, a button only under the pointer or the keyboard. */
+.rt-safe-check-trigger {
+  margin-inline-start: -0.5rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.rt-safe-check-trigger[data-failed] {
   color: var(--rt-error);
 }
 
-.rt-safe-row-details .rt-safe-checks {
+.rt-safe-check-popover {
+  max-width: min(26rem, calc(100vw - 2rem));
+}
+
+.rt-safe-check-popover .rt-safe-checks {
   min-width: 18rem;
 }
 
@@ -316,13 +327,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--rt-space-2);
-}
-
-.rt-safe-empty {
-  display: grid;
-  gap: var(--rt-space-2);
-  padding: var(--rt-space-6) var(--rt-space-4);
-  border: 1px solid var(--rt-divider);
 }
 
 .rt-safe-unrecorded h3,

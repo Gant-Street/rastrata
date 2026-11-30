@@ -22,9 +22,9 @@ export function BackupFacts(props: { status: SafetyStatusView; clock: SafetyCloc
                 <>
                   <span>{when(latest().createdAt)}</span>
                   <small>
-                    {words.reasonLabel(latest().reason)} · {sizeText(latest().bytes)}
+                    {words.reasonLabel(latest().reason)}, {sizeText(latest().bytes)}
                     <Show when={status().changesSinceLatest !== null}>
-                      {" · "}
+                      {", "}
                       {words.changesSince(status().changesSinceLatest as number)}
                     </Show>
                   </small>
@@ -47,7 +47,7 @@ export function BackupFacts(props: { status: SafetyStatusView; clock: SafetyCloc
                   <small>
                     {words.backupMade(relativeTime(props.clock, verified().createdAt))}
                     <Show when={verified().verification?.replayMs != null}>
-                      {" · "}
+                      {", "}
                       {words.replayTook(durationText(verified().verification?.replayMs ?? 0))}
                     </Show>
                   </small>
@@ -70,7 +70,7 @@ export function BackupFacts(props: { status: SafetyStatusView; clock: SafetyCloc
                   <small>
                     {words.testCompared(drill().accountsCompared, drill().changesSince)}
                     <Show when={drill().replayMs != null}>
-                      {" · "}
+                      {", "}
                       {words.replayTook(durationText(drill().replayMs ?? 0))}
                     </Show>
                   </small>

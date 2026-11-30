@@ -32,7 +32,7 @@ import {
   type BrowserApplicationClient,
   type PendingRequest,
 } from "../../application-client";
-import { createKeyedLoader, createLoader } from "../../loader";
+import { createKeyedLoader } from "../../loader";
 import { openedForDisplay } from "../account-opened";
 import { createAccountDrawers } from "./account-drawers";
 import { type TaxLines, taxLineNames } from "./tax-lines";
@@ -45,22 +45,6 @@ const TAGS_WORKFLOW = "accounts-tags";
 
 const messageOf = (cause: unknown): string =>
   cause instanceof Error ? cause.message : "The request could not be completed.";
-
-/** Closed periods, for warning before a tag change reaches into one. */
-async function loadClosedPeriods(client: BrowserApplicationClient) {
-  try {
-    const list = await client.read("periods.list", {});
-    return list.periods
-      .filter((period) => period.status === "closed")
-      .map((period) => ({
-        label: period.label,
-        startsOn: period.startsOn,
-        endsOn: period.endsOn,
-      }));
-  } catch {
-    return [];
-  }
-}
 
 /** Tag writes are retained like every other write: the exact request is saved first, a lost reply
  * leaves it to be resumed, and a refusal leaves nothing behind. */
@@ -165,7 +149,15 @@ export function createAccountEditing(options: {
   const w = chartWords;
   const toast = useToast();
   const { client } = options;
-  const closedPeriods = createLoader(() => loadClosedPeriods(client));
+  const closedPeriods = createMemo(() =>
+    (options.periods()?.periods ?? [])
+      .filter((period) => period.status === "closed")
+      .map((period) => ({
+        label: period.label,
+        startsOn: period.startsOn,
+        endsOn: period.endsOn,
+      })),
+  );
   const [editingTags, setEditingTags] = createSignal<AccountView | null>(null);
   /** The id of the control that opened the dialog about an account, to hand focus back to. */
   const [from, setFrom] = createSignal<string | null>(null);
@@ -409,7 +401,6 @@ export function createAccountEditing(options: {
             open
             placement="end"
             title="Edit tags"
-            description="Where this account appears on your cash flow statement and your tax form, from a date."
             closeLabel="Close the tag editor"
             onOpenChange={(open) => {
               if (!open) closeTagEditor();
@@ -420,7 +411,7 @@ export function createAccountEditing(options: {
               taxForms={taxForms()}
               taxLineText={taxLineText}
               today={localToday()}
-              closedPeriods={closedPeriods.value() ?? []}
+              closedPeriods={closedPeriods()}
               history={
                 history.loading() || history.error() !== undefined
                   ? null

@@ -1,9 +1,15 @@
-import { createEffect, createSignal, createUniqueId, For, Show } from "solid-js";
+import { createEffect, createSignal, createUniqueId, For, on, Show } from "solid-js";
 import { SelectField } from "../select-field";
 import { CheckField } from "../accounting-controls";
 import { Button } from "../button";
-import { formatDateRange, formatFiguresInText, formatMoney, transactionsIn } from "../format";
-import { Details } from "../kit";
+import { Dialog } from "../dialog";
+import {
+  formatDateRange,
+  formatFiguresInText,
+  formatMoney,
+  formatMoneyAbsolute,
+  transactionsIn,
+} from "../format";
 import { Notice } from "../notice";
 import { DateField } from "../date-field";
 import { TextField } from "../text-field";
@@ -14,11 +20,12 @@ import { ImportBalanceCheck, ImportSummary } from "./summary";
 import type { ImportMapping, ImportPreviewData, PresetInfo, SampleFilter } from "./types";
 import { words } from "./words";
 
-/** The page's one decision point, in the order a person needs it: what was found, in one sentence; what
- * stands in the way, if anything does; the button; the first rows. How the file was read, its totals,
- * the balance check, the notes, the columns and the rarer options are under Details, which opens by
- * itself only when the columns need choosing. Everything shown is from the preview the service made of
- * the uploaded file; nothing has been imported. */
+/** The page's one decision point, in the order a person needs it: what was found, in one sentence, and the
+ * balance check in one line when the file states a balance; what stands in the way, if anything does; the
+ * button; the first rows. How the file was read, its totals, the whole balance check, the notes, the columns
+ * and the rarer options are in a sheet at the side, which opens by itself only when the columns need
+ * choosing. Everything shown is from the preview the service made of the uploaded file; nothing has been
+ * imported. */
 export function ImportReview(props: {
   preview: ImportPreviewData;
   /** A newer preview is being fetched; the figures shown may change. */
@@ -77,16 +84,14 @@ export function ImportReview(props: {
   const newCount = () => p().counts.new;
   const skippable = () => !p().valid && p().errors > 0 && p().counts.lines > 0 && p().skippable;
   const canImport = () => (p().valid || (skippable() && props.skipRows)) && !props.committing;
+  // A file of one column (a PDF renamed to .csv, a note) has no columns to choose between, so nothing opens
+  // for it: what is wrong with it is said on the page.
   const columnsOpen = () =>
-    p().detection.how === "none" ||
-    p().detection.how === "detected" ||
-    (!p().valid && isCsv() && p().counts.lines === 0);
-  // The column editor opens by itself when the columns were only guessed, and then stays as the
-  // person leaves it: it never closes under them when the preview becomes valid.
-  const [columnsShown, setColumnsShown] = createSignal(false);
-  createEffect(() => {
-    if (columnsOpen()) setColumnsShown(true);
-  });
+    isCsv() &&
+    p().columns.length > 1 &&
+    (p().detection.how === "none" ||
+      p().detection.how === "detected" ||
+      (!p().valid && p().counts.lines === 0));
   const presetGroups = () => {
     const list = props.presets ?? [];
     return [
@@ -119,12 +124,25 @@ export function ImportReview(props: {
   /** What stands in the way, or should be read before importing: never a note. */
   const troubles = () => p().diagnostics.filter((item) => item.severity !== "info");
   const notes = () => p().diagnostics.filter((item) => item.severity === "info");
-  // Details opens by itself when the person has something to do in it (the columns were guessed or could
-  // not be told apart), and then stays as they leave it.
+  // The columns and options open by themselves when the person has something to do there (the columns were
+  // guessed or could not be told apart), once each time that becomes true, and then stay as they leave them:
+  // a preview read again for the same file does not open them a second time.
   const [detailsShown, setDetailsShown] = createSignal(false);
-  createEffect(() => {
-    if (columnsOpen()) setDetailsShown(true);
-  });
+  let optionsButton: HTMLButtonElement | undefined;
+  createEffect(
+    on(columnsOpen, (open, before) => {
+      if (open && !before) setDetailsShown(true);
+    }),
+  );
+  /** The statement's balance against the books, in one line, when the file states one and the account is
+   * matched; the whole comparison is with the columns and options. */
+  const balanceLine = () => {
+    const check = p().balances[0];
+    if (!check || check.ledger === null || check.difference === null) return "";
+    return check.difference === "0.00"
+      ? words.balanceAgrees
+      : words.balanceOff(formatMoneyAbsolute(check.difference));
+  };
 
   return (
     <div class="rt-imp-review" aria-busy={props.refreshing ? true : undefined}>
@@ -146,7 +164,7 @@ export function ImportReview(props: {
           value={p().ofx?.selected ?? ""}
           items={(p().ofx?.accounts ?? []).map((account) => ({
             value: account.key,
-            label: `${account.label} · ${account.count} ${account.count === 1 ? "transaction" : "transactions"}`,
+            label: `${account.label} (${account.count} ${account.count === 1 ? "transaction" : "transactions"})`,
           }))}
           onChange={props.onOfxAccount}
         />
@@ -156,6 +174,13 @@ export function ImportReview(props: {
         <p class="rt-imp-found" data-facts>
           {found()}
         </p>
+        <Show when={balanceLine()}>
+          {(line) => (
+            <p class="rt-imp-balance-line" data-facts>
+              {line()}
+            </p>
+          )}
+        </Show>
       </Show>
 
       <Show when={p().hints.length > 0}>
@@ -216,11 +241,24 @@ export function ImportReview(props: {
         onPage={props.onPage}
       />
 
-      <Details
-        summary={words.details}
-        preview={words.detailsPreview(detection().text.replace(/\.$/, ""), isCsv())}
+      <div class="rt-imp-options-open">
+        <Button
+          ref={(element) => {
+            optionsButton = element;
+          }}
+          variant="secondary"
+          label={words.optionsButton(isCsv())}
+          aria-haspopup="dialog"
+          onClick={() => setDetailsShown(true)}
+        />
+      </div>
+      <Dialog
         open={detailsShown()}
         onOpenChange={setDetailsShown}
+        placement="end"
+        title={words.optionsButton(isCsv())}
+        closeLabel={words.closeOptions}
+        finalFocusEl={() => optionsButton ?? null}
       >
         <div class="rt-imp-details">
           <section aria-labelledby={`${uid}-read`}>
@@ -229,13 +267,8 @@ export function ImportReview(props: {
               {detection().text}
             </p>
             <Show when={isCsv()}>
-              <Details
-                class="rt-imp-columns"
-                flush
-                summary={words.columnsTitle}
-                open={columnsShown()}
-                onOpenChange={setColumnsShown}
-              >
+              <div class="rt-imp-columns">
+                <h4>{words.columnsTitle}</h4>
                 <Show when={props.onPreset && presetGroups().length > 0}>
                   <div class="rt-imp-preset">
                     <SelectField
@@ -306,7 +339,7 @@ export function ImportReview(props: {
                     </div>
                   )}
                 </Show>
-              </Details>
+              </div>
             </Show>
           </section>
 
@@ -319,7 +352,8 @@ export function ImportReview(props: {
             <ImportDiagnostics diagnostics={notes()} errors={0} warnings={0} infos={p().infos} />
           </Show>
 
-          <Details class="rt-imp-options" flush summary={words.startOptions}>
+          <section class="rt-imp-options" aria-labelledby={`${uid}-options`}>
+            <h3 id={`${uid}-options`}>{words.startOptions}</h3>
             <div class="rt-imp-mapping-grid">
               <DateField
                 label={words.startOn}
@@ -354,9 +388,9 @@ export function ImportReview(props: {
                 </div>
               </Show>
             </div>
-          </Details>
+          </section>
         </div>
-      </Details>
+      </Dialog>
     </div>
   );
 }

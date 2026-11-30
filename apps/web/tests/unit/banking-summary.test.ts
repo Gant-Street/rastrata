@@ -346,13 +346,16 @@ test("an account with no feed says nothing about one, and a feed that could not 
 
 const stripe = (patch: {
   present?: boolean;
+  link?: { accountId: string; livemode: boolean; since: string } | null;
   problem?: string | null;
   configured?: boolean;
   disposition?: "complete" | "failed";
   total?: string | null;
+  ties?: boolean;
 }): StripeStatus =>
   ({
     configured: patch.configured ?? true,
+    link: patch.link ?? null,
     key: { present: patch.present ?? true, problem: patch.problem ?? null },
     roles: [{ role: "stripe.balance", accountId: "a5", code: "1100" }],
     lastSync: {
@@ -360,6 +363,7 @@ const stripe = (patch: {
       disposition: patch.disposition ?? "complete",
     },
     balance: {
+      ties: patch.ties ?? false,
       snapshot:
         patch.total === null
           ? null
@@ -414,6 +418,61 @@ test("connected Stripe: the books' balance, what Stripe reports, when it last sy
     statementAsOf: "2026-10-04T09:12:00.000Z",
     connection: { state: "connected", syncedAt: "2026-10-04T09:12:00.000Z" },
   });
+});
+
+test("hosted Stripe linked via OAuth (no local key) is connected on the tile", () => {
+  const link = { accountId: "acct_123", livemode: true, since: "2026-02-20T00:00:00.000Z" };
+  const connected = buildBanking({
+    ...withStripeAccount(),
+    stripe: stripe({ present: false, link }),
+  }).tiles.at(-1);
+  expect(connected).toMatchObject({
+    kind: "stripe",
+    bookBalance: "12.00",
+    statementBalance: "2431.17",
+    connection: { state: "connected", syncedAt: "2026-10-04T09:12:00.000Z" },
+  });
+  const setup = buildBanking({
+    ...demo(),
+    stripe: { ...stripe({ present: false, link, configured: false }), roles: [] } as StripeStatus,
+  }).tiles.at(-1);
+  expect(setup).toMatchObject({
+    kind: "stripe",
+    connection: { state: "setup" },
+  });
+});
+
+test("Stripe whose unpaid balance agrees with Rastrata shows that balance as waiting for payout, not a discrepancy", () => {
+  const zeroStripeAccount = (): BankingReads => ({
+    ...demo(),
+    accounts: chart(
+      account("a1", "1000", "Business checking", "asset", "20729.65"),
+      account("a5", "1100", "Stripe balance", "asset", "0.00", "stripe.balance"),
+    ),
+  });
+  const pending = buildBanking({
+    ...zeroStripeAccount(),
+    stripe: stripe({ total: "14.26", ties: true }),
+  }).tiles.at(-1);
+  expect(pending).toMatchObject({
+    kind: "stripe",
+    bookBalance: "14.26",
+    waitingForPayout: true,
+    connection: { state: "connected" },
+  });
+  expect(pending?.statementBalance).toBeUndefined();
+
+  const cleared = buildBanking({
+    ...zeroStripeAccount(),
+    stripe: stripe({ total: "0.00", ties: true }),
+  }).tiles.at(-1);
+  expect(cleared).toMatchObject({
+    kind: "stripe",
+    bookBalance: "0.00",
+    connection: { state: "connected" },
+  });
+  expect(cleared?.waitingForPayout).toBeUndefined();
+  expect(cleared?.statementBalance).toBeUndefined();
 });
 
 test("Stripe needs attention when its key has a problem or its last sync failed, and is only 'set up' when a working key has no accounts chosen yet", () => {

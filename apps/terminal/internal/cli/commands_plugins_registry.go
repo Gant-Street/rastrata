@@ -69,6 +69,26 @@ func builtInOfficialRegistry() pluginRegistryDocument {
 					Clearing: &pluginClearingSpec{Role: "payouts.in-transit", WindowDays: 7},
 				},
 			},
+			{
+				ID:          "ramp",
+				Version:     "1.1.0",
+				Name:        "Ramp",
+				Description: "Imports cleared and pending Ramp corporate card transactions, cardholder memos, and OCR receipts through Ramp's official Developer API.",
+				Tier:        "official",
+				Repository:  "https://github.com/Gant-Street/rastrata",
+				Path:        "packages/plugin-ramp",
+				Manifest: pluginManifestFile{
+					ID:          "ramp",
+					Version:     "1.1.0",
+					Name:        "Ramp",
+					Description: "Imports cleared and pending Ramp corporate card transactions, cardholder memos, and OCR receipts through Ramp's official Developer API.",
+					Domains:     []string{"api.ramp.com"},
+					AuthKind:    "api_key",
+					AuthLabel:   "Ramp API credentials (client_id:client_secret or OAuth access token)",
+					AuthEnvVar:  "RASTRATA_PLUGIN_RAMP_KEY",
+					Roles:       []pluginRoleSpec{},
+				},
+			},
 		},
 	}
 }

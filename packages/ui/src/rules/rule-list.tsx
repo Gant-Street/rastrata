@@ -1,9 +1,11 @@
 import { Switch } from "@ark-ui/solid/switch";
 import { createEffect, createMemo, createSignal, createUniqueId, For, on, Show } from "solid-js";
 import { PageSkeleton } from "../skeleton";
-import { Button } from "../button";
+import { Button, buttonAttrs } from "../button";
 import { ArrowDown, ArrowUp } from "../icons";
-import { Details, EmptyState } from "../kit";
+import { EmptyState } from "../kit";
+import { FactsPopover } from "./facts-popover";
+import { UiLink } from "../kit/link";
 import { Notice, Status } from "../notice";
 import type { RulesLoadState, RuleRow } from "./types";
 import { words } from "./words";
@@ -24,8 +26,9 @@ const author = (by: RuleRow["madeBy"]) =>
  * keyboard (Alt with the arrow keys on any control in a row, or the move buttons) and from a pointer, and
  * every move is announced. The rows stay in place while their data changes, so a move or a switch never
  * throws away what has focus. How each rule is doing (matched, decided, overridden) is measured by the
- * service over the transactions waiting in For review and posted lately; it is under "Performance" in the
- * row, and until it arrives the cell says so. */
+ * service over the transactions waiting in For review and posted lately; the row's match count opens it in
+ * a small panel (the row never grows), and until it arrives the cell says so. With no rules the list is an
+ * empty state with the one way to start. */
 export function RuleList(props: {
   rows: readonly RuleRow[];
   state?: RulesLoadState | undefined;
@@ -41,7 +44,6 @@ export function RuleList(props: {
   onToggle: (id: string, enabled: boolean) => void;
   onRetry?: (() => void) | undefined;
 }) {
-  const hintId = createUniqueId();
   const listId = createUniqueId();
   const byId = createMemo(() => new Map(props.rows.map((row) => [row.id, row] as const)));
   const ids = createMemo(() => props.rows.map((row) => row.id), [], { equals: sameIds });
@@ -101,13 +103,25 @@ export function RuleList(props: {
       >
         <Show
           when={props.rows.length > 0}
-          fallback={<EmptyState title={words.listEmptyTitle}>{words.listEmptyBody}</EmptyState>}
+          fallback={
+            <EmptyState
+              mark="rules-sort"
+              title={words.listEmptyTitle}
+              action={
+                <UiLink {...buttonAttrs({ variant: "primary", size: "md" })} href={props.newHref}>
+                  {words.newRule}
+                </UiLink>
+              }
+            >
+              {words.listEmptyBody}
+            </EmptyState>
+          }
         >
           <p class="rt-sr-only" role="status" aria-live="polite">
             {props.saving ? words.savingOrder : announcement()}
           </p>
           <div class="rt-table-scroll">
-            <table class="rt-table rt-rules-table" aria-describedby={hintId}>
+            <table class="rt-table rt-rules-table">
               <caption class="rt-sr-only">{words.listLabel}</caption>
               <thead>
                 <tr>
@@ -163,11 +177,11 @@ export function RuleList(props: {
                             </span>
                           </td>
                           <th scope="row" class="rt-rules-name" data-then={row().does}>
-                            <a href={row().href}>
+                            <UiLink href={row().href}>
                               <bdi>{row().name}</bdi>
-                            </a>
+                            </UiLink>
                             <small>
-                              {author(row().madeBy)} · <DateValue value={row().changedOn} />
+                              {author(row().madeBy)}, <DateValue value={row().changedOn} />
                             </small>
                             <Show when={row().note}>
                               <small class="rt-rules-note">
@@ -225,34 +239,35 @@ export function RuleList(props: {
                               }
                             >
                               {(usage) => (
-                                <>
-                                  {words.usedCount(usage().matched)}
-                                  <Details summary={words.performance}>
-                                    <dl class="rt-rules-performance">
-                                      <div>
-                                        <dt>{words.columnMatched}</dt>
-                                        <dd>{formatCount(usage().matched)}</dd>
-                                      </div>
-                                      <div>
-                                        <dt>{words.columnDecided}</dt>
-                                        <dd>{formatCount(usage().decided)}</dd>
-                                      </div>
-                                      <div>
-                                        <dt>{words.columnOverridden}</dt>
-                                        <dd>{formatCount(usage().overridden)}</dd>
-                                      </div>
-                                      <div>
-                                        <dt>{words.lastMatchedLabel}</dt>
-                                        <dd>
-                                          <Show when={usage().lastMatchedOn} fallback={words.never}>
-                                            {(date) => <DateValue value={date()} />}
-                                          </Show>
-                                        </dd>
-                                      </div>
-                                    </dl>
-                                    <p class="rt-hint">{words.usageLegend(props.days)}</p>
-                                  </Details>
-                                </>
+                                <FactsPopover
+                                  text={words.matchesCount(usage().matched)}
+                                  label={words.matchesFor(usage().matched, row().name)}
+                                  title={words.performanceFor(row().name)}
+                                >
+                                  <dl class="rt-rules-performance">
+                                    <div>
+                                      <dt>{words.columnMatched}</dt>
+                                      <dd>{formatCount(usage().matched)}</dd>
+                                    </div>
+                                    <div>
+                                      <dt>{words.columnDecided}</dt>
+                                      <dd>{formatCount(usage().decided)}</dd>
+                                    </div>
+                                    <div>
+                                      <dt>{words.columnOverridden}</dt>
+                                      <dd>{formatCount(usage().overridden)}</dd>
+                                    </div>
+                                    <div>
+                                      <dt>{words.lastMatchedLabel}</dt>
+                                      <dd>
+                                        <Show when={usage().lastMatchedOn} fallback={words.never}>
+                                          {(date) => <DateValue value={date()} />}
+                                        </Show>
+                                      </dd>
+                                    </div>
+                                  </dl>
+                                  <p class="rt-hint">{words.usageLegend(props.days)}</p>
+                                </FactsPopover>
                               )}
                             </Show>
                           </td>
@@ -292,9 +307,6 @@ export function RuleList(props: {
               </tbody>
             </table>
           </div>
-          <p class="rt-hint" id={hintId}>
-            {words.reorderHint}
-          </p>
         </Show>
       </Show>
     </section>

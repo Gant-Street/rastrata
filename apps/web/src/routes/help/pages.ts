@@ -1,4 +1,4 @@
-// Which topic of Help belongs to which page. The footer's Help link opens the topic for the page a person
+// Which topic of Help belongs to which page. The header's Help icon opens the topic for the page a person
 // is on, or the list of topics when the page has none. Every route of the application is named here, so a
 // new page cannot be added without deciding (tests/registry holds that); a page with no how-to of its own
 // says `null`, on purpose.
@@ -32,6 +32,7 @@ export const helpPages: readonly HelpPage[] = [
   { path: "/reconcile", topic: "reconcile-an-account" },
   { path: "/reconcile/$id", topic: "reconcile-an-account" },
   { path: "/settings/stripe", topic: "connect-stripe" },
+  { path: "/settings/ramp", topic: "connect-ramp" },
   { path: "/settings/bankfeed", topic: "connect-your-bank" },
   { path: "/settings/banks", topic: "connect-your-bank" },
   // The list of an installed copy's connections has no how-to of its own: each connection's page has.
@@ -43,7 +44,8 @@ export const helpPages: readonly HelpPage[] = [
     path: "/tax",
     topic: "get-your-books-ready-for-tax-time",
     tabs: {
-      pack: "get-your-books-ready-for-tax-time#build-the-year-end-pack",
+      export: "work-with-your-accountant",
+      pack: "get-your-books-ready-for-tax-time#download-the-cpa-packet-and-year-end-packs",
       vendors: "track-1099-vendors",
       sales: "get-your-books-ready-for-tax-time#read-the-sales-tax-summary",
       accountant: "work-with-your-accountant",

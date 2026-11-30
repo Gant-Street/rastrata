@@ -58,7 +58,7 @@ export function BackupResult(props: {
         if (result.kind === "backup")
           return (
             <p>
-              {exactTime(props.clock, result.backup.createdAt)} · {sizeText(result.backup.bytes)} ·{" "}
+              {exactTime(props.clock, result.backup.createdAt)}, {sizeText(result.backup.bytes)},{" "}
               {words.reasonLabel(result.backup.reason)}. Check it next: a backup that has not been
               checked may not restore.
             </p>
@@ -99,9 +99,10 @@ export function BackupResult(props: {
                 {result.drill.mismatches.length === 1 ? "" : "s"} differ:{" "}
                 {result.drill.mismatches
                   .slice(0, 5)
-                  .map(
-                    (item) => `${item.accountId} (yours ${item.live}, restored ${item.restored})`,
-                  )
+                  .map((item) => {
+                    const label = item.accountName ?? item.accountCode ?? "Account";
+                    return `${label} (yours ${item.live}, restored ${item.restored})`;
+                  })
                   .join("; ")}
                 .
               </p>

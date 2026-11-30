@@ -1,13 +1,16 @@
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, Show } from "solid-js";
 import { PageSkeleton } from "../skeleton";
-import { Button } from "../button";
+import { Button, buttonAttrs } from "../button";
 import { Dialog } from "../dialog";
-import { Details } from "../kit";
+import { UiLink } from "../kit/link";
 import { Check, TriangleAlert } from "../icons";
 import { Notice } from "../notice";
-import { TextField } from "../text-field";
+import { PasswordField } from "../password-field";
 import type { BankfeedListState } from "./types";
 import { words } from "./words";
+
+/** The Help topic on connecting through the SimpleFIN Bridge: what it costs, who sees the data, the steps. */
+const HELP_TOPIC = "/help/connect-your-bank";
 
 /** Whether the bank feed is connected, and the way to connect it or disconnect it.
  *
@@ -33,6 +36,8 @@ export function BankfeedConnection(props: {
   disconnectFailure?: string | null;
   onConnect: (token: string) => void;
   onDisconnect: () => void;
+  /** Where How to connect goes: the Help topic on the SimpleFIN Bridge, unless the host says otherwise. */
+  helpHref?: string;
 }) {
   const [token, setToken] = createSignal("");
   const [missing, setMissing] = createSignal(false);
@@ -88,16 +93,24 @@ export function BankfeedConnection(props: {
                   {words.connectUncertain}
                 </Notice>
               </Show>
-              <Show when={props.connectFailure}>
+              <Show when={props.connectFailure && !props.connectUncertain}>
                 <Notice title={words.connectFailed} tone="error" role="alert">
                   <bdi>{props.connectFailure}</bdi>
                 </Notice>
               </Show>
+              <div class="rt-bankfeed-lead">
+                <p>{words.connectLead}</p>
+                <UiLink
+                  {...buttonAttrs({ variant: "secondary", size: "sm" })}
+                  href={props.helpHref ?? HELP_TOPIC}
+                >
+                  {words.howToConnect}
+                </UiLink>
+              </div>
               <form class="rt-bankfeed-connect" onSubmit={submit} noValidate>
-                <TextField
+                <PasswordField
                   label={words.tokenLabel}
                   hint={words.tokenHint}
-                  type="password"
                   name="setup-token"
                   autocomplete="off"
                   autocapitalize="off"
@@ -107,7 +120,7 @@ export function BankfeedConnection(props: {
                   maxLength={4096}
                   value={token()}
                   {...(missing() ? { error: words.tokenMissing } : {})}
-                  onInput={(event) => setToken(event.currentTarget.value)}
+                  onInput={setToken}
                 />
                 <div class="rt-bankfeed-actions">
                   <Button
@@ -118,18 +131,6 @@ export function BankfeedConnection(props: {
                   />
                 </div>
               </form>
-              <Details summary={words.beforeSummary} defaultOpen>
-                <div class="rt-bankfeed-before">
-                  <h3>{words.whatTitle}</h3>
-                  <ul>
-                    <For each={words.whatPoints}>{(point) => <li>{point}</li>}</For>
-                  </ul>
-                  <h3>{words.stepsTitle}</h3>
-                  <ol>
-                    <For each={words.steps}>{(step) => <li>{step}</li>}</For>
-                  </ol>
-                </div>
-              </Details>
             </>
           }
         >

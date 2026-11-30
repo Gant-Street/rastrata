@@ -8,7 +8,6 @@ import { DateField } from "../date-field";
 import { TextField } from "../text-field";
 import { ACCOUNT_KINDS, type AccountKind, kindFacts } from "./account-kinds";
 import {
-  addSentence,
   hasAccountProblems,
   isBalanceSheetKind,
   newAccountProblems,
@@ -69,24 +68,24 @@ export function NewAccountDrawer(props: NewAccountDrawerProps): JSX.Element {
   const problems = createMemo(() => newAccountProblems(v(), props.accounts));
   // Said after the first try, then kept up to date as the fields are fixed.
   const [asked, setAsked] = createSignal(false);
+  const [advancedOpen, setAdvancedOpen] = createSignal(false);
   let nameInput: HTMLInputElement | undefined;
   const submit = () => {
     const found = problems();
     if (hasAccountProblems(found)) {
       setAsked(true);
+      if (found.effectiveOn) setAdvancedOpen(true);
       const target = found.name
         ? "new-account-name"
         : found.code
           ? "new-account-code"
-          : found.roleKey
-            ? "new-account-role-key"
-            : "new-account-date";
+          : "new-account-date";
       queueMicrotask(() => document.getElementById(target)?.focus());
       return;
     }
     props.onSubmit();
   };
-  const said = (field: "name" | "code" | "roleKey" | "effectiveOn") =>
+  const said = (field: "name" | "code" | "effectiveOn") =>
     asked() ? problems()[field] : undefined;
   return (
     <Dialog
@@ -102,7 +101,6 @@ export function NewAccountDrawer(props: NewAccountDrawerProps): JSX.Element {
       {...(props.returnFocus ? { finalFocusEl: props.returnFocus } : {})}
       footer={
         <div class="rt-account-drawer-foot">
-          <p class="rt-account-summary">{addSentence(v(), problems())}</p>
           <div class="rt-account-drawer-actions">
             <Button
               variant="quiet"
@@ -177,7 +175,6 @@ export function NewAccountDrawer(props: NewAccountDrawerProps): JSX.Element {
           autocomplete="off"
           spellcheck={false}
           disabled={locked()}
-          hint={w.codeHint(props.suggestedCode)}
           value={v().code}
           onInput={(event) => props.onChange({ code: event.currentTarget.value })}
           {...(said("code") ? { error: said("code") as string } : {})}
@@ -186,14 +183,13 @@ export function NewAccountDrawer(props: NewAccountDrawerProps): JSX.Element {
           <SelectField
             id="new-account-tax-line"
             label={w.taxLine}
-            hint={w.taxLineHint}
             value={v().taxLine}
             disabled={locked()}
             items={[{ value: "", label: w.noTaxLine }, ...props.taxLines(kindFacts(v().kind).role)]}
             onChange={(taxLine) => props.onChange({ taxLine })}
           />
         </Show>
-        <Details summary={w.advanced}>
+        <Details summary={w.advanced} open={advancedOpen()} onOpenChange={setAdvancedOpen}>
           <div class="rt-account-advanced">
             <SelectField
               id="new-account-parent"
@@ -204,7 +200,7 @@ export function NewAccountDrawer(props: NewAccountDrawerProps): JSX.Element {
                 { value: "", label: w.parentNone },
                 ...props.accounts.map((account) => ({
                   value: account.id,
-                  label: `${account.name} · ${account.code}`,
+                  label: `${account.name} (${account.code})`,
                 })),
               ]}
               onChange={(parentId) => props.onChange({ parentId })}
@@ -213,7 +209,6 @@ export function NewAccountDrawer(props: NewAccountDrawerProps): JSX.Element {
               <SelectField
                 id="new-account-cash-flow"
                 label={w.cashFlow}
-                hint={w.cashFlowHint}
                 value={v().cashFlowClass || (kindFacts(v().kind).cashFlowClass ?? "")}
                 disabled={locked()}
                 items={[
@@ -225,24 +220,11 @@ export function NewAccountDrawer(props: NewAccountDrawerProps): JSX.Element {
                 onChange={(cashFlowClass) => props.onChange({ cashFlowClass })}
               />
             </Show>
-            <TextField
-              id="new-account-role-key"
-              label={w.roleKey}
-              autocomplete="off"
-              spellcheck={false}
-              maxLength={60}
-              disabled={locked()}
-              hint={w.roleKeyHint}
-              value={v().roleKey}
-              onInput={(event) => props.onChange({ roleKey: event.currentTarget.value })}
-              {...(said("roleKey") ? { error: said("roleKey") as string } : {})}
-            />
             <DateField
               id="new-account-date"
               label={w.effective}
               required
               disabled={locked()}
-              hint={w.effectiveHint}
               value={v().effectiveOn}
               onChange={(value) => props.onChange({ effectiveOn: value })}
               {...(said("effectiveOn") ? { error: said("effectiveOn") as string } : {})}
@@ -264,7 +246,7 @@ export function NewAccountDrawer(props: NewAccountDrawerProps): JSX.Element {
           </ul>
         </Notice>
       </Show>
-      <Show when={props.error}>
+      <Show when={!props.uncertain ? props.error : undefined}>
         {(message) => (
           <Notice title={w.problemTitle} tone="problem" role="alert">
             <p>{message()}</p>

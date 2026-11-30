@@ -35,12 +35,9 @@ describe("mergeMessages", () => {
 });
 
 describe("date format hint", () => {
-  test("follows the order the locale writes dates", () => {
-    expect(defaultMessages.date.format("en-US")).toStartWith("Month/day/year");
-    expect(defaultMessages.date.format("de-DE")).toStartWith("Day.month.year");
-    expect(defaultMessages.date.format("ja-JP")).toStartWith("Year/month/day");
-  });
-  test("always says dates carry no time zone", () => {
-    expect(defaultMessages.date.format("en-US")).toContain("no time zone conversion");
+  test("follows the order the locale writes dates without internal timezone jargon", () => {
+    expect(defaultMessages.date.format("en-US")).toBe("Month/day/year");
+    expect(defaultMessages.date.format("de-DE")).toBe("Day.month.year");
+    expect(defaultMessages.date.format("ja-JP")).toBe("Year/month/day");
   });
 });

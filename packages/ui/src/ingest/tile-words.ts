@@ -10,6 +10,8 @@ export const tileWords = {
   // The one line under the balance: who said the other figure (the figure follows), and what waits.
   bankSays: "Bank says",
   stripeSays: "Stripe says",
+  waitingForPayout: "Waiting for payout",
+  balanceOwed: "Balance owed",
   toReview: (count: string) => `${count} to review`,
   /** On the Accounts page the other figure says when it was said: "Bank says 5,411.40 as of Oct 29, 2026". */
   asOf: "as of",

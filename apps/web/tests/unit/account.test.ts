@@ -688,6 +688,7 @@ test("the page starts as it always did on a service without accounts, and on one
     connections: true,
     banks: false,
     stripeApp: false,
+    rampApp: false,
     billing: false,
     agents: true,
     backups: true,
@@ -707,6 +708,7 @@ test("the page starts as it always did on a service without accounts, and on one
     connections: false,
     banks: false,
     stripeApp: false,
+    rampApp: false,
     billing: false,
     agents: true,
     backups: true,
@@ -920,17 +922,21 @@ test("the page learns from the control plane that Stripe can be connected with t
           { service: "rastrata", hosted: { book: "b", accounts: true, connections: false } },
           { headers: { "content-type": "application/json" } },
         );
-      if (path === "/auth/config") return Response.json({ captcha: null, stripeApp });
+      if (path === "/auth/config")
+        return Response.json({ captcha: null, stripeApp, rampApp: stripeApp });
       return Response.json({ token: "t", expiresIn: 600 });
     }) as unknown as typeof fetch;
   const notes = storage();
   notes.setItem(WORKSPACE_KEY, "wsp_aaaa");
   await bootAccounts({ ask: ask(true), go: () => {}, storage: notes });
-  expect(capabilities()).toMatchObject({ connections: false, stripeApp: true });
+  expect(capabilities()).toMatchObject({ connections: false, stripeApp: true, rampApp: true });
   expect(has(capabilities(), "stripe")).toBe(true);
+  expect(has(capabilities(), "rampApp")).toBe(true);
   await bootAccounts({ ask: ask(false), go: () => {}, storage: notes });
   expect(capabilities().stripeApp).toBe(false);
+  expect(capabilities().rampApp).toBe(false);
   expect(has(capabilities(), "stripe")).toBe(false);
+  expect(has(capabilities(), "rampApp")).toBe(false);
 });
 
 test("a bank or Stripe that the control plane reads or stops has changed the book behind the page: what the page holds is let go once the action is over, whether it went through, was refused or never came back", async () => {

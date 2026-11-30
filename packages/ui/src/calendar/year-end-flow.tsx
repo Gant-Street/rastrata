@@ -1,7 +1,10 @@
+import { Popover } from "@ark-ui/solid/popover";
 import { createEffect, For, on, Show, type JSX } from "solid-js";
-import { Button } from "../button";
+import { Button, buttonAttrs } from "../button";
+import { FloatingPortal } from "../portal";
 import { StepIndicator } from "../chart/step-indicator";
 import { ErrorSummary } from "../error-summary";
+import { UiLink } from "../kit/link";
 import { Notice } from "../notice";
 import { TextField } from "../text-field";
 import { YearEndChecklist, YearStatements } from "./year-end-checklist";
@@ -15,7 +18,6 @@ import type {
 } from "./types";
 import { words } from "./words";
 import { formatDateRange } from "../format";
-import { Details } from "../kit/details";
 
 const REASON_ID = "rt-cal-year-end-reason";
 
@@ -36,8 +38,8 @@ const notedSteps = (plan: YearEndPlanView): number =>
 
 /** The prepared year-end, in order: for each period what will happen to it, and a count of the notes
  * that go with it. The notes are advisories (a reconciliation not done, a period not over): a year
- * of twelve periods can have twelve long ones, so each row folds its own away, and the line above the
- * table says that they exist. */
+ * of twelve periods can have twelve long ones, so each row's count opens its own in a small floating
+ * panel (the rows stay one line tall), and the line above the table says that they exist. */
 export function YearEndPlanTable(props: { plan: YearEndPlanView }) {
   return (
     <section
@@ -70,20 +72,24 @@ export function YearEndPlanTable(props: { plan: YearEndPlanView }) {
                     when={stepNotes(step).length > 0}
                     fallback={<span class="rt-cal-note">{words.noNotes}</span>}
                   >
-                    <Details
-                      plain
-                      flush
-                      summary={
-                        <>
-                          <span class="rt-sr-only">{step.label}: </span>
-                          {words.noteCount(stepNotes(step).length)}
-                        </>
-                      }
-                    >
-                      <ul class="rt-cal-notes">
-                        <For each={stepNotes(step)}>{(note) => <li>{note}</li>}</For>
-                      </ul>
-                    </Details>
+                    <Popover.Root lazyMount unmountOnExit positioning={{ placement: "bottom-end" }}>
+                      <Popover.Trigger {...buttonAttrs({ variant: "quiet", size: "sm" })}>
+                        <span class="rt-sr-only">{step.label}: </span>
+                        {words.noteCount(stepNotes(step).length)}
+                      </Popover.Trigger>
+                      <FloatingPortal>
+                        <Popover.Positioner>
+                          <Popover.Content class="rt-popup rt-help rt-theme rt-cal-notes-pop">
+                            <Popover.Title class="rt-help-title">
+                              <bdi>{step.label}</bdi>
+                            </Popover.Title>
+                            <ul class="rt-cal-notes rt-help-body">
+                              <For each={stepNotes(step)}>{(note) => <li>{note}</li>}</For>
+                            </ul>
+                          </Popover.Content>
+                        </Popover.Positioner>
+                      </FloatingPortal>
+                    </Popover.Root>
                   </Show>
                 </td>
               </tr>
@@ -129,6 +135,8 @@ export function YearEndFlow(props: {
   onResume: () => void;
   onBack: () => void;
   onReviewAgain: () => void;
+  /** Leaves the flow after a year-end that closed only part of the year. Left out, it goes where `onBack` goes. */
+  onDone?: (() => void) | undefined;
 }): JSX.Element {
   let heading: HTMLHeadingElement | undefined;
   let planHeading: HTMLHeadingElement | undefined;
@@ -149,16 +157,13 @@ export function YearEndFlow(props: {
   const nothing = () => props.plan === null && props.periodsToClose === 0;
   return (
     <section class="rt-cal-flow" aria-labelledby="rt-cal-flow-title">
-      <div>
-        <Button label={words.back} variant="quiet" onClick={props.onBack} />
-      </div>
       <h2 id="rt-cal-flow-title" tabindex="-1" ref={heading}>
         {words.yearEndTitle(props.fiscalYear)}
       </h2>
       <p class="rt-cal-lead">
         <bdi>{formatDateRange(props.startsOn, props.endsOn)}</bdi>
         <Show when={!nothing()}>
-          {" · "}
+          {" — "}
           {words.yearEndLead(closes())}
         </Show>
       </p>
@@ -171,7 +176,7 @@ export function YearEndFlow(props: {
         />
       </Show>
 
-      <Show when={props.error}>
+      <Show when={!props.uncertain ? props.error : undefined}>
         {(message) => (
           <Notice title={words.requestFailedTitle} tone="error" role="alert">
             <p>{message()}</p>
@@ -182,7 +187,6 @@ export function YearEndFlow(props: {
       <Show when={props.uncertain}>
         <Notice title={words.uncertainTitle} tone="review" role="status">
           <p>{words.uncertainBody}</p>
-          <p>{words.retained}</p>
           <Button
             label={words.resume}
             variant="secondary"
@@ -205,6 +209,7 @@ export function YearEndFlow(props: {
         <Show when={nothing()}>
           <Notice title={words.nothingToCloseTitle} role="status">
             <p>{words.yearEndNothing}</p>
+            <Button label={words.back} variant="secondary" onClick={props.onBack} />
           </Notice>
         </Show>
 
@@ -245,6 +250,12 @@ export function YearEndFlow(props: {
               pending={props.stage === "preparing"}
               pendingLabel={words.preparing}
               disabled={props.uncertain || props.stage === "committing"}
+            />
+            <Button
+              label={words.cancel}
+              variant="quiet"
+              disabled={props.stage === "preparing" || props.stage === "committing"}
+              onClick={props.onBack}
             />
           </div>
         </form>
@@ -306,11 +317,18 @@ export function YearEndFlow(props: {
                   </p>
                 </Show>
                 <p>{words.partialBody(receipt().closed, receipt().total)}</p>
-                <Button
-                  label={words.reviewAgain}
-                  variant="secondary"
-                  onClick={props.onReviewAgain}
-                />
+                <div class="rt-row">
+                  <Button
+                    label={words.reviewAgain}
+                    variant="secondary"
+                    onClick={props.onReviewAgain}
+                  />
+                  <Button
+                    label={words.back}
+                    variant="secondary"
+                    onClick={() => (props.onDone ?? props.onBack)()}
+                  />
+                </div>
               </Notice>
             }
           >
@@ -319,7 +337,7 @@ export function YearEndFlow(props: {
               <Show when={props.statements}>
                 {(statements) => (
                   <p>
-                    <a href={statements().reportHref}>{words.reviewStatements}</a>
+                    <UiLink href={statements().reportHref}>{words.reviewStatements}</UiLink>
                   </p>
                 )}
               </Show>

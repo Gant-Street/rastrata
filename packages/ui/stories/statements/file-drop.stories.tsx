@@ -34,7 +34,7 @@ export const Chosen: Story = { args: { fileName: "Chase1234_Activity.csv", fileS
 export const TooLarge: Story = {
   args: {
     state: "error",
-    error: "That file is larger than 16 MiB. Download a shorter date range and import it in parts.",
+    error: "That file is larger than 16 MB. Download a shorter date range and import it in parts.",
   },
 };
 

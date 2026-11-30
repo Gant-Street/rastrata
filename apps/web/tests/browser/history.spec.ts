@@ -49,15 +49,16 @@ test("a file of entries is previewed, its accounts are chosen, and its entries a
   await expect(page.getByText("Jan 2, 2022 – Mar 5, 2022")).toBeVisible();
 
   // What the file's name or number says is set for them: accounts needing a look are shown up front,
-  // while accounts matched automatically are tucked into a fold.
+  // and the accounts matched automatically are the other view of the same table.
   const posted = (label: string) => page.getByLabel(`Posted to ${label}`, { exact: true });
   await expect(posted("Owner Investment")).toHaveAttribute("data-value", "+equity");
   await expect(posted("1234 Business Checking")).toHaveAttribute("data-value", "+asset");
   await expect(posted("Accounts Receivable (A/R)")).toHaveAttribute("data-value", "+asset");
   await expect(posted("Rent & Lease")).toHaveAttribute("data-value", "6100");
-  await page.getByRole("button", { name: "1 account matched automatically" }).click();
+  await page.getByRole("radio", { name: "Auto-matched (1)" }).check({ force: true });
   await expect(posted("Sales")).toHaveAttribute("data-value", "4000");
   await expect(page.getByRole("button", { name: "Import 3 entries" })).toBeEnabled();
+  await page.getByRole("radio", { name: /^Needs choice/ }).check({ force: true });
 
   await pick(page, posted("Rent & Lease"), "Add as an expense account");
   await expect(page.getByRole("button", { name: "Import 3 entries" })).toBeEnabled();
@@ -110,12 +111,12 @@ test("a file of entries is previewed, its accounts are chosen, and its entries a
   const compare = page.getByRole("button", { name: "Compare", exact: true });
   await expect(compare).toBeDisabled();
   await page.locator('input[type="file"]').last().setInputFiles(trialBalance("650.00"));
-  await expect(page.getByLabel("As at")).toBeVisible();
+  await expect(page.getByLabel("As of")).toBeVisible();
   await expect(page.getByRole("heading", { name: "What needs fixing in the file" })).toHaveCount(0);
-  await page.getByLabel("As at").fill("2022-12-31");
+  await page.getByLabel("As of").fill("2022-12-31");
   await compare.click();
   await expect(
-    page.getByText("Every account agrees with your old books as at Dec 31, 2022."),
+    page.getByText("Every account agrees with your old books as of Dec 31, 2022."),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Close 2022" })).toBeVisible();
 
@@ -130,13 +131,13 @@ test("a file of entries is previewed, its accounts are chosen, and its entries a
   await expect(differing).toContainText("650.00");
   await expect(page.getByRole("button", { name: "Close 2022" })).toHaveCount(0);
 
-  // Back to years shows the mismatch status on 2022; re-checking with the tied file closes 2022 inline.
-  await page.getByRole("button", { name: "← Back to years" }).click();
+  // Returning to years shows the mismatch status on 2022; re-checking with the tied file closes 2022 inline.
+  await page.getByRole("button", { name: "Done" }).click();
   await expect(ledgerRow).toContainText("1 account differs");
   await ledgerRow.getByRole("button", { name: "View difference" }).click();
   await page.locator('input[type="file"]').last().setInputFiles(trialBalance("650.00", true));
   await expect(
-    page.getByText("Every account agrees with your old books as at Dec 31, 2022."),
+    page.getByText("Every account agrees with your old books as of Dec 31, 2022."),
   ).toBeVisible();
   await page.getByRole("button", { name: "Close 2022" }).click();
   await expect(ledgerRow).toContainText("Matched");

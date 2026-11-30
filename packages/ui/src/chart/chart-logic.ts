@@ -85,6 +85,16 @@ const FORM_SHORT: Readonly<Record<string, string>> = {
 export const formShortName = (form: { id: string; name: string }): string =>
   FORM_SHORT[form.id] ?? form.name;
 
+/** Format a raw tax line identifier (e.g. `scheduleC.line1`) into readable form ("Schedule C line 1"). */
+export function formatTaxLineId(id: string): string {
+  const match = /^([a-zA-Z0-9]+)\.line([0-9a-zA-Z]+)$/.exec(id);
+  if (match) {
+    const form = FORM_SHORT[match[1] as string] ?? (match[1] as string);
+    return `${form} line ${match[2]}`;
+  }
+  return id;
+}
+
 /** The tax lines an account of this type may carry, as options grouped by form. */
 export function taxLineOptions(forms: readonly TaxFormChoice[], role: string): TaxLineOption[] {
   return forms.flatMap((form) =>
@@ -92,7 +102,7 @@ export function taxLineOptions(forms: readonly TaxFormChoice[], role: string): T
       .filter((line) => line.roles.includes(role))
       .map((line) => ({
         value: line.id,
-        label: `Line ${line.number} · ${line.label}`,
+        label: `Line ${line.number} — ${line.label}`,
         group: form.name,
         note: line.note,
       })),

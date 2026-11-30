@@ -38,6 +38,14 @@ export function sanitizeText(value: string, maxLength = 500): string {
   return maxLength > 1 ? `${cleaned.slice(0, maxLength - 1)}…` : cleaned.slice(0, maxLength);
 }
 
+/** Remove ASCII control characters and Unicode directional overrides while preserving LF line
+ * breaks (useful for card memos and OCR receipt summaries). */
+export function sanitizeMultilineText(value: string, maxLength = 2000): string {
+  const cleaned = stripControlAndBidi(value).replace(/\r\n?/g, "\n").trim();
+  if (cleaned.length <= maxLength) return cleaned;
+  return maxLength > 1 ? `${cleaned.slice(0, maxLength - 1)}…` : cleaned.slice(0, maxLength);
+}
+
 /** Scrub explicit secret values plus common credential patterns (Bearer headers, Stripe keys,
  * token query parameters) and control characters from any string before it leaves a plugin. */
 export function redact(text: string, secrets: readonly string[] = []): string {

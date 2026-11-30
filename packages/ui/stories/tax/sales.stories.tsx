@@ -1,6 +1,5 @@
-import { createSignal } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { Button, TaxSalesView, type TaxSalesPeriodKind } from "../../src";
+import { TaxSalesView } from "../../src";
 import { sales, salesNoAccount, salesNoStripe, salesQuarters } from "./fixtures";
 import { Frame } from "./frame";
 
@@ -11,27 +10,17 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const noop = () => undefined;
 const activity = (accountId: string, from: string, to: string) =>
   `/ledger?accountId=${accountId}&from=${from}&to=${to}`;
 
 function Demo(props: { data: typeof sales; busy?: boolean }) {
-  const [period, setPeriod] = createSignal<TaxSalesPeriodKind>(props.data.period);
   return (
     <Frame>
       <TaxSalesView
         data={props.data}
-        period={period()}
         busy={props.busy ?? false}
-        onPeriod={setPeriod}
         activityHref={activity}
         accountsHref="/accounts"
-        exportControls={
-          <>
-            <Button variant="secondary" label="Download the summary (CSV)" onClick={noop} />
-            <Button variant="secondary" label="Download every posting (CSV)" onClick={noop} />
-          </>
-        }
       />
     </Frame>
   );

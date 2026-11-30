@@ -118,8 +118,8 @@ about a second when its last snapshot is not up to date, and one of 20,000 about
 before 2026-10-07 takes about twenty seconds at a thousand journals and more beyond. All of it takes
 longer on a busy computer. While it reads, the service answers, but whatever needs the book waits and
 then goes on by itself:
-`rastrata status` says "It is reading your books, about 40 seconds", the web app's footer says the same
-and counts down, and `rastrata doctor` has a *Book* row. If it cannot read the book (a damaged file) it
+`rastrata status` says "It is reading your books, about 40 seconds", a banner at the top of the web app
+says the same and counts down, and `rastrata doctor` has a *Book* row. If it cannot read the book (a damaged file) it
 stays up and says so in the same three places, and `rastrata doctor` gives the steps.
 
 The `rastrata` you installed already knows where the service is and reads the owner key from your data
@@ -155,8 +155,8 @@ It exits with status 3 if anything failed and 0 otherwise; warnings are advice.
 A book made since 2026-10-07 has no limit in journals that you will meet before tens of thousands.
 When the service starts it reads the whole book once, at about a millisecond for every entry in it:
 under a second for a few hundred journals, about 4 seconds at 5,000 and about 15 at 20,000. It does
-that while nobody is waiting (see [Everyday use](#everyday-use)), so what you notice is the footer
-counting down, not a page that hangs.
+that while nobody is waiting (see [Everyday use](#everyday-use)), so what you notice is a banner at the top
+of the web app counting down, not a page that hangs.
 
 To shorten that read the service saves a copy of the whole verified book, a snapshot, every 100
 entries and when it stops, so a restart reads one file and then only what is new. A snapshot can be at
@@ -246,7 +246,7 @@ Run `rastrata doctor` first; it names the problem and the command that fixes it.
 | `install: this package is for darwin-arm64, and this computer is ...` | You have the package for another kind of computer. | Get the one for yours. |
 | `rastrata does not run here` and a mention of quarantine | The Mac blocked programs that came from a download. | `xattr -dr com.apple.quarantine <the unpacked folder>`, then `./install.sh` again. |
 | `another program is using port 7278` | Something else listens there. | `rastrata install --port 7300` (any free port). The command line follows the new port by itself. |
-| `It is reading your books, about 40 seconds` (from `rastrata status` or the footer) | The service has just started and is reading your book. | Wait. It answers meanwhile, and the pages that need the book open when it is done. A command that waits more than 15 seconds says `Rastrata is not answering`; `rastrata status` then says the same thing. |
+| `It is reading your books, about 40 seconds` (from `rastrata status` or a banner at the top of the web app) | The service has just started and is reading your book. | Wait. It answers meanwhile, and the pages that need the book open when it is done. A command that waits more than 15 seconds says `Rastrata is not answering`; `rastrata status` then says the same thing. |
 | `The service is up but could not read your books` (from `rastrata doctor`) | The ledger in `book.sqlite` is damaged, or was edited. Nothing was changed. | `rastrata logs` for the details. To go back to the newest verified backup: `rastrata stop`, `rastrata restore latest --replace`, `rastrata start`. |
 | `Rastrata is not answering` from any command | The service is stopped or has crashed. | `rastrata status`, then `rastrata start`; `rastrata logs` says why it stopped. |
 | `installed, but the service did not answer ... within 45 seconds` | It started and stopped, or is replaying a very large book. | `rastrata logs` and `rastrata logs --stdio`. |

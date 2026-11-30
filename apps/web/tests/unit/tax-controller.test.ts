@@ -41,9 +41,31 @@ test("an address is data: what is not a known value is the default, and nothing 
   expect(parseTaxState("?year=2026&year=1999")).toMatchObject({ year: 2026 });
   expect(parseTaxState("?year=")).toMatchObject({ year: null });
   expect(parseTaxState("?year=202600")).toMatchObject({ year: null });
-  expect(parseTaxState("?tab=pack&tab=sales")).toMatchObject({ tab: "pack" });
+  expect(parseTaxState("?tab=vendors&tab=sales")).toMatchObject({ tab: "vendors" });
   expect(serializeTaxState({ ...defaultTaxState(), tab: "vendors", year: 2026 })).toBe(
     "tab=vendors&year=2026",
+  );
+  // An inherited property name is not an alias.
+  for (const tab of ["toString", "constructor", "__proto__", "hasOwnProperty"])
+    expect(parseTaxState(`?tab=${tab}`).tab).toBe("worksheet");
+});
+
+test("four tools, in the order a person gets a year ready", () => {
+  expect([...TAX_TABS]).toEqual(["worksheet", "vendors", "sales", "export"]);
+});
+
+test("the old year-end pack and accountant pack addresses land on Export & CPA, keeping the rest", () => {
+  expect(parseTaxState("?tab=pack")).toMatchObject({ tab: "export" });
+  expect(parseTaxState("?tab=accountant")).toMatchObject({ tab: "export" });
+  expect(parseTaxState("?tab=pack&year=2025&form=form1065")).toEqual({
+    ...defaultTaxState(),
+    tab: "export",
+    year: 2025,
+    form: "form1065",
+  });
+  // The address the page then writes names the tab by its new name.
+  expect(serializeTaxState(parseTaxState("?tab=accountant&year=2026"))).toBe(
+    "tab=export&year=2026",
   );
 });
 

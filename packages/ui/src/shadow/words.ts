@@ -154,7 +154,7 @@ export const words = {
   alreadyPostedBody: (date: string) =>
     `The opening entry is dated ${formatDate(date)}. To change it, reverse it, then come back and plan a new one.`,
   handoffDone: (count: number, asOf: string | null) =>
-    `Filled ${count} ${plural(count, "balance", "balances")} from the Xero trial balance${asOf ? ` as at ${formatDate(asOf)}` : ""}. Xero's bank, card and Stripe figures are Xero's books, not your statements: replace each with the balance on its statement before you review the entry.`,
+    `Filled ${count} ${plural(count, "balance", "balances")} from the Xero trial balance${asOf ? ` as of ${formatDate(asOf)}` : ""}. Xero's bank, card and Stripe figures are Xero's books, not your statements: replace each with the balance on its statement before you review the entry.`,
   handoffNeedsCutover:
     "Record the start date first, then bring the balances from Xero again: they are checked against it.",
   handoffFailed: "The balances from Xero could not be read.",
@@ -167,9 +167,9 @@ export const words = {
     "The opening entry was reversed. You can enter the balances again and post a corrected entry.",
 
   // Writes that were not confirmed
-  uncertainTitle: "An earlier request was not confirmed",
+  uncertainTitle: "Could not confirm your last change",
   uncertainBody:
-    "The reply was lost, so Rastrata cannot say whether it was applied. Resume the original request before changing anything else; nothing is sent twice.",
-  resume: "Resume original request",
-  resuming: "Resuming…",
+    "We could not confirm whether your last change saved. Check its status before making another change; nothing will be applied twice.",
+  resume: "Check status",
+  resuming: "Checking…",
 } as const;

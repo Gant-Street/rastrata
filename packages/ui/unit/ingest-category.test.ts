@@ -55,14 +55,14 @@ test("an account is known by its name, with its number first only when the owner
   expect(nameOfAccount(accounts, "5000")).toBe("Software");
   setShowsAccountNumbers(true);
   try {
-    expect(nameOfAccount(accounts, "5000")).toBe("5000 · Software");
+    expect(nameOfAccount(accounts, "5000")).toBe("5000 Software");
     // An account with no number is just its name.
     expect(nameOfAccount(accounts, "2000")).toBe("Card");
   } finally {
     setShowsAccountNumbers(false);
   }
   // One the chart does not list is shown as what identifies it.
-  expect(nameOfAccount(accounts, "9999")).toBe("9999");
+  expect(nameOfAccount(accounts, "9999")).toBe("Unavailable account");
 });
 
 test("a categorize suggestion names the one account the money goes to, leaving the line's own out", () => {

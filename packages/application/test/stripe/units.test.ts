@@ -154,6 +154,25 @@ test("decoders refuse what is not Stripe's shape and say where", () => {
   const account = decodeAccount(accountObject("America/Denver"));
   expect(account.ok && account.value.dashboardTimeZone).toBe("America/Denver");
   expect(
+    decodeAccount({
+      ...accountObject(),
+      settings: { dashboard: { timezone: "America/Denver", display_name: "Acme Goods" } },
+    }),
+  ).toMatchObject({
+    ok: true,
+    value: { displayName: "Acme Goods", dashboardTimeZone: "America/Denver" },
+  });
+  expect(
+    decodeAccount({
+      ...accountObject(),
+      settings: {},
+      business_profile: { name: "Northside Coffee" },
+    }),
+  ).toMatchObject({
+    ok: true,
+    value: { displayName: "Northside Coffee" },
+  });
+  expect(
     decodeAccount({ ...accountObject(), settings: { dashboard: { timezone: "../x" } } }),
   ).toMatchObject({
     ok: true,

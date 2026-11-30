@@ -218,7 +218,7 @@ test("a connected account is told to the books, shown in the status, and can be 
   expect(status.balance.explanation).toContain("Rastrata reads the connected Stripe account");
   const sync = await w.call("stripe.sync", {}, uuid());
   expect(sync.body.error.code).toBe("stripe_key_missing");
-  expect(sync.body.error.message).toContain("Stripe app the owner connected");
+  expect(sync.body.error.message).toContain("connected Stripe account");
 
   const gone = await c.call("stripe.link", { account: null });
   expect(gone.body.data).toEqual({ linked: false, reason: null });

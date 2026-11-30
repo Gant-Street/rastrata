@@ -6,6 +6,7 @@
  * through a bounded number of items per call (`limit`) and reports how many remain, so a first
  * import of thousands of lines is a handful of calls with visible progress. */
 import { ApplicationError } from "../../errors.ts";
+import { sanitizeText } from "../../ingest/text.ts";
 import type {
   InboxActionReport,
   InboxActionResult,
@@ -70,8 +71,8 @@ export const skipped = (
   itemId: row.id,
   outcome: "skipped",
   status: row.status,
-  code,
-  message,
+  code: code.slice(0, 80),
+  message: sanitizeText(message, 500),
 });
 
 export const failed = (
@@ -83,14 +84,14 @@ export const failed = (
   itemId: row.id,
   outcome: "failed",
   ...(row.status ? { status: row.status } : {}),
-  code,
-  message,
+  code: code.slice(0, 80),
+  message: sanitizeText(message, 500),
   // What the service said about the fields behind a refusal, for a screen to act on.
   ...(details.length > 0
     ? {
         details: details.slice(0, 10).map((detail) => ({
           path: detail.path.slice(0, 200),
-          message: detail.message.slice(0, 500),
+          message: sanitizeText(detail.message, 500),
         })),
       }
     : {}),
@@ -182,13 +183,7 @@ export function resolveSelection(
       const row = byId.get(id);
       if (!row) results.push(failed({ id }, "item_not_found", "That Inbox item does not exist."));
       else if (row.covered_by)
-        results.push(
-          skipped(
-            row,
-            "covered",
-            `This line is booked together with ${row.covered_by}. Act on that line: it takes this one with it.`,
-          ),
-        );
+        results.push(skipped(row, "covered", "This line is already covered by a payout."));
       else if (!eligible.statuses.includes(row.status))
         results.push(
           skipped(row, "wrong_status", `This item is ${row.status}. ${WHY_NOT[row.status]}`),

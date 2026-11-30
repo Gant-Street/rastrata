@@ -9,9 +9,9 @@ import {
   type JSX,
 } from "solid-js";
 import { PageSkeleton } from "../skeleton";
-import { Button } from "../button";
-import { buttonAttrs } from "../button";
+import { Button, buttonAttrs } from "../button";
 import { formatDate } from "../format";
+import { UiLink } from "../kit/link";
 import { Steps, type StepItem } from "../kit/steps";
 import { Notice } from "../notice";
 import { ChartStep } from "./xero-chart-step";
@@ -145,7 +145,7 @@ export function XeroScreen(props: XeroScreenProps): JSX.Element {
       </Show>
 
       <Show when={!props.noBook && props.state === "ready"}>
-        <Show when={props.error}>
+        <Show when={props.error && !props.uncertain}>
           <Notice title={words.requestFailed} tone="error" role="alert">
             {props.error}
           </Notice>
@@ -195,12 +195,12 @@ export function XeroScreen(props: XeroScreenProps): JSX.Element {
           </ul>
         </Show>
         <p class="rt-xero-next">
-          <a
-            {...(next() === null ? buttonAttrs({ variant: "primary" }) : {})}
+          <UiLink
+            {...buttonAttrs({ variant: next() === null ? "primary" : "secondary" })}
             href={props.links.tieout}
           >
             {words.compareNow}
-          </a>
+          </UiLink>
         </p>
       </Show>
     </section>

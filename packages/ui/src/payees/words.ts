@@ -24,17 +24,17 @@ export const words = {
   loading: "the report by payee",
   loadingBook: "the book",
   chooseDates: "Choose the dates to read.",
-  pinned:
-    "This report shows the book as it stood at an earlier version, so its figures can differ from today's. Remove “revision” from the address to see the current book.",
+  pinnedTitle: "Earlier snapshot",
+  pinned: "You are viewing an earlier snapshot of your books, so figures may differ from today's.",
+  pinnedAction: "View current books",
   openFailed: "The payee could not be read.",
   payeeNotFound: "This book has no payee with that address. The link may be from another book.",
   changedMeanwhile:
     "This payee was changed since you opened it, so nothing was saved. Close this and open it again to change the current version.",
   payeeFallback: "Payee",
   retry: "Try again",
-  emptyTitle: "No income or expenses",
-  emptyBody:
-    "There is no income and no expense in these dates, so no payee has money to show. Choose other dates.",
+  emptyTitle: "No payee activity in this period",
+  emptyBody: "Nothing came in or went out in these dates. Choose other dates to see your payees.",
 
   // The controls
   controlsGroup: "Choose the dates and what to show",
@@ -139,10 +139,10 @@ export const words = {
   sheetNote: "Note",
   sheetTax: "This payee is also a 1099 vendor.",
   sheetTaxLink: "Open the 1099 vendors",
-  sheetHistory: "Earlier versions",
-  sheetHistoryNone: "No earlier version.",
-  sheetHistoryRow: (version: number, when: string, who: string, name: string) =>
-    `Version ${version}, ${when}, by ${who}: ${name}`,
+  sheetHistory: "History",
+  sheetHistoryNone: "No earlier changes.",
+  sheetHistoryRow: (_version: number, when: string, who: string, name: string) =>
+    `${when} — ${name} (${who})`,
   sheetUnnamedTitle: "Not named yet",
   sheetAmbiguousTitle: "Matched by more than one payee",
   sheetByHandTitle: "Entered by hand",
@@ -189,7 +189,7 @@ export const words = {
   savedMoved: (name: string, count: number) =>
     `${name} is a payee now, with ${transactions(count)} in these dates.`,
   uncertain:
-    "The reply to the save was lost, so it is not known whether it was saved. Save again: the same request is sent, and it is saved once.",
+    "We could not confirm whether this payee saved. Save again to check; nothing will be saved twice.",
   saveFailed: "The payee could not be saved. Nothing was changed.",
   testTitle: "What these words find",
   testIdle: "Type the words to see what they find.",

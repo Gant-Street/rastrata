@@ -32,6 +32,7 @@ export { defaultMessages, mergeMessages, type Messages, type DeepPartial } from 
 export { Logo, type LogoVariant } from "./brand/logo";
 export { AppHeader } from "./app-header";
 export { WorkspaceSwitcher, type WorkspaceOption } from "./workspace-switcher";
+export { AccountMenu, type AccountTheme, accountInitials } from "./account-menu";
 export { AppNav, type AppNavWords, type NavLinkExtras } from "./app-nav";
 export { SectionTabs, type TabLinkExtras } from "./section-tabs";
 export { introParts } from "./intro";
@@ -109,6 +110,7 @@ export * from "./ingest/index";
 export * from "./kit/index";
 export * from "./payees/index";
 export * from "./plugins/index";
+export * from "./ramp/index";
 export * from "./reconcile/index";
 export * from "./reports/index";
 export * from "./rules/index";

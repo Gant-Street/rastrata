@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { Button, TaxPackPanel, taxWords } from "../../src";
+import { TaxExportPanel, taxWords } from "../../src";
 import { Frame } from "./frame";
 import { pack } from "./fixtures";
 
 const meta = {
-  title: "Lanes/Tax/Year-end pack",
+  title: "Lanes/Tax/Export for your CPA",
   parameters: { layout: "padded", a11y: { test: "error" } },
 } satisfies Meta;
 export default meta;
@@ -12,83 +12,55 @@ type Story = StoryObj<typeof meta>;
 
 const noop = () => undefined;
 const common = {
-  heading: taxWords.packTitle,
-  buildLabel: taxWords.packBuild,
-  buildingLabel: taxWords.packBuilding,
-  downloadLabel: taxWords.packDownload,
-  onBuild: noop,
-  onDownload: noop,
+  onDownloadCpa: noop,
+  others: [
+    { id: "pack", label: taxWords.exportYearEnd, onSelect: noop },
+    { id: "accountant", label: taxWords.exportAccountant, onSelect: noop },
+    { id: "template", label: taxWords.exportTemplate, onSelect: noop },
+  ],
 } as const;
 
-export const PackNotBuilt: Story = {
-  name: "Pack: not built yet",
+export const ExportIdle: Story = {
+  name: "Export: one main button, the other exports in a menu",
   render: () => (
     <Frame>
-      <TaxPackPanel {...common} state="idle" pack={null} />
+      <TaxExportPanel {...common} />
     </Frame>
   ),
 };
 
-export const PackBuilding: Story = {
-  name: "Pack: building",
+export const ExportBuilding: Story = {
+  name: "Export: building the CPA packet",
   render: () => (
     <Frame>
-      <TaxPackPanel {...common} state="building" pack={null} />
+      <TaxExportPanel {...common} building busy />
     </Frame>
   ),
 };
 
-export const PackReady: Story = {
-  name: "Pack: built, every file with what it is and its size",
+export const ExportDownloaded: Story = {
+  name: "Export: downloaded, every file with what it is and its size",
   render: () => (
     <Frame>
-      <TaxPackPanel
-        {...common}
-        state="ready"
-        pack={pack}
-        message="Saved rastrata-year-end-2026.zip."
-      />
+      <TaxExportPanel {...common} pack={pack} message="Saved rastrata-year-end-2026.zip." />
     </Frame>
   ),
 };
 
-export const PackStale: Story = {
-  name: "Pack: the books changed since it was built",
+export const ExportStale: Story = {
+  name: "Export: the books changed since the last download",
   render: () => (
     <Frame>
-      <TaxPackPanel {...common} state="stale" pack={pack} />
+      <TaxExportPanel {...common} pack={pack} stale />
     </Frame>
   ),
 };
 
-export const PackFailed: Story = {
-  name: "Pack: could not be built",
+export const ExportFailed: Story = {
+  name: "Export: could not be built",
   render: () => (
     <Frame>
-      <TaxPackPanel
-        {...common}
-        state="failed"
-        pack={null}
-        failure="This range is outside the book's fiscal calendar."
-      />
-    </Frame>
-  ),
-};
-
-export const PackWithExtra: Story = {
-  name: "Pack: with another way to get a file",
-  render: () => (
-    <Frame>
-      <TaxPackPanel
-        {...common}
-        heading={taxWords.accountantSendTitle}
-        buildLabel={taxWords.accountantBuild}
-        buildingLabel={taxWords.accountantBuilding}
-        downloadLabel={taxWords.accountantDownload}
-        state="ready"
-        pack={pack}
-        extra={<Button variant="quiet" label={taxWords.accountantTemplate} onClick={noop} />}
-      />
+      <TaxExportPanel {...common} failure="This range is outside the book's fiscal calendar." />
     </Frame>
   ),
 };

@@ -7,8 +7,7 @@ export const entryWords = {
   draftTitle: "Edit draft",
   back: "Transactions",
   description: "Record an entry that balances. Save a draft to finish it later, or post it.",
-  openingDescription:
-    "Enter each opening amount and show its offset account on the other side. This posts an ordinary entry; it never edits stored balances directly.",
+  openingDescription: "Enter each opening balance and the balancing account on the other side.",
   help: [
     "An entry moves money between accounts. Every line is a debit or a credit, and the debits must equal the credits before it can be posted.",
     "A draft keeps what you typed without touching your balances. Posting adds the entry to your books; to correct it afterwards, reverse it.",
@@ -99,7 +98,8 @@ export const entryWords = {
     posted: (label: string) => `Posted ${label}.`,
     postedPlain: "Posted.",
     view: "View",
-    uncertainRemains: "The posting remains uncertain. Resume its original retained request.",
+    uncertainRemains:
+      "We still could not confirm whether this entry posted. Check its status before trying again.",
   },
 
   review: {
@@ -116,39 +116,37 @@ export const entryWords = {
   },
 
   retained: {
-    title: "A request is waiting",
-    body: "An original request is retained. Resume it before making another change.",
-    resume: "Resume original request",
+    title: "Previous change needs confirmation",
+    body: "We could not confirm whether your last change saved. Check its status before making another change.",
+    resume: "Check status",
   },
 
   recovery: {
-    recovered: (operation: string) =>
-      `Recovered from rejected operation ${operation}. Its original outcome remains in the book record.`,
+    recovered: (_operation?: string) =>
+      "Recovered from an interrupted entry. The original attempt remains in the record.",
     recover: "Recover for editing",
-    resolve: "Resolve original posting",
+    resolve: "Check original posting",
   },
 
-  /** Where the entry came from: the event it records (a bank transaction, an invoice), by which the
-   * ledger refuses to book the same event twice. Shown under a disclosure only when the form is
-   * opened for a source or for a draft that carries one; an entry typed by hand has no fold. */
+  /** Where the entry came from: human-readable context and linked entries when opened for a source
+   * or a draft that carries one. Raw IDs and operation hashes stay in the API and CLI. */
   source: {
     summary: "Where this entry came from",
-    sourceId: "Source ID",
     description: "What happened",
     evidence: "Evidence",
-    inspect: "Inspect source",
-    recordLabel: "Source record",
+    inspect: "View details",
+    recordLabel: "Details",
     status: (status: string, drafts: number) =>
-      `Source status: ${status} · Linked drafts: ${drafts}`,
-    operation: (id: string) => `Posting operation: ${id}`,
-    draftLink: (id: string) => `Draft ${id}`,
-    draftState: (status: string, version: number) => `${status} · version ${version}`,
-    draftsPage: (page: number) => `Linked drafts page ${page}`,
-    previous: "Previous draft page",
-    next: "Next draft page",
-    outcome: (sequence: string) => `Retained outcome sequence: ${sequence}`,
+      drafts === 0
+        ? `Status: ${status}`
+        : `Status: ${status}, ${drafts} linked ${drafts === 1 ? "draft" : "drafts"}`,
+    draftLink: (index: number) => `Draft ${index}`,
+    draftState: (status: string) => status,
+    draftsPage: (page: number) => `Page ${page}`,
+    previous: "Previous",
+    next: "Next",
     reversal: "Reversal:",
-    viewEntry: "View the entry from this source",
+    viewEntry: "View posted entry",
   },
 };
 

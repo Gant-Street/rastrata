@@ -11,8 +11,11 @@ import {
   Show,
 } from "solid-js";
 import { Button, buttonAttrs } from "../button";
+import type { LoadEvidence } from "../accounting/evidence-display";
+import type { UploadedEvidenceReceipt } from "../accounting/entry-notes";
 import { Dialog } from "../dialog";
 import { FilterFold } from "../kit/filter-fold";
+import { browserKeeps, UiLink } from "../kit/link";
 import { Notice } from "../notice";
 import { Pager } from "../pager";
 import { PageHeader } from "../page-header";
@@ -28,7 +31,14 @@ import {
 import { categoryOf, hasCategoryField, nameOfAccount, suggestedCategory } from "./category";
 import { type CategorizeChoice, InboxDetail, type InboxLinks } from "./detail";
 import { CategorizeDialog, PostDialog, ReasonDialog, SourceDialog } from "./dialogs";
-import { AccountSelect, CoveredChip, InboxFilterPanel, InboxSearch, narrowed } from "./filters";
+import {
+  AccountSelect,
+  CoveredChip,
+  foldedCount,
+  InboxFilterPanel,
+  InboxSearch,
+  narrowed,
+} from "./filters";
 import { InboxList, type RowAction } from "./list";
 import { InboxEmpty } from "./states";
 import {
@@ -41,6 +51,7 @@ import {
   type InboxDetailView,
   type InboxFilterState,
   type InboxItemView,
+  type InboxPendingView,
   type InboxProgress,
   type InboxSourceView,
   type InboxTab,
@@ -67,15 +78,6 @@ const targetCount = (target: InboxTarget) =>
 const scopeNote = (target: InboxTarget) =>
   target.kind === "matching" ? words.allMatchingNote(target.count) : undefined;
 
-/** A click the browser keeps for itself: a new tab or window, a download, a selection. */
-const browserKeeps = (event: MouseEvent): boolean =>
-  event.defaultPrevented ||
-  event.button !== 0 ||
-  event.metaKey ||
-  event.ctrlKey ||
-  event.shiftKey ||
-  event.altKey;
-
 /** Transactions, the view that waits for review: the title and the switch between the views, the
  * transactions with their category and Accept on each row, and the chosen transaction's detail beside
  * them. It holds only what is on the screen (which dialog is open, whether the pane is open, the category
@@ -96,6 +98,8 @@ export function InboxWorkspace(props: {
   sources: readonly InboxSourceView[];
   accounts: readonly AccountOption[];
   items: readonly InboxItemView[];
+  /** Unsettled bank and card authorizations shown read-only at the top of For review on page 1. */
+  pending?: readonly InboxPendingView[] | undefined;
   /** Transactions matching the filter, across all pages. */
   matching: number;
   /** Suggestions ready to accept in what the list shows (in For review): the number on "Accept N suggested". */
@@ -119,6 +123,10 @@ export function InboxWorkspace(props: {
   actions: InboxActions;
   /** Take posted transactions back (the entry is reversed and each returns to review). */
   onUndo?: (ids: readonly string[]) => void;
+  /** Upload supporting receipts/invoices while categorizing in For review. */
+  onUploadEvidence?: ((file: File) => Promise<UploadedEvidenceReceipt>) | undefined;
+  /** Load attached supporting receipts/invoices for inline preview and download. */
+  onLoadEvidence?: LoadEvidence | undefined;
   busy?: boolean;
   progress?: InboxProgress | null;
   note?: InboxActionNote | null;
@@ -221,16 +229,30 @@ export function InboxWorkspace(props: {
     );
     return source ? sourceLabel(source) : item.line.accountKey;
   };
+  const pendingAccountLabel = (item: InboxPendingView): string => {
+    const name = accountName(item.ledgerAccountId);
+    if (name && item.ledgerAccountId !== null) return name;
+    const source = props.sources.find(
+      (entry) => entry.provider === item.provider && entry.accountKey === item.accountKey,
+    );
+    return source ? sourceLabel(source) : item.accountKey;
+  };
   const categoryFor = (item: InboxItemView) =>
     categoryOf(item, (id) => nameOfAccount(props.accounts, id));
   const filtered = createMemo(() => narrowed(props.filters));
   const unmapped = createMemo(() => props.sources.filter((source) => source.needsAccount ?? false));
-  /** A row says its account only when the list holds more than one account's transactions. */
-  const severalAccounts = createMemo(
-    () => new Set(props.items.map((item) => item.ledgerAccountId ?? item.line.accountKey)).size > 1,
-  );
   /** Only the transactions one payout books are showing, whatever has become of them. */
   const covered = () => props.filters.coveredBy !== "";
+  const visiblePending = createMemo(() =>
+    props.tab === "review" && props.page === 1 && !covered() ? (props.pending ?? []) : [],
+  );
+  /** A row says its account only when the list holds more than one account's transactions. */
+  const severalAccounts = createMemo(() => {
+    const keys = new Set<string>();
+    for (const item of props.items) keys.add(item.ledgerAccountId ?? item.line.accountKey);
+    for (const item of visiblePending()) keys.add(item.ledgerAccountId ?? item.accountKey);
+    return keys.size > 1;
+  });
   /** The accounts the select offers: the ones with transactions, and the one the list is narrowed to
    * (an address can name an account nothing has been imported into yet). */
   const accountChoices = createMemo((): readonly AccountChoiceItem[] => {
@@ -245,7 +267,6 @@ export function InboxWorkspace(props: {
       page: "review",
       toReview: props.counts.toReview,
       ready: props.counts.postable ?? props.counts.drafted,
-      excluded: props.counts.excluded,
       hrefs: props.links.views,
     }),
   );
@@ -389,10 +410,17 @@ export function InboxWorkspace(props: {
           choice.accountId === suggestedCategory(item) &&
           choice.splits === undefined &&
           choice.narration === undefined &&
+          choice.workpaper === undefined &&
+          choice.externalRef === undefined &&
+          choice.taxTag === undefined &&
+          choice.businessPct === undefined &&
+          (choice.attachments === undefined || choice.attachments.length === 0) &&
           choice.allowDuplicate !== true;
         if (same) props.actions.accept({ kind: "items", ids: id });
         else props.actions.categorize({ kind: "items", ids: id }, choice);
       }}
+      onUploadEvidence={props.onUploadEvidence}
+      onLoadEvidence={props.onLoadEvidence}
       onExclude={() => {
         const id = single();
         if (id) setDialogue({ kind: "exclude", target: { kind: "items", ids: id } });
@@ -438,7 +466,8 @@ export function InboxWorkspace(props: {
           )
         : element instanceof HTMLTextAreaElement;
     const typing = takesText || element instanceof HTMLSelectElement || element.isContentEditable;
-    const free = !typing && !dialogue() && !shortcutsOpen();
+    const overlayOpen = Boolean(document.querySelector('[role="dialog"], [role="menu"]'));
+    const free = !typing && !dialogue() && !shortcutsOpen() && !overlayOpen;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === "/" && free) {
       event.preventDefault();
@@ -446,7 +475,13 @@ export function InboxWorkspace(props: {
     } else if (event.key === "?" && free) {
       event.preventDefault();
       setShortcutsOpen(true);
-    } else if (event.key === "Escape" && !dialogue() && !shortcutsOpen()) {
+    } else if (
+      event.key === "Escape" &&
+      !event.defaultPrevented &&
+      !dialogue() &&
+      !shortcutsOpen() &&
+      !overlayOpen
+    ) {
       if (props.selected.size > 0 || props.allMatching) props.onClearSelection();
       else if (paneOpen() && !narrow() && !typing) setPaneOpen(false);
     }
@@ -473,12 +508,15 @@ export function InboxWorkspace(props: {
         }}
         actions={
           <>
-            <a {...buttonAttrs({ variant: "quiet", size: "md" })} href={props.links.rulesHref}>
+            <UiLink {...buttonAttrs({ variant: "quiet", size: "md" })} href={props.links.rulesHref}>
               {words.rules}
-            </a>
-            <a {...buttonAttrs({ variant: "secondary", size: "md" })} href={props.links.importHref}>
+            </UiLink>
+            <UiLink
+              {...buttonAttrs({ variant: "secondary", size: "md" })}
+              href={props.links.importHref}
+            >
               {words.importStatement}
-            </a>
+            </UiLink>
           </>
         }
       />
@@ -567,6 +605,16 @@ export function InboxWorkspace(props: {
                 setSourceError("");
                 setDialogue({ kind: "source", source });
               }}
+              {...(props.tab !== "excluded" && props.counts.excluded > 0 && !covered()
+                ? {
+                    excludedHref: props.links.views.excluded,
+                    onShowExcluded: (event: MouseEvent) => {
+                      if (browserKeeps(event)) return;
+                      showView(event, "excluded");
+                      if (foldedCount(props.filters) === 0) setFoldOpen(false);
+                    },
+                  }
+                : {})}
             />
           </FilterFold>
           <Show when={covered()}>
@@ -620,6 +668,7 @@ export function InboxWorkspace(props: {
 
           <InboxList
             items={props.items}
+            pending={visiblePending()}
             totalCount={props.matching}
             activeId={props.activeId}
             selected={props.selected}
@@ -634,6 +683,7 @@ export function InboxWorkspace(props: {
             choices={choices()}
             onChoose={choose}
             accountLabel={accountLabel}
+            pendingAccountLabel={pendingAccountLabel}
             categoryOf={categoryFor}
             onActive={props.onActive}
             onOpen={openPane}
@@ -665,22 +715,6 @@ export function InboxWorkspace(props: {
                 onPageChange={props.onPage}
               />
             </div>
-          </Show>
-          {/* What was set aside is one quiet line under the list. It is the door to those transactions,
-              which are shown in place of the list, each with the way to bring it back. */}
-          <Show
-            when={
-              props.tab === "review" &&
-              props.state === "ready" &&
-              props.counts.excluded > 0 &&
-              !covered()
-            }
-          >
-            <p class="rt-inbox-excluded">
-              <a href={props.links.views.excluded} onClick={(event) => showView(event, "excluded")}>
-                {words.excludedLine(props.counts.excluded)}
-              </a>
-            </p>
           </Show>
         </div>
         <Show

@@ -64,8 +64,9 @@ test("a runtime that cannot back up can export: the job runs, the export is list
     expect(refused.status, name).toBe(501);
     expect(refused.body.error.code).toBe("backup_unavailable");
     // What a person or an agent is told is what is so here (the history is kept, and an export is the way to hold a copy), and not a developer's instruction.
-    expect(refused.body.error.message, name).toContain("keeps the history of the books itself");
-    expect(refused.body.error.message, name).toContain("export.create");
+    expect(refused.body.error.message, name).toContain("keeps the history of your books itself");
+    expect(refused.body.error.message, name).toContain("make an export");
+    expect(refused.body.error.message, name).not.toContain("export.create");
     expect(refused.body.error.message, name).not.toContain("bun run");
   }
   const made = (await f.finish("export.create")).export;

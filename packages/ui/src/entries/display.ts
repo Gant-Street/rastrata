@@ -15,7 +15,18 @@ export const setShowsAccountNumbers = (show: boolean): void => {
 };
 
 /** An account as a list shows it: its name, and its number before the name when the owner asked for
- * numbers ("1000 · Business checking"). An account without a number is just its name. */
+ * numbers ("1000 Business checking"). An account without a number is just its name. */
 export function listAccountLabel(name: string, code?: string | undefined): string {
-  return numbers() && code ? `${code} · ${name}` : name;
+  return numbers() && code ? `${code} ${name}` : name;
+}
+
+const STRIPE_PAYOUT_ID = /\b(Stripe payout)\s+po_[A-Za-z0-9_]+\b/gi;
+
+/** Remove machine Stripe payout IDs (`po_...`) from displayed transaction descriptions without altering
+ * stored data or search. */
+export function formatTransactionDescription(text: string): string {
+  return text
+    .replace(STRIPE_PAYOUT_ID, "$1")
+    .replace(/\s{2,}/g, " ")
+    .trim();
 }

@@ -4,6 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -257,5 +262,97 @@ func TestBookGetAndSetupStillReachTheirOperations(t *testing.T) {
 	}
 	if len(sent) != 1 || sent[0].Path != "/v1/book.get" {
 		t.Fatalf("wrong operation: %+v", sent)
+	}
+}
+
+func TestEntriesAnnotateUploadsEvidenceAndDownloadsViaEvidenceCommand(t *testing.T) {
+	const sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	pdfBytes := []byte("%PDF-1.4\n1 0 obj <<>> endobj\n%%EOF\n")
+	var uploadedPurpose, uploadedType string
+	var annotatedInput map[string]any
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/v1/uploads":
+			uploadedPurpose = r.Header.Get("X-Upload-For")
+			uploadedType = r.Header.Get("Content-Type")
+			_, _ = io.ReadAll(r.Body)
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"version":"rastrata-application-v1","bookId":"local-book","ok":true,"data":{"sha256":"` + sha + `","size":34,"mediaType":"application/pdf","name":"receipt.pdf"}}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/v1/entries.annotate":
+			var req struct {
+				OperationID string         `json:"operationId"`
+				Input       map[string]any `json:"input"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&req)
+			annotatedInput = req.Input
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"version":"rastrata-application-v1","bookId":"local-book","ok":true,"operationId":"` + req.OperationID + `","data":{"journalId":"j_494","workpaper":"50/50 split","externalRef":"APPLE-1","payeeId":"pay_1","taxTag":"mixed_use","businessPct":50,"attachments":[{"sha256":"` + sha + `","kind":"invoice","filename":"receipt.pdf","mediaType":"application/pdf","size":34,"summary":"iPhone receipt","attachedAt":"2026-11-28T00:00:00Z","attachedBy":"owner"}],"updatedAt":"2026-11-28T00:00:00Z","updatedBy":"owner"}}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/v1/entries.annotation":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"version":"rastrata-application-v1","bookId":"local-book","ok":true,"data":{"annotation":null}}`))
+		case r.Method == http.MethodGet && r.URL.Path == "/v1/evidence/"+sha:
+			w.Header().Set("Content-Type", "application/pdf")
+			w.Header().Set("Content-Disposition", `attachment; filename="receipt.pdf"`)
+			_, _ = w.Write(pdfBytes)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	dir := t.TempDir()
+	receiptPath := filepath.Join(dir, "receipt.pdf")
+	if err := os.WriteFile(receiptPath, pdfBytes, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	var out, diag bytes.Buffer
+	runner := Runner{Input: strings.NewReader(""), Output: &out, Diagnostics: &diag}
+	exit := runner.Run(context.Background(), []string{
+		"entries", "annotate", "j_494",
+		"--workpaper=50/50 split",
+		"--external-ref=APPLE-1",
+		"--payee=pay_1",
+		"--tax-tag=mixed_use",
+		"--business-pct=50",
+		"--attach=" + receiptPath,
+		"--attach-kind=invoice",
+		"--attach-summary=iPhone receipt",
+		"--endpoint", server.URL, "--request-dir", t.TempDir(),
+	})
+	if exit != 0 {
+		t.Fatalf("entries annotate failed (%d): %s", exit, out.String())
+	}
+	if uploadedPurpose != "evidence" || uploadedType != "application/pdf" {
+		t.Fatalf("unexpected upload headers: purpose=%q type=%q", uploadedPurpose, uploadedType)
+	}
+	if annotatedInput["journalId"] != "j_494" || annotatedInput["externalRef"] != "APPLE-1" || annotatedInput["taxTag"] != "mixed_use" {
+		t.Fatalf("unexpected annotate payload: %+v", annotatedInput)
+	}
+
+	// Read annotation
+	out.Reset()
+	exit = runner.Run(context.Background(), []string{
+		"entries", "annotation", "j_494",
+		"--endpoint", server.URL, "--request-dir", t.TempDir(),
+	})
+	if exit != 0 {
+		t.Fatalf("entries annotation failed (%d): %s", exit, out.String())
+	}
+
+	// Download attached evidence
+	out.Reset()
+	downloadedPath := filepath.Join(dir, "downloaded.pdf")
+	exit = runner.Run(context.Background(), []string{
+		"entries", "evidence", sha, "--out=" + downloadedPath,
+		"--endpoint", server.URL, "--request-dir", t.TempDir(),
+	})
+	if exit != 0 {
+		t.Fatalf("entries evidence failed (%d): %s", exit, out.String())
+	}
+	gotBytes, err := os.ReadFile(downloadedPath)
+	if err != nil || !bytes.Equal(gotBytes, pdfBytes) {
+		t.Fatalf("downloaded bytes mismatch: err=%v len=%d", err, len(gotBytes))
 	}
 }

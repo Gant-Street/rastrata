@@ -123,7 +123,7 @@ describe("account tags", () => {
     const { changes } = await allChanges(m.owner, { kinds: ["account.tagged"] });
     expect(changes.map((c) => c.summary)).toEqual([
       "Cleared the tax line of account 6200 Software and subscriptions (from Apr 3, 2026).",
-      "Set the tax line of account 6200 Software and subscriptions to scheduleC.line18 (from Apr 3, 2026).",
+      "Set the tax line of account 6200 Software and subscriptions to Schedule C line 18 — Office expense (from Apr 3, 2026).",
     ]);
     expect(changes.map((c) => `${c.by.kind}:${c.by.label}`)).toEqual([
       "agent:weekly-run",

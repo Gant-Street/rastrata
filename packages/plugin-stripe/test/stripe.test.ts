@@ -102,6 +102,7 @@ describe("@rastrata/plugin-stripe", () => {
       batchCount: 1,
       bankLineCount: 0,
       eventCount: 4, // 1 payout summary + 3 covered evidence lines
+      pendingLineCount: 0,
       balanceCheckCount: 1,
     });
 

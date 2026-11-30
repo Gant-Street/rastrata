@@ -30,6 +30,10 @@ export function YearStartBlock(props: {
   problem: string;
   /** A request is retained and must be resumed first. */
   blocked?: boolean;
+  /** A request was sent and not answered: resume it before making another change. */
+  uncertain?: boolean;
+  /** Resuming the retained request is in flight. */
+  resuming?: boolean;
   /** The month was just changed. */
   changed?: boolean;
   onOpen: () => void;
@@ -37,9 +41,12 @@ export function YearStartBlock(props: {
   onReview: () => void;
   onCommit: () => void;
   onCancel: () => void;
+  onResume?: () => void;
 }): JSX.Element {
   const w = settingsWords.business.yearStart;
-  const busy = () => props.stage === "preparing" || props.stage === "committing";
+  const isUncertain = () => Boolean(props.uncertain || props.blocked);
+  const busy = () =>
+    props.stage === "preparing" || props.stage === "committing" || Boolean(props.resuming);
   return (
     <section class="rt-settings-block" aria-labelledby="rt-year-start-title">
       <h2 id="rt-year-start-title">{w.title}</h2>
@@ -47,13 +54,33 @@ export function YearStartBlock(props: {
       <Show when={props.changed && props.stage === "closed"}>
         <Notice title={w.done(monthName(props.month))} role="status" />
       </Show>
+      <Show when={isUncertain()}>
+        <Notice title={w.uncertainTitle} tone="review" role="status">
+          <p>{w.uncertainBody}</p>
+          <Show when={props.onResume}>
+            <Button
+              variant="secondary"
+              size="sm"
+              label={w.resume}
+              pending={props.resuming ?? false}
+              pendingLabel={w.resuming}
+              onClick={() => props.onResume?.()}
+            />
+          </Show>
+        </Notice>
+      </Show>
+      <Show when={props.problem && !isUncertain()}>
+        <p role="alert" class="rt-error">
+          {props.problem}
+        </p>
+      </Show>
       <Show
         when={props.stage !== "closed"}
         fallback={
           <Button
             variant="secondary"
             label={w.change}
-            disabled={props.blocked ?? false}
+            disabled={isUncertain() || busy()}
             onClick={props.onOpen}
           />
         }
@@ -63,7 +90,7 @@ export function YearStartBlock(props: {
             label={w.choose}
             value={String(props.chosen)}
             items={MONTHS}
-            disabled={props.stage !== "choosing"}
+            disabled={props.stage !== "choosing" || isUncertain() || busy()}
             onChange={(value) => props.onChoose(Number(value))}
           />
           <Show when={props.review}>
@@ -77,11 +104,6 @@ export function YearStartBlock(props: {
               </Notice>
             )}
           </Show>
-          <Show when={props.problem}>
-            <p role="alert" class="rt-error">
-              {props.problem}
-            </p>
-          </Show>
           <div class="rt-year-start-actions">
             <Show
               when={props.stage === "review" || props.stage === "committing"}
@@ -89,7 +111,7 @@ export function YearStartBlock(props: {
                 <Button
                   variant="primary"
                   label={w.review}
-                  disabled={busy() || props.chosen === props.month}
+                  disabled={busy() || isUncertain() || props.chosen === props.month}
                   onClick={props.onReview}
                 />
               }
@@ -97,7 +119,7 @@ export function YearStartBlock(props: {
               <Button
                 variant="primary"
                 label={w.commit}
-                disabled={busy() || (props.blocked ?? false)}
+                disabled={busy() || isUncertain()}
                 onClick={props.onCommit}
               />
             </Show>

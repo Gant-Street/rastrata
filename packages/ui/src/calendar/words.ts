@@ -11,7 +11,7 @@ export const words = {
   // Page
   eyebrow: "Accounting",
   title: "Close the books",
-  lead: "Closing a period stops new postings dated in it. It posts no entries and moves no balances: each year's earnings carry forward by computation. Reopening a period lets you correct it. Rastrata books and reports; it does not give tax advice.",
+  lead: "Closing a period stops new postings dated in it. It posts no entries and moves no balances: each year's earnings carry forward by computation. Reopening a period lets you correct it.",
   loading: "Loading periods…",
   failedTitle: "Periods unavailable",
   requestFailedTitle: "The request did not go through",
@@ -37,7 +37,7 @@ export const words = {
 
   // Year
   fiscalYear: "Fiscal year",
-  yearOption: (year: number, status: string) => `Fiscal year ${year} · ${status}`,
+  yearOption: (year: number, status: string) => `Fiscal year ${year} — ${status}`,
   yearTitle: (year: number) => `Fiscal year ${year}`,
   yearDates: (starts: string, ends: string) => formatDateRange(starts, ends),
   status: { open: "Open", partlyClosed: "Partly closed", closed: "Closed" },
@@ -96,13 +96,13 @@ export const words = {
   supersedesBody: (count: number) =>
     `${plural(count, "That period stays", "Those periods stay")} locked, but ${plural(count, "its recorded close no longer matches", "their recorded closes no longer match")} the books once you correct this one. Close ${plural(count, "it", "them")} again afterwards: the year-end does that in order.`,
   preparingReview: "Preparing the review…",
-  warningsTitle: "Check before you commit",
+  warningsTitle: "Check before you save",
   invalidTitle: "This change cannot be made",
-  commitChange: "Commit period change",
+  commitChange: "Save period change",
   cancel: "Cancel",
-  inputsChanged: "Inputs changed. Review a new plan before committing.",
-  recorded: "Period change recorded in the book history.",
-  recordedAfterResume: "The original request went through and is recorded in the book.",
+  inputsChanged: "Inputs changed. Review the updated plan before saving.",
+  recorded: "Period updated.",
+  recordedAfterResume: "Your previous change went through and is recorded in the book.",
 
   // Year-end flow
   yearEndTitle: (year: number) => `Close fiscal year ${year}`,
@@ -116,7 +116,7 @@ export const words = {
   steps: ["Check the books", "Say why", "Review and close"],
   stepsLabel: "Close the year, in three steps",
   stepDone: "done",
-  back: "Back to the periods",
+  back: "Done",
   checklist: "Before you close",
   checklistLead:
     "Each item is a fact the books or another part of Rastrata can state. None of them blocks the close: you decide.",
@@ -158,7 +158,7 @@ export const words = {
   noteCount: (count: number) => `${count} ${plural(count, "note", "notes")}`,
   planNotes: (count: number) =>
     `${count} ${plural(count, "period has", "periods have")} notes from the books or from other parts of Rastrata. Open a row's notes to read them before you close. None of them blocks the close.`,
-  planInvalid: "This plan cannot be committed",
+  planInvalid: "This plan cannot be saved",
   confirmClose: (year: number) => `Close fiscal year ${year}`,
   committing: "Closing the periods in order…",
   doneTitle: (year: number) => `Fiscal year ${year} is closed`,
@@ -168,14 +168,15 @@ export const words = {
   partialBody: (closed: number, total: number) =>
     `${closed} of ${total} ${plural(total, "period", "periods")} closed before the book rejected the next. The periods that closed stay closed. Review the year again to see what is left.`,
   reviewAgain: "Review the year again",
-  retained: "An original request is retained. Resume it before making another change.",
-  resume: "Resume original request",
+  retained:
+    "We could not confirm whether your last change saved. Check its status before making another change.",
+  resume: "Check status",
   retainedBody:
-    "A change was sent and no answer arrived. Resume the original request: it is sent again with the same identity, so it cannot be applied twice. Do not make the change again to find out.",
+    "We could not confirm whether your last change saved. Check its status before making another change; nothing will be applied twice.",
   yearEndWaiting:
-    "A year-end request was sent and no answer arrived. Resume it before changing anything else.",
-  yearEndOpenRetained: "Open the year-end",
-  uncertainTitle: "The result is uncertain",
+    "We could not confirm whether your year-end close finished. Check its status before changing anything else.",
+  yearEndOpenRetained: "Open year-end close",
+  uncertainTitle: "Could not confirm whether this saved",
   uncertainBody:
-    "The request was sent and no answer arrived. Resume it with the same identity; never start a new year-end to find out.",
+    "We could not confirm whether your year-end close finished. Check its status before starting another.",
 } as const;

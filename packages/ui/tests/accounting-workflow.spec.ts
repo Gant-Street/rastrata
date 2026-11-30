@@ -77,7 +77,7 @@ test("account and status filters intersect, expose hidden selections and reset t
   await expect(page.getByText("1 outside current filters", { exact: true })).toBeVisible();
   await page.getByRole("combobox", { name: "Status", exact: true }).click();
   await page.getByRole("option", { name: "Draft", exact: true }).click();
-  await expect(page.getByText("No transactions match", { exact: true })).toBeVisible();
+  await expect(page.getByText("No matching transactions", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Remove Account: 1000 · Cash", exact: true }),
   ).toBeVisible();
@@ -121,14 +121,11 @@ test("entry and account drilldown preserve page, selection, sort and keyboard fo
   await page.getByRole("checkbox", { name: "Select JRN-0039", exact: true }).locator("..").click();
   await trigger.click();
   const dialog = page.getByRole("dialog", { name: "JRN-0039", exact: true });
-  await expect(dialog.getByRole("textbox", { name: "Reference", exact: true })).toHaveAttribute(
-    "readonly",
-    "",
-  );
+  await expect(dialog.getByRole("textbox", { name: "Reference", exact: true })).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "Save draft" })).toHaveCount(0);
   await dialog.getByRole("button", { name: "1000 · Cash", exact: true }).click();
   await expect(dialog.getByRole("heading", { name: "1000 · Cash", exact: true })).toBeFocused();
-  await dialog.getByRole("button", { name: "Back to entry", exact: true }).click();
+  await dialog.getByRole("button", { name: "Back", exact: true }).click();
   await expect(dialog.getByRole("button", { name: "1000 · Cash", exact: true })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
@@ -146,7 +143,7 @@ test("saving a draft returns to dirty on the next edit and discard restores only
   await expect(dialog.getByRole("status").filter({ hasText: /\S/ })).toHaveText("Unsaved changes");
   await dialog.getByRole("button", { name: "Save draft", exact: true }).click();
   await expect(input).toBeDisabled();
-  await expect(dialog.getByRole("button", { name: "Back to entries" })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Close", exact: true })).toBeDisabled();
   await expect(dialog.getByRole("status").filter({ hasText: /\S/ })).toHaveText(
     "Draft saved in this preview.",
   );
@@ -158,7 +155,7 @@ test("saving a draft returns to dirty on the next edit and discard restores only
   await page.keyboard.press("Escape");
   await expect(confirm).toBeHidden();
   await expect(input).toHaveValue("Unsaved replacement");
-  await dialog.getByRole("button", { name: "Back to entries" }).click();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await confirm.getByRole("button", { name: "Discard changes" }).click();
   await entryButton(page, "Equipment receipt 42").click();
   await expect(input).toHaveValue("Equipment receipt 42");
@@ -173,13 +170,13 @@ test("failed save-and-leave preserves input and retry leaves only after confirma
   );
   const input = dialog.getByRole("textbox", { name: "Reference", exact: true });
   await input.fill("Equipment invoice 900");
-  await dialog.getByRole("button", { name: "Back to entries" }).click();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
   const confirm = page.getByRole("alertdialog", { name: "Save changes before leaving?" });
   await confirm.getByRole("button", { name: "Save and leave" }).click();
   await expect(confirm.getByText("Draft could not be saved", { exact: true })).toBeVisible();
   await confirm.getByRole("button", { name: "Keep editing" }).click();
   await expect(input).toHaveValue("Equipment invoice 900");
-  await dialog.getByRole("button", { name: "Back to entries" }).click();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await confirm.getByRole("button", { name: "Save and leave" }).click();
   await expect(confirm).toBeHidden();
   await expect(dialog).toBeHidden();
@@ -237,7 +234,7 @@ test("inspector fits a small screen and dialogs pass open-state accessibility ch
     );
   expect(await violations()).toEqual([]);
   await dialog.getByRole("textbox", { name: "Reference", exact: true }).fill("Unsaved draft");
-  await dialog.getByRole("button", { name: "Back to entries" }).click();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.getByRole("alertdialog")).toBeVisible();
   await expect(
     page.getByRole("alertdialog").getByRole("button", { name: "Keep editing" }),
@@ -261,7 +258,7 @@ test("saving on page two preserves context and the saved history survives reopen
   await expect(dialog.getByRole("status").filter({ hasText: /\S/ })).toHaveText(
     "Draft saved in this preview.",
   );
-  await dialog.getByRole("button", { name: "Back to entries" }).click();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.getByText("Page 2 of 2", { exact: true })).toBeVisible();
   // The saved reference is the row's name now.
   const renamed = entryButton(page, "International review");
@@ -283,12 +280,12 @@ test("saving out of the current search preserves the filter and returns focus to
   await search.fill("Workshop equipment");
   await entryButton(page, NAMES["JRN-0044"]).click();
   await page.getByRole("textbox", { name: "Reference", exact: true }).fill("Equipment receipt");
-  await page.getByRole("button", { name: "Back to entries" }).click();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Save and leave" }).click();
   await expect(page.getByRole("alertdialog")).toBeHidden();
   await expect(search).toHaveValue("Workshop equipment");
   await expect(search).toBeFocused();
-  await expect(page.getByText("No transactions match", { exact: true })).toBeVisible();
+  await expect(page.getByText("No matching transactions", { exact: true })).toBeVisible();
 });
 
 test("browser-leave protection applies only while unsaved work is open", async ({ page }) => {
@@ -302,7 +299,7 @@ test("browser-leave protection applies only while unsaved work is open", async (
   expect(await protectedFromLeave()).toBe(false);
   await dialog.getByRole("textbox", { name: "Reference", exact: true }).fill("Unsaved reference");
   expect(await protectedFromLeave()).toBe(true);
-  await dialog.getByRole("button", { name: "Back to entries" }).click();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Discard changes" }).click();
   await expect(dialog).toBeHidden();
   expect(await protectedFromLeave()).toBe(false);

@@ -3,7 +3,7 @@ import { Button } from "../button";
 import { CheckField } from "../accounting-controls";
 import { ErrorSummary, type FormError } from "../error-summary";
 import { Notice } from "../notice";
-import { TextField } from "../text-field";
+import { NumberField } from "../number-field";
 import { words } from "./words";
 import type { SettingsView } from "./types";
 
@@ -147,18 +147,17 @@ export function BackupSettingsForm(props: {
     set: (next: string) => void,
     hint?: string,
   ) => (
-    <TextField
+    <NumberField
       id={id(field)}
       label={labels[field]}
-      type="text"
-      inputmode="numeric"
-      autocomplete="off"
       value={value()}
+      min={RANGES[field][0]}
+      max={RANGES[field][1]}
       disabled={locked()}
       {...(hint ? { hint } : {})}
       {...(fieldError(field) ? { error: fieldError(field) as string } : {})}
-      onInput={(event) => {
-        set(event.currentTarget.value);
+      onChange={(next) => {
+        set(next);
         if (errors().length > 0) setErrors([]);
       }}
     />

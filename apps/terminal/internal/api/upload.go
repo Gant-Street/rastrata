@@ -41,6 +41,12 @@ func (c *Client) UploadPluginPayload(ctx context.Context, data []byte, mediaType
 	return c.upload(ctx, data, mediaType, name, "plugin")
 }
 
+// UploadEvidence sends a supporting receipt, invoice, check image, or contract to POST /v1/uploads
+// with X-Upload-For: evidence.
+func (c *Client) UploadEvidence(ctx context.Context, data []byte, mediaType, name string) (Receipt, error) {
+	return c.upload(ctx, data, mediaType, name, "evidence")
+}
+
 func (c *Client) upload(ctx context.Context, data []byte, mediaType, name, purpose string) (Receipt, error) {
 	if len(data) == 0 {
 		return Receipt{}, c.Failure("invalid_input", "The file is empty", "", false)

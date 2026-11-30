@@ -157,6 +157,22 @@ export interface StripeAppConnections {
   readonly available: boolean;
   readonly connection: StripeAppConnection | null;
 }
+/** The Ramp account an owner connected via OAuth, as the control plane knows it. */
+export interface RampAppConnection {
+  readonly businessId: string;
+  readonly businessName: string | null;
+  readonly accountKey: string;
+  readonly env: "production" | "sandbox";
+  readonly state: "active" | "disconnected";
+  readonly connectedAt: string;
+  readonly syncedAt: string | null;
+  readonly reading: boolean;
+  readonly problem: string | null;
+}
+export interface RampAppConnections {
+  readonly available: boolean;
+  readonly connection: RampAppConnection | null;
+}
 export interface Person {
   readonly id: string;
   readonly email: string;
@@ -383,6 +399,7 @@ export class Account implements Authorizer {
       banks?: boolean;
       billing?: boolean;
       stripeApp?: boolean;
+      rampApp?: boolean;
     }>
   > {
     const early = await this.#takeEarly(takeEarlyConfig());
@@ -669,6 +686,33 @@ export class Account implements Authorizer {
   /** Read the connected account now (an owner or an admin): the reading goes on after the answer, and the connection says when it is done. */
   stripeAppReadNow(workspace: string): Promise<Result<unknown>> {
     return this.#changesBook(this.#call("POST", "/auth/stripe-app/sync", { body: { workspace } }));
+  }
+
+  // ---- Ramp, connected with one click (Build with Ramp OAuth) -----------------------------------------------
+
+  /** The Ramp account connected to a workspace, for an owner or admin. */
+  rampAppConnection(workspace: string): Promise<Result<RampAppConnections>> {
+    return this.#call(
+      "GET",
+      `/auth/ramp-app/connection?workspace=${encodeURIComponent(workspace)}`,
+    );
+  }
+
+  /** Begin Ramp OAuth 2.0 Authorization Code flow (owner only). */
+  rampAppStart(workspace: string): Promise<Result<{ url: string }>> {
+    return this.#call("POST", "/auth/ramp-app/start", { body: { workspace } });
+  }
+
+  /** Revoke Ramp tokens and stop syncing (owner only). */
+  rampAppDisconnect(workspace: string): Promise<Result<unknown>> {
+    return this.#changesBook(
+      this.#call("POST", "/auth/ramp-app/disconnect", { body: { workspace } }),
+    );
+  }
+
+  /** Sync cleared Ramp transactions and receipts now (owner or admin). */
+  rampAppReadNow(workspace: string): Promise<Result<unknown>> {
+    return this.#changesBook(this.#call("POST", "/auth/ramp-app/sync", { body: { workspace } }));
   }
 
   // ---- billing ----------------------------------------------------------------------------------------------

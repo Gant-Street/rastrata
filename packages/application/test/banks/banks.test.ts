@@ -520,3 +520,41 @@ test("a stopped connection of another bank account is not let go, and a working 
   });
   expect(working.status).toBe(409);
 });
+
+test("booking defaults to the day after existing statement imports so connecting a live feed never duplicates imported history", async () => {
+  const w = await world();
+  await w.ok("banks.offer", { accounts: [checkingOffer()] }, w.control);
+  const ids = await w.ids();
+  const port = ingestPort(w.service);
+  const raw = port.archive(
+    new TextEncoder().encode("date,amount\n2026-10-08,-14.50\n"),
+    "text/csv",
+    "oct.csv",
+  );
+  port.submit({
+    provider: "csv",
+    sourceKey: "csv:checking",
+    raw,
+    lines: [
+      {
+        kind: "bankLine",
+        provider: "csv",
+        accountKey: "csv:checking",
+        rawIndex: 0,
+        postedOn: "2026-10-08",
+        amount: "-14.50",
+        currency: "USD",
+        description: "HOSTING",
+      },
+    ],
+    balances: [],
+    fetchedAt: new Date(w.clock.ms).toISOString(),
+    ledgerAccountId: ids["1000"] as string,
+  });
+  // No explicit startOn: automatically starts the day after the last CSV line (2026-10-09),
+  // with zero overlap warning!
+  const booked = await w.book("fca_checking", "1000");
+  expect(booked.account.booking.startOn).toBe("2026-10-09");
+  expect(booked.notes.join(" ")).toContain("nothing is queued twice");
+  expect(booked.notes.join(" ")).not.toContain("would be queued twice");
+});

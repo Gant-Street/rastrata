@@ -1,14 +1,23 @@
-import { createUniqueId, For, Index, Show, type Accessor, type JSX } from "solid-js";
+import {
+  createMemo,
+  createSignal,
+  createUniqueId,
+  For,
+  Index,
+  Show,
+  type Accessor,
+  type JSX,
+} from "solid-js";
 import { CheckField } from "../accounting-controls";
 import { Button } from "../button";
 import { Money } from "../money";
 import { Notice, Status } from "../notice";
+import { Segment } from "../segment";
 import { IssueList } from "./issues";
 import { SelectField } from "../select-field";
 import type { ChartStepView, MappingChoiceView, XeroAccountView } from "./xero-types";
 import { ColumnsRead, FileChoice, SkipUnreadable } from "./xero-file";
 import { xeroWords as words } from "./xero-words";
-import { Details } from "../kit/details";
 
 type GroupKey = "decide" | "likely" | "certain" | "left";
 const GROUP_KEYS: readonly GroupKey[] = ["decide", "likely", "certain", "left"];
@@ -29,15 +38,15 @@ const GROUP_NAMES: Readonly<Record<GroupKey, string>> = {
 };
 
 function ConfidenceTag(props: { row: XeroAccountView }): JSX.Element {
+  const needsReview = () => props.row.confidence === "check" || props.row.confidence === "none";
   return (
     <>
-      <Status
-        tone={
-          props.row.confidence === "check" || props.row.confidence === "none" ? "review" : "neutral"
-        }
+      <Show
+        when={needsReview()}
+        fallback={<span class="rt-xero-confidence">{words.confidence[props.row.confidence]}</span>}
       >
-        {words.confidence[props.row.confidence]}
-      </Status>
+        <Status tone="review">{words.confidence[props.row.confidence]}</Status>
+      </Show>{" "}
       <small>{words.basis[props.row.basis]}</small>
     </>
   );
@@ -72,11 +81,11 @@ function AccountRow(props: {
         <bdi>{row().code}</bdi>
       </th>
       <td>
-        <bdi>{row().name}</bdi>
+        <bdi>{row().name}</bdi>{" "}
         <small>
           <bdi>{row().type}</bdi>
           <Show when={row().tags.length > 0}>
-            {" · "}
+            {", "}
             <For each={row().tags}>
               {(tag, index) => (
                 <>
@@ -122,10 +131,78 @@ function AccountRow(props: {
       <td>
         <ConfidenceTag row={row()} />
         <Show when={row().value !== ""}>
+          {" "}
           <small>{words.decidedTag}</small>
         </Show>
       </td>
     </tr>
+  );
+}
+
+/** Xero's accounts in one table, under a segment of the groups that have any: what needs a decision, the
+ * likely matches, the certain ones, and those left out on purpose. It opens on the first group with work in
+ * it; which group is shown afterwards is the person's. A row's group depends only on the file and the saved
+ * mapping, so a row does not leave the table while it is being decided. */
+function GroupedAccounts(props: {
+  step: ChartStepView;
+  rows: readonly XeroAccountView[];
+}): JSX.Element {
+  const present = createMemo(() =>
+    GROUP_KEYS.filter((key) => props.rows.some((row) => groupOf(row) === key)),
+  );
+  const [chosen, setChosen] = createSignal<GroupKey | null>(null);
+  const shown = (): GroupKey => {
+    const pick = chosen();
+    return pick !== null && present().includes(pick) ? pick : (present()[0] ?? "decide");
+  };
+  // The row objects are made again whenever a choice changes; the table keeps its rows by position, so a
+  // choice keeps the focus.
+  const rows = () => props.rows.filter((row) => groupOf(row) === shown());
+  const label = (key: GroupKey) => {
+    const inGroup = props.rows.filter((row) => groupOf(row) === key);
+    return words.groupSummary(
+      GROUP_NAMES[key],
+      inGroup.length,
+      inGroup.filter((row) => row.value !== "").length,
+    );
+  };
+  return (
+    <Show when={present().length > 0}>
+      <Show when={present().length > 1} fallback={<p class="rt-xero-group">{label(shown())}</p>}>
+        <div class="rt-xero-groups">
+          <Segment
+            label={words.chartTitle}
+            value={shown()}
+            options={present().map((key) => ({ value: key, label: label(key) }))}
+            onChange={setChosen}
+          />
+        </div>
+      </Show>
+      <section class="rt-table-scroll" tabindex="0" aria-label={GROUP_NAMES[shown()]}>
+        <table class="rt-table rt-xero-table">
+          <caption class="rt-sr-only">{GROUP_NAMES[shown()]}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{words.colXeroCode}</th>
+              <th scope="col">{words.colXeroName}</th>
+              <th scope="col">{words.colMapsTo}</th>
+              <th scope="col">{words.colHow}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <Index each={rows()}>
+              {(row) => (
+                <AccountRow
+                  row={row}
+                  choices={props.step.choices}
+                  onChoose={(value) => props.step.onChoose(row().code, value)}
+                />
+              )}
+            </Index>
+          </tbody>
+        </table>
+      </section>
+    </Show>
   );
 }
 
@@ -153,53 +230,7 @@ export function ChartStep(props: { step: ChartStepView }): JSX.Element {
             </p>
             <ColumnsRead columns={preview().columns} />
             <IssueList issues={preview().issues} />
-            <For each={GROUP_KEYS}>
-              {(key) => {
-                // The row objects are made again whenever a choice changes; the group and its rows
-                // stay where they are, so a choice keeps the focus and an open group stays open.
-                const rows = () => preview().rows.filter((row) => groupOf(row) === key);
-                const decided = () => rows().filter((row) => row.value !== "").length;
-                // Open at first where the person has work to do: the decisions, or, when there
-                // are none, the likely matches. What they open or close afterwards is theirs.
-                const open =
-                  key === "decide" ||
-                  (key === "likely" && preview().rows.every((row) => groupOf(row) !== "decide"));
-                return (
-                  <Show when={rows().length > 0}>
-                    <Details
-                      flush
-                      defaultOpen={open}
-                      summary={words.groupSummary(GROUP_NAMES[key], rows().length, decided())}
-                    >
-                      <section class="rt-table-scroll" tabindex="0" aria-label={GROUP_NAMES[key]}>
-                        <table class="rt-table rt-xero-table">
-                          <caption class="rt-sr-only">{GROUP_NAMES[key]}</caption>
-                          <thead>
-                            <tr>
-                              <th scope="col">{words.colXeroCode}</th>
-                              <th scope="col">{words.colXeroName}</th>
-                              <th scope="col">{words.colMapsTo}</th>
-                              <th scope="col">{words.colHow}</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            <Index each={rows()}>
-                              {(row) => (
-                                <AccountRow
-                                  row={row}
-                                  choices={step().choices}
-                                  onChoose={(value) => step().onChoose(row().code, value)}
-                                />
-                              )}
-                            </Index>
-                          </tbody>
-                        </table>
-                      </section>
-                    </Details>
-                  </Show>
-                );
-              }}
-            </For>
+            <GroupedAccounts step={step()} rows={preview().rows} />
             <Show when={preview().source === "file"}>
               <CheckField
                 label={words.acceptLikely}
@@ -222,9 +253,11 @@ export function ChartStep(props: { step: ChartStepView }): JSX.Element {
                 onClick={() => step().keep.onKeep()}
               />
             </div>
-            <p role="status" class="rt-xero-status">
-              {step().keep.message ?? ""}
-            </p>
+            <Show when={step().keep.message}>
+              <p role="status" class="rt-xero-status">
+                {step().keep.message}
+              </p>
+            </Show>
           </>
         )}
       </Show>

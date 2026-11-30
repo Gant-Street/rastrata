@@ -5,12 +5,12 @@ import {
   CloseCard,
   type ClosedMonth,
   ClosedMonths,
-  CloseLead,
   closeLeft,
   type CloseLine,
   type CloseLinks,
   closeLook,
   type CloseNote,
+  CloseTabs,
   closeWords,
   CloseYear,
   PageHeader,
@@ -120,7 +120,6 @@ type Preview = {
   closed?: ClosedMonth[];
   year?: Partial<FiscalYearView>;
   years?: FiscalYearView[];
-  yearOpen?: boolean;
   history?: HistoryEntry[];
   mayClose?: boolean;
   unit?: PeriodUnit;
@@ -128,50 +127,61 @@ type Preview = {
 
 function Page(props: Preview) {
   const [said, setSaid] = createSignal("");
-  const [yearOpen, setYearOpen] = createSignal(props.yearOpen ?? false);
   const year = () => ({ ...YEAR, ...props.year });
+  const closed = () => props.closed ?? [];
+  const yearNeeds = () =>
+    year().ended && (year().closedCount < year().periodCount || year().supersededCount > 0);
   return (
     <Frame>
       <PageHeader title={closeWords.title} />
       <div class="rt-close-page">
-        <CloseLead through={props.through ?? null} hasWork={props.card != null} unit={props.unit} />
-        <Show when={props.card}>
-          {(card) => (
-            <CloseCard
-              label={card().label}
-              state={card().state ?? "ready"}
-              left={card().left ?? []}
-              look={card().look}
-              notes={card().notes}
-              stopped={card().stopped}
+        <CloseTabs
+          through={props.through ?? null}
+          hasCard={props.card != null}
+          yearNeeds={yearNeeds()}
+          closedCount={closed().length}
+          stale={closed().filter((month) => month.superseded).length}
+          unit={props.unit}
+          card={
+            <Show when={props.card}>
+              {(card) => (
+                <CloseCard
+                  label={card().label}
+                  state={card().state ?? "ready"}
+                  left={card().left ?? []}
+                  look={card().look}
+                  notes={card().notes}
+                  stopped={card().stopped}
+                  mayClose={props.mayClose}
+                  onClose={() => setSaid(`Closing through ${card().label} in this preview.`)}
+                  onRetry={() => setSaid("Checking again in this preview.")}
+                  unit={props.unit}
+                />
+              )}
+            </Show>
+          }
+          year={
+            <CloseYear
+              year={year()}
+              years={props.years ?? [year()]}
+              onYear={() => undefined}
+              booksBegan="2026-01-01"
+              main={props.card == null}
               mayClose={props.mayClose}
-              onClose={() => setSaid(`Closing through ${card().label} in this preview.`)}
-              onRetry={() => setSaid("Checking again in this preview.")}
+              onCloseYear={() => setSaid("Year-end in this preview.")}
+            />
+          }
+          closed={
+            <ClosedMonths
+              months={closed()}
+              mayReopen={props.mayClose}
+              onReopen={(id) => setSaid(`Reopening ${id} in this preview.`)}
+              panel={null}
               unit={props.unit}
             />
-          )}
-        </Show>
-        <div class="rt-close-folds">
-          <CloseYear
-            year={year()}
-            years={props.years ?? [year()]}
-            onYear={() => undefined}
-            booksBegan="2026-01-01"
-            main={props.card == null}
-            mayClose={props.mayClose}
-            open={yearOpen()}
-            onOpenChange={setYearOpen}
-            onCloseYear={() => setSaid("Year-end in this preview.")}
-          />
-          <ClosedMonths
-            months={props.closed ?? []}
-            mayReopen={props.mayClose}
-            onReopen={(id) => setSaid(`Reopening ${id} in this preview.`)}
-            panel={null}
-            unit={props.unit}
-          />
-          <CloseCalendar calendar={CALENDAR} history={props.history ?? []} />
-        </div>
+          }
+          history={<CloseCalendar calendar={CALENDAR} history={props.history ?? []} />}
+        />
       </div>
       <p role="status" class="rt-hint">
         {said()}
@@ -188,7 +198,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Close the books: how far they are closed, one card for the months that can be closed now (what is left, each line with its one button, and "Close through October 2026"), and three folds under it: the year, the closed months with Reopen, and the calendar with its history.',
+          'Close the books: one sheet with three views across its top. Close now says how far the books are closed and has one card for the months that can be closed now (what is left, each line with its one button, and "Close through October 2026"), or the closed book when every completed period is closed; the closed months each have Reopen; the fiscal year sits with the calendar and its history.',
       },
     },
   },
@@ -272,25 +282,23 @@ export const MemberWhoCannotClose: Story = {
   },
 };
 
-/** The year has ended and its last months are open: the fold is open, and the card is still the main button. */
+/** The year has ended and its last months are open: the card is still the main button. */
 export const YearEnded: Story = {
   args: {
     through: "Nov 30, 2026",
     card: { label: "December 2026" },
     closed: closedThrough(11),
     year: { closedCount: 11, status: "partlyClosed", ended: true },
-    yearOpen: true,
   },
 };
 
-/** Every month is closed and the year has ended with a close to make again: Close the year is the main button. */
+/** Every month is closed and the year has ended with a close to make again: the closed months open first, and Close the year is the main button. */
 export const YearToCloseAgain: Story = {
   args: {
     through: "Feb 28, 2026",
     card: null,
     closed: closedThrough(12, [3, 4]),
     year: { closedCount: 10, supersededCount: 2, status: "partlyClosed", ended: true },
-    yearOpen: true,
   },
 };
 
@@ -304,7 +312,7 @@ export const YearClosed: Story = {
   },
 };
 
-/** A book of several years chooses the year inside the fold. */
+/** A book of several years chooses the year in its view. */
 export const SeveralYears: Story = {
   args: {
     through: "Sep 30, 2026",
@@ -323,7 +331,6 @@ export const SeveralYears: Story = {
       },
       { ...YEAR, closedCount: 9, status: "partlyClosed" },
     ],
-    yearOpen: true,
   },
 };
 

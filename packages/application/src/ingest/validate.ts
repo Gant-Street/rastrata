@@ -10,6 +10,8 @@ import type {
   EventLeg,
   IngestLine,
   LedgerEvent,
+  LineAttachment,
+  LineAttachmentKind,
   RawRef,
 } from "../ingest-types.ts";
 import { formatMoney, isMoney, parseMoney } from "../money.ts";
@@ -20,6 +22,7 @@ import {
   hasFormatCharacters,
   isCalendarDate,
   normalizeForKey,
+  sanitizeMultilineText,
   sanitizeText,
   truncate,
 } from "./text.ts";
@@ -63,6 +66,52 @@ const FIRST_DATE = "1970-01-01";
 const LAST_DATE = "2100-12-31";
 const PROVIDER = /^[a-z][a-z0-9_-]{0,31}$/;
 const SHA256 = /^[0-9a-f]{64}$/;
+const ATTACHMENT_KINDS = new Set<LineAttachmentKind>([
+  "receipt",
+  "invoice",
+  "check_image",
+  "contract",
+  "other",
+]);
+
+function attachmentsOf(value: unknown): LineAttachment[] | string | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value)) return "attachments must be an array";
+  if (value.length > 10) return "a line may carry at most 10 attachments";
+  const result: LineAttachment[] = [];
+  const seen = new Set<string>();
+  for (const [index, entry] of value.entries()) {
+    if (
+      !isRecord(entry) ||
+      typeof entry.sha256 !== "string" ||
+      !SHA256.test(entry.sha256) ||
+      typeof entry.kind !== "string" ||
+      !ATTACHMENT_KINDS.has(entry.kind as LineAttachmentKind)
+    )
+      return `attachments[${index}] needs a valid sha256 and kind`;
+    if (entry.filename !== undefined && typeof entry.filename !== "string")
+      return `attachments[${index}].filename must be text`;
+    if (entry.summary !== undefined && typeof entry.summary !== "string")
+      return `attachments[${index}].summary must be text`;
+    if (seen.has(entry.sha256)) continue;
+    seen.add(entry.sha256);
+    const filename =
+      typeof entry.filename === "string"
+        ? sanitizeText(entry.filename, 200) || undefined
+        : undefined;
+    const summary =
+      typeof entry.summary === "string"
+        ? sanitizeMultilineText(entry.summary, 2000) || undefined
+        : undefined;
+    result.push({
+      sha256: entry.sha256,
+      kind: entry.kind as LineAttachmentKind,
+      ...(filename !== undefined ? { filename } : {}),
+      ...(summary !== undefined ? { summary } : {}),
+    });
+  }
+  return result.length > 0 ? result : undefined;
+}
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
 const ROLE = /^[A-Za-z][A-Za-z0-9._-]{0,63}$/;
 const CURRENCY = /^[A-Z]{3}$/;
@@ -400,9 +449,11 @@ export function prepareLine(input: unknown, provider: string): LineCheck {
   )
     return bad("amount must be a decimal with exactly two places, such as -12.34");
   if (typeof input.description !== "string") return bad("description must be text");
-  for (const name of ["counterparty", "reference"] as const)
+  for (const name of ["counterparty", "reference", "memo"] as const)
     if (input[name] !== undefined && typeof input[name] !== "string")
       return bad(`${name} must be text`);
+  const attachments = attachmentsOf(input.attachments);
+  if (typeof attachments === "string") return bad(attachments);
   if (
     input.runningBalance !== undefined &&
     (typeof input.runningBalance !== "string" ||
@@ -418,17 +469,21 @@ export function prepareLine(input: unknown, provider: string): LineCheck {
       : undefined;
   const reference =
     typeof input.reference === "string" ? truncate(input.reference, LIMITS.reference) : undefined;
+  const memo =
+    typeof input.memo === "string"
+      ? sanitizeMultilineText(input.memo, 2_000) || undefined
+      : undefined;
   if (
     description.length < input.description.length ||
     (counterparty !== undefined && counterparty.length < (input.counterparty as string).length) ||
     (reference !== undefined && reference.length < (input.reference as string).length)
   )
     flags.push("long_text");
-  const texts = [description, counterparty ?? "", reference ?? "", id ?? ""];
+  const texts = [description, counterparty ?? "", reference ?? "", memo ?? "", id ?? ""];
   if (texts.some(hasControlCharacters)) flags.push("control_characters");
   if (texts.some(hasFormatCharacters)) flags.push("format_characters");
   if (cents === 0n) flags.push("zero_amount");
-  flags.push(...textFlags([description, counterparty ?? "", reference ?? ""]));
+  flags.push(...textFlags([description, counterparty ?? "", reference ?? "", memo ?? ""]));
   const line: BankLine = {
     kind: "bankLine",
     provider,
@@ -445,6 +500,8 @@ export function prepareLine(input: unknown, provider: string): LineCheck {
     ...(typeof input.runningBalance === "string"
       ? { runningBalance: formatMoney(parseMoney(input.runningBalance)) }
       : {}),
+    ...(memo !== undefined ? { memo } : {}),
+    ...(attachments !== undefined ? { attachments } : {}),
   };
   return {
     ok: true,
@@ -460,7 +517,14 @@ export function prepareLine(input: unknown, provider: string): LineCheck {
       currency,
       text: description,
       textKey: sha256Hex(normalizeForKey(description)).slice(0, 16),
-      search: searchText([description, counterparty ?? "", reference ?? "", line.amount, id ?? ""]),
+      search: searchText([
+        description,
+        counterparty ?? "",
+        reference ?? "",
+        memo ?? "",
+        line.amount,
+        id ?? "",
+      ]),
       contentKey: sha256Hex(stableStringify([input.postedOn, line.amount, currency])),
       excerpt,
       flags,

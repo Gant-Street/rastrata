@@ -177,7 +177,7 @@ export function PayeesReportView(props: {
         <Show
           when={!empty()}
           fallback={
-            <EmptyState title={words.emptyTitle} live>
+            <EmptyState mark="archive-box" title={words.emptyTitle} live>
               {words.emptyBody}
             </EmptyState>
           }

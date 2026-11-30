@@ -42,49 +42,43 @@ doing the things they ask about first.
 ## Read the checks and the worksheet in the web app
 
 1. Open **Reports** in the main navigation; the tax tools are its **Tax time** group. Choose **Tax worksheet**. It opens on the year your book's calendar covers that is nearest the
-   current date. Use **Tax year** to look at another; the **Form** and **Business meals taken** choices for the
-   worksheet and the pack are on the same row. A year the book's calendar does not cover says so and links to
+   current date, with four tabs across the top: **Worksheet**, **1099 vendors**, **Sales tax** and **Export & CPA**. Use **Tax year** to look at another; the **Form** and **Business meals taken** choices for the
+   worksheet and the exports are on the same row. A year the book's calendar does not cover says so and links to
    the calendar: the tax tools work on whole calendar years the book has. Under each tool's title one sentence
    says what the tool is. The page explains nothing else: what the checks mean, how a figure is read and what a
    pack leaves out are in this guide.
-2. Under the year are the **checks**: what is worth knowing before you rely on a figure. They are about your
-   books, not about a return, and there are three kinds, so that a normal book in a normal month shows nothing
-   orange:
-   - **Orange** is a check where acting would change these figures. Transactions dated in the year that are still
-     in **For review** are not in the figures until they are posted ("4 transactions dated in 2026 are still in
-     For review, so they are not in these figures"); an account with activity and no tax line is on no line of
-     the form; a sales tax account that disagrees with Stripe. Each is one sentence and a link that says what it
-     fixes ("Review 4 transactions", "Add the missing tax line"), never "Go and fix it".
-   - **Notes**, in plain text, are facts about the figures: the books start part-way through the year, and, on
-     the worksheet and the pack (where the form is chosen), that the year's form is an IRS early-release draft
-     whose line numbers should be confirmed against the final form. That a year is not over is not said: figures
-     for a year still running are the figures so far.
-   - **Good practice before you file** is one grey line, closed, with how much of it is done ("3 of 5 done"):
-     the months are closed, the bank and card accounts are reconciled, the 1099 vendors are decided. Open it to
-     see what is left first. Doing these protects the books; none of them changes a figure.
+2. Under the toolbar sits the **readiness strip**: one compact line telling you what is worth knowing before you rely on a figure. The checks are about your books, not about a return:
+   - **Orange** appears only when acting would change these figures: transactions dated in the year that are still
+     in **For review** ("4 transactions dated in 2026 are waiting for review, so they are not in these figures"),
+     an account with activity and no tax line, or a sales tax account with activity that disagrees with Stripe.
+     Each item is one sentence and a link that says what it fixes ("Review 4 transactions", "Add the missing tax line").
+   - **Checklist (X of Y)** opens a popover with the full set of checks — what is left first, then what is done
+     (closed months, reconciled accounts, 1099 vendor decisions, and any quiet notes such as a year starting part-way
+     through). Doing the remaining good-practice items protects the books without changing a figure.
 
    A check that could not be made is never shown as done: it says **Could not be checked** and links to where to
    find out. The checks are observations about your books, not decisions about a return.
-3. The **Tax worksheet** totals your accounts by the line of the form they are tagged with. **Form** is chosen
-   from your tags (Schedule C for a sole proprietor, Form 1120-S, or Form 1065; cost of goods sold also shows
-   Form 1125-A) and you can switch it. **Business meals taken** is 50% unless you are under the Department of
-   Transportation's hours-of-service limits, where the IRS instructions give 80%. The books keep the full cost
-   of a meal; the worksheet says how much it left off the form.
+3. The **Worksheet** opens with three summary figures — **Gross income**, **Total expenses** and **Net profit** —
+   and totals your accounts by the line of the form they are tagged with. Lines with no activity are hidden by
+   default so you read only what applies to your books; choose **Show empty form lines** to see the full form.
+   **Form** is chosen from your tags (Schedule C for a sole proprietor, Form 1120-S, or Form 1065; cost of goods
+   sold also shows Form 1125-A) and you can switch it. **Business meals taken** is 50% unless you are under the
+   Department of Transportation's hours-of-service limits, where the IRS instructions give 80%. The books keep the
+   full cost of a meal; the worksheet says how much it left off the form.
 4. Read the table against what you know. **Show the accounts behind** a line lists the accounts that make it
    up, and each links to its activity in the ledger for the same dates, checked against the same version of the
    books (the ledger page says if the books have moved since), so you can follow a figure to the entries behind it.
 5. **Accounts with no line on this form** lists every income and expense account that has activity and no line,
-   with its amount and why. Their amounts are on no line above and none was guessed. Tag them on **Accounts** (open the account, then **Account details**, **Edit tags**), or take the list
+   with its amount and why. Their amounts are on no line above and none was guessed. Tag them on **Accounts** (open the account, then **Details**, **Edit tags**), or take the list
    to your accountant. When every account with activity has a line, the section is not on the page.
 6. **Ties to the profit and loss** walks from the form's net figure to the net income on the profit and loss
    for the same dates: less the meals the form leaves off, plus the income and less the expenses of accounts with
    no line from this form. The worksheet is the profit and loss regrouped, and the service refuses to answer if
    the two do not agree to the cent, so a worksheet on screen always ties.
-7. **Download the worksheet (CSV)**, **the accounts (CSV)** and **every posting (CSV)** save the same figures
-   as spreadsheets, each headed by the book revision and dates it came from.
-8. **Notes and sources**, at the foot, opens what stands behind the figures: how business meals, inventory,
-   sales tax you collect, returns and a loss are treated on this form, each with the IRS page the rule was read
-   from and the day it was read, and the form's own sources.
+7. Open **Export** in the top toolbar to download the worksheet, account breakdown or every posting as CSV, each
+   headed by the book revision and dates it came from.
+8. Open the help buttons beside **Business meals taken** or the form name for the IRS rules and source dates
+   behind the figures.
 
 The worksheet is your books totalled by the tax line each account is tagged with.
 <!-- help: skip -->
@@ -93,24 +87,23 @@ It does not decide what is deductible, work out any tax or fill in a return.
 Lines that depend on facts the books do not hold, such as car and truck expenses, depreciation and the home
 office, are only as complete as the entries behind them.
 
-## Build the year-end pack
+## Download the CPA packet and year-end packs
 
-1. Go back to **Reports**, open **Year-end pack** and press **Build the pack**.
-2. The page lists every file with what it is and its size: the README, the year's statements
-   (profit and loss, balance sheet, cash flow, trial balance, general ledger), the worksheet files, the 1099
-   vendor files, the sales tax files when an account is tagged for sales tax, and `manifest.json`. Every file
-   comes from one version of the books. Open **Pack details** at the foot to see which (the book revision),
-   the SHA-256 of the manifest, with a Copy button, and of each file.
-3. **How final it is** says whether every period in the year is closed with a current close, which are still
-   open, and which are locked with a close that a reopening superseded. Read it before you send the pack.
-4. **What is not in it** is listed in the pack's README: a return or any form to file, what you owe,
+1. Open **Export & CPA** on the **Taxes** screen (or choose **Export & CPA** under **Tax time** in **Reports**).
+2. Press **Download CPA packet (zip)** to build and save the complete archive in one step: the year's financial
+   statements, tax worksheet, 1099 vendor schedules, sales tax summary, full general ledger, reconciliations,
+   change log, empty adjusting-entries template, README and `manifest.json`.
+3. Need only part of the archive? Open **Other exports** beside it for the **Year-end summary pack (zip)**,
+   **Accountant workpapers pack (zip)**, or the blank **Adjusting entries template (CSV)**.
+4. After a download, the page lists every file with what it is and its size, along with whether every period in
+   the year is closed with a current close. Open **Pack details** to inspect the book revision and the SHA-256
+   fingerprint of the manifest (with a Copy button) and of each file.
+5. **What is not in it** is listed in the pack's README: a return or any form to file, what you owe,
    anything not in your books (bank activity you have not posted, cash you did not record, inventory counts,
    depreciation schedules) and advice about which tax line anything belongs on.
-5. **Download the pack (zip)** saves one zip, named for the year (`rastrata-year-end-2026.zip`). The same
-   pack is the same zip, byte for byte.
-6. A pack is the books as they were at the revision it names. When the page reads the books again and they
-   have moved on (you saved a vendor, or posted something), it marks the pack as no longer current and offers to
-   build it again; a pack already saved is never changed.
+6. A pack is built from one exact version of the books and is reproducible byte for byte. If the books change
+   after you download a pack, the screen marks the previous listing as no longer current so you can download a
+   fresh copy; a pack already saved is never altered.
 
 ### Check a pack later
 

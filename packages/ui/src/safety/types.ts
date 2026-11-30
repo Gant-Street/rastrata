@@ -51,7 +51,13 @@ export interface DrillView {
   readonly liveHead: LedgerPosition;
   readonly changesSince: number | null;
   readonly accountsCompared: number;
-  readonly mismatches: readonly { accountId: string; live: string; restored: string }[];
+  readonly mismatches: readonly {
+    accountId: string;
+    accountName?: string;
+    accountCode?: string;
+    live: string;
+    restored: string;
+  }[];
   readonly checks: readonly CheckView[];
 }
 

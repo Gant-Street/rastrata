@@ -1,18 +1,23 @@
 import type { ApplicationInputs } from "@rastrata/application/client-contracts";
 import {
-  Button,
   SAID_BY_THE_CHECKS,
   TaxWorksheetView,
   taxWords,
   type TaxFormId,
   PageSkeleton,
 } from "@rastrata/ui";
-import { type Accessor, createMemo, createSignal, Show } from "solid-js";
+import { type Accessor, createMemo, Show } from "solid-js";
 import type { BrowserApplicationClient } from "../../application-client";
 import { createKeyedLoader } from "../../loader";
-import { activityHref, type MealsPercent } from "./controller";
-import { saveCsv } from "./download";
-import { failureText, TaxFailure } from "./failure";
+import {
+  activityHref,
+  defaultTaxState,
+  type MealsPercent,
+  type TaxToolbar,
+  taxBackHref,
+} from "./controller";
+import { createCsvExports, provideToolbar } from "./exports";
+import { TaxFailure } from "./failure";
 
 type WorksheetKey = ApplicationInputs["taxWorksheet.get"];
 
@@ -27,6 +32,8 @@ export function WorksheetTab(props: {
   year: Accessor<number | undefined>;
   form: Accessor<TaxFormId | null>;
   meals: Accessor<MealsPercent>;
+  /** Where the worksheet's downloads go: the Export menu in the row of choices. */
+  onToolbar?: ((toolbar: TaxToolbar | null) => void) | undefined;
 }) {
   const key = createMemo<WorksheetKey | undefined>(
     () => {
@@ -43,30 +50,57 @@ export function WorksheetTab(props: {
     undefined,
     { equals: sameKey },
   );
-  const worksheet = createKeyedLoader(key, (input) => props.client.read("taxWorksheet.get", input));
-  const [exporting, setExporting] = createSignal<string | null>(null);
-  const [message, setMessage] = createSignal("");
-
-  async function download(file: "worksheet" | "accounts" | "postings") {
+  const worksheet = createKeyedLoader(
+    key,
+    (input) => props.client.read("taxWorksheet.get", input),
+    { peek: (input) => props.client.peek?.("taxWorksheet.get", input) },
+  );
+  /** This worksheet as it stands (its year, form and meals), so an account's activity leads back here. */
+  const back = () =>
+    taxBackHref({
+      ...defaultTaxState(),
+      tab: "worksheet",
+      year: props.year() ?? null,
+      form: props.form(),
+      meals: props.meals(),
+    });
+  const csv = createCsvExports((file: "worksheet" | "accounts" | "postings") => {
     const input = key();
-    if (!input) return;
-    setExporting(file);
-    setMessage("");
-    try {
-      const done = await props.client.read("taxWorksheet.export", { ...input, file });
-      setMessage(taxWords.exported(saveCsv(done.filename, done.mediaType, done.content)));
-    } catch (cause) {
-      setMessage(failureText(cause, taxWords.exportFailed));
-    } finally {
-      setExporting(null);
-    }
-  }
+    return input ? props.client.read("taxWorksheet.export", { ...input, file }) : undefined;
+  });
+  provideToolbar(props.onToolbar, () =>
+    worksheet.value()
+      ? {
+          busy: csv.exporting() !== null,
+          sources: worksheet.value()?.form.sources,
+          exports: [
+            {
+              id: "worksheet",
+              label: taxWords.exportWorksheet,
+              onSelect: () => void csv.download("worksheet"),
+            },
+            {
+              id: "accounts",
+              label: taxWords.exportAccounts,
+              onSelect: () => void csv.download("accounts"),
+            },
+            {
+              id: "postings",
+              label: taxWords.exportPostings,
+              onSelect: () => void csv.download("postings"),
+            },
+          ],
+        }
+      : null,
+  );
 
   return (
-    <section class="rt-tax-section" aria-labelledby="tax-worksheet-title">
-      <h2 id="tax-worksheet-title" class="rt-sr-only">
-        {taxWords.pageWorksheet}
-      </h2>
+    <div class="rt-tax-section">
+      <Show when={csv.message()}>
+        <p class="rt-hint" role="status" aria-live="polite">
+          {csv.message()}
+        </p>
+      </Show>
       <Show
         when={worksheet.error() === undefined}
         fallback={<TaxFailure error={worksheet.error()} retry={() => void worksheet.reload()} />}
@@ -89,6 +123,7 @@ export function WorksheetTab(props: {
                   population: data().ledgerPopulationHash,
                   from: account.from,
                   to: account.to,
+                  back: back(),
                 })
               }
               unmappedActivityHref={(account) =>
@@ -99,40 +134,13 @@ export function WorksheetTab(props: {
                   population: data().ledgerPopulationHash,
                   from: account.from,
                   to: account.to,
+                  back: back(),
                 })
-              }
-              exportControls={
-                <>
-                  <Button
-                    variant="secondary"
-                    label={taxWords.exportWorksheet}
-                    pending={exporting() === "worksheet"}
-                    pendingLabel={taxWords.exporting}
-                    onClick={() => void download("worksheet")}
-                  />
-                  <Button
-                    variant="secondary"
-                    label={taxWords.exportAccounts}
-                    pending={exporting() === "accounts"}
-                    pendingLabel={taxWords.exporting}
-                    onClick={() => void download("accounts")}
-                  />
-                  <Button
-                    variant="secondary"
-                    label={taxWords.exportPostings}
-                    pending={exporting() === "postings"}
-                    pendingLabel={taxWords.exporting}
-                    onClick={() => void download("postings")}
-                  />
-                </>
               }
             />
           )}
         </Show>
       </Show>
-      <p class="rt-hint" role="status" aria-live="polite">
-        {message()}
-      </p>
-    </section>
+    </div>
   );
 }

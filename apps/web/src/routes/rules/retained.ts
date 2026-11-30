@@ -12,6 +12,13 @@ export async function loadChart(client: BrowserApplicationClient): Promise<Chart
   return chartView(list.accounts);
 }
 
+/** Synchronously reads the held chart so Rules screens render real account names on Frame 0 while
+ * `loadChart` confirms fresh accounts against the service behind it. */
+export function peekChart(client: BrowserApplicationClient): ChartView | undefined {
+  const list = client.peek?.("accounts.list", {});
+  return list ? chartView(list.accounts) : undefined;
+}
+
 /** Until the chart has been read, accounts are named by what is known, which is nothing. */
 export const unreadChart: ChartView = chartView([]);
 

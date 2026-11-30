@@ -114,6 +114,12 @@ async function download(page: Page, click: () => Promise<void>): Promise<Buffer>
   return readFileSync(path);
 }
 
+/** A file from a menu of downloads: the row of choices' Export, or Other exports beside the CPA packet. */
+const fromMenu = (page: Page, menu: string, item: string) => async () => {
+  await page.getByRole("button", { name: menu, exact: true }).click();
+  await page.getByRole("menuitem", { name: item, exact: true }).click();
+};
+
 const TODAY_YEAR = 2026;
 
 test("before there is a book, the Tax screen says so plainly instead of erroring", async ({
@@ -235,59 +241,59 @@ test("the Tax screen opens on the year the book covers, with the checks first an
   const checks = await api(request, "taxChecks.get", { taxYear: TODAY_YEAR });
   const entries = checks.checks as { key: string; title: string; status: string }[];
   // The service says six things need a look on this book, as it did before; the screen sorts them by what
-  // each asks of the person. Orange is only for what would change the figures: here the account that has
-  // activity and no tax line (its amount is on no line). The months, the reconciliations and the 1099
-  // list are good practice, and the early release is a plain note. That the year is not over is not said.
+  // each asks of the person. Only what would change the figures is counted in orange on the one line: here
+  // the account that has activity and no tax line (its amount is on no line). The months, the
+  // reconciliations and the 1099 list are good practice on the checklist, and the early release is said in
+  // the worksheet's caption. That the year is not over is not said.
   expect(entries.filter((entry) => entry.status !== "ok").map((entry) => entry.key)).toEqual(
     expect.arrayContaining(["periods", "unmapped", "draft", "year_not_ended"]),
   );
-  const orange = checksRegion.locator('[data-severity="attention"]');
-  await expect(orange).toHaveCount(1);
-  // What it found is said once: the sentence, with no title above it that says the same.
+  await expect(checksRegion).toContainText("1 item to review");
+  await expect(checksRegion.locator('[data-tone="attention"]')).toHaveCount(1);
+  // Nothing of the checklist is on the page until it is opened: no fold, no wall of rows.
+  await expect(checksRegion.locator("details")).toHaveCount(0);
+  await expect(page.getByText("Months closed", { exact: true })).toHaveCount(0);
+  // The button says how much of the checklist is done: everything that is not a fact about the figures.
+  const listed = entries.filter(
+    (entry) => !["draft", "books_start", "year_not_ended"].includes(entry.key),
+  );
+  const done = listed.filter((entry) => entry.status === "ok").length;
+  const checklistButton = checksRegion.getByRole("button", {
+    name: `Checklist (${done} of ${listed.length})`,
+  });
+  await checklistButton.click();
+  const checklist = page.locator(".rt-tax-checklist-popup");
+  await expect(checklist).toBeVisible();
+  // What to review comes first: the sentence, with the link that names what it fixes.
+  const orange = checklist.locator('[data-check="unmapped"]');
+  await expect(orange).toHaveAttribute("data-state", "attention");
   await expect(orange).toContainText("1 account has activity and no line from Schedule C");
-  await expect(orange.getByText("Accounts with no tax line", { exact: true })).toHaveCount(0);
-  // The link names what it fixes.
   await expect(orange.getByRole("link")).toHaveText("Add the missing tax line");
   await expect(orange.getByRole("link")).toHaveAttribute("href", "/accounts");
-  // The facts about the figures are plain notes, not warnings.
-  const notes = checksRegion.getByRole("list", { name: "About these figures" });
-  await expect(notes).toContainText("IRS early-release draft");
-  await expect(page.getByText("These are the figures so far.")).toHaveCount(0);
-  await expect(notes.locator("[data-severity]")).toHaveCount(0);
-  // Good practice is grey and closed behind a line that says how much of it is done.
-  const goodPractice = checksRegion.getByRole("button", { name: "Good practice before you file" });
-  await expect(goodPractice).toHaveAttribute("aria-expanded", "false");
-  // Everything that is neither a note nor orange is good practice; the line says how much of it is done.
-  const goodPractice_ = entries.filter(
-    (entry) =>
-      !["draft", "books_start", "year_not_ended"].includes(entry.key) &&
-      !(["inbox", "unmapped", "sales"].includes(entry.key) && entry.status === "attention"),
-  );
-  const done = goodPractice_.filter((entry) => entry.status === "ok").length;
-  await expect(checksRegion.locator(".rt-details-preview")).toHaveText(
-    `${done} of ${goodPractice_.length} done`,
-  );
-  await expect(checksRegion.getByText("Months closed", { exact: true })).toBeHidden();
-  await goodPractice.click();
-  await expect(goodPractice).toHaveAttribute("aria-expanded", "true");
   for (const title of ["Months closed", "Accounts reconciled", "1099 vendors"])
-    await expect(checksRegion.getByText(title, { exact: true })).toBeVisible();
+    await expect(checklist.getByText(title, { exact: true })).toBeVisible();
   // A check that could not be made is not reported as done, and what is not done says what to do.
-  const vendorsRow = checksRegion.locator('[data-check="vendors"]');
+  const vendorsRow = checklist.locator('[data-check="vendors"]');
   await expect(vendorsRow).toContainText("Could not be checked");
   await expect(vendorsRow.getByRole("link")).toHaveText(
     "Mark the accounts that hold contractor payments",
   );
-  const months = checksRegion.locator('[data-check="periods"]');
+  const months = checklist.locator('[data-check="periods"]');
   await expect(months.getByRole("link")).toHaveText("Close the books");
   await expect(months.getByRole("link")).toHaveAttribute("href", "/periods");
   // No two links say the same thing, and none says "fix it".
-  const names = await checksRegion.getByRole("link").allInnerTexts();
+  const names = await checklist.getByRole("link").allInnerTexts();
   expect(new Set(names).size).toBe(names.length);
   expect(names.some((name) => /fix it/i.test(name))).toBe(false);
-  // The same facts are not said twice: the worksheet does not repeat the notes above it.
+  await page.keyboard.press("Escape");
+  await expect(checklist).toBeHidden();
+  // The same facts are not said twice: no warning repeats the draft or that the year is not over.
   await expect(page.getByText("An early-release IRS form")).toHaveCount(0);
   await expect(page.getByText("The year is not over", { exact: true })).toHaveCount(0);
+  // The three figures of the year, over the table.
+  const glance = page.getByRole("region", { name: "The year at a glance" });
+  for (const label of ["Gross income", "Total expenses"]) await expect(glance).toContainText(label);
+  await expect(glance).toContainText(/Net (profit|loss)/);
 
   // The worksheet: every figure is the API's.
   const worksheet = await api(request, "taxWorksheet.get", { taxYear: TODAY_YEAR });
@@ -310,10 +316,21 @@ test("the Tax screen opens on the year the book covers, with the checks first an
   await expect(mealsRow).toContainText("171.00");
   await expect(mealsRow).toContainText("85.50");
   await expect(mealsRow).toContainText("50% taken");
-  // The net line sits under the double rule and is the API's net profit.
-  await expect(table.locator("tfoot")).toContainText(
+  // The net line sits under the double rule, where the form puts it, and is the API's net profit.
+  await expect(table.locator("tr[data-kind='net']")).toContainText(
     shown.money(worksheet.reconciliation.netProfit),
   );
+  await expect(glance).toContainText(shown.money(worksheet.reconciliation.netProfit));
+  // Lines with nothing on them wait behind one choice; the draft form is said in the caption.
+  await expect(page.getByText("Early-release draft")).toBeVisible();
+  const empty = page.getByRole("checkbox", { name: /^Show empty form lines \(\d+\)$/ });
+  const rows = await table.getByRole("row").count();
+  await page.getByText(/^Show empty form lines \(\d+\)$/).click();
+  await expect(empty).toBeChecked();
+  expect(await table.getByRole("row").count()).toBeGreaterThan(rows);
+  await expect(table.getByText("Not tracked").first()).toBeVisible();
+  await page.getByText(/^Show empty form lines \(\d+\)$/).click();
+  await expect(table.getByText("Not tracked")).toHaveCount(0);
   // The account that has activity and no line is listed with its amount, never guessed into a line.
   const unmapped = page.getByRole("region", {
     name: "Accounts with no line on this form",
@@ -327,13 +344,15 @@ test("the Tax screen opens on the year the book covers, with the checks first an
   await expect(tie.getByRole("row").last()).toContainText(
     shown.money(worksheet.reconciliation.netIncomeBooks),
   );
-  // What the service wrote about the figures, with where each rule was read, is one fold at the foot.
-  const notesFold = page.getByRole("button", { name: "Notes and sources", exact: true });
-  await expect(notesFold).toHaveAttribute("aria-expanded", "false");
-  await expect(page.getByText(/^Business meals \(line 24b\)/)).toBeHidden();
-  await notesFold.click();
+  // What the service wrote about the figures, with where each rule was read, is a help button beside the
+  // table's title, never a fold at the foot; where the form comes from is beside the form's choice.
+  await expect(page.locator(".app-tax details")).toHaveCount(0);
+  await expect(page.getByText(/^Business meals \(line 24b\)/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Help: Notes and sources" }).click();
   await expect(page.getByText(/^Business meals \(line 24b\)/)).toBeVisible();
   await expect(page.getByText(/^What this is:/)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Help: Form sources" })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -437,9 +456,10 @@ test("the worksheet is saved as a spreadsheet file exactly as the service made i
   request,
 }) => {
   await page.goto("/tax");
-  const saved = await download(page, () =>
-    page.getByRole("button", { name: "Download the worksheet (CSV)" }).click(),
-  );
+  await expect(page.getByRole("table", { name: /Schedule C/ })).toBeVisible();
+  // The downloads are one Export menu in the row of choices, not a row of buttons at the foot.
+  await expect(page.getByRole("button", { name: /^Download the/ })).toHaveCount(0);
+  const saved = await download(page, fromMenu(page, "Export", "Worksheet (CSV)"));
   const exported = await api(request, "taxWorksheet.export", {
     taxYear: TODAY_YEAR,
     mealsPercent: 50,
@@ -450,13 +470,21 @@ test("the worksheet is saved as a spreadsheet file exactly as the service made i
   await expect(page.getByText(/^Saved schedule-c-worksheet-2026\.csv\.$/)).toBeVisible();
 });
 
-test("the year-end pack is built, shown file by file and saved as a zip whose every file is the one the manifest lists", async ({
+test("the year-end pack is one press from the export page, shown file by file and saved as a zip whose every file is the one the manifest lists", async ({
   page,
   request,
 }) => {
+  // The old address of the year-end pack lands on Export for your CPA.
   await page.goto("/tax?tab=pack");
-  await expect(page.getByRole("heading", { level: 1, name: "Year-end pack" })).toBeVisible();
-  await page.getByRole("button", { name: "Build the pack" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Export for your CPA" })).toBeVisible();
+  await expect(page).toHaveURL(/tab=export/);
+  // One obvious way out: the CPA packet is the main button; there is no Build step before a download.
+  await expect(page.getByRole("button", { name: "Download CPA packet (zip)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Build/ })).toHaveCount(0);
+  const saved = await download(
+    page,
+    fromMenu(page, "Other exports", "Year-end summary pack (zip)"),
+  );
   const built = await api(request, "taxPack.build", { taxYear: TODAY_YEAR, mealsPercent: 50 });
   await expect(
     page.getByText(`${built.files.length} files, all from one version of your books.`),
@@ -465,7 +493,7 @@ test("the year-end pack is built, shown file by file and saved as a zip whose ev
   await expect(page.getByRole("button", { name: "Pack details", exact: true })).toHaveCount(0);
   expect(await page.locator("main").innerText()).not.toContain(built.manifestSha256);
   expect(await page.locator("main").innerText()).not.toContain("Book revision");
-  const files = page.getByRole("region", { name: /Year-end pack/ }).first();
+  const files = page.locator(".rt-tax-pack-built");
   for (const path of [
     "README.md",
     "statements/profit-and-loss.csv",
@@ -484,9 +512,6 @@ test("the year-end pack is built, shown file by file and saved as a zip whose ev
   expect(await fitsWidth(page), "the built pack at 390 px").toBe(true);
   await expect(files.locator(".rt-tax-files").getByText("README.md")).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 720 });
-  const saved = await download(page, () =>
-    page.getByRole("button", { name: "Download the pack (zip)" }).click(),
-  );
   const zip = readZip(saved);
   expect([...zip.keys()].every((name) => name.startsWith("rastrata-year-end-2026/"))).toBe(true);
   const manifest = JSON.parse(
@@ -512,20 +537,27 @@ test("1099 vendors: mark an account, add a vendor from the keyboard, change it, 
   request,
 }) => {
   await page.goto("/tax?tab=vendors");
-  // With no account marked the page is its accounts to mark: no notice says so a second time, the form's
-  // draft status is not said here, and there is no list of payees or line of totals with nothing in them.
-  await expect(
-    page.getByRole("heading", { name: "Accounts that hold these payments" }),
-  ).toBeVisible();
+  // Three cells say where things stand: the threshold, the accounts tracked (none yet) and what needs a
+  // look. No notice says a second time that no account is marked, the form's draft status is not said
+  // here, there is no checkbox wall or fold, and no list of payees or line of totals with nothing in them.
+  const summary = page.getByRole("region", { name: "1099 summary" });
+  await expect(summary).toContainText("Reporting threshold");
+  await expect(summary).toContainText(/2,000\.00/);
+  await expect(summary).toContainText("None selected");
   await expect(page.locator(".rt-tax-panel").getByText(/No account is marked/)).toHaveCount(0);
   await expect(page.getByText(/IRS early-release draft/).filter({ visible: true })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Paid, and not a vendor yet" })).toHaveCount(0);
+  await expect(page.locator(".rt-tax-panel input[type='checkbox']")).toHaveCount(0);
+  await expect(page.locator(".rt-tax-panel details")).toHaveCount(0);
+  await expect(page.locator(".rt-tax-payeetable")).toHaveCount(0);
   await expect(page.locator(".rt-tax-totals")).toHaveCount(0);
-  await expect(page.getByText("Reporting threshold for payments made in 2026")).toBeVisible();
-  await expect(page.getByText(/2,000\.00/)).toBeVisible();
-  const contract = page.getByRole("checkbox", { name: "Contract labor" });
+  await expect(page.getByText("No 1099 vendors yet")).toBeVisible();
+  // The accounts are chosen in a dialog; a payment processor's fees are never suggested.
+  await summary.getByRole("button", { name: "Choose accounts" }).click();
+  const picker = page.getByRole("dialog", { name: "Accounts that hold contractor payments" });
+  await expect(picker).toBeVisible();
+  const contract = picker.getByRole("checkbox", { name: "Contract labor" });
   // A person presses the visible choice, not the hidden input behind it.
-  await page.getByText("Contract labor", { exact: true }).click();
+  await picker.getByText("Contract labor", { exact: true }).click();
   await expect(contract).toBeChecked();
   // The box shows the choice at once; the book has it when the write is done.
   await expect
@@ -536,6 +568,16 @@ test("1099 vendors: mark an account, add a vendor from the keyboard, change it, 
     )
     .toEqual(["6030"]);
   await expect(contract).toBeEnabled();
+  const listed = await api(request, "taxVendors.list", { taxYear: TODAY_YEAR });
+  expect(
+    listed.accounts.find((account: { code: string }) => account.code === "6025")?.suggested ??
+      false,
+  ).toBe(false);
+  await picker.getByRole("searchbox", { name: "Search expense accounts" }).fill("legal");
+  await expect(picker.getByRole("checkbox", { name: "Contract labor" })).toHaveCount(0);
+  await picker.getByRole("button", { name: "Done" }).click();
+  await expect(picker).toBeHidden();
+  await expect(summary).toContainText("1 account");
 
   await page.getByRole("button", { name: "Add a vendor" }).first().click();
   const dialog = page.getByRole("dialog");
@@ -579,7 +621,15 @@ test("1099 vendors: mark an account, add a vendor from the keyboard, change it, 
   expect(list.vendors[0].vendor.version).toBe(2);
   expect(list.vendors[0].vendor.notes).toBe("Referred by a client");
   await page.getByRole("button", { name: "Edit Jane Doe Design" }).click();
-  await expect(dialog.getByText("Version 1")).toBeVisible();
+  // The sheet is tabs, not folds: Details, Filing and, for a vendor with earlier versions, History.
+  await expect(dialog.getByRole("tab", { name: "Details" })).toBeVisible();
+  await expect(dialog.getByRole("tab", { name: "Filing" })).toBeVisible();
+  await expect(dialog.locator("details")).toHaveCount(0);
+  await dialog.getByRole("tab", { name: "History" }).click();
+  await expect(dialog.getByRole("region", { name: "History" }).getByRole("listitem")).toHaveCount(
+    2,
+  );
+  await expect(dialog.getByText("Version 1")).toHaveCount(0);
   // Escape closes it and changes nothing.
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
@@ -588,9 +638,7 @@ test("1099 vendors: mark an account, add a vendor from the keyboard, change it, 
   ).toBe(2);
 
   // The vendor list is saved as a spreadsheet file exactly as the service made it.
-  const saved = await download(page, () =>
-    page.getByRole("button", { name: "Download the vendor list (CSV)" }).click(),
-  );
+  const saved = await download(page, fromMenu(page, "Export", "Vendor list (CSV)"));
   const exported = await api(request, "taxVendors.export", { taxYear: TODAY_YEAR });
   expect(saved.subarray(3).toString("utf8")).toBe(exported.content);
 });
@@ -611,14 +659,11 @@ test("sales tax: the account's months, the plain statement and the files", async
   const march = table.getByRole("row", { name: /March 2026/ });
   await expect(march).toContainText("5.00");
   await expect(table.locator("tfoot")).toContainText("3.00");
-  // Quarters, kept in the address.
-  await page.getByRole("combobox", { name: "Periods" }).click();
-  await page.getByRole("option", { name: "Quarters" }).click();
+  // Quarters, a segment in the row of choices, kept in the address.
+  await page.getByRole("radiogroup", { name: "Periods" }).getByText("Quarters").click();
   await expect(page).toHaveURL(/period=quarter/);
   await expect(table.getByRole("row", { name: /2026 Q1/ })).toContainText("8.00");
-  const saved = await download(page, () =>
-    page.getByRole("button", { name: "Download the summary (CSV)" }).click(),
-  );
+  const saved = await download(page, fromMenu(page, "Export", "Summary (CSV)"));
   const exported = await api(request, "taxSales.export", {
     taxYear: TODAY_YEAR,
     period: "quarter",
@@ -630,15 +675,17 @@ test("the accountant's pack is saved as a zip, and an adjusting-entry file is ch
   page,
   request,
 }) => {
+  // The old address of the accountant pack lands on Export for your CPA too.
   await page.goto("/tax?tab=accountant");
-  await page.getByRole("button", { name: "Build the accountant pack" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Export for your CPA" })).toBeVisible();
+  const saved = await download(
+    page,
+    fromMenu(page, "Other exports", "Accountant workpapers pack (zip)"),
+  );
   const accountant = await api(request, "taxAccountant.build", { taxYear: TODAY_YEAR });
   await expect(
     page.getByText(`${accountant.files.length} files, all from one version of your books.`),
   ).toBeVisible();
-  const saved = await download(page, () =>
-    page.getByRole("button", { name: "Download the accountant pack (zip)" }).click(),
-  );
   const zip = readZip(saved);
   for (const path of [
     "journal.csv",
@@ -647,9 +694,17 @@ test("the accountant's pack is saved as a zip, and an adjusting-entry file is ch
     "manifest.json",
   ])
     expect(zip.has(`rastrata-accountant-2026/${path}`), path).toBe(true);
-  const template = await download(page, () =>
-    page.getByRole("button", { name: "Download the template (CSV)" }).click(),
+  const template = await download(
+    page,
+    fromMenu(page, "Other exports", "Adjusting entries template (CSV)"),
   );
+  // The CPA packet carries everything, in one press.
+  const cpa = readZip(
+    await download(page, () =>
+      page.getByRole("button", { name: "Download CPA packet (zip)" }).click(),
+    ),
+  );
+  expect([...cpa.keys()].some((name) => name.endsWith("/manifest.json"))).toBe(true);
   expect(template.subarray(3).toString("utf8")).toBe(
     "Entry,Date,Narration,Account,Debit,Credit\r\n",
   );
@@ -735,13 +790,13 @@ test("the screen works from the keyboard alone, in both themes and at a phone's 
     .focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/reports$/);
-  await page.getByRole("link", { name: "Year-end pack", exact: true }).focus();
+  await page.getByRole("link", { name: "Export for your CPA", exact: true }).focus();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/tab=pack/);
-  await expect(page.getByRole("heading", { level: 1, name: "Year-end pack" })).toBeVisible();
+  await expect(page).toHaveURL(/tab=export/);
+  await expect(page.getByRole("heading", { level: 1, name: "Export for your CPA" })).toBeVisible();
   await expect(page.getByRole("tab")).toHaveCount(0);
   for (const value of ["light", "dark"] as const) {
-    for (const tab of ["worksheet", "pack", "vendors", "sales", "accountant"]) {
+    for (const tab of ["worksheet", "vendors", "sales", "export"]) {
       await page.goto(`/tax?tab=${tab}`);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await expect(page.locator("[aria-busy='true']")).toHaveCount(0);
@@ -756,15 +811,26 @@ test("the screen works from the keyboard alone, in both themes and at a phone's 
     true,
   );
   await scan(page, "worksheet at 390 px");
-  // The good practice, open, passes the scan too, in both themes.
+  // The checklist, open, passes the scan too, in both themes.
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/tax");
-  await page.getByRole("button", { name: "Good practice before you file" }).click();
+  await page.getByRole("button", { name: /^Checklist \(\d+ of \d+\)$/ }).click();
   await expect(page.getByText("Months closed", { exact: true })).toBeVisible();
   for (const value of ["light", "dark"] as const) {
     await theme(page, value);
-    await scan(page, `good practice open (${value})`);
+    await scan(page, `checklist open (${value})`);
   }
+  // At a phone's width the row of choices, the one line and the export page do not scroll sideways.
+  await page.keyboard.press("Escape");
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const tab of ["worksheet", "vendors", "sales", "export"]) {
+      await page.goto(`/tax?tab=${tab}`);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      expect(await fitsWidth(page), `${tab} at ${width} px`).toBe(true);
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
 });
 
 test("the table is on screen at once, and a book with nothing that changes the figures shows nothing orange", async ({
@@ -798,10 +864,9 @@ test("the table is on screen at once, and a book with nothing that changes the f
   await page.goto("/tax");
   const region = page.getByRole("region", { name: "Checks on these figures" });
   await expect(region).toBeVisible();
-  await expect(region.locator('[data-severity="attention"]')).toHaveCount(0);
-  await expect(region.getByRole("list", { name: "About these figures" })).toContainText(
-    "IRS early-release draft",
-  );
+  await expect(region).toContainText("Ready for 2026");
+  await expect(region.locator('[data-tone="attention"]')).toHaveCount(0);
+  await expect(page.getByText("Early-release draft")).toBeVisible();
   const summary = await api(request, "taxSummary.get", {});
   expect(
     (summary.checks as { status: string }[]).filter((entry) => entry.status === "attention").length,
@@ -822,7 +887,11 @@ test("the table is on screen at once, and a book with nothing that changes the f
     crypto.randomUUID(),
   );
   await page.goto("/tax");
-  const waiting = region.locator('[data-severity="attention"]');
+  await expect(region).toContainText("1 item to review");
+  await expect(region.locator('[data-tone="attention"]')).toHaveCount(1);
+  await region.getByRole("button", { name: /^Checklist/ }).click();
+  const checklist = page.locator(".rt-tax-checklist-popup");
+  const waiting = checklist.locator('[data-state="attention"]');
   await expect(waiting).toHaveCount(1);
   await expect(waiting).toContainText(
     "1 transaction dated in 2026 is waiting for review, so it is not in these figures.",
@@ -830,6 +899,6 @@ test("the table is on screen at once, and a book with nothing that changes the f
   await expect(waiting.getByRole("link")).toHaveText("Review 1 transaction");
   await expect(waiting.getByRole("link")).toHaveAttribute("href", "/inbox");
   // The words of the service ("lines", "the Inbox") are not on the page.
-  await expect(region).not.toContainText("Inbox");
-  await expect(region).not.toContainText(/\blines? dated\b/);
+  await expect(checklist).not.toContainText("Inbox");
+  await expect(checklist).not.toContainText(/\blines? dated\b/);
 });

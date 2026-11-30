@@ -11,8 +11,10 @@ import {
   Show,
   splitProps,
 } from "solid-js";
+import { Portal } from "solid-js/web";
 import { formatCount } from "./format";
-import { ChevronDown, Menu, Plus, Search, X } from "./icons";
+import { UiLink } from "./kit/link";
+import { ChevronDown, CircleHelp, Menu, Plus, Search, Settings, X } from "./icons";
 import type { NavActionEntry, NavLinkEntry, NavSectionEntry } from "./nav-types";
 import { shellWords } from "./shell-words";
 
@@ -22,8 +24,8 @@ export interface NavLinkExtras {
   readonly onClick: (event: MouseEvent) => void;
   /** What goes inside the link: its label, and the live count when there is one. */
   readonly children: JSX.Element;
-  /** What a link in the "+ New" menu carries besides (its role as an item, whether it is highlighted): spread
-   * them on the link. A link anywhere else has none. */
+  /** What a link carries besides: in the "+ New" menu its role as an item and whether it is highlighted, and on
+   * an icon link (Settings, Help) its name and tooltip. Spread them on the link. A link anywhere else has none. */
   readonly attrs?: JSX.HTMLAttributes<HTMLAnchorElement> | undefined;
 }
 
@@ -40,8 +42,8 @@ export type AppNavWords = {
 };
 
 /**
- * The main navigation: the four places of the product, then Search, "+ New" and Settings. On a phone the
- * bar is replaced by one Menu button that opens the same things in one list. A place says how much waits
+ * The main navigation: the four places of the product, then Search, "+ New", and Settings and Help as icons. On
+ * a phone the bar is replaced by one Menu button that opens the same things in one list, with their words. A place says how much waits
  * there (the transactions for review) beside its name. A section with several pages has a row of tabs
  * under the header (`SectionTabs`).
  *
@@ -58,8 +60,11 @@ export type AppNavWords = {
 export function AppNav(props: {
   /** The bar: Home, Transactions, Accounts, Reports. */
   sections: readonly NavSectionEntry[];
-  /** The Settings link, last. */
+  /** The Settings link, after "+ New". */
   settings?: NavSectionEntry | undefined;
+  /** Where Help is for the page the person is on (its how-to, or the list). Help is never marked current: it is
+   * not one of the places. With none there is no Help link. */
+  helpHref?: string | undefined;
   /** What "+ New" starts, in order: one short list. With none there is no button. */
   newActions: readonly NavActionEntry[];
   /** Search was asked for (the button here, or the keyboard shortcut the application listens for). */
@@ -135,7 +140,7 @@ export function AppNav(props: {
     return props.renderLink ? (
       props.renderLink(entry, extras)
     ) : (
-      <a
+      <UiLink
         {...extras.attrs}
         class={extras.class}
         href={entry.path}
@@ -143,7 +148,47 @@ export function AppNav(props: {
         onClick={extras.onClick}
       >
         {extras.children}
-      </a>
+      </UiLink>
+    );
+  };
+
+  /** Help for the page the person is on: an entry that follows the page, and is never the current one. */
+  const help: NavLinkEntry = {
+    get path() {
+      return props.helpHref ?? "";
+    },
+    get label() {
+      return words().help;
+    },
+  };
+
+  /** Settings or Help on the bar: an icon in a rounded square, named for a screen reader and in a tooltip. */
+  const iconLink = (entry: NavLinkEntry, label: () => string, icon: JSX.Element): JSX.Element => {
+    const extras: NavLinkExtras = {
+      class: "rt-appnav-icon-link",
+      onClick: () => setOpen(null),
+      children: icon,
+      attrs: {
+        get "aria-label"() {
+          return label();
+        },
+        get title() {
+          return label();
+        },
+      },
+    };
+    return props.renderLink ? (
+      props.renderLink(entry, extras)
+    ) : (
+      <UiLink
+        {...extras.attrs}
+        class={extras.class}
+        href={entry.path}
+        aria-current={entry.current}
+        onClick={extras.onClick}
+      >
+        {extras.children}
+      </UiLink>
     );
   };
 
@@ -214,6 +259,9 @@ export function AppNav(props: {
           <div class="rt-appnav-group">
             <ArkMenu.Root
               loopFocus
+              lazyMount
+              unmountOnExit
+              positioning={{ strategy: "fixed", placement: "bottom-end", gutter: 6, flip: true }}
               open={open() === "new"}
               onOpenChange={(detail) => changed("new", detail.open)}
               // Enter on an item that is a link: the link is clicked the way a pointer clicks it, so the
@@ -237,20 +285,34 @@ export function AppNav(props: {
                 {words().new}
                 <ChevronDown class="rt-appnav-chevron" aria-hidden="true" />
               </ArkMenu.Trigger>
-              {/* No positioner and no portal: the list hangs from its button in the bar, where the bar's
-                  own styles place it. */}
-              <ArkMenu.Content class="rt-appnav-panel rt-appnav-actions">
-                <For each={props.newActions}>{menuItem}</For>
-              </ArkMenu.Content>
+              <Portal>
+                <ArkMenu.Positioner>
+                  <ArkMenu.Content class="rt-appnav-panel rt-appnav-actions">
+                    <For each={props.newActions}>{menuItem}</For>
+                  </ArkMenu.Content>
+                </ArkMenu.Positioner>
+              </Portal>
             </ArkMenu.Root>
           </div>
         </Show>
-        <Show when={props.settings}>
-          {(settings) => link(live(settings), "rt-appnav-settings")}
+        <Show when={props.settings || props.helpHref}>
+          <div class="rt-appnav-icons">
+            <Show when={props.settings}>
+              {(settings) =>
+                iconLink(live(settings), () => words().settings, <Settings aria-hidden="true" />)
+              }
+            </Show>
+            <Show when={props.helpHref}>
+              {iconLink(help, () => words().help, <CircleHelp aria-hidden="true" />)}
+            </Show>
+          </div>
         </Show>
       </div>
       <div class="rt-appnav-phone">
         <Popover.Root
+          lazyMount
+          unmountOnExit
+          positioning={{ strategy: "fixed", placement: "bottom-end", gutter: 6, flip: true }}
           open={open() === "menu"}
           onOpenChange={(detail) => changed("menu", detail.open)}
         >
@@ -260,19 +322,26 @@ export function AppNav(props: {
             </Show>
             {words().menu}
           </Popover.Trigger>
-          <Popover.Content class="rt-appnav-sheet rt-appnav-panel" aria-label={words().menu}>
-            {searchButton("rt-appnav-sheet-search", () => setOpen(null))}
-            <ul>
-              <Index each={props.sections}>{(entry) => <li>{link(live(entry))}</li>}</Index>
-              <Show when={props.settings}>{(settings) => <li>{link(live(settings))}</li>}</Show>
-            </ul>
-            <Show when={props.newActions.length > 0}>
-              <p class="rt-appnav-label">{words().new}</p>
-              <ul aria-label={words().newList}>
-                <For each={props.newActions}>{(entry) => <li>{action(entry)}</li>}</For>
-              </ul>
-            </Show>
-          </Popover.Content>
+          <Portal>
+            <Popover.Positioner>
+              <Popover.Content class="rt-appnav-sheet rt-appnav-panel" aria-label={words().menu}>
+                {searchButton("rt-appnav-sheet-search", () => setOpen(null))}
+                <ul>
+                  <Index each={props.sections}>{(entry) => <li>{link(live(entry))}</li>}</Index>
+                  <Show when={props.settings}>{(settings) => <li>{link(live(settings))}</li>}</Show>
+                  <Show when={props.helpHref}>
+                    <li>{link(help)}</li>
+                  </Show>
+                </ul>
+                <Show when={props.newActions.length > 0}>
+                  <p class="rt-appnav-label">{words().new}</p>
+                  <ul aria-label={words().newList}>
+                    <For each={props.newActions}>{(entry) => <li>{action(entry)}</li>}</For>
+                  </ul>
+                </Show>
+              </Popover.Content>
+            </Popover.Positioner>
+          </Portal>
         </Popover.Root>
       </div>
     </nav>

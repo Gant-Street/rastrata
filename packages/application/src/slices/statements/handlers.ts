@@ -131,7 +131,7 @@ function ofxView(analysis: Analysis) {
     ofx: {
       version: ofx.version,
       ...(ofx.institution ? { institution: ofx.institution } : {}),
-      accounts: ofx.accounts.map((item) => ({
+      accounts: ofx.accounts.slice(0, 50).map((item) => ({
         key: item.key,
         label: item.label,
         type: item.type,
@@ -166,12 +166,12 @@ function diagnosticsView(analysis: Analysis) {
   const list = analysis.parsed.diagnostics.list().map((item) => ({
     severity: item.severity,
     ...(item.row !== undefined ? { row: item.row } : {}),
-    message: item.message,
+    message: item.message.slice(0, 2000),
   }));
   const refused = analysis.refused.map((item) => ({
     severity: "error" as const,
     row: item.row,
-    message: item.message,
+    message: item.message.slice(0, 2000),
   }));
   const all = [...refused, ...list];
   const rank = { error: 0, warning: 1, info: 2 } as const;
@@ -243,7 +243,7 @@ async function preview(
     ...(parsed.currency ? { currency: parsed.currency } : {}),
     detection: detectionView(analysis),
     ...(parsed.csv?.effective ? { mapping: parsed.csv.effective } : {}),
-    columns: (parsed.csv?.columns ?? []).map((column) => ({
+    columns: (parsed.csv?.columns ?? []).slice(0, 64).map((column) => ({
       index: column.index,
       header: column.header,
       samples: [...column.samples],
@@ -254,7 +254,7 @@ async function preview(
     range,
     totals: totalsOf(lineTotals),
     newTotals: totalsOf(summarizeLines(newLines(analysis))),
-    balances: balances.map(balanceView),
+    balances: balances.slice(0, 10).map(balanceView),
     ...chainView(analysis),
     errors: counts.errors + analysis.refused.length,
     warnings: counts.warnings,
@@ -367,7 +367,7 @@ async function commit(
       waiting: submitted.newCount,
       range: { from: lineTotals.from, to: lineTotals.to },
       newTotals: totalsOf(summarizeLines(added)),
-      balances: balances.map(balanceView),
+      balances: balances.slice(0, 10).map(balanceView),
       warnings: analysis.parsed.diagnostics.counts.warnings,
       message: commitMessage(submitted),
     };

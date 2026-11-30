@@ -413,8 +413,9 @@ test("an October book names the fiscal year a date belongs to, not its calendar 
     { journalId: "nope", accountingDate: "2028-01-01", reason: "x" },
     crypto.randomUUID(),
   );
-  // The original is checked first, so an unknown journal is still an invalid input.
-  expect(reversalDate.body.error.code).toBe("invalid_input");
+  // The original is checked first, so an unknown journal is refused before any calendar extension.
+  expect(reversalDate.status).toBe(404);
+  expect(reversalDate.body.error.code).toBe("journal_not_found");
 });
 
 test("reversing into a year the calendar does not cover grows the calendar and reverses, in one step", async () => {

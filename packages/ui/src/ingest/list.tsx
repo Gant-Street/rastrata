@@ -5,11 +5,11 @@ import { PageSkeleton } from "../skeleton";
 import { Button } from "../button";
 import { undoWords } from "../entries/words";
 import { formatDate, formatMoneyAbsolute, isNegativeMoney } from "../format";
-import { TriangleAlert } from "../icons";
+import { Paperclip, TriangleAlert } from "../icons";
 import { AccountPicker } from "../kit/account-picker";
 import { acceptable, type Category, hasCategoryField, suggestedCategory } from "./category";
 import { Absolute, FlagList, ReconciledMark, StatusChip } from "./parts";
-import type { AccountOption, InboxItemView, InboxTab } from "./types";
+import type { AccountOption, InboxItemView, InboxPendingView, InboxTab } from "./types";
 import { words } from "./words";
 import { DateValue } from "../date-value";
 
@@ -132,6 +132,8 @@ function RowButton(props: {
  * decides nothing: the parent owns both, and what was chosen on each row, and does the work. */
 export function InboxList(props: {
   items: readonly InboxItemView[];
+  /** Unsettled bank and card authorizations shown read-only above settled review rows on page 1. */
+  pending?: readonly InboxPendingView[] | undefined;
   /** Every transaction matching the filter, across pages. */
   totalCount: number;
   activeId: string | null;
@@ -154,6 +156,8 @@ export function InboxList(props: {
   onChoose: (id: string, accountId: string) => void;
   /** Text for a transaction's account: a chart account's name, or the provider's own key. */
   accountLabel: (item: InboxItemView) => string;
+  /** Text for a pending authorization's account, shown when more than one account appears. */
+  pendingAccountLabel?: ((item: InboxPendingView) => string) | undefined;
   /** Where the transaction goes: what is suggested, or what was decided. */
   categoryOf: (item: InboxItemView) => Category;
   empty: JSX.Element;
@@ -170,6 +174,7 @@ export function InboxList(props: {
   let shiftHeld = false;
   let anchor = 0;
 
+  const pendingRows = () => props.pending ?? [];
   const current = createMemo(() => {
     const index = props.items.findIndex((item) => item.id === props.activeId);
     return index >= 0 ? index : 0;
@@ -323,31 +328,36 @@ export function InboxList(props: {
           </Show>
         }
       >
-        <Show when={props.items.length > 0} fallback={props.empty}>
+        <Show when={props.items.length > 0 || pendingRows().length > 0} fallback={props.empty}>
           <div class="rt-table-scroll rt-inbox-scroll" data-stale={props.stale ? "" : undefined}>
             {/* The roles are said outright because a narrow list lays each row out as a grid, and a table
                 that is not laid out as one would otherwise stop being read as one. */}
             <table class="rt-table rt-inbox-table" data-tab={props.tab} role="table">
               <caption class="rt-sr-only">
-                {words.tableCaption(props.items.length, props.totalCount)}
+                {words.tableCaption(
+                  props.items.length + pendingRows().length,
+                  props.totalCount + pendingRows().length,
+                )}
               </caption>
               <thead role="rowgroup">
                 <tr role="row">
                   <th scope="col" role="columnheader" class="rt-inbox-check">
-                    <RowCheck
-                      label={words.selectAllPage}
-                      checked={
-                        allSelected() ? true : visibleSelected() > 0 ? "indeterminate" : false
-                      }
-                      disabled={props.disabled}
-                      input={{ class: "rt-inbox-checkbox" }}
-                      onChange={(checked) =>
-                        props.onToggle(
-                          props.items.map((item) => item.id),
-                          checked,
-                        )
-                      }
-                    />
+                    <Show when={props.items.length > 0}>
+                      <RowCheck
+                        label={words.selectAllPage}
+                        checked={
+                          allSelected() ? true : visibleSelected() > 0 ? "indeterminate" : false
+                        }
+                        disabled={props.disabled}
+                        input={{ class: "rt-inbox-checkbox" }}
+                        onChange={(checked) =>
+                          props.onToggle(
+                            props.items.map((item) => item.id),
+                            checked,
+                          )
+                        }
+                      />
+                    </Show>
                   </th>
                   <th scope="col" role="columnheader" class="rt-inbox-col-date">
                     {words.date}
@@ -384,6 +394,65 @@ export function InboxList(props: {
                 }}
                 onKeyDown={onKeyDown}
               >
+                <For each={pendingRows()}>
+                  {(item) => {
+                    const out = () => isNegativeMoney(item.amount);
+                    return (
+                      <tr role="row" data-pending="">
+                        <td role="cell" class="rt-inbox-check" />
+                        <td role="cell" class="rt-inbox-date rt-inbox-col-date">
+                          <DateValue value={item.date} />
+                        </td>
+                        <td role="cell" class="rt-inbox-description">
+                          <span class="rt-inbox-pending-title">
+                            <span class="rt-inbox-clamp rt-inbox-text">
+                              <bdi>{item.counterparty?.trim() || item.description}</bdi>
+                            </span>
+                          </span>
+                          <span class="rt-inbox-muted rt-inbox-source">
+                            <span class="rt-inbox-inline-date">
+                              <DateValue value={item.date} />
+                            </span>
+                            <Show when={props.showAccount && props.pendingAccountLabel}>
+                              <span class="rt-inbox-account-name">
+                                <bdi>{props.pendingAccountLabel?.(item)}</bdi>
+                              </span>
+                            </Show>
+                          </span>
+                        </td>
+                        <td role="cell" class="rt-inbox-col-category">
+                          <span class="rt-inbox-muted rt-inbox-pending-dash" aria-hidden="true">
+                            —
+                          </span>
+                          <Show when={props.showAccount && props.pendingAccountLabel}>
+                            <span class="rt-inbox-muted rt-inbox-pending-mobile-account">
+                              <bdi>{props.pendingAccountLabel?.(item)}</bdi>
+                            </span>
+                          </Show>
+                        </td>
+                        <td role="cell" class="amount rt-inbox-col-spent">
+                          <Show when={out()}>
+                            <Absolute amount={item.amount} />
+                          </Show>
+                        </td>
+                        <td role="cell" class="amount rt-inbox-col-received">
+                          <Show when={!out()}>
+                            <Absolute amount={item.amount} />
+                          </Show>
+                        </td>
+                        <td role="cell" class="amount rt-inbox-col-amount">
+                          <Absolute amount={item.amount} signed />
+                        </td>
+                        <Show when={props.showStatus}>
+                          <td role="cell" class="rt-inbox-col-status" />
+                        </Show>
+                        <td role="cell" class="rt-inbox-col-action">
+                          <span class="rt-inbox-pending-cell">{words.pendingLabel}</span>
+                        </td>
+                      </tr>
+                    );
+                  }}
+                </For>
                 <For each={props.items}>
                   {(item, index) => {
                     const inputId = `${uid}-${index()}`;
@@ -454,7 +523,7 @@ export function InboxList(props: {
                             }}
                           >
                             <span class="rt-inbox-clamp rt-inbox-text">
-                              <bdi>{item.line.description}</bdi>
+                              <bdi>{item.line.counterparty?.trim() || item.line.description}</bdi>
                             </span>
                           </button>
                           <span class="rt-inbox-muted rt-inbox-source">
@@ -463,20 +532,22 @@ export function InboxList(props: {
                             </span>
                             <Show when={props.showAccount}>
                               <span class="rt-inbox-account-name">
-                                <span class="rt-inbox-inline-sep"> · </span>
                                 <bdi>{props.accountLabel(item)}</bdi>
                               </span>
                             </Show>
                             <Show when={item.coveredBy}>
-                              {(cover) => <> · {words.coveredBy(cover().providerId)}</>}
+                              <span>{words.coveredBy()}</span>
+                            </Show>
+                            <Show when={(item.line.attachments?.length ?? 0) > 0}>
+                              <span class="rt-inbox-receipt-ind">
+                                <Paperclip aria-hidden="true" />
+                                {(item.line.attachments?.length ?? 0) === 1
+                                  ? "Receipt"
+                                  : `${item.line.attachments?.length} receipts`}
+                              </span>
                             </Show>
                             <Show when={item.reconciled}>
-                              {(mark) => (
-                                <>
-                                  {" · "}
-                                  <ReconciledMark statementDate={mark().statementDate} />
-                                </>
-                              )}
+                              {(mark) => <ReconciledMark statementDate={mark().statementDate} />}
                             </Show>
                           </span>
                           <Show when={item.status === "drafted" ? item.postError : undefined}>

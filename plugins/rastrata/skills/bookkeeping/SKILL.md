@@ -21,14 +21,14 @@ access.
 
 Rastrata supports manual journals, accounts and chart templates, linked reversals,
 fiscal periods across years, importing bank and card statement files into an Inbox
-with rules and a classifier, an optional SimpleFIN Bridge bank feed (statement files remain
-the universal way in), reconciliation to statement balances, Stripe, and the
-trial balance, profit and loss, balance sheet and cash-flow statement on a cash or
-accrual basis. It does not support customer invoices, vendor bills, other live bank
-feeds, payroll, inventory workflows, tax filing,
-payments, or receipt storage. Explain an unsupported request and offer a manual
-journal only when that would satisfy the user's accounting intent. Do not pretend a
-journal creates an invoice, files tax, or moves money.
+with rules and a classifier, live US bank feeds (Stripe Financial Connections on Cloud;
+SimpleFIN Bridge self-hosted), Stripe payouts, Ramp corporate card transactions with
+receipt attachments and OCR evidence, open ingestion plugins (`plugins.*`), reconciliation
+to statement balances, and the trial balance, profit and loss, balance sheet and cash-flow
+statement on a cash or accrual basis. It does not support customer invoices, vendor bills,
+payroll, inventory workflows, tax filing, or initiating payments. Explain an unsupported
+request and offer a manual journal only when that would satisfy the user's accounting intent.
+Do not pretend a journal creates an invoice, files tax, or moves money.
 
 <!-- agent lane: begin (the runbook; the agent kit for Claude Code, Codex and opencode is generated from this block, so keep it between the markers) -->
 
@@ -60,7 +60,7 @@ Work in order. Stop at any step needing the owner and report instead of guessing
 
 1. **Check the safety net.** Run `backup.status` and report any warning verbatim. Before large imports or a close, ensure a recent verified backup (`backup.create` + `backup.verify` if you hold `configure`, else ask the owner). Never change retention or restore. On a hosted workspace, `backup.status` returns `backup_unavailable` because the service keeps history itself — note that and continue. Only run `export.create` when asked.
 2. **Bring money in.** Preview every statement file first (`rastrata import FILE --account ID --dry-run=true`), read counts and hints (flip card signs with the preset named, e.g. `--preset amex-card`), then import without `--dry-run`. Pull Stripe (`rastrata stripe sync`; on hosted workspaces use `rastrata stripe pull`) and any connected bank feed (`rastrata bankfeed status`, then `rastrata bankfeed sync`). All imports queue lines in the Inbox (`inbox.summary`) and never post; overlapping files are deduplicated safely.
-3. **Let rules do the work.** Inspect `inbox.list` (`status: ["proposed"]`). Accepting (`inbox.accept`) creates drafts only (matches link without booking again). Spot-check and accept what is certain: rule decisions, transfers between own accounts, matches to hand-entered entries, and Stripe payouts. Leave classifier guesses and judgment calls for the owner with your reasons. Do not categorize one by one what a rule should handle.
+3. **Let rules do the work.** Inspect `inbox.list` (`status: ["proposed"]`). Any `pending` array (and pending count) returned alongside `items` holds unsettled bank/card authorizations for visibility only — never attempt to categorize, draft, or post pending holds until they clear into `items`. Accepting (`inbox.accept`) creates drafts only (matches link without booking again). Spot-check and accept what is certain: rule decisions, transfers between own accounts, matches to hand-entered entries, and Stripe payouts. Leave classifier guesses and judgment calls for the owner with your reasons. Do not categorize one by one what a rule should handle.
 4. **Teach rules for exceptions.** For recurring uncategorized vendors, check `rules.list` (`usage: true`), generalize with `rules.suggest`, and dry-run with `rules.test`. Show the owner the rule and matches before calling `rules.create`. Queue judgment lines as a short list with reasons.
 5. **Draft and review.** Categorize clear lines (`inbox.categorize`), prepare effects, and post only what the owner approved and your token permits (`inbox.post`, or `journal.prepare` then `operations.commit`). Post by explicit `itemIds`, or filter with `covered: false` so payout-covered lines are not double-counted.
 6. **Reconcile.** Start each bank/card reconciliation (`reconcile.start`) with the statement's printed date and ending balance (never from the books) and clear matching lines (`reconcile.setCleared`). Difference must be exactly `0.00`. Even with `close`, finishing (`reconcile.complete`) or voiding requires explicit owner approval after showing cleared lines and difference. Report any non-zero gap and what you checked.

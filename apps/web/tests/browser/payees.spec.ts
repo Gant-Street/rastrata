@@ -482,8 +482,8 @@ test("a payee's transactions are one click away, each leads to its entry, and th
   await page.getByRole("button", { name: "Open Blue Bottle" }).click();
   const again = sheetOf(page, "Blue Bottle");
   await expect(again).toContainText("The coffee place by the studio.");
-  await again.getByRole("button", { name: "Earlier versions" }).click();
-  await expect(again.getByText(/^Version 1, .*, by you: Blue Bottle Coffee$/)).toBeVisible();
+  await again.getByRole("button", { name: "History" }).click();
+  await expect(again.getByText(/Blue Bottle Coffee \(you\)$/)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(again).toHaveCount(0);
 });

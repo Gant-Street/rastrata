@@ -180,3 +180,9 @@
 .rt-settings-block > .rt-stack {
   max-width: 28rem;
 }
+
+/* Tabbed settings forms span their sheet so the tablist hairline crosses edge to edge;
+   the fields inside each tab panel keep their own measure (entries.css). */
+.rt-settings-block > .rt-business-form {
+  max-width: none;
+}

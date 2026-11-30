@@ -23,6 +23,7 @@ export const ui: LaneUi = {
       nav: {
         section: "settings",
         label: "Business",
+        group: "Workspace",
         order: 10,
         keywords: ["business name", "fiscal year", "currency", "theme", "dark mode", "appearance"],
       },
@@ -33,6 +34,7 @@ export const ui: LaneUi = {
       nav: {
         section: "settings",
         label: "Members",
+        group: "Workspace",
         order: 20,
         needs: "accounts",
         keywords: ["people", "team", "users", "invite", "access", "roles", "workspace", "leave"],
@@ -55,6 +57,7 @@ export const ui: LaneUi = {
       nav: {
         section: "settings",
         label: "Connections",
+        group: "Connections",
         order: 54,
         needs: "connections",
         keywords: ["bank connection", "bank feed", "stripe", "simplefin", "link"],
@@ -66,6 +69,7 @@ export const ui: LaneUi = {
       nav: {
         section: "settings",
         label: "Bring in your books",
+        group: "Books",
         order: 60,
         keywords: [
           "import",

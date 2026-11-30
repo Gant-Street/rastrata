@@ -1,6 +1,6 @@
 import { Tooltip as ArkTooltip } from "@ark-ui/solid/tooltip";
 import type { JSX } from "solid-js";
-import { Portal } from "solid-js/web";
+import { FloatingPortal } from "./portal";
 
 type TriggerProps = (
   userProps?: JSX.ButtonHTMLAttributes<HTMLButtonElement>,
@@ -19,13 +19,13 @@ export function Tooltip(props: {
   children: (attrs: TriggerProps) => JSX.Element;
 }) {
   return (
-    <ArkTooltip.Root openDelay={props.openDelay ?? 150}>
+    <ArkTooltip.Root lazyMount unmountOnExit openDelay={props.openDelay ?? 150}>
       <ArkTooltip.Trigger asChild={(attrs) => props.children(attrs as unknown as TriggerProps)} />
-      <Portal>
+      <FloatingPortal>
         <ArkTooltip.Positioner>
           <ArkTooltip.Content class="rt-tooltip">{props.content}</ArkTooltip.Content>
         </ArkTooltip.Positioner>
-      </Portal>
+      </FloatingPortal>
     </ArkTooltip.Root>
   );
 }

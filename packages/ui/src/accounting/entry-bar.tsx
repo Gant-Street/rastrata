@@ -1,6 +1,7 @@
 import { createEffect, createSignal, on, onCleanup, Show, type JSX } from "solid-js";
 import { Button } from "../button";
 import { formatMoney } from "../format";
+import { UiLink } from "../kit/link";
 import { Money } from "../money";
 import type { EntryTotals } from "./entry-logic";
 import { entryWords } from "./entry-words";
@@ -26,7 +27,7 @@ const nothingYet = (totals: EntryTotals): boolean =>
   totals.debit === "0.00" && totals.credit === "0.00";
 
 /** The totals of an entry and what can be done with it, in one bar that stays at the foot of the window
- * while the lines scroll: "Debits 100.00 · Credits 100.00 · Difference 0.00 · Balanced", then Cancel, Save
+ * while the lines scroll: Debits, Credits, Difference and Balanced, then Cancel, Save
  * draft and Post. Both buttons are always on: a Post that cannot go says why, in a list, and takes the
  * person to the first thing to fix, where a button that is only grey says nothing.
  *
@@ -69,11 +70,9 @@ export function EntryBar(props: EntryBarProps): JSX.Element {
               <span>
                 {w.debits} <Money value={totals().debit} />
               </span>
-              <span aria-hidden="true">·</span>
               <span>
                 {w.credits} <Money value={totals().credit} />
               </span>
-              <span aria-hidden="true">·</span>
               <span data-unbalanced={totals().balanced ? undefined : ""}>
                 {w.differenceLabel} <Money value={totals().difference} /> {props.currency}
               </span>
@@ -90,9 +89,9 @@ export function EntryBar(props: EntryBarProps): JSX.Element {
         {spoken()}
       </p>
       <div class="rt-entry-actions">
-        <a class="rt-button" data-variant="quiet" href={props.cancelHref}>
+        <UiLink class="rt-button" data-variant="quiet" href={props.cancelHref}>
           {w.cancel}
-        </a>
+        </UiLink>
         <Show when={props.canDiscard}>
           <Button
             variant="quiet"

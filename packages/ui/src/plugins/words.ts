@@ -34,7 +34,7 @@ export const words = {
   chooseAccounts: "Choose accounts",
   syncProblem: (source: string, message: string) => `${source}: ${message}`,
 
-  // Summary rows above the Options fold
+  // Summary rows of each plugin
   columns: {
     source: "Source",
     account: "Account in books",
@@ -45,8 +45,9 @@ export const words = {
     `Matches bank deposits through ${accountLabel} within ${days} ${days === 1 ? "day" : "days"}.`,
   waitingFirstSync: "Ready for its first sync.",
 
-  // Options fold
-  optionsTitle: "Options",
+  // Configure, a sheet at the side
+  configureTitle: (name: string) => `Configure ${name}`,
+  closeSheet: "Close",
   rolesHeading: "Accounts",
   optional: "Optional",
   fromChart: (label: string) => `From chart: ${label}`,
@@ -74,7 +75,8 @@ export const words = {
   catalogSearchPlaceholder: "Stripe, bank, CSV",
   catalogEmpty: "No matching plugins.",
   catalogInstalled: "Installed",
-  catalogCustomTitle: "Install from manifest JSON",
+  catalogTab: "Catalog",
+  customTab: "Custom manifest",
   manifestLabel: "Manifest JSON",
   manifestHint: "Only the manifest is stored. Provider API keys stay on your computer.",
   manifestFileLabel: "Load manifest file",

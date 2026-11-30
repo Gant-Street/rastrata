@@ -3,9 +3,11 @@ import { parseMoney } from "@rastrata/application/money";
 import {
   blankRuleDraft,
   Button,
+  buttonAttrs,
   Notice,
   PageHeader,
   PageSkeleton,
+  RULE_PROVIDERS,
   RuleDeleteDialog,
   type RuleDraft,
   RuleForm,
@@ -16,10 +18,13 @@ import {
   rulesWords as words,
   RuleTryLine,
   type RuleTryResult,
+  Tabs,
 } from "@rastrata/ui";
 import { useParams } from "@tanstack/solid-router";
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { AppLink, useGoTo } from "../../app-link";
 import { BrowserApplicationClient } from "../../application-client";
+import { capabilities } from "../../capabilities.ts";
 import type { ChartView } from "./chart.ts";
 import {
   draftOf,
@@ -35,7 +40,7 @@ import {
   tryOf,
 } from "./draft.ts";
 import { createLoader } from "../../loader.ts";
-import { codeOf, isUncertain, loadChart, messageOf, retained } from "./retained.ts";
+import { codeOf, isUncertain, loadChart, messageOf, peekChart, retained } from "./retained.ts";
 
 const DAY_CHOICES = [30, 90, 180, 365] as const;
 const PAUSE = 350;
@@ -112,6 +117,16 @@ async function begin(
   }
 }
 
+/** The way back to the rules, in the head of every state of the editor: nobody has to scroll to the foot of a
+ * long or read-only rule to leave it. */
+function BackToRules() {
+  return (
+    <AppLink {...buttonAttrs({ variant: "secondary", size: "sm" })} href="/rules">
+      {words.title}
+    </AppLink>
+  );
+}
+
 export function NewRulePage() {
   return <Editor />;
 }
@@ -129,8 +144,13 @@ export function EditRulePage() {
 function Editor(props: { ruleId?: string }) {
   const client = new BrowserApplicationClient(window.localStorage);
   const itemId = new URLSearchParams(window.location.search).get("item");
-  const chart = createLoader(() => loadChart(client));
-  const start = createLoader(() => begin(client, props.ruleId, itemId));
+  const chart = createLoader(() => loadChart(client), { peek: () => peekChart(client) });
+  const start = createLoader(() => begin(client, props.ruleId, itemId), {
+    peek: () =>
+      !props.ruleId && !itemId
+        ? { draft: blankRuleDraft(), revision: null, status: "active" as const, history: [] }
+        : undefined,
+  });
   // The page has a title whatever state it is in: while it opens, when it could not be opened, and
   // once the form is there (which has its own).
   const title = () => (props.ruleId ? words.editorEditTitle : words.editorNewTitle);
@@ -140,7 +160,7 @@ function Editor(props: { ruleId?: string }) {
         when={!chart.error() && !start.error()}
         fallback={
           <>
-            <PageHeader title={title()} />
+            <PageHeader title={title()} actions={<BackToRules />} />
             <Notice
               title={start.error() ? words.ruleFailedTitle : words.listFailedTitle}
               tone="error"
@@ -154,8 +174,7 @@ function Editor(props: { ruleId?: string }) {
                   void chart.reload();
                   void start.reload();
                 }}
-              />{" "}
-              <a href="/rules">{words.backToRules}</a>
+              />
             </Notice>
           </>
         }
@@ -164,7 +183,7 @@ function Editor(props: { ruleId?: string }) {
           when={chart.value() && start.value()}
           fallback={
             <>
-              <PageHeader title={title()} />
+              <PageHeader title={title()} actions={<BackToRules />} />
               <PageSkeleton shape="form" label={words.loadingRule} />
             </>
           }
@@ -195,6 +214,7 @@ function EditorForm(props: {
 }) {
   const client = props.client;
   const chart = props.chart;
+  const goTo = useGoTo();
   const [draft, setDraft] = createSignal(props.start.draft);
   const [attempted, setAttempted] = createSignal(false);
   const [attempt, setAttempt] = createSignal(0);
@@ -359,8 +379,7 @@ function EditorForm(props: {
 
   // ---- Saving, and deleting --------------------------------------------------------------------------------
 
-  const leave = (record: RuleRecord) =>
-    window.location.assign(`/rules?saved=${encodeURIComponent(record.id)}`);
+  const leave = (record: RuleRecord) => goTo(`/rules?saved=${encodeURIComponent(record.id)}`);
 
   function report(cause: unknown) {
     if (isUncertain(cause)) return;
@@ -427,9 +446,25 @@ function EditorForm(props: {
         },
         `rules:delete:${props.ruleId}`,
       );
-      window.location.assign("/rules");
+      goTo("/rules");
     } catch (cause) {
-      if (!isUncertain(cause)) setDeleteError(messageOf(cause, words.deleteFailedTitle));
+      if (isUncertain(cause)) setConfirming(false);
+      else setDeleteError(messageOf(cause, words.deleteFailedTitle));
+    } finally {
+      removal.sync();
+      setDeleting(false);
+    }
+  }
+
+  async function resumeRemoval() {
+    if (!props.ruleId) return;
+    setDeleting(true);
+    setFailure(null);
+    try {
+      const done = await client.resume(`rules:delete:${props.ruleId}`);
+      if (done.name === "rules.delete") goTo("/rules");
+    } catch (cause) {
+      report(cause);
     } finally {
       removal.sync();
       setDeleting(false);
@@ -437,6 +472,9 @@ function EditorForm(props: {
   }
 
   // ---- The page --------------------------------------------------------------------------------------------------
+
+  const hasUncertain = () =>
+    Boolean(change.pending() || change.broken() || removal.pending() || removal.broken());
 
   const banner = (
     <>
@@ -447,15 +485,26 @@ function EditorForm(props: {
           </Notice>
         )}
       </Show>
-      <Show when={change.pending() || change.broken() || removal.pending()}>
+      <Show when={hasUncertain()}>
         <Notice title={words.uncertainTitle} tone="review" role="status">
-          <p>{change.broken() ?? words.uncertainBody}</p>
-          <Show when={!change.broken() && change.pending()}>
+          <p>{change.broken() ?? removal.broken() ?? words.uncertainBody}</p>
+          <Show
+            when={!change.broken() && change.pending()}
+            fallback={
+              <Show when={!removal.broken() && removal.pending()}>
+                <Button
+                  label={words.resume}
+                  pending={deleting()}
+                  onClick={() => void resumeRemoval()}
+                />
+              </Show>
+            }
+          >
             <Button label={words.resume} pending={saving()} onClick={() => void resume()} />
           </Show>
         </Notice>
       </Show>
-      <Show when={failure()}>
+      <Show when={!hasUncertain() ? failure() : null}>
         {(problem) => (
           <Notice
             title={problem().conflict ? words.conflictTitle : words.failed}
@@ -497,6 +546,7 @@ function EditorForm(props: {
             .filter((condition) => condition.field === "account")
             .map((condition) => condition.value),
         ])}
+        providers={capabilities().connections ? [...RULE_PROVIDERS, "simplefin"] : RULE_PROVIDERS}
         split={{
           amount: splitAmount(),
           onAmount: setSplitAmount,
@@ -509,30 +559,51 @@ function EditorForm(props: {
         cancelHref="/rules"
         onSubmit={() => void save()}
         onDelete={props.ruleId && !retired ? () => setConfirming(true) : undefined}
+        headerActions={
+          <AppLink {...buttonAttrs({ variant: "secondary", size: "sm" })} href="/rules">
+            {words.rulesLink}
+          </AppLink>
+        }
         aside={
           retired ? undefined : (
-            <RulePreview
-              state={previewState()}
-              data={preview()}
-              days={days()}
-              dayChoices={DAY_CHOICES}
-              onDays={setDays}
-              onRetry={() => setAsking((count) => count + 1)}
-            >
-              <RuleTryLine
-                values={tryValues()}
-                onChange={(values) => {
-                  setTryValues(values);
-                  setTryErrors({});
-                }}
-                accounts={chart.own}
-                onRun={() => void tryLine()}
-                pending={trying()}
-                problem={tryProblem()}
-                errors={tryErrors()}
-                result={tryResult()}
-              />
-            </RulePreview>
+            <Tabs
+              label={words.asideTabs}
+              items={[
+                {
+                  value: "matches",
+                  label: words.matchesTab,
+                  content: (
+                    <RulePreview
+                      state={previewState()}
+                      data={preview()}
+                      days={days()}
+                      dayChoices={DAY_CHOICES}
+                      onDays={setDays}
+                      onRetry={() => setAsking((count) => count + 1)}
+                    />
+                  ),
+                },
+                {
+                  value: "try",
+                  label: words.tryTab,
+                  content: (
+                    <RuleTryLine
+                      values={tryValues()}
+                      onChange={(values) => {
+                        setTryValues(values);
+                        setTryErrors({});
+                      }}
+                      accounts={chart.own}
+                      onRun={() => void tryLine()}
+                      pending={trying()}
+                      problem={tryProblem()}
+                      errors={tryErrors()}
+                      result={tryResult()}
+                    />
+                  ),
+                },
+              ]}
+            />
           )
         }
       />

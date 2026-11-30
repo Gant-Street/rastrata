@@ -298,6 +298,7 @@ export type JournalEntry = {
   readonly source?: JournalSource;
   readonly evidenceReference?: string;
   readonly workpaper?: string;
+  readonly annotation?: EntryAnnotationView;
   readonly lines: readonly EntryLine[];
 };
 export type OperationStatus = {
@@ -1266,6 +1267,58 @@ export type BookUpdateResult = {
   readonly changed: readonly string[];
   readonly previousName: string | null;
 };
+export type EntryAttachmentInput = {
+  readonly sha256: string;
+  readonly kind: "receipt" | "invoice" | "check_image" | "contract" | "other";
+  readonly filename?: string;
+  readonly summary?: string;
+};
+export type EntryAttachmentView = {
+  readonly sha256: string;
+  readonly kind: "receipt" | "invoice" | "check_image" | "contract" | "other";
+  readonly filename: string | null;
+  readonly mediaType: string;
+  readonly size: number;
+  readonly summary: string | null;
+  readonly attachedAt: string;
+  readonly attachedBy: string;
+};
+export type EntryAnnotationView = {
+  readonly journalId: string;
+  readonly workpaper: string | null;
+  readonly externalRef: string | null;
+  readonly payeeId: string | null;
+  readonly taxTag:
+    | "de_minimis_safe_harbor"
+    | "mixed_use"
+    | "owner_draw"
+    | "owner_contribution"
+    | "reportable_1099"
+    | "non_deductible"
+    | null;
+  readonly businessPct: number | null;
+  readonly attachments: readonly EntryAttachmentView[];
+  readonly updatedAt: string;
+  readonly updatedBy: string;
+};
+export type EntryAnnotateInput = {
+  readonly journalId: string;
+  readonly workpaper?: string | null;
+  readonly externalRef?: string | null;
+  readonly payeeId?: string | null;
+  readonly taxTag?:
+    | "de_minimis_safe_harbor"
+    | "mixed_use"
+    | "owner_draw"
+    | "owner_contribution"
+    | "reportable_1099"
+    | "non_deductible"
+    | null;
+  readonly businessPct?: number | null;
+  readonly attachments?: readonly EntryAttachmentInput[];
+};
+export type EntryAnnotationReadInput = { readonly journalId: string };
+export type EntryAnnotationReadResult = { readonly annotation: EntryAnnotationView | null };
 export type HistoryMapping = {
   readonly account: string;
   readonly to?: string;
@@ -1429,6 +1482,8 @@ export type InboxLine = {
   readonly counterparty?: string;
   readonly reference?: string;
   readonly runningBalance?: string;
+  readonly memo?: string;
+  readonly attachments?: readonly EntryAttachmentInput[];
   readonly legs?: readonly InboxEventLeg[];
   readonly links?: readonly InboxLink[];
 };
@@ -1445,6 +1500,20 @@ export type InboxExclusion = {
   readonly reason: string;
   readonly at: string;
 };
+export type InboxEnrichment = {
+  readonly workpaper?: string;
+  readonly externalRef?: string;
+  readonly payeeId?: string;
+  readonly taxTag?:
+    | "de_minimis_safe_harbor"
+    | "mixed_use"
+    | "owner_draw"
+    | "owner_contribution"
+    | "reportable_1099"
+    | "non_deductible";
+  readonly businessPct?: number;
+  readonly attachments?: readonly EntryAttachmentInput[];
+};
 export type InboxDecision = {
   readonly kind: "categorize" | "accept" | "match" | "exclude" | "covered";
   readonly by: string;
@@ -1456,6 +1525,7 @@ export type InboxDecision = {
   readonly legs?: readonly InboxLeg[];
   readonly narration?: string;
   readonly reason?: string;
+  readonly enrichment?: InboxEnrichment;
 };
 export type InboxCover = {
   readonly providerId: string;
@@ -1493,9 +1563,24 @@ export type InboxCounts = {
   readonly covered?: number;
   readonly postable?: number;
   readonly beforeCutover: number;
+  readonly pending?: number;
+};
+export type InboxPendingItem = {
+  readonly id: string;
+  readonly provider: string;
+  readonly accountKey: string;
+  readonly providerId: string;
+  readonly ledgerAccountId: string | null;
+  readonly date: string;
+  readonly amount: string;
+  readonly currency: string;
+  readonly description: string;
+  readonly counterparty?: string;
+  readonly seenAt: string;
 };
 export type InboxPage = {
   readonly items: readonly InboxItem[];
+  readonly pending?: readonly InboxPendingItem[];
   readonly count: number;
   readonly page: number;
   readonly pageSize: number;
@@ -1571,6 +1656,18 @@ export type InboxCategorizeInput = {
   readonly accountId?: string;
   readonly splits?: readonly InboxSplit[];
   readonly narration?: string;
+  readonly workpaper?: string;
+  readonly externalRef?: string;
+  readonly payeeId?: string;
+  readonly taxTag?:
+    | "de_minimis_safe_harbor"
+    | "mixed_use"
+    | "owner_draw"
+    | "owner_contribution"
+    | "reportable_1099"
+    | "non_deductible";
+  readonly businessPct?: number;
+  readonly attachments?: readonly EntryAttachmentInput[];
   readonly allowDuplicate?: boolean;
 };
 export type InboxAcceptInput = {
@@ -2705,6 +2802,8 @@ export type PluginBankLineInput = {
   readonly counterparty?: string;
   readonly reference?: string;
   readonly runningBalance?: string;
+  readonly memo?: string;
+  readonly attachments?: readonly EntryAttachmentInput[];
   readonly excerpt?: string;
 };
 export type PluginLedgerEventInput = {
@@ -2726,6 +2825,15 @@ export type PluginBalanceCheckInput = {
   readonly accountKey: string;
   readonly asOf: string;
   readonly balance: string;
+};
+export type PluginPendingLineInput = {
+  readonly accountKey: string;
+  readonly providerId: string;
+  readonly transactedOn: string;
+  readonly amount: string;
+  readonly currency: string;
+  readonly description: string;
+  readonly counterparty?: string;
 };
 export type PluginListInput = Readonly<Record<string, never>>;
 export type PluginListOutput = { readonly plugins: readonly PluginSummaryView[] };
@@ -2750,6 +2858,8 @@ export type PluginPushInput = {
   readonly rawSha256: string;
   readonly fetchedAt?: string;
   readonly bankLines?: readonly PluginBankLineInput[];
+  readonly pendingLines?: readonly PluginPendingLineInput[];
+  readonly replacePending?: boolean;
   readonly events?: readonly PluginLedgerEventInput[];
   readonly balances?: readonly PluginBalanceCheckInput[];
   readonly cursor?: string;
@@ -4932,6 +5042,7 @@ export type StripeKey = {
 };
 export type StripeAccountInfo = {
   readonly id: string;
+  readonly displayName?: string | null;
   readonly defaultCurrency: string;
   readonly timeZone: string | null;
 };
@@ -4999,6 +5110,7 @@ export type StripeStatus = {
   readonly link?: StripeConnectionLink | null;
   readonly key: StripeKey;
   readonly settings: StripeSettings | null;
+  readonly defaultSyncFrom?: string;
   readonly roles: readonly StripeRoleStatus[];
   readonly account: StripeAccountInfo | null;
   readonly lastSync: StripeSyncRun | null;
@@ -5710,6 +5822,8 @@ export interface ApplicationInputs {
   readonly "templates.get": TemplateGetInput;
   readonly "taxLines.list": TaxLinesInput;
   readonly "journal.post": JournalPostInput;
+  readonly "entries.annotate": EntryAnnotateInput;
+  readonly "entries.annotation": EntryAnnotationReadInput;
   readonly "inbox.undo": InboxUndoInput;
   readonly "inbox.recategorize": InboxRecategorizeInput;
   readonly "book.update": BookUpdateInput;
@@ -5905,6 +6019,8 @@ export interface ApplicationOutputs {
   readonly "templates.get": TemplateDetail;
   readonly "taxLines.list": TaxLines;
   readonly "journal.post": JournalPostResult;
+  readonly "entries.annotate": EntryAnnotationView;
+  readonly "entries.annotation": EntryAnnotationReadResult;
   readonly "inbox.undo": InboxUndoReport;
   readonly "inbox.recategorize": InboxRecategorizeReport;
   readonly "book.update": BookUpdateResult;
@@ -6079,6 +6195,7 @@ export const WRITE_OPERATIONS = [
   "changes.review",
   "accounts.setTags",
   "journal.post",
+  "entries.annotate",
   "inbox.undo",
   "inbox.recategorize",
   "book.update",

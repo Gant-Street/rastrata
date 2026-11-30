@@ -71,45 +71,124 @@
   gap: 0.75rem 0.875rem;
   padding: 1rem clamp(1rem, 2vw, 1.25rem);
 }
+.rt-stripe-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .rt-stripeacct-mark {
   display: grid;
   flex: none;
   place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2rem;
+  height: 2rem;
   background: var(--rt-ink);
   color: var(--rt-paper);
-  font: 600 1rem / 1 var(--rt-mono);
 }
 .rt-stripeacct-name {
-  display: flex;
+  display: grid;
   flex: 1 1 12rem;
+  gap: 0.125rem;
+  min-width: 0;
+}
+.rt-stripeacct-title-row {
+  display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.125rem 0.625rem;
+  gap: 0.25rem 0.625rem;
   min-width: 0;
 }
 .rt-stripeacct-name h2 {
   margin: 0;
-  font-size: 1.0625rem;
-  font-weight: 600;
+  font-size: 1rem;
+  font-weight: 700;
   letter-spacing: -0.015em;
 }
-.rt-stripeacct-id {
+.rt-stripeacct-sub {
+  margin: 0;
   color: var(--rt-muted);
-  font: 400 0.75rem / 1.4 var(--rt-mono);
-  overflow-wrap: anywhere;
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
 }
 .rt-stripeacct-note {
+  display: inline-block;
+  padding: 0 0.375rem;
+  border: 1px solid var(--rt-border-subtle);
   color: var(--rt-muted);
-  font-size: 0.8125rem;
+  font: 500 0.625rem / 1.6 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+}
+.rt-stripeacct-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.125rem;
+  margin-inline-start: auto;
+  text-align: end;
 }
 .rt-stripeacct-dateline,
+.rt-stripeacct-count,
 .rt-stripeacct-labels {
   color: var(--rt-muted);
   font: 500 0.6875rem / 1.4 var(--rt-mono);
   letter-spacing: var(--rt-label-tracking);
   text-transform: uppercase;
+}
+.rt-stripeacct-count {
+  color: var(--rt-ink);
+  font-weight: 600;
+}
+.rt-stripeacct-syncing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding: 1rem clamp(1rem, 2vw, 1.25rem);
+  border-top: 1px solid var(--rt-divider);
+  font-size: 0.875rem;
+  color: var(--rt-text);
+}
+.rt-stripeacct-cells {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.rt-stripeacct-pcell {
+  width: 0.5rem;
+  height: 0.5rem;
+  background: var(--rt-divider);
+}
+.rt-stripeacct-pcell[data-on] {
+  background: var(--rt-ink);
+  animation: rt-stripe-pulse 1.4s ease-in-out infinite;
+}
+.rt-stripeacct-pcell[data-on]:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.rt-stripeacct-pcell[data-on]:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@keyframes rt-stripe-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rt-stripeacct-pcell[data-on] {
+    animation: none;
+  }
+}
+.rt-stripe-start-dialog {
+  display: grid;
+  gap: 0.75rem;
 }
 
 /* What needs the person: the cell, the words, the one button. */
@@ -212,6 +291,14 @@
 @media (max-width: 44rem) {
   .rt-stripe-page {
     gap: 2rem;
+  }
+  .rt-stripeacct-meta {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-basis: 100%;
+    margin-inline-start: 0;
+    text-align: start;
   }
   .rt-stripeacct-labels {
     display: none;

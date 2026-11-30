@@ -30,6 +30,18 @@ export interface LineOrigin {
   readonly excerpt?: string;
 }
 
+/** Kinds of supporting evidence files attached to a bank line or journal entry. */
+export type LineAttachmentKind = "receipt" | "invoice" | "check_image" | "contract" | "other";
+
+/** Reference to a content-addressed supporting document already archived via `POST /v1/uploads`
+ * with `X-Upload-For: evidence`. */
+export interface LineAttachment {
+  readonly sha256: string;
+  readonly kind: LineAttachmentKind;
+  readonly filename?: string;
+  readonly summary?: string;
+}
+
 /** One money movement on one account as the provider reported it. The other side of the entry is
  * not known yet: rules, the classifier and a person decide it. */
 export interface BankLine extends LineOrigin {
@@ -47,6 +59,10 @@ export interface BankLine extends LineOrigin {
   readonly reference?: string;
   /** The account balance after this line, when the provider reports one. */
   readonly runningBalance?: string;
+  /** Optional provider memo, cardholder note or OCR receipt summary. Untrusted text. */
+  readonly memo?: string;
+  /** Optional content-addressed receipt/invoice attachments carried into the posted entry on post. */
+  readonly attachments?: readonly LineAttachment[];
 }
 
 export interface EventLeg {

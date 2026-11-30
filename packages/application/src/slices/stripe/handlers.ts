@@ -1,7 +1,10 @@
 import { requireControlPlane } from "../../agent/principal.ts";
 import { ApplicationError } from "../../errors.ts";
+import { shortDate } from "../../ingest/text.ts";
 import { formatMoney, subtractMoney } from "../../money.ts";
 import { STRIPE_API_VERSION } from "../../stripe/client.ts";
+import { ROLE_LABELS } from "../../stripe/roles.ts";
+import { applyCutover, releaseCutover } from "../ingest/port.ts";
 import type { SliceHandler, SliceHandlers } from "../types.ts";
 import { stripeStore } from "./store.ts";
 import "./proposer.ts";
@@ -43,22 +46,42 @@ const configure: SliceHandler = (input, { service, operationId }) =>
     const current = parseSettings(existing) ?? defaultSettings(firstDay(service, setup, today));
     const request = input as ConfigureInput;
     const connection = store.connection();
-    if (
-      connection.cursor !== null &&
-      request.syncFrom !== undefined &&
-      request.syncFrom !== current.syncFrom
-    )
-      throw new ApplicationError(
-        "stripe_start_fixed",
-        "The first day to import cannot change once Stripe lines have been imported. It keeps every line's date and the Inbox's cutover consistent.",
-        409,
-      );
     const next = applyConfigure(current, request, chart, today);
     // What is saved is what the owner chose. A role they did not choose takes the account the chart
     // tags with its role key, looked up again on the date of each entry, so it follows the chart.
     const roles = resolveRoles(next, chart, roleKeyOf, today);
     rejectUnusableChoices(next, roles);
-    store.saveSettings(serialiseSettings(next), runtime.now());
+    const now = runtime.now();
+    store.saveSettings(serialiseSettings(next), now);
+    if (next.syncFrom !== current.syncFrom) {
+      const accountKey =
+        next.accountKey ?? (connection.accountId ? `stripe:${connection.accountId}` : null);
+      if (accountKey !== null) {
+        const hasSources = service.store
+          .query("SELECT name FROM sqlite_master WHERE type='table' AND name='app_ingest_sources'")
+          .get();
+        if (hasSources) {
+          if (next.syncFrom > current.syncFrom) {
+            applyCutover(service.store, "stripe", accountKey, next.syncFrom, now);
+          } else {
+            releaseCutover(service.store, "stripe", accountKey, next.syncFrom, now);
+          }
+          service.store
+            .query(
+              "UPDATE app_ingest_sources SET start_on=? WHERE provider='stripe' AND account_key=?",
+            )
+            .run(next.syncFrom, accountKey);
+          service.store
+            .query(
+              "UPDATE app_ingest_items SET proposed_rev=NULL WHERE provider='stripe' AND account_key=? AND status IN ('new', 'proposed')",
+            )
+            .run(accountKey);
+        }
+      }
+      if (next.syncFrom < current.syncFrom && connection.cursor !== null) {
+        store.saveCursor(null, null);
+      }
+    }
     return {
       settings: settingsWire(next),
       roles: roles.map(roleWire),
@@ -77,13 +100,13 @@ function configureNotes(
   for (const role of open) if (role.problem) notes.push(role.problem);
   if (open.length > 0)
     notes.push(
-      `Stripe cannot sync until ${open.length === 1 ? "this account is" : "these accounts are"} settled: ${open.map((r) => r.role).join(", ")}.`,
+      `Stripe cannot sync until ${open.length === 1 ? "this account is" : "these accounts are"} chosen: ${open.map((r) => ROLE_LABELS[r.role]).join(", ")}.`,
     );
   else notes.push("Every account Stripe needs is settled. You can sync now.");
   const tagged = roles.filter((r) => r.state === "tagged");
   if (tagged.length > 0)
     notes.push(
-      `Taken from the chart's role keys, as of today: ${tagged.map((r) => `${r.role} is account ${r.code}`).join("; ")}. Choose an account here to override one.`,
+      `Matched from your chart of accounts: ${tagged.map((r) => `${ROLE_LABELS[r.role]} (${r.code})`).join("; ")}. Choose a different account anytime to override one.`,
     );
   const optional = roles.find((r) => r.role === "stripe.adjustments");
   if (optional && !isResolved(optional))
@@ -93,11 +116,11 @@ function configureNotes(
         : (optional.problem ?? ""),
     );
   notes.push(
-    `Imports begin on ${settings.syncFrom} (midnight in ${settings.timeZone}); each movement is dated by that time zone.`,
+    `Imports begin on ${shortDate(settings.syncFrom)} (${settings.timeZone}); each movement is dated in that time zone.`,
   );
   if (dashboardZone && dashboardZone !== settings.timeZone)
     notes.push(
-      `Stripe's dashboard reports in ${dashboardZone}; set timeZone to match if you compare with Stripe's reports.`,
+      `Stripe's dashboard reports in ${dashboardZone}; change the time zone to match if you compare with Stripe's reports.`,
     );
   notes.push(
     settings.salesTax === "stripe"

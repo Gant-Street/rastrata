@@ -123,17 +123,20 @@ export function PendingSetup(props: { onResolved: () => unknown }) {
 
   return (
     <>
-      <Show when={problem()}>
+      <Show when={problem() && !pendingSetup()}>
         <Notice title="Setup needs attention" tone="error" role="alert">
           {problem()}
         </Notice>
       </Show>
       <Show when={pendingSetup()}>
-        <Notice title="A setup request is waiting" tone="review" role="status">
-          <p>An original setup request is retained. Resume it before making another change.</p>
+        <Notice title="Previous setup needs confirmation" tone="review" role="status">
+          <p>
+            We could not confirm whether your book setup finished. Check its status before making
+            another change.
+          </p>
           <Button
             variant="secondary"
-            label="Resume original request"
+            label="Check status"
             disabled={busy()}
             onClick={() => void resume()}
           />
@@ -208,7 +211,7 @@ export function SetupFlow(props: { onCreated: () => unknown }) {
 
   return (
     <div class="setup-flow">
-      <Show when={problem()}>
+      <Show when={problem() && !pendingSetup()}>
         <Notice title="Setup needs attention" tone="error" role="alert">
           {problem()}
         </Notice>

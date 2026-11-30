@@ -30,6 +30,8 @@ export const bankWords = {
   },
   updated: (when: string) => `Updated ${when}`,
   lastUpdated: (when: string) => `Last updated ${when}`,
+  syncNow: "Sync now",
+  syncing: "Syncing…",
   waiting: "Waiting for the bank",
   disconnected: "Disconnected",
   signInAgain: "Needs you to sign in again",

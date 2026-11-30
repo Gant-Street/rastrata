@@ -150,6 +150,16 @@ export interface LineOrigin {
   readonly excerpt?: string;
 }
 
+export type LineAttachmentKind = "receipt" | "invoice" | "check_image" | "contract" | "other";
+
+export interface LineAttachment {
+  /** Content-addressed SHA-256 returned by `ctx.evidence.upload()` (`POST /v1/uploads` with `X-Upload-For: evidence`). */
+  readonly sha256: string;
+  readonly kind: LineAttachmentKind;
+  readonly filename?: string;
+  readonly summary?: string;
+}
+
 export interface BankLine extends LineOrigin {
   readonly kind: "bankLine";
   /** YYYY-MM-DD */
@@ -162,6 +172,10 @@ export interface BankLine extends LineOrigin {
   readonly counterparty?: string;
   readonly reference?: string;
   readonly runningBalance?: string;
+  /** Optional provider memo, cardholder note, or OCR summary carried onto the posted entry. */
+  readonly memo?: string;
+  /** Optional content-addressed receipt/invoice attachments carried onto the posted entry. */
+  readonly attachments?: readonly LineAttachment[];
 }
 
 export interface EventLeg<Role extends string = string> {
@@ -187,6 +201,31 @@ export interface LedgerEvent<Role extends string = string> extends LineOrigin {
 }
 
 export type IngestLine<Role extends string = string> = BankLine | LedgerEvent<Role>;
+
+/** An unsettled bank or card authorization shown read-only in For review until it clears or drops.
+ * Never enters the general ledger, balances, or To-review counts. */
+export interface PendingLine {
+  readonly accountKey: string;
+  readonly providerId: string;
+  /** YYYY-MM-DD */
+  readonly date: string;
+  /** Signed two-decimal string. Negative is money out, positive is money in. */
+  readonly amount: string;
+  /** ISO 4217 currency code, e.g. "USD". */
+  readonly currency: string;
+  readonly description: string;
+  readonly counterparty?: string;
+}
+
+export interface PendingLineInput {
+  readonly accountKey: string;
+  readonly providerId: string;
+  readonly date: string;
+  readonly amount: string;
+  readonly currency: string;
+  readonly description: string;
+  readonly counterparty?: string;
+}
 
 export interface BalanceCheck {
   readonly accountKey: string;
@@ -215,6 +254,11 @@ export interface PullBatch<Role extends string = string> {
   readonly sourceKey: string;
   readonly raw: RawPayload;
   readonly lines: readonly IngestLine<Role>[];
+  /** Unsettled pending bank or card authorizations to display read-only above For review. */
+  readonly pendingLines?: readonly PendingLine[];
+  /** When true, `pendingLines` is the complete current pending snapshot for this plugin's accounts,
+   * so previously seen holds absent from this list (e.g. voided or cleared) are removed cleanly. */
+  readonly replacePending?: boolean;
   readonly balances?: readonly BalanceCheck[];
   readonly cursor?: string;
   readonly accounts?: readonly OfferedAccount[];
@@ -222,6 +266,8 @@ export interface PullBatch<Role extends string = string> {
 
 export interface NormalizeResult<Role extends string = string> {
   readonly lines: readonly IngestLine<Role>[];
+  readonly pendingLines?: readonly PendingLine[];
+  readonly replacePending?: boolean;
   readonly balances?: readonly BalanceCheck[];
 }
 
@@ -253,6 +299,8 @@ export interface BankLineInput {
   readonly counterparty?: string;
   readonly reference?: string;
   readonly runningBalance?: string;
+  readonly memo?: string;
+  readonly attachments?: readonly LineAttachment[];
   readonly rawIndex?: number;
   readonly excerpt?: string;
 }
@@ -275,8 +323,16 @@ export interface LedgerEventInput<Role extends string> {
 
 export interface EmitHelpers<Role extends string> {
   bankLine(input: BankLineInput): BankLine;
+  pendingLine(input: PendingLineInput): PendingLine;
   event(input: LedgerEventInput<Role>): LedgerEvent<Role>;
   balance(input: BalanceCheck): BalanceCheck;
+}
+
+export interface EvidenceUploader {
+  /** Archive a supporting receipt, invoice, check image or contract (`X-Upload-For: evidence`)
+   * and return its content-addressed SHA-256 digest. In dry-run/test mode, computes the real
+   * SHA-256 locally with zero network I/O. */
+  upload(payload: RawPayload): Promise<string>;
 }
 
 export interface PullContext<M extends PluginManifest> {
@@ -288,6 +344,7 @@ export interface PullContext<M extends PluginManifest> {
   readonly http: GuardedHttp;
   readonly now: () => string;
   readonly emit: EmitHelpers<InferRoleKeys<M>>;
+  readonly evidence: EvidenceUploader;
 }
 
 export interface NormalizeContext<M extends PluginManifest> {

@@ -79,8 +79,8 @@ test("the accounts a Xero account may be mapped to are the open ones, in code or
       { id: "9000", code: "9000", name: "Old", closedOn: "2026-01-01" },
     ]),
   ).toEqual([
-    { value: "1000", label: "1000 · Checking" },
-    { value: "2000", label: "2000 · Card" },
+    { value: "1000", label: "1000 Checking" },
+    { value: "2000", label: "2000 Card" },
   ]);
 });
 
@@ -122,7 +122,7 @@ test("a row shows the person's decision, else a saved one, else the match as pro
     ["310", "skip"],
     ["200", "4000"],
   ]);
-  expect(views[0]?.mapsTo).toBe("1000 · Checking");
+  expect(views[0]?.mapsTo).toBe("1000 Checking");
   expect(views[1]?.mapsTo).toBeNull();
 });
 
@@ -237,7 +237,7 @@ const tb = (fields: Partial<TbPreview> = {}): TbPreview => ({
 
 test("a trial balance row says which account it maps to and what it counts as", () => {
   expect(tbRows(tb()).map((view) => [view.xeroCode, view.mapsTo, view.status])).toEqual([
-    ["090", "1000 · Checking", "mapped"],
+    ["090", "1000 Checking", "mapped"],
     [null, null, "unmapped"],
   ]);
 });
@@ -251,12 +251,12 @@ test("the cutover note says whether the date is right for opening balances", () 
     cutover: { date: "2026-07-01", dayBefore: "2026-06-30", asOfIsDayBefore: false },
   });
   expect(cutoverNote(later)).toContain(
-    `opening balances want a trial balance as at ${shown.date("2026-06-30")}`,
+    `opening balances want a trial balance as of ${shown.date("2026-06-30")}`,
   );
   expect(cutoverNote(tb({ cutover: null }))).toBeNull();
 });
 
-test("opening balances are offered only for a balanced file as at the day before the cutover", () => {
+test("opening balances are offered only for a balanced file as of the day before the cutover", () => {
   expect(canUseAsOpening(tb())).toBe(true);
   expect(canUseAsOpening(undefined)).toBe(false);
   expect(canUseAsOpening(tb({ balanced: false }))).toBe(false);

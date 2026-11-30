@@ -162,13 +162,13 @@ test("the checklist states what the book can say about the year before it is clo
   const next = (await prepareYearEnd(f, 2027)).plan;
   const next2 = Object.fromEntries(next.checks.map((c: { id: string }) => [c.id, c]));
   expect(next2["periods-ended"].status).toBe("attention");
-  expect(next2["periods-ended"].detail).toContain("2027-12-31");
-  expect(next2["periods-ended"].detail).toContain("today is 2027-02-10");
+  expect(next2["periods-ended"].detail).toContain("Dec 31, 2027");
+  expect(next2["periods-ended"].detail).toContain("today is Feb 10, 2027");
   expect(next2["earlier-years"].status).toBe("attention");
   expect(next2["earlier-years"].detail).toContain(
     "12 periods of earlier fiscal years are still open",
   );
-  expect(next2["earlier-years"].detail).toContain("January (2026-01-01 to 2026-01-31)");
+  expect(next2["earlier-years"].detail).toContain("January 2026");
   const again = (await prepareYearEnd(f, 2026)).plan;
   const drafts = again.checks.find((c: { id: string }) => c.id === "drafts");
   expect(drafts.status).toBe("attention");
@@ -687,7 +687,7 @@ test("closing out of order or before a period ends is allowed and warned about",
   ).body.data;
   const notEnded = future.warnings.find((w: { code: string }) => w.code === "period_not_ended");
   expect(notEnded.message).toContain("February 2027");
-  expect(notEnded.message).toContain("today is 2027-02-10");
+  expect(notEnded.message).toContain("today is Feb 10, 2027");
   // January 2026 is first and has ended: no warning at all.
   const clean = (
     await f.call(

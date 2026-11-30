@@ -1,5 +1,7 @@
 import { createSignal, type JSX, Show } from "solid-js";
 import {
+  AccountMenu,
+  type AccountTheme,
   AppHeader,
   AppNav,
   Logo,
@@ -71,9 +73,14 @@ export function Frame(props: {
   defaultOpen?: "new" | "menu";
   actions?: readonly NavActionEntry[];
   withoutNav?: boolean;
+  /** The signed-in person, for the account menu at the right edge. */
+  email?: string;
+  /** Their role in the workspace. */
+  role?: string;
   children?: JSX.Element;
 }) {
   const [current, setCurrent] = createSignal(props.current);
+  const [theme, setTheme] = createSignal<AccountTheme>("system");
   const place = () => places[current()];
   const currentOf = (path: string, section: string): NavCurrent | undefined =>
     place()?.section !== section ? undefined : current() === path ? "page" : "true";
@@ -152,11 +159,21 @@ export function Frame(props: {
               <Logo />
             </a>
           }
+          account={
+            <AccountMenu
+              email={props.email ?? "eric.lawson@example.com"}
+              role={props.role ?? "Owner"}
+              theme={theme()}
+              onTheme={setTheme}
+              onSignOut={() => undefined}
+            />
+          }
         >
           <Show when={!props.withoutNav}>
             <AppNav
               sections={sections()}
               settings={settings()}
+              helpHref="/help"
               newActions={props.actions ?? newActions}
               location={current()}
               shortcut="⌘K"

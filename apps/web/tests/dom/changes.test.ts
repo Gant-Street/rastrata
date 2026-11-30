@@ -89,7 +89,7 @@ let agentId = "";
 /** An agent that was given the permission to close: still not a person. */
 let closerSecret = "";
 
-const LOOK = "I have looked at these";
+const LOOK = "Mark as reviewed";
 const lookButton = (page: Page) => page.getByRole("button", { name: LOOK });
 const rows = (page: Page) => page.locator(".rt-change");
 const needsLine = (page: Page) => page.locator('[data-need="changes"]');
@@ -203,8 +203,8 @@ test("Home says an agent made changes since the owner last looked, and the line 
   await page.screenshot({ path: test.info().outputPath("home-1440.png"), fullPage: true });
   await line.getByRole("link", { name: /Look at them/ }).click();
   await expect(page).toHaveURL(/\/changes$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Changes" })).toBeFocused();
-  await expect(page.getByRole("link", { name: "Changes", exact: true })).toHaveAttribute(
+  await expect(page.getByRole("heading", { level: 1, name: "Activity" })).toBeFocused();
+  await expect(page.getByRole("link", { name: "Activity", exact: true })).toHaveAttribute(
     "aria-current",
     "page",
   );
@@ -229,14 +229,20 @@ test("Changes lists each change newest first with who made it, and text from out
   await expect(adobe).toContainText("Posted No.");
   await expect(adobe).toContainText("59.99");
   await expect(adobe).toContainText("Software and subscriptions");
-  await expect(adobe.getByRole("link", { name: "Open entry" })).toHaveAttribute(
-    "href",
-    /^\/journal\//,
-  );
-  // Who made them, counted.
-  await expect(page.getByRole("list", { name: "Who made them" })).toContainText(
-    "the agent weekly-run",
-  );
+  // The entry opens in the transaction sheet over the list: reading what changed stays on this page.
+  await adobe.getByRole("button", { name: "Open entry" }).click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByRole("heading", { name: /ADOBE CREATIVE CLOUD/i })).toBeVisible();
+  await expect(page).toHaveURL(/\/changes/);
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // Who made them, counted: every maker is a count, so the counts add up to the total.
+  const makers = page.getByRole("list", { name: "Who made them" });
+  await expect(makers).toContainText("the agent weekly-run");
+  const counts = await makers.locator(".rt-changes-maker-count").allTextContents();
+  const headline = (await page.locator(".rt-changes-count").textContent()) ?? "";
+  const total = Number(/([\d,]+) changes?$/.exec(headline)?.[1]?.replace(/,/g, "") ?? Number.NaN);
+  expect(counts.reduce((sum, count) => sum + Number(count.replace(/,/g, "")), 0)).toBe(total);
   // Text from outside is shown as the text it is: nothing ran, and nothing was added to the page.
   await expect(
     rows(page).filter({ hasText: "<script>window.__changesRan = true</script>" }),
@@ -245,11 +251,9 @@ test("Changes lists each change newest first with who made it, and text from out
     await page.evaluate(() => (window as unknown as Record<string, unknown>).__changesRan),
   ).toBeUndefined();
   expect(await page.locator("main script").count()).toBe(0);
-  // The foot says, one click away, what the list leaves out. The sentence about when makers were first
-  // recorded is for a list with a change from before then; every change in this book has its maker.
-  await expect(page.getByText("Changes to 1099 vendors")).toBeHidden();
-  await page.getByText("Where this list was read from").click();
-  await expect(page.getByText("Changes to 1099 vendors")).toBeVisible();
+  // Internal read-source metadata and non-production disclosures are never shown on the screen.
+  await expect(page.getByText("Where this list was read from")).toHaveCount(0);
+  await expect(page.getByText("Changes to 1099 vendors")).toHaveCount(0);
   await expect(page.getByText(/Who made a change is recorded from/)).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath("changes-1440.png"), fullPage: true });
 });
@@ -302,16 +306,16 @@ test("saying you have looked takes the keyboard alone, records it once, and what
   await expect(rows(page).first()).toBeVisible();
   await lookButton(page).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByText(/^Saved\. You looked at everything up to/)).toBeVisible();
-  await expect(page.getByText("Nothing has changed since you last looked")).toBeVisible();
+  await expect(page.getByText(/^Saved\. Marked as reviewed through/)).toBeVisible();
+  await expect(page.getByText("All activity reviewed")).toBeVisible();
   await expect(rows(page)).toHaveCount(0);
-  await expect(page.getByText(/^Last marked as looked at on .*, by you\.$/)).toBeVisible();
+  await expect(page.getByText(/^Last reviewed .*, by you\.$/)).toBeVisible();
   const read = await call(request, "changes.list", { since: "lastReview" });
   expect(read.count).toBe(0);
   expect(read.lastReview.by).toEqual({ kind: "owner", label: "owner" });
   // The record stays across a reload, and Home no longer asks the owner to look.
   await page.reload();
-  await expect(page.getByText("Nothing has changed since you last looked")).toBeVisible();
+  await expect(page.getByText("All activity reviewed")).toBeVisible();
   await page.goto("/");
   await homeRead(page);
   await expect(needsLine(page)).toHaveCount(0);
@@ -360,9 +364,9 @@ test("what happens after the look is what is new, and a page that is behind says
   );
   await call(request, "changes.review", {}, { write: true });
   await lookButton(page).click();
-  await expect(page.getByText("Someone looked at newer changes")).toBeVisible();
-  await page.getByRole("button", { name: "Read again" }).first().click();
-  await expect(page.getByText("Nothing has changed since you last looked")).toBeVisible();
+  await expect(page.getByText("Newer changes have already been reviewed")).toBeVisible();
+  await page.getByRole("button", { name: "Refresh" }).first().click();
+  await expect(page.getByText("All activity reviewed")).toBeVisible();
   await expect(rows(page)).toHaveCount(0);
 });
 
@@ -391,12 +395,12 @@ test("a reply that is lost is neither saved nor failed, and checking it records 
     await route.abort();
   });
   await lookButton(page).click();
-  await expect(page.getByText("We could not tell whether this was saved")).toBeVisible();
+  await expect(page.getByText("Could not confirm whether this saved")).toBeVisible();
   await expect(page.getByText(/^Saved\./)).toHaveCount(0);
   await page.unroute("**/v1/changes.review");
-  await page.getByRole("button", { name: "Check" }).click();
-  await expect(page.getByText(/^Saved\. You looked at everything up to/)).toBeVisible();
-  await expect(page.getByText("Nothing has changed since you last looked")).toBeVisible();
+  await page.getByRole("button", { name: "Check status" }).click();
+  await expect(page.getByText(/^Saved\. Marked as reviewed through/)).toBeVisible();
+  await expect(page.getByText("All activity reviewed")).toBeVisible();
   // Once: the look that reached the books and the one checked are the same record.
   const after = (await call(request, "changes.list", { pageSize: 1 })).lastReview.seq as number;
   expect(after).toBe(before + 1);
@@ -444,8 +448,8 @@ test("a long list is read a page at a time at the moment it was first read, and 
   await expect(page).toHaveURL(/page=2/);
   await expect(page.locator(".rt-changes-count")).toHaveText(`${count} changes`);
   await expect(page.getByText("LATE ENTRY AFTER THE PAGE WAS OPENED")).toHaveCount(0);
-  // Reading again reads the newest: one more change, the new one first.
-  await page.getByRole("button", { name: "Read again" }).first().click();
+  // Refreshing reads the newest: one more change, the new one first.
+  await page.getByRole("button", { name: "Refresh" }).first().click();
   await expect(page.locator(".rt-changes-count")).toHaveText(`${count + 1} changes`);
   await page.getByRole("button", { name: "Previous page" }).click();
   await expect(rows(page).first()).toContainText("LATE ENTRY AFTER THE PAGE WAS OPENED");
@@ -463,15 +467,15 @@ test("every control is reached in reading order and works from the keyboard alon
   await expect(rows(page).first()).toBeVisible();
   // From the title, Tab goes down the page: the help, the four choices, read again, the statement, the first
   // change's link, and no control is skipped or reached twice.
-  await page.getByRole("heading", { level: 1, name: "Changes" }).focus();
+  await page.getByRole("heading", { level: 1, name: "Activity" }).focus();
   const inOrder = [
     page.getByRole("combobox", { name: "Since" }),
     page.getByRole("combobox", { name: "Who" }),
     page.getByRole("combobox", { name: "What" }),
     page.getByRole("searchbox", { name: "Search" }),
-    page.getByRole("button", { name: "Read again" }),
+    page.getByRole("button", { name: "Refresh" }),
     lookButton(page),
-    rows(page).first().getByRole("link", { name: "Open entry" }),
+    rows(page).first().getByRole("button", { name: "Open entry" }),
   ];
   for (const control of inOrder) {
     await page.keyboard.press("Tab");

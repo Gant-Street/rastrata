@@ -11,6 +11,7 @@ import { ui as help } from "./help/index.ts";
 import { ui as ingest } from "./ingest/index.ts";
 import { ui as payees } from "./payees/index.ts";
 import { ui as plugins } from "./plugins/index.ts";
+import { ui as ramp } from "./ramp/index.ts";
 import { ui as reconcile } from "./reconcile/index.ts";
 import { ui as reports } from "./reports/index.ts";
 import { ui as rules } from "./rules/index.ts";
@@ -50,6 +51,7 @@ export const lanes: readonly LaneUi[] = [
   ingest,
   payees,
   plugins,
+  ramp,
   reconcile,
   reports,
   rules,

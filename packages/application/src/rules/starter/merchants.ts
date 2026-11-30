@@ -49,6 +49,7 @@ export const MERCHANTS: readonly MerchantGroup[] = [
       ["Adobe", "adobe", { first: true }],
       ["Google Workspace", "google workspace|google gsuite|gsuite"],
       ["Google Cloud", "google cloud"],
+      ["Google One", "google one"],
       ["Microsoft", "microsoft|msft", { not: "xbox|store|surface" }],
       ["Amazon Web Services", "amazon web services|aws"],
       ["GitHub", "github"],

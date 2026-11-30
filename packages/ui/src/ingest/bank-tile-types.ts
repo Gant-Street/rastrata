@@ -18,6 +18,8 @@ export interface BankTileData {
   /** A date, or an instant (Stripe reads its balance at a moment): show it with `formatDate`. */
   readonly statementAsOf?: string;
   readonly statementSource?: "statement" | "feed" | "reconciliation";
+  /** Stripe holds funds from recent sales that Rastrata agrees with, waiting for the next payout. */
+  readonly waitingForPayout?: boolean;
   /** Transactions waiting for a person (For review), across every source that feeds the account. */
   readonly toReview: number;
   /** A statement or a feed has brought transactions for this account. Without it "nothing to

@@ -242,6 +242,7 @@ export interface TaxReportableAccountView {
   readonly name: string;
   readonly marked: boolean;
   readonly suggested: boolean;
+  readonly balance?: string | undefined;
 }
 
 export interface TaxThresholdView {

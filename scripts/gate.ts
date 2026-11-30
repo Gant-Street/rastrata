@@ -13,7 +13,10 @@ import { FAST_ROOTS, SLOW_FILES } from "./test-tiers.ts";
 import { toolPath } from "./tool-env.ts";
 
 const root = resolve(import.meta.dir, "..");
-const changed = process.argv.includes("--changed");
+const changedArg = process.argv.find((arg) => arg === "--changed" || arg.startsWith("--changed="));
+const changed = changedArg !== undefined;
+const changedBase = changedArg?.includes("=") ? changedArg.slice("--changed=".length) : undefined;
+const changedFlag = changed ? (changedBase ? `--changed=${changedBase}` : "--changed") : undefined;
 const timings = join(root, ".bun-test-timings.json");
 
 // Go and Node where this computer keeps them (scripts/tool-env.ts); CLAUDECODE keeps the runner's output to the failures.
@@ -38,7 +41,7 @@ const tests: Step = {
     "120000",
     `--timings=${timings}`,
     "--update-timings",
-    ...(changed ? ["--changed"] : []),
+    ...(changedFlag ? [changedFlag] : []),
     ...SLOW_FILES.map((file) => `--path-ignore-patterns=${file}`),
     ...FAST_ROOTS,
   ],
@@ -57,7 +60,7 @@ const screens: Step = {
     "./tests/support/dom-preload.ts",
     "--timings=.cache/dom-timings.json",
     "--update-timings",
-    ...(changed ? ["--changed"] : []),
+    ...(changedFlag ? [changedFlag] : []),
     "./tests/dom",
     "./tests/registry",
   ],
@@ -73,11 +76,23 @@ const screens: Step = {
   ],
 };
 // The static checks take a core or two for about fifteen seconds; they run at a lower priority, so the tests (which
-// decide how long the gate takes) have the fast cores first and the checks fill the gaps.
+// decide how long the gate takes) have the fast cores first and the checks fill the gaps. In `--changed` mode,
+// Turborepo filters typecheck to packages changed since the base ref and all their dependents (the full unfiltered
+// typecheck runs asynchronously in CI on every push to main).
+const typecheckCommand = changed
+  ? [
+      "nice",
+      "-n",
+      "10",
+      "sh",
+      "-c",
+      `bun run check:contracts && bun run check:legal && bun run check:help && bunx turbo run typecheck --filter='...[${changedBase ?? "HEAD"}]' && tsc -p tsconfig.json`,
+    ]
+  : ["nice", "-n", "10", "bun", "run", "typecheck"];
 const statics: Step[] = [
   { name: "lint", command: ["nice", "-n", "10", "bun", "run", "lint"] },
   { name: "format", command: ["nice", "-n", "10", "bun", "run", "format:check"] },
-  { name: "types", command: ["nice", "-n", "10", "bun", "run", "typecheck"] },
+  { name: "types", command: typecheckCommand },
 ];
 
 async function run(step: Step): Promise<Result> {

@@ -17,6 +17,7 @@ import type {
 } from "../../client-contracts.gen.ts";
 import { CATCHALL_EXPENSE, CATCHALL_INCOME } from "../../chart/tags.ts";
 import { ApplicationError } from "../../errors.ts";
+import { sanitizeText } from "../../ingest/text.ts";
 import {
   type AccountFacts,
   type AccountReason,
@@ -58,7 +59,7 @@ async function section<T>(
   } catch (cause) {
     const detail =
       cause instanceof ApplicationError ? cause.message : "an unexpected error stopped it";
-    gaps.push({ section: name, reason: `Could not read ${what}: ${detail}` });
+    gaps.push({ section: name, reason: sanitizeText(`Could not read ${what}: ${detail}`, 400) });
     return null;
   }
 }
@@ -433,11 +434,15 @@ export async function cutoverChecklist(
     period: result.period ? withoutFlag(result.period) : null,
     verdict: {
       state: result.verdict.state,
-      summary: result.verdict.summary,
-      blocking: result.verdict.blocking.map((reason) => ({ ...reason })),
-      attention: result.verdict.attention.map((reason) => ({ ...reason })),
+      summary: sanitizeText(result.verdict.summary, 500),
+      blocking: result.verdict.blocking
+        .slice(0, 80)
+        .map((reason) => ({ ...reason, message: sanitizeText(reason.message, 600) })),
+      attention: result.verdict.attention
+        .slice(0, 80)
+        .map((reason) => ({ ...reason, message: sanitizeText(reason.message, 600) })),
     },
-    accounts: result.accounts.map((item) => ({
+    accounts: result.accounts.slice(0, 200).map((item) => ({
       accountId: item.accountId,
       code: item.code,
       name: item.name,
@@ -452,9 +457,11 @@ export async function cutoverChecklist(
       unreconciled: item.unreconciled,
       uncleared: item.uncleared,
       status: item.status,
-      reasons: item.reasons.map((reason) => ({ ...reason })),
+      reasons: item.reasons
+        .slice(0, 12)
+        .map((reason) => ({ ...reason, message: sanitizeText(reason.message, 600) })),
     })),
-    otherAccounts: others.map((item) => ({
+    otherAccounts: others.slice(0, 100).map((item) => ({
       accountId: item.id,
       code: item.code,
       name: item.name,
@@ -462,7 +469,12 @@ export async function cutoverChecklist(
       balance: item.balance,
     })),
     stripe: result.stripe
-      ? { ...result.stripe, reasons: result.stripe.reasons.map((reason) => ({ ...reason })) }
+      ? {
+          ...result.stripe,
+          reasons: result.stripe.reasons
+            .slice(0, 12)
+            .map((reason) => ({ ...reason, message: sanitizeText(reason.message, 600) })),
+        }
       : null,
     inbox: {
       available: inbox.available,
@@ -473,7 +485,7 @@ export async function cutoverChecklist(
     backups: {
       available: backups.available,
       ...(backups.keptByService ? { keptByService: true } : {}),
-      ...(backups.reason ? { reason: backups.reason } : {}),
+      ...(backups.reason ? { reason: sanitizeText(backups.reason, 400) } : {}),
       verifiedAt: backups.verifiedAt,
       ageHours: backups.ageHours,
       limitHours: backups.limitHours,
@@ -486,13 +498,15 @@ export async function cutoverChecklist(
           provenCount: result.shadowRun.provenCount,
           provenThrough: result.shadowRun.provenThrough,
           complete: result.shadowRun.complete,
-          months: result.shadowRun.months.map((month) => ({ ...month })),
+          months: result.shadowRun.months.slice(0, 120).map((month) => ({ ...month })),
         }
       : null,
-    unavailable: unavailable.map((gap) => ({ ...gap })),
-    notes: result.notes.map((note) => ({
+    unavailable: unavailable
+      .slice(0, 10)
+      .map((gap) => ({ ...gap, reason: sanitizeText(gap.reason, 400) })),
+    notes: result.notes.slice(0, 10).map((note) => ({
       code: note.code,
-      message: note.message,
+      message: sanitizeText(note.message, 700),
       account: { ...note.account },
       ...(note.from !== undefined && note.to !== undefined
         ? {
@@ -500,7 +514,7 @@ export async function cutoverChecklist(
             to: note.to,
             ...(note.amount !== undefined ? { amount: note.amount } : {}),
             ...(note.transactions !== undefined ? { transactions: note.transactions } : {}),
-            largest: (note.largest ?? []).map((place) => ({ ...place })),
+            largest: (note.largest ?? []).slice(0, 5).map((place) => ({ ...place })),
           }
         : {}),
     })),

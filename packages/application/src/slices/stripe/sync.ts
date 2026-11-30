@@ -21,6 +21,7 @@ import { isKeyProblem, keyMode } from "../../stripe/credentials.ts";
 import { isTimeZone, localDate, utcDate } from "../../stripe/dates.ts";
 import { decodeAccount, decodeBalance } from "../../stripe/decode.ts";
 import { redact } from "../../stripe/redact.ts";
+import { ROLE_LABELS } from "../../stripe/roles.ts";
 import type { Payout } from "../../stripe/types.ts";
 import { ingestPort } from "../ingest/port.ts";
 import { sliceState } from "../state.ts";
@@ -134,9 +135,9 @@ async function requireReady(
   if (!isReady(roles) || balanceAccountId === null)
     throw new ApplicationError(
       "stripe_not_configured",
-      `Choose the accounts Stripe is booked to first. ${unresolvedRoles(roles)
-        .map((r) => r.problem ?? r.role)
-        .join(" ")} Use stripe.configure.`.slice(0, 900),
+      `Choose the accounts Stripe is booked to in Stripe settings first. ${unresolvedRoles(roles)
+        .map((r) => r.problem ?? ROLE_LABELS[r.role])
+        .join(" ")}`.slice(0, 900),
       409,
     );
   let key = DELIVERED_KEY;
@@ -146,10 +147,10 @@ async function requireReady(
       throw new ApplicationError(
         "stripe_key_missing",
         store.connection().linkAccount !== null
-          ? "This workspace holds no Stripe key, and never will. Rastrata reads Stripe for it every day through the Stripe app the owner connected; the owner can ask for a read now. To pull it from your own computer instead, use rastrata stripe pull."
+          ? "This workspace holds no Stripe key. Rastrata reads Stripe automatically through the connected Stripe account, or you can sync from your computer."
           : runtime.senderFetches
-            ? "This workspace holds no Stripe key, and never will. Pull Stripe from your own computer with rastrata stripe pull: it reads Stripe with a read-only key that stays there."
-            : "Rastrata has no Stripe key. Create a restricted read-only key in the Stripe dashboard and put it in the RASTRATA_STRIPE_KEY environment variable or in the file stripe.key in the data folder (readable only by you), then sync again.",
+            ? "This workspace holds no Stripe key. Connect Stripe in settings or sync from your computer with a read-only key."
+            : "No Stripe key is configured. Add a restricted read-only Stripe key in your environment or data folder, then sync again.",
         409,
       );
     if (isKeyProblem(read)) throw new ApplicationError("stripe_key_unusable", read.problem, 409);
@@ -414,6 +415,7 @@ export async function runStripeSync(
       account.value.id,
       account.value.defaultCurrency,
       account.value.dashboardTimeZone,
+      account.value.displayName,
     );
     guard.learn();
     if (settings.accountKey === null) {

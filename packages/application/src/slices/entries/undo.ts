@@ -74,7 +74,7 @@ const NOT_POSTED: Record<string, string> = {
   new: "This line is waiting for review; there is nothing to undo.",
   proposed: "This line is waiting for review; there is nothing to undo.",
   drafted:
-    "This line has a draft but nothing is posted. To take the draft back, return the line to review (inbox restore).",
+    "This line has a draft but nothing is posted. To take the draft back, return the line to review.",
   excluded: "This line was set aside, not posted. Restore it to review it again.",
 };
 
@@ -302,7 +302,6 @@ export async function reverseEntry(
       )) as PreparedOperation;
     } catch (error) {
       if (error instanceof ApplicationError) return refuse(error.code, error.message);
-      if (error instanceof TypeError) return refuse(`${options.code}_invalid`, error.message);
       throw error;
     }
     warnings = prepared.warnings ?? [];

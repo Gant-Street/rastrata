@@ -8,16 +8,22 @@ import type { StripeStore } from "./store.ts";
 
 /** The first day to import from when the owner has not chosen one: the cutover date when one is
  * recorded (the day the books move to Rastrata, so Stripe's history and the Inbox start together),
- * else the day the books begin (the first day of the first fiscal year when the setup names none,
- * which is not the start of the calendar for a book that starts early). A cutover date that has not
- * come cannot be used, because a first day may not be later than tomorrow. */
+ * else the day after the last imported history entry (so bringing in past years from Xero/QuickBooks
+ * does not pull already-booked Stripe payouts into For review), else the day the books begin. */
 export function firstDay(
   service: ApplicationService,
   setup: Parameters<typeof booksFirstDay>[0],
   today: string,
 ): string {
+  const tomorrow = addDays(today, 1);
   const cutover = recordedCutoverDate(service);
-  return cutover !== null && cutover <= addDays(today, 1) ? cutover : booksFirstDay(setup);
+  if (cutover !== null && cutover <= tomorrow) return cutover;
+  const historyEnd = service.historyLastDate();
+  if (historyEnd !== null) {
+    const afterHistory = addDays(historyEnd, 1);
+    if (afterHistory <= tomorrow) return afterHistory;
+  }
+  return booksFirstDay(setup);
 }
 
 /** The settings Stripe is read with: what the owner saved, else the defaults, which are right for nearly every book (the first day above, sales tax as Stripe reports it, each role's

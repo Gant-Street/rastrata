@@ -1,118 +1,117 @@
-import { createUniqueId, For, type JSX, Show } from "solid-js";
+import { For, Show } from "solid-js";
 import { Button } from "../button";
 import { formatBytes, formatCount, formatFiguresInText } from "../format";
 import { Notice } from "../notice";
+import { type ExportAction, ExportMenu } from "../reports/export-menu";
 import type { TaxPackView } from "./types";
 import { words } from "./words";
 
-/** A pack of files the service built: one button builds it, and then the page lists what is in it (each
- * file, what it is, how big), how final it is, and one button that saves it as a zip. Nothing is saved
- * until the person asks. What proves it (the book revision it was built from, the manifest's SHA-256 and
- * the SHA-256 of each file) is under "Pack details" at the foot, with a Copy button, as a report's is under
- * "Report details". What a pack leaves out is in its README and in Help, not on the page. The panel serves
- * the year-end pack and the accountant pack: the words that differ are given. */
-export function TaxPackPanel(props: {
-  heading: string;
-  /** The page's own title already says the heading: it is kept for assistive technology and not drawn. */
-  headingHidden?: boolean | undefined;
-  buildLabel: string;
-  buildingLabel: string;
-  downloadLabel: string;
-  state: "idle" | "building" | "ready" | "failed" | "stale";
-  pack: TaxPackView | null;
-  onBuild: () => void;
-  onDownload: () => void;
-  downloading?: boolean | undefined;
-  /** Said politely after a download ("Saved rastrata-year-end-2026.zip."). */
+/** What a zip the service built holds: each file, what it is and how big, and how final the books it was
+ * built from are. Shown after a download, so a person can see what they are about to send. */
+export function TaxPackFiles(props: { pack: TaxPackView; stale?: boolean | undefined }) {
+  const name = () => `${props.pack.folder}.zip`;
+  return (
+    <div class="rt-tax-pack-built" data-stale={props.stale ? "" : undefined}>
+      <p class="rt-tax-pack-facts" data-facts="">
+        {words.exportFilesTitle(name())}: {words.packBuilt(formatCount(props.pack.files.length))}
+      </p>
+      <section class="rt-table-scroll" tabindex={0} aria-label={words.tableScroll(name())}>
+        <table class="rt-table rt-tax-files">
+          <thead>
+            <tr>
+              <th scope="col">{words.packFileColumn}</th>
+              <th scope="col">{words.packWhatColumn}</th>
+              <th scope="col" class="rt-number rt-tax-filecolumn">
+                {words.packSizeColumn}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <For each={props.pack.files}>
+              {(file) => (
+                <tr>
+                  <th scope="row">
+                    <span class="rt-tax-path">{file.path}</span>
+                  </th>
+                  <td>
+                    {file.description}{" "}
+                    {/* On a phone the size sits under the description, so the two columns that matter
+                        have the room. */}
+                    <span class="rt-tax-filemeta">{formatBytes(file.bytes)}</span>
+                  </td>
+                  <td class="rt-number rt-tax-filecolumn">{formatBytes(file.bytes)}</td>
+                </tr>
+              )}
+            </For>
+          </tbody>
+        </table>
+      </section>
+      <Show when={props.pack.close}>
+        {(close) => (
+          <section class="rt-tax-final" data-state={close().state} data-facts="">
+            <h3>{words.packFinalTitle}</h3>
+            <p>{formatFiguresInText(close().statement)}</p>
+          </section>
+        )}
+      </Show>
+    </div>
+  );
+}
+
+/** Export for the CPA: one obvious way out. The CPA packet (statements, the tax worksheet, the 1099s, the
+ * sales tax, the full ledger, the reconciliations and the adjusting-entries template, in one zip built
+ * from one version of the books) is the one main button, and downloads in one press. The narrower packs
+ * and the empty template are in a quiet menu beside it. Nothing is saved until the person asks; a failure
+ * is said, never swallowed, and the last zip's contents stay listed under it. The page's own title and
+ * sentence say what the packet is, so this has no heading of its own. */
+export function TaxExportPanel(props: {
+  /** The CPA packet is being built. */
+  building?: boolean | undefined;
+  onDownloadCpa: () => void;
+  /** The other exports: the year-end summary pack, the accountant's workpapers, the empty template. */
+  others: readonly ExportAction[];
+  /** One of the other exports is being built. */
+  busy?: boolean | undefined;
+  /** Said politely after a download ("Saved rastrata-cpa-2026.zip."). */
   message?: string | undefined;
   failure?: string | undefined;
-  /** Another way to get one of the files (the empty adjusting-entry template). */
-  extra?: JSX.Element;
+  /** The zip last downloaded, listed under the buttons. */
+  pack?: TaxPackView | null | undefined;
+  /** The books have moved since that zip was built. */
+  stale?: boolean | undefined;
 }) {
-  const titleId = createUniqueId();
-  const pack = () => props.pack;
   return (
-    <section class="rt-tax-pack" aria-labelledby={titleId}>
-      <h2 id={titleId} class={props.headingHidden ? "rt-sr-only" : undefined}>
-        {props.heading}
-      </h2>
+    <section class="rt-tax-pack" aria-label={words.pageExport}>
       <div class="rt-tax-pack-actions">
         <Button
-          variant={pack() ? "secondary" : "primary"}
-          label={props.buildLabel}
-          pending={props.state === "building"}
-          pendingLabel={props.buildingLabel}
-          onClick={props.onBuild}
+          variant="primary"
+          label={words.cpaPacketDownload}
+          pending={props.building ?? false}
+          pendingLabel={words.cpaPacketBuilding}
+          onClick={props.onDownloadCpa}
         />
-        <Show when={pack() && props.state !== "building"}>
-          <Button
-            variant="primary"
-            label={props.downloadLabel}
-            pending={props.downloading ?? false}
-            onClick={props.onDownload}
-          />
-        </Show>
-        {props.extra}
+        <ExportMenu
+          label={words.otherExports}
+          actions={props.others}
+          disabled={(props.busy ?? false) || (props.building ?? false)}
+        />
       </div>
-      <p class="rt-hint" role="status" aria-live="polite">
-        {props.message ?? ""}
-      </p>
-      <Show when={props.state === "failed"}>
+      <Show when={props.message}>
+        <p class="rt-hint" role="status" aria-live="polite">
+          {props.message}
+        </p>
+      </Show>
+      <Show when={props.failure}>
         <Notice title={props.failure ?? words.packFailed} tone="problem" role="alert" />
       </Show>
-      <Show when={props.state === "stale"}>
-        <Notice title={words.packStale} tone="attention" role="status" />
-      </Show>
-      <Show when={pack()}>
+      <Show when={props.pack}>
         {(built) => (
-          <div class="rt-tax-pack-built" data-stale={props.state === "stale" ? "" : undefined}>
-            <p class="rt-tax-pack-facts" data-facts="">
-              {words.packBuilt(formatCount(built().files.length))}
-            </p>
-            <section
-              class="rt-table-scroll"
-              tabindex={0}
-              aria-label={words.tableScroll(props.heading)}
-            >
-              <table class="rt-table rt-tax-files">
-                <thead>
-                  <tr>
-                    <th scope="col">{words.packFileColumn}</th>
-                    <th scope="col">{words.packWhatColumn}</th>
-                    <th scope="col" class="rt-number rt-tax-filecolumn">
-                      {words.packSizeColumn}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <For each={built().files}>
-                    {(file) => (
-                      <tr>
-                        <th scope="row">
-                          <span class="rt-tax-path">{file.path}</span>
-                        </th>
-                        <td>
-                          {file.description}
-                          {/* On a phone the size sits under the description, so the two columns that matter
-                              have the room. */}
-                          <span class="rt-tax-filemeta">{formatBytes(file.bytes)}</span>
-                        </td>
-                        <td class="rt-number rt-tax-filecolumn">{formatBytes(file.bytes)}</td>
-                      </tr>
-                    )}
-                  </For>
-                </tbody>
-              </table>
-            </section>
-            <Show when={built().close}>
-              {(close) => (
-                <section class="rt-tax-final" data-state={close().state} data-facts="">
-                  <h3>{words.packFinalTitle}</h3>
-                  <p>{formatFiguresInText(close().statement)}</p>
-                </section>
-              )}
+          <>
+            <Show when={props.stale}>
+              <Notice title={words.packStale} tone="attention" role="status" />
             </Show>
-          </div>
+            <TaxPackFiles pack={built()} stale={props.stale} />
+          </>
         )}
       </Show>
     </section>

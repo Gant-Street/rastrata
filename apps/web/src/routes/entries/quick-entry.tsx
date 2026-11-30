@@ -42,6 +42,19 @@ async function loadChart(client: BrowserApplicationClient): Promise<readonly Qui
   return quickAccounts(chart.accounts, mapped);
 }
 
+/** Synchronously builds the QuickEntry account options from held reads so "+ New" opens interactive
+ * on Frame 0 instead of waiting on a round trip. Uses `inbox.sources` or `inbox.summary` when held. */
+function peekChart(client: BrowserApplicationClient): readonly QuickAccount[] | undefined {
+  const chart = client.peek?.("accounts.list", {});
+  if (!chart) return undefined;
+  const sources =
+    client.peek?.("inbox.sources", {})?.sources ?? client.peek?.("inbox.summary", {})?.sources;
+  const mapped = new Set(
+    (sources ?? []).flatMap((source) => (source.ledgerAccountId ? [source.ledgerAccountId] : [])),
+  );
+  return quickAccounts(chart.accounts, mapped);
+}
+
 /** Spend money, Receive money or Transfer, as the dialog the shell opens from "+ New". The page is wiring:
  * the form, the preview and the words are `QuickEntryDialog`'s; this reads the chart and the calendar, and
  * posts through the draft, prepare and commit path every entry takes, in one request. */
@@ -56,8 +69,10 @@ export function QuickEntry(props: {
   const client = new BrowserApplicationClient(window.localStorage);
   const navigate = useNavigate();
   const toast = useToast();
-  const chart = createLoader(() => loadChart(client));
-  const calendar = createLoader(() => client.read("periods.list", {}));
+  const chart = createLoader(() => loadChart(client), { peek: () => peekChart(client) });
+  const calendar = createLoader(() => client.read("periods.list", {}), {
+    peek: () => client.peek?.("periods.list", {}),
+  });
   const [pending, setPending] = createSignal<"post" | "draft" | undefined>(undefined);
   const [error, setError] = createSignal("");
   const [uncertain, setUncertain] = createSignal(false);

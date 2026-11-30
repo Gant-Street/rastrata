@@ -395,12 +395,20 @@ export function decodeAccount(json: unknown): Decoded<Account> {
   const defaultCurrency =
     typeof o.default_currency === "string" ? isoCurrency(o.default_currency) : null;
   const dashboard = record(record(o.settings)?.dashboard);
+  const businessProfile = record(o.business_profile);
+  const rawName =
+    typeof dashboard?.display_name === "string" && dashboard.display_name.trim() !== ""
+      ? dashboard.display_name.trim()
+      : typeof businessProfile?.name === "string" && businessProfile.name.trim() !== ""
+        ? businessProfile.name.trim()
+        : null;
+  const displayName = rawName ? safeText(rawName, { max: 120 }).trim() || null : null;
   const zone =
     typeof dashboard?.timezone === "string" && /^[A-Za-z0-9_+\-/]{1,64}$/.test(dashboard.timezone)
       ? dashboard.timezone
       : null;
   if (r.problems.length > 0 || id === null) return { ok: false, problems: r.problems };
-  return { ok: true, value: { id, defaultCurrency, dashboardTimeZone: zone } };
+  return { ok: true, value: { id, displayName, defaultCurrency, dashboardTimeZone: zone } };
 }
 
 function decodeCheckoutSession(json: unknown, path: string): Decoded<CheckoutSession> {

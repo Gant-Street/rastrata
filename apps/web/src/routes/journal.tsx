@@ -5,6 +5,7 @@ import {
   canChangeAccount,
   catchallWords,
   ChangeAccountDialog,
+  formatTransactionDescription,
   inboxWords,
   JournalRegister,
   Loading,
@@ -22,14 +23,16 @@ import {
   type RegisterCorrection,
   type RegisterEntry,
   type RowAction,
+  type TransactionDrawerPreview,
 } from "@rastrata/ui";
-import { For, Show, createMemo, createSignal } from "solid-js";
-import type { ApplicationOutputs } from "@rastrata/application/client-contracts";
+import { For, Show, createEffect, createMemo, createSignal } from "solid-js";
+import type { ApplicationInputs, ApplicationOutputs } from "@rastrata/application/client-contracts";
 import { AppLink, useGoTo } from "../app-link";
 import { BrowserApplicationClient } from "../application-client";
 import { createKeyedLoader, createLoader } from "../loader";
 import { createChangeAccountController } from "./accounting/change-account";
 import { filtersFromAddress } from "./accounting/journal-address";
+import { AppTransactionDrawer } from "./accounting/transaction-drawer";
 import { VIEW_HREFS } from "./ingest/view";
 import { createReverseController, type ReverseTarget } from "./reverse";
 import { ReverseEntryDialog, ReversalWaiting } from "./reverse-dialog";
@@ -71,14 +74,43 @@ const TYPES = ["bank", "stripe", "manual", "opening"] as const;
 const isType = (value: string): value is (typeof TYPES)[number] =>
   (TYPES as readonly string[]).includes(value);
 
-/** One page of the register for the filters, from the service. The page is the projection the register
- * component is built for; the contract types it read-only and the component takes it mutable, which
- * is the only reason for the cast. */
-async function loadJournal(
-  client: BrowserApplicationClient,
-  filters: Filters,
-): Promise<JournalBook> {
-  const page: ApplicationOutputs["journal.list"] = await client.read("journal.list", {
+/** The filters the address names, so a reload, Back or a shared link opens the list as it was left. Anything that
+ * is not one of the list's own values is ignored: an address is data. */
+export function journalFiltersFromAddress(search: string): Omit<Filters, "revision"> {
+  const query = new URLSearchParams(search);
+  const status = query.get("status") ?? "";
+  const type = query.get("type") ?? "";
+  const page = Number(query.get("page") ?? "1");
+  return {
+    ...filtersFromAddress(search),
+    text: (query.get("text") ?? "").slice(0, 200),
+    status: status === "Posted" || status === "Draft" ? status : "",
+    type: isType(type) ? type : "",
+    page: Number.isInteger(page) && page > 1 ? page : 1,
+  };
+}
+
+/** The address of the list for its filters, leaving out what is the default (the first page, no search). Any
+ * other part of the address is kept as it was. */
+export function journalAddress(filters: Omit<Filters, "revision">, search = ""): string {
+  const query = new URLSearchParams(search);
+  for (const name of ["text", "from", "to", "accountId", "status", "type", "page"])
+    query.delete(name);
+  if (filters.text) query.set("text", filters.text);
+  if (filters.from && filters.to) {
+    query.set("from", filters.from);
+    query.set("to", filters.to);
+  }
+  if (filters.accountId) query.set("accountId", filters.accountId);
+  if (filters.status) query.set("status", filters.status);
+  if (filters.type) query.set("type", filters.type);
+  if (filters.page > 1) query.set("page", String(filters.page));
+  const said = query.toString();
+  return `/journal${said ? `?${said}` : ""}`;
+}
+
+function journalInputOf(filters: Filters): ApplicationInputs["journal.list"] {
+  return {
     page: filters.page,
     ...(filters.text ? { text: filters.text } : {}),
     ...(filters.from ? { from: filters.from } : {}),
@@ -89,7 +121,20 @@ async function loadJournal(
       : {}),
     ...(isType(filters.type) ? { type: filters.type } : {}),
     ...(filters.revision ? { revision: filters.revision } : {}),
-  });
+  };
+}
+
+/** One page of the register for the filters, from the service. The page is the projection the register
+ * component is built for; the contract types it read-only and the component takes it mutable, which
+ * is the only reason for the cast. */
+async function loadJournal(
+  client: BrowserApplicationClient,
+  filters: Filters,
+): Promise<JournalBook> {
+  const page: ApplicationOutputs["journal.list"] = await client.read(
+    "journal.list",
+    journalInputOf(filters),
+  );
   return page as unknown as JournalBook;
 }
 
@@ -98,20 +143,26 @@ export function JournalPage() {
   const toast = useToast();
   const goTo = useGoTo();
   const w = accountingWords.transactions;
-  // The list opens on the account and the dates the address names (a link from Close the books), or on
-  // everything.
+  // The list opens on what the address names (a link from Close the books, a reload, Back, a shared link), or on
+  // everything; and the address follows the filters, so each of those opens the list as it was left.
   const [filters, setFilters] = createSignal<Filters>({
-    page: 1,
-    text: "",
-    ...filtersFromAddress(window.location.search),
-    status: "",
-    type: "",
+    ...journalFiltersFromAddress(window.location.search),
     revision: "",
   });
+  createEffect(() => {
+    const next = journalAddress(filters(), window.location.search);
+    // Only while the address is still this page's: a link being followed must not be written over.
+    if (window.location.pathname !== "/journal") return;
+    if (next !== `${window.location.pathname}${window.location.search}`)
+      window.history.replaceState(window.history.state, "", `${next}${window.location.hash}`);
+  });
   const client = new BrowserApplicationClient(window.localStorage);
-  // Reads are held in plain signals (see loader.ts): a new filter or a refresh never replaces the
-  // register, so the search box keeps its focus while the rows change under it.
-  const status = createLoader(() => client.read("book.get", {}));
+  // Reads are held in plain signals (see loader.ts), seeded synchronously from `held` when in
+  // memory so navigating to All paints whole on Frame 0 with zero blank frames or skeleton flash,
+  // and a new filter or refresh never replaces the register or drops focus.
+  const status = createLoader(() => client.read("book.get", {}), {
+    peek: () => client.peek("book.get", {}),
+  });
   const connected = () => {
     const current = status.value();
     return current?.enabled === true && current.setup !== null;
@@ -119,12 +170,17 @@ export function JournalPage() {
   const book = createKeyedLoader(
     () => (connected() ? filters() : undefined),
     (wanted) => loadJournal(client, wanted),
+    {
+      peek: (wanted) =>
+        client.peek("journal.list", journalInputOf(wanted)) as unknown as JournalBook | undefined,
+    },
   );
   // What waits in the other view of the page, for the switch under the title. A read that fails leaves the
   // views without their numbers: the switch still works.
   const waiting = createKeyedLoader(
     () => (connected() ? "waiting" : undefined),
     () => client.read("inbox.summary", {}),
+    { peek: () => client.peek("inbox.summary", {}) },
   );
   const views = createMemo(() => {
     const counts = waiting.value()?.counts;
@@ -141,6 +197,7 @@ export function JournalPage() {
   const periods = createKeyedLoader(
     () => (connected() ? "periods" : undefined),
     () => client.read("periods.list", {}),
+    { peek: () => client.peek("periods.list", {}) },
   );
   /** The book's fiscal calendar, for the period list of the date filter. */
   const fiscal = () => {
@@ -160,7 +217,7 @@ export function JournalPage() {
     label: entry.postingSequence
       ? ui.messages.register.entryNumber(entry.postingSequence)
       : ui.messages.register.draftNumber,
-    description: entry.description?.trim() || entry.reference,
+    description: formatTransactionDescription(entry.description?.trim() || entry.reference),
     date: entry.isoDate,
     amount: entry.amount,
   });
@@ -194,6 +251,7 @@ export function JournalPage() {
   const chart = createKeyedLoader(
     () => (wantAccounts() ? "accounts" : undefined),
     () => client.read("accounts.list", {}),
+    { peek: () => client.peek("accounts.list", {}) },
   );
   /** Changes when what was ticked has been dealt with, so the register lets go of its selection. */
   const [selectionReset, setSelectionReset] = createSignal(0);
@@ -239,6 +297,66 @@ export function JournalPage() {
     return linked(entry)
       ? []
       : [{ id: "reverse", label: w.reverseAction, onSelect: () => reverse.begin(targetOf(entry)) }];
+  };
+
+  // A posted entry opens in the sheet beside the list: the filters, the page and the scroll stay as they are.
+  const [opened, setOpened] = createSignal<{
+    id: string;
+    preview?: TransactionDrawerPreview;
+    revision?: string;
+  } | null>(null);
+  let trigger: HTMLElement | null = null;
+  /** What the clicked row already holds, drawn on the sheet's first frame. */
+  const previewOf = (entry: RegisterEntry): TransactionDrawerPreview => {
+    const current = book.value();
+    const accounts = current?.accounts ?? [];
+    const reversed = (current?.corrections ?? []).some(
+      (link) => link.originalJournalId === entry.id,
+    );
+    return {
+      id: entry.id,
+      entryNumber: entry.postingSequence,
+      date: entry.isoDate,
+      description: entry.description?.trim() || entry.reference,
+      amount: entry.amount,
+      currency: current?.context.currency,
+      status: reversed ? ui.messages.register.reversed : entry.status,
+      lines: entry.lines.map((line) => {
+        const account = accounts.find((item) => item.value === line.accountId);
+        return {
+          id: line.id,
+          name: account?.name ?? account?.label ?? line.accountId,
+          code: account?.code,
+          debit: line.debit,
+          credit: line.credit,
+        };
+      }),
+    };
+  };
+  const openEntry = (entry: RegisterEntry, element: HTMLElement | null) => {
+    trigger = element;
+    const revision = book.value()?.scope.revision;
+    setOpened({ id: entry.id, preview: previewOf(entry), ...(revision ? { revision } : {}) });
+  };
+  /** A linked reversal or original opened from inside the sheet: drawn from its row when this page holds it. */
+  const switchEntry = (journalId: string) => {
+    const entry = book.value()?.entries.find((item) => item.id === journalId);
+    setOpened({ id: journalId, ...(entry ? { preview: previewOf(entry) } : {}) });
+  };
+  /** The row that opened the sheet, or the same entry's row drawn again after a read, or the title. */
+  const sheetFocus = (): HTMLElement | null => {
+    if (trigger?.isConnected) return trigger;
+    const id = opened()?.id;
+    const again = [...document.querySelectorAll<HTMLElement>("[data-entry-id]")].find(
+      (element) => element.dataset.entryId === id,
+    );
+    return again ?? document.getElementById("journal-title");
+  };
+  /** Change account is offered in the sheet for what the list's own boxes offer it for. */
+  const mayChange = () => {
+    const id = opened()?.id;
+    const entry = id ? book.value()?.entries.find((item) => item.id === id) : undefined;
+    return entry !== undefined && mayMove() && canChangeAccount(entry, linked(entry));
   };
 
   return (
@@ -321,11 +439,15 @@ export function JournalPage() {
                               current().entries.find((item) => item.id === draft.id);
                             return (
                               <li>
-                                <a href={`/journal/new?draft=${encodeURIComponent(draft.id)}`}>
-                                  {entry()?.description?.trim() ||
-                                    entry()?.reference ||
-                                    w.untitledDraft}
-                                </a>{" "}
+                                <AppLink
+                                  href={`/journal/new?draft=${encodeURIComponent(draft.id)}`}
+                                >
+                                  {formatTransactionDescription(
+                                    entry()?.description?.trim() ||
+                                      entry()?.reference ||
+                                      w.untitledDraft,
+                                  )}
+                                </AppLink>{" "}
                                 <span>
                                   {draft.status === "posting"
                                     ? w.draftPosting
@@ -408,6 +530,7 @@ export function JournalPage() {
                     typeOptions={TYPES}
                     rowActions={actionsOf}
                     newEntryHref="/journal/new"
+                    onOpenEntry={openEntry}
                     entryHref={(entry) =>
                       entry.status === "Posted"
                         ? `/journal/${encodeURIComponent(entry.id)}?revision=${current().scope.revision}`
@@ -434,6 +557,28 @@ export function JournalPage() {
           </Show>
         </Show>
       </Loading>
+      <AppTransactionDrawer
+        client={client}
+        journalId={opened()?.id ?? null}
+        preview={opened()?.preview}
+        revision={opened()?.revision}
+        returnFocus={sheetFocus}
+        onClose={() => setOpened(null)}
+        onChanged={async () => {
+          // The list is read again where it is: the same filters and page, the book as it stands now.
+          setFilters((previous) => ({ ...previous, revision: "" }));
+          await book.reload();
+        }}
+        onChangeAccount={
+          mayChange()
+            ? (journalId) => {
+                setOpened(null);
+                change.begin([journalId]);
+              }
+            : undefined
+        }
+        onSelectEntry={switchEntry}
+      />
     </section>
   );
 }

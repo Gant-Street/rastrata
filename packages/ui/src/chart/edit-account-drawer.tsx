@@ -7,7 +7,7 @@ import { Details } from "../kit/details";
 import { Notice } from "../notice";
 import { DateField } from "../date-field";
 import { TextField } from "../text-field";
-import { editAccountProblems, editSentence, type EditAccountValues } from "./account-form";
+import { editAccountProblems, type EditAccountValues } from "./account-form";
 import { enterSubmits } from "./enter-submits";
 
 export interface EditAccountDrawerProps {
@@ -39,11 +39,13 @@ export function EditAccountDrawer(props: EditAccountDrawerProps): JSX.Element {
   const locked = () => working() || review();
   const problems = createMemo(() => editAccountProblems(v(), props.account));
   const [asked, setAsked] = createSignal(false);
+  const [advancedOpen, setAdvancedOpen] = createSignal(false);
   let nameInput: HTMLInputElement | undefined;
   const submit = () => {
     const found = problems();
     if (found.name || found.effectiveOn || found.nothing) {
       setAsked(true);
+      if (found.effectiveOn) setAdvancedOpen(true);
       queueMicrotask(() =>
         document
           .getElementById(
@@ -73,7 +75,6 @@ export function EditAccountDrawer(props: EditAccountDrawerProps): JSX.Element {
       {...(props.returnFocus ? { finalFocusEl: props.returnFocus } : {})}
       footer={
         <div class="rt-account-drawer-foot">
-          <p class="rt-account-summary">{editSentence(v(), props.account, problems())}</p>
           <div class="rt-account-drawer-actions">
             <Button
               variant="quiet"
@@ -135,9 +136,8 @@ export function EditAccountDrawer(props: EditAccountDrawerProps): JSX.Element {
             disabled={locked()}
             onChange={(close) => props.onChange({ close })}
           />
-          <p class="rt-hint">{w.closeHint}</p>
         </div>
-        <Details summary={w.advanced}>
+        <Details summary={w.advanced} open={advancedOpen()} onOpenChange={setAdvancedOpen}>
           <div class="rt-account-advanced">
             <DateField
               id="edit-account-date"
@@ -172,7 +172,7 @@ export function EditAccountDrawer(props: EditAccountDrawerProps): JSX.Element {
           </ul>
         </Notice>
       </Show>
-      <Show when={props.error}>
+      <Show when={!props.uncertain ? props.error : undefined}>
         {(message) => (
           <Notice title={w.problemTitle} tone="problem" role="alert">
             <p>{message()}</p>

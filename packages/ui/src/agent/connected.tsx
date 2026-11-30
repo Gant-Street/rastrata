@@ -1,5 +1,6 @@
 import { createUniqueId, For, type JSX, Show } from "solid-js";
-import { Button } from "../button";
+import { Button, buttonAttrs } from "../button";
+import { UiLink } from "../kit/link";
 import { Notice } from "../notice";
 import { PageSkeleton } from "../skeleton";
 import { connectedLine } from "./text";
@@ -13,7 +14,8 @@ export const agentDisconnectId = (id: string): string => `agent-disconnect-${id}
  * What is connected: one agent a row, by the name the command line gave it, with one line (what it may
  * do, when it was last used) and Disconnect. Nothing says "active": being on the list is that. One that
  * ran out stays for a month, with the day it ended and no button, so that an agent that stopped is
- * explained; one a person disconnected is gone.
+ * explained; one a person disconnected is gone. When nothing is connected (and not loading or failed),
+ * the section is omitted rather than rendering an empty block.
  */
 export function AgentConnectedList(props: {
   rows: readonly AgentConnectedRow[];
@@ -30,69 +32,71 @@ export function AgentConnectedList(props: {
 }): JSX.Element {
   const titleId = createUniqueId();
   const now = () => props.now ?? new Date();
+  const visible = () => Boolean(props.failed || props.loading || props.rows.length > 0);
   return (
-    <section class="rt-agent-connected" aria-labelledby={titleId}>
-      <h2 id={titleId} class="rt-agent-connected-title">
-        {words.connectedTitle}
-      </h2>
-      <Show when={props.failed}>
-        <Notice title={words.connectedFailed} tone="error" role="alert">
-          <Show when={props.onRetry}>
-            <Button
-              label={words.retry}
-              variant="secondary"
-              size="sm"
-              onClick={() => props.onRetry?.()}
-            />
-          </Show>
-        </Notice>
-      </Show>
-      <Show when={props.loading && props.rows.length === 0 && !props.failed}>
-        <PageSkeleton shape="table" label={words.connectedLoading} />
-      </Show>
-      <Show when={!props.loading && !props.failed && props.rows.length === 0}>
-        <p class="rt-agent-connected-empty">{words.connectedEmpty}</p>
-      </Show>
-      <Show when={props.rows.length > 0}>
-        <ul class="rt-agent-connected-list" data-facts="">
-          <For each={props.rows}>
-            {(row) => (
-              <li class="rt-agent-connected-row" data-status={row.status}>
-                <span class="rt-agent-connected-lead">
-                  <span class="rt-agent-mark" aria-hidden="true">
-                    {row.name.trim().charAt(0).toUpperCase() || "A"}
-                  </span>
-                  <span class="rt-agent-connected-text">
-                    <bdi class="rt-agent-connected-name">{row.name}</bdi>
-                    <span class="rt-agent-connected-line">
-                      <bdi>{connectedLine(row, now())}</bdi>
+    <Show when={visible()}>
+      <section class="rt-agent-connected" aria-labelledby={titleId}>
+        <h2 id={titleId} class="rt-agent-connected-title">
+          {words.connectedTitle}
+        </h2>
+        <Show when={props.failed}>
+          <Notice title={words.connectedFailed} tone="error" role="alert">
+            <Show when={props.onRetry}>
+              <Button
+                label={words.retry}
+                variant="secondary"
+                size="sm"
+                onClick={() => props.onRetry?.()}
+              />
+            </Show>
+          </Notice>
+        </Show>
+        <Show when={props.loading && props.rows.length === 0 && !props.failed}>
+          <PageSkeleton shape="table" label={words.connectedLoading} />
+        </Show>
+        <Show when={props.rows.length > 0}>
+          <ul class="rt-agent-connected-list" data-facts="">
+            <For each={props.rows}>
+              {(row) => (
+                <li class="rt-agent-connected-row" data-status={row.status}>
+                  <span class="rt-agent-connected-lead">
+                    <span class="rt-agent-mark" aria-hidden="true">
+                      {row.name.trim().charAt(0).toUpperCase() || "A"}
+                    </span>
+                    <span class="rt-agent-connected-text">
+                      <bdi class="rt-agent-connected-name">{row.name}</bdi>
+                      <span class="rt-agent-connected-line">
+                        <bdi>{connectedLine(row, now())}</bdi>
+                      </span>
                     </span>
                   </span>
-                </span>
-                <Show when={row.status === "active"}>
-                  <Button
-                    id={agentDisconnectId(row.id)}
-                    label={words.disconnect}
-                    aria-label={words.disconnectFor(row.name)}
-                    variant="secondary"
-                    size="sm"
-                    pending={props.disconnecting === row.id}
-                    pendingLabel={words.disconnecting}
-                    onClick={() => props.onDisconnect(row)}
-                  />
-                </Show>
-              </li>
+                  <Show when={row.status === "active"}>
+                    <Button
+                      id={agentDisconnectId(row.id)}
+                      label={words.disconnect}
+                      aria-label={words.disconnectFor(row.name)}
+                      variant="secondary"
+                      size="sm"
+                      pending={props.disconnecting === row.id}
+                      pendingLabel={words.disconnecting}
+                      onClick={() => props.onDisconnect(row)}
+                    />
+                  </Show>
+                </li>
+              )}
+            </For>
+          </ul>
+          <Show when={props.changesHref}>
+            {(href) => (
+              <div class="rt-agent-connected-more">
+                <UiLink href={href()} {...buttonAttrs({ variant: "secondary", size: "sm" })}>
+                  {words.changes}
+                </UiLink>
+              </div>
             )}
-          </For>
-        </ul>
-        <Show when={props.changesHref}>
-          {(href) => (
-            <p class="rt-agent-connected-more">
-              <a href={href()}>{words.changes}</a>
-            </p>
-          )}
+          </Show>
         </Show>
-      </Show>
-    </section>
+      </section>
+    </Show>
   );
 }

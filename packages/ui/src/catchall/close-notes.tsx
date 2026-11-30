@@ -1,4 +1,5 @@
 import { For, type JSX, Show } from "solid-js";
+import { UiLink } from "../kit/link";
 import { Money } from "../money";
 import { placeDetail } from "./logic";
 import type { CloseNote } from "./types";
@@ -48,7 +49,7 @@ export function CloseNotes(props: { notes: readonly CloseNote[] }): JSX.Element 
               <Show when={note.href}>
                 {(href) => (
                   <p class="rt-close-note-actions">
-                    <a
+                    <UiLink
                       class="rt-button"
                       data-variant="secondary"
                       data-size="sm"
@@ -56,7 +57,7 @@ export function CloseNotes(props: { notes: readonly CloseNote[] }): JSX.Element 
                       aria-label={w.seeIn(note.accountName)}
                     >
                       {w.see}
-                    </a>
+                    </UiLink>
                   </p>
                 )}
               </Show>

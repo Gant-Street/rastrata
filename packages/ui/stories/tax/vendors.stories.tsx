@@ -34,13 +34,25 @@ export const VendorsList: Story = {
         data={vendors}
         {...handlers}
         payeeHref={(vendorId) => `/reports/payees?payee=${vendorId}`}
-        exportControls={
-          <>
-            <Button variant="secondary" label="Download the vendor list (CSV)" onClick={noop} />
-            <Button variant="secondary" label="Download every payment (CSV)" onClick={noop} />
-          </>
-        }
       />
+    </Frame>
+  ),
+};
+
+export const VendorsPayees: Story = {
+  name: "Vendors: the payees that are not vendors yet, one segment over",
+  render: () => (
+    <Frame>
+      <TaxVendorsView data={vendors} {...handlers} view="payees" />
+    </Frame>
+  ),
+};
+
+export const VendorsPicker: Story = {
+  name: "Vendors: choosing the accounts that hold contractor payments",
+  render: () => (
+    <Frame>
+      <TaxVendorsView data={vendors} {...handlers} pickerOpen />
     </Frame>
   ),
 };
@@ -58,7 +70,7 @@ export const VendorsMarking: Story = {
   name: "Vendors: an account is being marked",
   render: () => (
     <Frame>
-      <TaxVendorsView data={vendors} {...handlers} pendingAccountId="6020" busy />
+      <TaxVendorsView data={vendors} {...handlers} pendingAccountId="6020" busy pickerOpen />
     </Frame>
   ),
 };
@@ -70,6 +82,7 @@ export const VendorsMarkFailed: Story = {
       <TaxVendorsView
         data={vendors}
         {...handlers}
+        pickerOpen
         accountsError="The accounts could not be changed. Nothing was changed."
       />
     </Frame>

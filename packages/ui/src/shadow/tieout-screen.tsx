@@ -1,12 +1,15 @@
-import { createUniqueId, For, onMount, Show, type JSX } from "solid-js";
+import { createSignal, createUniqueId, For, onMount, Show, type JSX } from "solid-js";
 import { PageSkeleton } from "../skeleton";
 import { Button, buttonAttrs } from "../button";
+import { Dialog } from "../dialog";
 import { formatDate } from "../format";
+import { useUi } from "../locale";
 import { EmptyState } from "../kit/empty-state";
+import { UiLink } from "../kit/link";
 import { Money } from "../money";
 import { Notice, Status } from "../notice";
 import { DateField } from "../date-field";
-import { TextField } from "../text-field";
+import { NumberField } from "../number-field";
 import type {
   TieoutAccountView,
   TieoutLineView,
@@ -17,7 +20,6 @@ import type {
 import { NoBook } from "./no-book";
 import { xeroWords as words } from "./xero-words";
 import { PageHeader } from "../page-header";
-import { Details } from "../kit/details";
 
 const DASH = "—";
 
@@ -94,49 +96,39 @@ function LinesTable(props: { account: TieoutAccountView; period: string }): JSX.
   );
 }
 
-/** What one differing account's lines say: what the books already disagreed about when the period
- * began, how many lines match, and the lines found in one book and not the other. */
-function Explanation(props: {
-  account: TieoutAccountView;
-  id: string;
-  period: string;
-}): JSX.Element {
+/** What one differing account's lines say, in the sheet at the side: what the books already disagreed about
+ * when the period began, how many lines match, and the lines found in one book and not the other. */
+function Explanation(props: { account: TieoutAccountView; period: string }): JSX.Element {
   const account = () => props.account;
   const shown = () => account().unmatched.length;
   return (
-    <Details
-      flush
-      id={props.id}
-      summary={<bdi>{words.detailsFor(`${account().code} ${account().name}`)}</bdi>}
-    >
-      <div class="rt-xero-explanation">
-        <Show when={account().carried !== null && account().carried !== "0.00"}>
-          <p>
-            {words.carriedLabel} <Money value={account().carried as string} />.
-          </p>
-        </Show>
-        <p>{words.matchedLabel(account().matched)}</p>
-        <Show when={shown() > 0}>
-          <h3>{words.unmatchedHeading}</h3>
-          <LinesTable account={account()} period={props.period} />
-          <Show when={(account().unmatchedCount ?? 0) > shown()}>
-            <p class="rt-hint">{words.unmatchedMore(shown(), account().unmatchedCount ?? 0)}</p>
-          </Show>
-        </Show>
+    <div class="rt-xero-explanation">
+      <Show when={account().carried !== null && account().carried !== "0.00"}>
         <p>
-          <Show
-            when={account().explained}
-            fallback={
-              <>
-                {words.explainedNo}: <Money value={account().residual ?? "0.00"} />
-              </>
-            }
-          >
-            {words.explainedYes}.
-          </Show>
+          {words.carriedLabel} <Money value={account().carried as string} />.
         </p>
-      </div>
-    </Details>
+      </Show>
+      <p>{words.matchedLabel(account().matched)}</p>
+      <Show when={shown() > 0}>
+        <h3>{words.unmatchedHeading}</h3>
+        <LinesTable account={account()} period={props.period} />
+        <Show when={(account().unmatchedCount ?? 0) > shown()}>
+          <p class="rt-hint">{words.unmatchedMore(shown(), account().unmatchedCount ?? 0)}</p>
+        </Show>
+      </Show>
+      <p>
+        <Show
+          when={account().explained}
+          fallback={
+            <>
+              {words.explainedNo}: <Money value={account().residual ?? "0.00"} />
+            </>
+          }
+        >
+          {words.explainedYes}.
+        </Show>
+      </p>
+    </div>
   );
 }
 
@@ -148,7 +140,10 @@ function Period(props: { period: TieoutPeriodView }): JSX.Element {
       (account) =>
         account.status === "differs" && (account.unmatched.length > 0 || account.matched > 0),
     );
-  const detailId = (account: TieoutAccountView) => `${uid}-d-${account.accountId}`;
+  // A differing account's name opens its transactions in a sheet at the side; closing it returns to the row.
+  const ui = useUi();
+  const [open, setOpen] = createSignal<TieoutAccountView | null>(null);
+  let opener: HTMLButtonElement | undefined;
   return (
     <section class="rt-shadow-block" aria-labelledby={`${uid}-title`}>
       <h2 id={`${uid}-title`}>{heading()}</h2>
@@ -163,7 +158,7 @@ function Period(props: { period: TieoutPeriodView }): JSX.Element {
                 <bdi>
                   {bank.code} {bank.name}
                 </bdi>
-                : {words.throughWord(bank.through ? formatDate(bank.through) : null)}
+                : {words.throughWord(bank.through)}
               </li>
             )}
           </For>
@@ -197,35 +192,50 @@ function Period(props: { period: TieoutPeriodView }): JSX.Element {
                 {(account) => (
                   <tr data-status={account.status}>
                     <th scope="row">
-                      <bdi>
-                        {account.code} {account.name}
-                      </bdi>
+                      <Show
+                        when={differing().includes(account)}
+                        fallback={
+                          <bdi>
+                            {account.code} {account.name}
+                          </bdi>
+                        }
+                      >
+                        <button
+                          type="button"
+                          class="rt-xero-row-button"
+                          aria-haspopup="dialog"
+                          onClick={(event) => {
+                            opener = event.currentTarget;
+                            setOpen(account);
+                          }}
+                        >
+                          <bdi>
+                            {account.code} {account.name}
+                          </bdi>
+                        </button>
+                      </Show>
                     </th>
                     <td>{words.comparedAs[account.basis]}</td>
                     <td>
-                      <Status
-                        tone={
-                          account.status === "differs" && !account.explained
-                            ? "error"
-                            : account.status === "differs"
-                              ? "review"
-                              : "neutral"
+                      <Show
+                        when={account.status === "differs"}
+                        fallback={
+                          <span class="rt-xero-result-plain">{words.result[account.status]}</span>
                         }
                       >
-                        {words.result[account.status]}
-                      </Status>
+                        <Status tone={!account.explained ? "error" : "review"}>
+                          {words.result[account.status]}
+                        </Status>
+                      </Show>
                       <Show when={account.status === "not_comparable" && account.reason}>
+                        {" "}
                         <small>
                           <bdi>{account.reason}</bdi>
                         </small>
                       </Show>
                       <Show when={account.status === "differs"}>
+                        {" "}
                         <small>{account.explained ? words.explainedYes : words.explainedNo}</small>
-                        <Show when={differing().includes(account)}>
-                          <small>
-                            <a href={`#${detailId(account)}`}>{words.detailsFor(account.code)}</a>
-                          </small>
-                        </Show>
                       </Show>
                     </td>
                     <td class="rt-number">
@@ -246,9 +256,21 @@ function Period(props: { period: TieoutPeriodView }): JSX.Element {
             </tbody>
           </table>
         </section>
-        <For each={differing()}>
-          {(account) => <Explanation account={account} id={detailId(account)} period={heading()} />}
-        </For>
+        <Dialog
+          open={open() !== null}
+          onOpenChange={(isOpen) => {
+            if (!isOpen) setOpen(null);
+          }}
+          placement="end"
+          title={<bdi>{open() ? words.detailsFor(`${open()?.code} ${open()?.name}`) : ""}</bdi>}
+          description={heading()}
+          closeLabel={ui.messages.dialog.close}
+          finalFocusEl={() => opener ?? null}
+        >
+          <Show when={open()}>
+            {(account) => <Explanation account={account()} period={heading()} />}
+          </Show>
+        </Dialog>
       </Show>
       <Show when={props.period.unmapped.length > 0}>
         <div class="rt-xero-unmapped">
@@ -301,9 +323,7 @@ function Summary(props: { report: TieoutReportView }): JSX.Element {
         </ul>
       </Show>
       <p class="rt-hint">
-        <Show when={props.report.cutoverDate}>
-          {(date) => <>{words.cutoverWas(formatDate(date()))} </>}
-        </Show>
+        <Show when={props.report.cutoverDate}>{(date) => <>{words.cutoverWas(date())} </>}</Show>
         {words.basisNote(props.report.basis, props.report.currency)}
       </p>
       <Show when={props.report.notes.length > 0}>
@@ -342,9 +362,9 @@ export function TieoutScreen(props: TieoutScreenProps): JSX.Element {
         description={words.tieIntro}
         actions={
           <Show when={!props.noBook && props.noXero}>
-            <a {...buttonAttrs({ variant: "primary" })} href={props.links.xero}>
+            <UiLink {...buttonAttrs({ variant: "primary" })} href={props.links.xero}>
               {words.tieNoXeroAction}
-            </a>
+            </UiLink>
           </Show>
         }
       />
@@ -367,7 +387,7 @@ export function TieoutScreen(props: TieoutScreenProps): JSX.Element {
       </Show>
 
       <Show when={!props.noBook && !props.noXero && props.state === "ready"}>
-        <Show when={props.error}>
+        <Show when={props.error && !props.uncertain}>
           <Notice title={words.requestFailed} tone="error" role="alert">
             {props.error}
           </Notice>
@@ -395,7 +415,6 @@ export function TieoutScreen(props: TieoutScreenProps): JSX.Element {
           }}
           noValidate
         >
-          <p class="rt-hint">{words.rangeHint}</p>
           <div class="rt-xero-range-fields">
             <DateField
               label={words.rangeFrom}
@@ -407,12 +426,13 @@ export function TieoutScreen(props: TieoutScreenProps): JSX.Element {
               value={props.range.to}
               onChange={(value) => props.range.onTo(value)}
             />
-            <TextField
+            <NumberField
               label={words.toleranceLabel}
-              inputmode="numeric"
               hint={words.toleranceHint}
+              min={0}
+              max={10000}
               value={props.range.tolerance}
-              onInput={(event) => props.range.onTolerance(event.currentTarget.value)}
+              onChange={(value) => props.range.onTolerance(value)}
               {...(props.range.toleranceError ? { error: props.range.toleranceError } : {})}
             />
           </div>
@@ -439,7 +459,7 @@ export function TieoutScreen(props: TieoutScreenProps): JSX.Element {
               <section class="rt-shadow-block" aria-labelledby={`${uid}-record`}>
                 <h2 id={`${uid}-record`}>{words.recordHeading}</h2>
                 <p class="rt-hint">{words.recordIntro}</p>
-                <Show when={props.record.error}>
+                <Show when={props.record.error && !props.uncertain}>
                   <Notice title={words.requestFailed} tone="error" role="alert">
                     {props.record.error}
                   </Notice>
@@ -452,20 +472,26 @@ export function TieoutScreen(props: TieoutScreenProps): JSX.Element {
                     disabled={held()}
                     onClick={() => props.record.onRecord()}
                   />
-                  <a href={props.links.gaps}>{words.openGaps}</a>
+                  <UiLink {...buttonAttrs({ variant: "secondary" })} href={props.links.gaps}>
+                    {words.openGaps}
+                  </UiLink>
                 </div>
-                <p role="status" class="rt-xero-status">
-                  <Show when={props.record.result}>
-                    {(result) => words.recorded(result().added, result().existing)}
-                  </Show>
-                </p>
+                <Show when={props.record.result}>
+                  {(result) => (
+                    <p role="status" class="rt-xero-status">
+                      {words.recorded(result().added, result().existing)}
+                    </p>
+                  )}
+                </Show>
               </section>
             </>
           )}
         </Show>
-        <p>
-          <a href={props.links.xero}>{words.openXero}</a>
-        </p>
+        <div class="rt-shadow-actions">
+          <UiLink {...buttonAttrs({ variant: "secondary" })} href={props.links.xero}>
+            {words.openXero}
+          </UiLink>
+        </div>
       </Show>
     </section>
   );

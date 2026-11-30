@@ -407,8 +407,8 @@ func TestConnectWithNoCodeMakesATokenOfTheServiceOnThisComputerAndTheCommandLine
 	if asked := bearers[len(bearers)-2]; asked != "/v1/tokens.create " {
 		t.Fatalf("the second token was asked for as %q", asked)
 	}
-	if created["permissions"].([]any)[1] != "draft" {
-		t.Fatalf("with no preset the agent reads and drafts: %+v", created)
+	if perms, _ := created["permissions"].([]any); len(perms) != 6 || perms[5] != "close" {
+		t.Fatalf("with no preset the agent defaults to auto (full access): %+v", created)
 	}
 
 	// The command line on its own has no service here: it asks for the code.

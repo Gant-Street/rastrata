@@ -1,6 +1,7 @@
 import { For, Show } from "solid-js";
 import { Check, TriangleAlert } from "../icons";
 import { formatFiguresInText } from "../format";
+import { UiLink } from "../kit/link";
 import { Status } from "../notice";
 import { Amount } from "../reports/amount";
 import type { ChecklistItem } from "./types";
@@ -49,7 +50,7 @@ export function YearEndChecklist(props: { items: readonly ChecklistItem[] }) {
               <Show when={item.href}>
                 {(href) => (
                   <p>
-                    <a href={href()}>{item.hrefLabel ?? href()}</a>
+                    <UiLink href={href()}>{item.hrefLabel ?? href()}</UiLink>
                   </p>
                 )}
               </Show>
@@ -107,7 +108,7 @@ export function YearStatements(props: {
         </For>
       </dl>
       <p>
-        <a href={props.statements.reportHref}>{words.reviewStatements}</a>
+        <UiLink href={props.statements.reportHref}>{words.reviewStatements}</UiLink>
       </p>
     </section>
   );

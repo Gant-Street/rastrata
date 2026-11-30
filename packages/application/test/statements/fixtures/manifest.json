@@ -342,6 +342,60 @@
         "filtered": 1
       },
       "note": "Dollar signs and thousands separators in the amounts; one pending row to skip."
+    },
+    {
+      "file": "xero-bank-statement.csv",
+      "format": "csv",
+      "detect": "xero-bank-statement",
+      "story": "checking",
+      "order": "oldest-first",
+      "opening": "8500.00",
+      "closing": "11464.25",
+      "skipped": {
+        "filtered": 5
+      },
+      "note": "Xero Bank Statement worksheet with Opening Balance, Statement Lines and Closing Balance sections."
+    },
+    {
+      "file": "rho-export.csv",
+      "format": "csv",
+      "detect": "rho-export",
+      "story": "checking",
+      "order": "none",
+      "skipped": {
+        "filtered": 1
+      },
+      "note": "Rho Banking CSV export with Settlement Date and Statement Descriptor; one FAILED row skipped."
+    },
+    {
+      "file": "ramp-card.csv",
+      "format": "csv",
+      "detect": "ramp-card",
+      "story": "card",
+      "order": "none",
+      "note": "Ramp corporate card export: Merchant Name as description, purchases positive (inverted)."
+    },
+    {
+      "file": "ramp-bank.csv",
+      "format": "csv",
+      "detect": "ramp-bank",
+      "story": "checking",
+      "order": "none",
+      "skipped": {
+        "filtered": 2
+      },
+      "note": "Ramp Business Account transfers CSV; ERROR and SCHEDULED rows skipped."
+    },
+    {
+      "file": "ramp-investment.csv",
+      "format": "csv",
+      "detect": "ramp-investment",
+      "story": "checking",
+      "order": "none",
+      "skipped": {
+        "filtered": 1
+      },
+      "note": "Ramp Investment Account CSV; SCHEDULED rows skipped."
     }
   ]
 }

@@ -11,7 +11,12 @@ import type {
   PullBatch,
   RawPayload,
 } from "./types.ts";
-import { validateBalanceCheck, validateLine, validateManifest } from "./validate.ts";
+import {
+  validateBalanceCheck,
+  validateLine,
+  validateManifest,
+  validatePendingLine,
+} from "./validate.ts";
 
 export { formatPreviewTable };
 
@@ -108,6 +113,7 @@ export interface TestPluginReport<M extends PluginManifest> {
     readonly batchCount: number;
     readonly bankLineCount: number;
     readonly eventCount: number;
+    readonly pendingLineCount: number;
     readonly balanceCheckCount: number;
   };
   /** Human-readable debit/credit ledger preview table of emitted lines and events. */
@@ -203,6 +209,14 @@ async function runOnce<M extends PluginManifest>(
       ...(fetchImpl ? { fetchImpl } : {}),
     });
     const emit = createEmit(plugin.manifest);
+    const evidence = {
+      async upload(payload: RawPayload): Promise<string> {
+        const digest = await crypto.subtle.digest("SHA-256", new Uint8Array(payload.bytes));
+        return Array.from(new Uint8Array(digest), (byte) =>
+          byte.toString(16).padStart(2, "0"),
+        ).join("");
+      },
+    };
     for await (const batch of plugin.pull({
       cursor: options.cursor ?? null,
       auth,
@@ -212,6 +226,7 @@ async function runOnce<M extends PluginManifest>(
       http,
       now,
       emit,
+      evidence,
     })) {
       batches.push(batch);
     }
@@ -227,6 +242,8 @@ async function runOnce<M extends PluginManifest>(
         sourceKey: `${plugin.manifest.id}:fixture-${i}`,
         raw: fixture,
         lines: result.lines,
+        ...(result.pendingLines !== undefined ? { pendingLines: result.pendingLines } : {}),
+        ...(result.replacePending === true ? { replacePending: true } : {}),
         ...(result.balances !== undefined ? { balances: result.balances } : {}),
       });
     }
@@ -291,6 +308,7 @@ export async function testPlugin<M extends PluginManifest>(
   // 3. Accounting & structural validation + 4. Secret leak scan
   let bankLineCount = 0;
   let eventCount = 0;
+  let pendingLineCount = 0;
   let balanceCheckCount = 0;
 
   for (let b = 0; b < first.length; b += 1) {
@@ -326,6 +344,19 @@ export async function testPlugin<M extends PluginManifest>(
         });
       }
     }
+    for (let p = 0; p < (batch.pendingLines?.length ?? 0); p += 1) {
+      const pending = batch.pendingLines?.[p];
+      if (!pending) continue;
+      pendingLineCount += 1;
+      for (const issue of validatePendingLine(pending, `batches[${b}].pendingLines[${p}]`)) {
+        issues.push({
+          invariant: "accounting",
+          path: issue.field,
+          message: issue.message,
+          hint: issue.hint,
+        });
+      }
+    }
     for (let c = 0; c < (batch.balances?.length ?? 0); c += 1) {
       const check = batch.balances?.[c];
       if (!check) continue;
@@ -350,6 +381,7 @@ export async function testPlugin<M extends PluginManifest>(
       batchCount: first.length,
       bankLineCount,
       eventCount,
+      pendingLineCount,
       balanceCheckCount,
     },
     preview: formatPreviewTable(first, plugin.manifest),

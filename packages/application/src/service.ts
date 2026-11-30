@@ -114,7 +114,7 @@ function requestCanonical(value: unknown): CanonicalValue {
     return Object.fromEntries(
       Object.entries(value).map(([key, member]) => [key, requestCanonical(member)]),
     );
-  throw new TypeError("Unsupported request value");
+  throw new ApplicationError("invalid_input", "Unsupported request value");
 }
 import type { ApplicationStore } from "./storage.ts";
 
@@ -272,11 +272,13 @@ function parseCurrentSetup(raw: string): ResolvedSetup {
     [CURRENT_MONTH_KEY]: current,
     [CURRENT_START_KEY]: began,
     [HISTORY_KEY]: _imported,
+    [HISTORY_LAST_DATE_KEY]: _lastDate,
     ...rest
   } = JSON.parse(raw) as BookSetup & {
     [CURRENT_MONTH_KEY]?: number;
     [CURRENT_START_KEY]?: string;
     [HISTORY_KEY]?: boolean;
+    [HISTORY_LAST_DATE_KEY]?: string;
   };
   const created = resolveSetup(rest);
   return {
@@ -294,6 +296,10 @@ const CURRENT_START_KEY = "currentBooksStartOn";
  * entries, so there are no opening balances to add. It is not part of the setup a client reads or sends. */
 const HISTORY_KEY = "historyImported";
 
+/** The latest accounting date covered by an imported history (YYYY-MM-DD), kept so connectors like Stripe
+ * start the day after imported history rather than pulling already-booked periods into For review. */
+const HISTORY_LAST_DATE_KEY = "historyLastDate";
+
 function assertSetup(value: BookSetup): void {
   if (
     !value ||
@@ -309,20 +315,26 @@ function assertSetup(value: BookSetup): void {
     value.accounts.length < 2 ||
     value.accounts.length > 200
   )
-    throw new TypeError("Invalid book setup");
+    throw new ApplicationError("invalid_input", "Invalid book setup");
   if (value.fiscalYearStartMonth !== undefined && !isStartMonth(value.fiscalYearStartMonth))
-    throw new TypeError("fiscalYearStartMonth must be a whole number from 1 to 12");
+    throw new ApplicationError(
+      "invalid_input",
+      "fiscalYearStartMonth must be a whole number from 1 to 12",
+    );
   if (value.basis !== undefined && !isBasis(value.basis))
-    throw new TypeError('basis must be "cash" or "accrual"');
+    throw new ApplicationError("invalid_input", 'basis must be "cash" or "accrual"');
   if (
     value.calendarThrough !== undefined &&
     (!Number.isSafeInteger(value.calendarThrough) ||
       value.calendarThrough < value.fiscalYear ||
       value.calendarThrough > 2100)
   )
-    throw new TypeError("calendarThrough must be a fiscal year from fiscalYear to 2100");
+    throw new ApplicationError(
+      "invalid_input",
+      "calendarThrough must be a fiscal year from fiscalYear to 2100",
+    );
   if (value.booksStartOn !== undefined && !isDate(value.booksStartOn))
-    throw new TypeError("booksStartOn must be a real date, YYYY-MM-DD");
+    throw new ApplicationError("invalid_input", "booksStartOn must be a real date, YYYY-MM-DD");
   const codes = new Set<string>();
   for (const account of value.accounts) {
     if (
@@ -337,14 +349,17 @@ function assertSetup(value: BookSetup): void {
         account.role,
       )
     )
-      throw new TypeError("Invalid starting account");
+      throw new ApplicationError("invalid_input", "Invalid starting account");
     codes.add(account.code.toLowerCase());
   }
   if (!value.accounts.some((account) => account.role === "asset"))
-    throw new TypeError("A posting asset account is required");
+    throw new ApplicationError("invalid_input", "A posting asset account is required");
   for (const account of value.accounts) {
     if (account.parentCode !== undefined && !codes.has(account.parentCode.toLowerCase()))
-      throw new TypeError("Account parent must exist in the starting chart");
+      throw new ApplicationError(
+        "invalid_input",
+        "Account parent must exist in the starting chart",
+      );
   }
   validateChartTags(value.accounts);
 }
@@ -357,7 +372,10 @@ function assertBooksStart(setup: ResolvedSetup): void {
   const first = fiscalYearBounds(setup.fiscalYear, shape).startsOn;
   const last = fiscalYearBounds(calendarEndYear(setup), shape).endsOn;
   if (setup.booksStartOn < first || setup.booksStartOn > last)
-    throw new TypeError(`booksStartOn must fall inside the book's calendar, ${first} to ${last}`);
+    throw new ApplicationError(
+      "invalid_input",
+      `booksStartOn must fall inside the book's calendar, ${first} to ${last}`,
+    );
 }
 
 function genesis(
@@ -391,7 +409,8 @@ function genesis(
     allowedCommodityIds: [],
   }));
   const roundingAccount = accounts.find((account) => account.role === "asset");
-  if (!roundingAccount) throw new TypeError("A posting asset account is required");
+  if (!roundingAccount)
+    throw new ApplicationError("invalid_input", "A posting asset account is required");
   const policy: BookingPolicy = {
     id: policyId("local-booking"),
     bookId: id,
@@ -783,11 +802,21 @@ export class ApplicationService {
         409,
       );
     if (row.response) return JSON.parse(row.response) as T;
-    const result = await work();
-    this.db
-      .query("UPDATE app_requests SET response=? WHERE id=? AND response=''")
-      .run(JSON.stringify(result), id);
-    return result;
+    try {
+      const result = await work();
+      this.db
+        .query(
+          "INSERT INTO app_requests (id, operation, input_hash, response) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET response=excluded.response WHERE app_requests.response=''",
+        )
+        .run(id, operation, inputHash, JSON.stringify(result));
+      return result;
+    } catch (error) {
+      // A deterministic 4xx refusal before completing leaves no ghost placeholder row behind, so
+      // `operations.get` does not stay stuck as unresolved.
+      if (error instanceof ApplicationError && error.status >= 400 && error.status < 500)
+        this.db.query("DELETE FROM app_requests WHERE id=? AND response=''").run(id);
+      throw error;
+    }
   }
 
   private planHash(id: string, encoded: string): string {
@@ -1581,9 +1610,22 @@ export class ApplicationService {
     targetRevision?: bigint,
     options: { readonly verify?: ReadVerification } = {},
   ): Promise<{ aggregate: DurableBookAggregate; head: NativeLedgerHead }> {
-    const run = this.readQueue.then(() =>
-      this.readAggregateNow(targetRevision, options.verify ?? "incremental"),
-    );
+    const verify = options.verify ?? "incremental";
+    const run = this.readQueue.then(async () => {
+      for (let attempt = 1; ; attempt += 1) {
+        try {
+          return await this.readAggregateNow(targetRevision, verify);
+        } catch (error) {
+          if (
+            attempt < 3 &&
+            error instanceof ApplicationError &&
+            error.code === "book_changed_during_read"
+          )
+            continue;
+          throw error;
+        }
+      }
+    });
     this.readQueue = run.then(
       () => undefined,
       () => undefined,
@@ -1817,7 +1859,13 @@ export class ApplicationService {
         (page.observedTip.chainHash !== pinned.chainHash ||
           page.observedTip.sequence !== pinned.sequence)
       )
-        throw new Error("Book changed during read; retry");
+        throw new ApplicationError(
+          "book_changed_during_read",
+          "Book changed during read; retry",
+          503,
+          [],
+          true,
+        );
       for (const outcome of page.outcomes) {
         if (trusted) {
           const next = applyRecordedOutcome(aggregate.state, aggregate.protocol, outcome.payload);
@@ -1873,7 +1921,8 @@ export class ApplicationService {
           ? BigInt(page.through.sequence) >= BigInt(pinned.sequence)
           : page.through.sequence === pinned.sequence
       ) {
-        if (targetRevision !== undefined) throw new TypeError("Book revision was not found");
+        if (targetRevision !== undefined)
+          throw new ApplicationError("revision_not_found", "Book revision was not found", 404);
         return { aggregate, atTip: true, track };
       }
       if (page.outcomes.length === 0) throw new Error("Book outcome page gap");
@@ -1980,11 +2029,20 @@ export class ApplicationService {
     const state = aggregate.state;
     const view = bookView(state);
     const booked = view.find(id);
-    if (!booked) throw new TypeError("Journal entry not found at this revision");
+    if (!booked)
+      throw new ApplicationError(
+        "journal_not_found",
+        "Journal entry not found at this revision",
+        404,
+      );
     if (reportScope) {
       verifyPopulation(state, reportScope);
       if (booked.journal.accountingDate > reportScope.asOf)
-        throw new TypeError("Journal entry is outside this report's cutoff");
+        throw new ApplicationError(
+          "journal_outside_cutoff",
+          "Journal entry is outside this report's cutoff",
+          400,
+        );
     }
     const chart = reportScope
       ? configurationAt(state, reportScope.asOf)
@@ -1992,7 +2050,7 @@ export class ApplicationService {
     const accountName = new Map(
       chart.admissionSnapshot.accounts.map((account) => [
         account.id,
-        `${account.code} · ${account.name}`,
+        `${account.code} ${account.name}`,
       ]),
     );
     const accountParts = new Map(
@@ -2131,7 +2189,8 @@ export class ApplicationService {
     build: (state: DurableBookAggregate["state"]) => BookCommand,
   ): Promise<string> {
     this.assertActionIdentity(id);
-    if (!/^[0-9a-f-]{36}$/.test(id)) throw new TypeError("Invalid action identity");
+    if (!/^[0-9a-f-]{36}$/.test(id))
+      throw new ApplicationError("invalid_operation_id", "Invalid action identity");
     const requestBody = JSON.stringify(request);
     const existing = this.db
       .query("SELECT kind, sealed_command, request_body FROM app_actions WHERE id=?")
@@ -2186,7 +2245,7 @@ export class ApplicationService {
         input.role,
       )
     )
-      throw new TypeError("Invalid account details");
+      throw new ApplicationError("invalid_input", "Invalid account details");
     return this.executeAction(
       input.actionId,
       "createAccount",
@@ -2197,11 +2256,12 @@ export class ApplicationService {
             (account) => account.code.toLowerCase() === input.code.toLowerCase(),
           )
         )
-          throw new TypeError("Account code already exists");
+          throw new ApplicationError("account_code_exists", "Account code already exists", 409);
         const parent = input.parentId
           ? state.admissionSnapshot.accounts.find((account) => account.id === input.parentId)
           : undefined;
-        if (input.parentId && !parent) throw new TypeError("Parent account does not exist");
+        if (input.parentId && !parent)
+          throw new ApplicationError("account_not_found", "Parent account does not exist", 404);
         const now = instant(new Date().toISOString());
         const account: AccountSnapshot = {
           id: accountId(input.code.toLowerCase()),
@@ -2261,7 +2321,7 @@ export class ApplicationService {
         account.name.length > 120 ||
         !roles.includes(account.role)
       )
-        throw new TypeError("Invalid account details");
+        throw new ApplicationError("invalid_input", "Invalid account details");
     return this.executeAction(
       input.actionId,
       "createAccounts",
@@ -2272,7 +2332,7 @@ export class ApplicationService {
         );
         for (const account of input.accounts) {
           if (taken.has(account.code.toLowerCase()))
-            throw new TypeError("Account code already exists");
+            throw new ApplicationError("account_code_exists", "Account code already exists", 409);
           taken.add(account.code.toLowerCase());
         }
         const added: AccountSnapshot[] = input.accounts.map((account) => ({
@@ -2326,7 +2386,7 @@ export class ApplicationService {
     committer?: Committer,
   ) {
     if (!input.name?.trim() || input.name.length > 120 || typeof input.close !== "boolean")
-      throw new TypeError("Invalid account change");
+      throw new ApplicationError("invalid_input", "Invalid account change");
     return this.executeAction(
       input.actionId,
       "changeAccount",
@@ -2335,13 +2395,18 @@ export class ApplicationService {
         const existing = state.admissionSnapshot.accounts.find(
           (account) => account.id === input.accountId,
         );
-        if (!existing) throw new TypeError("Account not found");
-        if (existing.closedOn) throw new TypeError("Closed account cannot be changed");
+        if (!existing) throw new ApplicationError("account_not_found", "Account not found", 404);
+        if (existing.closedOn)
+          throw new ApplicationError("account_closed", "Closed account cannot be changed", 409);
         if (input.close) {
           const report = compileCoreReports(state, reportingWindow(state).lastDate);
           const balance = report.trialBalance.rows.find((row) => row.accountId === existing.id);
           if (balance?.signedBalance !== "0.00")
-            throw new TypeError("An account with a balance cannot be closed");
+            throw new ApplicationError(
+              "account_has_balance",
+              "An account with a balance cannot be closed",
+              409,
+            );
         }
         const now = instant(new Date().toISOString());
         return sealCommand({
@@ -2392,12 +2457,12 @@ export class ApplicationService {
     committer?: Committer,
   ) {
     if (!input.reason?.trim() || input.reason.length > 500)
-      throw new TypeError("A correction reason is required");
+      throw new ApplicationError("invalid_input", "A correction reason is required");
     // The original is checked before the calendar grows for the reversal's date: an entry the book does
-    // not have is an invalid input, not a reason to add a fiscal year.
+    // not have is refused before any calendar extension.
     const { aggregate: current } = await this.readAggregate();
     if (!current.state.journals.some((item) => item.journal.id === input.journalId))
-      throw new TypeError("Original journal was not found");
+      throw new ApplicationError("journal_not_found", "Original journal was not found", 404);
     if (!calendarCovers(current.state, input.accountingDate))
       await this.ensureCalendarCovers(
         input.accountingDate,
@@ -2411,7 +2476,8 @@ export class ApplicationService {
       input,
       (state) => {
         const original = state.journals.find((item) => item.journal.id === input.journalId);
-        if (!original) throw new TypeError("Original journal was not found");
+        if (!original)
+          throw new ApplicationError("journal_not_found", "Original journal was not found", 404);
         this.requirePostingDate(state, input.accountingDate, "input.accountingDate");
         const now = instant(new Date().toISOString());
         const originalJournal = original.journal;
@@ -2487,7 +2553,10 @@ export class ApplicationService {
           [derivation],
         );
         if (Array.isArray(resolved))
-          throw new TypeError(resolved.map((item) => item.message).join("; "));
+          throw new ApplicationError(
+            "invalid_input",
+            resolved.map((item) => item.message).join("; "),
+          );
         return sealCommand({
           id: commandId(input.actionId),
           type: "correctJournal",
@@ -2624,7 +2693,7 @@ export class ApplicationService {
     committer?: Committer,
   ) {
     if (!input.reason?.trim() || input.reason.length > 500)
-      throw new TypeError("A period change reason is required");
+      throw new ApplicationError("invalid_input", "A period change reason is required");
     return this.executeAction(
       input.actionId,
       `${input.operation}Period`,
@@ -2755,7 +2824,7 @@ export class ApplicationService {
 
   async source(id: string, page = 1) {
     if (!Number.isSafeInteger(page) || page < 1 || page > 100000)
-      throw new TypeError("Invalid source page");
+      throw new ApplicationError("invalid_input", "Invalid source page");
     const row = this.db
       .query("SELECT id, body, content_hash, posting_operation_id FROM app_sources WHERE id=?")
       .get(id) as SourceRow | null;
@@ -2792,7 +2861,7 @@ export class ApplicationService {
 
   async sources(page = 1, text = "") {
     if (!Number.isSafeInteger(page) || page < 1 || page > 100000)
-      throw new TypeError("Invalid source page");
+      throw new ApplicationError("invalid_input", "Invalid source page");
     const pattern = `%${text.replace(/[\\%_]/g, "\\$&")}%`;
     const count = (
       this.db
@@ -2862,7 +2931,7 @@ export class ApplicationService {
 
   draftPage(page: number) {
     if (!Number.isSafeInteger(page) || page < 1 || page > 100000)
-      throw new TypeError("Invalid draft page");
+      throw new ApplicationError("invalid_input", "Invalid draft page");
     const pageSize = 25;
     const count = (
       this.db
@@ -2983,7 +3052,7 @@ export class ApplicationService {
     } = { page: 1, text: "", from: "", to: "", accountId: "", status: "" },
   ) {
     if (!Number.isSafeInteger(query.page) || query.page < 1 || query.page > 100000)
-      throw new TypeError("Invalid journal page");
+      throw new ApplicationError("invalid_input", "Invalid journal page");
     const setup = this.setupState();
     if (!setup) throw new Error("Book is not configured");
     const { aggregate, head } = await this.readAggregate(query.revision);
@@ -2993,7 +3062,7 @@ export class ApplicationService {
     );
     const accounts = aggregate.state.admissionSnapshot.accounts.map((account) => ({
       value: account.id,
-      label: `${account.code} · ${account.name}`,
+      label: `${account.code} ${account.name}`,
       path: account.parentId ?? account.role,
       group: account.role,
       code: account.code,
@@ -3074,7 +3143,7 @@ export class ApplicationService {
   ): Promise<SavedDraft> {
     this.assertOperationIdentity(operationId);
     if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1)
-      throw new TypeError("Invalid draft version");
+      throw new ApplicationError("invalid_input", "Invalid draft version");
     const outcome = await this.operation(postingOperationId);
     if (outcome.disposition !== "rejected")
       throw new ApplicationError(
@@ -3126,7 +3195,7 @@ export class ApplicationService {
   saveDraft(id: string, expectedVersion: number, data: JournalDraftData): SavedDraft {
     this.validateDraftShape(data);
     if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1)
-      throw new TypeError("Invalid draft version");
+      throw new ApplicationError("invalid_input", "Invalid draft version");
     const stored = this.normalizeDraftData(data);
     this.db.transaction(() => {
       if (stored.source) this.registerSource(stored.source);
@@ -3144,7 +3213,7 @@ export class ApplicationService {
 
   discardDraft(id: string, expectedVersion: number): void {
     if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1)
-      throw new TypeError("Invalid draft version");
+      throw new ApplicationError("invalid_input", "Invalid draft version");
     const result = this.db
       .query("DELETE FROM app_drafts WHERE id=? AND version=? AND status='draft'")
       .run(id, expectedVersion);
@@ -3166,7 +3235,7 @@ export class ApplicationService {
           (key) => !["id", "description", "evidenceReference"].includes(key),
         ))
     )
-      throw new TypeError("Invalid source event");
+      throw new ApplicationError("invalid_input", "Invalid source event");
     if (
       !data ||
       typeof data.date !== "string" ||
@@ -3190,7 +3259,7 @@ export class ApplicationService {
           line.credit.length > 40,
       )
     )
-      throw new TypeError("Invalid journal draft");
+      throw new ApplicationError("invalid_input", "Invalid journal draft");
   }
 
   private async sealedPosting(
@@ -3226,9 +3295,10 @@ export class ApplicationService {
     const parseAmount = (amount: string): bigint => {
       if (!amount) return 0n;
       if (!/^(0|[1-9][0-9]{0,15})\.[0-9]{2}$/.test(amount))
-        throw new TypeError("Use exact two-decimal amounts");
+        throw new ApplicationError("invalid_input", "Use exact two-decimal amounts");
       const [whole, fraction] = amount.split(".");
-      if (whole === undefined || fraction === undefined) throw new TypeError("Invalid amount");
+      if (whole === undefined || fraction === undefined)
+        throw new ApplicationError("invalid_input", "Invalid amount");
       return BigInt(whole) * 100n + BigInt(fraction);
     };
     let total = 0n;
@@ -3305,7 +3375,7 @@ export class ApplicationService {
       derivations,
     );
     if (Array.isArray(resolved))
-      throw new TypeError(resolved.map((item) => item.message).join("; "));
+      throw new ApplicationError("invalid_input", resolved.map((item) => item.message).join("; "));
     const command = sealCommand({
       id: commandId(operationId),
       type: "postJournal",
@@ -3330,11 +3400,11 @@ export class ApplicationService {
     diagnostics: readonly string[];
   }> {
     const draft = this.draft(id);
-    if (!draft) throw new Error("Draft not found");
+    if (!draft) throw new ApplicationError("draft_not_found", "Draft not found", 404);
     const row = this.db
       .query("SELECT sealed_command, outcome_sequence FROM app_drafts WHERE id=?")
       .get(id) as { sealed_command: string | null; outcome_sequence: string | null } | null;
-    if (!row) throw new Error("Draft not found");
+    if (!row) throw new ApplicationError("draft_not_found", "Draft not found", 404);
     if (draft.status === "posted")
       return { disposition: "committed", outcomeSequence: row.outcome_sequence, diagnostics: [] };
     let sealed = row.sealed_command;
@@ -3375,18 +3445,27 @@ export class ApplicationService {
       .run(JSON.stringify({ ...stored, [CURRENT_START_KEY]: date }));
   }
 
-  /** Keep that a history was brought into this book, which the setup checklist reads: the books begin with
-   * entries, so opening balances are not a step that is left. */
-  markHistoryImported(): void {
+  /** Keep that a history was brought into this book (and the latest date it covered), which the setup
+   * checklist and Stripe defaults read. */
+  markHistoryImported(lastDate?: string): void {
     const row = this.db
       .query("SELECT setup FROM app_book WHERE id=1 AND status='active'")
       .get() as { setup: string } | null;
     if (!row) return;
     const stored = JSON.parse(row.setup) as Record<string, unknown>;
-    if (stored[HISTORY_KEY] === true) return;
-    this.db
-      .query("UPDATE app_book SET setup=? WHERE id=1")
-      .run(JSON.stringify({ ...stored, [HISTORY_KEY]: true }));
+    const prev =
+      typeof stored[HISTORY_LAST_DATE_KEY] === "string"
+        ? (stored[HISTORY_LAST_DATE_KEY] as string)
+        : null;
+    const nextDate = lastDate && (prev === null || lastDate > prev) ? lastDate : prev;
+    if (stored[HISTORY_KEY] === true && nextDate === prev) return;
+    this.db.query("UPDATE app_book SET setup=? WHERE id=1").run(
+      JSON.stringify({
+        ...stored,
+        [HISTORY_KEY]: true,
+        ...(nextDate ? { [HISTORY_LAST_DATE_KEY]: nextDate } : {}),
+      }),
+    );
   }
 
   /** Whether a history was brought into this book. */
@@ -3395,6 +3474,16 @@ export class ApplicationService {
       .query("SELECT setup FROM app_book WHERE id=1 AND status='active'")
       .get() as { setup: string } | null;
     return row !== null && (JSON.parse(row.setup) as Record<string, unknown>)[HISTORY_KEY] === true;
+  }
+
+  /** The latest accounting date covered by imported history (YYYY-MM-DD), or null if none. */
+  historyLastDate(): string | null {
+    const row = this.db
+      .query("SELECT setup FROM app_book WHERE id=1 AND status='active'")
+      .get() as { setup: string } | null;
+    if (!row) return null;
+    const value = (JSON.parse(row.setup) as Record<string, unknown>)[HISTORY_LAST_DATE_KEY];
+    return typeof value === "string" ? value : null;
   }
 
   /** Post entries that come from a source, many at a time, straight through the ledger.

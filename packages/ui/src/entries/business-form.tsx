@@ -2,9 +2,9 @@ import { createEffect, createMemo, createSignal, createUniqueId, on, Show } from
 import { CheckField } from "../accounting-controls";
 import { Button } from "../button";
 import { ErrorSummary, type FormError } from "../error-summary";
-import { Details } from "../kit";
 import { Notice } from "../notice";
 import { SelectField } from "../select-field";
+import { Tabs } from "../tabs";
 import { TextArea, TextField } from "../text-field";
 import {
   MAX_POLICIES_TOTAL,
@@ -58,6 +58,15 @@ export interface BusinessValues {
 }
 
 const MAX_NAME = 120;
+
+/** The form's three views. */
+type BusinessTab = "general" | "entity" | "policies";
+const TABS = {
+  label: "Business settings",
+  general: "General",
+  entity: "Legal entity",
+  policies: "Policies",
+} as const;
 const EIN_PATTERN = /^\d{2}-?\d{7}$/;
 const STATE_PATTERN = /^[A-Za-z]{2}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+$/;
@@ -183,16 +192,6 @@ function entityDiff(
   return Object.keys(patch).length > 0 ? patch : undefined;
 }
 
-const hasEntityData = (entity: BusinessEntityValues | undefined): boolean =>
-  Boolean(
-    trimOrNull(entity?.legalName) ||
-      trimOrNull(entity?.ein) ||
-      entity?.entityType ||
-      trimOrNull(entity?.formationState) ||
-      trimOrNull(entity?.contactEmail) ||
-      normalizeAddress(entity?.address),
-  );
-
 /** What differs between what the book has and what the form holds, ready to send: only the names of
  * what changed. A name that differs only in spacing is not a change. */
 export function changesIn(saved: BusinessValues, wanted: BusinessValues): BusinessPatch {
@@ -212,8 +211,11 @@ export function changesIn(saved: BusinessValues, wanted: BusinessValues): Busine
 }
 
 /** The business name, how dates read, whether lists show account numbers, what accepting a suggestion
- * does, and optional legal entity metadata. The parent saves and passes back what the book now holds
- * as `saved`; the form keeps what is being typed until then, and says plainly when there is nothing to save. */
+ * does, optional legal entity metadata and the standing accounting policies, as three views of one form
+ * (General, Legal entity, Policies) with one Save under them. What is typed in one view stays while
+ * another is shown; a save that finds a problem shows the view that holds it. The parent saves and passes
+ * back what the book now holds as `saved`; the form keeps what is being typed until then, and says plainly
+ * when there is nothing to save. */
 export function BusinessSettingsForm(props: {
   saved: BusinessValues;
   pending?: boolean | undefined;
@@ -255,6 +257,7 @@ export function BusinessSettingsForm(props: {
     props.saved.entity?.address?.postalCode ?? "",
   );
   const [policiesText, setPoliciesText] = createSignal((props.saved.policies ?? []).join("\n"));
+  const [tab, setTab] = createSignal<BusinessTab>("general");
   const [attempt, setAttempt] = createSignal(0);
   const [problem, setProblem] = createSignal<string | undefined>(undefined);
   const [einError, setEinError] = createSignal<string | undefined>(undefined);
@@ -337,6 +340,10 @@ export function BusinessSettingsForm(props: {
     setStateError(nextStateProblem);
     setEmailError(nextEmailProblem);
     setPoliciesError(nextPoliciesProblem);
+    // The first view with a problem is shown, so the field the summary names is on the screen.
+    if (nextNameProblem) setTab("general");
+    else if (nextEinProblem || nextStateProblem || nextEmailProblem) setTab("entity");
+    else if (nextPoliciesProblem) setTab("policies");
     if (
       nextNameProblem ||
       nextEinProblem ||
@@ -368,27 +375,28 @@ export function BusinessSettingsForm(props: {
       policiesError() ? { id: policiesId, message: policiesError() as string } : null,
     ].filter((item): item is FormError => item !== null);
 
-  return (
-    <form class="rt-business-form rt-stack" onSubmit={submit} novalidate aria-label={words.title}>
-      <Show when={errors().length > 0}>
-        <ErrorSummary errors={errors()} title="Fix this before you save" attempt={attempt()} />
-      </Show>
-      <Show when={props.error}>
-        <Notice title={words.failed} tone="error" role="alert">
-          {props.error}
-        </Notice>
-      </Show>
-      <Show when={props.uncertain}>
-        <Notice title={words.uncertain} tone="review" role="status">
-          <Button
-            type="button"
-            label={words.resume}
-            variant="secondary"
-            size="sm"
-            onClick={() => props.onResume?.()}
-          />
-        </Notice>
-      </Show>
+  /** Which view holds a field, for a link in the summary that names one in another view. */
+  const tabOf = (id: string): BusinessTab | undefined =>
+    id === nameId
+      ? "general"
+      : id === einId || id === stateId || id === emailId
+        ? "entity"
+        : id === policiesId
+          ? "policies"
+          : undefined;
+  /** A link in the summary to a field in a view that is not shown shows that view, then the field takes the
+   * cursor. Caught before the summary's own handler, which moves the cursor at once. */
+  const showField = (event: MouseEvent) => {
+    const link = (event.target as Element | null)?.closest?.('a[href^="#"]');
+    const id = link?.getAttribute("href")?.slice(1);
+    const wanted = id ? tabOf(id) : undefined;
+    if (!id || !wanted || wanted === tab()) return;
+    setTab(wanted);
+    requestAnimationFrame(() => document.getElementById(id)?.focus());
+  };
+
+  const general = (
+    <div class="rt-stack">
       <TextField
         id={nameId}
         label={words.nameLabel}
@@ -423,129 +431,164 @@ export function BusinessSettingsForm(props: {
         onChange={(value) => setAcceptMode(value as BusinessAcceptMode)}
         disabled={props.pending ?? false}
       />
-      <div class="rt-business-entity">
-        <Details summary={words.entitySummary} defaultOpen={hasEntityData(props.saved.entity)}>
-          <div class="rt-stack">
-            <TextField
-              label={words.entityLegalNameLabel}
-              hint={words.entityLegalNameHint}
-              maxLength={200}
-              disabled={props.pending ?? false}
-              value={legalName()}
-              onInput={(event) => setLegalName(event.currentTarget.value)}
-            />
-            <div class="rt-business-entity-row">
-              <TextField
-                id={einId}
-                label={words.entityEinLabel}
-                hint={words.entityEinHint}
-                maxLength={10}
-                inputMode="numeric"
-                disabled={props.pending ?? false}
-                value={ein()}
-                onInput={(event) => {
-                  setEin(event.currentTarget.value);
-                  setEinError(undefined);
-                }}
-                {...(einError() ? { error: einError() as string } : {})}
-              />
-              <TextField
-                id={stateId}
-                label={words.entityStateLabel}
-                hint={words.entityStateHint}
-                maxLength={2}
-                disabled={props.pending ?? false}
-                value={formationState()}
-                onInput={(event) => {
-                  setFormationState(event.currentTarget.value);
-                  setStateError(undefined);
-                }}
-                {...(stateError() ? { error: stateError() as string } : {})}
-              />
-            </div>
-            <SelectField
-              label={words.entityTypeLabel}
-              items={ENTITY_TYPE_ITEMS}
-              value={entityType() === "" ? "none" : entityType()}
-              onChange={(value) =>
-                setEntityType(value === "none" ? "" : (value as BusinessEntityType))
-              }
-              disabled={props.pending ?? false}
-            />
-            <TextField
-              id={emailId}
-              type="email"
-              label={words.entityEmailLabel}
-              maxLength={254}
-              disabled={props.pending ?? false}
-              value={contactEmail()}
-              onInput={(event) => {
-                setContactEmail(event.currentTarget.value);
-                setEmailError(undefined);
-              }}
-              {...(emailError() ? { error: emailError() as string } : {})}
-            />
-            <TextField
-              label={words.entityAddressLine1Label}
-              maxLength={200}
-              disabled={props.pending ?? false}
-              value={addressLine1()}
-              onInput={(event) => setAddressLine1(event.currentTarget.value)}
-            />
-            <TextField
-              label={words.entityAddressLine2Label}
-              maxLength={200}
-              disabled={props.pending ?? false}
-              value={addressLine2()}
-              onInput={(event) => setAddressLine2(event.currentTarget.value)}
-            />
-            <div class="rt-business-entity-addr">
-              <TextField
-                label={words.entityAddressCityLabel}
-                maxLength={120}
-                disabled={props.pending ?? false}
-                value={addressCity()}
-                onInput={(event) => setAddressCity(event.currentTarget.value)}
-              />
-              <TextField
-                label={words.entityAddressStateLabel}
-                maxLength={40}
-                disabled={props.pending ?? false}
-                value={addressState()}
-                onInput={(event) => setAddressState(event.currentTarget.value)}
-              />
-              <TextField
-                label={words.entityAddressPostalLabel}
-                maxLength={20}
-                disabled={props.pending ?? false}
-                value={addressPostal()}
-                onInput={(event) => setAddressPostal(event.currentTarget.value)}
-              />
-            </div>
-          </div>
-        </Details>
+    </div>
+  );
+
+  const entity = (
+    <div class="rt-stack rt-business-entity">
+      <TextField
+        label={words.entityLegalNameLabel}
+        hint={words.entityLegalNameHint}
+        maxLength={200}
+        disabled={props.pending ?? false}
+        value={legalName()}
+        onInput={(event) => setLegalName(event.currentTarget.value)}
+      />
+      <div class="rt-business-entity-row">
+        <TextField
+          id={einId}
+          label={words.entityEinLabel}
+          hint={words.entityEinHint}
+          maxLength={10}
+          inputMode="numeric"
+          disabled={props.pending ?? false}
+          value={ein()}
+          onInput={(event) => {
+            setEin(event.currentTarget.value);
+            setEinError(undefined);
+          }}
+          {...(einError() ? { error: einError() as string } : {})}
+        />
+        <TextField
+          id={stateId}
+          label={words.entityStateLabel}
+          hint={words.entityStateHint}
+          maxLength={2}
+          disabled={props.pending ?? false}
+          value={formationState()}
+          onInput={(event) => {
+            setFormationState(event.currentTarget.value);
+            setStateError(undefined);
+          }}
+          {...(stateError() ? { error: stateError() as string } : {})}
+        />
       </div>
-      <div class="rt-business-policies">
-        <Details
-          summary={words.policiesSummary}
-          defaultOpen={(props.saved.policies?.length ?? 0) > 0}
-        >
-          <TextArea
-            id={policiesId}
-            label={words.policiesLabel}
-            hint={words.policiesHint}
-            rows={5}
-            maxLength={MAX_POLICIES_TOTAL}
-            disabled={props.pending ?? false}
-            value={policiesText()}
-            onInput={(event) => {
-              setPoliciesText(event.currentTarget.value);
-              setPoliciesError(undefined);
-            }}
-            {...(policiesError() ? { error: policiesError() as string } : {})}
+      <SelectField
+        label={words.entityTypeLabel}
+        items={ENTITY_TYPE_ITEMS}
+        value={entityType() === "" ? "none" : entityType()}
+        onChange={(value) => setEntityType(value === "none" ? "" : (value as BusinessEntityType))}
+        disabled={props.pending ?? false}
+      />
+      <TextField
+        id={emailId}
+        type="email"
+        label={words.entityEmailLabel}
+        maxLength={254}
+        disabled={props.pending ?? false}
+        value={contactEmail()}
+        onInput={(event) => {
+          setContactEmail(event.currentTarget.value);
+          setEmailError(undefined);
+        }}
+        {...(emailError() ? { error: emailError() as string } : {})}
+      />
+      <TextField
+        label={words.entityAddressLine1Label}
+        maxLength={200}
+        disabled={props.pending ?? false}
+        value={addressLine1()}
+        onInput={(event) => setAddressLine1(event.currentTarget.value)}
+      />
+      <TextField
+        label={words.entityAddressLine2Label}
+        maxLength={200}
+        disabled={props.pending ?? false}
+        value={addressLine2()}
+        onInput={(event) => setAddressLine2(event.currentTarget.value)}
+      />
+      <div class="rt-business-entity-addr">
+        <TextField
+          label={words.entityAddressCityLabel}
+          maxLength={120}
+          disabled={props.pending ?? false}
+          value={addressCity()}
+          onInput={(event) => setAddressCity(event.currentTarget.value)}
+        />
+        <TextField
+          label={words.entityAddressStateLabel}
+          maxLength={40}
+          disabled={props.pending ?? false}
+          value={addressState()}
+          onInput={(event) => setAddressState(event.currentTarget.value)}
+        />
+        <TextField
+          label={words.entityAddressPostalLabel}
+          maxLength={20}
+          disabled={props.pending ?? false}
+          value={addressPostal()}
+          onInput={(event) => setAddressPostal(event.currentTarget.value)}
+        />
+      </div>
+    </div>
+  );
+
+  const policies = (
+    <div class="rt-business-policies">
+      <TextArea
+        id={policiesId}
+        label={words.policiesLabel}
+        hint={words.policiesHint}
+        rows={5}
+        maxLength={MAX_POLICIES_TOTAL}
+        disabled={props.pending ?? false}
+        value={policiesText()}
+        onInput={(event) => {
+          setPoliciesText(event.currentTarget.value);
+          setPoliciesError(undefined);
+        }}
+        {...(policiesError() ? { error: policiesError() as string } : {})}
+      />
+    </div>
+  );
+
+  return (
+    <form
+      class="rt-business-form rt-stack"
+      onSubmit={submit}
+      novalidate
+      aria-label={words.title}
+      ref={(form) => form.addEventListener("click", showField, true)}
+    >
+      <Show when={errors().length > 0}>
+        <ErrorSummary errors={errors()} title="Fix this before you save" attempt={attempt()} />
+      </Show>
+      <Show when={props.error && !props.uncertain}>
+        <Notice title={words.failed} tone="error" role="alert">
+          {props.error}
+        </Notice>
+      </Show>
+      <Show when={props.uncertain}>
+        <Notice title={words.uncertain} tone="review" role="status">
+          <Button
+            type="button"
+            label={words.resume}
+            variant="secondary"
+            size="sm"
+            onClick={() => props.onResume?.()}
           />
-        </Details>
-      </div>
+        </Notice>
+      </Show>
+      <Tabs
+        label={TABS.label}
+        value={tab()}
+        onChange={(value) => setTab(value as BusinessTab)}
+        items={[
+          { value: "general", label: TABS.general, content: general },
+          { value: "entity", label: TABS.entity, content: entity },
+          { value: "policies", label: TABS.policies, content: policies },
+        ]}
+      />
       <div class="rt-row">
         <Button
           type="submit"

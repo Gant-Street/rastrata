@@ -52,9 +52,6 @@ test("what is missing or wrong is said by field, and a taken code names who has 
     "6200 is already used by Software and subscriptions.",
   );
   expect(newAccountProblems(values({ code: "bank-1000" }), accounts).code).toBeUndefined();
-  expect(newAccountProblems(values({ roleKey: "Stripe Balance" }), accounts).roleKey).toBe(
-    "Use lower-case words joined by dots, such as stripe.balance.",
-  );
   // Until the form is complete the footer asks for what is missing instead of a sentence about nothing.
   expect(
     addSentence(values({ name: "" }), newAccountProblems(values({ name: "" }), accounts)),

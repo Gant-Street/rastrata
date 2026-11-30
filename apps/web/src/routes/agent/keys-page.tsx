@@ -20,6 +20,7 @@ import {
 } from "../../agent-keys-controller";
 import { currentAccount, START_PATH } from "../../boot";
 import { returnAfterSignIn } from "../../return-after-sign-in";
+import { peekView, putView } from "../../view-cache";
 import { keysWords as words } from "./keys-words";
 import { AgentAccessPage } from "./page";
 import { SITE } from "../../links";
@@ -50,8 +51,13 @@ export function AgentsPage() {
     <Show when={account} fallback={<AgentAccessPage />}>
       {(present) => {
         const resumed = takeResume();
+        const cached = resumed ? undefined : peekView<AgentKeysView>("settings:agent-keys");
         // Made once: the page talks to the one controller it listens to.
-        const controller = new AgentKeysController({ account: present(), choice: resumed });
+        const controller = new AgentKeysController({
+          account: present(),
+          choice: resumed,
+          ...(cached ? { initial: cached } : {}),
+        });
         return (
           <KeysBody controller={controller} account={present()} resume={resumed !== undefined} />
         );
@@ -66,7 +72,26 @@ function KeysBody(props: {
   readonly resume: boolean;
 }) {
   const [state, setState] = createSignal<AgentKeysState>(props.controller.state);
-  onCleanup(props.controller.subscribe(setState));
+  onCleanup(
+    props.controller.subscribe((next) => {
+      setState(next);
+      if (next.step === "ready") {
+        putView<AgentKeysView>("settings:agent-keys", {
+          ...next.view,
+          code: null,
+          getting: false,
+          problem: null,
+          needsSignIn: false,
+          ranOut: false,
+          connected: null,
+          disconnecting: null,
+          disconnectPending: false,
+          disconnectFailed: false,
+          announcement: "",
+        });
+      }
+    }),
+  );
   onMount(() => {
     void props.controller.load().then(() => {
       // Back from signing in again: the command they asked for.

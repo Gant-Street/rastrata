@@ -1,6 +1,8 @@
-import { createUniqueId, For, Show, type JSX } from "solid-js";
+import { createSignal, createUniqueId, For, Show, type JSX } from "solid-js";
 import { Button } from "../button";
-import { formatCount, formatDate } from "../format";
+import { Dialog } from "../dialog";
+import { formatDate } from "../format";
+import { useUi } from "../locale";
 import { Money } from "../money";
 import { Notice, Status } from "../notice";
 import { IssueList } from "./issues";
@@ -8,7 +10,6 @@ import { SelectField } from "../select-field";
 import type { AtBlockView, AtStepView, DateOrder } from "./xero-types";
 import { ColumnsRead, FileChoice, SkipUnreadable } from "./xero-file";
 import { xeroWords as words } from "./xero-words";
-import { Details } from "../kit/details";
 
 const ORDERS: readonly { value: DateOrder; label: string }[] = [
   { value: "mdy", label: words.tbOrderMdy },
@@ -17,23 +18,16 @@ const ORDERS: readonly { value: DateOrder; label: string }[] = [
 
 const DASH = "—";
 
-function Block(props: { block: AtBlockView }): JSX.Element {
+/** One account's first transactions, in the sheet at the side. */
+function SampleSheet(props: { block: AtBlockView }): JSX.Element {
   const block = () => props.block;
   return (
-    <Details flush summary={<bdi>{block().heading}</bdi>}>
+    <>
       <p class="rt-hint">
         <Status tone={block().status === "unmapped" ? "review" : "neutral"}>
           {words.status[block().status]}
         </Status>{" "}
         <bdi>{block().mapsTo ?? DASH}</bdi>
-      </p>
-      <p>
-        {formatCount(block().lines)} · <Money value={block().debit} /> /{" "}
-        <Money value={block().credit} />
-        <Show when={block().agrees !== null}>
-          {" · "}
-          {block().agrees ? words.atTotalsAgree : words.atTotalsDiffer}
-        </Show>
       </p>
       <Show when={block().sample.length > 0}>
         <section
@@ -84,7 +78,99 @@ function Block(props: { block: AtBlockView }): JSX.Element {
           </table>
         </section>
       </Show>
-    </Details>
+    </>
+  );
+}
+
+/** Every account's block in one table: what it maps to, how many transactions, its debits and credits, and
+ * whether they agree with the total row Xero printed. A row's account name opens its first transactions in
+ * a sheet at the side, so the table stays one line an account. */
+function BlockTable(props: { blocks: readonly AtBlockView[] }): JSX.Element {
+  const ui = useUi();
+  const [open, setOpen] = createSignal<AtBlockView | null>(null);
+  let opener: HTMLButtonElement | undefined;
+  return (
+    <>
+      <section class="rt-table-scroll" tabindex="0" aria-label={words.atTitle}>
+        <table class="rt-table rt-xero-table">
+          <caption class="rt-sr-only">{words.atTitle}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{words.colAtAccount}</th>
+              <th scope="col">{words.colTbMapsTo}</th>
+              <th scope="col" class="rt-number">
+                {words.colAtLines}
+              </th>
+              <th scope="col" class="rt-number">
+                {words.colAtDebit}
+              </th>
+              <th scope="col" class="rt-number">
+                {words.colAtCredit}
+              </th>
+              <th scope="col">{words.colAtTotals}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <For each={props.blocks}>
+              {(block) => (
+                <tr>
+                  <th scope="row">
+                    <button
+                      type="button"
+                      class="rt-xero-row-button"
+                      aria-haspopup="dialog"
+                      onClick={(event) => {
+                        opener = event.currentTarget;
+                        setOpen(block);
+                      }}
+                    >
+                      <bdi>{block.heading}</bdi>
+                    </button>
+                  </th>
+                  <td>
+                    <Show
+                      when={block.status !== "mapped"}
+                      fallback={<bdi>{block.mapsTo ?? DASH}</bdi>}
+                    >
+                      <Status tone={block.status === "unmapped" ? "review" : "neutral"}>
+                        {words.status[block.status]}
+                      </Status>
+                    </Show>
+                  </td>
+                  <td class="rt-number">{block.lines}</td>
+                  <td class="rt-number">
+                    <Money value={block.debit} />
+                  </td>
+                  <td class="rt-number">
+                    <Money value={block.credit} />
+                  </td>
+                  <td>
+                    {block.agrees === null
+                      ? words.atTotalsNone
+                      : block.agrees
+                        ? words.atTotalsAgree
+                        : words.atTotalsDiffer}
+                  </td>
+                </tr>
+              )}
+            </For>
+          </tbody>
+        </table>
+      </section>
+      <Dialog
+        open={open() !== null}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setOpen(null);
+        }}
+        placement="end"
+        title={<bdi>{open()?.heading ?? ""}</bdi>}
+        description={open() ? words.atLineCount(open()?.lines ?? 0) : undefined}
+        closeLabel={ui.messages.dialog.close}
+        finalFocusEl={() => opener ?? null}
+      >
+        <Show when={open()}>{(block) => <SampleSheet block={block()} />}</Show>
+      </Dialog>
+    </>
   );
 }
 
@@ -118,7 +204,9 @@ export function TransactionsStep(props: { step: AtStepView }): JSX.Element {
             </p>
             <ColumnsRead columns={preview().columns} />
             <IssueList issues={preview().issues} />
-            <For each={preview().blocks}>{(block) => <Block block={block} />}</For>
+            <Show when={preview().blocks.length > 0}>
+              <BlockTable blocks={preview().blocks} />
+            </Show>
             <SkipUnreadable keep={step().keep} />
             <Show when={step().keep.error}>
               <Notice title={words.requestFailed} tone="error" role="alert">
@@ -134,9 +222,11 @@ export function TransactionsStep(props: { step: AtStepView }): JSX.Element {
                 onClick={() => step().keep.onKeep()}
               />
             </div>
-            <p role="status" class="rt-xero-status">
-              {step().keep.message ?? ""}
-            </p>
+            <Show when={step().keep.message}>
+              <p role="status" class="rt-xero-status">
+                {step().keep.message}
+              </p>
+            </Show>
           </>
         )}
       </Show>

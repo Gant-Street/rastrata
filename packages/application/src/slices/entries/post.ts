@@ -27,6 +27,7 @@ import type { MutationReceipt, PreparedOperation, SavedDraft } from "../../contr
 import { ApplicationError } from "../../errors.ts";
 import { deriveUuid } from "../../ingest/hash.ts";
 import type { ApplicationService } from "../../service.ts";
+import { clip } from "./undo.ts";
 
 /** What `journal.post` answers (the contract's `JournalPostResult`, in the service's own types). */
 export interface PostOutcome {
@@ -71,14 +72,15 @@ function refusalOf(error: unknown): PostRefusal | null {
       ? error
       : error instanceof Error && /^Draft changed/.test(error.message)
         ? new ApplicationError("draft_version_conflict", error.message, 409)
-        : error instanceof TypeError
-          ? new ApplicationError("invalid_input", error.message)
-          : null;
+        : null;
   if (!failure) return null;
   return {
-    code: failure.code,
-    message: failure.message,
-    details: failure.details.map((detail) => ({ path: detail.path, message: detail.message })),
+    code: clip(failure.code, 80),
+    message: clip(failure.message, 2000),
+    details: failure.details.slice(0, 20).map((detail) => ({
+      path: clip(detail.path, 200),
+      message: clip(detail.message, 500),
+    })),
     retryable: failure.retryable,
   };
 }

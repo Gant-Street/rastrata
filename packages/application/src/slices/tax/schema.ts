@@ -711,7 +711,7 @@ const definitions: Readonly<Record<string, Schema>> = {
     ledgerPopulationHash: hash,
     tagMapHash: hash,
     close: ref("TaxClose"),
-    files: array(ref("TaxPackFile"), 12),
+    files: array(ref("TaxPackFile"), 20),
     /** The SHA-256 of manifest.json, which lists every other file's. */
     manifestSha256: hash,
     /** Journals dated in the range, and accounts in the chart. */

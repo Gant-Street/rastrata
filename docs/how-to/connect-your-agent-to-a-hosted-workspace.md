@@ -11,7 +11,7 @@ An agent acts as **you**, with at most what your role in the workspace allows, a
 
 ## 1. Install the command line
 
-The `rastrata` command is a single program. Download the package for your computer from the download page on rastrata.com (`rastrata-cli-VERSION-OS-ARCH.tar.gz`, for macOS or Linux, on ARM or Intel processors; Windows is not supported yet) together with its checksum file, check the download, and install it:
+The `rastrata` command is a single program. Download the package for your computer from [the download page on rastrata.com](https://rastrata.com/install/) (`rastrata-cli-VERSION-OS-ARCH.tar.gz`, for macOS or Linux, on ARM or Intel processors; Windows is not supported yet) together with its checksum file, check the download, and install it:
 
 ```sh
 shasum -a 256 -c rastrata-cli-VERSION-OS-ARCH.tar.gz.sha256     # sha256sum -c on Linux
@@ -24,13 +24,13 @@ cd rastrata-cli-VERSION-OS-ARCH
 
 ## 2. Choose what the agent may do
 
-Sign in at app.rastrata.com, open the workspace, then **Settings**, **Agents**. Under **Access level** choose one:
+Sign in at [app.rastrata.com](https://app.rastrata.com/), open the workspace, then **Settings**, **Agents**. Under **Access level** choose one:
 
-- **Prepare, for my approval** (the usual start): the agent reads, brings transactions in and drafts. Nothing is posted until you accept it.
+- **Auto (full access)** (default for owners and admins): the agent sets up, imports, posts, corrects, reconciles and closes periods on its own.
+- **Prepare, for my approval** (default for members and accountants): the agent reads, brings transactions in and drafts. Nothing is posted until you accept it.
 - **Read only**: the agent reads and explains.
-- **Auto (full access)**: the agent sets up, imports, posts, corrects, reconciles and closes periods on its own.
 
-None of the three lets an agent connect other agents, change members or billing, or delete a workspace. You are offered only what your own role holds: a member is offered the first two, and owners and admins are offered all three.
+None of the three lets an agent connect other agents, change members or billing, or delete a workspace. You are offered only what your own role holds: owners and admins are offered all three, and members and accountants are offered the last two.
 
 ## 3. Run the one command
 

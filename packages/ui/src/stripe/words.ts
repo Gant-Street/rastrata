@@ -22,7 +22,7 @@ export const roleLabels: Readonly<Record<StripeRoleKey, string>> = {
 export const words = {
   title: "Stripe",
   /** Once connected, where Rastrata reads Stripe itself. */
-  lead: "New payouts are imported every day.",
+  lead: "New payouts sync automatically.",
   /** Before anything is connected: the one sentence, and the button. */
   empty: "Import your Stripe payouts automatically.",
   emptyMember: "An owner can connect Stripe.",
@@ -50,22 +50,29 @@ export const words = {
   checkAgain: "Check again",
 
   // The account and its payouts
+  accountFallback: "Stripe",
   payoutsTitle: "Payouts",
   payoutCaption: "Stripe payouts",
   actionsLabel: "Actions for Stripe",
-  practice: "Practice data",
+  practice: "Test mode",
   disconnected: "Disconnected",
   updated: (when: string) => `Updated ${when}`,
   lastUpdated: (when: string) => `Last updated ${when}`,
-  reading: "Reading now",
-  readNow: "Read now",
+  importingSince: (date: string) => `Importing since ${date}`,
+  importingFrom: (date: string) => `Importing payouts from ${date}…`,
+  importingGeneric: "Importing payouts…",
+  payoutCount: (count: number) => plural(count, "payout", "payouts"),
+  reading: "Syncing…",
+  readNow: "Sync now",
   syncNow: "Sync now",
   syncing: "Syncing…",
   syncProgress: (payouts: number) => `${plural(payouts, "payout", "payouts")} booked so far…`,
+  changeStartDate: "Change start date",
+  changeStartTitle: "Change start date",
   disconnect: "Disconnect",
   disconnectTitle: "Disconnect Stripe?",
   disconnectBody: "Rastrata stops reading Stripe. What is in your books stays.",
-  keep: "Keep it",
+  keep: "Cancel",
   payoutColumns: {
     arrives: "Arrives",
     status: "Bank deposit",
@@ -73,7 +80,7 @@ export const words = {
   },
   depositMatched: "Matched",
   depositReversed: "Returned to Stripe",
-  depositInbox: "Match",
+  depositInbox: "Match deposit",
   payoutWaiting: "Waiting for Stripe",
   payoutHeld: "Needs review",
   payoutOff: (difference: string) => `Off by ${difference}`,
@@ -106,7 +113,7 @@ export const words = {
     },
     other_mode: {
       tone: "problem",
-      text: "These books hold the other kind of Stripe data, real sales or practice data, and never mix the two.",
+      text: "These books use a different Stripe mode (live or test mode) and cannot mix the two.",
     },
     unavailable: { tone: "info", text: "Connecting Stripe is not available here yet." },
   } as Readonly<Record<string, { tone: "ok" | "problem" | "info"; text: string }>>,
@@ -124,7 +131,7 @@ export const words = {
       case "stripe_mode_changed":
       case "mode_changed":
       case "stripe_mode_mismatch":
-        return "These books hold the other kind of Stripe data, real sales or practice data, and never mix the two.";
+        return "These books use a different Stripe mode (live or test mode) and cannot mix the two.";
       case "stripe_account_changed":
       case "account_changed":
         return "These books read a different Stripe account, and never switch to another.";
@@ -132,7 +139,7 @@ export const words = {
       case "stripe_key_rejected":
         return "Stripe refused access to this account. Reconnect to continue.";
       case "no_sandbox_key":
-        return "A practice account cannot be read here yet.";
+        return "Test mode accounts cannot be read here yet.";
       default:
         return "Stripe could not be read. Rastrata is trying again.";
     }
@@ -148,7 +155,7 @@ export const words = {
   optional: "Optional",
   roleState: (_state: StripeRoleState, _account: string): string => "No account yet.",
   syncFrom: "First day to import",
-  syncFromHint: "It cannot change once transactions are imported.",
+  syncFromHint: "Move earlier to backfill past payouts, or later to set aside unposted ones.",
   timeZone: "Time zone",
   timeZoneShow: "List of zones",
   timeZoneHint: "Decides the day a payout falls on.",
@@ -167,7 +174,7 @@ export const words = {
   saved: "Saved.",
   errorsTitle: "Fix these before saving",
   saveFailed: "The options could not be saved",
-  saveUncertain: "The result is uncertain. Save again to resume the original request.",
+  saveUncertain: "We could not confirm whether your changes saved. Save again to check.",
   saveNothing: "The options could not be saved. Nothing was changed.",
   needDate: "Enter the first day as a date.",
   needZone: "Enter a time zone such as America/Denver or UTC.",

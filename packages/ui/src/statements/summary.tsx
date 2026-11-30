@@ -46,14 +46,14 @@ export function ImportSummary(props: {
         <div>
           <dt>{words.moneyIn}</dt>
           <dd>
-            <Amount value={props.totals.moneyIn} />
+            <Amount value={props.totals.moneyIn} />{" "}
             <small>{words.inCount(props.totals.inCount)}</small>
           </dd>
         </div>
         <div>
           <dt>{words.moneyOut}</dt>
           <dd>
-            <Amount value={props.totals.moneyOut} />
+            <Amount value={props.totals.moneyOut} />{" "}
             <small>{words.inCount(props.totals.outCount)}</small>
           </dd>
         </div>

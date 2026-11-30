@@ -1,6 +1,7 @@
 import { For, Show, type JSX } from "solid-js";
 import { Button } from "../button";
 import { LockKeyhole } from "../icons";
+import { UiLink } from "../kit/link";
 import { Status } from "../notice";
 import type { PeriodView } from "./types";
 import { words } from "./words";
@@ -61,7 +62,7 @@ export function PeriodTable(props: {
                       when={period.status === "closed"}
                       fallback={
                         <>
-                          <Status>{words.open}</Status>
+                          {words.open}{" "}
                           <small>
                             {period.beforeBooks
                               ? words.beforeBooks
@@ -88,7 +89,7 @@ export function PeriodTable(props: {
                         fallback={<span class="rt-cal-note">{words.supersededNote}</span>}
                       >
                         <Show when={period.closingReportHref}>
-                          {(href) => <a href={href()}>{words.closingReport}</a>}
+                          {(href) => <UiLink href={href()}>{words.closingReport}</UiLink>}
                         </Show>
                       </Show>
                     </Show>

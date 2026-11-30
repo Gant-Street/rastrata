@@ -12,6 +12,7 @@ import type {
   IngestLine,
   IngestPlugin,
   LedgerEvent,
+  PendingLine,
   PluginManifest,
   PullBatch,
   RawPayload,
@@ -21,6 +22,7 @@ import {
   validateBalanceCheck,
   validateLine,
   validateManifest,
+  validatePendingLine,
 } from "./validate.ts";
 
 /** `@gantstreet/rastrata-plugin-sdk/runner` — Zero-dependency out-of-process runner for Rastrata plugins.
@@ -93,6 +95,8 @@ export interface PluginPushPayload {
   readonly fetchedAt: string;
   readonly bankLines: readonly Record<string, unknown>[];
   readonly events: readonly Record<string, unknown>[];
+  readonly pendingLines?: readonly PendingLine[];
+  readonly replacePending?: boolean;
   readonly balances: readonly BalanceCheck[];
   readonly cursor?: string;
   readonly ledgerAccountId?: string;
@@ -103,7 +107,10 @@ export interface PluginPushPayload {
 /** Convert a `PullBatch` (or a slice of its lines) into a wire payload for `POST /v1/plugins.push`. */
 export function batchToPushPayload(
   pluginId: string,
-  batch: Pick<PullBatch, "sourceKey" | "lines" | "balances" | "cursor">,
+  batch: Pick<
+    PullBatch,
+    "sourceKey" | "lines" | "pendingLines" | "replacePending" | "balances" | "cursor"
+  >,
   rawSha256: string,
   options: {
     readonly fetchedAt: string;
@@ -112,6 +119,7 @@ export function batchToPushPayload(
     readonly catchUp?: boolean;
     readonly includeCursor?: boolean;
     readonly includeBalances?: boolean;
+    readonly includePending?: boolean;
   },
 ): PluginPushPayload {
   const bankLines: Record<string, unknown>[] = [];
@@ -131,6 +139,17 @@ export function batchToPushPayload(
         ...(b.counterparty !== undefined ? { counterparty: b.counterparty } : {}),
         ...(b.reference !== undefined ? { reference: b.reference } : {}),
         ...(b.runningBalance !== undefined ? { runningBalance: b.runningBalance } : {}),
+        ...(b.memo !== undefined ? { memo: b.memo } : {}),
+        ...(b.attachments !== undefined && b.attachments.length > 0
+          ? {
+              attachments: b.attachments.map((att) => ({
+                sha256: att.sha256,
+                kind: att.kind,
+                ...(att.filename !== undefined ? { filename: att.filename } : {}),
+                ...(att.summary !== undefined ? { summary: att.summary } : {}),
+              })),
+            }
+          : {}),
         ...(b.excerpt !== undefined ? { excerpt: b.excerpt } : {}),
       });
     } else {
@@ -167,6 +186,12 @@ export function batchToPushPayload(
     fetchedAt: options.fetchedAt,
     bankLines,
     events,
+    ...(options.includePending !== false && batch.pendingLines !== undefined
+      ? { pendingLines: [...batch.pendingLines] }
+      : {}),
+    ...(options.includePending !== false && batch.replacePending === true
+      ? { replacePending: true }
+      : {}),
     balances: options.includeBalances === false ? [] : [...(batch.balances ?? [])],
     ...(options.includeCursor !== false && batch.cursor !== undefined
       ? { cursor: batch.cursor }
@@ -243,6 +268,7 @@ export interface RunPluginSyncResult<M extends PluginManifest> {
     readonly batches: number;
     readonly bankLines: number;
     readonly events: number;
+    readonly pendingLines: number;
     readonly balanceChecks: number;
     readonly newCount: number;
     readonly duplicateCount: number;
@@ -316,11 +342,12 @@ async function callRastrata<T>(
   return parsed.data;
 }
 
-async function uploadPluginRaw(
+async function uploadBlob(
   fetchImpl: typeof fetch,
   endpoint: string,
   token: string | undefined,
   raw: RawPayload,
+  purpose: "plugin" | "evidence",
   secrets: readonly string[],
 ): Promise<string> {
   const base = endpoint.replace(/\/+$/, "");
@@ -329,7 +356,7 @@ async function uploadPluginRaw(
     method: "POST",
     headers: {
       "content-type": raw.mediaType || "application/octet-stream",
-      "x-upload-for": "plugin",
+      "x-upload-for": purpose,
       ...(raw.name ? { "x-upload-name": encodeURIComponent(raw.name) } : {}),
       ...(token ? { authorization: `Bearer ${token}` } : {}),
     },
@@ -343,18 +370,26 @@ async function uploadPluginRaw(
     throw new PluginError({
       code: "provider_error",
       message: redact(`Rastrata /v1/uploads returned HTTP ${response.status}`, secrets),
-      hint: "Ensure the raw payload is non-empty and under 16 MiB.",
+      hint: "Ensure the payload is non-empty and under 16 MiB.",
     });
   }
   if (!response.ok || !parsed.ok || !parsed.data?.sha256) {
     const msg = parsed.error?.message ?? `HTTP ${response.status}`;
     throw new PluginError({
       code: "provider_error",
-      message: redact(`Raw payload upload failed: ${msg}`, secrets),
+      message: redact(
+        `${purpose === "evidence" ? "Evidence" : "Raw payload"} upload failed: ${msg}`,
+        secrets,
+      ),
       hint: "Verify your plugin token is valid and the workspace is not read-only.",
     });
   }
   return parsed.data.sha256;
+}
+
+async function sha256HexBytes(bytes: Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 function validateBatch(batch: PullBatch, manifest: PluginManifest, batchIndex: number): void {
@@ -377,6 +412,11 @@ function validateBatch(batch: PullBatch, manifest: PluginManifest, batchIndex: n
     const line = batch.lines[i] as IngestLine | undefined;
     if (!line) continue;
     issues.push(...validateLine(line, manifest, `batches[${batchIndex}].lines[${i}]`));
+  }
+  for (let i = 0; i < (batch.pendingLines?.length ?? 0); i += 1) {
+    const pending = batch.pendingLines?.[i];
+    if (!pending) continue;
+    issues.push(...validatePendingLine(pending, `batches[${batchIndex}].pendingLines[${i}]`));
   }
   for (let i = 0; i < (batch.balances?.length ?? 0); i += 1) {
     const check = batch.balances?.[i];
@@ -440,11 +480,12 @@ export async function runPluginSync<M extends PluginManifest>(
   // so long backfills commit progress incrementally and never lose earlier pages on failure.
   const commitBatch = async (batch: PullBatch<InferRoleKeys<M>>): Promise<void> => {
     if (dryRun) return;
-    const sha256 = await uploadPluginRaw(
+    const sha256 = await uploadBlob(
       rastrataFetch,
       endpoint,
       options.token,
       batch.raw,
+      "plugin",
       secrets,
     );
     const fetchedAt = now();
@@ -460,6 +501,10 @@ export async function runPluginSync<M extends PluginManifest>(
         {
           sourceKey: batch.sourceKey,
           lines: slice,
+          ...(isLast && batch.pendingLines !== undefined
+            ? { pendingLines: batch.pendingLines }
+            : {}),
+          ...(isLast && batch.replacePending === true ? { replacePending: true } : {}),
           ...(isLast && batch.balances ? { balances: batch.balances } : {}),
           ...(isLast && batch.cursor !== undefined ? { cursor: batch.cursor } : {}),
         },
@@ -468,6 +513,7 @@ export async function runPluginSync<M extends PluginManifest>(
           fetchedAt,
           includeCursor: isLast,
           includeBalances: isLast,
+          includePending: isLast,
         },
       );
       const receipt = await callRastrata<PluginPushReceipt>(
@@ -493,6 +539,12 @@ export async function runPluginSync<M extends PluginManifest>(
       ...(options.sleep ? { sleep: options.sleep } : {}),
       ...(options.allowLoopback ? { allowLoopback: true } : {}),
     });
+    const evidence = {
+      async upload(payload: RawPayload): Promise<string> {
+        if (dryRun) return sha256HexBytes(payload.bytes);
+        return uploadBlob(rastrataFetch, endpoint, options.token, payload, "evidence", secrets);
+      },
+    };
     for await (const batch of plugin.pull({
       cursor: startingCursor,
       auth: options.auth,
@@ -502,6 +554,7 @@ export async function runPluginSync<M extends PluginManifest>(
       http,
       now,
       emit,
+      evidence,
     })) {
       validateBatch(batch, plugin.manifest, batches.length);
       await commitBatch(batch);
@@ -516,6 +569,8 @@ export async function runPluginSync<M extends PluginManifest>(
         sourceKey: `${plugin.manifest.id}:${fixture.name ?? `file-${i}`}`,
         raw: fixture,
         lines: result.lines,
+        ...(result.pendingLines !== undefined ? { pendingLines: result.pendingLines } : {}),
+        ...(result.replacePending === true ? { replacePending: true } : {}),
         ...(result.balances !== undefined ? { balances: result.balances } : {}),
       };
       validateBatch(batch, plugin.manifest, batches.length);
@@ -532,12 +587,14 @@ export async function runPluginSync<M extends PluginManifest>(
 
   let bankLines = 0;
   let events = 0;
+  let pendingLines = 0;
   let balanceChecks = 0;
   for (const batch of batches) {
     for (const line of batch.lines) {
       if (line.kind === "bankLine") bankLines += 1;
       else events += 1;
     }
+    pendingLines += batch.pendingLines?.length ?? 0;
     balanceChecks += batch.balances?.length ?? 0;
   }
 
@@ -561,6 +618,7 @@ export async function runPluginSync<M extends PluginManifest>(
       batches: batches.length,
       bankLines,
       events,
+      pendingLines,
       balanceChecks,
       newCount,
       duplicateCount,

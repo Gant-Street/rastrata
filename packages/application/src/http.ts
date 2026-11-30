@@ -26,6 +26,7 @@ import { agentState } from "./slices/agent/store.ts";
 import { changesState } from "./slices/changes/store.ts";
 import { memberState } from "./slices/members/store.ts";
 import { pluginState } from "./slices/plugins/store.ts";
+import { readEntryAnnotationView, resolveEvidenceDownload } from "./slices/entries/annotate.ts";
 import { readBookSettings } from "./slices/entries/settings.ts";
 import { sliceHandlers } from "./slices/handlers.ts";
 import { receiveUpload } from "./slices/statements/uploads.ts";
@@ -42,8 +43,30 @@ export interface ApplicationHttpOptions {
    * credential, and a request with none is 401. Absent, a request with no credentials is the
    * owner, as in the loopback development mode. Tokens are honoured either way and never widen. */
   readonly ownerKey?: string;
+  /** Deployment mode reported by `book.get`. Defaults to `"hosted"` when running without local
+   * backups (or serving workspace members/services), else `"local"`. */
+  readonly mode?: "hosted" | "local";
   /** The clock for token expiry and activity. Tests only. */
   readonly clock?: () => Date;
+}
+
+/** Log the exact schema path and reason server-side (never field values) and return a non-retryable
+ * 500 so clients never loop on an output contract bug. */
+function outputContractFailure(operation: string, error: unknown): ApplicationError {
+  const detail =
+    error instanceof ApplicationError && error.details.length > 0
+      ? error.details.map((item) => `${item.path}: ${item.message}`).join("; ")
+      : error instanceof Error
+        ? error.message
+        : "schema mismatch";
+  console.error(`Output contract validation failed for ${operation}: ${detail}`);
+  return new ApplicationError(
+    "internal_contract_error",
+    "Something went wrong preparing the response. Refresh to check your changes.",
+    500,
+    [],
+    false,
+  );
 }
 
 /** The operations the control plane's key may call: who is in the book, the accounts and transactions of the bank connections it keeps (`banks.offer` and `banks.receive`, which
@@ -60,6 +83,9 @@ const SERVICE_OPERATIONS: readonly string[] = [
   "banks.receive",
   "stripe.link",
   "stripe.receive",
+  "plugins.install",
+  "plugins.status",
+  "plugins.push",
   "book.access",
   "book.usage",
 ];
@@ -451,6 +477,11 @@ export class ApplicationHttp {
         trace.operation = "exports.download";
         return await this.exportDownload(request, access, exported);
       }
+      const evidenceSha = /^\/v1\/evidence\/([0-9a-f]{64})$/.exec(url.pathname)?.[1];
+      if (evidenceSha) {
+        trace.operation = "evidence.download";
+        return await this.evidenceDownload(request, access, evidenceSha);
+      }
       const name = url.pathname.startsWith("/v1/") ? url.pathname.slice(4) : "";
       const operation = operationCatalog.find((item) => item.name === name);
       if (!operation || url.search)
@@ -471,7 +502,10 @@ export class ApplicationHttp {
           "Plugin tokens may only call plugins.status and plugins.push",
           403,
         );
-      if (name !== "operations.commit") this.requirePermission(access, operation.permission);
+      const servicePluginInstall =
+        access.principal?.kind === "service" && name === "plugins.install";
+      if (name !== "operations.commit" && !servicePluginInstall)
+        this.requirePermission(access, operation.permission);
       if (access.operations && !access.operations.includes(name)) {
         if (access.readOnly?.held.includes(operation.permission)) throw readOnlyRefusal();
         throw new ApplicationError(
@@ -536,15 +570,20 @@ export class ApplicationHttp {
         operationId = string(input, "planId");
         trace.operationId = operationId;
         const permission = PREPARED_OPERATION_PERMISSIONS[this.service.actionKind(operationId)];
-        if (!permission) throw new Error("Unknown prepared operation kind");
+        if (!permission)
+          throw new ApplicationError(
+            "unknown_operation_kind",
+            "This prepared operation cannot be committed.",
+            409,
+          );
         this.requirePermission(access, permission);
       }
       const data = await this.dispatch(access, name, input, operationId ?? "");
       // Output validation protects all clients from a silently changed contract.
       try {
         validateSchema(data, operation.output, "output");
-      } catch {
-        throw new Error("Application output contract failed");
+      } catch (error) {
+        throw outputContractFailure(name, error);
       }
       return this.response({ ok: true, ...(operationId ? { operationId } : {}), data });
     } catch (error) {
@@ -556,13 +595,11 @@ export class ApplicationHttp {
         failure = new ApplicationError("book_configuration_conflict", error.message, 409);
       else if (error instanceof Error && /^Book is not configured/.test(error.message))
         failure = new ApplicationError("book_not_configured", error.message, 409);
-      else if (error instanceof TypeError)
-        failure = new ApplicationError("invalid_input", error.message);
       else
         failure = new ApplicationError(
           writes && operationId ? "operation_unresolved" : "service_unavailable",
           writes && operationId
-            ? "Inspect or resume this operation using its original identity"
+            ? "Could not confirm whether this change saved. Resume the original request to check."
             : "Application service is unavailable",
           503,
           [],
@@ -715,6 +752,55 @@ export class ApplicationHttp {
     });
   }
 
+  /** `GET /v1/evidence/<sha256>`: download a supporting receipt, invoice or check image attached
+   * to a posted entry in this book. Served strictly as an attachment with sandbox CSP and nosniff
+   * so untrusted vendor documents can never execute active content in the app's origin. */
+  private async evidenceDownload(
+    request: Request,
+    access: ApplicationAccess,
+    sha256: string,
+  ): Promise<Response> {
+    if (new URL(request.url).search)
+      throw new ApplicationError("route_not_found", "Application operation not found", 404);
+    if (request.method !== "GET")
+      throw new ApplicationError("method_not_allowed", "Use GET to download evidence", 405);
+    if (access.principal?.kind === "plugin")
+      throw new ApplicationError(
+        "permission_denied",
+        "Plugin tokens may not download book evidence files",
+        403,
+      );
+    this.requirePermission(access, "read");
+    if (
+      access.operations &&
+      !access.operations.includes("entries.annotation") &&
+      !access.operations.includes("inbox.get") &&
+      !access.operations.includes("inbox.list")
+    )
+      throw new ApplicationError(
+        "permission_denied",
+        "This credential may not call this operation",
+        403,
+      );
+    const file = resolveEvidenceDownload(this.service, sha256);
+    if (!file)
+      throw new ApplicationError(
+        "evidence_not_found",
+        "No attached evidence file matches that hash in this book.",
+        404,
+      );
+    return new Response(new Uint8Array(file.bytes), {
+      status: 200,
+      headers: {
+        "content-type": file.mediaType,
+        "content-disposition": `attachment; filename="${file.filename}"`,
+        "x-content-type-options": "nosniff",
+        "content-security-policy": "default-src 'none'; sandbox",
+        "cache-control": "private, max-age=31536000, immutable",
+      },
+    });
+  }
+
   /** The one route that takes a raw body (a statement file, up to 16 MiB) instead of a JSON
    * request. Content-addressed, so it needs no operation identity: sending the same bytes again
    * returns the same reference. */
@@ -723,21 +809,21 @@ export class ApplicationHttp {
       throw new ApplicationError("route_not_found", "Application operation not found", 404);
     if (request.method !== "POST")
       throw new ApplicationError("method_not_allowed", "Use POST with the file as the body", 405);
-    // Plugin tokens upload only raw plugin payloads (`X-Upload-For: plugin`).
-    if (
-      access.principal?.kind === "plugin" &&
-      request.headers.get("x-upload-for")?.trim().toLowerCase() !== "plugin"
-    )
+    const uploadFor = request.headers.get("x-upload-for")?.trim().toLowerCase();
+    // Plugin tokens upload raw plugin payloads (`X-Upload-For: plugin`) or supporting evidence (`X-Upload-For: evidence`).
+    if (access.principal?.kind === "plugin" && uploadFor !== "plugin" && uploadFor !== "evidence")
       throw new ApplicationError(
         "permission_denied",
-        "Plugin tokens may upload raw plugin payloads only (send X-Upload-For: plugin)",
+        "Plugin tokens may upload raw plugin payloads or evidence only (send X-Upload-For: plugin or evidence)",
         403,
       );
     this.requirePermission(access, "draft");
-    // The control plane's key drafts for one thing: the answers it read from the owner's Stripe account, delivered as a bundle. It uploads no statement.
+    // The control plane's key drafts for hosted connections only: Stripe bundles, plugin raw payloads, and supporting receipt evidence. It never uploads a statement file.
     if (
       access.principal?.kind === "service" &&
-      request.headers.get("x-upload-for")?.trim().toLowerCase() !== "stripe"
+      uploadFor !== "stripe" &&
+      uploadFor !== "plugin" &&
+      uploadFor !== "evidence"
     )
       throw new ApplicationError(
         "permission_denied",
@@ -747,8 +833,8 @@ export class ApplicationHttp {
     const data = await receiveUpload(this.service, request);
     try {
       validateSchema(data, ref("UploadReceipt"), "output");
-    } catch {
-      throw new Error("Application output contract failed");
+    } catch (error) {
+      throw outputContractFailure("uploads", error);
     }
     return this.response({ ok: true, data });
   }
@@ -763,11 +849,19 @@ export class ApplicationHttp {
     switch (name) {
       case "book.get": {
         const setup = service.setupState();
+        const mode =
+          this.options.mode ??
+          (!service.host.safety &&
+          (service.host.exports !== undefined ||
+            access.principal?.kind === "member" ||
+            access.principal?.kind === "service")
+            ? "hosted"
+            : "local");
         return {
           enabled: true,
           bookId: service.bookId,
           setup,
-          mode: "local-development",
+          mode,
           permissions: access.permissions,
           head: setup ? await service.ledgerHead() : null,
           // A member, the control plane, and a plugin token are not what `principal` names (a frozen choice of two): a member is told by `member`.
@@ -906,7 +1000,7 @@ export class ApplicationHttp {
           input.revision !== undefined
             ? BigInt(string(input, "revision"))
             : (await service.readAggregate()).aggregate.state.bookRevision;
-        return service.journalEntry(
+        const entry = await service.journalEntry(
           string(input, "journalId"),
           revision,
           input.asOf
@@ -919,6 +1013,13 @@ export class ApplicationHttp {
               }
             : undefined,
         );
+        const annotation = readEntryAnnotationView(service, entry.id as string);
+        if (!annotation) return entry;
+        return {
+          ...entry,
+          annotation,
+          ...(annotation.workpaper ? { workpaper: annotation.workpaper } : {}),
+        };
       }
       case "journal.prepareReverse":
         return service.reverseJournal(

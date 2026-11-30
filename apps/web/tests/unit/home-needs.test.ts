@@ -44,6 +44,7 @@ test("where the service keeps the backups itself, a backup that could not be rea
     connections: false,
     banks: false,
     stripeApp: false,
+    rampApp: false,
     billing: false,
     agents: false,
     backups: false,

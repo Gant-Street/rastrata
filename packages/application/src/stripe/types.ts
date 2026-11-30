@@ -114,6 +114,7 @@ export interface Balance {
 
 export interface Account {
   readonly id: string;
+  readonly displayName: string | null;
   readonly defaultCurrency: string | null;
   readonly dashboardTimeZone: string | null;
 }

@@ -8,11 +8,21 @@ import { Show } from "solid-js";
 export function Progress(props: { label: string; value: number | null; showValue?: boolean }) {
   return (
     <ArkProgress.Root class="rt-progress" value={props.value}>
-      <ArkProgress.Label>{props.label}</ArkProgress.Label>
-      <Show when={props.showValue && props.value !== null}>
-        {" · "}
-        <ArkProgress.ValueText />
-      </Show>
+      <div
+        style={{
+          display: "flex",
+          "justify-content": "space-between",
+          "align-items": "baseline",
+          gap: "0.75rem",
+        }}
+      >
+        <ArkProgress.Label>{props.label}</ArkProgress.Label>
+        <Show when={props.showValue && props.value !== null}>
+          <ArkProgress.ValueText
+            style={{ "font-family": "var(--rt-mono)", color: "var(--rt-muted)" }}
+          />
+        </Show>
+      </div>
       <ArkProgress.Track>
         <ArkProgress.Range />
       </ArkProgress.Track>

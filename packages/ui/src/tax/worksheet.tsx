@@ -1,16 +1,20 @@
 import { createSignal, createUniqueId, For, type JSX, Show } from "solid-js";
-import { formatCount, formatDateRange, formatMoney, formatFiguresInText } from "../format";
-import { Details } from "../kit";
+import { CheckField } from "../accounting-controls";
+import { buttonAttrs } from "../button";
+import { formatCount, formatDateRange, formatFiguresInText, formatMoney } from "../format";
+import { HelpTip } from "../help-tip";
+import { UiLink } from "../kit/link";
 import { Money } from "../money";
-import { Status } from "../notice";
 import { Amount } from "../reports/amount";
 import { ReportBusy } from "../reports/report-state";
+import { isNegativeAmount, visibleWorksheet, worksheetSummary } from "./logic";
 import type {
   TaxLineAccountView,
   TaxNoteView,
+  TaxSourceView,
   TaxUnmappedView,
-  TaxWorksheetLineView,
   TaxWorksheetData,
+  TaxWorksheetLineView,
 } from "./types";
 import { TaxWarnings } from "./warnings";
 import { reasonText, words } from "./words";
@@ -20,9 +24,8 @@ import { reasonText, words } from "./words";
 export const hasAdjustments = (worksheet: TaxWorksheetData): boolean =>
   worksheet.parts.some((part) => part.lines.some((line) => line.booked !== line.amount));
 
-function Sources(props: {
-  sources: readonly { title: string; url: string; readOn?: string | undefined }[];
-}) {
+/** Where a rule or a form comes from: each IRS page, with the day it was read. */
+export function TaxSourceList(props: { sources: readonly TaxSourceView[] }) {
   return (
     <ul class="rt-tax-sources">
       <For each={props.sources}>
@@ -42,45 +45,79 @@ function Sources(props: {
  * and the longer form of it is in the files a pack carries. */
 const NOT_ON_SCREEN: ReadonlySet<string> = new Set(["scope", "not_filing"]);
 
-/** Notes the service wrote about how to read a figure, each with where the rule comes from and the day
- * it was read, and the form's own sources. Rastrata states no rule that it did not read. They are one fold
- * at the foot, closed: the figures are what the page is for, and what stands behind them is a click away. */
-export function TaxNotes(props: {
+/** Notes the service wrote about how to read the figures, each with where the rule comes from and the
+ * day it was read, and any further sources. Rastrata states no rule that it did not read. They are a
+ * small help button beside what they are about: the figures are what the page is for, and what stands
+ * behind them is one press away, in a popover, never a fold at the foot. */
+export function TaxNotesTip(props: {
+  topic: string;
   notes: readonly TaxNoteView[];
-  /** Where the form's lines come from, listed after the notes. */
-  sources?: readonly { title: string; url: string; readOn?: string | undefined }[] | undefined;
-  /** Start open (stories and tests). */
-  defaultOpen?: boolean | undefined;
+  sources?: readonly TaxSourceView[] | undefined;
+  /** A sentence said before the notes (the threshold's own note). */
+  lead?: string | undefined;
 }) {
   const notes = () => props.notes.filter((note) => !NOT_ON_SCREEN.has(note.key));
   const sources = () => props.sources ?? [];
   return (
-    <Show when={notes().length > 0 || sources().length > 0}>
-      <div class="rt-tax-notes">
-        <Details
-          summary={words.notesFold}
-          preview={notes().length > 0 ? words.notesCount(notes().length) : undefined}
-          defaultOpen={props.defaultOpen ?? false}
-        >
-          <Show when={notes().length > 0}>
-            <ul>
-              <For each={notes()}>
-                {(note) => (
-                  <li>
-                    <p>{formatFiguresInText(note.text)}</p>
-                    <Show when={note.sources && note.sources.length > 0}>
-                      <Sources sources={note.sources ?? []} />
-                    </Show>
-                  </li>
-                )}
-              </For>
-            </ul>
+    <Show when={Boolean(props.lead) || notes().length > 0 || sources().length > 0}>
+      <HelpTip topic={props.topic} title={props.topic}>
+        <span class="rt-tax-tip">
+          <Show when={props.lead}>
+            <span class="rt-tax-tip-lead">{props.lead}</span>
           </Show>
+          <For each={notes()}>
+            {(note) => (
+              <span class="rt-tax-tip-note">
+                <span>{formatFiguresInText(note.text)}</span>
+                <Show when={note.sources && note.sources.length > 0}>
+                  <TaxSourceList sources={note.sources ?? []} />
+                </Show>
+              </span>
+            )}
+          </For>
           <Show when={sources().length > 0}>
-            <Sources sources={sources()} />
+            <TaxSourceList sources={sources()} />
           </Show>
-        </Details>
-      </div>
+        </span>
+      </HelpTip>
+    </Show>
+  );
+}
+
+/** The year at a glance, over the worksheet: gross income, total expenses and the net profit or loss,
+ * each the form's own computed line, in the clipped-edge strip Home uses. */
+export function TaxWorksheetSummary(props: { worksheet: TaxWorksheetData }) {
+  const items = () => {
+    const summary = worksheetSummary(props.worksheet);
+    const cells: { key: string; label: string; line: TaxWorksheetLineView }[] = [];
+    if (summary.income) cells.push({ key: "income", label: words.kpiIncome, line: summary.income });
+    if (summary.expenses)
+      cells.push({ key: "expenses", label: words.kpiExpenses, line: summary.expenses });
+    if (summary.net)
+      cells.push({
+        key: "net",
+        label: isNegativeAmount(summary.net.amount) ? words.kpiNetLoss : words.kpiNetProfit,
+        line: summary.net,
+      });
+    return cells;
+  };
+  return (
+    <Show when={items().length > 0}>
+      <section class="rt-kpi rt-tax-kpi" aria-label={words.summaryLabel}>
+        <dl class="rt-kpi-grid" style={{ "--rt-kpi-cols": items().length }}>
+          <For each={items()}>
+            {(item) => (
+              <div class="rt-kpi-item" data-kpi={item.key}>
+                <dt class="rt-kpi-label">{item.label}</dt>
+                <dd class="rt-kpi-value">
+                  <Money value={item.line.amount} />
+                </dd>
+                <dd class="rt-kpi-note">{words.kpiLine(item.line.number)}</dd>
+              </div>
+            )}
+          </For>
+        </dl>
+      </section>
     </Show>
   );
 }
@@ -115,14 +152,19 @@ function AccountRows(props: {
 }
 
 /** The worksheet as the form prints it: each line in order with its figure, the accounts behind a line one
- * press away, computed lines (gross profit, total expenses, net) set apart, and a line the books cannot
- * know said plainly. A line that is booked at one amount and goes on the form at another shows both. */
+ * press away, computed lines (gross profit, total expenses) set apart and the net line under a double rule
+ * where the form puts it. A line with nothing on it is left out until a person asks for the empty form
+ * lines; a line the books cannot know then says so in plain grey. A line that is booked at one amount and
+ * goes on the form at another shows both. */
 export function TaxWorksheetTable(props: {
   worksheet: TaxWorksheetData;
   activityHref?: ((account: TaxLineAccountView) => string) | undefined;
   busy?: boolean | undefined;
+  /** Start with the empty lines shown (stories and tests). */
+  showEmpty?: boolean | undefined;
 }) {
   const [open, setOpen] = createSignal<ReadonlySet<string>>(new Set());
+  const [showEmpty, setShowEmpty] = createSignal(props.showEmpty ?? false);
   const toggle = (key: string) =>
     setOpen((current) => {
       const next = new Set(current);
@@ -131,8 +173,11 @@ export function TaxWorksheetTable(props: {
     });
   const two = () => hasAdjustments(props.worksheet);
   const span = () => (two() ? 3 : 2);
-  const caption = () =>
-    `${words.worksheetTitle(props.worksheet.form.name, props.worksheet.taxYear)}: ${formatDateRange(props.worksheet.from, props.worksheet.to)}`;
+  const shown = () => visibleWorksheet(props.worksheet, showEmpty());
+  // How many lines the default view leaves out, whether or not they are shown now.
+  const empty = () => visibleWorksheet(props.worksheet, false).hidden;
+  const title = () => words.worksheetTitle(props.worksheet.form.name, props.worksheet.taxYear);
+  const titleId = createUniqueId();
   const ids = new Map<string, string>();
   const idFor = (key: string) => {
     let id = ids.get(key);
@@ -144,33 +189,26 @@ export function TaxWorksheetTable(props: {
   };
   const detail = (line: TaxWorksheetLineView): string | undefined => {
     const parts = [
-      line.formula,
       line.adjustment
         ? words.mealsTaken(line.adjustment.percent, formatMoney(line.adjustment.removed))
         : undefined,
-      line.note,
+      line.kind === "untracked" ? undefined : line.note,
     ].filter((part): part is string => !!part);
     return parts.length > 0 ? parts.join(" ") : undefined;
   };
-  const figures = (line: TaxWorksheetLineView): JSX.Element => (
-    <>
-      <Show when={two()}>
-        <td class="rt-number">
-          <Money value={line.booked} />
-        </td>
+  const figure = (value: string, line: TaxWorksheetLineView): JSX.Element => (
+    <td class="rt-number">
+      <Show
+        when={line.kind !== "untracked"}
+        fallback={<span class="rt-tax-untracked">{words.notTracked}</span>}
+      >
+        <Money value={value} />
       </Show>
-      <td class="rt-number">
-        <Money value={line.amount} />
-      </td>
-    </>
+    </td>
   );
   const label = (line: TaxWorksheetLineView): JSX.Element => (
     <th scope="row">
       <span class="rt-code">{line.number}</span> {line.label}
-      <Show when={line.kind === "untracked"}>
-        {" "}
-        <Status tone="calm">{words.notInBooks}</Status>
-      </Show>
       <Show when={line.accounts.length > 0}>
         {" "}
         <button
@@ -191,84 +229,93 @@ export function TaxWorksheetTable(props: {
     </th>
   );
   return (
-    <ReportBusy busy={props.busy ?? false}>
-      <section class="rt-table-scroll" tabindex={0} aria-label={words.tableScroll(caption())}>
-        <table class="rt-table rt-statement rt-tax-worksheet" data-columns={span() - 1}>
-          <caption>
-            {words.worksheetTitle(props.worksheet.form.name, props.worksheet.taxYear)}:{" "}
-            <span class="rt-tax-nowrap">
-              {formatDateRange(props.worksheet.from, props.worksheet.to)}
-            </span>
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">{words.columnLine}</th>
-              <Show when={two()}>
-                <th scope="col" class="rt-number">
-                  {words.columnBooked}
-                </th>
-              </Show>
-              <th scope="col" class="rt-number">
-                {two() ? words.columnForm : words.columnAmount}
-              </th>
-            </tr>
-          </thead>
-          <For each={props.worksheet.parts}>
-            {(part) => (
-              <tbody>
-                <tr class="rt-statement-heading">
-                  <th scope="rowgroup" colspan={span()}>
-                    {part.label}
+    <section class="rt-tax-worksheet-table" aria-labelledby={titleId}>
+      <div class="rt-tax-tablehead">
+        <h2 id={titleId}>
+          {title()}{" "}
+          <span class="rt-tax-tablehead-dates">
+            {formatDateRange(props.worksheet.from, props.worksheet.to)}
+          </span>
+          <Show when={props.worksheet.form.status === "draft"}>
+            {" "}
+            <span class="rt-tax-tablehead-draft">{words.draftCaption}</span>
+          </Show>
+        </h2>
+        <div class="rt-tax-tablehead-actions">
+          <Show when={empty() > 0}>
+            <CheckField
+              label={words.showEmpty(empty())}
+              checked={showEmpty()}
+              onChange={setShowEmpty}
+            />
+          </Show>
+          {/* The form's own sources are beside the form's choice; these are the notes on its figures. */}
+          <TaxNotesTip topic={words.notesTip} notes={props.worksheet.notes} />
+        </div>
+      </div>
+      <ReportBusy busy={props.busy ?? false}>
+        <section class="rt-table-scroll" tabindex={0} aria-label={words.tableScroll(title())}>
+          <table class="rt-table rt-statement rt-tax-worksheet" data-columns={span() - 1}>
+            <caption class="rt-sr-only">
+              {title()}: {formatDateRange(props.worksheet.from, props.worksheet.to)}
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">{words.columnLine}</th>
+                <Show when={two()}>
+                  <th scope="col" class="rt-number">
+                    {words.columnBooked}
                   </th>
-                </tr>
-                <For each={part.lines.filter((line) => !line.net)}>
-                  {(line) => (
-                    <>
-                      <tr
-                        class={
-                          line.kind === "computed"
-                            ? "rt-statement-subtotal"
-                            : line.kind === "untracked"
-                              ? "rt-statement-calculated"
+                </Show>
+                <th scope="col" class="rt-number">
+                  {two() ? words.columnForm : words.columnAmount}
+                </th>
+              </tr>
+            </thead>
+            <For each={shown().parts}>
+              {(entry) => (
+                <tbody>
+                  <tr class="rt-statement-heading">
+                    <th scope="rowgroup" colspan={span()}>
+                      {entry.part.label}
+                    </th>
+                  </tr>
+                  <For each={entry.lines}>
+                    {(line) => (
+                      <>
+                        <tr
+                          class={
+                            line.kind === "computed" && !line.net
+                              ? "rt-statement-subtotal"
                               : undefined
-                        }
-                        data-kind={line.kind}
-                      >
-                        {label(line)}
-                        {figures(line)}
-                      </tr>
-                      <Show when={open().has(line.key)}>
-                        <tr class="rt-tax-accountsrow">
-                          <td colspan={span()}>
-                            <AccountRows
-                              line={line}
-                              id={idFor(line.key)}
-                              activityHref={props.activityHref}
-                            />
-                          </td>
+                          }
+                          data-kind={line.net ? "net" : line.kind}
+                        >
+                          {label(line)}
+                          <Show when={two()}>{figure(line.booked, line)}</Show>
+                          {figure(line.amount, line)}
                         </tr>
-                      </Show>
-                    </>
-                  )}
-                </For>
-              </tbody>
-            )}
-          </For>
-          <tfoot>
-            <For
-              each={props.worksheet.parts.flatMap((part) => part.lines.filter((line) => line.net))}
-            >
-              {(line) => (
-                <tr data-kind="net">
-                  {label(line)}
-                  {figures(line)}
-                </tr>
+                        <Show when={open().has(line.key)}>
+                          <tr class="rt-tax-accountsrow">
+                            <td colspan={span()}>
+                              <AccountRows
+                                line={line}
+                                id={idFor(line.key)}
+                                activityHref={props.activityHref}
+                              />
+                            </td>
+                          </tr>
+                        </Show>
+                      </>
+                    )}
+                  </For>
+                </tbody>
               )}
             </For>
-          </tfoot>
-        </table>
-      </section>
-    </ReportBusy>
+          </table>
+        </section>
+      </ReportBusy>
+    </section>
   );
 }
 
@@ -283,11 +330,17 @@ export function TaxUnmapped(props: {
 }) {
   const titleId = createUniqueId();
   const link = (href: string, children: JSX.Element) =>
-    props.renderLink ? props.renderLink(href, children) : <a href={href}>{children}</a>;
+    props.renderLink ? (
+      props.renderLink(href, children)
+    ) : (
+      <UiLink {...buttonAttrs({ variant: "secondary", size: "sm" })} href={href}>
+        {children}
+      </UiLink>
+    );
   return (
     <Show when={props.unmapped.length > 0}>
       <section class="rt-tax-unmapped" aria-labelledby={titleId}>
-        <h3 id={titleId}>{words.unmappedTitle}</h3>
+        <h2 id={titleId}>{words.unmappedTitle}</h2>
         <section
           class="rt-table-scroll"
           tabindex={0}
@@ -340,7 +393,7 @@ export function TaxReconciliation(props: { worksheet: TaxWorksheetData }) {
   const reconciliation = () => props.worksheet.reconciliation;
   return (
     <section class="rt-tax-reconciliation" aria-labelledby={titleId}>
-      <h3 id={titleId}>{words.reconciliationTitle}</h3>
+      <h2 id={titleId}>{words.reconciliationTitle}</h2>
       <table class="rt-table rt-tax-tie">
         <tbody>
           <For each={reconciliation().rows}>
@@ -367,8 +420,9 @@ export function TaxReconciliation(props: { worksheet: TaxWorksheetData }) {
   );
 }
 
-/** The whole worksheet view: the warnings, the table, the accounts that have no line, the tie to the
- * profit and loss and, folded at the foot, the notes and their sources. */
+/** The whole worksheet view: the warnings, the three figures of the year, the table, the accounts that
+ * have no line, and the tie to the profit and loss. The downloads are in the Export menu of the row of
+ * choices; the notes and their sources are a help button beside the table's title. */
 export function TaxWorksheetView(props: {
   worksheet: TaxWorksheetData;
   activityHref?: ((account: TaxLineAccountView) => string) | undefined;
@@ -379,18 +433,18 @@ export function TaxWorksheetView(props: {
   /** Warning codes the page has already said in its checks and notes (the early release, the year not
    * over): each fact is said once. */
   omitWarnings?: readonly string[] | undefined;
-  /** Start with the notes open (stories and tests). */
-  notesOpen?: boolean | undefined;
-  /** The downloads, above the fold of notes at the foot. */
-  exportControls?: JSX.Element;
+  /** Start with the empty lines shown (stories and tests). */
+  showEmpty?: boolean | undefined;
 }) {
   return (
     <div class="rt-tax-worksheet-view">
       <TaxWarnings warnings={props.worksheet.warnings} omit={props.omitWarnings} />
+      <TaxWorksheetSummary worksheet={props.worksheet} />
       <TaxWorksheetTable
         worksheet={props.worksheet}
         activityHref={props.activityHref}
         busy={props.busy}
+        showEmpty={props.showEmpty}
       />
       <TaxUnmapped
         unmapped={props.worksheet.unmapped}
@@ -399,14 +453,6 @@ export function TaxWorksheetView(props: {
         renderLink={props.renderLink}
       />
       <TaxReconciliation worksheet={props.worksheet} />
-      <Show when={props.exportControls}>
-        <div class="rt-tax-exports">{props.exportControls}</div>
-      </Show>
-      <TaxNotes
-        notes={props.worksheet.notes}
-        sources={props.worksheet.form.sources}
-        defaultOpen={props.notesOpen}
-      />
     </div>
   );
 }

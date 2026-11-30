@@ -1,4 +1,6 @@
 import { createMemo, createUniqueId, type JSX, Show } from "solid-js";
+import { buttonAttrs } from "../button";
+import { UiLink } from "../kit/link";
 import { useUi } from "../locale";
 import { Notice } from "../notice";
 import { Pager } from "../pager";
@@ -31,6 +33,8 @@ import {
 interface ViewProps {
   hrefs: ReportHrefs;
   bookName?: string | undefined;
+  /** Omit the inner statement heading when the page header already shows it. */
+  hideTitle?: boolean | undefined;
 }
 
 interface TableViewProps extends ViewProps {
@@ -45,6 +49,7 @@ function Context(props: {
   period: string;
   bookName?: string | undefined;
   id: string;
+  hideTitle?: boolean | undefined;
 }) {
   return (
     <ReportContext
@@ -53,6 +58,7 @@ function Context(props: {
       basis={props.scope.basis}
       bookName={props.bookName}
       headingId={props.id}
+      hideTitle={props.hideTitle}
     />
   );
 }
@@ -88,11 +94,12 @@ export function ProfitLossView(props: TableViewProps & { data: CoreReportsData }
         period={period()}
         bookName={props.bookName}
         id={id}
+        hideTitle={props.hideTitle}
       />
       <ReportWarnings warnings={props.data.warnings} />
       <ComparedWith data={props.data} />
       <StatementTable
-        caption={`${m().statements.profitLoss} · ${period()}`}
+        caption={`${m().statements.profitLoss}, ${period()}`}
         captionHidden
         lines={result().lines}
         columns={result().columns}
@@ -134,12 +141,13 @@ export function BalanceSheetView(props: TableViewProps & { data: CoreReportsData
         period={period()}
         bookName={props.bookName}
         id={id}
+        hideTitle={props.hideTitle}
       />
       <ReportWarnings warnings={props.data.warnings} />
       <Show when={difference() !== "0.00"}>{tie()}</Show>
       <ComparedWith data={props.data} />
       <StatementTable
-        caption={`${m().statements.balanceSheet} · ${period()}`}
+        caption={`${m().statements.balanceSheet}, ${period()}`}
         captionHidden
         lines={result().lines}
         columns={result().columns}
@@ -174,11 +182,12 @@ export function TrialBalanceView(props: TableViewProps & { data: CoreReportsData
         period={period()}
         bookName={props.bookName}
         id={id}
+        hideTitle={props.hideTitle}
       />
       <ReportWarnings warnings={props.data.warnings} />
       <Show when={difference() !== "0.00"}>{tie()}</Show>
       <StatementTable
-        caption={`${m().statements.trialBalance} · ${period()}`}
+        caption={`${m().statements.trialBalance}, ${period()}`}
         captionHidden
         lines={result().lines}
         columns={result().columns}
@@ -194,7 +203,9 @@ export function CashFlowView(props: ViewProps & { data: CashFlowData }) {
   const period = () => describeRange({ from: props.data.periodStart, to: props.data.asOf });
   const tagAction = (): JSX.Element =>
     props.hrefs.tagAccounts ? (
-      <a href={props.hrefs.tagAccounts}>{m().cashFlow.tagAccounts}</a>
+      <UiLink {...buttonAttrs({ variant: "secondary", size: "sm" })} href={props.hrefs.tagAccounts}>
+        {m().cashFlow.tagAccounts}
+      </UiLink>
     ) : undefined;
   const result = createMemo(() => cashFlowLines(props.data, props.hrefs, m()));
   const accounts = (): StatementLine[] =>
@@ -239,6 +250,7 @@ export function CashFlowView(props: ViewProps & { data: CashFlowData }) {
         period={period()}
         bookName={props.bookName}
         id={id}
+        hideTitle={props.hideTitle}
       />
       <Show
         when={props.data.available}
@@ -256,7 +268,7 @@ export function CashFlowView(props: ViewProps & { data: CashFlowData }) {
         <Show when={difference() !== "0.00"}>{tie()}</Show>
         <ComparedWith data={props.data} />
         <StatementTable
-          caption={`${m().statements.cashFlow} · ${period()}`}
+          caption={`${m().statements.cashFlow}, ${period()}`}
           captionHidden
           lines={result().lines}
           columns={result().columns}
@@ -283,7 +295,7 @@ export function GeneralLedgerView(
       new Map(
         props.data.accounts.map((account) => [
           account.accountId,
-          `${account.code} · ${account.name}`,
+          `${account.code} ${account.name}`,
         ]),
       ),
   );
@@ -297,10 +309,16 @@ export function GeneralLedgerView(
         period={period()}
         bookName={props.bookName}
         id={id}
+        hideTitle={props.hideTitle}
       />
-      <h3 class="rt-report-subtitle">{m().ledger.accounts}</h3>
+      <Show
+        when={props.hideTitle}
+        fallback={<h3 class="rt-report-subtitle">{m().ledger.accounts}</h3>}
+      >
+        <h2 class="rt-report-subtitle">{m().ledger.accounts}</h2>
+      </Show>
       <LedgerAccounts
-        caption={`${m().ledger.accounts} · ${period()}`}
+        caption={`${m().ledger.accounts}, ${period()}`}
         captionHidden
         currency={props.data.currency}
         accounts={props.data.accounts.map((account) => ({
@@ -316,19 +334,24 @@ export function GeneralLedgerView(
           balanceKind: account.balanceKind,
         }))}
       />
-      <h3 class="rt-report-subtitle">{m().ledger.lines}</h3>
+      <Show
+        when={props.hideTitle}
+        fallback={<h3 class="rt-report-subtitle">{m().ledger.lines}</h3>}
+      >
+        <h2 class="rt-report-subtitle">{m().ledger.lines}</h2>
+      </Show>
       <Show when={props.data.count > 0}>
         <p class="rt-hint" role="status">
           {m().ledger.position(first(), last(), props.data.count)}
         </p>
       </Show>
       <LedgerLines
-        caption={`${m().ledger.lines} · ${period()}`}
+        caption={`${m().ledger.lines}, ${period()}`}
         captionHidden
         lines={props.data.lines.map((line) => ({
           key: line.postingId,
           accountKey: line.accountId,
-          account: names().get(line.accountId) ?? line.accountId,
+          account: names().get(line.accountId) ?? "Unavailable account",
           date: line.date,
           sequence: line.postingSequence,
           entryHref: props.hrefs.entry?.(line.journalId),
@@ -379,6 +402,7 @@ export function ProfitLossMonthlyView(props: MonthlyViewProps) {
         period={period()}
         bookName={props.bookName}
         id={id}
+        hideTitle={props.hideTitle}
       />
       <ReportWarnings warnings={total().warnings} />
       <Show when={disagrees()}>
@@ -387,7 +411,7 @@ export function ProfitLossMonthlyView(props: MonthlyViewProps) {
         </Notice>
       </Show>
       <StatementTable
-        caption={`${m().statements.profitLoss} · ${period()}`}
+        caption={`${m().statements.profitLoss}, ${period()}`}
         captionHidden
         lines={result().lines}
         columns={result().columns}
@@ -417,6 +441,7 @@ export function BalanceSheetMonthlyView(props: MonthlyViewProps) {
         period={period()}
         bookName={props.bookName}
         id={id}
+        hideTitle={props.hideTitle}
       />
       <ReportWarnings warnings={total().warnings} />
       <Show when={unbalanced()}>
@@ -425,7 +450,7 @@ export function BalanceSheetMonthlyView(props: MonthlyViewProps) {
         </Notice>
       </Show>
       <StatementTable
-        caption={`${m().statements.balanceSheet} · ${period()}`}
+        caption={`${m().statements.balanceSheet}, ${period()}`}
         captionHidden
         lines={result().lines}
         columns={result().columns}

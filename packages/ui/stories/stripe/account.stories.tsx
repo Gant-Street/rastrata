@@ -81,7 +81,7 @@ export const AccountReading: Story = {
   ),
 };
 export const AccountDisconnected: Story = {
-  name: "Account: disconnected, practice data",
+  name: "Account: disconnected, test mode",
   render: () => (
     <Frame>
       <Demo rows={payouts} note="Disconnected" dateline="Last updated Nov 20, 2026" menu={false} />

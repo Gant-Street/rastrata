@@ -20,6 +20,7 @@ import {
   ImportFileDrop,
   Notice,
   PageHeader,
+  PageSkeleton,
   RowMenu,
   type TieOutView,
 } from "@rastrata/ui";
@@ -69,6 +70,31 @@ export function HistoryWorkspace(props: { title?: string } = {}) {
   const client = new BrowserApplicationClient(window.localStorage);
   const chart = createLoader(() => client.read("accounts.list", {}));
   const status = createLoader(() => client.read("history.status", {}));
+  const connections = createLoader(async () => {
+    const caps = capabilities();
+    const [banks, stripe, ramp] = await Promise.all([
+      caps.banks
+        ? client
+            .read("banks.status", { books: false })
+            .then((value) => value.accounts.some((account) => account.booking !== null))
+            .catch(() => false)
+        : client
+            .read("bankfeed.status", { books: false })
+            .then((value) => value.connected)
+            .catch(() => false),
+      client
+        .read("stripe.status", { books: false })
+        .then((value) => value.key.present || value.link != null)
+        .catch(() => false),
+      caps.rampApp
+        ? client
+            .read("plugins.status", { pluginId: "ramp" })
+            .then((value) => value.enabled && (value.ready || value.accountMap.length > 0))
+            .catch(() => false)
+        : Promise.resolve(false),
+    ]);
+    return { banks, stripe, ramp };
+  });
   const [mode, setMode] = createSignal<ViewMode>("overview");
   const [upload, setUpload] = createSignal<Upload>({ state: "idle", name: "", size: 0 });
   const [receipt, setReceipt] = createSignal<UploadReceipt | null>(null);
@@ -100,8 +126,7 @@ export function HistoryWorkspace(props: { title?: string } = {}) {
   const hasYears = createMemo(() => years().length > 0);
   const allClosed = createMemo(() => hasYears() && years().every((year) => year.closed));
   const lastEntryDate = createMemo(() => status.value()?.lastEntryDate ?? null);
-  const bankHref = () =>
-    capabilities().accounts ? "/settings/bank-accounts" : "/settings/connections";
+  const bankHref = () => (capabilities().accounts ? "/settings/banks" : "/settings/connections");
   const singleReviewYear = createMemo(() => {
     const p = preview();
     return p && p.years.length === 1 ? (p.years[0]?.fiscalYear ?? null) : null;
@@ -143,6 +168,7 @@ export function HistoryWorkspace(props: { title?: string } = {}) {
       setReceipt(null);
       setUpload({ state: "idle", name: "", size: 0 });
       setProblem("");
+      setChartNote("");
       setStopped("");
       setStage("review");
       setCompareYear(null);
@@ -160,6 +186,7 @@ export function HistoryWorkspace(props: { title?: string } = {}) {
       setOrder("auto");
       setUpload({ state: "idle", name: "", size: 0 });
       setProblem("");
+      setChartNote("");
       setStopped("");
       setStage("review");
     });
@@ -169,6 +196,7 @@ export function HistoryWorkspace(props: { title?: string } = {}) {
     batch(() => {
       setMode("compare");
       setCompareYear(fiscalYear);
+      setChartNote("");
       setTbReceipt(null);
       setTbUpload({ state: "idle", name: "", size: 0 });
       setTieOut(null);
@@ -465,6 +493,7 @@ export function HistoryWorkspace(props: { title?: string } = {}) {
           batch(() => {
             setPreview(null);
             setReceipt(null);
+            setChartNote("");
             setUpload({ state: "idle", name: "", size: 0 });
             setStage("done");
             setMode(queuedTb ? "compare" : "overview");
@@ -522,15 +551,16 @@ export function HistoryWorkspace(props: { title?: string } = {}) {
 
   const view = (): HistoryPreviewView | null => preview();
   const isReviewing = () => mode() === "import" && view() !== null;
-  const isEmptyOverview = () => mode() === "overview" && !hasYears();
+  const isLoadingOverview = () =>
+    mode() === "overview" && status.value() === undefined && status.loading();
+  const isEmptyOverview = () => mode() === "overview" && !isLoadingOverview() && !hasYears();
   const isYearsOverview = () => mode() === "overview" && hasYears();
 
   return (
     <section class="rt-stack rt-history-page" aria-labelledby="history-title">
-      <Show when={hasYears() && mode() !== "overview"}>
-        <button type="button" class="rt-history-back" onClick={backToYears}>
-          {words.backToYears}
-        </button>
+      <Show when={isLoadingOverview()}>
+        <PageHeader titleId="history-title" title={baseTitle()} />
+        <PageSkeleton shape="table" label={words.loading} />
       </Show>
 
       <Show when={isEmptyOverview()}>
@@ -580,10 +610,19 @@ export function HistoryWorkspace(props: { title?: string } = {}) {
           titleId="history-title"
           title={isReviewing() ? words.reviewTitle(singleReviewYear()) : words.importTitle}
           description={
-            isReviewing() ? words.descriptionReview(upload().name) : words.descriptionEmpty
+            isReviewing()
+              ? words.descriptionReview(upload().name, view()?.unmapped ?? 0)
+              : words.descriptionEmpty
           }
           actions={
-            <Show when={isReviewing()}>
+            <Show
+              when={isReviewing()}
+              fallback={
+                <Show when={hasYears()}>
+                  <Button variant="secondary" label={words.cancel} onClick={backToYears} />
+                </Show>
+              }
+            >
               <Button
                 variant="secondary"
                 label={words.changeFile}
@@ -605,10 +644,19 @@ export function HistoryWorkspace(props: { title?: string } = {}) {
           }
           description={
             tbUpload().name
-              ? [tbUpload().name, asOf() ? `As at ${formatDate(asOf())}` : null]
+              ? [tbUpload().name, asOf() ? `As of ${formatDate(asOf())}` : null]
                   .filter(Boolean)
-                  .join(" · ")
+                  .join(", ")
               : undefined
+          }
+          actions={
+            <Show when={hasYears()}>
+              <Button
+                variant="secondary"
+                label={tieOut() ? words.compare.done : words.cancel}
+                onClick={backToYears}
+              />
+            </Show>
           }
         />
       </Show>
@@ -699,6 +747,10 @@ export function HistoryWorkspace(props: { title?: string } = {}) {
           lastEntryDate={lastEntryDate()}
           primary={allClosed()}
           bankHref={bankHref()}
+          rampHref={capabilities().rampApp ? "/settings/ramp" : undefined}
+          bankConnected={connections.value()?.banks ?? false}
+          stripeConnected={connections.value()?.stripe ?? false}
+          rampConnected={connections.value()?.ramp ?? false}
           link={link}
         />
       </Show>
@@ -710,6 +762,7 @@ export function HistoryWorkspace(props: { title?: string } = {}) {
         </Show>
         <HistoryCompare
           fiscalYear={compareYear()}
+          hideTitle
           state={tbUpload().state}
           fileName={tbUpload().name || undefined}
           fileSize={tbUpload().size || undefined}
@@ -733,7 +786,6 @@ export function HistoryWorkspace(props: { title?: string } = {}) {
           onCloseYear={(year) => void closeYear(year)}
           closingYear={closingYear()}
           yearClosed={compareYearClosed()}
-          onDone={hasYears() ? backToYears : undefined}
           result={tieOut()}
           link={link}
         />

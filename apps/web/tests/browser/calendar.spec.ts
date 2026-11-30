@@ -127,16 +127,15 @@ const noSideways = (page: Page) =>
 /** The card of Close the books, named by the month it closes through: "Through October 2024". */
 const monthCard = (page: Page, label: string): Locator =>
   page.getByRole("region", { name: `Through ${label}`, exact: true });
-/** The calendar's line and the history of closes are in a fold at the foot. */
-const openCalendar = async (page: Page) => {
-  const toggle = page.getByRole("button", { name: "Calendar and history" });
-  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+/** The sheet has three views across its top: Close now, the closed months, and the year with the calendar's
+ * line and the history of closes. */
+const openView = async (page: Page, name: string | RegExp) => {
+  const tab = page.getByRole("tab", { name });
+  if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
 };
-/** The months already closed are in a list that is shut until it is asked for. */
-const openClosedMonths = async (page: Page) => {
-  const toggle = page.getByRole("button", { name: /^Closed months/ });
-  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
-};
+const openNow = (page: Page) => openView(page, "Close now");
+const openCalendar = (page: Page) => openView(page, "Fiscal year & history");
+const openClosedMonths = (page: Page) => openView(page, /^Closed months/);
 const closedMonth = (page: Page, label: string): Locator =>
   page.locator(".rt-close-closed-list li").filter({ hasText: label });
 const shot = (page: Page, name: string) =>
@@ -195,15 +194,21 @@ test("the calendar is shown for the book's own fiscal year, and grows without a 
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/periods");
   await expect(page.getByRole("heading", { name: "Close the books", level: 1 })).toBeVisible();
+  // The sheet opens on what can be closed now, since a month can be.
+  await expect(page.getByRole("tab", { name: "Close now" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
   await openCalendar(page);
   await expect(page.getByText(`Covers ${shown.range("2024-10-01", "2025-09-30")}.`)).toBeVisible();
   await expect(page.getByText("Later years are added as your entries need them.")).toBeVisible();
   await expect(page.getByText("Each fiscal year starts in October")).toBeVisible();
   // Nothing on the page extends the calendar: a posting grows it itself.
   await expect(page.getByRole("button", { name: /^Extend/ })).toHaveCount(0);
-  // The year has ended with every month open, so its fold is open without being asked.
+  // The year has ended with every month open; it sits with the calendar.
   await expect(page.getByRole("heading", { name: "Fiscal year 2024", level: 2 })).toBeVisible();
   await expect(page.getByText("0 of 12 periods closed")).toBeVisible();
+  await openNow(page);
   // How far the books are closed, then one card: the first month that has ended with something in it, and
   // what is left for it. No other month has a card or a line; they close in order after it.
   await expect(page.getByText("Nothing is closed yet.")).toBeVisible();
@@ -286,7 +291,7 @@ test("a fiscal year is closed in order from a checklist, with a reason, and show
   await page.getByRole("textbox", { name: /Reason for closing the year/ }).fill("Changed my mind");
   await expect(confirm).toBeDisabled();
   await expect(
-    page.getByText("Inputs changed. Review a new plan before committing."),
+    page.getByText("Inputs changed. Review the updated plan before saving."),
   ).toBeVisible();
   await page
     .getByRole("textbox", { name: /Reason for closing the year/ })
@@ -297,15 +302,16 @@ test("a fiscal year is closed in order from a checklist, with a reason, and show
   await expect(page.getByText("Fiscal year 2024 is closed")).toBeVisible();
   await expect(page.getByText(/12 periods closed, each with its own record/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "The year-end, in order" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Back to the periods" }).last().click();
+  await page.getByRole("button", { name: "Done" }).last().click();
   // The year is closed, so the button that opened the flow is off: focus returns to the year.
   await expect(page.getByRole("heading", { name: "Fiscal year 2024", level: 2 })).toBeFocused();
   await expect(page.getByText("12 of 12 periods closed")).toBeVisible();
-  // The books are closed through the end of the year; each closed month is in the shut list with its report.
+  // The books are closed through the end of the year; each closed month is in its view with its report.
+  await openNow(page);
   await expect(
-    page.getByText(`Books are closed through ${shown.date("2025-09-30")}.`),
+    page.getByText(new RegExp(`^Books are closed through ${shown.date("2025-09-30")}\\.?$`)),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Closed months (12)" }).click();
+  await page.getByRole("tab", { name: "Closed months (12)" }).click();
   for (const label of ["October 2024", "January 2025", "September 2025"])
     await expect(closedMonth(page, label)).toBeVisible();
   await expect(page.getByRole("link", { name: "Closing report" })).toHaveCount(12);
@@ -346,7 +352,7 @@ test("reopening a period names the closes it supersedes, and closing the year ag
   await expect(consequence).toBeVisible();
   await shot(page, "reopen-review");
   await scanBothThemes(page, "reopen review");
-  await page.getByRole("button", { name: "Commit period change" }).click();
+  await page.getByRole("button", { name: "Save period change" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "November 2024 is open again." }),
   ).toBeVisible();
@@ -391,7 +397,7 @@ test("reopening a period names the closes it supersedes, and closing the year ag
   await page.getByRole("button", { name: "Close fiscal year 2024" }).click();
   await expect(page.getByText("Fiscal year 2024 is closed")).toBeVisible();
   await expect(page.getByText(/11 periods closed/)).toBeVisible();
-  await page.getByRole("button", { name: "Back to the periods" }).last().click();
+  await page.getByRole("button", { name: "Done" }).last().click();
   await expect(page.getByText("12 of 12 periods closed")).toBeVisible();
   const done = await listed(request);
   expect(
@@ -423,8 +429,8 @@ test("a reply lost while a year is being closed is resumed after a reload, and n
     await route.abort("failed");
   });
   await page.getByRole("button", { name: "Close fiscal year 2025" }).click();
-  await expect(page.getByText("The result is uncertain")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Resume original request" })).toBeVisible();
+  await expect(page.getByText("Could not confirm whether this saved")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Check status" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Close fiscal year 2025" })).toBeDisabled();
   await page.unroute("**/v1/periods.commitYearEnd");
 
@@ -434,11 +440,11 @@ test("a reply lost while a year is being closed is resumed after a reload, and n
   await expect(
     page.getByRole("heading", { name: "Close fiscal year 2025", level: 2 }),
   ).toBeVisible();
-  await expect(page.getByText("The result is uncertain")).toBeVisible();
-  await page.getByRole("button", { name: "Resume original request" }).click();
+  await expect(page.getByText("Could not confirm whether this saved")).toBeVisible();
+  await page.getByRole("button", { name: "Check status" }).click();
   await expect(page.getByText("Fiscal year 2025 is closed")).toBeVisible();
   await expect(page.getByText(/12 periods closed/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Resume original request" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Check status" })).toHaveCount(0);
 
   const book = await listed(request);
   const closes = book.history.filter((entry) => entry.reason.startsWith("Year end FY2025"));
@@ -486,7 +492,7 @@ test("the screens hold at a phone's width and Home reads the closed books", asyn
   await noSideways(page);
   await shot(page, "year-end-390");
   await scanBothThemes(page, "year-end at 390");
-  await page.getByRole("button", { name: "Back to the periods" }).click();
+  await page.getByRole("button", { name: "Done" }).click();
   await expect(page.getByRole("heading", { name: "Fiscal year 2024", level: 2 })).toBeFocused();
 
   await page.goto("/");

@@ -91,16 +91,23 @@ export function scopedCounts(
 
 const TABS: readonly InboxTab[] = ["review", "ready", "excluded"];
 
-/** What the address asks for: an account (`?account=<chart account id>`, or `?provider=stripe`) and a
- * view (`?tab=ready`, `?tab=excluded`). Home's tiles, Search and the page's own switch link here. An
- * address from before the two lists became one page (`?tab=posted`, `?tab=all`) opens what waits for
- * review: what is posted is in the list of all transactions. */
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** What the address asks for: an account (`?account=<chart account id>`, or `?provider=stripe`),
+ * optional date bounds (`?from=YYYY-MM-DD&to=YYYY-MM-DD`), and a view (`?tab=ready`, `?tab=excluded`).
+ * Home's tiles, Stripe payout matching, Search and the page's own switch link here. An address from
+ * before the two lists became one page (`?tab=posted`, `?tab=all`) opens what waits for review: what
+ * is posted is in the list of all transactions. */
 export function viewFromAddress(search: string): { tab: InboxTab; filters: InboxFilterState } {
   const params = new URLSearchParams(search);
   const provider = params.get("provider");
   const account = params.get("account") ?? (provider ? `${PROVIDER}${provider}` : "");
   const tab = TABS.find((name) => name === params.get("tab")) ?? "review";
-  return { tab, filters: { ...emptyFilters, account } };
+  const rawFrom = params.get("from") ?? "";
+  const rawTo = params.get("to") ?? "";
+  const from = ISO_DATE.test(rawFrom) ? rawFrom : "";
+  const to = ISO_DATE.test(rawTo) ? rawTo : "";
+  return { tab, filters: { ...emptyFilters, account, from, to } };
 }
 
 const queryOf = (params: URLSearchParams): string => {

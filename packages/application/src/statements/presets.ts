@@ -338,6 +338,150 @@ export const CSV_PRESETS: readonly CsvPreset[] = [
       include: { column: { header: "Status" }, values: ["Posted"] },
     },
   },
+  {
+    id: "xero-bank-statement",
+    name: "Xero bank statement export",
+    bank: "Xero",
+    kind: "bank",
+    summary:
+      "Date, Description, Date imported into Xero, Reference, Reconciled, Source, Amount, Balance; from Xero's Bank Reconciliation Excel pack; debits negative",
+    verified: false,
+    basis:
+      "Xero's Bank Reconciliation pack Excel workbook (Bank Statement worksheet): Date, Description, Date imported into Xero, Reference, Reconciled, Source, Amount, Balance",
+    requires: ["date", "description", "date imported into xero", "reconciled", "amount", "balance"],
+    optional: ["reference", "source"],
+    autoDetect: true,
+    mapping: {
+      date: { header: "Date" },
+      dateOrder: "auto",
+      amount: { kind: "signed", amount: { header: "Amount" } },
+      description: [{ header: "Description" }, { header: "Reference", optional: true }],
+      counterparty: { header: "Description", optional: true },
+      balance: { header: "Balance" },
+      include: { column: { header: "Reconciled" }, values: ["Yes", "No"] },
+    },
+  },
+  {
+    id: "rho-export",
+    name: "Rho transactions export",
+    bank: "Rho (Webster Bank)",
+    kind: "bank",
+    summary:
+      "ID, Date, Description, Amount, Account Name, Type, Status, Account Type, Memo, Settlement Date, Statement Descriptor; debits negative; settled rows only",
+    verified: false,
+    basis:
+      "Rho Banking CSV transaction export format: Date, Description, Amount, Status (SETTLED/FAILED), Settlement Date, Statement Descriptor",
+    requires: [
+      "date",
+      "description",
+      "amount",
+      "status",
+      "settlement date",
+      "statement descriptor",
+    ],
+    optional: ["account name", "account type", "type", "memo", "note", "last 4"],
+    autoDetect: true,
+    mapping: {
+      date: { header: "Date" },
+      dateOrder: "auto",
+      amount: { kind: "signed", amount: { header: "Amount" } },
+      description: [
+        { header: "Description" },
+        { header: "Statement Descriptor", optional: true },
+        { header: "Memo", optional: true },
+      ],
+      counterparty: { header: "Description", optional: true },
+      include: {
+        column: { header: "Status" },
+        values: ["SETTLED", "Settled", "Posted", "Completed", "Cleared"],
+      },
+    },
+  },
+  {
+    id: "ramp-card",
+    name: "Ramp corporate card",
+    bank: "Ramp",
+    kind: "card",
+    summary:
+      "Merchant Name, Ramp Category, Transaction Date, Amount, Card Display Name; purchases positive, refunds negative (flipped automatically)",
+    verified: false,
+    basis:
+      "Ramp Card transactions CSV export: Merchant Name, Ramp Category, Transaction Date (MM/DD/YY), Amount (positive charges)",
+    requires: ["merchant name", "ramp category", "transaction date", "amount"],
+    optional: [
+      "card display name",
+      "user",
+      "ramp department",
+      "ramp location",
+      "merchant city",
+      "merchant state",
+    ],
+    autoDetect: true,
+    mapping: {
+      date: { header: "Transaction Date" },
+      dateOrder: "mdy",
+      amount: { kind: "signed", amount: { header: "Amount" }, invert: true },
+      description: [{ header: "Merchant Name" }, { header: "Ramp Category", optional: true }],
+      counterparty: { header: "Merchant Name" },
+    },
+  },
+  {
+    id: "ramp-bank",
+    name: "Ramp business account",
+    bank: "Ramp",
+    kind: "bank",
+    summary:
+      "Type, From, To, Amount, Date, Status, Memo, Source Account; debits negative; completed rows only",
+    verified: false,
+    basis:
+      "Ramp Business Account transfers CSV export (Checking and Reserve): Type, From, To, Amount, Date, Status (COMPLETED/SCHEDULED/ERROR), Source Account",
+    requires: ["type", "from", "to", "amount", "date", "status", "source account"],
+    optional: ["memo", "remark", "recipient", "check number"],
+    autoDetect: true,
+    mapping: {
+      date: { header: "Date" },
+      dateOrder: "ymd",
+      amount: { kind: "signed", amount: { header: "Amount" } },
+      description: [
+        { header: "Type" },
+        { header: "From", optional: true },
+        { header: "To", optional: true },
+        { header: "Memo", optional: true },
+      ],
+      include: {
+        column: { header: "Status" },
+        values: ["COMPLETED", "Completed", "Settled"],
+      },
+    },
+  },
+  {
+    id: "ramp-investment",
+    name: "Ramp investment account",
+    bank: "Ramp",
+    kind: "bank",
+    summary:
+      "Date, Row Type, Type, Security, Investment Account, Amount, Status, Memo; completed rows only",
+    verified: false,
+    basis:
+      "Ramp Investment Account (Treasury MMF) managed-portfolio-history CSV export: Date, Row Type, Type, Security, Investment Account, Amount, Status",
+    requires: ["date", "row type", "type", "investment account", "amount", "status"],
+    optional: ["security", "wallet account", "currency", "memo"],
+    autoDetect: true,
+    mapping: {
+      date: { header: "Date" },
+      dateOrder: "ymd",
+      amount: { kind: "signed", amount: { header: "Amount" } },
+      description: [
+        { header: "Type" },
+        { header: "Security", optional: true },
+        { header: "Memo", optional: true },
+      ],
+      include: {
+        column: { header: "Status" },
+        values: ["COMPLETED", "Completed", "Settled"],
+      },
+    },
+  },
 ];
 
 export function presetById(id: string): CsvPreset | undefined {

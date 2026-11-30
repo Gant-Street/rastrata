@@ -160,7 +160,7 @@ export const recent: readonly ChangeView[] = [
     kind: "period.closed",
     summary: "Closed March 2026 (reason: March is done).",
     by: ACCOUNTANT,
-    how: "Committed a prepared plan",
+    how: "",
     subject: { kind: "period", id: "period_2026_03" },
   }),
   change({

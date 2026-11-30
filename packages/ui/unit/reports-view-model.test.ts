@@ -105,7 +105,7 @@ describe("profit and loss lines with shares of income", () => {
       shares: hasShares,
     } = profitLossLines(coreReports({ share: true }), hrefs, m, options);
     expect(hasShares).toBe(true);
-    expect(columns).toEqual([`${thisRange} · USD`, "% of income"]);
+    expect(columns).toEqual([`${thisRange}, USD`, "% of income"]);
     expect(hints).toEqual([undefined, thisRange]);
     expect(values(row(lines, "4000"))).toEqual(["18400.00", "75.4"]);
     expect(values(row(lines, "4100"))).toEqual(["6000.00", "24.6"]);
@@ -140,11 +140,11 @@ describe("profit and loss lines with shares of income", () => {
       options,
     );
     expect(columns).toEqual([
-      `${thisRange} · USD`,
+      `${thisRange}, USD`,
       "% of income",
-      `${earlierRange} · USD`,
+      `${earlierRange}, USD`,
       "% of income",
-      `Change · USD`,
+      `Change, USD`,
     ]);
     // A screen reader hears which period each share is for.
     expect(hints).toEqual([undefined, thisRange, undefined, earlierRange, undefined]);
@@ -220,7 +220,7 @@ describe("profit and loss lines with shares of income", () => {
   test("a report read without shares has none of this: the columns are what they always were", () => {
     const plain = profitLossLines(coreReports(), hrefs, m, options);
     expect(plain.shares).toBe(false);
-    expect(plain.columns).toEqual([`${thisRange} · USD`]);
+    expect(plain.columns).toEqual([`${thisRange}, USD`]);
     expect(plain.hints).toEqual([undefined]);
     for (const line of plain.lines.filter((entry) => entry.figures))
       expect(line.figures).toHaveLength(1);
@@ -258,7 +258,7 @@ describe("profit and loss lines", () => {
     ]);
     expect(lines.at(-1)).toMatchObject({ kind: "total", label: "Net income" });
     expect(values(lines.at(-1))).toEqual(["13039.60"]);
-    expect(columns).toEqual([`${shown.range("2025-10-01", "2026-03-31")} · USD`]);
+    expect(columns).toEqual([`${shown.range("2025-10-01", "2026-03-31")}, USD`]);
     // The account with no activity is left out, and counted.
     expect(hidden).toBe(1);
     expect(lines.some((line) => line.code === "6900")).toBe(false);
@@ -283,9 +283,9 @@ describe("profit and loss lines", () => {
   test("a comparison adds its own period, the change, and its own links", () => {
     const { lines, columns } = profitLossLines(coreReports({ compare: true }), hrefs, m, options);
     expect(columns).toEqual([
-      `${shown.range("2025-10-01", "2026-03-31")} · USD`,
-      `${shown.range("2025-04-01", "2025-09-30")} · USD`,
-      "Change · USD",
+      `${shown.range("2025-10-01", "2026-03-31")}, USD`,
+      `${shown.range("2025-04-01", "2025-09-30")}, USD`,
+      "Change, USD",
     ]);
     const fees = row(lines, "4000");
     expect(values(fees)).toEqual(["18400.00", "15100.00", "3300.00"]);
@@ -330,15 +330,15 @@ describe("balance sheet lines", () => {
     ]);
     const calculated = lines.filter((line) => line.kind === "calculated");
     expect(calculated.map((line) => line.label)).toEqual([
-      "Retained earnings from earlier fiscal years (calculated)",
-      "Earnings this fiscal year to date (calculated)",
+      "Retained earnings (prior years)",
+      "Current year earnings",
     ]);
-    expect(calculated[0]?.note).toBe(m.views.earningsNote);
+    expect(calculated[0]?.note).toBeUndefined();
     expect(values(calculated[0])).toEqual(["18650.00"]);
     expect(values(calculated[1])).toEqual(["13039.60"]);
     expect(lines.at(-1)).toMatchObject({ kind: "total", label: "Total liabilities and equity" });
     expect(values(lines.at(-1))).toEqual(["39300.00"]);
-    expect(columns).toEqual([`As of ${shown.date("2026-03-31")} · USD`]);
+    expect(columns).toEqual([`As of ${shown.date("2026-03-31")}, USD`]);
     expect(hidden).toBe(1);
     expect(lines.some((line) => line.code === "2300")).toBe(false);
   });
@@ -358,7 +358,7 @@ describe("balance sheet lines", () => {
 
   test("the comparison column is the balance sheet as of the earlier date", () => {
     const { lines, columns } = balanceSheetLines(coreReports({ compare: true }), hrefs, m, options);
-    expect(columns[1]).toBe(`As of ${shown.date("2025-09-30")} · USD`);
+    expect(columns[1]).toBe(`As of ${shown.date("2025-09-30")}, USD`);
     expect(values(row(lines, "1000"))).toEqual(["29800.00", "18000.00", "11800.00"]);
   });
 });
@@ -366,7 +366,7 @@ describe("balance sheet lines", () => {
 describe("trial balance lines", () => {
   test("debits and credits sit in their own columns, a zero side is left blank, and the totals agree", () => {
     const { lines, columns } = trialBalanceLines(coreReports(), hrefs, m, options);
-    expect(columns).toEqual(["Debit · USD", "Credit · USD"]);
+    expect(columns).toEqual(["Debit, USD", "Credit, USD"]);
     expect(values(row(lines, "1000"))).toEqual(["29800.00", undefined]);
     expect(values(row(lines, "2000"))).toEqual([undefined, "1210.40"]);
     const earlier = lines.find((line) => line.kind === "calculated");
@@ -498,7 +498,7 @@ describe("a report by month", () => {
         "Jan 2026",
         "Feb 2026",
         "Mar 2026",
-        "Total · USD",
+        "Total, USD",
       ]);
     });
 

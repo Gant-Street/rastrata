@@ -349,6 +349,23 @@ export const MIGRATIONS: readonly string[] = [
    END;
    CREATE INDEX app_ingest_items_waiting ON app_ingest_items (posted_on)
      WHERE status IN ('new', 'proposed', 'drafted') AND covered_by IS NULL;`,
+  // 11: unsettled bank and corporate card authorizations shown read-only inline in For review until
+  // they post or void. Kept strictly apart from `app_ingest_items`, `app_ingest_tally`, proposals,
+  // and the ledger so temporary holds can never affect balances, reports, or action counts.
+  `CREATE TABLE app_ingest_pending (
+     provider TEXT NOT NULL,
+     account_key TEXT NOT NULL,
+     provider_id TEXT NOT NULL,
+     transacted_on TEXT NOT NULL,
+     cents INTEGER NOT NULL,
+     amount TEXT NOT NULL,
+     currency TEXT NOT NULL,
+     description TEXT NOT NULL,
+     counterparty TEXT,
+     seen_at TEXT NOT NULL,
+     PRIMARY KEY (provider, account_key, provider_id)
+   ) WITHOUT ROWID;
+   CREATE INDEX app_ingest_pending_date ON app_ingest_pending (transacted_on DESC);`,
 ];
 
 export type ItemStatus = "new" | "proposed" | "drafted" | "posted" | "excluded";
@@ -559,4 +576,57 @@ export function sumCents(
     )
     .get(...bindings) as { total: string };
   return BigInt(row.total);
+}
+
+/** Finds a supporting receipt or invoice attached to an unposted or posted inbox item in this book
+ * (imported from a connector such as Ramp, or staged during categorization). Verifies exact SHA-256
+ * membership in parsed attachment arrays so unposted For-review items can preview and download
+ * their supporting files safely before posting. */
+export function findInboxAttachedEvidence(
+  store: ApplicationStore,
+  sha256: string,
+): { readonly filename: string | null } | null {
+  if (!/^[0-9a-f]{64}$/.test(sha256)) return null;
+  const rows = store
+    .query(
+      "SELECT line, decision FROM app_ingest_items WHERE instr(line, ?) > 0 OR (decision IS NOT NULL AND instr(decision, ?) > 0) LIMIT 20",
+    )
+    .all(sha256, sha256) as { line: string; decision: string | null }[];
+  for (const row of rows) {
+    try {
+      const parsedLine = JSON.parse(row.line) as {
+        attachments?: readonly { sha256?: unknown; filename?: unknown }[];
+      };
+      const match = parsedLine.attachments?.find((att) => att?.sha256 === sha256);
+      if (match) {
+        return {
+          filename:
+            typeof match.filename === "string" && match.filename.trim().length > 0
+              ? match.filename
+              : null,
+        };
+      }
+    } catch {
+      // Ignore unparseable rows.
+    }
+    if (row.decision) {
+      try {
+        const parsedDecision = JSON.parse(row.decision) as {
+          enrichment?: { attachments?: readonly { sha256?: unknown; filename?: unknown }[] };
+        };
+        const match = parsedDecision.enrichment?.attachments?.find((att) => att?.sha256 === sha256);
+        if (match) {
+          return {
+            filename:
+              typeof match.filename === "string" && match.filename.trim().length > 0
+                ? match.filename
+                : null,
+          };
+        }
+      } catch {
+        // Ignore unparseable decision blobs.
+      }
+    }
+  }
+  return null;
 }

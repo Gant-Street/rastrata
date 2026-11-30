@@ -72,6 +72,13 @@
   margin: 0;
 }
 
+/* The figure and the info button that opens the facts behind it, on one line. */
+.rt-rules-decided-row {
+  display: flex;
+  align-items: center;
+  gap: var(--rt-space-2);
+}
+
 .rt-rules-figure-state p {
   margin: 0 0 var(--rt-space-2);
 }
@@ -115,6 +122,16 @@
   padding-inline-start: 1.25rem;
   font-size: 0.8125rem;
   color: var(--rt-muted);
+}
+
+/* The facts in their floating panel: a little wider than a hint, the rows of a figure. */
+.rt-rules-facts-pop {
+  max-width: min(24rem, calc(100vw - 2rem));
+}
+
+.rt-rules-facts-pop .rt-rules-caveat,
+.rt-rules-facts-pop .rt-hint {
+  margin: var(--rt-space-2) 0 0;
 }
 
 /* ---- The list ------------------------------------------------------------------------------- */
@@ -241,16 +258,19 @@
   font-variant-numeric: tabular-nums lining-nums;
 }
 
-.rt-rules-used .rt-details {
-  margin-top: var(--rt-space-1);
-  font-weight: 400;
-  text-align: start;
+/* The match count is the button that opens the rule's figures: a figure, so mono and right-aligned, and the
+   row stays one line tall. */
+.rt-rules-used .rt-button {
+  margin-inline-end: -0.5rem;
+  font-family: var(--rt-mono);
+  font-weight: 500;
+  white-space: nowrap;
 }
 
 .rt-rules-performance {
   display: grid;
   gap: 0.125rem;
-  margin: 0 0 var(--rt-space-2);
+  margin: 0;
 }
 
 .rt-rules-performance > div {
@@ -294,6 +314,7 @@
   height: 1.5rem;
   padding: 0.125rem;
   border: 2px solid var(--rt-ink);
+  border-radius: 999px;
   background: var(--rt-paper);
 }
 
@@ -304,6 +325,7 @@
 .rt-rules-switch-thumb {
   width: 1rem;
   height: 1rem;
+  border-radius: 999px;
   background: var(--rt-ink);
   transition: transform var(--rt-motion);
 }
@@ -727,23 +749,20 @@
 
 /* ---- Try a line ------------------------------------------------------------------------------ */
 
-/* The fold is a section of the page here, so its hairline and its words are a section's. */
-.rt-rules-try {
-  padding-top: var(--rt-space-2);
-  border-top-color: var(--rt-ink);
+/* The editor's side is two tabs, what the rule matches and one transaction tried against it; the tab list
+   sits right under the sheet's rule. */
+.rt-rules-editor-aside > .rt-tabs [data-scope="tabs"][data-part="list"] {
+  margin-top: calc(-1 * var(--rt-space-2));
 }
 
-.rt-rules-try > .rt-details-head > .rt-details-toggle {
-  font-size: 1rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+.rt-rules-editor-aside > .rt-tabs [data-scope="tabs"][data-part="content"] {
+  padding-bottom: 0;
 }
 
 .rt-rules-try-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--rt-space-3);
-  padding-top: var(--rt-space-2);
 }
 
 .rt-rules-try-body p {
@@ -792,12 +811,12 @@
 
 /* ---- The classifier --------------------------------------------------------------------------- */
 
+/* One bar under the rules: the switch, one line on what it has learned, and the one button when it is needed. */
 .rt-rules-classifier {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--rt-space-3);
-  max-width: 62rem;
-  padding: clamp(1rem, 2.5vw, 1.5rem);
+  padding: 0.875rem clamp(1rem, 2.5vw, 1.25rem);
   background: var(--rt-paper);
   border: 1px solid var(--rt-sheet-border);
   border-top: var(--rt-rule);
@@ -808,21 +827,26 @@
   margin: 0;
 }
 
-.rt-rules-classifier-head {
+.rt-rules-classifier-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--rt-space-3);
+  gap: var(--rt-space-2) var(--rt-space-4);
+}
+
+.rt-rules-classifier-label {
+  font-weight: 600;
 }
 
 .rt-rules-classifier-status {
-  display: grid;
-  justify-items: start;
-  gap: var(--rt-space-1);
+  flex: 1 1 16rem;
+  min-width: 0;
+  font-size: 0.875rem;
+  color: var(--rt-muted);
 }
 
-.rt-rules-classifier-status .rt-button {
-  margin-top: var(--rt-space-2);
+.rt-rules-classifier-note {
+  flex-basis: 100%;
 }
 
 .rt-rules-evaluation {

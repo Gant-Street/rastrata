@@ -14,6 +14,7 @@ import {
   text,
   type Schema,
 } from "../../schema-kit.ts";
+import { TAX_TAGS } from "../entries/schema.ts";
 import type { SliceSchema } from "../types.ts";
 
 /** The wire shapes of the Inbox. Two conventions run through them:
@@ -102,6 +103,8 @@ const definitions: Record<string, Schema> = {
       counterparty: text(1000),
       reference: text(500),
       runningBalance: signedMoney,
+      memo: text(2000),
+      attachments: array(ref("EntryAttachmentInput"), 10),
       legs: array(ref("InboxEventLeg"), 100),
       links: array(ref("InboxLink"), 20),
     },
@@ -125,6 +128,17 @@ const definitions: Record<string, Schema> = {
     reason: text(500),
     at: instant,
   }),
+  InboxEnrichment: object(
+    {
+      workpaper: text(16_000),
+      externalRef: text(200),
+      payeeId: id,
+      taxTag: { type: "string", enum: TAX_TAGS },
+      businessPct: { type: "integer", minimum: 0, maximum: 100 },
+      attachments: array(ref("EntryAttachmentInput"), 20),
+    },
+    [],
+  ),
   InboxDecision: object(
     {
       kind: { type: "string", enum: ["categorize", "accept", "match", "exclude", "covered"] },
@@ -143,6 +157,7 @@ const definitions: Record<string, Schema> = {
       legs: array(ref("InboxLeg"), 100),
       narration: text(1000),
       reason: text(500),
+      enrichment: ref("InboxEnrichment"),
     },
     ["kind", "by", "at"],
   ),
@@ -210,16 +225,49 @@ const definitions: Record<string, Schema> = {
       postable: count,
       /** Excluded lines dated before a source's cutover date or caught up, kept for provenance. */
       beforeCutover: count,
+      /** Unsettled bank and card authorizations currently pending (read-only; never included in toReview). */
+      pending: count,
     },
     ["total", "new", "proposed", "drafted", "posted", "excluded", "toReview", "beforeCutover"],
   ),
-  InboxPage: object({
-    items: array(ref("InboxItem"), 200),
-    count,
-    page,
-    pageSize: { type: "integer", minimum: 1, maximum: 200 },
-    counts: ref("InboxCounts"),
-  }),
+  InboxPendingItem: object(
+    {
+      id: text(600),
+      provider: text(32),
+      accountKey: text(200),
+      providerId: text(256),
+      ledgerAccountId: nullable(id),
+      date,
+      amount: signedMoney,
+      currency: text(3),
+      description: text(4000),
+      counterparty: text(1000),
+      seenAt: instant,
+    },
+    [
+      "id",
+      "provider",
+      "accountKey",
+      "providerId",
+      "ledgerAccountId",
+      "date",
+      "amount",
+      "currency",
+      "description",
+      "seenAt",
+    ],
+  ),
+  InboxPage: object(
+    {
+      items: array(ref("InboxItem"), 200),
+      pending: array(ref("InboxPendingItem"), 200),
+      count,
+      page,
+      pageSize: { type: "integer", minimum: 1, maximum: 200 },
+      counts: ref("InboxCounts"),
+    },
+    ["items", "count", "page", "pageSize", "counts"],
+  ),
   InboxListInput: object(
     {
       filter: ref("InboxFilter"),
@@ -322,6 +370,18 @@ const definitions: Record<string, Schema> = {
       accountId: id,
       splits: { ...array(ref("InboxSplit"), 20), minItems: 1 },
       narration: text(1000),
+      /** Optional supporting workpaper rationale carried onto the draft and posted entry. */
+      workpaper: text(16_000),
+      /** Optional external invoice, order or check reference carried onto the posted entry. */
+      externalRef: text(200),
+      /** Optional canonical payee attribution override for Payees & 1099 reports. */
+      payeeId: id,
+      /** Optional structured CPA tax-preparation tag carried onto the posted entry. */
+      taxTag: { type: "string", enum: TAX_TAGS },
+      /** Optional documented business-use percentage (0..100) carried onto the posted entry. */
+      businessPct: { type: "integer", minimum: 0, maximum: 100 },
+      /** Optional receipts or invoices uploaded via POST /v1/uploads with X-Upload-For: evidence. */
+      attachments: array(ref("EntryAttachmentInput"), 20),
       allowDuplicate,
     },
     [],

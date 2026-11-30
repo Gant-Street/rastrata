@@ -354,20 +354,21 @@ type JournalSource struct {
 }
 
 type JournalEntry struct {
-	ID                string         `json:"id"`
-	Kind              string         `json:"kind"`
-	Date              string         `json:"date"`
-	Narration         string         `json:"narration"`
-	RecordedAt        string         `json:"recordedAt"`
-	PostingSequence   string         `json:"postingSequence"`
-	BookRevision      string         `json:"bookRevision"`
-	ViewedAtRevision  string         `json:"viewedAtRevision"`
-	Currency          string         `json:"currency"`
-	Correction        *Correction    `json:"correction"`
-	Source            *JournalSource `json:"source,omitempty"`
-	EvidenceReference *string        `json:"evidenceReference,omitempty"`
-	Workpaper         *string        `json:"workpaper,omitempty"`
-	Lines             []EntryLine    `json:"lines"`
+	ID                string               `json:"id"`
+	Kind              string               `json:"kind"`
+	Date              string               `json:"date"`
+	Narration         string               `json:"narration"`
+	RecordedAt        string               `json:"recordedAt"`
+	PostingSequence   string               `json:"postingSequence"`
+	BookRevision      string               `json:"bookRevision"`
+	ViewedAtRevision  string               `json:"viewedAtRevision"`
+	Currency          string               `json:"currency"`
+	Correction        *Correction          `json:"correction"`
+	Source            *JournalSource       `json:"source,omitempty"`
+	EvidenceReference *string              `json:"evidenceReference,omitempty"`
+	Workpaper         *string              `json:"workpaper,omitempty"`
+	Annotation        *EntryAnnotationView `json:"annotation,omitempty"`
+	Lines             []EntryLine          `json:"lines"`
 }
 
 type OperationStatus struct {
@@ -1463,6 +1464,54 @@ type BookUpdateResult struct {
 	PreviousName *string      `json:"previousName"`
 }
 
+type EntryAttachmentInput struct {
+	Sha256   string  `json:"sha256"`
+	Kind     string  `json:"kind"`
+	Filename *string `json:"filename,omitempty"`
+	Summary  *string `json:"summary,omitempty"`
+}
+
+type EntryAttachmentView struct {
+	Sha256     string  `json:"sha256"`
+	Kind       string  `json:"kind"`
+	Filename   *string `json:"filename"`
+	MediaType  string  `json:"mediaType"`
+	Size       int     `json:"size"`
+	Summary    *string `json:"summary"`
+	AttachedAt string  `json:"attachedAt"`
+	AttachedBy string  `json:"attachedBy"`
+}
+
+type EntryAnnotationView struct {
+	JournalID   string                `json:"journalId"`
+	Workpaper   *string               `json:"workpaper"`
+	ExternalRef *string               `json:"externalRef"`
+	PayeeID     *string               `json:"payeeId"`
+	TaxTag      *string               `json:"taxTag"`
+	BusinessPct *int                  `json:"businessPct"`
+	Attachments []EntryAttachmentView `json:"attachments"`
+	UpdatedAt   string                `json:"updatedAt"`
+	UpdatedBy   string                `json:"updatedBy"`
+}
+
+type EntryAnnotateInput struct {
+	JournalID   string                  `json:"journalId"`
+	Workpaper   *string                 `json:"workpaper,omitempty"`
+	ExternalRef *string                 `json:"externalRef,omitempty"`
+	PayeeID     *string                 `json:"payeeId,omitempty"`
+	TaxTag      *string                 `json:"taxTag,omitempty"`
+	BusinessPct *int                    `json:"businessPct,omitempty"`
+	Attachments *[]EntryAttachmentInput `json:"attachments,omitempty"`
+}
+
+type EntryAnnotationReadInput struct {
+	JournalID string `json:"journalId"`
+}
+
+type EntryAnnotationReadResult struct {
+	Annotation *EntryAnnotationView `json:"annotation"`
+}
+
 type HistoryMapping struct {
 	Account string  `json:"account"`
 	To      *string `json:"to,omitempty"`
@@ -1644,20 +1693,22 @@ type InboxEventLeg struct {
 }
 
 type InboxLine struct {
-	Kind           string           `json:"kind"`
-	Provider       string           `json:"provider"`
-	AccountKey     string           `json:"accountKey"`
-	ProviderID     *string          `json:"providerId,omitempty"`
-	RawIndex       int              `json:"rawIndex"`
-	Date           string           `json:"date"`
-	Amount         string           `json:"amount"`
-	Currency       string           `json:"currency"`
-	Description    string           `json:"description"`
-	Counterparty   *string          `json:"counterparty,omitempty"`
-	Reference      *string          `json:"reference,omitempty"`
-	RunningBalance *string          `json:"runningBalance,omitempty"`
-	Legs           *[]InboxEventLeg `json:"legs,omitempty"`
-	Links          *[]InboxLink     `json:"links,omitempty"`
+	Kind           string                  `json:"kind"`
+	Provider       string                  `json:"provider"`
+	AccountKey     string                  `json:"accountKey"`
+	ProviderID     *string                 `json:"providerId,omitempty"`
+	RawIndex       int                     `json:"rawIndex"`
+	Date           string                  `json:"date"`
+	Amount         string                  `json:"amount"`
+	Currency       string                  `json:"currency"`
+	Description    string                  `json:"description"`
+	Counterparty   *string                 `json:"counterparty,omitempty"`
+	Reference      *string                 `json:"reference,omitempty"`
+	RunningBalance *string                 `json:"runningBalance,omitempty"`
+	Memo           *string                 `json:"memo,omitempty"`
+	Attachments    *[]EntryAttachmentInput `json:"attachments,omitempty"`
+	Legs           *[]InboxEventLeg        `json:"legs,omitempty"`
+	Links          *[]InboxLink            `json:"links,omitempty"`
 }
 
 type InboxSuggestion struct {
@@ -1675,17 +1726,27 @@ type InboxExclusion struct {
 	At     string `json:"at"`
 }
 
+type InboxEnrichment struct {
+	Workpaper   *string                 `json:"workpaper,omitempty"`
+	ExternalRef *string                 `json:"externalRef,omitempty"`
+	PayeeID     *string                 `json:"payeeId,omitempty"`
+	TaxTag      *string                 `json:"taxTag,omitempty"`
+	BusinessPct *int                    `json:"businessPct,omitempty"`
+	Attachments *[]EntryAttachmentInput `json:"attachments,omitempty"`
+}
+
 type InboxDecision struct {
-	Kind       string       `json:"kind"`
-	By         string       `json:"by"`
-	Principal  *string      `json:"principal,omitempty"`
-	CoveredBy  *string      `json:"coveredBy,omitempty"`
-	Links      *[]InboxLink `json:"links,omitempty"`
-	At         string       `json:"at"`
-	ProposalID *string      `json:"proposalId,omitempty"`
-	Legs       *[]InboxLeg  `json:"legs,omitempty"`
-	Narration  *string      `json:"narration,omitempty"`
-	Reason     *string      `json:"reason,omitempty"`
+	Kind       string           `json:"kind"`
+	By         string           `json:"by"`
+	Principal  *string          `json:"principal,omitempty"`
+	CoveredBy  *string          `json:"coveredBy,omitempty"`
+	Links      *[]InboxLink     `json:"links,omitempty"`
+	At         string           `json:"at"`
+	ProposalID *string          `json:"proposalId,omitempty"`
+	Legs       *[]InboxLeg      `json:"legs,omitempty"`
+	Narration  *string          `json:"narration,omitempty"`
+	Reason     *string          `json:"reason,omitempty"`
+	Enrichment *InboxEnrichment `json:"enrichment,omitempty"`
 }
 
 type InboxCover struct {
@@ -1730,14 +1791,30 @@ type InboxCounts struct {
 	Covered       *int `json:"covered,omitempty"`
 	Postable      *int `json:"postable,omitempty"`
 	BeforeCutover int  `json:"beforeCutover"`
+	Pending       *int `json:"pending,omitempty"`
+}
+
+type InboxPendingItem struct {
+	ID              string  `json:"id"`
+	Provider        string  `json:"provider"`
+	AccountKey      string  `json:"accountKey"`
+	ProviderID      string  `json:"providerId"`
+	LedgerAccountID *string `json:"ledgerAccountId"`
+	Date            string  `json:"date"`
+	Amount          string  `json:"amount"`
+	Currency        string  `json:"currency"`
+	Description     string  `json:"description"`
+	Counterparty    *string `json:"counterparty,omitempty"`
+	SeenAt          string  `json:"seenAt"`
 }
 
 type InboxPage struct {
-	Items    []InboxItem `json:"items"`
-	Count    int         `json:"count"`
-	Page     int         `json:"page"`
-	PageSize int         `json:"pageSize"`
-	Counts   InboxCounts `json:"counts"`
+	Items    []InboxItem         `json:"items"`
+	Pending  *[]InboxPendingItem `json:"pending,omitempty"`
+	Count    int                 `json:"count"`
+	Page     int                 `json:"page"`
+	PageSize int                 `json:"pageSize"`
+	Counts   InboxCounts         `json:"counts"`
 }
 
 type InboxListInput struct {
@@ -1813,14 +1890,20 @@ type InboxSplit struct {
 }
 
 type InboxCategorizeInput struct {
-	ItemIds        *[]string     `json:"itemIds,omitempty"`
-	Filter         *InboxFilter  `json:"filter,omitempty"`
-	ExpectedCount  *int          `json:"expectedCount,omitempty"`
-	Limit          *int          `json:"limit,omitempty"`
-	AccountID      *string       `json:"accountId,omitempty"`
-	Splits         *[]InboxSplit `json:"splits,omitempty"`
-	Narration      *string       `json:"narration,omitempty"`
-	AllowDuplicate *bool         `json:"allowDuplicate,omitempty"`
+	ItemIds        *[]string               `json:"itemIds,omitempty"`
+	Filter         *InboxFilter            `json:"filter,omitempty"`
+	ExpectedCount  *int                    `json:"expectedCount,omitempty"`
+	Limit          *int                    `json:"limit,omitempty"`
+	AccountID      *string                 `json:"accountId,omitempty"`
+	Splits         *[]InboxSplit           `json:"splits,omitempty"`
+	Narration      *string                 `json:"narration,omitempty"`
+	Workpaper      *string                 `json:"workpaper,omitempty"`
+	ExternalRef    *string                 `json:"externalRef,omitempty"`
+	PayeeID        *string                 `json:"payeeId,omitempty"`
+	TaxTag         *string                 `json:"taxTag,omitempty"`
+	BusinessPct    *int                    `json:"businessPct,omitempty"`
+	Attachments    *[]EntryAttachmentInput `json:"attachments,omitempty"`
+	AllowDuplicate *bool                   `json:"allowDuplicate,omitempty"`
 }
 
 type InboxAcceptInput struct {
@@ -2948,17 +3031,19 @@ type PluginKeyValue struct {
 }
 
 type PluginBankLineInput struct {
-	AccountKey     string  `json:"accountKey"`
-	ProviderID     *string `json:"providerId,omitempty"`
-	RawIndex       int     `json:"rawIndex"`
-	PostedOn       string  `json:"postedOn"`
-	Amount         string  `json:"amount"`
-	Currency       string  `json:"currency"`
-	Description    string  `json:"description"`
-	Counterparty   *string `json:"counterparty,omitempty"`
-	Reference      *string `json:"reference,omitempty"`
-	RunningBalance *string `json:"runningBalance,omitempty"`
-	Excerpt        *string `json:"excerpt,omitempty"`
+	AccountKey     string                  `json:"accountKey"`
+	ProviderID     *string                 `json:"providerId,omitempty"`
+	RawIndex       int                     `json:"rawIndex"`
+	PostedOn       string                  `json:"postedOn"`
+	Amount         string                  `json:"amount"`
+	Currency       string                  `json:"currency"`
+	Description    string                  `json:"description"`
+	Counterparty   *string                 `json:"counterparty,omitempty"`
+	Reference      *string                 `json:"reference,omitempty"`
+	RunningBalance *string                 `json:"runningBalance,omitempty"`
+	Memo           *string                 `json:"memo,omitempty"`
+	Attachments    *[]EntryAttachmentInput `json:"attachments,omitempty"`
+	Excerpt        *string                 `json:"excerpt,omitempty"`
 }
 
 type PluginLedgerEventInput struct {
@@ -2981,6 +3066,16 @@ type PluginBalanceCheckInput struct {
 	AccountKey string `json:"accountKey"`
 	AsOf       string `json:"asOf"`
 	Balance    string `json:"balance"`
+}
+
+type PluginPendingLineInput struct {
+	AccountKey   string  `json:"accountKey"`
+	ProviderID   string  `json:"providerId"`
+	TransactedOn string  `json:"transactedOn"`
+	Amount       string  `json:"amount"`
+	Currency     string  `json:"currency"`
+	Description  string  `json:"description"`
+	Counterparty *string `json:"counterparty,omitempty"`
 }
 
 type PluginListInput struct {
@@ -3016,6 +3111,8 @@ type PluginPushInput struct {
 	RawSha256       string                     `json:"rawSha256"`
 	FetchedAt       *string                    `json:"fetchedAt,omitempty"`
 	BankLines       *[]PluginBankLineInput     `json:"bankLines,omitempty"`
+	PendingLines    *[]PluginPendingLineInput  `json:"pendingLines,omitempty"`
+	ReplacePending  *bool                      `json:"replacePending,omitempty"`
 	Events          *[]PluginLedgerEventInput  `json:"events,omitempty"`
 	Balances        *[]PluginBalanceCheckInput `json:"balances,omitempty"`
 	Cursor          *string                    `json:"cursor,omitempty"`
@@ -5493,6 +5590,7 @@ type StripeKey struct {
 
 type StripeAccountInfo struct {
 	ID              string  `json:"id"`
+	DisplayName     *string `json:"displayName,omitempty"`
 	DefaultCurrency string  `json:"defaultCurrency"`
 	TimeZone        *string `json:"timeZone"`
 }
@@ -5566,22 +5664,23 @@ type StripeStatusInput struct {
 }
 
 type StripeStatus struct {
-	Configured   bool                  `json:"configured"`
-	BookCurrency string                `json:"bookCurrency"`
-	FetchedBy    *string               `json:"fetchedBy,omitempty"`
-	Mode         *string               `json:"mode,omitempty"`
-	Link         *StripeConnectionLink `json:"link,omitempty"`
-	Key          StripeKey             `json:"key"`
-	Settings     *StripeSettings       `json:"settings"`
-	Roles        []StripeRoleStatus    `json:"roles"`
-	Account      *StripeAccountInfo    `json:"account"`
-	LastSync     *StripeSyncRun        `json:"lastSync"`
-	LastRead     *StripeSyncRun        `json:"lastRead,omitempty"`
-	History      []StripeSyncRun       `json:"history"`
-	Through      *string               `json:"through"`
-	Balance      StripeBalanceCheck    `json:"balance"`
-	Payouts      StripePayoutCounts    `json:"payouts"`
-	Held         StripeHeld            `json:"held"`
+	Configured      bool                  `json:"configured"`
+	BookCurrency    string                `json:"bookCurrency"`
+	FetchedBy       *string               `json:"fetchedBy,omitempty"`
+	Mode            *string               `json:"mode,omitempty"`
+	Link            *StripeConnectionLink `json:"link,omitempty"`
+	Key             StripeKey             `json:"key"`
+	Settings        *StripeSettings       `json:"settings"`
+	DefaultSyncFrom *string               `json:"defaultSyncFrom,omitempty"`
+	Roles           []StripeRoleStatus    `json:"roles"`
+	Account         *StripeAccountInfo    `json:"account"`
+	LastSync        *StripeSyncRun        `json:"lastSync"`
+	LastRead        *StripeSyncRun        `json:"lastRead,omitempty"`
+	History         []StripeSyncRun       `json:"history"`
+	Through         *string               `json:"through"`
+	Balance         StripeBalanceCheck    `json:"balance"`
+	Payouts         StripePayoutCounts    `json:"payouts"`
+	Held            StripeHeld            `json:"held"`
 }
 
 type StripeSyncInput struct {
@@ -6505,6 +6604,14 @@ func (c *Client) TaxLinesList(ctx context.Context, input TaxLinesInput, operatio
 
 func (c *Client) JournalPost(ctx context.Context, input JournalPostInput, operationID string) (JournalPostResult, error) {
 	return typedCall[JournalPostResult](ctx, c, "journal.post", input, operationID)
+}
+
+func (c *Client) EntriesAnnotate(ctx context.Context, input EntryAnnotateInput, operationID string) (EntryAnnotationView, error) {
+	return typedCall[EntryAnnotationView](ctx, c, "entries.annotate", input, operationID)
+}
+
+func (c *Client) EntriesAnnotation(ctx context.Context, input EntryAnnotationReadInput, operationID string) (EntryAnnotationReadResult, error) {
+	return typedCall[EntryAnnotationReadResult](ctx, c, "entries.annotation", input, operationID)
 }
 
 func (c *Client) InboxUndo(ctx context.Context, input InboxUndoInput, operationID string) (InboxUndoReport, error) {

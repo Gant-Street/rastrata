@@ -110,12 +110,15 @@ export const STRIPE_MIGRATIONS: readonly string[] = [
   ALTER TABLE stripe_connection ADD COLUMN link_account TEXT;
   ALTER TABLE stripe_connection ADD COLUMN link_live INTEGER;
   ALTER TABLE stripe_connection ADD COLUMN linked_at TEXT`,
+  // 4: the connected Stripe account's display name (from settings.dashboard.display_name or business_profile.name).
+  `ALTER TABLE stripe_connection ADD COLUMN display_name TEXT`,
 ];
 
 export type StripeMode = "live" | "test";
 
 export interface ConnectionRow {
   readonly accountId: string | null;
+  readonly displayName: string | null;
   readonly defaultCurrency: string | null;
   readonly timeZone: string | null;
   readonly cursor: string | null;
@@ -248,6 +251,7 @@ export class StripeStore {
     const row = this.db.query("SELECT * FROM stripe_connection WHERE id=1").get() as Raw | null;
     return {
       accountId: text(row?.account_id),
+      displayName: text(row?.display_name),
       defaultCurrency: text(row?.default_currency),
       timeZone: text(row?.time_zone),
       cursor: text(row?.cursor),
@@ -268,13 +272,14 @@ export class StripeStore {
     accountId: string,
     defaultCurrency: string | null,
     timeZone: string | null,
+    displayName: string | null = null,
   ): void {
     this.ensureConnection();
     this.db
       .query(
-        "UPDATE stripe_connection SET account_id=COALESCE(account_id, ?), default_currency=?, time_zone=? WHERE id=1",
+        "UPDATE stripe_connection SET account_id=COALESCE(account_id, ?), default_currency=?, time_zone=?, display_name=COALESCE(?, display_name) WHERE id=1",
       )
-      .run(accountId, defaultCurrency, timeZone);
+      .run(accountId, defaultCurrency, timeZone, displayName);
   }
   /** The mode is learned once and never changes: test data and real data are never in the same books. */
   rememberMode(mode: StripeMode): void {

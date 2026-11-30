@@ -2,18 +2,23 @@ import { readAccountTags } from "../../account-tags.ts";
 import { type ApplicationAccess, describePrincipal } from "../../agent/principal.ts";
 import { expiryFrom, issuePluginToken, normalizeLabel } from "../../agent/token.ts";
 import { ApplicationError } from "../../errors.ts";
-import { isCalendarDate, sanitizeText } from "../../ingest/text.ts";
+import { isCalendarDate, sanitizeMultilineText, sanitizeText } from "../../ingest/text.ts";
 import type {
   BalanceCheck,
   BankLine,
   IngestBatch,
   IngestLine,
   LedgerEvent,
+  LineAttachment,
+  LineAttachmentKind,
 } from "../../ingest-types.ts";
 import { formatMoney, isMoney, parseMoney } from "../../money.ts";
 import type { ApplicationService } from "../../service.ts";
 import { blobInfo } from "../ingest/blobs.ts";
+import { type PendingLineInput, replacePending, upsertPending } from "../ingest/pending.ts";
 import { ingestPort } from "../ingest/port.ts";
+import { ingestRuntime } from "../ingest/store.ts";
+import { EVIDENCE_MEDIA_TYPES } from "../statements/uploads.ts";
 import type { SliceHandlers } from "../types.ts";
 import { resolvePluginRoles } from "./proposer.ts";
 import {
@@ -277,6 +282,7 @@ function tokenSummary(record: PluginTokenRecord, now: Date) {
 }
 
 function buildIngestLines(
+  service: ApplicationService,
   install: PluginInstallRecord,
   rawBankLines: readonly Record<string, unknown>[],
   rawEvents: readonly Record<string, unknown>[],
@@ -310,15 +316,73 @@ function buildIngestLines(
     if (!isCalendarDate(postedOn)) {
       throw new ApplicationError(
         "invalid_input",
-        `Invalid postedOn date "${postedOn}" on bankLine (rawIndex ${String(item.rawIndex)}).`,
+        `Invalid date "${postedOn}" on line ${Number(item.rawIndex) + 1}.`,
       );
     }
     if (!isMoney(amount) || amount === "-0.00") {
       throw new ApplicationError(
         "invalid_input",
-        `Invalid amount "${amount}" on bankLine (rawIndex ${String(item.rawIndex)}).`,
+        `Invalid amount "${amount}" on line ${Number(item.rawIndex) + 1}.`,
       );
     }
+    const rawAttachments = item.attachments as
+      | { sha256: string; kind: LineAttachmentKind; filename?: string; summary?: string }[]
+      | undefined;
+    const attachments: LineAttachment[] = [];
+    if (rawAttachments && rawAttachments.length > 0) {
+      const seen = new Set<string>();
+      for (const [attIndex, att] of rawAttachments.entries()) {
+        const info = blobInfo(service.store, att.sha256);
+        if (!info) {
+          throw new ApplicationError(
+            "evidence_not_uploaded",
+            `A supporting file on line ${Number(item.rawIndex) + 1} has not been uploaded to this book yet. Upload it first, then retry the sync.`,
+            400,
+            [
+              {
+                path: `bankLines[${String(item.rawIndex)}].attachments[${attIndex}].sha256`,
+                message: "File not uploaded",
+              },
+            ],
+          );
+        }
+        if (!EVIDENCE_MEDIA_TYPES.has(info.mediaType)) {
+          throw new ApplicationError(
+            "media_type_unsupported",
+            `Blob ${att.sha256.slice(0, 12)} has media type ${info.mediaType}, which is not an evidence attachment.`,
+            415,
+            [
+              {
+                path: `bankLines[${String(item.rawIndex)}].attachments[${attIndex}].sha256`,
+                message: "Not an evidence media type",
+              },
+            ],
+          );
+        }
+        if (seen.has(info.sha256)) continue;
+        seen.add(info.sha256);
+        const filename =
+          att.filename !== undefined
+            ? sanitizeText(att.filename, 200) || undefined
+            : info.name
+              ? sanitizeText(info.name, 200) || undefined
+              : undefined;
+        const summary =
+          att.summary !== undefined
+            ? sanitizeMultilineText(att.summary, 2000) || undefined
+            : undefined;
+        attachments.push({
+          sha256: info.sha256,
+          kind: att.kind,
+          ...(filename !== undefined ? { filename } : {}),
+          ...(summary !== undefined ? { summary } : {}),
+        });
+      }
+    }
+    const memo =
+      typeof item.memo === "string"
+        ? sanitizeMultilineText(item.memo, 2000) || undefined
+        : undefined;
     const line: BankLine = {
       kind: "bankLine",
       provider: install.pluginId,
@@ -336,6 +400,8 @@ function buildIngestLines(
         ? { reference: sanitizeText(item.reference, 200) }
         : {}),
       ...(typeof item.runningBalance === "string" ? { runningBalance: item.runningBalance } : {}),
+      ...(memo !== undefined ? { memo } : {}),
+      ...(attachments.length > 0 ? { attachments } : {}),
       ...(typeof item.excerpt === "string" ? { excerpt: item.excerpt } : {}),
     };
     lines.push(line);
@@ -508,7 +574,7 @@ export const pluginsHandlers: SliceHandlers = {
       if (!install.enabled) {
         throw new ApplicationError(
           "plugin_disabled",
-          `Plugin "${pluginId}" is disabled. Enable it with plugins.configure before syncing.`,
+          `Plugin "${pluginId}" is disabled. Enable it in settings before syncing.`,
           409,
         );
       }
@@ -518,13 +584,15 @@ export const pluginsHandlers: SliceHandlers = {
       if (!raw) {
         throw new ApplicationError(
           "upload_not_found",
-          `Raw payload ${rawSha256.slice(0, 12)} is not archived in this book. Upload it first via POST /v1/uploads with X-Upload-For: plugin.`,
+          "The raw sync file has not been uploaded to this book yet. Upload it first, then retry the sync.",
           404,
         );
       }
 
       const rawBankLines = (input.bankLines as Record<string, unknown>[] | undefined) ?? [];
       const rawEvents = (input.events as Record<string, unknown>[] | undefined) ?? [];
+      const rawPendingLines = (input.pendingLines as Record<string, unknown>[] | undefined) ?? [];
+      const replacePendingSnapshot = input.replacePending === true;
       if (rawBankLines.length + rawEvents.length > 500) {
         throw new ApplicationError(
           "invalid_input",
@@ -532,7 +600,47 @@ export const pluginsHandlers: SliceHandlers = {
         );
       }
 
-      const { lines, clearingPayouts } = buildIngestLines(install, rawBankLines, rawEvents);
+      const pendingByAccount = new Map<string, PendingLineInput[]>();
+      for (const rawPending of rawPendingLines) {
+        const accountKey = sanitizeText(String(rawPending.accountKey ?? ""), 200);
+        const providerId = sanitizeText(String(rawPending.providerId ?? ""), 200);
+        const transactedOn = String(rawPending.transactedOn ?? "");
+        const amount = String(rawPending.amount ?? "");
+        const currency = String(rawPending.currency ?? "").toUpperCase();
+        const description = sanitizeText(String(rawPending.description ?? ""), 500);
+        const counterparty =
+          typeof rawPending.counterparty === "string"
+            ? sanitizeText(rawPending.counterparty, 200)
+            : undefined;
+        if (
+          !accountKey ||
+          !providerId ||
+          !isCalendarDate(transactedOn) ||
+          !isMoney(amount) ||
+          !/^[A-Z]{3}$/.test(currency) ||
+          !description
+        ) {
+          continue;
+        }
+        const entry: PendingLineInput = {
+          providerId,
+          transactedOn,
+          amount,
+          currency,
+          description,
+          ...(counterparty ? { counterparty } : {}),
+        };
+        const list = pendingByAccount.get(accountKey);
+        if (list) list.push(entry);
+        else pendingByAccount.set(accountKey, [entry]);
+      }
+
+      const { lines, clearingPayouts } = buildIngestLines(
+        service,
+        install,
+        rawBankLines,
+        rawEvents,
+      );
       const balances = ((input.balances as BalanceCheck[] | undefined) ?? []).map((b) => {
         if (!isCalendarDate(b.asOf)) {
           throw new ApplicationError("invalid_input", `Invalid balance check date "${b.asOf}".`);
@@ -562,6 +670,94 @@ export const pluginsHandlers: SliceHandlers = {
       const cursor = typeof input.cursor === "string" ? input.cursor : undefined;
       const fetchedAt = typeof input.fetchedAt === "string" ? input.fetchedAt : service.now();
 
+      const applyPendingUpdates = () => {
+        if (!replacePendingSnapshot && pendingByAccount.size === 0) return;
+        const targetKeys = new Set<string>(pendingByAccount.keys());
+        if (replacePendingSnapshot) {
+          for (const key of accountKeys) targetKeys.add(key);
+          for (const binding of install.accountMap) targetKeys.add(binding.accountKey);
+        }
+        for (const targetKey of targetKeys) {
+          const binding = install.accountMap.find((a) => a.accountKey === targetKey);
+          if (binding) {
+            service.store
+              .query(
+                `INSERT INTO app_ingest_sources (provider, account_key, ledger_account_id, start_on, created_at)
+                 VALUES (?, ?, ?, ?, ?)
+                 ON CONFLICT (provider, account_key) DO UPDATE SET
+                   ledger_account_id = COALESCE(app_ingest_sources.ledger_account_id, excluded.ledger_account_id),
+                   start_on = COALESCE(app_ingest_sources.start_on, excluded.start_on)`,
+              )
+              .run(
+                install.pluginId,
+                targetKey,
+                binding.ledgerAccountId,
+                binding.startOn ?? null,
+                fetchedAt,
+              );
+          }
+          const effectiveStart =
+            typeof input.startOn === "string" && targetKeys.size === 1
+              ? input.startOn
+              : (binding?.startOn ?? null);
+          const group = pendingByAccount.get(targetKey) ?? [];
+          if (replacePendingSnapshot) {
+            replacePending(
+              service.store,
+              install.pluginId,
+              targetKey,
+              group,
+              fetchedAt,
+              effectiveStart,
+            );
+          } else {
+            upsertPending(
+              service.store,
+              install.pluginId,
+              targetKey,
+              group,
+              fetchedAt,
+              effectiveStart,
+            );
+          }
+        }
+      };
+
+      const port = ingestPort(service);
+      ingestRuntime(service);
+
+      // Pure pending-snapshot update (e.g., Sunday Ramp card authorizations with 0 newly cleared
+      // charges): update `app_ingest_pending` and cursor without creating an empty ingest batch.
+      if (
+        lines.length === 0 &&
+        balances.length === 0 &&
+        (replacePendingSnapshot || pendingByAccount.size > 0)
+      ) {
+        service.store.transaction(() => {
+          applyPendingUpdates();
+          state.saveCursor({
+            pluginId,
+            sourceKey,
+            cursor: cursor ?? null,
+            syncedAt: fetchedAt,
+            error: null,
+          });
+        });
+        const savedCursor =
+          state.listCursors(pluginId).find((c) => c.sourceKey === sourceKey)?.cursor ?? null;
+        return {
+          pluginId,
+          sourceKey,
+          batchId: "pending",
+          newCount: 0,
+          duplicateCount: 0,
+          overlapCount: 0,
+          excludedCount: 0,
+          cursor: savedCursor,
+          balances: [],
+        };
+      }
+
       const batch: IngestBatch = {
         provider: install.pluginId,
         sourceKey,
@@ -575,10 +771,10 @@ export const pluginsHandlers: SliceHandlers = {
         ...(input.catchUp === true ? { catchUp: true } : {}),
       };
 
-      const port = ingestPort(service);
       let submitted: ReturnType<typeof port.submit> | undefined;
       service.store.transaction(() => {
         submitted = port.submit(batch);
+        applyPendingUpdates();
         state.saveCursor({
           pluginId,
           sourceKey,
@@ -599,7 +795,11 @@ export const pluginsHandlers: SliceHandlers = {
         }
       });
       if (!submitted) {
-        throw new Error("Plugin ingest transaction did not yield a batch report");
+        throw new ApplicationError(
+          "plugin_ingest_failed",
+          "The plugin sync did not produce a batch report.",
+          500,
+        );
       }
 
       const balanceChecks = balances.length > 0 ? await port.checkBalances(batch) : [];

@@ -19,16 +19,32 @@ export function FilterFold(props: {
   class?: string | undefined;
   children: JSX.Element;
 }): JSX.Element {
+  // Keep `open` reactive when controlled: spreading `{ open: props.open }` once breaks SolidJS tracking.
+  const rootClass = () => `rt-filter-fold ${props.class ?? ""}`.trim();
+  const handleOpenChange = (detail: { open: boolean }) => props.onOpenChange?.(detail.open);
   return (
-    <Collapsible.Root
-      class={`rt-filter-fold ${props.class ?? ""}`.trim()}
-      lazyMount
-      {...(props.open !== undefined ? { open: props.open } : {})}
-      {...(props.defaultOpen !== undefined ? { defaultOpen: props.defaultOpen } : {})}
-      onOpenChange={(detail) => props.onOpenChange?.(detail.open)}
+    <Show
+      when={props.open !== undefined}
+      fallback={
+        <Collapsible.Root
+          class={rootClass()}
+          lazyMount
+          {...(props.defaultOpen !== undefined ? { defaultOpen: props.defaultOpen } : {})}
+          onOpenChange={handleOpenChange}
+        >
+          {props.children}
+        </Collapsible.Root>
+      }
     >
-      {props.children}
-    </Collapsible.Root>
+      <Collapsible.Root
+        class={rootClass()}
+        lazyMount
+        open={Boolean(props.open)}
+        onOpenChange={handleOpenChange}
+      >
+        {props.children}
+      </Collapsible.Root>
+    </Show>
   );
 }
 

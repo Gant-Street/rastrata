@@ -27,7 +27,7 @@ test("a payout says how many transactions it books and can show just those", asy
   await expect(page.getByText("Showing only the transactions booked by")).toBeVisible();
   await expect(rows(page)).toHaveCount(4);
   for (const row of await rows(page).all()) {
-    await expect(row).toContainText("Covered by po_1QZ9");
+    await expect(row).toContainText("Covered by payout");
     await expect(row).toContainText("Nothing to decide");
     await expect(row.getByText("Covered", { exact: true })).toBeVisible();
   }
@@ -43,7 +43,7 @@ test("a covered transaction says it follows its payout and offers nothing of its
   await page.goto(story("covered-line"));
   await expect(
     page.getByText(
-      "This transaction is booked together with po_1QZ9. Decide that one and this follows it.",
+      "This transaction is booked together with its payout. Decide the payout and this follows it.",
     ),
   ).toBeVisible();
   // Its own pane has no decision to make, and its row has no button.
@@ -193,10 +193,13 @@ test("the whole reason is in the pane, with the rule it came from, and the row h
   await expect(pane(page)).toContainText(
     "Rule “GitHub” matched: the description contains “GITHUB”",
   );
-  await expect(pane(page).getByRole("link", { name: "Open rule" })).toHaveAttribute(
+  // Rule actions live quietly inside the More actions overflow menu.
+  await pane(page).getByRole("button", { name: "More actions" }).click();
+  await expect(page.getByRole("menuitem", { name: "Open rule" })).toHaveAttribute(
     "href",
     "#rule-42",
   );
+  await page.keyboard.press("Escape");
   // A suggestion that did not come from a rule says who made it.
   await rows(page)
     .filter({ hasText: "SWEETGREEN" })
@@ -255,8 +258,25 @@ test("the switch says what waits, and Ready to post and Excluded show only while
     "aria-current",
     "page",
   );
+  // Excluded carries no lifetime count, even while open.
+  await expect(views.getByRole("link", { name: /^Excluded/ })).toHaveText("Excluded");
+  // When caught up, For review stays clear of any excluded footer count; Excluded lives quietly inside Filter.
+  await page.goto(story("caught-up"));
+  await expect(page.getByText(/^\d+ excluded$/)).toHaveCount(0);
+  await page.getByRole("button", { name: /^Filter/ }).click();
+  await page.getByRole("link", { name: "Show excluded" }).click();
+  await expect(views.getByRole("link", { name: "Excluded", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(page.getByRole("button", { name: /^Filter/ })).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
   await page.goto(story("empty-inbox"));
   await expect(views.getByRole("link", { name: /^Ready to post/ })).toHaveCount(0);
+  await page.getByRole("button", { name: /^Filter/ }).click();
+  await expect(page.getByRole("link", { name: "Show excluded" })).toHaveCount(0);
   // The header has the two things to do beside the list: the rules, and a statement to import.
   await expect(page.getByRole("link", { name: "Rules" })).toHaveAttribute("href", "#rules");
   await expect(page.getByRole("link", { name: "Import a statement" })).toHaveAttribute(
@@ -315,7 +335,7 @@ test("with no account to choose between there is no select", async ({ page }) =>
   await page.goto(story("empty-inbox"));
   // The page is there first: a count of none is true of a page that has not been drawn yet, which is how this
   // passed while the story still offered three accounts (found on the runners' WebKit, 2026-11-20).
-  await expect(page.getByText("Nothing here yet")).toBeVisible();
+  await expect(page.getByText("Ready for your transactions")).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Account", exact: true })).toHaveCount(0);
 });
 
@@ -331,15 +351,15 @@ test("the pane is closed until a transaction is opened, and its action bar stays
     .click();
   await expect(pane(page)).toBeVisible();
   const bar = pane(page).getByRole("toolbar", { name: "Actions for this transaction" });
-  for (const name of ["Accept", "Categorize", "Split", "Exclude", "Close"])
+  for (const name of ["Accept", "Exclude"])
     await expect(bar.getByRole("button", { name, exact: true })).toBeVisible();
-  // It says what accepting would do to the books, in plain words, with each account's movement.
-  const record = pane(page).getByRole("region", { name: "This will record" });
-  await expect(record).toContainText("Software and subscriptions");
-  await expect(record).toContainText("Business card");
-  // Scrolled far down, the bar is still in view.
+  await expect(pane(page).getByRole("button", { name: "Split", exact: true })).toBeVisible();
+  await expect(pane(page).getByRole("combobox", { name: "Category" })).toHaveValue(
+    "Software and subscriptions",
+  );
+  // The action bar stays in view and Close at the top right dismisses the pane.
   await expect(bar).toBeInViewport();
-  await bar.getByRole("button", { name: "Close", exact: true }).click();
+  await pane(page).getByRole("button", { name: "Close", exact: true }).click();
   await expect(pane(page)).toHaveCount(0);
 });
 
@@ -353,7 +373,7 @@ test("Enter on a row opens its pane and Escape closes it, without a mouse", asyn
   await expect(pane(page)).toHaveCount(0);
 });
 
-test("categorizing from the pane asks for the category and says what it will do", async ({
+test("categorizing from the pane asks for the category and enables the action once chosen", async ({
   page,
 }) => {
   await page.goto(story("default"));
@@ -364,11 +384,11 @@ test("categorizing from the pane asks for the category and says what it will do"
   const confirm = section.getByRole("button", { name: "Categorize", exact: true });
   await expect(field).toBeVisible();
   await expect(confirm).toBeDisabled();
-  // Choosing one says what will be recorded, and the button follows.
+  // Choosing a category fills the field and enables Categorize.
   await field.fill("meals");
   await page.getByRole("option", { name: /^Meals/ }).click();
+  await expect(field).toHaveValue(/Meals/);
   await expect(confirm).toBeEnabled();
-  await expect(pane(page).getByRole("region", { name: "This will record" })).toContainText("Meals");
 });
 
 test("posted transactions can be taken back from the row and from the pane, reconciled or not", async ({
@@ -404,7 +424,7 @@ test("an empty list says only what is true, with the way forward", async ({ page
   // A book nobody has imported into says so and offers a bank (the header has the statement); it is never
   // "caught up".
   await page.goto(story("empty-inbox"));
-  await expect(page.getByText("Nothing here yet")).toBeVisible();
+  await expect(page.getByText("Ready for your transactions")).toBeVisible();
   const list = page.locator(".rt-inbox-list");
   await expect(list.getByRole("link", { name: "Connect a bank" })).toHaveAttribute(
     "href",
@@ -414,14 +434,14 @@ test("an empty list says only what is true, with the way forward", async ({ page
     "href",
     "#import",
   );
-  await expect(page.getByText("You are caught up")).toHaveCount(0);
+  await expect(page.getByText("All caught up")).toHaveCount(0);
   // Caught up is said only when there were transactions and every one is decided.
   await page.goto(story("caught-up"));
-  await expect(page.getByText("You are caught up")).toBeVisible();
+  await expect(page.getByText("All caught up")).toBeVisible();
   // A search that finds nothing is not "caught up" either.
   await page.goto(story("no-matches"));
-  await expect(page.getByText("No transactions match")).toBeVisible();
-  await expect(page.getByText("You are caught up")).toHaveCount(0);
+  await expect(page.getByText("No matching transactions")).toBeVisible();
+  await expect(page.getByText("All caught up")).toHaveCount(0);
 });
 
 test("on a phone a transaction is two lines: the description and amount, then the category and Accept", async ({
@@ -450,4 +470,35 @@ test("on a phone a transaction is two lines: the description and amount, then th
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
   }
+});
+
+test("pending authorizations sit read-only above settled rows and stay visible when caught up", async ({
+  page,
+}) => {
+  await page.goto(story("pending-authorizations"));
+  const pending = page.locator(".rt-inbox-table tbody tr[data-pending]");
+  await expect(pending).toHaveCount(2);
+  await expect(pending.first()).toContainText("Linear");
+  await expect(pending.first().locator(".rt-inbox-pending-cell")).toHaveText("Pending");
+  await expect(pending.first().locator("input[type=checkbox]")).toHaveCount(0);
+  await expect(pending.first().getByRole("button")).toHaveCount(0);
+  // Clicking a pending row does not open the detail pane or select it.
+  await pending.first().click();
+  await expect(pane(page)).toHaveCount(0);
+  // Select-all ticks only the settled rows, never pending ones.
+  const settledRows = page.locator(".rt-inbox-table tbody tr[data-index]");
+  const settledCount = await settledRows.count();
+  await page
+    .locator(".rt-inbox-table thead .rt-inbox-checkbox")
+    .locator("xpath=ancestor::label[1]")
+    .click();
+  await expect(
+    page.getByRole("region", { name: "Actions for the selected transactions" }),
+  ).toContainText(`${settledCount} transactions selected on this page.`);
+
+  // Pending-only state keeps pending rows visible without a dead header checkbox or caught-up state.
+  await page.goto(story("pending-only"));
+  await expect(page.locator(".rt-inbox-table tbody tr[data-pending]")).toHaveCount(1);
+  await expect(page.locator(".rt-inbox-table thead .rt-inbox-checkbox")).toHaveCount(0);
+  await expect(page.getByText("All caught up")).toHaveCount(0);
 });

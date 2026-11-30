@@ -20,10 +20,14 @@ export function ReconcilePage() {
   const client = new BrowserApplicationClient(window.localStorage);
   // Every read is held in plain signals (see loader.ts): the page is never suspended, and the table keeps its
   // place while the numbers are read again.
-  const status = createLoader(() => client.read("reconcile.status", { all: true }));
+  const status = createLoader(() => client.read("reconcile.status", { all: true }), {
+    peek: () => client.peek("reconcile.status", { all: true }),
+  });
   const [page, setPage] = createSignal(1);
-  const history = createKeyedLoader(page, (current) =>
-    client.read("reconcile.list", { page: current }),
+  const history = createKeyedLoader(
+    page,
+    (current) => client.read("reconcile.list", { page: current }),
+    { peek: (current) => client.peek("reconcile.list", { page: current }) },
   );
   const wanted = new URLSearchParams(window.location.search).get("account") ?? "";
   // The form is open at once when the address names an account, or when a start is waiting to be resumed.

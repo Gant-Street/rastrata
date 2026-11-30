@@ -1,8 +1,8 @@
 import { Menu } from "@ark-ui/solid/menu";
 import { Index, type JSX } from "solid-js";
-import { Portal } from "solid-js/web";
 import { buttonAttrs } from "../button";
 import { Check, ChevronDown } from "../icons";
+import { FloatingPortal } from "../portal";
 
 /** One way a report can be laid out, on or off. */
 export interface ViewChoice {
@@ -23,12 +23,12 @@ export function ViewMenu(props: {
   disabled?: boolean | undefined;
 }): JSX.Element {
   return (
-    <Menu.Root positioning={{ placement: "bottom-end" }}>
+    <Menu.Root lazyMount unmountOnExit positioning={{ placement: "bottom-end" }}>
       <Menu.Trigger {...buttonAttrs({ variant: "secondary" })} disabled={props.disabled ?? false}>
         {props.label}
         <ChevronDown aria-hidden="true" class="rt-export-chevron" />
       </Menu.Trigger>
-      <Portal>
+      <FloatingPortal>
         <Menu.Positioner>
           <Menu.Content class="rt-popup rt-view-menu">
             <Index each={props.choices}>
@@ -48,7 +48,7 @@ export function ViewMenu(props: {
             </Index>
           </Menu.Content>
         </Menu.Positioner>
-      </Portal>
+      </FloatingPortal>
     </Menu.Root>
   );
 }

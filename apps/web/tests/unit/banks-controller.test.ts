@@ -170,21 +170,21 @@ const viewOf = (state: BanksState): BanksView => {
 test("an account may be booked to an open bank account when it is a checking or savings account, to a card when it is a card, and to neither when the books have none that fits", () => {
   const labels = (kind: string, taken: string[] = [], own: string | null = null) =>
     chartOptions(kind, CHART, new Set(taken), own).map((option) => option.label);
-  expect(labels("checking")).toEqual(["1000 · Business Checking", "1100 · Savings"]);
-  expect(labels("credit_card")).toEqual(["2000 · Company Card"]);
-  expect(labels("line_of_credit")).toEqual(["2000 · Company Card"]);
+  expect(labels("checking")).toEqual(["1000  Business Checking", "1100  Savings"]);
+  expect(labels("credit_card")).toEqual(["2000  Company Card"]);
+  expect(labels("line_of_credit")).toEqual(["2000  Company Card"]);
   expect(labels("other")).toEqual([
-    "1000 · Business Checking",
-    "1100 · Savings",
-    "2000 · Company Card",
+    "1000  Business Checking",
+    "1100  Savings",
+    "2000  Company Card",
   ]);
   // Not a Stripe account, not a closed one, not an income account; and not one another account is booked to, unless it is this one's own.
-  expect(labels("checking")).not.toContain("1300 · Stripe balance");
-  expect(labels("checking")).not.toContain("1900 · Old account");
-  expect(labels("checking", ["acc_checking"])).toEqual(["1100 · Savings"]);
+  expect(labels("checking")).not.toContain("1300  Stripe balance");
+  expect(labels("checking")).not.toContain("1900  Old account");
+  expect(labels("checking", ["acc_checking"])).toEqual(["1100  Savings"]);
   expect(labels("checking", ["acc_checking"], "acc_checking")).toEqual([
-    "1000 · Business Checking",
-    "1100 · Savings",
+    "1000  Business Checking",
+    "1100  Savings",
   ]);
   expect(chartOptions("checking", [], new Set(), null)).toEqual([]);
 });
@@ -320,7 +320,7 @@ test("an inactive account says what to do, a disconnected one cannot be booked, 
             last4: null,
             kind: "checking",
             state: "inactive",
-            syncedAt: null,
+            syncedAt: "2026-10-18T14:00:00.000Z",
             problem: "refresh_failed",
           },
         ],
@@ -332,6 +332,7 @@ test("an inactive account says what to do, a disconnected one cannot be booked, 
   const [a, b] = rows as [BankRow, BankRow];
   expect(a).toMatchObject({
     state: "inactive",
+    syncedAt: "2026-10-18T14:00:00.000Z",
     canBook: false,
     canDisconnect: true,
     canReconnect: true,

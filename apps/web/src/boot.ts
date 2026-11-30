@@ -47,6 +47,7 @@ export async function bootAccounts(options: BootOptions = {}): Promise<Boot> {
     banks: false,
     billing: false,
     stripeApp: false,
+    rampApp: false,
     agents: service.agents,
     backups: service.backups,
   };
@@ -152,6 +153,7 @@ export async function bootAccounts(options: BootOptions = {}): Promise<Boot> {
       banks: config.value.banks === true,
       billing: config.value.billing === true,
       stripeApp: config.value.stripeApp === true,
+      rampApp: config.value.rampApp === true,
     });
   return { redirecting: false, account: made };
 }

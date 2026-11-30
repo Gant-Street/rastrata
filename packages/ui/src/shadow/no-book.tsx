@@ -1,4 +1,5 @@
 import type { JSX } from "solid-js";
+import { UiLink } from "../kit/link";
 import { Notice } from "../notice";
 import { words } from "./words";
 
@@ -9,7 +10,7 @@ export function NoBook(props: { href?: string | undefined }): JSX.Element {
     <Notice title={words.noBookTitle} tone="info" role="status">
       <p>{words.noBookBody}</p>
       <p>
-        <a href={props.href ?? "/"}>{words.noBookLink}</a>
+        <UiLink href={props.href ?? "/"}>{words.noBookLink}</UiLink>
       </p>
     </Notice>
   );

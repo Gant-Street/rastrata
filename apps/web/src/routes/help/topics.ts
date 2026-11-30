@@ -120,6 +120,14 @@ export const helpTopics: readonly HelpTopic[] = [
     only: "installed",
   },
   {
+    id: "connect-ramp",
+    file: "how-to/connect-ramp-in-a-hosted-workspace.md",
+    title: "Connect Ramp",
+    renamed: true,
+    group: "accounts",
+    only: "hosted",
+  },
+  {
     id: "book-stripe-in-a-hosted-workspace",
     file: "how-to/book-stripe-in-a-hosted-workspace.md",
     title: "Book Stripe with a key of your own",

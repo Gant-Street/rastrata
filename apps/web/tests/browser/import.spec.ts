@@ -95,12 +95,19 @@ async function open(page: Page) {
 const chooseFile = (page: Page, upload: ReturnType<typeof file>) =>
   page.locator('input[type="file"]').setInputFiles(upload);
 
-/** Open Details, where how the file was read, its totals, the balance check and the columns are. It opens
- * by itself when the columns need choosing. */
+/** Open the columns and options, a sheet at the side where how the file was read, its totals, the balance
+ * check and the columns are. It opens by itself when the columns need choosing. */
 async function openDetails(page: Page) {
-  const details = page.getByRole("button", { name: "Details", exact: true });
-  if ((await details.getAttribute("aria-expanded")) !== "true") await details.click();
-  await expect(details).toHaveAttribute("aria-expanded", "true");
+  const sheet = page.getByRole("dialog", { name: /^(Columns & options|Import options)$/ });
+  if ((await sheet.count()) === 0)
+    await page.getByRole("button", { name: /^(Columns & options|Import options)$/ }).click();
+  await expect(sheet).toBeVisible();
+}
+
+/** Close the columns and options, back to the review and its Import button. */
+async function closeDetails(page: Page) {
+  if ((await page.getByRole("dialog").count()) > 0) await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 }
 
 const scan = async (page: Page, label: string) => {
@@ -147,11 +154,13 @@ test("a Chase statement is read, previewed, imported, and imported again without
   expect(await page.locator('main .rt-button[data-variant="primary"]').allInnerTexts()).toEqual([
     "Import 5 transactions",
   ]);
-  // How it was read, the totals and the balance check are one click away.
-  await expect(page.locator(".rt-details-preview")).toContainText(
+  // The balance check is one line on the page; how it was read, the totals and the whole balance check are
+  // one click away.
+  await expect(page.locator(".rt-imp-balance-line")).toContainText("Balance check:");
+  await openDetails(page);
+  await expect(page.locator(".rt-imp-details")).toContainText(
     "Read as the Chase checking, savings and business checking layout",
   );
-  await openDetails(page);
   const figures = page.getByRole("region", { name: "5 transactions in this file" });
   await expect(figures).toContainText("New transactions");
   await expect(figures).toContainText("5");
@@ -183,6 +192,7 @@ test("a Chase statement is read, previewed, imported, and imported again without
     document.documentElement.dataset.theme = "light";
   });
 
+  await closeDetails(page);
   await page.getByRole("button", { name: "Import 5 transactions" }).click();
   await expect(
     page.getByRole("heading", { name: "5 transactions are waiting for review" }),
@@ -190,7 +200,7 @@ test("a Chase statement is read, previewed, imported, and imported again without
   await expect(
     page.getByRole("heading", { name: "5 transactions are waiting for review" }),
   ).toBeFocused();
-  await expect(page.getByRole("link", { name: "Open For review" })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "Review transactions" })).toHaveAttribute(
     "href",
     "/inbox",
   );
@@ -247,7 +257,7 @@ test("a card issuer that writes charges as positive numbers is caught, and the s
   await expect(figures).toContainText("1,511.97");
   // The column editor opens by itself when the columns were only guessed.
   const columns = page.locator(".rt-imp-columns");
-  await expect(columns).toHaveAttribute("data-state", "open");
+  await expect(columns).toBeVisible();
   // The checkbox is a custom control: a person clicks its label.
   await page.getByText("Flip the sign of every amount", { exact: true }).click();
   await expect(page.getByRole("checkbox", { name: "Flip the sign of every amount" })).toBeChecked();
@@ -255,6 +265,7 @@ test("a card issuer that writes charges as positive numbers is caught, and the s
   await expect(page.getByText("Most transactions are positive, but on a credit card")).toBeHidden();
   await expect(figures).toContainText("\u22121,511.97");
   await expect(figures).toContainText("700.00");
+  await closeDetails(page);
   await page.getByRole("button", { name: "Import 6 transactions" }).click();
   await expect(
     page.getByRole("heading", { name: "6 transactions are waiting for review" }),
@@ -306,7 +317,7 @@ test("a bank's layout is chosen by name when the file does not say which bank it
     page.getByText("Most transactions are positive, but on a credit card"),
   ).toBeVisible();
   const columns = page.locator(".rt-imp-columns");
-  await expect(columns).toHaveAttribute("data-state", "open");
+  await expect(columns).toBeVisible();
   const layout = columns.getByLabel("Bank or card layout");
   await expect(layout).toHaveAttribute("data-value", "");
 
@@ -342,6 +353,7 @@ test("a bank's layout is chosen by name when the file does not say which bank it
 
   await pick(page, layout, { value: "amex-card" });
   await expect(figures).toContainText("\u22121,511.97");
+  await closeDetails(page);
   await page.getByRole("button", { name: "Import 6 transactions" }).click();
   await expect(
     page.getByRole("heading", { name: "6 transactions are waiting for review" }),
@@ -370,7 +382,7 @@ test("a file nobody recognised is read by choosing its columns against a live pr
   );
   await expect(page.getByRole("button", { name: /^Import / })).toHaveCount(0);
   const editor = page.locator(".rt-imp-columns");
-  await expect(editor).toHaveAttribute("data-state", "open");
+  await expect(editor).toBeVisible();
 
   // Option 0 is "Choose a column"; the file's columns follow in order.
   await pick(page, editor.getByLabel("Date column"), { index: 1 });
@@ -397,6 +409,7 @@ test("a file nobody recognised is read by choosing its columns against a live pr
     saved.find((profile) => profile.name === `Neo bank ${tag}`)?.mapping.description[0]?.header,
   ).toBe("Narrative");
 
+  await closeDetails(page);
   await page.getByRole("button", { name: "Import 3 transactions" }).click();
   await expect(
     page.getByRole("heading", { name: "3 transactions are waiting for review" }),
@@ -463,12 +476,12 @@ test("a lost reply is shown as uncertain and resumed after a reload, never repea
     await route.abort("failed");
   });
   await page.getByRole("button", { name: "Import 2 transactions" }).click();
-  await expect(page.getByText("The result is uncertain")).toBeVisible();
-  await expect(page.getByRole("alert")).toContainText("do not start a new one");
+  await expect(page.getByText("Could not confirm your import")).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("before starting another");
   await page.unroute("**/v1/import.commit");
   await page.reload();
-  await expect(page.getByText("The result is uncertain")).toBeVisible();
-  await page.getByRole("button", { name: "Resume original request" }).click();
+  await expect(page.getByText("Could not confirm your import")).toBeVisible();
+  await page.getByRole("button", { name: "Check status" }).click();
   await expect(
     page.getByRole("heading", { name: "2 transactions are waiting for review" }),
   ).toBeVisible();
@@ -502,6 +515,8 @@ test("files that cannot be statements are turned away in plain words, before and
   );
   await expect(page.getByText("has more than two decimal places")).toBeVisible();
   await expect(page.getByRole("button", { name: "Import 1 transaction" })).toBeDisabled();
+  // The columns were only guessed from the header, so the columns and options opened by themselves.
+  await closeDetails(page);
   await page.getByText(/Leave out the 1 row that cannot be read/).click();
   await expect(
     page.getByRole("checkbox", { name: /Leave out the 1 row that cannot be read/ }),

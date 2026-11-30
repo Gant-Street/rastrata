@@ -83,6 +83,7 @@ export function compileFor(loaded: Loaded, byMonth = false): PayeeTotals {
     to: loaded.to,
     payees: loaded.records,
     texts: loaded.texts,
+    overrides: loaded.overrides,
     byMonth,
     ...(loaded.only ? { accounts: loaded.only } : {}),
   });
@@ -155,7 +156,7 @@ export function totalsWire(
   const shownAmbiguous: PayeeAmbiguousRow[] = ambiguous.slice(0, AMBIGUOUS_LIMIT).map((group) => ({
     key: group.key,
     text: group.text,
-    payees: refsByName(loaded.names, group.payeeIds),
+    payees: refsByName(loaded.names, group.payeeIds).slice(0, 20),
     received: formatMoney(group.received),
     spent: formatMoney(group.spent),
     net: net(group),
@@ -308,7 +309,7 @@ export function detailWire(
         : {}),
       ...(subject.kind === "no_payee" ? { why: subject.why } : {}),
       ...(subject.kind === "ambiguous"
-        ? { payees: refsByName(loaded.names, ambiguousPayees) }
+        ? { payees: refsByName(loaded.names, ambiguousPayees).slice(0, 20) }
         : {}),
     },
     payee: payee ? payeeWire(payee, loaded.vendors) : null,
@@ -380,6 +381,7 @@ export function testWire(loaded: Loaded, input: Record<string, unknown>): PayeeT
     to: loaded.to,
     payees: loaded.records,
     texts: loaded.texts,
+    overrides: loaded.overrides,
     words: usable.slice(0, MAX_WORDS),
     ...(payeeId !== undefined ? { payeeId } : {}),
     ...(loaded.only ? { accounts: loaded.only } : {}),
@@ -393,14 +395,14 @@ export function testWire(loaded: Loaded, input: Record<string, unknown>): PayeeT
       });
   }
   return {
-    keys: [...tested.keys],
-    problems,
+    keys: [...tested.keys].slice(0, 20),
+    problems: problems.slice(0, 20),
     matches: tallyWire(tested.matches),
     stays: tallyWire(tested.stays),
     fromUnnamed: tallyWire(tested.fromUnnamed),
     fromAmbiguous: tallyWire(tested.fromAmbiguous),
     fromNowhere: tallyWire(tested.fromNowhere),
-    taken: tested.taken.map((entry) => ({
+    taken: tested.taken.slice(0, 50).map((entry) => ({
       payee: refOf(loaded.names, entry.payeeId),
       tally: tallyWire(entry.tally),
     })),
@@ -409,14 +411,14 @@ export function testWire(loaded: Loaded, input: Record<string, unknown>): PayeeT
       received: formatMoney(tested.tied.received),
       spent: formatMoney(tested.tied.spent),
       transactions: tested.tied.transactions,
-      payees: refsByName(loaded.names, tested.tied.payeeIds),
+      payees: refsByName(loaded.names, tested.tied.payeeIds).slice(0, 20),
     },
-    beaten: tested.beaten.map((entry) => ({
+    beaten: tested.beaten.slice(0, 50).map((entry) => ({
       payee: refOf(loaded.names, entry.payeeId),
       tally: tallyWire(entry.tally),
     })),
     // A payee that is not saved yet has no id to name: the transaction shows the words that found it.
-    sample: tested.sample.map((effect) => ({
+    sample: tested.sample.slice(0, 5).map((effect) => ({
       ...transactionWire(effect, loaded.names),
       ...(payeeId === undefined ? { payee: null } : {}),
     })),

@@ -46,9 +46,9 @@ export function conceptsOf(cell: string): Concept[] {
   const add = (concept: Concept, pattern: RegExp) => {
     if (has(key, pattern)) found.push(concept);
   };
-  // A due date is not the date of a transaction.
+  // A due date is not the date of a transaction, and "Debit - Year to date" is a YTD balance, not a date column.
   add("dueDate", /\bdue\b/);
-  if (!found.includes("dueDate"))
+  if (!found.includes("dueDate") && !/\byear to date\b/.test(key))
     add(
       "date",
       /\b(date|posted|posting|booked|booking|timestamp|created|effective|available on)\b/,
@@ -177,6 +177,19 @@ export function guessRole(evidence: TableEvidence): RoleGuess {
     return result("general_ledger", "high");
   }
 
+  // A chart names each account and what kind it is, and holds no dates or movements (Xero's chart CSV
+  // includes an optional Balance column alongside *Code, *Name, *Type, without Debit/Credit or a Total row).
+  if (
+    named &&
+    concepts.has("type") &&
+    !evidence.datedRows &&
+    !paired &&
+    !concepts.has("amount") &&
+    !evidence.totalRow
+  ) {
+    reasons.push("header_account_and_type", "no_dates_in_rows");
+    return result("chart_of_accounts", "medium");
+  }
   // A trial balance has an account and what it holds, and no dates down the rows.
   if (
     named &&
@@ -187,11 +200,6 @@ export function guessRole(evidence: TableEvidence): RoleGuess {
     reasons.push("header_account_and_debit_credit", "no_dates_in_rows");
     if (evidence.totalRow) reasons.push("total_row");
     return result("trial_balance", evidence.totalRow || paired ? "medium" : "low");
-  }
-  // A chart names each account and what kind it is, and holds no dates or movements.
-  if (named && concepts.has("type") && !evidence.datedRows && !paired && !concepts.has("amount")) {
-    reasons.push("header_account_and_type", "no_dates_in_rows");
-    return result("chart_of_accounts", "medium");
   }
 
   // A ledger has a date, an account for each row that differs from row to row, and a movement.

@@ -59,7 +59,8 @@ export function syncCovered(store: ApplicationStore, now: string, cover: ItemRow
       // The payout is back in review (restored, or not yet decided): so are its lines.
       if (
         child.status === "drafted" ||
-        (child.status === "excluded" && child.exclusion_code === "manual")
+        (child.status === "excluded" &&
+          (child.exclusion_code === "manual" || child.exclusion_code === "before_cutover"))
       )
         touch(
           child,

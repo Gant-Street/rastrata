@@ -1,34 +1,27 @@
+import { browserKeeps, callHandler, isSiteAddress, LINK_HANDLERS } from "@rastrata/ui";
 import { useRouter } from "@tanstack/solid-router";
 import { type JSX, splitProps } from "solid-js";
 
-/** A click the browser keeps for itself: a new tab or window, a download, a selection, or one another
- * handler already used. */
-const browserKeeps = (event: MouseEvent): boolean =>
-  event.defaultPrevented ||
-  event.button !== 0 ||
-  event.metaKey ||
-  event.ctrlKey ||
-  event.shiftKey ||
-  event.altKey;
-
 type Router = ReturnType<typeof useRouter>;
 
+/** Whether the router draws a page at `pathname` itself. The server answers the rest of the site (the
+ * sign-in page at `/start`, `/auth/…`, a file under `/v1/…`), so those are loaded as documents. */
+export function routerDraws(router: Pick<Router, "getMatchedRoutes">, pathname: string): boolean {
+  const [, params, found] = router.getMatchedRoutes(pathname);
+  return found !== undefined && (found.path === "/" || params["**"] === undefined);
+}
+
 /** Goes to an address the way a link does: inside the application when it can, with the page the router
- * opens. An address with a different query for the page that is already open reloads that page instead,
- * because the screens read their query when they open (a Search result for `/inbox?item=…` while the Inbox
- * is open has to open the Inbox again, or the item is never selected). */
+ * opens, and as a document load when the address is another site's or the server's. The same page with
+ * another query (a Search result for `/inbox?item=…` while the Inbox is open) is opened again by the shell
+ * when the router has the new address (router.tsx), so the screen reads its query afresh. */
 export function goTo(router: Router, address: string): void {
   const target = new URL(address, window.location.origin);
-  if (target.origin !== window.location.origin) {
+  if (target.origin !== window.location.origin || !routerDraws(router, target.pathname)) {
     window.location.assign(address);
     return;
   }
-  const next = `${target.pathname}${target.search}${target.hash}`;
-  if (target.pathname === window.location.pathname && target.search !== window.location.search) {
-    window.location.assign(next);
-    return;
-  }
-  router.history.push(next);
+  router.history.push(`${target.pathname}${target.search}${target.hash}`);
 }
 
 /** `goTo` for the router the component is in. */
@@ -42,9 +35,15 @@ let intent: ((address: string) => void) | null = null;
 export function onIntent(wanted: (address: string) => void): void {
   intent = wanted;
 }
+/** Tells the page a link to `address` is about to be followed (see `onIntent`). */
+export function intendTo(address: string): void {
+  intent?.(address);
+}
 
 /** A link between pages of the application. It is an ordinary anchor (so a new tab, a copied address and
- * a screen reader's list of links all work) that goes through the router when it is simply clicked. */
+ * a screen reader's list of links all work) that goes through the router when it is simply clicked. The
+ * shared components draw `UiLink`, which does the same through the `LinkProvider` the shell puts round the
+ * page. */
 export function AppLink(
   props: Omit<JSX.AnchorHTMLAttributes<HTMLAnchorElement>, "onClick" | "href"> & {
     href: string;
@@ -54,18 +53,39 @@ export function AppLink(
   },
 ): JSX.Element {
   const go = useGoTo();
-  const [own, rest] = splitProps(props, ["href", "current", "onClick", "children"]);
+  const [own, given, rest] = splitProps(
+    props,
+    ["href", "current", "onClick", "children"],
+    LINK_HANDLERS,
+  );
+  const routed = () =>
+    isSiteAddress(own.href) &&
+    rest.download === undefined &&
+    (rest.target === undefined || rest.target === "_self");
+  const wanted = () => {
+    if (routed()) intendTo(own.href);
+  };
   return (
     <a
       {...rest}
       href={own.href}
       aria-current={own.current}
-      onPointerEnter={() => intent?.(own.href)}
-      onPointerDown={() => intent?.(own.href)}
-      onFocus={() => intent?.(own.href)}
+      // A menu's item props (the phone menu's) bring their own handlers: they run, then the link's.
+      onPointerEnter={(event) => {
+        callHandler(given.onPointerEnter, event);
+        wanted();
+      }}
+      onPointerDown={(event) => {
+        callHandler(given.onPointerDown, event);
+        wanted();
+      }}
+      onFocus={(event) => {
+        callHandler(given.onFocus, event);
+        wanted();
+      }}
       onClick={(event) => {
         own.onClick?.(event);
-        if (browserKeeps(event)) return;
+        if (!routed() || browserKeeps(event)) return;
         event.preventDefault();
         go(own.href);
       }}

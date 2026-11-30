@@ -16,10 +16,10 @@ export const words = {
   pageLine: "Rules suggest a category for each bank transaction.",
   newRule: "New rule",
   retry: "Try again",
-  resume: "Resume original request",
-  uncertainTitle: "The last change may not have been saved",
+  resume: "Check status",
+  uncertainTitle: "Could not confirm your last change",
   uncertainBody:
-    "The reply was lost, so it is not known whether the change was made. Resume the original request; nothing is sent twice.",
+    "We could not confirm whether your last change saved. Check its status before making another change; nothing will be applied twice.",
 
   // The figure. On a book with nothing to measure (nothing waiting in For review, nothing posted in
   // the window) the figure and the facts behind it are not shown at all.
@@ -49,6 +49,10 @@ export const words = {
   performance: "Performance",
   performanceFor: (name: string) => `Performance of ${name}`,
   usedCount: (count: number) => grouped(count),
+  /** The match count in a row: the button that opens the rule's figures. */
+  matchesCount: (count: number) => `${grouped(count)} ${plural(count, "match", "matches")}`,
+  matchesFor: (count: number, name: string) =>
+    `${grouped(count)} ${plural(count, "match", "matches")} for ${name}`,
   decidedLine: (decided: number, considered: number, days: number) =>
     `${grouped(decided)} of ${grouped(considered)} recent ${plural(considered, "transaction is", "transactions are")} decided by a rule (waiting for review or posted in the last ${days} days).`,
   rulesDisclosure: "How the rules are doing",
@@ -100,7 +104,8 @@ export const words = {
   lastMatched: (date: string) => `Last ${formatDate(date)}`,
   moreProblems: (count: number) => `and ${count} more`,
   listEmptyTitle: "No rules yet",
-  listEmptyBody: "Create a rule from a transaction, or write one here.",
+  listEmptyBody:
+    "Automate repeat expenses and income. Save a rule while reviewing a transaction, or create one now.",
   listLoading: "Loading rules…",
   listFailedTitle: "The rules could not be loaded",
   listFailedBody: "Your rules have not been changed.",
@@ -262,8 +267,8 @@ export const words = {
     "It no longer suggests anything and cannot be edited. Create a new rule if you need it again.",
   conflictTitle: "This rule changed while you were editing",
   conflictBody:
-    "Something else saved a newer revision. Load it to see what changed; what you typed stays on this page until you do.",
-  conflictLoad: "Load the newer revision",
+    "Someone else updated this rule. Load the latest version to see what changed; your edits stay here until you do.",
+  conflictLoad: "Load latest version",
   fromItemTitle: "Started from a transaction",
   fromItemBody: (description: string) =>
     `This rule was drafted from “${description}”. Check it before saving.`,
@@ -318,14 +323,20 @@ export const words = {
     no_match: "No match",
   } as Readonly<Record<"applies" | "shadowed" | "unusable" | "no_match", string>>,
 
+  // The editor's side: what the rule matches, and one transaction tried against it
+  asideTabs: "Check the rule",
+  matchesTab: "Live matches",
+  tryTab: "Test a transaction",
+  /** The way back to the list from the top of the editor: the list's name, as a button. */
+  rulesLink: "Rules",
+
   // Try a transaction
   tryTitle: "Try a transaction",
-  tryIntro:
-    "Type or paste a memo to see what the rule does with it, without saving anything. What you paste is only compared; it is never run.",
+  tryIntro: "Paste a sample transaction to test this rule without saving.",
   tryDescription: "Description",
   tryCounterparty: "Counterparty (optional)",
   tryAmount: "Amount",
-  tryAmountHint: "Signed, with two decimals. Negative is money out, for example -12.40.",
+  tryAmountHint: "Negative for money out (for example, -50.00), positive for money in.",
   tryAccount: "On account",
   tryAccountDefault: "The rule's own account",
   tryRun: "Try it",
@@ -349,80 +360,30 @@ export const words = {
   tryNeedsRule: "Complete the rule first, then try a transaction.",
   tryFailed: "The transaction could not be tried. Nothing has been saved.",
   tryNeedsDescription: "Type a description to try.",
-  tryNeedsAmount: "Enter a signed amount with two decimals, for example -12.40.",
+  tryNeedsAmount:
+    "Enter an amount with two decimals, negative for money out (for example, -50.00).",
 
-  // The classifier. It learns by itself, so the card has nothing to press; it appears once it has
-  // learned something (or has a history too long to learn from on the side), never on an empty book.
+  // Suggested accounts learned from past transactions.
   classifierTitle: "Suggested accounts",
   classifierOff: "Switched off",
-  classifierLearnedNothing: "It has not learned anything yet.",
+  classifierLearnedNothing: "No suggestions learned yet.",
   classifierLearned: (examples: number, accounts: number) =>
     `Learned from ${grouped(examples)} ${plural(examples, "transaction", "transactions")} across ${accounts} ${plural(accounts, "account", "accounts")}.`,
-  classifierLearnedSources: (posted: number, decisions: number) =>
-    `${grouped(posted)} posted ${plural(posted, "transaction", "transactions")} and ${grouped(decisions)} ${plural(decisions, "decision", "decisions")} not posted yet.`,
-  classifierTrained: (when: string) => `Last trained ${when}.`,
+  classifierTrained: (when: string) => `Last updated ${when}.`,
   /** The one button, shown only when the history is too long for it to learn from on its own. */
-  classifierTrain: "Train now",
-  classifierTraining: "Training…",
-  classifierTrainedDone: "Trained again on the book as it is now.",
-  classifierTrainFailed: "The classifier could not be trained. Nothing has been changed.",
-  classifierEvaluationTitle: "How well it does on your books",
-  classifierEvaluationBody: (scored: number) =>
-    `Replayed in date order: each of ${grouped(scored)} ${plural(scored, "transaction", "transactions")} was suggested for by a classifier that had learned only from the transactions before it.`,
-  classifierPrecision: "Right when it suggests",
-  classifierPrecisionBody: (correct: number, proposed: number) =>
-    `${grouped(correct)} of ${grouped(proposed)} ${plural(proposed, "suggestion was", "suggestions were")} right.`,
-  classifierRecall: "Transactions it got right",
-  classifierRecallBody: (correct: number, scored: number) =>
-    `${grouped(correct)} of ${grouped(scored)} ${plural(scored, "transaction", "transactions")} received a right suggestion.`,
-  classifierCoverage: "Transactions it suggests for",
-  classifierCoverageBody: (proposed: number, scored: number) =>
-    `${grouped(proposed)} of ${grouped(scored)} ${plural(scored, "transaction", "transactions")} received a suggestion.`,
-  classifierSweepTitle: "If you only trusted the surest suggestions",
-  classifierSweepBody:
-    "What would have happened if only suggestions at or above each confidence were made. A higher bar means fewer suggestions, and more of them right.",
-  classifierSweepConfidence: "Confidence at least",
-  classifierSweepSuggested: "Suggested",
-  classifierSweepRight: "Right",
-  classifierSweepPrecision: "Right when it suggests",
-  classifierSweepRecall: "Transactions got right",
-  classifierAccountsTitle: "By account",
-  classifierAccountsAccount: "Account",
-  classifierAccountsScored: "Transactions",
-  classifierAccountsSuggested: "Suggested for",
-  classifierAccountsRight: "Right",
-  classifierAccountsPrecision: "Precision",
-  classifierAccountsRecall: "Recall",
-  classifierConfusionTitle: "What it gets wrong most often",
-  classifierConfusion: (count: number, actual: string, predicted: string) =>
-    `${count} ${plural(count, "transaction", "transactions")} of ${actual} ${plural(count, "was", "were")} suggested as ${predicted}.`,
-  classifierAdvanced: "Advanced",
-  classifierThresholds: "When it may suggest",
-  classifierEnabled: "Switched on",
-  classifierAgreement: "Agreement (percent)",
-  classifierAgreementHint:
-    "Of the earlier transactions containing the transaction's most reliable word, at least this percent must have gone to the same account.",
-  classifierMargin: "Margin (points)",
-  classifierMarginHint:
-    "The suggested account must lead the runner-up by at least this many points.",
-  classifierExamples: "Transactions behind it",
-  classifierExamplesHint:
-    "That word must have been recorded to the account on at least this many earlier transactions.",
-  classifierKnownWords: "Known words",
-  classifierKnownWordsHint: "The transaction must contain at least this many words it has seen.",
-  classifierRange: (min: number, max: number) => `Enter a whole number from ${min} to ${max}.`,
-  classifierSave: "Save thresholds",
-  classifierSaving: "Saving…",
-  classifierSaved: "Thresholds saved. The figures were measured again with them.",
-  classifierSaveFailed: "The thresholds could not be saved. Nothing has been changed.",
-  classifierLoading: "Reading the classifier…",
-  classifierFailed: "The classifier could not be read",
+  classifierTrain: "Update suggestions",
+  classifierTraining: "Updating…",
+  classifierTrainedDone: "Suggestions updated from your latest transactions.",
+  classifierTrainFailed: "Suggestions could not be updated. Nothing has been changed.",
+  classifierEnabled: "Learn from past decisions",
+  classifierSaved: "Saved.",
+  classifierSaveFailed: "Your preference could not be saved. Nothing has been changed.",
+  classifierLoading: "Loading suggestions…",
+  classifierFailed: "Suggestions could not be read",
 
   // History
   historyTitle: "History",
   historyEmpty: "No changes recorded.",
-  historyRevision: (revision: number) => `Revision ${revision}`,
-  historyBy: (who: string, at: string) => `${who}, ${at}`,
   historyChanged: (parts: string) => `Changed: ${parts}.`,
   historyCreated: "Created.",
   historyDeleted: "Deleted.",

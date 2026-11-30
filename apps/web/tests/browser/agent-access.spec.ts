@@ -113,12 +113,12 @@ test("the page is three steps and one command, which follows the choice and hold
   // Access level + connect command in one calm block.
   const choices = page.getByRole("radiogroup", { name: "Access level" });
   await expect(choices.getByRole("radio")).toHaveCount(3);
-  await expect(choices.getByRole("radio", { name: /Prepare, for my approval/ })).toBeChecked();
+  await expect(choices.getByRole("radio", { name: /Auto/ })).toBeChecked();
   // On this computer the owner is the one asking, so there is no code and nothing to press: the command is there.
   await expect(page.getByRole("button", { name: "Get the command" })).toHaveCount(0);
   await expect(command(page)).toHaveText("rastrata connect");
   await expect(page.locator(".rt-agent-ask")).toContainText(
-    "“Review this week’s transactions and show me what you would post.”",
+    "“Set up my books and migrate my history from Xero.”",
   );
   await page.getByRole("button", { name: "Copy", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Copied" })).toBeVisible();
@@ -126,20 +126,19 @@ test("the page is three steps and one command, which follows the choice and hold
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("rastrata connect");
 
   // The command and what to say follow the choice, by keyboard: the arrow keys move it.
-  await choices.getByRole("radio", { name: /Prepare/ }).focus();
+  await choices.getByRole("radio", { name: /Auto/ }).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(choices.getByRole("radio", { name: /Prepare, for my approval/ })).toBeChecked();
+  await expect(command(page)).toHaveText("rastrata connect --preset draft");
+  await expect(page.locator(".rt-agent-ask")).toContainText(
+    "“Review this week’s transactions and show me what you would post.”",
+  );
   await page.keyboard.press("ArrowDown");
   await expect(choices.getByRole("radio", { name: /Read only/ })).toBeChecked();
   await expect(command(page)).toHaveText("rastrata connect --preset read-only");
   await expect(page.locator(".rt-agent-ask")).toContainText("“How did last month go?”");
-  await page.keyboard.press("ArrowDown");
-  await expect(choices.getByRole("radio", { name: /Auto/ })).toBeChecked();
-  await expect(command(page)).toHaveText("rastrata connect --preset auto");
-  await expect(page.locator(".rt-agent-ask")).toContainText(
-    "“Set up my books and migrate my history from Xero.”",
-  );
 
-  await expect(page.getByRole("heading", { name: "Connected" })).toBeVisible();
-  await expect(page.getByText("No agents connected yet.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Connected" })).toHaveCount(0);
   // Nothing about tokens, permissions or keys is on the page, and no "how this works".
   const main = page.locator("main");
   for (const word of ["token", "Token", "permission", "owner key", "How this works", "rst_"])
@@ -152,7 +151,7 @@ test("what the command line connected is listed when the person comes back, by i
   baseURL,
 }) => {
   await page.goto("/settings/agent");
-  await expect(page.getByText("No agents connected yet.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Connected" })).toHaveCount(0);
   // `rastrata connect --preset auto`, as the service sees it: its owner makes a token, named for where the agent runs.
   const created = await request.post(`${baseURL}/v1/tokens.create`, {
     ...envelope(
@@ -172,10 +171,10 @@ test("what the command line connected is listed when the person comes back, by i
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   const row = connected(page).filter({ hasText: "Agent on studio-mac" });
   await expect(row).toHaveCount(1);
-  await expect(row).toContainText("Auto · Not used yet");
+  await expect(row).toContainText("Auto — Not used yet");
   // Being on the list is being connected: nothing says "active", and its end is said only when it is near.
   await expect(row).not.toContainText(/Active|Ends|Expires/);
-  await expect(page.getByText("No agents connected yet.")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Connected" })).toBeVisible();
 
   // The token works against the API with exactly what was chosen, and cannot connect or disconnect anything itself.
   const asAgent = await request.post(`${serviceUrl()}/v1/book.get`, {
@@ -194,7 +193,7 @@ test("what the command line connected is listed when the person comes back, by i
   });
   expect(denied.status()).toBe(403);
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(row).toContainText("Auto · Used just now");
+  await expect(row).toContainText("Auto — Used just now");
 
   // The page never held the credential: not in what it shows, not in what it keeps.
   await expect(page.locator("body")).not.toContainText(secret.slice(21));
@@ -234,7 +233,7 @@ test("an agent that is about to stop working is the one thing Home says about ag
   await expect(page).toHaveURL(/\/settings\/agent$/);
   // The page says which, and when.
   await expect(connected(page).filter({ hasText: "Ends in a week" })).toContainText(
-    /Read only · Not used yet · Ends [A-Z][a-z]{2} \d{1,2}, \d{4}/,
+    /Read only — Not used yet — Ends [A-Z][a-z]{2} \d{1,2}, \d{4}/,
   );
   await page.goto("/");
   await expect(line).toBeVisible();
@@ -275,7 +274,7 @@ test("disconnecting is keyboard-operable, safe by default, asks nothing else, an
   await expect(dialog).toHaveCount(0);
   // One a person disconnected is gone from the list: it is their own doing, and nothing is left to do about it.
   await expect(connected(page).filter({ hasText: "Agent on studio-mac" })).toHaveCount(0);
-  await expect(page.getByText("No agents connected yet.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Connected" })).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: "was disconnected" })).toHaveCount(1);
   const after = await request.post(`${serviceUrl()}/v1/book.get`, {
     ...envelope({}),

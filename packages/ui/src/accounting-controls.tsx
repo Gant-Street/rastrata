@@ -5,6 +5,7 @@ import { For, Show, type JSX } from "solid-js";
 import { buttonAttrs } from "./button";
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Minus } from "./icons";
 import { useUi } from "./locale";
+import { FloatingPortal } from "./portal";
 
 /** The account picker is the kit's (`kit/account-picker.tsx`): the combobox this file used to hold, with the
  * code shown muted, group accounts left out, and "New account…" at the foot. It keeps its name and its props
@@ -86,6 +87,9 @@ export function CalendarField(props: {
       {...(props.focusedDate ? { defaultFocusedValue: parseDate(props.focusedDate) } : {})}
       {...(props.min ? { min: parseDate(props.min) } : {})}
       {...(props.max ? { max: parseDate(props.max) } : {})}
+      positioning={{ strategy: "fixed", placement: "bottom-start", gutter: 6, flip: true }}
+      lazyMount
+      unmountOnExit
     >
       <DatePicker.Label>{label()}</DatePicker.Label>
       <DatePicker.Control class="rt-control rt-date-control">
@@ -116,59 +120,61 @@ export function CalendarField(props: {
       <Show when={!props.hideHint}>
         <p class="rt-hint">{ui.messages.date.format(ui.locale)}</p>
       </Show>
-      <DatePicker.Positioner>
-        <DatePicker.Content class="rt-popup rt-calendar">
-          <DatePicker.View view="day">
-            <DatePicker.Context>
-              {(context) => (
-                <>
-                  <DatePicker.ViewControl class="rt-row rt-calendar-nav">
-                    <DatePicker.PrevTrigger
-                      {...buttonAttrs({ variant: "quiet", iconOnly: true })}
-                      aria-label={ui.messages.date.previousMonth}
-                    >
-                      <ChevronLeft class="rt-dir-icon" aria-hidden="true" />
-                    </DatePicker.PrevTrigger>
-                    <DatePicker.RangeText />
-                    <DatePicker.NextTrigger
-                      {...buttonAttrs({ variant: "quiet", iconOnly: true })}
-                      aria-label={ui.messages.date.nextMonth}
-                    >
-                      <ChevronRight class="rt-dir-icon" aria-hidden="true" />
-                    </DatePicker.NextTrigger>
-                  </DatePicker.ViewControl>
-                  <DatePicker.Table>
-                    <DatePicker.TableHead>
-                      <DatePicker.TableRow>
-                        <For each={context().weekDays}>
-                          {(day) => <DatePicker.TableHeader>{day.short}</DatePicker.TableHeader>}
+      <FloatingPortal>
+        <DatePicker.Positioner>
+          <DatePicker.Content class="rt-popup rt-calendar">
+            <DatePicker.View view="day">
+              <DatePicker.Context>
+                {(context) => (
+                  <>
+                    <DatePicker.ViewControl class="rt-row rt-calendar-nav">
+                      <DatePicker.PrevTrigger
+                        {...buttonAttrs({ variant: "quiet", iconOnly: true })}
+                        aria-label={ui.messages.date.previousMonth}
+                      >
+                        <ChevronLeft class="rt-dir-icon" aria-hidden="true" />
+                      </DatePicker.PrevTrigger>
+                      <DatePicker.RangeText />
+                      <DatePicker.NextTrigger
+                        {...buttonAttrs({ variant: "quiet", iconOnly: true })}
+                        aria-label={ui.messages.date.nextMonth}
+                      >
+                        <ChevronRight class="rt-dir-icon" aria-hidden="true" />
+                      </DatePicker.NextTrigger>
+                    </DatePicker.ViewControl>
+                    <DatePicker.Table>
+                      <DatePicker.TableHead>
+                        <DatePicker.TableRow>
+                          <For each={context().weekDays}>
+                            {(day) => <DatePicker.TableHeader>{day.short}</DatePicker.TableHeader>}
+                          </For>
+                        </DatePicker.TableRow>
+                      </DatePicker.TableHead>
+                      <DatePicker.TableBody>
+                        <For each={context().weeks}>
+                          {(week) => (
+                            <DatePicker.TableRow>
+                              <For each={week}>
+                                {(day) => (
+                                  <DatePicker.TableCell value={day}>
+                                    <DatePicker.TableCellTrigger>
+                                      {day.day}
+                                    </DatePicker.TableCellTrigger>
+                                  </DatePicker.TableCell>
+                                )}
+                              </For>
+                            </DatePicker.TableRow>
+                          )}
                         </For>
-                      </DatePicker.TableRow>
-                    </DatePicker.TableHead>
-                    <DatePicker.TableBody>
-                      <For each={context().weeks}>
-                        {(week) => (
-                          <DatePicker.TableRow>
-                            <For each={week}>
-                              {(day) => (
-                                <DatePicker.TableCell value={day}>
-                                  <DatePicker.TableCellTrigger>
-                                    {day.day}
-                                  </DatePicker.TableCellTrigger>
-                                </DatePicker.TableCell>
-                              )}
-                            </For>
-                          </DatePicker.TableRow>
-                        )}
-                      </For>
-                    </DatePicker.TableBody>
-                  </DatePicker.Table>
-                </>
-              )}
-            </DatePicker.Context>
-          </DatePicker.View>
-        </DatePicker.Content>
-      </DatePicker.Positioner>
+                      </DatePicker.TableBody>
+                    </DatePicker.Table>
+                  </>
+                )}
+              </DatePicker.Context>
+            </DatePicker.View>
+          </DatePicker.Content>
+        </DatePicker.Positioner>
+      </FloatingPortal>
     </DatePicker.Root>
   );
 }

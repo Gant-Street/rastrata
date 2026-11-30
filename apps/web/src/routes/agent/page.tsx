@@ -26,8 +26,10 @@ export function AgentAccessPage() {
   const client = new BrowserApplicationClient(window.localStorage);
   // Reads use the shared loader: a read never suspends the page, so focus stays where the person
   // put it while the list is read again.
-  const list = createLoader(() => client.read("tokens.list", {}));
-  const [choice, setChoice] = createSignal<AgentChoiceId>("draft");
+  const list = createLoader(() => client.read("tokens.list", {}), {
+    peek: () => client.peek("tokens.list", {}),
+  });
+  const [choice, setChoice] = createSignal<AgentChoiceId>("auto");
   const [disconnecting, setDisconnecting] = createSignal<AgentConnectedRow | null>(null);
   const [pending, setPending] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
@@ -36,7 +38,7 @@ export function AgentAccessPage() {
   // The command is run in a terminal: when the person comes back to the page, what is connected is read again.
   onMount(() => {
     const again = () => {
-      if (document.visibilityState === "visible") void list.reload();
+      if (document.visibilityState === "visible") void list.refresh();
     };
     window.addEventListener("focus", again);
     document.addEventListener("visibilitychange", again);
@@ -52,6 +54,9 @@ export function AgentAccessPage() {
         "read",
         "draft",
         "post",
+        "configure",
+        "correct",
+        "close",
       ],
     ),
   );

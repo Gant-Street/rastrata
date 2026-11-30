@@ -24,6 +24,8 @@ import { booksBeganOn } from "../shadow/cutover-date.ts";
 type Problem = { code: string; message: string };
 
 const MAX_REASON = 400;
+const clip = (text: string, max: number): string =>
+  text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
 
 /** What a year-end looks at: the fiscal year's periods, the checklist and the statements, read from the
  * book as it stands. The read-only review and the prepared plan are both built from it.
@@ -45,8 +47,8 @@ async function reviewYear(service: ApplicationService, fiscalYear: number) {
       fiscalYear > range.last
         ? `Fiscal year ${fiscalYear} is not in the book's calendar, which runs through fiscal year ${range.last}. ${
             fiscalYear - range.last <= MAX_EXTENSION_YEARS
-              ? `Extend the calendar through fiscal year ${fiscalYear} first (periods.extend).`
-              : "Extend the calendar first (periods.extend)."
+              ? `Extend the calendar through fiscal year ${fiscalYear} first.`
+              : "Extend the calendar first."
           }`
         : `Fiscal year ${fiscalYear} is before the book's first fiscal year, ${range.first}.`,
       409,
@@ -186,7 +188,7 @@ export async function prepareYearEnd(
     if (needsClose.length === 0)
       throw new ApplicationError(
         "year_already_closed",
-        `Every period of fiscal year ${input.fiscalYear} (${startsOn} to ${endsOn}) already has a current close. To correct it, reopen a period with periods.prepare; that supersedes the closes of the periods after it, and this year-end then closes them again.`,
+        `Every period of fiscal year ${input.fiscalYear} already has a current close. To correct it, reopen a period first; that supersedes the closes of the periods after it, and this year-end then closes them again.`,
         409,
         [{ path: "input.fiscalYear", message: "Nothing to close" }],
       );
@@ -283,7 +285,7 @@ export async function prepareYearEnd(
       openCount: valid ? closes : needsClose.length,
       supersededCount: review.superseded,
       closedCount: year.length - needsClose.length,
-      diagnostics: problems.map((problem) => problem.message),
+      diagnostics: problems.map((problem) => clip(problem.message, 2000)),
       problems,
       steps,
       checks: review.checks,
@@ -309,7 +311,7 @@ export async function commitYearEnd(
     const notFound = () =>
       new ApplicationError(
         "year_end_plan_not_found",
-        "No prepared year-end has this plan id. Prepare one with periods.yearEnd first.",
+        "No prepared year-end has this plan id. Prepare a year-end first.",
         404,
       );
     const retained = await service.operation(input.planId).catch((error: unknown) => {
@@ -361,7 +363,7 @@ export async function commitYearEnd(
           kind,
           disposition: committed ? "committed" : "rejected",
           outcomeSequence: receipt.outcomeSequence,
-          diagnostics: [...receipt.diagnostics],
+          diagnostics: receipt.diagnostics.map((diagnostic) => clip(diagnostic, 2000)),
           problems: [...receipt.problems],
         });
         if (committed) {
@@ -376,7 +378,10 @@ export async function commitYearEnd(
       outcomeSequence: lastSequence,
       diagnostics: failure
         ? [
-            `Closed ${closed} of ${plan.openCount} periods; the book rejected the next command: ${failure.diagnostics.join("; ") || "it changed after the review"}. The periods already closed stay closed. Review the year again before closing the rest.`,
+            clip(
+              `Closed ${closed} of ${plan.openCount} periods; the book rejected the next command: ${clip(failure.diagnostics.join("; ") || "it changed after the review", 1700)}. The periods already closed stay closed. Review the year again before closing the rest.`,
+              2000,
+            ),
           ]
         : [],
       problems: failure ? [...failure.problems] : [],

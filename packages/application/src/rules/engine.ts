@@ -228,25 +228,33 @@ export function compileRule(definition: RuleDefinition): CompiledRule {
     matches: (line) => inScope(line.accountId) && hold(line),
     heldConditions: (line, accountLabel = plainLabel) => {
       const held: string[] = [];
-      for (const item of flat) if (item.test(line)) held.push(item.describe(accountLabel));
+      for (const item of flat)
+        if (item.test(line)) held.push(clip(item.describe(accountLabel), REASON_LIMIT));
       for (const group of groups) {
         const parts = group.conditions.filter((item) => item.test(line));
         if (parts.length > 0)
           held.push(
-            parts.length === 1
-              ? (parts[0] as CompiledCondition).describe(accountLabel)
-              : `${group.mode === "all" ? "all" : "one"} of (${parts.map((item) => item.describe(accountLabel)).join("; ")})`,
+            clip(
+              parts.length === 1
+                ? (parts[0] as CompiledCondition).describe(accountLabel)
+                : `${group.mode === "all" ? "all" : "one"} of (${parts.map((item) => item.describe(accountLabel)).join("; ")})`,
+              REASON_LIMIT,
+            ),
           );
       }
       return held;
     },
     missedConditions: (line, accountLabel = plainLabel) => {
       const missed: string[] = [];
-      for (const item of flat) if (!item.test(line)) missed.push(item.describe(accountLabel));
+      for (const item of flat)
+        if (!item.test(line)) missed.push(clip(item.describe(accountLabel), REASON_LIMIT));
       for (const group of groups)
         if (!groupHolds(group, line))
           missed.push(
-            `${group.mode === "all" ? "all" : "one"} of (${group.conditions.map((item) => item.describe(accountLabel)).join("; ")})`,
+            clip(
+              `${group.mode === "all" ? "all" : "one"} of (${group.conditions.map((item) => item.describe(accountLabel)).join("; ")})`,
+              REASON_LIMIT,
+            ),
           );
       return missed;
     },

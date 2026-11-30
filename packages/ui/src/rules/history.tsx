@@ -28,8 +28,8 @@ export function RuleHistory(props: { revisions: readonly RuleRevisionRow[] }) {
             {(revision) => (
               <li>
                 <p class="rt-rules-history-head">
-                  <strong>{words.historyRevision(revision.revision)}</strong>
-                  <span>{words.historyBy(who(revision.by), revision.at)}</span>
+                  <strong>{revision.at}</strong>
+                  <span>{who(revision.by)}</span>
                 </p>
                 <p>{what(revision)}</p>
                 <Show when={revision.note}>

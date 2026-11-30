@@ -403,7 +403,8 @@ test("a line that is not posted is skipped with the way forward, and an unknown 
   const byId = Object.fromEntries(report.results.map((result: Json) => [result.itemId, result]));
   expect(byId[waiting]).toMatchObject({ outcome: "skipped", code: "wrong_status" });
   expect(byId[waiting].message).toContain("nothing to undo");
-  expect(byId[drafted].message).toContain("restore");
+  expect(byId[drafted].message).toContain("return the line to review");
+  expect(byId[drafted].message).not.toContain("inbox restore");
   expect(byId[set].message).toContain("Restore it");
   expect(byId.it_nothing).toMatchObject({ outcome: "failed", code: "item_not_found" });
   expect(await journalCount(f)).toBe(0);

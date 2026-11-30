@@ -276,16 +276,16 @@ export function formatPercent(value: number, locale = "en-US"): string {
   return `${new Intl.NumberFormat(usableLocale(locale), { maximumFractionDigits: 1 }).format(value)}%`;
 }
 
-/** The size of a file in the units a person reads: "820 bytes", "14.2 KiB", "3.1 MiB". */
+/** The size of a file in the units a person reads: "820 bytes", "14.2 KB", "3.1 MB". */
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} ${bytes === 1 ? "byte" : "bytes"}`;
   const one = (value: number) =>
     new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(
       value,
     );
-  if (bytes < 1024 * 1024) return `${one(bytes / 1024)} KiB`;
-  if (bytes < 1024 * 1024 * 1024) return `${one(bytes / (1024 * 1024))} MiB`;
-  return `${one(bytes / (1024 * 1024 * 1024))} GiB`;
+  if (bytes < 1024 * 1024) return `${one(bytes / 1024)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${one(bytes / (1024 * 1024))} MB`;
+  return `${one(bytes / (1024 * 1024 * 1024))} GB`;
 }
 
 /** How long something took: "380 ms", "41 s", "2 min 5 s", "1 h 3 min". */
@@ -407,6 +407,18 @@ const dateText = (
 
 /** A calendar day in the stored form, `YYYY-MM-DD`: what a date field hands back for a day typed or picked. */
 export const storedDate = (day: DateParts): string => dateText(day, "iso");
+
+/** Shift an ISO calendar date (`YYYY-MM-DD`) by a whole number of days without passing through a time zone. */
+export function shiftDate(iso: string, days: number): string {
+  const parts = parseDate(iso);
+  if (!parts) return iso;
+  const shifted = new Date(Date.UTC(parts.year, parts.month - 1, parts.day + days));
+  return storedDate({
+    year: shifted.getUTCFullYear(),
+    month: shifted.getUTCMonth() + 1,
+    day: shifted.getUTCDate(),
+  });
+}
 
 /** "9:05 AM": twelve hours, no leading zero, AM or PM, as a US reader writes a time. */
 const timeText = (hour: number, minute: number): string =>

@@ -1,4 +1,5 @@
 import type { BookState } from "@rastrata/kernel";
+import { proseDate } from "../reports/dates.ts";
 
 /** A problem a plan carries: the kernel's code and a message for a person, a script or an agent. */
 export interface PlanProblem {
@@ -31,7 +32,7 @@ export function explainProblem(
     const name = `${period.label} ${period.startsOn.slice(0, 4)}`;
     return {
       code: problem.code,
-      message: `${name} (${period.startsOn} to ${period.endsOn}) is closed, so nothing can be posted into it. Reopen ${name} first (periods.prepare with operation "reopen"), post, then close it again.`,
+      message: `${name} is closed, so nothing can be posted into it. Reopen ${name} first, post, then close it again.`,
     };
   }
   if (problem.message === PROSPECTIVE) {
@@ -49,7 +50,7 @@ export function explainProblem(
       .slice(0, 10);
     return {
       code: problem.code,
-      message: `A change to the chart (a new account, for one) takes effect after the latest entry in your books, which is dated ${latest}. Use ${next} or later.`,
+      message: `A change to the chart (a new account, for one) takes effect after the latest entry in your books, which is dated ${proseDate(latest)}. Use ${proseDate(next)} or later.`,
     };
   }
   if (problem.message === CORRECTION && "originalJournalId" in command) {
@@ -59,7 +60,7 @@ export function explainProblem(
     const name = `${period.label} ${period.startsOn.slice(0, 4)}`;
     return {
       code: problem.code,
-      message: `The entry is dated ${original.journal.accountingDate}, in ${name} (${period.startsOn} to ${period.endsOn}), which is closed, so it cannot be corrected or reversed yet. Reopen ${name} first (periods.prepare with operation "reopen"), correct the entry, then close it again.`,
+      message: `The entry is dated ${proseDate(original.journal.accountingDate)}, in ${name}, which is closed, so it cannot be corrected or reversed yet. Reopen ${name} first, correct the entry, then close it again.`,
     };
   }
   return problem;

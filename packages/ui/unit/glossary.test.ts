@@ -243,6 +243,10 @@ describe("the vocabulary can fail: each rule recognises what it forbids and lets
       bad: ["Categorise it", "The colour", "A cheque", "itemised", "was cancelled"],
       good: ["Categorize it", "The color", "A check", "itemized", "was canceled"],
     },
+    "middle-dot": {
+      bad: ["Code 1000 · Bank", "USD · US dollar"],
+      good: ["Code 1000, Bank", "USD — US dollar"],
+    },
   };
 
   test("every rule has samples, and the samples behave", () => {

@@ -12,6 +12,8 @@ import {
   type RuleSplitPreview,
   type RuleTryResult,
   RuleTryLine,
+  rulesWords as words,
+  Tabs,
   UiProvider,
 } from "../../src";
 import {
@@ -83,22 +85,38 @@ function Editor(props: {
       onSubmit={() => {}}
       onDelete={props.mode === "edit" ? () => {} : undefined}
       aside={
-        <RulePreview
-          state={props.preview ?? "ready"}
-          data={previewReady}
-          days={days()}
-          dayChoices={[30, 90, 180, 365]}
-          onDays={setDays}
-        >
-          <RuleTryLine
-            values={values()}
-            onChange={setValues}
-            accounts={lineAccounts}
-            onRun={() => {}}
-            result={props.tryResult ?? null}
-            open={props.tryOpen}
-          />
-        </RulePreview>
+        <Tabs
+          label={words.asideTabs}
+          defaultValue={props.tryOpen ? "try" : "matches"}
+          items={[
+            {
+              value: "matches",
+              label: words.matchesTab,
+              content: (
+                <RulePreview
+                  state={props.preview ?? "ready"}
+                  data={previewReady}
+                  days={days()}
+                  dayChoices={[30, 90, 180, 365]}
+                  onDays={setDays}
+                />
+              ),
+            },
+            {
+              value: "try",
+              label: words.tryTab,
+              content: (
+                <RuleTryLine
+                  values={values()}
+                  onChange={setValues}
+                  accounts={lineAccounts}
+                  onRun={() => {}}
+                  result={props.tryResult ?? null}
+                />
+              ),
+            },
+          ]}
+        />
       }
     />
   );

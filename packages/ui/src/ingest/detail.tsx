@@ -1,31 +1,53 @@
-import { createEffect, createMemo, createSignal, For, on, Show, untrack } from "solid-js";
+import { Menu } from "@ark-ui/solid/menu";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  createUniqueId,
+  For,
+  on,
+  Show,
+  untrack,
+  type JSX,
+} from "solid-js";
 import { AccountPicker } from "../kit/account-picker";
 import { Button, buttonAttrs } from "../button";
 import {
   centsToMoney,
+  formatBytes,
   formatDate,
   formatFiguresInText,
   formatMoney,
   formatMoneyAbsolute,
   isNegativeMoney,
-  moneyToCents,
   transactionsIn,
 } from "../format";
-import { Details, DetailsList } from "../kit";
+import {
+  EVIDENCE_ACCEPT,
+  TAX_TAG_OPTIONS,
+  type EntryAttachmentKind,
+  type EntryTaxTag,
+  type UploadedEvidenceReceipt,
+} from "../accounting/entry-notes";
+import {
+  formatEvidenceDisplay,
+  isOpaqueProviderReference,
+  parseConnectorMemo,
+  type LoadEvidence,
+} from "../accounting/evidence-display";
+import { EvidenceViewerDialog, type EvidenceViewerTarget } from "../accounting/evidence-viewer";
+import { FileField } from "../file-field";
+import { Ellipsis, FileText, X } from "../icons";
+import { Details } from "../kit";
+import { UiLink } from "../kit/link";
 import { Notice } from "../notice";
-import { TextArea } from "../text-field";
+import { FloatingPortal } from "../portal";
+import { SelectField } from "../select-field";
+import { TextArea, TextField } from "../text-field";
 import { undoWords } from "../entries/words";
 import { categorizable as canChooseCategory, effectOf, nameOfAccount } from "./category";
 import { parseAmount, withoutSign } from "./cents";
-import {
-  FlagList,
-  instant,
-  linkLabel,
-  proposerName,
-  ReconciledMark,
-  ruleIdOf,
-  StatusChip,
-} from "./parts";
+import { FlagList, instant, proposerName, ReconciledMark, ruleIdOf, StatusChip } from "./parts";
 import { checkSplit, SplitEditor, type SplitPart } from "./split-editor";
 import type {
   AcceptMode,
@@ -54,13 +76,23 @@ export interface CategorizeChoice {
   readonly accountId?: string;
   readonly splits?: readonly { readonly accountId: string; readonly amount: string }[];
   readonly narration?: string;
+  readonly workpaper?: string;
+  readonly externalRef?: string;
+  readonly taxTag?: EntryTaxTag;
+  readonly businessPct?: number;
+  readonly attachments?: readonly {
+    readonly sha256: string;
+    readonly kind: EntryAttachmentKind;
+    readonly filename?: string;
+    readonly summary?: string;
+  }[];
   /** The transaction is already in the books and this really is a second payment. */
   readonly allowDuplicate?: boolean;
 }
 
 const LONG = 400;
 
-/** The reasons worth saying: "Booked to 4000 Sales" only repeats what "This will record" says below it. */
+/** The reasons worth saying: "Booked to 4000 Sales" only repeats what the Category field already shows. */
 const reasonsOf = (proposal: InboxProposalView): readonly string[] => {
   const worth = proposal.reasons.filter((reason) => !reason.startsWith("Booked to "));
   return worth.length > 0 ? worth : proposal.reasons;
@@ -70,122 +102,212 @@ const reasonsOf = (proposal: InboxProposalView): readonly string[] => {
 const effectText = (value: string): string =>
   isNegativeMoney(value) ? formatMoney(value) : `+${formatMoneyAbsolute(value)}`;
 
-/** The transaction as the provider sent it: its description exactly (never markup, never an
- * instruction), and the counterparty and reference when it had them. */
-function Facts(props: { detail: InboxDetailView }) {
+type MenuPartProps = (
+  own?: JSX.HTMLAttributes<HTMLAnchorElement>,
+) => JSX.HTMLAttributes<HTMLAnchorElement>;
+
+/** Compact header, unlabeled human context, and clickable receipt row(s). */
+function Facts(props: {
+  detail: InboxDetailView;
+  open: boolean;
+  onLoadEvidence?: LoadEvidence | undefined;
+}) {
   const line = () => props.detail.item.line;
   const [expanded, setExpanded] = createSignal(false);
-  const long = () => line().description.length > LONG;
+  const [viewing, setViewing] = createSignal<EvidenceViewerTarget | null>(null);
+
+  const counterparty = () => line().counterparty?.trim() ?? "";
+  const description = () => line().description.trim();
+  const hasSeparateMerchant = () =>
+    counterparty().length > 0 && counterparty().toLowerCase() !== description().toLowerCase();
+  const heading = () => (hasSeparateMerchant() ? counterparty() : line().description);
+  const long = () => !hasSeparateMerchant() && line().description.length > LONG;
+
+  const visibleReference = () => {
+    const ref = line().reference;
+    return ref && !isOpaqueProviderReference(ref, line().providerId) ? ref.trim() : null;
+  };
+  const memoParts = createMemo(() => {
+    const raw = line().memo;
+    return raw ? parseConnectorMemo(raw) : null;
+  });
+  const contextTags = createMemo(() => {
+    const tags: string[] = [];
+    const holder = memoParts()?.cardholder;
+    const cat = memoParts()?.category;
+    const ref = visibleReference();
+    if (holder) tags.push(holder);
+    if (cat) tags.push(cat);
+    if (ref) tags.push(ref);
+    return tags;
+  });
+  const attachments = () => line().attachments ?? [];
+  const hasAttachmentSummary = () => attachments().some((att) => Boolean(att.summary?.trim()));
+  const evidenceContext = () => ({
+    merchant: counterparty() || line().description,
+    date: line().date,
+  });
+  const hasContext = () =>
+    Boolean(memoParts()?.note) ||
+    contextTags().length > 0 ||
+    Boolean(memoParts()?.ocr && !hasAttachmentSummary());
+
   return (
     <div class="rt-inbox-facts">
-      <p class="rt-inbox-detail-description">
-        <span class="rt-inbox-text" data-clamped={long() && !expanded() ? "" : undefined}>
-          <bdi>{line().description}</bdi>
-        </span>
-        <Show when={long()}>
-          <button
-            type="button"
-            class="rt-inbox-link-button"
-            aria-expanded={expanded()}
-            onClick={() => setExpanded(!expanded())}
-          >
-            {expanded() ? words.showLessText : words.showAllText}
-          </button>
-        </Show>
-      </p>
-      <Show when={line().counterparty || line().reference}>
-        <dl class="rt-inbox-facts-list">
-          <Show when={line().counterparty}>
-            {(value) => (
-              <div>
-                <dt>{words.counterparty}</dt>
-                <dd>
-                  <bdi>{value()}</bdi>
-                </dd>
-              </div>
-            )}
+      <header class="rt-inbox-detail-hero">
+        <div class="rt-inbox-detail-identity">
+          <h2 class="rt-inbox-detail-merchant">
+            <span class="rt-inbox-text" data-clamped={long() && !expanded() ? "" : undefined}>
+              <bdi>{heading()}</bdi>
+            </span>
+            <Show when={long()}>
+              <button
+                type="button"
+                class="rt-inbox-link-button"
+                aria-expanded={expanded()}
+                onClick={() => setExpanded(!expanded())}
+              >
+                {expanded() ? words.showLessText : words.showAllText}
+              </button>
+            </Show>
+          </h2>
+          <Show when={hasSeparateMerchant() && description().length > 0}>
+            <p class="rt-inbox-detail-descriptor">
+              <bdi>{description()}</bdi>
+            </p>
           </Show>
-          <Show when={line().reference}>
-            {(value) => (
-              <div>
-                <dt>{words.reference}</dt>
-                <dd>
-                  <bdi>{value()}</bdi>
-                </dd>
-              </div>
-            )}
+        </div>
+        <p class="rt-inbox-detail-amount">
+          <span class="rt-inbox-amount">
+            {formatMoneyAbsolute(line().amount)}
+            <Show when={line().currency !== "USD"}>
+              <span class="rt-inbox-currency"> {line().currency}</span>
+            </Show>
+          </span>{" "}
+          <span class="rt-inbox-detail-direction">
+            {isNegativeMoney(line().amount) ? words.moneyOut : words.moneyIn}
+          </span>
+        </p>
+      </header>
+
+      <Show
+        when={
+          !props.open ||
+          Boolean(props.detail.item.coveredBy) ||
+          Boolean(props.detail.item.reconciled)
+        }
+      >
+        <div class="rt-inbox-chips">
+          <Show when={!props.open || props.detail.item.coveredBy}>
+            <StatusChip
+              status={props.detail.item.status}
+              covered={Boolean(props.detail.item.coveredBy)}
+            />
           </Show>
-        </dl>
+          <Show when={props.detail.item.reconciled}>
+            {(mark) => <ReconciledMark statementDate={mark().statementDate} />}
+          </Show>
+        </div>
       </Show>
+
+      <Show when={hasContext()}>
+        <div class="rt-inbox-context">
+          <Show when={memoParts()?.note}>
+            {(value) => (
+              <p class="rt-inbox-memo">
+                <bdi>{value()}</bdi>
+              </p>
+            )}
+          </Show>
+          <Show when={contextTags().length > 0}>
+            <div class="rt-inbox-context-meta">
+              <For each={contextTags()}>
+                {(tag) => (
+                  <span>
+                    <bdi>{tag}</bdi>
+                  </span>
+                )}
+              </For>
+            </div>
+          </Show>
+          <Show when={memoParts()?.ocr && !hasAttachmentSummary() ? memoParts()?.ocr : null}>
+            {(value) => (
+              <p class="rt-inbox-muted rt-inbox-memo">
+                <bdi>{value()}</bdi>
+              </p>
+            )}
+          </Show>
+        </div>
+      </Show>
+
+      <Show when={attachments().length > 0}>
+        <ul
+          class="rt-inbox-receipt-list"
+          aria-label={attachments().length === 1 ? "Receipt" : "Receipts"}
+        >
+          <For each={attachments()}>
+            {(att) => {
+              const display = () => formatEvidenceDisplay(att, evidenceContext());
+              return (
+                <li>
+                  <Show
+                    when={props.onLoadEvidence}
+                    fallback={
+                      <div class="rt-inbox-receipt-row">
+                        <span class="rt-inbox-receipt-left">
+                          <FileText class="rt-inbox-receipt-icon" aria-hidden="true" />
+                          <span class="rt-inbox-receipt-name">
+                            <bdi>{display().label}</bdi>
+                          </span>
+                          <Show when={display().format}>
+                            {(fmt) => <span class="rt-evidence-format">{fmt()}</span>}
+                          </Show>
+                        </span>
+                      </div>
+                    }
+                  >
+                    <button
+                      type="button"
+                      class="rt-inbox-receipt-btn"
+                      onClick={() =>
+                        setViewing({
+                          sha256: att.sha256,
+                          title: display().label,
+                          format: display().format,
+                          downloadName: display().downloadName,
+                          summary: att.summary,
+                        })
+                      }
+                    >
+                      <span class="rt-inbox-receipt-left">
+                        <FileText class="rt-inbox-receipt-icon" aria-hidden="true" />
+                        <span class="rt-inbox-receipt-name">
+                          <bdi>{display().label}</bdi>
+                        </span>
+                        <Show when={display().format}>
+                          {(fmt) => <span class="rt-evidence-format">{fmt()}</span>}
+                        </Show>
+                      </span>
+                      <span class="rt-inbox-receipt-action">View</span>
+                    </button>
+                  </Show>
+                </li>
+              );
+            }}
+          </For>
+        </ul>
+      </Show>
+
+      <EvidenceViewerDialog
+        target={viewing()}
+        onClose={() => setViewing(null)}
+        onLoadEvidence={props.onLoadEvidence}
+      />
     </div>
   );
 }
 
-/** The entry a provider's own event records, by the roles it names (they become chart accounts when the
- * event is accepted). Shown so a person can see what a payout is made of. */
-function EventEntry(props: { detail: InboxDetailView }) {
-  const line = () => props.detail.item.line;
-  return (
-    <Show when={line().kind === "event" && (line().legs?.length ?? 0) > 0}>
-      <section class="rt-inbox-section" aria-labelledby="rt-inbox-event">
-        <h3 id="rt-inbox-event">{words.eventEntry}</h3>
-        <table class="rt-table rt-inbox-legs">
-          <caption class="rt-sr-only">{words.eventEntry}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{words.role}</th>
-              <th scope="col" class="amount">
-                {words.debit}
-              </th>
-              <th scope="col" class="amount">
-                {words.credit}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <For each={line().legs ?? []}>
-              {(leg) => {
-                const cents = moneyToCents(leg.amount);
-                return (
-                  <tr>
-                    <td>
-                      <bdi>{leg.role}</bdi>
-                    </td>
-                    <td class="amount rt-inbox-amount">
-                      {cents > 0n ? formatMoney(centsToMoney(cents)) : ""}
-                    </td>
-                    <td class="amount rt-inbox-amount">
-                      {cents < 0n ? formatMoney(centsToMoney(-cents)) : ""}
-                    </td>
-                  </tr>
-                );
-              }}
-            </For>
-          </tbody>
-        </table>
-        <Show when={(line().links ?? []).some((link) => !/sha256$/i.test(link.key))}>
-          <dl class="rt-inbox-facts-list">
-            <For each={(line().links ?? []).filter((link) => !/sha256$/i.test(link.key))}>
-              {(link) => (
-                <div>
-                  <dt>
-                    <bdi>{linkLabel(link.key)}</bdi>
-                  </dt>
-                  <dd>
-                    <bdi>{link.value}</bdi>
-                  </dd>
-                </div>
-              )}
-            </For>
-          </dl>
-        </Show>
-      </section>
-    </Show>
-  );
-}
-
-/** What an entry does, in plain words: each account and how its balance moves. "This will record
- * Business checking +498.75, Sales +498.75" teaches the debit and the credit without asking for either. */
+/** What an entry does, in plain words: each account and how its balance moves. */
 function Record(props: {
   legs: readonly InboxLegView[];
   accounts: readonly AccountOption[];
@@ -259,12 +381,12 @@ function Alternative(props: {
           <>
             <p>{words.matchEntry}.</p>
             <p>
-              <a
+              <UiLink
                 {...buttonAttrs({ variant: "secondary", size: "sm" })}
                 href={props.links.entry(id())}
               >
                 {words.viewEntry}
-              </a>
+              </UiLink>
             </p>
           </>
         )}
@@ -284,9 +406,12 @@ function Alternative(props: {
         />
         <Show when={rule()}>
           {(id) => (
-            <a {...buttonAttrs({ variant: "quiet", size: "sm" })} href={props.links.rule(id())}>
+            <UiLink
+              {...buttonAttrs({ variant: "quiet", size: "sm" })}
+              href={props.links.rule(id())}
+            >
               {words.openRule}
-            </a>
+            </UiLink>
           )}
         </Show>
       </div>
@@ -294,8 +419,85 @@ function Alternative(props: {
   );
 }
 
-/** The right-hand pane: the selected transaction, what can be done with it (the actions come first and
- * stay in view as the pane scrolls), why it was suggested, what it would record, and where it came from. */
+/** Overflow menu (`⋯`) built on Ark UI Menu for secondary actions (rules, manual override). */
+function MoreActionsMenu(props: {
+  ruleHref?: string | undefined;
+  newRuleHref: string;
+  onChooseCategory?: (() => void) | undefined;
+  onSplit?: (() => void) | undefined;
+}) {
+  return (
+    <Menu.Root
+      loopFocus
+      lazyMount
+      unmountOnExit
+      positioning={{ strategy: "fixed", placement: "bottom-end", gutter: 6, flip: true }}
+      navigate={(detail) =>
+        detail.node.dispatchEvent(
+          new MouseEvent("click", { bubbles: true, cancelable: true, ...detail.modifiers }),
+        )
+      }
+      onSelect={(detail) => {
+        if (detail.value === "choose-category") props.onChooseCategory?.();
+        else if (detail.value === "split") props.onSplit?.();
+      }}
+    >
+      <Menu.Trigger
+        {...buttonAttrs({ variant: "secondary", size: "sm", iconOnly: true })}
+        aria-label={words.moreActions}
+      >
+        <Ellipsis aria-hidden="true" />
+      </Menu.Trigger>
+      <FloatingPortal>
+        <Menu.Positioner>
+          <Menu.Content class="rt-popup">
+            <Show when={props.onChooseCategory}>
+              <Menu.Item class="rt-item" value="choose-category">
+                {words.chooseCategory}
+              </Menu.Item>
+            </Show>
+            <Show when={props.onSplit}>
+              <Menu.Item class="rt-item" value="split">
+                {words.splitBetween}
+              </Menu.Item>
+            </Show>
+            <Show when={props.ruleHref}>
+              {(href) => (
+                <Menu.Item
+                  value="open-rule"
+                  asChild={(part) => (
+                    <UiLink
+                      {...(part as unknown as MenuPartProps)({
+                        class: "rt-item rt-inbox-menu-link",
+                      })}
+                      href={href()}
+                    >
+                      {words.openRule}
+                    </UiLink>
+                  )}
+                />
+              )}
+            </Show>
+            <Menu.Item
+              value="create-rule"
+              asChild={(part) => (
+                <UiLink
+                  {...(part as unknown as MenuPartProps)({ class: "rt-item rt-inbox-menu-link" })}
+                  href={props.newRuleHref}
+                >
+                  {words.createRule}
+                </UiLink>
+              )}
+            />
+          </Menu.Content>
+        </Menu.Positioner>
+      </FloatingPortal>
+    </Menu.Root>
+  );
+}
+
+/** The right-hand transaction inspector: compact facts on top, unified category/split action block
+ * immediately above the fold, and zero raw API provenance. */
 export function InboxDetail(props: {
   state: "none" | "loading" | "error" | "ready";
   detail?: InboxDetailView;
@@ -305,14 +507,10 @@ export function InboxDetail(props: {
   /** Whether accepting records the transaction or saves a draft, so the words say what will happen. */
   mode?: AcceptMode;
   busy?: boolean;
-  /** Asks the pane to open the category field and move the keyboard to it (the `c` shortcut and a row's
-   * Categorize). It waits until the transaction has loaded, then says so with `onCategoryFocused`, so the ask
-   * is made once and never again for the next transaction. */
+  /** Asks the pane to open the category field and move the keyboard to it (the `c` shortcut). */
   focusCategory?: boolean;
   onCategoryFocused?: () => void;
-  /** The category chosen on the transaction's own row ("" when none). Given, the pane's category field
-   * shows it and changes it through `onCategory`, so the row and the pane always say the same thing; left
-   * out, the pane keeps its own choice. */
+  /** The category chosen on the transaction's own row ("" when none). */
   category?: string;
   onCategory?: (accountId: string) => void;
   onAccept: (proposalId?: string, allowDuplicate?: boolean) => void;
@@ -325,59 +523,111 @@ export function InboxDetail(props: {
   onRetry: () => void;
   /** Narrow the list to the transactions this payout books. */
   onShowCovered?: (providerId: string) => void;
+  /** Optional evidence uploader (`POST /v1/uploads` with `X-Upload-For: evidence`). */
+  onUploadEvidence?: ((file: File) => Promise<UploadedEvidenceReceipt>) | undefined;
+  /** Optional authenticated evidence loader (`GET /v1/evidence/:sha256`). */
+  onLoadEvidence?: LoadEvidence | undefined;
   /** Close the pane (it is a sheet on a phone, which closes itself). */
   onClose?: () => void;
-  /** Off when a dialog around the pane already carries the title. */
+  /** Kept for caller compatibility; the merchant title serves as the pane heading. */
   showTitle?: boolean;
 }) {
   let region: HTMLElement | undefined;
-  const [panel, setPanel] = createSignal<"closed" | "category" | "split">("closed");
+  const pickerId = createUniqueId();
+  const [mode, setMode] = createSignal<"default" | "category" | "split">("default");
   const [ownAccount, setOwnAccount] = createSignal("");
-  const accountId = () => props.category ?? ownAccount();
-  const setAccountId = (id: string) => {
-    if (props.onCategory) props.onCategory(id);
-    else setOwnAccount(id);
-  };
+  const [clearedSuggestion, setClearedSuggestion] = createSignal(false);
   const [narration, setNarration] = createSignal("");
+  const [workpaper, setWorkpaper] = createSignal("");
+  const [externalRef, setExternalRef] = createSignal("");
+  const [taxTag, setTaxTag] = createSignal("");
+  const [businessPct, setBusinessPct] = createSignal("");
+  const [stagedFiles, setStagedFiles] = createSignal<
+    readonly { sha256: string; kind: EntryAttachmentKind; filename: string; size: number }[]
+  >([]);
+  const [uploadingFile, setUploadingFile] = createSignal(false);
+  const [uploadError, setUploadError] = createSignal<string | null>(null);
   const [parts, setParts] = createSignal<readonly SplitPart[]>([
     { accountId: "", amount: "" },
     { accountId: "", amount: "" },
   ]);
+
   const item = () => props.detail?.item;
   const open = () => item()?.status === "new" || item()?.status === "proposed";
-  /** A transaction with nothing suggested starts with the category field open: it is the thing to do. */
-  const needsCategory = () => (props.detail?.proposals.length ?? 0) === 0;
   const categorizable = () => {
     const current = item();
     return current !== undefined && canChooseCategory(current);
   };
+  const top = () => props.detail?.proposals[0];
+  const others = () => (props.detail?.proposals ?? []).slice(1);
+
+  const suggestedCategoryId = createMemo(() => {
+    const first = top();
+    if (first?.kind !== "categorize") return "";
+    const own = item()?.ledgerAccountId;
+    return first.legs?.find((leg) => leg.accountId !== own)?.accountId ?? "";
+  });
+
+  const chosenAccount = () => props.category ?? ownAccount();
+  const effectiveAccountId = () => {
+    if (chosenAccount() !== "") return chosenAccount();
+    if (!clearedSuggestion() && suggestedCategoryId() !== "") return suggestedCategoryId();
+    return "";
+  };
+  const setAccountId = (id: string) => {
+    setClearedSuggestion(id === "");
+    if (props.onCategory) props.onCategory(id);
+    else setOwnAccount(id);
+  };
+
   createEffect(
     on(
       () => props.detail?.item.id,
       () => {
-        // Only the pane's own choice: one made on a row belongs to that row and stays with it.
         setOwnAccount("");
+        setClearedSuggestion(false);
         setNarration("");
+        setWorkpaper("");
+        setExternalRef("");
+        setTaxTag("");
+        setBusinessPct("");
+        setStagedFiles([]);
+        setUploadError(null);
         setParts([
           { accountId: "", amount: "" },
           { accountId: "", amount: "" },
         ]);
-        setPanel("closed");
+        setMode("default");
       },
     ),
   );
-  /** The panel opens by itself when there is nothing suggested, and when a category was chosen on the
-   * transaction's row (the pane then says what the row says). */
-  const panelOpen = () =>
-    panel() !== "closed" ||
-    (open() && categorizable() && (needsCategory() || (props.category ?? "") !== ""));
+
+  const splitting = () => mode() === "split";
+  const hasEnrichment = () =>
+    narration().trim() !== "" ||
+    workpaper().trim() !== "" ||
+    externalRef().trim() !== "" ||
+    taxTag() !== "" ||
+    businessPct().trim() !== "" ||
+    stagedFiles().length > 0;
+
+  /** Unified category form is open by default for uncategorized items and category suggestions,
+   * and opens on demand when overriding a match/transfer/exclude suggestion. */
+  const showCategoryForm = () =>
+    open() &&
+    !item()?.coveredBy &&
+    categorizable() &&
+    (!top() ||
+      top()?.kind === "categorize" ||
+      mode() !== "default" ||
+      (props.category ?? "") !== "");
+
   createEffect(() => {
     if (props.focusCategory !== true || props.state !== "ready" || !categorizable()) return;
     props.onCategoryFocused?.();
     untrack(() => {
-      if (panel() === "closed") setPanel("category");
+      if (!showCategoryForm()) setMode("category");
     });
-    // The field is made when the panel opens: ask for focus once it is there.
     setTimeout(
       () =>
         region
@@ -388,46 +638,56 @@ export function InboxDetail(props: {
   });
 
   const total = () => withoutSign(item()?.line.amount ?? "0.00");
-  const splitting = () => panel() === "split";
   const split = createMemo(() => checkSplit(total(), parts()));
-  const canDraft = () => !props.busy && (splitting() ? split().ok : accountId() !== "");
-  /** The transaction is already in the books (booked by hand, or by an agent): anything that makes another
-   * entry for it is a second payment, and has to be chosen as one. */
+  const canDraft = () => !props.busy && (splitting() ? split().ok : effectiveAccountId() !== "");
+
+  /** The transaction is already in the books: anything that makes another entry is a second payment. */
   const booked = () =>
     (props.detail?.proposals ?? []).some((proposal) => proposal.kind === "match");
   const again = (proposal: InboxProposalView) =>
     booked() && proposal.kind !== "match" && proposal.kind !== "exclude";
-  const top = () => props.detail?.proposals[0];
-  const others = () => (props.detail?.proposals ?? []).slice(1);
   const accountsForCategory = () =>
     props.accounts.filter((account) => account.value !== item()?.ledgerAccountId);
 
-  /** What the person's own choice would record, for the preview under the category field. */
-  const manualLegs = (): readonly InboxLegView[] | null => {
-    const current = item();
-    if (!current?.ledgerAccountId) return null;
-    const out = isNegativeMoney(current.line.amount);
-    const own: InboxLegView = { accountId: current.ledgerAccountId, amount: current.line.amount };
-    const against = (account: string, cents: bigint): InboxLegView => ({
-      accountId: account,
-      amount: centsToMoney(out ? cents : -cents),
-    });
-    if (splitting()) {
-      const chosen = parts().flatMap((part) => {
-        const cents = parseAmount(part.amount);
-        return part.accountId !== "" && cents !== null && cents > 0n
-          ? [against(part.accountId, cents)]
-          : [];
-      });
-      return chosen.length > 0 ? [own, ...chosen] : null;
-    }
-    return accountId() !== "" ? [own, against(accountId(), moneyToCents(total()))] : null;
+  const usingSuggestion = () => {
+    const first = top();
+    if (first?.kind !== "categorize") return false;
+    if (splitting() || hasEnrichment()) return false;
+    const eff = effectiveAccountId();
+    return eff !== "" && eff === suggestedCategoryId();
   };
-  const previewLegs = (): readonly InboxLegView[] | null =>
-    panelOpen() && manualLegs() ? manualLegs() : (top()?.legs ?? null);
 
   const draft = () => {
     const note = narration().trim();
+    const wp = workpaper().trim();
+    const ref = externalRef().trim();
+    const tag = taxTag();
+    const rawPct = businessPct().trim();
+    let parsedPct: number | undefined;
+    if (rawPct !== "") {
+      const n = Number(rawPct);
+      if (/^\d{1,3}$/.test(rawPct) && n >= 0 && n <= 100) parsedPct = n;
+      else {
+        setUploadError("Business use must be a whole number from 0 to 100.");
+        return;
+      }
+    }
+    const files = stagedFiles();
+    const enrichment = {
+      ...(wp ? { workpaper: wp } : {}),
+      ...(ref ? { externalRef: ref } : {}),
+      ...(tag ? { taxTag: tag as EntryTaxTag } : {}),
+      ...(parsedPct !== undefined ? { businessPct: parsedPct } : {}),
+      ...(files.length > 0
+        ? {
+            attachments: files.map((file) => ({
+              sha256: file.sha256,
+              kind: file.kind,
+              filename: file.filename,
+            })),
+          }
+        : {}),
+    };
     const duplicate = booked() ? { allowDuplicate: true } : {};
     props.onCategorize(
       splitting()
@@ -437,10 +697,52 @@ export function InboxDetail(props: {
               amount: centsToMoney(parseAmount(part.amount) ?? 0n),
             })),
             ...(note ? { narration: note } : {}),
+            ...enrichment,
             ...duplicate,
           }
-        : { accountId: accountId(), ...(note ? { narration: note } : {}), ...duplicate },
+        : {
+            accountId: effectiveAccountId(),
+            ...(note ? { narration: note } : {}),
+            ...enrichment,
+            ...duplicate,
+          },
     );
+  };
+
+  const handleUploadEvidence = async (files: File[]) => {
+    if (!props.onUploadEvidence || files.length === 0) return;
+    setUploadError(null);
+    setUploadingFile(true);
+    try {
+      for (const file of files) {
+        const receipt = await props.onUploadEvidence(file);
+        if (stagedFiles().some((f) => f.sha256 === receipt.sha256)) continue;
+        setStagedFiles((prev) => [
+          ...prev,
+          {
+            sha256: receipt.sha256,
+            kind: "receipt",
+            filename: receipt.name ?? file.name,
+            size: receipt.size,
+          },
+        ]);
+      }
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "Could not upload the file.");
+    } finally {
+      setUploadingFile(false);
+    }
+  };
+
+  const topRuleHref = () => {
+    const first = top();
+    const id = first ? ruleIdOf(first.proposer) : null;
+    return id ? props.links.rule(id) : undefined;
+  };
+  const topReason = () => {
+    const first = top();
+    if (!first || !usingSuggestion()) return null;
+    return reasonsOf(first)[0] ?? null;
   };
 
   return (
@@ -451,11 +753,6 @@ export function InboxDetail(props: {
         region = element;
       }}
     >
-      <Show when={props.showTitle ?? true}>
-        <h2 id="rt-inbox-detail-title" class="rt-inbox-detail-title">
-          {words.detailTitle}
-        </h2>
-      </Show>
       <Show when={props.state === "none"}>
         <p class="rt-inbox-muted">{words.detailNone}</p>
       </Show>
@@ -471,158 +768,36 @@ export function InboxDetail(props: {
       <Show when={props.state === "ready" && props.detail}>
         {(detail) => (
           <>
-            <div class="rt-inbox-actionbar" role="toolbar" aria-label={words.detailBar}>
-              <Show when={open() && !detail().item.coveredBy}>
-                <Show when={top()}>
-                  {(first) => (
-                    <Button
-                      label={again(first()) ? words.draftAgain : words.accept}
-                      variant="primary"
-                      size="sm"
-                      disabled={props.busy ?? false}
-                      // Accept books what the pane says will be recorded: the person's own category
-                      // or split when one is chosen below, the suggestion otherwise.
-                      onClick={() => {
-                        if (panelOpen() && canDraft()) draft();
-                        else if (again(first())) props.onAccept(first().id, true);
-                        else props.onAccept(first().id);
-                      }}
-                    />
-                  )}
-                </Show>
-                <Show when={categorizable()}>
-                  <Button
-                    label={words.categorize}
-                    variant="secondary"
-                    size="sm"
-                    aria-expanded={panelOpen() && !splitting()}
-                    aria-controls="rt-inbox-categorize"
-                    disabled={props.busy ?? false}
-                    onClick={() => setPanel(panel() === "category" ? "closed" : "category")}
-                  />
-                  <Button
-                    label={words.splitBetween}
-                    variant="secondary"
-                    size="sm"
-                    aria-expanded={splitting()}
-                    aria-controls="rt-inbox-categorize"
-                    disabled={props.busy ?? false}
-                    onClick={() => setPanel(splitting() ? "closed" : "split")}
-                  />
-                </Show>
-                <Button
-                  label={words.exclude}
-                  variant="secondary"
-                  size="sm"
-                  disabled={props.busy ?? false}
-                  onClick={props.onExclude}
-                />
-              </Show>
-              <Show when={detail().item.status === "drafted" && !detail().item.coveredBy}>
-                <Button
-                  label={words.post}
-                  variant="primary"
-                  size="sm"
-                  pending={props.busy ?? false}
-                  disabled={props.busy ?? false}
-                  onClick={props.onPost}
-                />
-                <Button
-                  label={words.restore}
-                  variant="secondary"
-                  size="sm"
-                  disabled={props.busy ?? false}
-                  onClick={props.onRestore}
-                />
-              </Show>
-              <Show when={detail().item.status === "posted"}>
-                <Show when={detail().item.journalId}>
-                  {(id) => (
-                    <a
-                      class="rt-button"
-                      data-variant="secondary"
-                      data-size="sm"
-                      href={props.links.entry(id())}
-                    >
-                      {words.viewEntry}
-                    </a>
-                  )}
-                </Show>
-                <Show when={props.onUndo && !detail().item.coveredBy}>
-                  <Button
-                    label={undoWords.action}
-                    variant="secondary"
-                    size="sm"
-                    disabled={props.busy ?? false}
-                    onClick={() => props.onUndo?.()}
-                  />
-                </Show>
-              </Show>
-              <Show when={detail().item.status === "excluded" && !detail().item.coveredBy}>
-                <Button
-                  label={words.restore}
-                  variant="secondary"
-                  size="sm"
-                  disabled={props.busy ?? false}
-                  onClick={props.onRestore}
-                />
-              </Show>
-              <Show when={props.onClose}>
-                <span class="rt-inbox-actionbar-end">
-                  <Button
-                    label={words.closeDetail}
-                    variant="quiet"
-                    size="sm"
-                    onClick={() => props.onClose?.()}
-                  />
-                </span>
-              </Show>
-            </div>
-
-            <Facts detail={detail()} />
-            <header class="rt-inbox-detail-head">
-              <p class="rt-inbox-muted">
+            <div class="rt-inbox-detail-top">
+              <div class="rt-inbox-detail-meta">
                 <span class="rt-inbox-date">
                   <DateValue value={detail().item.line.date} />
                 </span>
-                {" · "}
-                <bdi>{props.accountLabel(detail().item)}</bdi>
-              </p>
-              <p class="rt-inbox-detail-amount">
-                <span class="rt-inbox-amount">
-                  {formatMoneyAbsolute(detail().item.line.amount)}
-                </span>{" "}
-                <span class="rt-inbox-detail-direction">
-                  {isNegativeMoney(detail().item.line.amount) ? words.moneyOut : words.moneyIn}
+                <span>
+                  <bdi>{props.accountLabel(detail().item)}</bdi>
                 </span>
-                <Show when={detail().item.line.currency !== "USD"}>
-                  <span class="rt-inbox-currency"> {detail().item.line.currency}</span>
-                </Show>
-              </p>
-              <div class="rt-inbox-chips">
-                {/* A transaction that is waiting is the pane's whole subject: it needs no chip to say so. */}
-                <Show when={!open() || detail().item.coveredBy}>
-                  <StatusChip
-                    status={detail().item.status}
-                    covered={Boolean(detail().item.coveredBy)}
-                  />
-                </Show>
-                <Show when={detail().item.reconciled}>
-                  {(mark) => <ReconciledMark statementDate={mark().statementDate} />}
-                </Show>
               </div>
-            </header>
+              <Show when={props.onClose}>
+                <button
+                  type="button"
+                  class="rt-inbox-detail-close"
+                  aria-label={words.closeDetail}
+                  title={words.closeDetail}
+                  onClick={() => props.onClose?.()}
+                >
+                  <X aria-hidden="true" />
+                </button>
+              </Show>
+            </div>
+
+            <Facts detail={detail()} open={open()} onLoadEvidence={props.onLoadEvidence} />
             <FlagList flags={detail().item.flags} currency={detail().item.line.currency} />
-            <EventEntry detail={detail()} />
 
             <Show when={detail().item.coveredBy}>
               {(cover) => (
-                <Notice title={words.coveredNote(cover().providerId)}>
-                  <Show
-                    when={cover().itemId}
-                    fallback={<p>{words.coveredAwaiting(cover().providerId)}</p>}
-                  >
-                    {(id) => <a href={props.links.item(id())}>{cover().providerId}</a>}
+                <Notice title={words.coveredNote()}>
+                  <Show when={cover().itemId} fallback={<p>{words.coveredAwaiting()}</p>}>
+                    {(id) => <UiLink href={props.links.item(id())}>{words.viewPayout}</UiLink>}
                   </Show>
                 </Notice>
               )}
@@ -648,99 +823,138 @@ export function InboxDetail(props: {
             </Show>
 
             <Show when={open() && !detail().item.coveredBy}>
-              <Show when={top()}>
-                {(first) => (
-                  <section class="rt-inbox-why-section" aria-labelledby="rt-inbox-why">
-                    <h3 id="rt-inbox-why" class="rt-inbox-label">
-                      {words.whyHeading}
-                    </h3>
-                    <ul class="rt-inbox-reasons rt-inbox-proposal-reasons">
-                      <For each={reasonsOf(first())}>
-                        {(reason) => (
-                          <li>
-                            <bdi>{formatFiguresInText(transactionsIn(reason))}</bdi>
-                          </li>
-                        )}
-                      </For>
-                    </ul>
-                    <Show when={first().kind === "match" && first().matchJournalId}>
-                      {(id) => (
-                        <>
-                          <p>{words.matchEntry}.</p>
-                          <p>
-                            <a
-                              {...buttonAttrs({ variant: "secondary", size: "sm" })}
-                              href={props.links.entry(id())}
-                            >
-                              {words.viewEntry}
-                            </a>
-                          </p>
-                        </>
-                      )}
-                    </Show>
-                    <Show when={first().kind === "transfer"}>
-                      <p class="rt-inbox-muted">{words.pairedWith}</p>
-                    </Show>
-                    <Show when={ruleIdOf(first().proposer)}>
-                      {(id) => (
-                        <p class="rt-inbox-action-line">
-                          <a
-                            {...buttonAttrs({ variant: "quiet", size: "sm" })}
-                            href={props.links.rule(id())}
-                          >
-                            {words.openRule}
-                          </a>
-                        </p>
-                      )}
-                    </Show>
-                  </section>
-                )}
-              </Show>
-              <Show when={booked() && detail().proposals.length > 1}>
-                <p class="rt-hint">{words.alreadyBooked}</p>
-              </Show>
-              <Show
-                when={top()?.kind === "exclude"}
-                fallback={
-                  <Show when={previewLegs() && top()?.kind !== "match"}>
-                    {(_legs) => (
-                      <Record
-                        legs={previewLegs() ?? []}
-                        accounts={props.accounts}
-                        heading={words.willRecord}
-                      />
-                    )}
-                  </Show>
-                }
+              <section
+                id="rt-inbox-categorize"
+                class="rt-inbox-decision rt-inbox-categorize"
+                aria-label={words.categorizeTitle}
               >
-                <p class="rt-inbox-muted">{words.willExclude}</p>
-              </Show>
-              <Show when={top()?.kind === "match"}>
-                <p class="rt-inbox-muted">{words.willMatch}</p>
-              </Show>
-
-              <Show when={categorizable() && panelOpen()}>
-                <section
-                  id="rt-inbox-categorize"
-                  class="rt-inbox-section rt-inbox-categorize"
-                  aria-label={words.categorizeTitle}
+                <Show
+                  when={showCategoryForm()}
+                  fallback={
+                    <>
+                      <Show when={top()}>
+                        {(first) => (
+                          <>
+                            <Show when={first().kind === "match"}>
+                              <p class="rt-inbox-muted">{words.willMatch}</p>
+                              <Show when={first().matchJournalId}>
+                                {(id) => (
+                                  <p class="rt-inbox-inline-action">
+                                    <UiLink
+                                      {...buttonAttrs({ variant: "secondary", size: "sm" })}
+                                      href={props.links.entry(id())}
+                                    >
+                                      {words.viewEntry}
+                                    </UiLink>
+                                  </p>
+                                )}
+                              </Show>
+                            </Show>
+                            <Show when={first().kind === "transfer"}>
+                              <p class="rt-inbox-muted">{words.pairedWith}</p>
+                            </Show>
+                            <Show when={first().kind === "exclude"}>
+                              <p class="rt-inbox-muted">{words.willExclude}</p>
+                            </Show>
+                            <Show
+                              when={
+                                first().kind !== "match" &&
+                                first().kind !== "exclude" &&
+                                (first().legs?.length ?? 0) > 0
+                              }
+                            >
+                              <Record
+                                legs={first().legs ?? []}
+                                accounts={props.accounts}
+                                heading={words.willRecord}
+                              />
+                            </Show>
+                            <Show when={reasonsOf(first()).length > 0}>
+                              <p class="rt-inbox-reason">
+                                <bdi>
+                                  {formatFiguresInText(transactionsIn(reasonsOf(first())[0] ?? ""))}
+                                </bdi>
+                              </p>
+                            </Show>
+                          </>
+                        )}
+                      </Show>
+                      <Show when={!top() && !categorizable()}>
+                        <p class="rt-inbox-muted">{words.noSuggestions}</p>
+                      </Show>
+                      <div
+                        class="rt-inbox-detail-actions"
+                        role="toolbar"
+                        aria-label={words.detailBar}
+                      >
+                        <div class="rt-inbox-detail-actions-main">
+                          <Show when={top()}>
+                            {(first) => (
+                              <Button
+                                label={again(first()) ? words.draftAgain : words.accept}
+                                variant="primary"
+                                size="sm"
+                                pending={props.busy ?? false}
+                                disabled={props.busy ?? false}
+                                onClick={() =>
+                                  again(first())
+                                    ? props.onAccept(first().id, true)
+                                    : props.onAccept(first().id)
+                                }
+                              />
+                            )}
+                          </Show>
+                          <Button
+                            label={words.exclude}
+                            variant="secondary"
+                            size="sm"
+                            disabled={props.busy ?? false}
+                            onClick={props.onExclude}
+                          />
+                        </div>
+                        <MoreActionsMenu
+                          ruleHref={topRuleHref()}
+                          newRuleHref={props.links.newRule(detail().item.id)}
+                          onChooseCategory={categorizable() ? () => setMode("category") : undefined}
+                          onSplit={categorizable() ? () => setMode("split") : undefined}
+                        />
+                      </div>
+                    </>
+                  }
                 >
-                  <p class="rt-hint">
-                    {booked()
-                      ? words.draftAgainHint
-                      : props.mode === "draft"
-                        ? words.recordDraftHint
-                        : words.categorizeHint}
-                  </p>
+                  <Show when={booked() || props.mode === "draft"}>
+                    <p class="rt-hint">{booked() ? words.draftAgainHint : words.recordDraftHint}</p>
+                  </Show>
+                  <div class="rt-inbox-field-head">
+                    <span
+                      class="rt-inbox-field-label"
+                      aria-hidden="true"
+                      onClick={() => {
+                        if (!splitting()) document.getElementById(pickerId)?.focus();
+                      }}
+                    >
+                      {splitting() ? words.splitTitle : words.chooseAccount}
+                    </span>
+                    <Button
+                      variant="quiet"
+                      size="sm"
+                      label={splitting() ? words.singleCategory : words.splitBetween}
+                      aria-expanded={splitting()}
+                      disabled={props.busy ?? false}
+                      onClick={() => setMode(splitting() ? "category" : "split")}
+                    />
+                  </div>
                   <Show
                     when={splitting()}
                     fallback={
                       <AccountPicker
+                        id={pickerId}
+                        compact
+                        hideLabel
                         label={words.chooseAccount}
                         accounts={accountsForCategory()}
-                        value={accountId()}
+                        value={effectiveAccountId()}
                         onChange={setAccountId}
-                        // The sentence above the field already says what to choose.
                         hint=""
                       />
                     }
@@ -752,38 +966,150 @@ export function InboxDetail(props: {
                       onChange={setParts}
                     />
                   </Show>
-                  <TextArea
-                    label={words.narration}
-                    rows={2}
-                    value={narration()}
-                    onInput={(event) => setNarration(event.currentTarget.value)}
-                  />
-                  <div class="rt-inbox-form-actions">
-                    <Button
-                      label={
-                        booked()
-                          ? words.draftAgain
-                          : props.mode === "draft"
-                            ? words.categorizeConfirmDraft
-                            : words.categorizeConfirm
-                      }
-                      pending={props.busy ?? false}
-                      pendingLabel={booked() ? words.draftAgainPending : words.categorizePending}
-                      disabled={!canDraft()}
-                      onClick={draft}
-                    />
-                    <Button
-                      variant="quiet"
-                      label={words.cancel}
-                      onClick={() => {
-                        setPanel("closed");
-                        setAccountId("");
-                      }}
+                  <Show when={topReason()}>
+                    {(reason) => (
+                      <p class="rt-inbox-reason">
+                        <bdi>{formatFiguresInText(transactionsIn(reason()))}</bdi>
+                      </p>
+                    )}
+                  </Show>
+                  <div class="rt-inbox-enrichment">
+                    <Details summary={words.noteOrReceipt} plain>
+                      <div class="rt-inbox-enrichment-fields">
+                        <TextArea
+                          label={words.narration}
+                          rows={2}
+                          value={narration()}
+                          onInput={(event) => setNarration(event.currentTarget.value)}
+                        />
+                        <TextArea
+                          label="Supporting note"
+                          rows={2}
+                          value={workpaper()}
+                          placeholder="Calculation, business purpose, or split rationale"
+                          onInput={(event) => setWorkpaper(event.currentTarget.value)}
+                        />
+                        <TextField
+                          label="Reference"
+                          value={externalRef()}
+                          placeholder="Invoice, order, or check number"
+                          onInput={(event) => setExternalRef(event.currentTarget.value)}
+                        />
+                        <SelectField
+                          label="Tax tag"
+                          items={TAX_TAG_OPTIONS}
+                          value={taxTag()}
+                          onChange={setTaxTag}
+                        />
+                        <TextField
+                          label="Business use (%)"
+                          inputMode="numeric"
+                          value={businessPct()}
+                          placeholder="100"
+                          onInput={(event) => setBusinessPct(event.currentTarget.value)}
+                        />
+                        <Show when={props.onUploadEvidence}>
+                          <FileField
+                            multiple
+                            label="Attach receipt or invoice"
+                            button={uploadingFile() ? "Uploading…" : "Attach receipt"}
+                            accept={EVIDENCE_ACCEPT}
+                            disabled={props.busy === true || uploadingFile()}
+                            onFile={(file) => void handleUploadEvidence([file])}
+                            onFiles={(files) => void handleUploadEvidence(files)}
+                          />
+                        </Show>
+                        <Show when={stagedFiles().length > 0}>
+                          <ul class="rt-inbox-staged-files" aria-label="Attached files">
+                            <For each={stagedFiles()}>
+                              {(file) => (
+                                <li>
+                                  <span>
+                                    <bdi>{file.filename}</bdi> ({formatBytes(file.size)})
+                                  </span>
+                                  <Button
+                                    variant="quiet"
+                                    size="sm"
+                                    label="Remove"
+                                    onClick={() =>
+                                      setStagedFiles((prev) =>
+                                        prev.filter((row) => row.sha256 !== file.sha256),
+                                      )
+                                    }
+                                  />
+                                </li>
+                              )}
+                            </For>
+                          </ul>
+                        </Show>
+                        <Show when={uploadError()}>
+                          {(msg) => (
+                            <p class="rt-field-error" role="alert">
+                              {msg()}
+                            </p>
+                          )}
+                        </Show>
+                      </div>
+                    </Details>
+                  </div>
+                  <div class="rt-inbox-detail-actions" role="toolbar" aria-label={words.detailBar}>
+                    <div class="rt-inbox-detail-actions-main">
+                      <Show
+                        when={usingSuggestion() && top()}
+                        fallback={
+                          <Button
+                            label={
+                              booked()
+                                ? words.draftAgain
+                                : props.mode === "draft"
+                                  ? words.categorizeConfirmDraft
+                                  : words.categorizeConfirm
+                            }
+                            variant="primary"
+                            size="sm"
+                            pending={props.busy ?? false}
+                            pendingLabel={
+                              booked() ? words.draftAgainPending : words.categorizePending
+                            }
+                            disabled={!canDraft() || uploadingFile()}
+                            onClick={draft}
+                          />
+                        }
+                      >
+                        {(first) => (
+                          <Button
+                            label={again(first()) ? words.draftAgain : words.accept}
+                            variant="primary"
+                            size="sm"
+                            pending={props.busy ?? false}
+                            disabled={props.busy ?? false}
+                            onClick={() =>
+                              again(first())
+                                ? props.onAccept(first().id, true)
+                                : props.onAccept(first().id)
+                            }
+                          />
+                        )}
+                      </Show>
+                      <Button
+                        label={words.exclude}
+                        variant="secondary"
+                        size="sm"
+                        disabled={props.busy ?? false}
+                        onClick={props.onExclude}
+                      />
+                    </div>
+                    <MoreActionsMenu
+                      ruleHref={topRuleHref()}
+                      newRuleHref={props.links.newRule(detail().item.id)}
                     />
                   </div>
-                </section>
-              </Show>
+                </Show>
+              </section>
 
+              <Show when={booked() && detail().proposals.length > 1}>
+                <p class="rt-hint">{words.alreadyBooked}</p>
+              </Show>
               <Show when={others().length > 0}>
                 <section class="rt-inbox-section" aria-labelledby="rt-inbox-others">
                   <h3 id="rt-inbox-others">{words.otherSuggestions}</h3>
@@ -802,118 +1128,121 @@ export function InboxDetail(props: {
                   </For>
                 </section>
               </Show>
-              <Show when={detail().proposalProblems.length > 0}>
-                <Details summary={words.problemsTitle}>
-                  <p class="rt-inbox-muted">{words.problemsBody}</p>
-                  <ul>
-                    <For each={detail().proposalProblems}>
-                      {(problem) => (
-                        <li>
-                          <bdi>{problem}</bdi>
-                        </li>
-                      )}
-                    </For>
-                  </ul>
-                </Details>
-              </Show>
-              <Show when={!top() && !categorizable()}>
-                <p class="rt-inbox-muted">{words.noSuggestions}</p>
-              </Show>
             </Show>
 
             <Show when={detail().item.status === "drafted" && !detail().item.coveredBy}>
-              <p>{words.draftWaiting}</p>
-              <Show when={detail().item.decision?.legs}>
-                {(legs) => (
-                  <Record legs={legs()} accounts={props.accounts} heading={words.willRecord} />
-                )}
-              </Show>
+              <section class="rt-inbox-decision">
+                <p class="rt-inbox-muted">{words.draftWaiting}</p>
+                <Show when={detail().item.decision?.legs}>
+                  {(legs) => (
+                    <Record legs={legs()} accounts={props.accounts} heading={words.willRecord} />
+                  )}
+                </Show>
+                <div class="rt-inbox-detail-actions" role="toolbar" aria-label={words.detailBar}>
+                  <div class="rt-inbox-detail-actions-main">
+                    <Button
+                      label={words.post}
+                      variant="primary"
+                      size="sm"
+                      pending={props.busy ?? false}
+                      disabled={props.busy ?? false}
+                      onClick={props.onPost}
+                    />
+                    <Button
+                      label={words.restore}
+                      variant="secondary"
+                      size="sm"
+                      disabled={props.busy ?? false}
+                      onClick={props.onRestore}
+                    />
+                  </div>
+                  <MoreActionsMenu newRuleHref={props.links.newRule(detail().item.id)} />
+                </div>
+              </section>
             </Show>
 
             <Show when={detail().item.status === "posted"}>
-              <p>{detail().item.decision?.kind === "match" ? words.matchedAs : words.postedAs}</p>
-              <Show when={detail().item.reconciled}>
-                {(mark) => (
-                  <>
-                    <p>{words.reconciledNote(formatDate(mark().statementDate))}</p>
-                    <Show when={props.links.reconciliation}>
-                      {(link) => (
-                        <p>
-                          <a
-                            {...buttonAttrs({ variant: "secondary", size: "sm" })}
-                            href={link()(mark().reconciliationId)}
-                          >
-                            {words.viewReconciliation}
-                          </a>
-                        </p>
+              <section class="rt-inbox-decision">
+                <p class="rt-inbox-muted">
+                  {detail().item.decision?.kind === "match" ? words.matchedAs : words.postedAs}
+                </p>
+                <Show when={detail().item.reconciled}>
+                  {(mark) => (
+                    <>
+                      <p class="rt-inbox-muted">
+                        {words.reconciledNote(formatDate(mark().statementDate))}
+                      </p>
+                      <Show when={props.links.reconciliation}>
+                        {(link) => (
+                          <p class="rt-inbox-inline-action">
+                            <UiLink
+                              {...buttonAttrs({ variant: "secondary", size: "sm" })}
+                              href={link()(mark().reconciliationId)}
+                            >
+                              {words.viewReconciliation}
+                            </UiLink>
+                          </p>
+                        )}
+                      </Show>
+                    </>
+                  )}
+                </Show>
+                <div class="rt-inbox-detail-actions" role="toolbar" aria-label={words.detailBar}>
+                  <div class="rt-inbox-detail-actions-main">
+                    <Show when={detail().item.journalId}>
+                      {(id) => (
+                        <UiLink
+                          {...buttonAttrs({ variant: "secondary", size: "sm" })}
+                          href={props.links.entry(id())}
+                        >
+                          {words.viewEntry}
+                        </UiLink>
                       )}
                     </Show>
-                  </>
-                )}
-              </Show>
+                    <Show when={props.onUndo && !detail().item.coveredBy}>
+                      <Button
+                        label={undoWords.action}
+                        variant="secondary"
+                        size="sm"
+                        disabled={props.busy ?? false}
+                        onClick={() => props.onUndo?.()}
+                      />
+                    </Show>
+                  </div>
+                  <MoreActionsMenu newRuleHref={props.links.newRule(detail().item.id)} />
+                </div>
+              </section>
             </Show>
 
             <Show when={detail().item.status === "excluded" && !detail().item.coveredBy}>
-              <p>
-                <strong>
-                  {words.exclusionLabel[detail().item.exclusion?.code ?? "manual"] ??
-                    words.statusLabel.excluded}
-                </strong>
-                <Show when={detail().item.exclusion?.reason}>
-                  {": "}
-                  <bdi>{detail().item.exclusion?.reason}</bdi>
-                </Show>
-              </p>
+              <section class="rt-inbox-decision">
+                <p>
+                  <strong>
+                    {words.exclusionLabel[detail().item.exclusion?.code ?? "manual"] ??
+                      words.statusLabel.excluded}
+                  </strong>
+                  <Show when={detail().item.exclusion?.reason}>
+                    {": "}
+                    <bdi>{detail().item.exclusion?.reason}</bdi>
+                  </Show>
+                </p>
+                <div class="rt-inbox-detail-actions" role="toolbar" aria-label={words.detailBar}>
+                  <div class="rt-inbox-detail-actions-main">
+                    <Button
+                      label={words.restore}
+                      variant="secondary"
+                      size="sm"
+                      disabled={props.busy ?? false}
+                      onClick={props.onRestore}
+                    />
+                  </div>
+                  <MoreActionsMenu newRuleHref={props.links.newRule(detail().item.id)} />
+                </div>
+              </section>
             </Show>
 
-            <p class="rt-inbox-rule-link">
-              <a
-                {...buttonAttrs({ variant: "quiet", size: "sm" })}
-                href={props.links.newRule(detail().item.id)}
-              >
-                {words.createRule}
-              </a>
-            </p>
-
-            <Details summary={words.provenance}>
-              <DetailsList
-                items={[
-                  {
-                    label: words.provenanceFrom,
-                    value:
-                      detail().provenance.rawName !== undefined
-                        ? words.fromFile(
-                            detail().provenance.rawName ?? "",
-                            detail().provenance.rawIndex + 1,
-                          )
-                        : words.fromBatch(
-                            detail().provenance.provider,
-                            detail().provenance.rawIndex + 1,
-                          ),
-                  },
-                  { label: words.imported, value: instant(detail().provenance.submittedAt) },
-                  { label: words.fetched, value: instant(detail().provenance.fetchedAt) },
-                  ...(detail().item.line.providerId
-                    ? [
-                        {
-                          label: words.providerId,
-                          value: detail().item.line.providerId ?? "",
-                          mono: true,
-                        },
-                      ]
-                    : []),
-                ]}
-              />
-              <Show when={detail().provenance.excerpt}>
-                {(excerpt) => (
-                  <>
-                    <p class="rt-inbox-label">{words.rawExcerpt}</p>
-                    <pre class="rt-inbox-excerpt">{excerpt()}</pre>
-                  </>
-                )}
-              </Show>
-              <Show when={detail().history.length > 0}>
-                <p class="rt-inbox-label">{words.history}</p>
+            <Show when={detail().history.length > 0}>
+              <Details summary={words.history} plain>
                 <ol class="rt-inbox-history">
                   <For each={detail().history}>
                     {(entry) => (
@@ -924,7 +1253,7 @@ export function InboxDetail(props: {
                         <span class="rt-inbox-muted">
                           {instant(entry.at)}
                           <Show when={entry.reason}>
-                            {" · "}
+                            {" — "}
                             <bdi>{entry.reason}</bdi>
                           </Show>
                         </span>
@@ -932,8 +1261,8 @@ export function InboxDetail(props: {
                     )}
                   </For>
                 </ol>
-              </Show>
-            </Details>
+              </Details>
+            </Show>
           </>
         )}
       </Show>

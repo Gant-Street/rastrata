@@ -2269,7 +2269,8 @@ describe("known issues", () => {
     // The ledger's own words ("Configuration evolution must be prospective relative to canonical
     // journals") named no date; the refusal now says the books' latest date and the one to use.
     expect(valid).toBe(false);
-    expect(message).toContain(`Use ${suggested} or later`);
+    expect(suggested).toBe("2026-04-03");
+    expect(message).toContain("Use Apr 3, 2026 or later");
     expect(message).not.toContain("Configuration evolution");
   }, 60_000);
 
@@ -2348,7 +2349,7 @@ describe("known issues", () => {
     // and say what to do (the ledger's own words were "Fiscal period period-03 is closed").
     expect(posting).toMatchObject({ applied: 0, failed: 1 });
     expect(status).toBe("drafted");
-    expect(postError).toContain("March 2026 (2026-03-01 to 2026-03-31) is closed");
+    expect(postError).toContain("March 2026 is closed");
     expect(postError).toContain("Reopen March 2026 first");
     expect(postError).not.toContain("period-03");
   }, 60_000);

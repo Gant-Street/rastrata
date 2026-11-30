@@ -55,7 +55,7 @@
 }
 
 .rt-agent-choice[data-state="checked"] {
-  background: var(--rt-selected, var(--rt-hover));
+  background: var(--rt-selection);
 }
 
 .rt-agent-choice[data-focus-visible] {

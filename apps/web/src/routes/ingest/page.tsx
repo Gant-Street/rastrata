@@ -4,6 +4,8 @@ import { AppLink } from "../../app-link";
 import { acceptMode, bookSettingsNow } from "../../book-settings";
 import { capabilities } from "../../capabilities";
 import { undoMessage } from "../entries/undo";
+import { loadEvidenceFile } from "../evidence";
+import { uploadEvidence } from "../statements/upload";
 import { createInbox, type RecordedResult } from "./controller";
 import { accountChoicesOf, bankingSummary } from "./summary";
 import { VIEW_HREFS } from "./view";
@@ -38,8 +40,10 @@ export function InboxPage() {
     if (summary) toast.show(undoMessage(summary));
   }
   const banking = bankingSummary();
-  // Show what is known at once and read again in the background, so the accounts are current.
-  onMount(() => void banking.reload(2_000));
+  // Show what is known at once; only refresh the full 6-RPC banking summary when it is over 30s
+  // old (every write reloads it immediately via `rastrata:write`), so visiting Transactions never
+  // triggers redundant reconcile/bankfeed/stripe/balanceChecks requests alongside `inbox.list`.
+  onMount(() => void banking.reload(30_000));
   const accountChoices = createMemo(() => accountChoicesOf(banking.tiles()));
   return (
     <InboxWorkspace
@@ -54,6 +58,7 @@ export function InboxPage() {
       sources={inbox.sources()}
       accounts={inbox.accounts()}
       items={inbox.items()}
+      pending={inbox.pending()}
       matching={inbox.matching()}
       suggestions={inbox.suggestions()}
       mode={inbox.mode()}
@@ -72,6 +77,8 @@ export function InboxPage() {
       onRetryDetail={inbox.retryDetail}
       actions={inbox.actions}
       onUndo={(ids) => void takeBack(ids, false)}
+      onUploadEvidence={(file) => uploadEvidence(file, inbox.client.bookId)}
+      onLoadEvidence={loadEvidenceFile}
       busy={inbox.busy()}
       progress={inbox.progress()}
       note={inbox.note()}

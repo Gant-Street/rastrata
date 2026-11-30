@@ -33,9 +33,10 @@ export const chartWords = {
   closedToast: (name: string) => `Closed ${name}.`,
   tagsSaved: "Tag change saved.",
   tagsUnchanged: "Nothing changed: the tags were already as asked.",
-  tagsWaitingTitle: "A tag change is waiting",
-  tagsWaiting: "An original tag change is retained. Resume it before making another change.",
-  resume: "Resume original request",
+  tagsWaitingTitle: "Tag change needs confirmation",
+  tagsWaiting:
+    "We could not confirm whether your last tag change saved. Check its status before making another change.",
+  resume: "Check status",
 
   /** The drawer that adds an account. The form is the review: it says what it will do, and its button does it. */
   add: {
@@ -51,18 +52,15 @@ export const chartWords = {
     codeShape: "Use letters, digits, hyphens or underscores, from 2 to 20 characters.",
     codeUsed: (code: string, name: string) => `${code} is already used by ${name}.`,
     effectiveRequired: "Enter a date.",
-    roleKeyShape: "Use lower-case words joined by dots, such as stripe.balance.",
     taxLine: "Tax line (optional)",
     taxLineHint: "A line of the IRS form.",
     noTaxLine: "No tax line",
     advanced: "Advanced",
     parent: "Parent account",
     parentNone: "None",
-    cashFlow: "Cash-flow class (optional)",
-    cashFlowHint: "Where this account's changes belong in the cash-flow statement.",
+    cashFlow: "Cash flow (optional)",
+    cashFlowHint: "Where this account's changes belong on the cash-flow statement.",
     notSet: "Not set",
-    roleKey: "Role key (optional)",
-    roleKeyHint: "Such as stripe.balance. Each key belongs to one account.",
     effective: "Starts on",
     effectiveHint: "The account takes effect on this date.",
     summary: (code: string, name: string, kind: string) => `This adds ${code} ${name} as ${kind}.`,
@@ -73,8 +71,9 @@ export const chartWords = {
     checkTitle: "Check before you add",
     problemTitle: "This account cannot be added",
     confirm: "Add anyway",
-    waitingTitle: "A request is waiting",
-    retained: "An original request is retained. Resume it before making another change.",
+    waitingTitle: "Previous change needs confirmation",
+    retained:
+      "We could not confirm whether your last change saved. Check its status before making another change.",
   },
 
   /** The kinds of account a person adds, in plain English. */
@@ -162,6 +161,7 @@ export const chartWords = {
     /** The line under a bank or card account's name: what the books hold, what the bank says when that is
      * another figure, and how many transactions wait. The figures and the date are passed formatted. */
     inBooks: (balance: string) => `${balance} in your books`,
+    owedInBooks: (balance: string) => `${balance} owed in your books`,
     bankSays: (balance: string, date: string | null) =>
       date === null ? `Bank says ${balance}` : `Bank says ${balance} as of ${date}`,
     toReview: (count: string) => `${count} to review`,
@@ -172,7 +172,7 @@ export const chartWords = {
     reconciliationsNone: "None yet",
     reconciledThrough: (date: string) => `Through ${date}`,
     details: "Account details",
-    detailsPreview: (code: string, kind: string) => `Code ${code} · ${kind}`,
+    detailsPreview: (code: string, kind: string) => `${code} ${kind}`,
     detailCode: "Code",
     detailType: "Type",
     detailTaxLine: "Tax line",

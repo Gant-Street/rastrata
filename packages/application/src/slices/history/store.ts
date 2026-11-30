@@ -15,6 +15,11 @@ const HISTORY_MIGRATIONS: readonly string[] = [
     checked_at TEXT NOT NULL,
     principal TEXT NOT NULL
   )`,
+  `CREATE TABLE history_account_map (
+    source_account TEXT NOT NULL PRIMARY KEY,
+    target_code TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`,
 ];
 
 export interface StoredTieOut {
@@ -85,6 +90,35 @@ export class HistoryStore {
       checkedAt: row.checked_at,
       principal: row.principal,
     }));
+  }
+
+  saveMappings(
+    entries: readonly { readonly source: string; readonly target: string }[],
+    updatedAt: string,
+  ): void {
+    if (entries.length === 0) return;
+    const upsert = this.db.query(
+      `INSERT INTO history_account_map (source_account, target_code, updated_at)
+       VALUES (?, ?, ?)
+       ON CONFLICT(source_account) DO UPDATE SET
+         target_code = excluded.target_code,
+         updated_at = excluded.updated_at`,
+    );
+    for (const entry of entries) {
+      const source = entry.source.trim();
+      const target = entry.target.trim();
+      if (source === "" || target === "") continue;
+      upsert.run(source, target, updatedAt);
+    }
+  }
+
+  savedMappings(): Record<string, string> {
+    const rows = this.db
+      .query("SELECT source_account, target_code FROM history_account_map")
+      .all() as { source_account: string; target_code: string }[];
+    const out: Record<string, string> = {};
+    for (const row of rows) out[row.source_account] = row.target_code;
+    return out;
   }
 }
 

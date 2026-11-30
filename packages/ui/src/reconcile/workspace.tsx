@@ -4,6 +4,7 @@ import { Notice } from "../notice";
 import { TextField } from "../text-field";
 import { lineMatches } from "./format";
 import { ReconcileLines } from "./lines";
+import type { ReconcileOpenEntry } from "./record-lines";
 import { ReconcileSummary } from "./summary";
 import type {
   ReconcileAccountInfo,
@@ -18,7 +19,8 @@ import { formatMoneyAbsolute, isNegativeMoney } from "../format";
 export type ReconcileWorkspaceProps = {
   account: ReconcileAccountInfo;
   figures: ReconcileFigures;
-  lines: readonly ReconcileLine[];
+  /** The lines, each with the `journalId` of its entry when the page opens entries in place. */
+  lines: readonly (ReconcileLine & { readonly journalId?: string | undefined })[];
   selected: ReadonlySet<string>;
   /** Exact counts and totals of the selected lines in each column, supplied by the parent. */
   columnTotals: {
@@ -41,6 +43,9 @@ export type ReconcileWorkspaceProps = {
   onRefresh: () => void;
   onResume: () => void;
   onDiscard: () => void;
+  /** Opens a line's entry beside the reconciliation (the host's transaction sheet), so nobody leaves it
+   * mid-tick. Left out, "View entry" leads to the entry's page. */
+  onOpenEntry?: ReconcileOpenEntry | undefined;
 };
 
 /** The reconcile screen's working area: the figures, a way to find a line, two columns of lines
@@ -199,6 +204,7 @@ export function ReconcileWorkspace(props: ReconcileWorkspaceProps) {
           disabled={frozen()}
           {...(props.state ? { state: props.state } : {})}
           onToggle={props.onToggle}
+          onOpenEntry={props.onOpenEntry}
         />
         <ReconcileLines
           title={words.moneyIn[kind()]}
@@ -211,9 +217,9 @@ export function ReconcileWorkspace(props: ReconcileWorkspaceProps) {
           disabled={frozen()}
           {...(props.state ? { state: props.state } : {})}
           onToggle={props.onToggle}
+          onOpenEntry={props.onOpenEntry}
         />
       </div>
-      <p class="rt-hint">{words.keyboard}</p>
       <div class="rt-recon-actions">
         <Button
           label={words.finish}

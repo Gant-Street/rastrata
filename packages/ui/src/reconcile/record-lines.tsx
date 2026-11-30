@@ -3,15 +3,79 @@ import type { ReconcileLine } from "./types";
 import { words } from "./words";
 import { formatMoney, formatMoneyAbsolute } from "../format";
 import { DateValue } from "../date-value";
+import { UiLink } from "../kit/link";
+
+/** A line and the entry it belongs to, when the page can open that entry beside the list. */
+export type ReconcileEntryLine = ReconcileLine & { readonly journalId?: string | undefined };
+
+/** What the row already holds of its entry, so the sheet draws on its first frame. */
+export type ReconcileEntryPreview = {
+  readonly date?: string | undefined;
+  readonly description?: string | undefined;
+  readonly amount?: string | undefined;
+};
+
+/** Opens a line's entry beside the reconciliation (the host's transaction sheet), so nobody leaves it mid-tick.
+ * Given the entry, what the row says of it, and the button that was pressed, for focus to go back to. */
+export type ReconcileOpenEntry = (
+  journalId: string,
+  preview?: ReconcileEntryPreview,
+  trigger?: HTMLElement | null,
+) => void;
+
+/** "View entry" on a line: a button that opens the entry in place when the page can, or a link to its page. */
+export function ReconcileEntryLink(props: {
+  line: ReconcileEntryLine;
+  onOpenEntry?: ReconcileOpenEntry | undefined;
+}) {
+  return (
+    <Show
+      when={props.onOpenEntry && props.line.journalId ? props.line.journalId : undefined}
+      fallback={
+        <Show when={props.line.href}>
+          {(href) => (
+            <UiLink class="rt-recon-entry-link" href={href()}>
+              {words.viewEntry} <span class="rt-sr-only">{props.line.description}</span>
+            </UiLink>
+          )}
+        </Show>
+      }
+    >
+      {(journalId) => (
+        <button
+          type="button"
+          class="rt-register-entry-button rt-recon-entry-link"
+          data-entry-id={journalId()}
+          onClick={(event) =>
+            props.onOpenEntry?.(
+              journalId(),
+              {
+                date: props.line.date,
+                description: props.line.description,
+                // The amount the entry moves, without the statement's sign.
+                amount: props.line.amount.replace(/^-/, ""),
+              },
+              event.currentTarget,
+            )
+          }
+        >
+          {words.viewEntry} <span class="rt-sr-only">{props.line.description}</span>
+        </button>
+      )}
+    </Show>
+  );
+}
 
 /** The lines of a completed or voided reconciliation: the same two columns, read-only. Nothing
  * here can be ticked; the record is frozen. */
 export function ReconcileRecordLines(props: {
   title: string;
   noun: string;
-  lines: readonly ReconcileLine[];
+  lines: readonly ReconcileEntryLine[];
   /** The exact total of these lines, supplied by the parent. */
   total: string;
+  /** Opens a line's entry beside the record instead of leading to its page. */
+  onOpenEntry?: ReconcileOpenEntry | undefined;
 }) {
   const headingId = `${createUniqueId()}-heading`;
   return (
@@ -21,7 +85,7 @@ export function ReconcileRecordLines(props: {
         <span class="rt-recon-column-count">
           {words.recordCount(props.lines.length)}
           <Show when={props.lines.length > 0}>
-            {" · "}
+            {" — "}
             <span class="rt-recon-amount">{formatMoney(props.total)}</span>
           </Show>
         </span>
@@ -52,15 +116,8 @@ export function ReconcileRecordLines(props: {
                       <DateValue value={line.date} />
                     </td>
                     <td class="rt-recon-description">
-                      <bdi>{line.description}</bdi>
-                      <Show when={line.href}>
-                        {(href) => (
-                          <a class="rt-recon-entry-link" href={href()}>
-                            {words.viewEntry}
-                            <span class="rt-sr-only"> {line.description}</span>
-                          </a>
-                        )}
-                      </Show>
+                      <bdi>{line.description}</bdi>{" "}
+                      <ReconcileEntryLink line={line} onOpenEntry={props.onOpenEntry} />
                     </td>
                     <td class="amount rt-recon-amount">{formatMoneyAbsolute(line.amount)}</td>
                   </tr>

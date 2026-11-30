@@ -1,10 +1,13 @@
 import { For, type JSX, Show } from "solid-js";
 import { Button, buttonAttrs } from "../button";
-import { formatCount, formatDate } from "../format";
+import { normalBalance } from "../chart/chart-logic";
+import { formatCount, formatDate, isZeroMoney } from "../format";
+import { UiLink } from "../kit/link";
 import { Money } from "../money";
 import { Notice } from "../notice";
 import { PageSkeleton } from "../skeleton";
 import type { BankTileData, BankTileLinks } from "./bank-tile-types";
+import { StripeMark } from "./bank-tiles";
 import { tileWords as words } from "./tile-words";
 
 export interface BankRowsProps {
@@ -86,13 +89,25 @@ function BankRow(props: {
 }): JSX.Element {
   const tile = () => props.tile;
   const stripe = () => tile().kind === "stripe";
+  const card = () => tile().kind === "card";
   const idle = () => tile().connection?.state === "not_connected";
   const setup = () => tile().connection?.state === "setup";
   const problem = () => tile().connection?.state === "attention";
+  const shown = (value: string) => normalBalance(value, card() ? "liability" : "asset");
+  const displayBalance = () => {
+    const raw = tile().bookBalance;
+    return raw === null ? null : shown(raw);
+  };
+  /** A credit card carrying a positive balance owed displays its positive liability figure
+   * (matching Chart of accounts → Liabilities) with a quiet "Balance owed" note. */
+  const cardOwed = () => {
+    const bal = displayBalance();
+    return card() && bal !== null && !isZeroMoney(bal) && !bal.startsWith("-");
+  };
   /** What the bank (or Stripe) last said, when it is not what the books hold. */
   const reported = () => {
     const said = tile().statementBalance;
-    return said !== undefined && said !== tile().bookBalance ? said : undefined;
+    return said !== undefined && said !== tile().bookBalance ? shown(said) : undefined;
   };
   /** There is something to reconcile once a posting has reached the account or it has been reconciled
    * before. Until then the Reconcile form would only say that nothing has reached the account yet. */
@@ -101,8 +116,8 @@ function BankRow(props: {
     (tile().lastReconciled !== undefined ||
       (tile().bookBalance !== null && tile().bookBalance !== "0.00"));
   const mark = () => {
-    const initial = tile().name.trim().charAt(0).toUpperCase();
-    return initial || (stripe() ? "S" : tile().kind === "card" ? "C" : "B");
+    if (stripe()) return <StripeMark />;
+    return tile().name.trim().charAt(0).toUpperCase() || (tile().kind === "card" ? "C" : "B");
   };
   return (
     <li class="rt-bank-row" data-kind={tile().kind} data-idle={idle() ? "" : undefined}>
@@ -111,9 +126,9 @@ function BankRow(props: {
           {mark()}
         </span>
         <Show when={!idle() && !setup()} fallback={<bdi>{tile().name}</bdi>}>
-          <a href={props.links.open(tile())}>
+          <UiLink href={props.links.open(tile())}>
             <bdi>{tile().name}</bdi>
-          </a>
+          </UiLink>
         </Show>
       </span>
       <span class="rt-bank-row-line" data-problem={problem() ? "" : undefined}>
@@ -135,8 +150,18 @@ function BankRow(props: {
               </span>
             )}
           </Show>
-          <Show when={reported() !== undefined && tile().toReview > 0}>
-            <span aria-hidden="true"> · </span>
+          <Show when={reported() === undefined && tile().waitingForPayout}>
+            <span class="rt-bank-row-said">{words.waitingForPayout}</span>
+          </Show>
+          <Show when={reported() === undefined && !tile().waitingForPayout && cardOwed()}>
+            <span class="rt-bank-row-said">{words.balanceOwed}</span>
+          </Show>
+          <Show
+            when={
+              (reported() !== undefined || tile().waitingForPayout || cardOwed()) &&
+              tile().toReview > 0
+            }
+          >
             <span class="rt-sr-only">, </span>
           </Show>
           <Show when={tile().toReview > 0}>
@@ -145,8 +170,8 @@ function BankRow(props: {
         </Show>
       </span>
       <span class="rt-bank-row-balance">
-        <Show when={!idle() && tile().bookBalance !== null}>
-          <Money value={tile().bookBalance as string} />
+        <Show when={!idle() && displayBalance() !== null}>
+          <Money value={displayBalance() as string} />
         </Show>
       </span>
       <span class="rt-bank-row-action">
@@ -162,12 +187,12 @@ function BankRow(props: {
           </button>
         </Show>
         <Show when={idle() || setup()}>
-          <a
+          <UiLink
             {...buttonAttrs({ variant: "secondary", size: "sm" })}
             href={props.links.connect(tile())}
           >
             {idle() ? words.connectStripe : words.finishStripeSetup}
-          </a>
+          </UiLink>
         </Show>
       </span>
     </li>

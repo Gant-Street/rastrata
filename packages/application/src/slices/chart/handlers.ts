@@ -9,6 +9,7 @@ import { lockedPeriods } from "../../calendar/periods.ts";
 import { isCalendarDate, isTagKey, TAG_KEYS, tagProblem, type TagKey } from "../../chart/tags.ts";
 import { describePrincipal } from "../../agent/principal.ts";
 import { ApplicationError } from "../../errors.ts";
+import { proseDate } from "../../reports/dates.ts";
 import type { ApplicationService } from "../../service.ts";
 import { sliceState } from "../state.ts";
 import type { SliceHandlers } from "../types.ts";
@@ -57,7 +58,7 @@ function findAccount(accounts: readonly BookAccount[], accountId: string): BookA
   if (!account)
     throw new ApplicationError(
       "account_not_found",
-      "No account has that id. Use accounts.list to find an account's id.",
+      "That account was not found in your chart of accounts.",
       404,
     );
   return account;
@@ -91,7 +92,7 @@ function applyTags(
   if (!isCalendarDate(effectiveOn) || effectiveOn < FIRST_DATE || effectiveOn > LAST_DATE)
     throw new ApplicationError(
       "effective_date_invalid",
-      `effectiveOn must be a real date from ${FIRST_DATE} to ${LAST_DATE}.`,
+      `Effective date must be a valid date between ${proseDate(FIRST_DATE)} and ${proseDate(LAST_DATE)}.`,
       400,
       [{ path: "input.effectiveOn", message: "Not a supported date" }],
     );
@@ -122,7 +123,7 @@ function applyTags(
     if (holder)
       throw new ApplicationError(
         "role_key_in_use",
-        `Role key ${roleKey} is on account ${holder.code} (${holder.name}). A role key names one account: clear it there first.`,
+        `That role is already assigned to account ${holder.code} ${holder.name}. Clear it there first.`,
         409,
         [{ path: "input.tags.roleKey", message: `Already on account ${holder.code}` }],
       );
@@ -138,17 +139,17 @@ function applyTags(
       .run(account.id, tag, effectiveOn, value, recordedAt, operationId, principal);
 
   const after = changes.length ? readAccountTags(store) : before;
-  const affected = context.closedPeriods.filter((period) => period.endsOn >= effectiveOn);
+  const affected = context.closedPeriods
+    .filter((period) => period.endsOn >= effectiveOn)
+    .sort((left, right) => left.startsOn.localeCompare(right.startsOn));
+  const firstPeriod = affected[0];
+  const lastPeriod = affected.at(-1);
   const warnings =
-    changes.length && affected.length
+    changes.length && firstPeriod && lastPeriod
       ? [
-          `This takes effect in closed ${affected.length === 1 ? "period" : "periods"} (${affected
-            .map((period) => `${period.label}, ${period.startsOn} to ${period.endsOn}`)
-            .join("; ")}). Reports for ${
-            affected.length === 1 ? "it" : "them"
-          } will differ from the ones recorded when ${
-            affected.length === 1 ? "it was" : "they were"
-          } closed. Start the tag after the last closed period to leave them as they were.`,
+          affected.length === 1
+            ? `Applies in closed period ${firstPeriod.label} ${firstPeriod.startsOn.slice(0, 4)}. Reports for it will reflect the updated tag.`
+            : `Applies across ${affected.length} closed periods (${proseDate(firstPeriod.startsOn)} to ${proseDate(lastPeriod.endsOn)}). Reports for them will reflect the updated tag.`,
         ]
       : [];
   return {

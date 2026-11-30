@@ -30,7 +30,8 @@ test("a bank account reads Date, Description, Spent, Received and Balance, with 
   const totals = table.getByRole("row", { name: /Totals for this period/ }).getByRole("cell");
   await expect(totals).toHaveText(["142.76", "13,495.12", "13,352.36"]);
   // One line under the name says what the books hold and what the bank says; nothing else is said above the table.
-  await expect(page.getByText(/^13,352\.36 in your books · Bank says 13,401\.12/)).toBeVisible();
+  await expect(page.getByText(/13,352\.36 in your books/)).toBeVisible();
+  await expect(page.getByText(/Bank says 13,401\.12/)).toBeVisible();
   await expect(
     page.getByText(/Balance at the end of this period|carries on from the start/),
   ).toHaveCount(0);

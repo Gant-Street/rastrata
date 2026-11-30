@@ -41,14 +41,12 @@ function Review(props: {
   let frame: HTMLDivElement | undefined;
   onMount(() => {
     if (!props.openColumns) return;
-    // The folds are buttons: open Details, then the column editor inside it, as a person would.
-    for (const fold of [".rt-imp-review > .rt-details", ".rt-imp-columns"]) {
-      frame
-        ?.querySelector<HTMLButtonElement>(
-          `${fold} > .rt-details-head > .rt-details-toggle[aria-expanded="false"]`,
-        )
-        ?.click();
-    }
+    // Open Details, which reveals the column editor directly inside it.
+    frame
+      ?.querySelector<HTMLButtonElement>(
+        '.rt-imp-review > .rt-details > .rt-details-head > .rt-details-toggle[aria-expanded="false"]',
+      )
+      ?.click();
   });
   const [filter, setFilter] = createSignal<ImportSampleFilter>("all");
   const [page, setPage] = createSignal(1);

@@ -2,6 +2,7 @@ import { For, type JSX, Show } from "solid-js";
 import { PageSkeleton } from "../skeleton";
 import { Button, buttonAttrs } from "../button";
 import { EmptyState } from "../kit";
+import { UiLink } from "../kit/link";
 import { useUi } from "../locale";
 import { Notice } from "../notice";
 import { formatFiguresInText } from "../format";
@@ -32,9 +33,9 @@ export function ReportState(props: {
             title={t().noBookTitle}
             live
             action={
-              <a {...buttonAttrs({ variant: "secondary" })} href="/">
+              <UiLink {...buttonAttrs({ variant: "secondary" })} href="/">
                 {t().noBookAction}
-              </a>
+              </UiLink>
             }
           >
             {props.detail ?? t().noBookBody}

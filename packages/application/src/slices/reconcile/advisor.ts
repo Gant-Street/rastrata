@@ -78,7 +78,7 @@ function unreconciledAtClose({ service, state }: AdvisorContext, periodId: strin
   if (found.length > MOST_SHOWN)
     warnings.push({
       code: "period_unreconciled_more",
-      message: `${found.length - MOST_SHOWN} more ${plural(found.length - MOST_SHOWN, "account has", "accounts have")} postings not on a reconciliation. See reconcile status.`,
+      message: `${found.length - MOST_SHOWN} more ${plural(found.length - MOST_SHOWN, "account has", "accounts have")} postings not on a reconciliation.`,
     });
   return warnings;
 }

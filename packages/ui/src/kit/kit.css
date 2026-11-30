@@ -613,7 +613,8 @@
 }
 
 /* ---- EmptyState --------------------------------------------------------------------------------------
-   One sentence and one action. Not an illustration, not a celebration. */
+   One sentence and one action, from the page's own edge. Where the person has done something (caught up,
+   balanced, closed) a small isometric mark sits above the words; never a banner, a colour or a burst. */
 .rt-empty {
   display: grid;
   justify-items: start;
@@ -625,6 +626,14 @@
   overflow-wrap: anywhere;
 }
 
+/* The work done: centered with generous breathing room, nothing louder. */
+.rt-empty[data-tone="accomplished"] {
+  justify-items: center;
+  max-width: none;
+  padding-block: 3rem;
+  text-align: center;
+}
+
 .rt-empty-title {
   margin: 0;
   font-size: 1.125rem;
@@ -633,11 +642,13 @@
   line-height: 1.25;
 }
 
+/* A comfortable measure: about 52 characters a line, never wider than the column. */
 .rt-empty-text {
-  max-width: 36rem;
+  max-width: min(52ch, 100%);
   margin: 0;
   font-size: 1rem;
   line-height: 1.5;
+  text-wrap: pretty;
 }
 
 .rt-empty-title + .rt-empty-text {
@@ -650,6 +661,48 @@
   flex-wrap: wrap;
   gap: 0.75rem;
   margin-top: 0.5rem;
+}
+
+.rt-empty[data-tone="accomplished"] > .rt-empty-action {
+  justify-content: center;
+}
+
+/* The mark above the words: 48 px, 40 on a phone, a step more room under it than between the words. The
+   drawing keeps about 4 px of air inside its box, so the mark steps back by that much and its left corner
+   lines up with the words. */
+.rt-empty > .rt-empty-mark {
+  --rt-mark-size: 3rem;
+  margin-block-end: 0.5rem;
+  margin-inline-start: -0.25rem;
+}
+
+.rt-empty[data-tone="accomplished"] > .rt-empty-mark {
+  margin-inline-start: 0;
+}
+
+@media (max-width: 30rem) {
+  .rt-empty > .rt-empty-mark {
+    --rt-mark-size: 2.5rem;
+    margin-block-end: 0.25rem;
+  }
+
+  .rt-empty[data-tone="accomplished"] {
+    padding-block: 2rem;
+  }
+}
+
+/* ---- LedgerMark --------------------------------------------------------------------------------------
+   The isometric marks draw in the theme's paper, well, ink and grey from their own inline styles; here
+   only their box, sized by `--rt-mark-size` (the `size` prop sets it; 48 px otherwise). The second
+   selector out-ranks the icon rule (".rt-theme svg"), which would otherwise make every mark an
+   eighteen-pixel icon inside the application. */
+.rt-ledger-mark,
+:is(.rt-theme, .rt-popup, .rt-dialog) .rt-ledger-mark {
+  display: block;
+  flex: none;
+  width: var(--rt-mark-size, 3rem);
+  height: var(--rt-mark-size, 3rem);
+  overflow: visible;
 }
 
 /* ---- Toast -------------------------------------------------------------------------------------------

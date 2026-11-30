@@ -1,7 +1,7 @@
 import { chartWords } from "../accounting/chart-words";
 import { formatDate } from "../format";
 import { type AccountKind, kindFacts } from "./account-kinds";
-import { CODE_PATTERN, ROLE_KEY_PATTERN } from "./chart-logic";
+import { CODE_PATTERN } from "./chart-logic";
 import type { CashFlowClass, ChartRole } from "./chart-types";
 
 /** The rules of the two account forms ("New account" and "Edit account"), with no UI in them: what is wrong
@@ -17,13 +17,12 @@ export interface NewAccountValues {
   effectiveOn: string;
   cashFlowClass: string;
   taxLine: string;
-  roleKey: string;
+  roleKey?: string;
 }
 
 export interface NewAccountProblems {
   name?: string;
   code?: string;
-  roleKey?: string;
   effectiveOn?: string;
 }
 
@@ -42,8 +41,6 @@ export function newAccountProblems(
     const used = accounts.find((account) => account.code.toLowerCase() === code.toLowerCase());
     if (used) found.code = w.codeUsed(used.code, used.name);
   }
-  const key = values.roleKey.trim();
-  if (key !== "" && !ROLE_KEY_PATTERN.test(key)) found.roleKey = w.roleKeyShape;
   if (values.effectiveOn.trim() === "") found.effectiveOn = w.effectiveRequired;
   return found;
 }
@@ -96,11 +93,12 @@ export function newAccountTags(values: NewAccountValues): {
   const facts = kindFacts(values.kind);
   const balanceSheet = isBalanceSheetKind(values.kind);
   const cashFlow = (values.cashFlowClass || facts.cashFlowClass || "") as CashFlowClass | "";
+  const roleKey = values.roleKey?.trim() ?? "";
   return {
     ...(facts.kind ? { kind: facts.kind } : {}),
     ...(balanceSheet && cashFlow ? { cashFlowClass: cashFlow } : {}),
     ...(!balanceSheet && values.taxLine ? { taxLine: values.taxLine } : {}),
-    ...(values.roleKey.trim() ? { roleKey: values.roleKey.trim() } : {}),
+    ...(roleKey ? { roleKey } : {}),
   };
 }
 

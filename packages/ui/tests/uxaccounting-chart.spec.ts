@@ -40,7 +40,7 @@ test("a bank or card account is a row: its name, what the bank says, its balance
     "#account-acc_1000",
   );
   await expect(checking.locator(".rt-bank-row-line")).toHaveText(
-    /^Bank says 21,004\.15 as of Mar 20, 2026\s*·\s*,?\s*8 to review$/,
+    /^Bank says 21,004\.15 as of Mar 20, 2026,\s*8 to review$/,
   );
   await expect(checking.locator(".rt-bank-row-balance")).toHaveText("20,729.65");
   // The one thing to do is a button on the row, named for its account.
@@ -48,9 +48,9 @@ test("a bank or card account is a row: its name, what the bank says, its balance
   await expect(
     page.getByRole("status").filter({ hasText: "Reconcile Business checking" }),
   ).toBeVisible();
-  // A card that owes money, with nothing else to say.
-  await expect(rows.nth(1).locator(".rt-bank-row-balance")).toHaveText("−1,250.00");
-  await expect(rows.nth(1).locator(".rt-bank-row-line")).toHaveText("");
+  // A card that owes money displays its positive liability figure (matching Chart of accounts → Liabilities).
+  await expect(rows.nth(1).locator(".rt-bank-row-balance")).toHaveText("1,250.00");
+  await expect(rows.nth(1).locator(".rt-bank-row-line")).toHaveText("Balance owed");
   // Stripe, not connected: it says so, has no figure, and its one control is the way in.
   await expect(rows.nth(2)).toContainText("Not connected");
   await expect(rows.nth(2).getByRole("link", { name: "Connect Stripe" })).toHaveAttribute(
@@ -163,17 +163,13 @@ test("the new account drawer asks a name, a type and a code, offers the code, an
   await page.goto(story("new-account-drawer-open"));
   const dialog = page.getByRole("dialog", { name: "New account" });
   await expect(dialog).toBeVisible();
-  // It opens on the name, with the footer asking for what is missing.
+  // It opens on the name, offering the next free code.
   await expect(dialog.getByRole("textbox", { name: /^Name/ })).toBeFocused();
   const code = dialog.getByRole("textbox", { name: /^Code/ });
   await expect(code).toHaveValue("6300");
-  await expect(dialog).toContainText("Suggested 6300. You can change it.");
-  // The date it starts on is the field under Advanced, never part of the sentence.
-  await expect(dialog).toContainText("This adds 6300 Software as an Expense.");
   // The type changes the code offered, until a code has been typed.
   await pick(page, dialog.getByLabel("Type"), { value: "bank" });
   await expect(code).toHaveValue("1020");
-  await expect(dialog).toContainText("as a Bank account");
   await code.fill("1999");
   await pick(page, dialog.getByLabel("Type"), { value: "card" });
   await expect(code).toHaveValue("1999");
@@ -181,7 +177,6 @@ test("the new account drawer asks a name, a type and a code, offers the code, an
   await expect(dialog.getByRole("combobox", { name: "Parent account" })).toBeHidden();
   await dialog.getByRole("button", { name: "Advanced" }).click();
   await expect(dialog.getByRole("combobox", { name: "Parent account" })).toBeVisible();
-  await expect(dialog.getByRole("textbox", { name: /^Role key/ })).toBeVisible();
   await expect(dialog.getByLabel(/^Starts on/)).toHaveValue(shown.dateBox("2026-03-21"));
 });
 

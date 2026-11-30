@@ -12,7 +12,8 @@ export const ui: LaneUi = {
         // The record of who changed what is where QuickBooks keeps its audit log and Xero its history:
         // an entry of Settings, the last.
         section: "settings",
-        label: "Changes",
+        label: "Activity",
+        group: "Books",
         order: 80,
         keywords: [
           "changes",

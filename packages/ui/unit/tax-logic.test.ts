@@ -8,13 +8,23 @@ import {
   PAYEE_MAX,
   PAYEE_MIN,
   parsePayees,
+  readinessOf,
+  salesFiguresAreZero,
   salesPeriodLabel,
   severityOf,
   vendorErrors,
   vendorFields,
   vendorValues,
+  visibleWorksheet,
+  worksheetSummary,
 } from "../src/tax/logic";
-import type { TaxCheckStatus, TaxCheckView, TaxVendorView } from "../src/tax/types";
+import type {
+  TaxCheckStatus,
+  TaxCheckView,
+  TaxVendorView,
+  TaxWorksheetLineView,
+  TaxWorksheetPartView,
+} from "../src/tax/types";
 import { words as taxWords } from "../src/tax/words";
 
 const vendor: TaxVendorView = {
@@ -420,5 +430,132 @@ describe("sales tax periods", () => {
     expect(
       salesPeriodLabel({ key: "range", from: "2026-01-01", to: "2026-12-31" }, month, day),
     ).toBe("day 2026-01-01 to day 2026-12-31");
+  });
+});
+
+describe("the readiness strip", () => {
+  const sales = (figures: string, tail = ""): TaxCheckView => ({
+    key: "sales",
+    status: "attention",
+    title: "Sales tax",
+    detail: `The sales tax account ${figures} in this range and holds ${tail} at the end. Look at this: 428 Stripe charges have no tax figure from Stripe.`,
+    href: "/tax?tab=sales",
+  });
+
+  test("a sales tax account that collected, paid and holds nothing is recognized from the check", () => {
+    expect(salesFiguresAreZero(sales("collected 0.00 and paid or returned 0.00", "0.00"))).toBe(
+      true,
+    );
+    expect(salesFiguresAreZero(sales("collected 69.50 and paid or returned 0.00", "69.50"))).toBe(
+      false,
+    );
+    expect(
+      salesFiguresAreZero(sales("collected 0.00 and paid or returned 0.00", "-1,200.00")),
+    ).toBe(false);
+    // Only the sales check, and only when it says its figures.
+    expect(salesFiguresAreZero({ key: "inbox", detail: "collected 0.00" })).toBe(false);
+    expect(salesFiguresAreZero({ key: "sales", detail: "No liability account is marked." })).toBe(
+      false,
+    );
+  });
+
+  test("counts only what changes the figures; a quiet check stays on the checklist", () => {
+    const checks: TaxCheckView[] = [
+      { key: "inbox", status: "attention", title: "", detail: "", href: "/inbox", count: 2 },
+      { key: "periods", status: "attention", title: "", detail: "", href: "/periods" },
+      { key: "reconcile", status: "ok", title: "", detail: "" },
+      sales("collected 0.00 and paid or returned 0.00", "0.00"),
+      { key: "draft", status: "attention", title: "", detail: "Draft." },
+      { key: "year_not_ended", status: "attention", title: "", detail: "Not over." },
+      { key: "books_start", status: "attention", title: "", detail: "Starts in March." },
+    ];
+    const loud = readinessOf(checks, 2026);
+    expect(loud.attention.map((item) => item.key)).toEqual(["inbox", "sales"]);
+    const quiet = readinessOf(checks, 2026, { quiet: ["sales"], omitNotes: ["draft"] });
+    expect(quiet.attention.map((item) => item.key)).toEqual(["inbox"]);
+    expect(quiet.open.map((item) => item.key)).toEqual(["periods", "sales"]);
+    expect(quiet.done.map((item) => item.key)).toEqual(["reconcile"]);
+    expect(quiet.total).toBe(4);
+    expect(quiet.doneCount).toBe(1);
+    // The year not being over is never said; the draft is said elsewhere when asked.
+    expect(quiet.notes.map((item) => item.key)).toEqual(["books_start"]);
+  });
+});
+
+describe("the worksheet on screen", () => {
+  const line = (
+    key: string,
+    kind: TaxWorksheetLineView["kind"],
+    amount: string,
+    extra: Partial<TaxWorksheetLineView> = {},
+  ): TaxWorksheetLineView => ({
+    key,
+    number: key,
+    label: key,
+    kind,
+    booked: amount,
+    amount,
+    accounts: [],
+    ...extra,
+  });
+  const parts: TaxWorksheetPartView[] = [
+    {
+      key: "income",
+      label: "Income",
+      lines: [
+        line("1", "tagged", "5000.00"),
+        line("2", "tagged", "0.00"),
+        line("4", "computed", "0.00"),
+        line("7", "computed", "5000.00"),
+      ],
+    },
+    {
+      key: "expenses",
+      label: "Expenses",
+      lines: [
+        line("8", "tagged", "0.00", {
+          accounts: [
+            {
+              accountId: "6000",
+              code: "6000",
+              name: "Ads",
+              amount: "0.00",
+              from: "2026-01-01",
+              to: "2026-12-31",
+              postings: 0,
+            },
+          ],
+        }),
+        line("9", "tagged", "0.00"),
+        line("18", "tagged", "-1200.00"),
+        line("28", "computed", "-1200.00", { label: "Total expenses before home" }),
+        line("29", "computed", "3800.00", { label: "Tentative profit" }),
+        line("31", "computed", "3800.00", { net: true }),
+      ],
+    },
+    {
+      key: "cogs",
+      label: "Cost of goods sold",
+      lines: [line("35", "untracked", "0.00"), line("42", "computed", "0.00")],
+    },
+  ];
+
+  test("leaves out a line with nothing on it, and a part with nothing to show, until asked", () => {
+    const shown = visibleWorksheet({ parts }, false);
+    expect(shown.parts.map((entry) => entry.part.key)).toEqual(["income", "expenses"]);
+    expect(shown.parts[0]?.lines.map((entry) => entry.key)).toEqual(["1", "4", "7"]);
+    // A line with an account tagged stays, even at zero; the net line always stays.
+    expect(shown.parts[1]?.lines.map((entry) => entry.key)).toEqual(["8", "18", "28", "29", "31"]);
+    expect(shown.hidden).toBe(4);
+    const all = visibleWorksheet({ parts }, true);
+    expect(all.hidden).toBe(0);
+    expect(all.parts.length).toBe(3);
+  });
+
+  test("the three figures are the form's own computed lines", () => {
+    const summary = worksheetSummary({ parts });
+    expect(summary.income?.key).toBe("7");
+    expect(summary.expenses?.key).toBe("28");
+    expect(summary.net?.key).toBe("31");
   });
 });

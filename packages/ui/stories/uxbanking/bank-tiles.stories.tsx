@@ -14,6 +14,7 @@ import {
   stripeConnected,
   stripeIdle,
   stripeSetup,
+  stripeWaiting,
 } from "./fixtures";
 
 /** The band of bank, card and Stripe accounts, as Home shows it. Every story is scanned in both themes
@@ -66,6 +67,9 @@ export const StripeNotConnected: Story = { args: { tiles: [checking, stripeIdle]
 
 /** A Stripe key that works whose accounts are not chosen yet: the tile's link is the next step. */
 export const StripeSetup: Story = { args: { tiles: [checking, stripeSetup] } };
+
+/** Connected Stripe whose unpaid sales agree with Rastrata and wait for the next payout. */
+export const StripeWaitingForPayout: Story = { args: { tiles: [checking, stripeWaiting] } };
 
 export const SingleAccount: Story = { args: { tiles: [checking] } };
 

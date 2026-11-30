@@ -1,5 +1,6 @@
 import {
   Button,
+  buttonAttrs,
   IndexList,
   type IndexLinkProps,
   Loading,
@@ -20,7 +21,7 @@ const words = {
   loading: "Loading this topic",
   missingTitle: "There is no such topic",
   missingBody: "It may have been renamed. Every topic is in the list.",
-  all: "See every topic",
+  all: "All topics",
   failedTitle: "This topic could not be opened",
   failedBody: "Nothing was changed. Try again in a moment.",
   retry: "Try again",
@@ -64,6 +65,13 @@ async function readTopic(path: string): Promise<HelpDocument> {
   return (await response.json()) as HelpDocument;
 }
 
+/** The way back to the list, beside the title: Help has no place in the bar at the top. */
+const allTopics = (): JSX.Element => (
+  <AppLink {...buttonAttrs({ variant: "secondary", size: "sm" })} href="/help">
+    {words.all}
+  </AppLink>
+);
+
 /** One topic of Help: its name, the way back to the list, and the how-to itself, read when it is opened.
  * The name is known before the text arrives, so the page is never another page first; a topic that does
  * not exist says so and offers the list. */
@@ -97,16 +105,14 @@ export function HelpTopicPage() {
         when={topic()}
         fallback={
           <>
-            <PageHeader titleId="help-title" title={words.missingTitle} />
-            <Notice title={words.missingBody} role="status">
-              <AppLink href="/help">{words.all}</AppLink>
-            </Notice>
+            <PageHeader titleId="help-title" title={words.missingTitle} actions={allTopics()} />
+            <Notice title={words.missingBody} role="status" />
           </>
         }
       >
         {(found) => (
           <>
-            <PageHeader titleId="help-title" title={found().title} />
+            <PageHeader titleId="help-title" title={found().title} actions={allTopics()} />
             <Loading
               ready={content.value() !== undefined || content.error() !== undefined}
               shape="page"

@@ -74,6 +74,30 @@ const SUGGESTED_LINES: ReadonlySet<string> = new Set([
   "scheduleC.line20b",
 ]);
 
+/** Role keys of accounts that hold what a card processor or payment network keeps: the fees on payments
+ * settled through it. Those are reported by the network on Form 1099-K (IRC section 6050W), not by the
+ * business on a 1099-NEC, so such an account is never suggested, whatever line it is tagged with. */
+const PAYMENT_PROCESSOR_ROLE_KEYS: ReadonlySet<string> = new Set(["stripe.fees"]);
+
+/** Names that say an account holds processing fees ("Stripe fees", "Merchant fees", "Payment processing",
+ * "PayPal fees", "Card processing fees"). */
+const PAYMENT_PROCESSOR_NAME =
+  /\b(?:stripe|paypal|braintree|adyen|shopify payments|square (?:fees?|processing)|merchant (?:fees?|services|account)|payment[- ]?processing|card[- ]processing|processing fees?|transaction fees?)\b/i;
+
+/** Whether an expense account is worth suggesting as one that holds contractor payments: it is tagged with a
+ * line whose instructions tie it to Form 1099-NEC, and it is not a payment processor's fees account. A hint,
+ * never a decision: a person can still mark any expense account. */
+export function suggestedContractorAccount(account: {
+  readonly name: string;
+  readonly taxLine?: string | undefined;
+  readonly roleKey?: string | undefined;
+}): boolean {
+  if (account.taxLine === undefined || !SUGGESTED_LINES.has(account.taxLine)) return false;
+  if (account.roleKey !== undefined && PAYMENT_PROCESSOR_ROLE_KEYS.has(account.roleKey))
+    return false;
+  return !PAYMENT_PROCESSOR_NAME.test(account.name);
+}
+
 /** The Inbox's lines for the journals in the range: the counterparty and description a bank wrote. A
  * line is matched to its journal by the journal id the Inbox recorded when it posted. The window is a
  * little wider than the range because a journal's date can be edited after a line is imported. */
@@ -139,6 +163,7 @@ export interface VendorsRequest {
   readonly tags: AccountTagMap;
   readonly product: TaxState;
   readonly payees: ReadonlyMap<string, PayeeSource>;
+  readonly overrides?: ReadonlyMap<string, string>;
   readonly payeesRead: boolean;
   readonly today: string;
 }
@@ -165,6 +190,7 @@ export function analyzeVendors(request: VendorsRequest): VendorsAnalysis {
     reportable: request.product.reportable,
     vendors: request.product.vendors,
     payees: request.payees,
+    ...(request.overrides ? { overrides: request.overrides } : {}),
     threshold: threshold.cents,
   });
   const context = reportContext(request.state, request.to);
@@ -172,14 +198,20 @@ export function analyzeVendors(request: VendorsRequest): VendorsAnalysis {
   const column = compileColumn(context, range.from, request.to);
   const accounts = context.accounts
     .filter((account) => account.role === "expense")
+    .slice(0, 300)
     .map((account) => {
-      const line = request.tags.tagsFor(account.id, request.to).taxLine;
+      const tagged = request.tags.tagsFor(account.id, request.to);
+      const line = tagged.taxLine;
       return {
         accountId: account.id,
         code: account.code,
         name: account.name,
         marked: request.product.reportable.has(account.id),
-        suggested: line !== undefined && SUGGESTED_LINES.has(line),
+        suggested: suggestedContractorAccount({
+          name: account.name,
+          taxLine: line,
+          roleKey: tagged.roleKey,
+        }),
         ...(line !== undefined && knownTaxLine(line) ? { taxLine: line } : {}),
       };
     });
@@ -286,7 +318,7 @@ export function analyzeVendors(request: VendorsRequest): VendorsAnalysis {
       sources: cited(...threshold.sources),
     },
     accounts,
-    vendors: rows,
+    vendors: rows.slice(0, 2000),
     payees,
     totals: {
       payments: totals.totals.payments,
@@ -298,7 +330,7 @@ export function analyzeVendors(request: VendorsRequest): VendorsAnalysis {
     needW9: rows.filter((row) => row.attention.includes("w9_missing")).length,
     undecided: rows.filter((row) => row.attention.includes("undecided")).length,
     notes,
-    warnings,
+    warnings: warnings.slice(0, 12),
     disclaimer: TAX_DISCLAIMER_LONG,
   };
   return { totals, wire, thresholdCents: threshold.cents };
@@ -337,7 +369,7 @@ export function vendorDetail(request: VendorsRequest, vendorId: string): TaxVend
     counted: payment.counts,
     reason: PAID_FROM_REASON[payment.reason],
   }));
-  const history = (request.product.history.get(vendorId) ?? []).map(
+  const history = (request.product.history.get(vendorId) ?? []).slice(-200).map(
     (entry): TaxVendor => ({
       id: vendorId,
       version: entry.version,
@@ -754,7 +786,7 @@ export async function setReportableAccounts(
       }
     const after = readTaxState(runtime.store);
     return {
-      reportable: [...after.reportable].sort(),
+      reportable: [...after.reportable].sort().slice(0, 300),
       changed,
       vendorsRevision: String(after.revision),
       vendorsHash: after.hash,

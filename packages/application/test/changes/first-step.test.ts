@@ -102,7 +102,7 @@ describe("a change of every kind, by every maker", () => {
       revision: "2",
       kind: "entry.posted",
       by: OWNER,
-      how: "Committed a prepared plan",
+      how: "",
     });
     expect(oldest[1].entry).toMatchObject({ number: 1, date: "2026-02-28" });
     const lines = oldest.slice(2);
@@ -194,7 +194,7 @@ describe("a change of every kind, by every maker", () => {
     expect(reversed).toMatchObject({
       kind: "entry.reversed",
       by: AGENT(),
-      how: "Committed a prepared plan",
+      how: "",
       subject: { kind: "journal", id: byHand.subject.id },
     });
     expect(reversed.summary).toMatch(
@@ -234,7 +234,7 @@ describe("a change of every kind, by every maker", () => {
     expect(added).toMatchObject({
       kind: "account.added",
       by: PERSON,
-      how: "Committed a prepared plan",
+      how: "",
       subject: { kind: "account", id: "6310" },
     });
     expect(added.summary).toBe("Added the expense account 6310 Software licences.");
@@ -380,7 +380,7 @@ describe("a change of every kind, by every maker", () => {
     expect(change).toMatchObject({
       kind: "account.added",
       by: NOT_RECORDED,
-      how: "How it was committed was not recorded",
+      how: "",
     });
   });
 

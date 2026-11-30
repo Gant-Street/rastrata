@@ -144,3 +144,27 @@ export function addDays(date: string, days: number): string {
     .toISOString()
     .slice(0, 10);
 }
+
+const SHORT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
+
+/** `2026-03-20` as "Mar 20, 2026". Calendar text only; no time zone is involved. */
+export function shortDate(date: string): string {
+  const match = DATE.exec(date);
+  if (!match) return sanitizeText(date, 20);
+  const month = SHORT_MONTHS[Number(match[2]) - 1];
+  if (!month) return sanitizeText(date, 20);
+  return `${month} ${Number(match[3])}, ${match[1]}`;
+}

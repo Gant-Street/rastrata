@@ -1,3 +1,4 @@
+import { ensureChartTables, readAccountTags } from "../account-tags.ts";
 import { periodViews, fiscalYearViews } from "../calendar/periods.ts";
 import { calendarCoverage } from "../calendar/kernel-calendar.ts";
 import { ApplicationError } from "../errors.ts";
@@ -16,7 +17,10 @@ import {
   type PlannedEntry,
 } from "./plan.ts";
 import { NEW_ROLES, type NewRole } from "./roles.ts";
+import { historyStore } from "../slices/history/store.ts";
+import { applyCutover } from "../slices/ingest/port.ts";
 import { xeroStore } from "../slices/shadow/store.ts";
+import { addDays } from "../stripe/dates.ts";
 import type { BookState } from "@rastrata/kernel";
 
 /** Bringing a business's past books in: preview what a journal file would do, then post it a chunk at a time.
@@ -105,19 +109,64 @@ export function existingJournals(state: BookState): ExistingJournal[] {
 }
 
 /** What the move from Xero kept, for a file that writes Xero's codes: the mapping the owner saved (a Xero code left
- * out maps to nothing) and the kind of each Xero account by its type. Empty when no chart was imported. */
+ * out maps to nothing), the kind of each Xero account by its type, and which accounts are bank/card accounts. Empty when no chart was imported. */
 function xeroFacts(service: ApplicationService): NonNullable<PlanBook["xero"]> {
   const store = xeroStore(service);
   const mapping = new Map<string, string | null>();
   for (const [code, choice] of store.mapping())
     mapping.set(code.toLowerCase(), choice.skip ? null : choice.accountId);
   const roles = new Map<string, NewRole | null>();
-  for (const account of store.accounts())
-    roles.set(
-      account.code.toLowerCase(),
-      NEW_ROLES.includes(account.role as NewRole) ? (account.role as NewRole) : null,
-    );
-  return { mapping, roles };
+  const banks = new Set<string>();
+  for (const account of store.accounts()) {
+    const role = NEW_ROLES.includes(account.role as NewRole) ? (account.role as NewRole) : null;
+    const codeKey = account.code.toLowerCase();
+    const nameKey = account.name.toLowerCase();
+    roles.set(codeKey, role);
+    if (nameKey !== "" && !roles.has(nameKey)) roles.set(nameKey, role);
+    if (account.bank) {
+      if (codeKey !== "") banks.add(codeKey);
+      if (nameKey !== "") banks.add(nameKey);
+    }
+    if (mapping.has(codeKey) && nameKey !== "" && !mapping.has(nameKey))
+      mapping.set(nameKey, mapping.get(codeKey) ?? null);
+  }
+  return { mapping, roles, banks };
+}
+
+/** Ledger account IDs currently linked to a live bank feed or connected source, so historical
+ * imports never fuzzy-suggest replacing an unrecognized account from old books with an active
+ * bank-connected account from another institution. */
+function connectedBankAccountIds(service: ApplicationService): ReadonlySet<string> {
+  const ids = new Set<string>();
+  const tables = service.store
+    .query(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('banks_accounts', 'bankfeed_links', 'app_ingest_sources')",
+    )
+    .all() as { name: string }[];
+  const present = new Set(tables.map((row) => row.name));
+  if (present.has("banks_accounts")) {
+    const rows = service.store
+      .query(
+        "SELECT ledger_account_id FROM banks_accounts WHERE ledger_account_id IS NOT NULL AND state != 'disconnected'",
+      )
+      .all() as { ledger_account_id: string }[];
+    for (const row of rows) ids.add(row.ledger_account_id);
+  }
+  if (present.has("bankfeed_links")) {
+    const rows = service.store
+      .query("SELECT ledger_account_id FROM bankfeed_links WHERE ledger_account_id IS NOT NULL")
+      .all() as { ledger_account_id: string }[];
+    for (const row of rows) ids.add(row.ledger_account_id);
+  }
+  if (present.has("app_ingest_sources")) {
+    const rows = service.store
+      .query(
+        "SELECT ledger_account_id FROM app_ingest_sources WHERE ledger_account_id IS NOT NULL AND provider IN ('stripe_fc', 'banks', 'simplefin', 'stripe')",
+      )
+      .all() as { ledger_account_id: string }[];
+    for (const row of rows) ids.add(row.ledger_account_id);
+  }
+  return ids;
 }
 
 /** The book as a plan reads it. */
@@ -125,9 +174,15 @@ export function planBook(service: ApplicationService, state: BookState): PlanBoo
   const views = periodViews(state, service.today(), null);
   return {
     xero: xeroFacts(service),
+    connectedAccountIds: connectedBankAccountIds(service),
     accounts: state.admissionSnapshot.accounts
       .filter((account) => !account.closedOn)
-      .map((account) => ({ id: account.id as string, code: account.code, name: account.name })),
+      .map((account) => ({
+        id: account.id as string,
+        code: account.code,
+        name: account.name,
+        role: account.role,
+      })),
     fiscalYears: fiscalYearViews(views).map((year) => ({
       fiscalYear: year.fiscalYear,
       startsOn: year.startsOn,
@@ -175,7 +230,7 @@ function parsedFile(service: ApplicationService, input: HistoryInput): ParsedHis
   if (!archived)
     throw new ApplicationError(
       "file_not_found",
-      "That file has not been uploaded. Upload it first (POST /v1/uploads, or the command line), then name it by its SHA-256.",
+      "That file has not been uploaded to this book yet. Upload it first, then try again.",
       404,
     );
   const parsed = parseHistory(archived.bytes, input.dateOrder ?? "auto");
@@ -193,12 +248,21 @@ async function plan(service: ApplicationService, input: HistoryInput) {
   const { aggregate } = await service.readAggregate();
   const state = aggregate.state;
   const coverage = calendarCoverage(state.periods);
+  const book = planBook(service, state);
+  const openCodes = new Set(book.accounts.map((account) => account.code.toLowerCase()));
+  const adds = addsOf(input);
+  const explicitAdds = new Set(Object.keys(adds).map((label) => label.toLowerCase()));
+  const remembered: Record<string, string> = {};
+  for (const [source, target] of Object.entries(historyStore(service).savedMappings())) {
+    if (openCodes.has(target.toLowerCase()) && !explicitAdds.has(source.toLowerCase()))
+      remembered[source] = target;
+  }
   const result = planHistory({
     parsed,
-    book: planBook(service, state),
+    book,
     sha256: input.file,
-    mapping: mapOf(input),
-    adds: addsOf(input),
+    mapping: { ...remembered, ...mapOf(input) },
+    adds,
     calendar: { firstDate: coverage.startsOn, lastDate: coverage.endsOn },
   });
   return { parsed, plan: result, calendarStart: coverage.startsOn };
@@ -218,7 +282,7 @@ export async function previewHistory(
     lastDate: result.lastDate,
     dateOrder: parsed.dateOrder,
     dateOrderAssumed: parsed.dateOrderAssumed,
-    years: result.years,
+    years: result.years.slice(0, 101),
     accounts: result.accounts.slice(0, 1000),
     unmapped: result.unmapped,
     adding: result.newAccounts.length,
@@ -263,12 +327,22 @@ export async function importHistory(
   // accounts resolve to them by name or code, so a call that is sent again adds nothing twice.
   if (result.newAccounts.length > 0) {
     const effectiveOn = result.addAccountsOn ?? calendarStart;
+    const actionId = accountsActionId(input.file, result.newAccounts, effectiveOn);
+    const xeroBanks = xeroFacts(service).banks ?? new Set<string>();
     await service.createAccounts(
       {
-        actionId: accountsActionId(input.file, result.newAccounts, effectiveOn),
+        actionId,
         accounts: result.newAccounts.map(({ code, name, role }) => ({ code, name, role })),
         effectiveOn,
       },
+      committer,
+    );
+    tagAddedBankAndCardAccounts(
+      service,
+      result.newAccounts,
+      xeroBanks,
+      effectiveOn,
+      actionId,
       committer,
     );
     ({ plan: result, calendarStart } = await plan(service, input));
@@ -292,15 +366,28 @@ export async function importHistory(
   const chunk = todo.slice(0, limit);
   const posted = await service.postSourced(chunk.map(sourced(input.file)), committer);
   if (posted.posted > 0) service.markHistoryImported();
+  // Remember explicit source->target account mappings so later years and post-reload trial balance
+  // tie-outs resolve them automatically without re-prompting.
+  const explicit = (input.map ?? [])
+    .filter(
+      (pair): pair is { readonly account: string; readonly to: string } => pair.to !== undefined,
+    )
+    .map((pair) => ({ source: pair.account, target: pair.to }));
+  if (explicit.length > 0) historyStore(service).saveMappings(explicit, service.now());
   const total = result.entries.length;
   const importedTotal = total - todo.length + posted.posted;
+  const done = posted.failed === null && importedTotal === total;
+  if (done && result.lastDate !== null) {
+    service.markHistoryImported(result.lastDate);
+    excludeQueuedThroughHistory(service, result.entries, result.lastDate);
+  }
   const failedEntry = posted.failed ? chunk[posted.failed.index] : undefined;
   return {
     imported: posted.posted,
     importedTotal,
     remaining: total - importedTotal,
     total,
-    done: posted.failed === null && importedTotal === total,
+    done,
     failed:
       posted.failed && failedEntry
         ? {
@@ -312,6 +399,103 @@ export async function importHistory(
         : null,
     booksBegan: booksBeganOn(service),
   };
+}
+
+/** Set aside unposted For review items already covered by imported history:
+ * - For bank/card feeds, ONLY for ledger accounts that actually appeared in the imported entries
+ *   and ONLY through each account's own last imported date (accounts never in the old books, or
+ *   reconciled to an earlier date, are never silently hidden).
+ * - For Stripe, through the imported history's last date (since old books usually record sales and
+ *   fees across the whole P&L without a Stripe clearing account).
+ * Excluded items stay visible and restorable with one click. */
+function excludeQueuedThroughHistory(
+  service: ApplicationService,
+  entries: readonly PlannedEntry[],
+  lastHistoryDate: string,
+): void {
+  const hasTable = service.store
+    .query("SELECT name FROM sqlite_master WHERE type='table' AND name='app_ingest_sources'")
+    .get();
+  if (!hasTable) return;
+  const lastByAccount = new Map<string, string>();
+  for (const entry of entries) {
+    for (const line of entry.lines) {
+      const id = line.accountId.toLowerCase();
+      const prev = lastByAccount.get(id);
+      if (prev === undefined || entry.date > prev) lastByAccount.set(id, entry.date);
+    }
+  }
+  const sources = service.store
+    .query("SELECT provider, account_key, ledger_account_id FROM app_ingest_sources")
+    .all() as { provider: string; account_key: string; ledger_account_id: string | null }[];
+  if (sources.length === 0) return;
+  const now = service.now();
+  for (const source of sources) {
+    const coveredThrough =
+      source.provider === "stripe"
+        ? lastHistoryDate
+        : source.ledger_account_id !== null
+          ? lastByAccount.get(source.ledger_account_id.toLowerCase())
+          : undefined;
+    if (!coveredThrough) continue;
+    const startOn = addDays(coveredThrough, 1);
+    const reason = `Already covered by imported history (through ${coveredThrough}): kept for the record and not queued. Restore it if it was missing from your old books.`;
+    applyCutover(service.store, source.provider, source.account_key, startOn, now, reason);
+  }
+}
+
+/** Tag bank and credit-card accounts added during history import (from Xero's Bank type or plain
+ * account name cues) so Home cash totals, Accounts bank tiles, Reconcile and statement import show them. */
+function tagAddedBankAndCardAccounts(
+  service: ApplicationService,
+  accounts: readonly NewAccount[],
+  xeroBanks: ReadonlySet<string>,
+  effectiveOn: string,
+  operationId: string,
+  committer: Committer,
+): void {
+  const tagsToSet: { accountId: string; tag: "kind" | "cashFlowClass"; value: string }[] = [];
+  for (const account of accounts) {
+    const isXeroBank =
+      xeroBanks.has(account.code.toLowerCase()) ||
+      xeroBanks.has(account.name.toLowerCase()) ||
+      xeroBanks.has(account.label.toLowerCase());
+    const id = account.code.toLowerCase();
+    if (
+      account.role === "asset" &&
+      (isXeroBank ||
+        (/\b(checking|savings|chk|bank account|operating cash|petty cash)\b/i.test(account.name) &&
+          !/\b(clearing|receivable|inventory|equipment)\b/i.test(account.name)))
+    ) {
+      tagsToSet.push({ accountId: id, tag: "kind", value: "bank" });
+      tagsToSet.push({ accountId: id, tag: "cashFlowClass", value: "cash" });
+    } else if (
+      account.role === "liability" &&
+      (isXeroBank || /\b(credit card|visa|mastercard|amex)\b/i.test(account.name))
+    ) {
+      tagsToSet.push({ accountId: id, tag: "kind", value: "card" });
+    }
+  }
+  if (tagsToSet.length === 0) return;
+  ensureChartTables(service.store);
+  const existing = readAccountTags(service.store);
+  const recordedAt = service.now();
+  const insert = service.store.query(
+    "INSERT INTO chart_tag_log (account_id, tag, effective_on, value, recorded_at, operation_id, principal) VALUES (?, ?, ?, ?, ?, ?, ?)",
+  );
+  for (const item of tagsToSet) {
+    const current = existing.tagsFor(item.accountId, effectiveOn)[item.tag];
+    if (current === item.value) continue;
+    insert.run(
+      item.accountId,
+      item.tag,
+      effectiveOn,
+      item.value,
+      recordedAt,
+      operationId,
+      committer.by,
+    );
+  }
 }
 
 /** The identity of the change that adds a file's accounts: from the file and the accounts, in the form of an

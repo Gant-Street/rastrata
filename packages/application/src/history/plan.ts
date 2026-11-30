@@ -1,4 +1,5 @@
 import { MAX_FISCAL_YEAR, fiscalYearOf } from "../calendar/fiscal-calendar.ts";
+import { sanitizeText } from "../ingest/text.ts";
 import type { HistoryEntry, HistoryLine, ParsedHistory } from "./parse.ts";
 import { MAX_PROBLEMS } from "./parse.ts";
 import { codeFor, type NewRole, suggestRole } from "./roles.ts";
@@ -14,6 +15,7 @@ export interface BookAccount {
   readonly id: string;
   readonly code: string;
   readonly name: string;
+  readonly role?: string;
 }
 
 export interface BookFiscalYear {
@@ -41,7 +43,12 @@ export interface PlanBook {
   readonly xero?: {
     readonly mapping: ReadonlyMap<string, string | null>;
     readonly roles: ReadonlyMap<string, NewRole | null>;
+    readonly banks?: ReadonlySet<string>;
   };
+  /** Ledger account IDs already fed by a live bank connection (never fuzzy-suggested for an
+   * unrecognized historical account so a newly connected bank account is not confused with an
+   * old institution's account of a similar name). */
+  readonly connectedAccountIds?: ReadonlySet<string>;
 }
 
 export interface PlannedLine {
@@ -145,25 +152,72 @@ const COMMON_WORDS = new Set([
   "a",
   "business",
   "general",
+  "s",
 ]);
+
+/** Generic accounting nouns that should never carry a fuzzy match on their own (e.g. "Subscription Income"
+ * should not match "Other income" purely on "income", nor "Professional Fees" match "Commissions and fees" on "fees"). */
+const GENERIC_WORDS = new Set([
+  "income",
+  "revenue",
+  "expense",
+  "fee",
+  "fees",
+  "charge",
+  "service",
+  "capital",
+  "other",
+  "cost",
+  "bank",
+  "clearing",
+  "sale",
+  "sales",
+  "owner",
+]);
+
+const stem = (word: string): string =>
+  word.length >= 4 &&
+  word.endsWith("s") &&
+  !word.endsWith("ss") &&
+  !word.endsWith("us") &&
+  !word.endsWith("is")
+    ? word.slice(0, -1)
+    : word;
+
 export function nameWords(name: string): Set<string> {
   return new Set(
     tidy(name)
       .replace(/[^a-z0-9 ]+/g, " ")
       .split(" ")
-      .filter((word) => word !== "" && !COMMON_WORDS.has(word)),
+      .filter((word) => word !== "" && !COMMON_WORDS.has(word))
+      .map(stem),
   );
 }
 
-/** Whether two accounts' names say the same thing: the same words, or one's words all in the other's. */
+/** Whether two accounts' names say the same thing: the same words, or one's distinctive words matching the other's. */
 function sameMeaning(a: string, b: string): boolean {
   const left = nameWords(a);
   const right = nameWords(b);
   if (left.size === 0 || right.size === 0) return false;
   let shared = 0;
-  for (const word of left) if (right.has(word)) shared += 1;
+  let distinctive = 0;
+  for (const word of left) {
+    if (right.has(word)) {
+      shared += 1;
+      if (!GENERIC_WORDS.has(word)) distinctive += 1;
+    }
+  }
+  if (shared === 0) return false;
+  // Require every word to match when only generic words are shared (e.g. "Other income" === "Other Income").
+  if (distinctive === 0) return shared === left.size && shared === right.size;
+  const leftDistinctive = [...left].filter((word) => !GENERIC_WORDS.has(word));
+  const rightDistinctive = [...right].filter((word) => !GENERIC_WORDS.has(word));
   return (
-    shared === left.size || shared === right.size || shared * 2 >= Math.max(left.size, right.size)
+    shared === left.size ||
+    shared === right.size ||
+    distinctive === leftDistinctive.length ||
+    distinctive === rightDistinctive.length ||
+    shared * 2 >= Math.max(left.size, right.size)
   );
 }
 
@@ -226,7 +280,8 @@ export function planHistory(input: {
   let extraProblems = 0;
   const problem = (row: number, code: string, message: string) => {
     extraProblems += 1;
-    if (problems.length < MAX_PROBLEMS) problems.push({ row, code, message });
+    if (problems.length < MAX_PROBLEMS)
+      problems.push({ row, code: code.slice(0, 40), message: sanitizeText(message, 600) });
   };
 
   // Every account of the file, and the book's account it goes to.
@@ -256,14 +311,16 @@ export function planHistory(input: {
     `${a.code} ${a.name}`.localeCompare(`${b.code} ${b.name}`, "en", { numeric: true }),
   );
   for (const row of ordered) {
-    const label = `${row.code} ${row.name}`.trim();
+    const codeText = sanitizeText(row.code, 80);
+    const nameText = sanitizeText(row.name, 200);
+    const label = sanitizeText(`${codeText} ${nameText}`.trim(), 220);
     if (plain(row.code, row.name) !== null) continue;
-    const role = [label, row.code, row.name]
+    const role = [label, codeText, nameText]
       .map((text) => (text === "" ? undefined : adds.get(tidy(text))))
       .find((found) => found !== undefined);
     if (role === undefined) continue;
-    const name = (row.name === "" ? row.code : row.name).slice(0, 120);
-    const code = codeFor(role, row.code, used);
+    const name = (nameText === "" ? codeText : nameText).slice(0, 120);
+    const code = codeFor(role, codeText, used);
     newAccounts.push({ label, code, name, role });
     mapping[label] = code;
     kinds.set(label, role);
@@ -286,20 +343,30 @@ export function planHistory(input: {
         `"${label}" is mapped to ${given[label]}, which is not an account of the book.`,
       );
   // An account that did not resolve may still be one of the book's under another name ("Cash (Checking)" and
-  // "Business checking"): the one whose name means the same is suggested, and the person keeps or changes it.
+  // "Business checking"): the one whose name means the same (and matches its account role when known) is
+  // suggested, and the person keeps or changes it.
   const likely = (code: string, name: string): BookAccount | null => {
     const text = name === "" ? code : name;
-    const found = book.accounts.filter((account) => sameMeaning(text, account.name));
+    const role = suggestedKind(code, name);
+    const connected = book.connectedAccountIds;
+    const found = book.accounts.filter(
+      (account) =>
+        !(connected?.has(account.id) ?? false) &&
+        (role === null || account.role === undefined || account.role === role) &&
+        sameMeaning(text, account.name),
+    );
     return found.length === 1 ? (found[0] as BookAccount) : null;
   };
   const accounts: AccountMapRow[] = ordered.map((row) => {
-    const label = `${row.code} ${row.name}`.trim();
+    const code = sanitizeText(row.code, 80);
+    const name = sanitizeText(row.name, 200);
+    const label = sanitizeText(`${code} ${name}`.trim(), 220);
     const account = resolveAccount(row.code, row.name);
     const suggested = account === null ? likely(row.code, row.name) : null;
     return {
       label,
-      code: row.code,
-      name: row.name,
+      code,
+      name,
       lines: row.lines,
       account: account?.code ?? null,
       accountName: account?.name ?? null,
@@ -481,7 +548,7 @@ export function planHistory(input: {
     unmapped,
     newAccounts,
     addAccountsOn,
-    conflicts,
+    conflicts: conflicts.map((message) => sanitizeText(message, 800)),
     alreadyImported,
     ready,
     problems,

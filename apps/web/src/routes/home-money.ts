@@ -168,3 +168,47 @@ export async function loadMoney(
   ]);
   return moneyView(windows, reads, year);
 }
+
+/** Synchronously constructs `MoneyView` from `reports.calendar` and `reports.get` answers already in
+ * `held` memory (including after unlocking the encrypted device copy). Returns `undefined` unless every
+ * needed month and the fiscal year-to-date total are already held. */
+export function peekMoney(
+  client: BrowserApplicationClient,
+  setup: BookSetup,
+  today: string,
+): MoneyView | undefined {
+  const calendar = client.peek?.("reports.calendar", {});
+  if (!calendar) return undefined;
+  const windows = monthWindows(calendar, today);
+  const last = windows[windows.length - 1];
+  const asOf = last?.to ?? today;
+  const reads: Read<MonthRead>[] = [];
+  for (const window of windows) {
+    if (window.before) {
+      reads.push({ ok: false, message: "before" });
+      continue;
+    }
+    const report = client.peek?.("reports.get", { asOf: window.to, from: window.from });
+    if (!report) return undefined;
+    reads.push({
+      ok: true,
+      value: {
+        revenue: report.profitAndLoss.revenue,
+        expenses: report.profitAndLoss.expenses,
+      },
+    });
+  }
+  const yearReport = client.peek?.("reports.get", {
+    asOf,
+    from: yearStart(calendar, setup, asOf),
+  });
+  if (!yearReport) return undefined;
+  return moneyView(windows, reads, {
+    ok: true,
+    value: {
+      revenue: yearReport.profitAndLoss.revenue,
+      expenses: yearReport.profitAndLoss.expenses,
+      netIncome: yearReport.profitAndLoss.netIncome,
+    },
+  });
+}

@@ -2,6 +2,7 @@ import { For, Show } from "solid-js";
 import { PageSkeleton } from "../skeleton";
 import { Check } from "../icons";
 import { EmptyState } from "../kit";
+import { UiLink } from "../kit/link";
 import { Button, buttonAttrs } from "../button";
 import { Notice, Status } from "../notice";
 import { Pager } from "../pager";
@@ -64,14 +65,15 @@ export function ReconcileStatusTable(props: {
           when={props.rows.length > 0}
           fallback={
             <EmptyState
+              mark="ledger-start"
               title={words.noAccountsTitle}
               action={
-                <a
+                <UiLink
                   {...buttonAttrs({ variant: "secondary", size: "md" })}
                   href={props.importHref ?? "/import"}
                 >
                   {words.importStatement}
-                </a>
+                </UiLink>
               }
             >
               {words.noAccountsBody}
@@ -106,7 +108,7 @@ export function ReconcileStatusTable(props: {
                             <>
                               <DateValue value={date()} />
                               <Show when={row.lastReconciledBalance}>
-                                {" · "}
+                                {" — "}
                                 <span class="rt-recon-amount">
                                   {formatMoney(row.lastReconciledBalance as string)}
                                 </span>
@@ -152,7 +154,7 @@ export function ReconcileStatusTable(props: {
                           }
                         >
                           {(href) => (
-                            <a
+                            <UiLink
                               class="rt-button"
                               data-variant="secondary"
                               data-size="sm"
@@ -160,7 +162,7 @@ export function ReconcileStatusTable(props: {
                             >
                               {words.continueDraft}
                               <span class="rt-sr-only"> {row.account}</span>
-                            </a>
+                            </UiLink>
                           )}
                         </Show>
                       </td>
@@ -222,7 +224,14 @@ export function ReconcileHistory(props: {
           )
         }
       >
-        <Show when={props.rows.length > 0} fallback={<p>{words.noHistory}</p>}>
+        <Show
+          when={props.rows.length > 0}
+          fallback={
+            <EmptyState mark="ledger-start" title={words.noHistoryTitle}>
+              {words.noHistory}
+            </EmptyState>
+          }
+        >
           <div class="rt-table-scroll">
             <table class="rt-table">
               <caption class="rt-sr-only">{words.historyCaption}</caption>
@@ -244,13 +253,13 @@ export function ReconcileHistory(props: {
                   {(row) => (
                     <tr>
                       <th scope="row">
-                        <a href={row.href}>
+                        <UiLink href={row.href}>
                           <DateValue value={row.statementDate} />
                           <span class="rt-sr-only">
                             {" "}
                             {row.account}, {statusWords[row.status]}
                           </span>
-                        </a>
+                        </UiLink>
                       </th>
                       <td>
                         <bdi>{row.account}</bdi>
@@ -258,15 +267,14 @@ export function ReconcileHistory(props: {
                       <td class="amount rt-recon-amount">{formatMoney(row.statementBalance)}</td>
                       <td class="amount">{row.lineCount}</td>
                       <td>
-                        <Status tone={row.status === "draft" ? "review" : "neutral"}>
-                          {row.status === "completed" ? (
-                            <>
-                              <Check aria-hidden="true" /> {words.completed}
-                            </>
-                          ) : (
-                            statusWords[row.status]
-                          )}
-                        </Status>
+                        <Show
+                          when={row.status !== "completed"}
+                          fallback={<span>{words.completed}</span>}
+                        >
+                          <Status tone={row.status === "draft" ? "review" : "neutral"}>
+                            {statusWords[row.status]}
+                          </Status>
+                        </Show>
                       </td>
                     </tr>
                   )}

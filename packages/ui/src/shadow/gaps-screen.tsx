@@ -11,8 +11,8 @@ import {
 } from "solid-js";
 import { PageSkeleton } from "../skeleton";
 import { Button } from "../button";
-import { formatInstant } from "../format";
 import { Notice, Status } from "../notice";
+import { Segment } from "../segment";
 import { TextArea, TextField } from "../text-field";
 import { SelectField } from "../select-field";
 import type { GapFilter, GapKind, GapView, GapsScreenProps } from "./xero-types";
@@ -87,7 +87,7 @@ function GapCard(props: {
             <bdi>{props.gap.detail}</bdi>
           </p>
         </Show>
-        <p class="rt-hint">{words.opened(props.gap.openedBy, formatInstant(props.gap.openedAt))}</p>
+        <p class="rt-hint">{words.opened(props.gap.openedBy, props.gap.openedAt)}</p>
         <Show when={!open() && props.gap.resolution}>
           {(resolutionText) => (
             <div class="rt-xero-resolution">
@@ -96,10 +96,7 @@ function GapCard(props: {
                 <bdi>{resolutionText()}</bdi>
               </p>
               <p class="rt-hint">
-                {words.closed(
-                  props.gap.closedBy ?? "",
-                  props.gap.closedAt ? formatInstant(props.gap.closedAt) : "",
-                )}
+                {words.closed(props.gap.closedBy ?? "", props.gap.closedAt ?? "")}
               </p>
             </div>
           )}
@@ -228,7 +225,7 @@ export function GapsScreen(props: GapsScreenProps): JSX.Element {
       </Show>
 
       <Show when={!props.noBook && props.state === "ready"}>
-        <Show when={props.error}>
+        <Show when={props.error && !props.uncertain}>
           <Notice title={words.requestFailed} tone="error" role="alert">
             {props.error}
           </Notice>
@@ -251,21 +248,12 @@ export function GapsScreen(props: GapsScreenProps): JSX.Element {
           <h2 id={`${uid}-list`} tabindex="-1" ref={list}>
             {words.gapCount(total())}
           </h2>
-          <fieldset class="rt-xero-filter">
-            <legend class="rt-sr-only">{words.filterLegend}</legend>
-            <For each={FILTERS}>
-              {(filter) => (
-                <button
-                  type="button"
-                  class="rt-xero-filter-button"
-                  aria-pressed={props.filter === filter}
-                  onClick={() => props.onFilter(filter)}
-                >
-                  {filterLabel(filter)}
-                </button>
-              )}
-            </For>
-          </fieldset>
+          <Segment
+            label={words.filterLegend}
+            value={props.filter}
+            options={FILTERS.map((filter) => ({ value: filter, label: filterLabel(filter) }))}
+            onChange={props.onFilter}
+          />
           <Show
             when={props.gaps.length > 0}
             fallback={<p class="rt-hint">{words.gapsNone[props.filter]}</p>}
@@ -276,7 +264,11 @@ export function GapsScreen(props: GapsScreenProps): JSX.Element {
                   <GapCard
                     gap={gap}
                     busy={props.busyId === gap.id}
-                    error={props.actionError?.id === gap.id ? props.actionError.message : undefined}
+                    error={
+                      !held() && props.actionError?.id === gap.id
+                        ? props.actionError.message
+                        : undefined
+                    }
                     held={held()}
                     onClose={(resolution) => props.onClose(gap.id, resolution)}
                     onReopen={() => props.onReopen(gap.id)}
@@ -317,7 +309,7 @@ export function GapsScreen(props: GapsScreenProps): JSX.Element {
               value={props.add.detail}
               onInput={(event) => props.add.onDetail(event.currentTarget.value)}
             />
-            <Show when={props.add.error}>
+            <Show when={props.add.error && !props.uncertain}>
               <Notice title={words.requestFailed} tone="error" role="alert">
                 {props.add.error}
               </Notice>
@@ -331,9 +323,11 @@ export function GapsScreen(props: GapsScreenProps): JSX.Element {
                 disabled={held()}
               />
             </div>
-            <p role="status" class="rt-hint">
-              {props.add.done ? words.added : ""}
-            </p>
+            <Show when={props.add.done}>
+              <p role="status" class="rt-hint">
+                {words.added}
+              </p>
+            </Show>
           </form>
         </section>
       </Show>

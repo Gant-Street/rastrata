@@ -270,7 +270,7 @@ async function problems(page: Page, rows: string | undefined): Promise<string[]>
 //      to copy and anything inside `data-facts` (the book's own records set out as sentences, such as the
 //      list of changes) is not instruction. What a closed fold holds is not on the page at rest;
 //   6. has at most one main button;
-//   7. has no "How this works": the Help link in the footer opens the how-to for the page;
+//   7. has no "How this works": the Help icon in the header opens the how-to for the page;
 //   8. has no section that is a heading and nothing else.
 //
 // A route that does not meet them yet is on OVER_BUDGET, with the same strictness as PENDING: a route on the

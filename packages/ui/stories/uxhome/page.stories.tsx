@@ -3,6 +3,8 @@ import {
   BankTileBand,
   type BankTileData,
   formatWeekdayDate,
+  HomeKpi,
+  type HomeKpiItem,
   HomeStart,
   type HomeStartView,
   homeWords,
@@ -21,8 +23,12 @@ import { rows, sixMonths, startConnect } from "./fixtures";
  * alone. A section with nothing to show is not on the page. */
 function Page(props: {
   start?: HomeStartView;
+  kpis?: readonly HomeKpiItem[];
+  kpiLoading?: boolean;
   needs?: readonly NeedRowView[];
+  needsState?: "loading" | "ready";
   months?: readonly MoneyMonthView[];
+  moneyState?: "loading" | "ready";
   tiles?: readonly BankTileData[];
   width?: string;
 }) {
@@ -40,23 +46,31 @@ function Page(props: {
             }
           />
           {props.start ? <HomeStart start={props.start} /> : null}
+          {props.kpiLoading || props.kpis ? (
+            <HomeKpi items={props.kpis ?? []} loading={props.kpiLoading} currency="USD" />
+          ) : null}
           {props.needs ? (
             <div class="rt-home-columns">
-              <NeedsYou rows={props.needs} total={props.needs.length} hidden={0} state="ready" />
-              {props.months ? (
+              <NeedsYou
+                rows={props.needs}
+                total={props.needs.length}
+                hidden={0}
+                state={props.needsState ?? "ready"}
+              />
+              {props.months || props.moneyState === "loading" ? (
                 <MoneyInOut
-                  months={props.months}
-                  state="ready"
+                  months={props.months ?? []}
+                  state={props.moneyState ?? "ready"}
                   cash
                   currency="USD"
-                  any
+                  any={Boolean(props.months)}
                   profit="3278.41"
                 />
               ) : null}
             </div>
           ) : null}
           {props.tiles ? (
-            <div class="rt-tiles">
+            <div class="rt-sheet rt-tiles">
               <h2 class="rt-home-heading">{homeWords.tiles.heading}</h2>
               <BankTileBand tiles={props.tiles} links={links} headingLevel={3} />
             </div>
@@ -89,6 +103,44 @@ export const FirstImport: Story = { args: { needs: [rows.review], tiles: everyKi
 
 /** Everything is done and nothing needs anyone. */
 export const AllQuiet: Story = { args: { needs: [], months: sixMonths, tiles: everyKind } };
+
+/** First visit while KPIs and the six-month chart load: heights stay reserved so nothing jumps. */
+export const LoadingSummary: Story = {
+  args: {
+    kpiLoading: true,
+    needs: [],
+    needsState: "loading",
+    moneyState: "loading",
+    tiles: everyKind,
+  },
+};
+
+/** Settled KPI summary matching the exact footprint of LoadingSummary. */
+export const WithSummary: Story = {
+  args: {
+    kpis: [
+      {
+        id: "cash",
+        label: "Cash on hand",
+        value: "26729.65",
+        note: "2 cash accounts",
+        href: "#accounts",
+      },
+      { id: "revenue", label: "Money in", value: "45094.11", note: "This year", href: "#reports" },
+      {
+        id: "expenses",
+        label: "Money out",
+        value: "35256.96",
+        note: "This year",
+        href: "#reports",
+      },
+      { id: "profit", label: "Net profit", value: "9837.15", note: "This year", href: "#reports" },
+    ],
+    needs: [rows.closeReady],
+    months: sixMonths,
+    tiles: everyKind,
+  },
+};
 
 /** A phone: one column; a row keeps its verb beside its sentence. */
 export const AtPhoneWidth: Story = {

@@ -1,22 +1,29 @@
 import {
   Button,
   buttonAttrs,
-  Details,
+  DateField,
   Dialog,
   DialogClose,
   Notice,
   PageHeader,
   PageSkeleton,
+  RowMenu,
   StripeAccount,
   type StripeAttention,
   StripeConnection,
+  type StripePayoutView,
   type StripeSettingsErrors,
   StripeSettingsForm,
   type StripeSettingsValues,
   type StripeSyncState,
   stripeWords as words,
 } from "@rastrata/ui";
-import { formatInstant, formatMoneyAbsolute, isNegativeMoney } from "@rastrata/ui/format";
+import {
+  formatInstant,
+  formatMoneyAbsolute,
+  isNegativeMoney,
+  shiftDate,
+} from "@rastrata/ui/format";
 import type { StripeSyncResult } from "@rastrata/application/client-contracts";
 import { createMemo, createSignal, onMount, Show } from "solid-js";
 import { AppLink } from "../../app-link";
@@ -62,9 +69,15 @@ export function StripePage() {
   const account = connectedByButton ? currentAccount() : null;
   // Every read is held in plain signals (see loader.ts): the page is never suspended, so the control
   // a person just used keeps its focus when the figures are read again.
-  const status = createLoader(() => client.read("stripe.status", {}));
-  const chart = createLoader(() => client.read("accounts.list", {}));
-  const book = createLoader(() => client.read("book.get", {}));
+  const status = createLoader(() => client.read("stripe.status", {}), {
+    peek: () => client.peek("stripe.status", {}),
+  });
+  const chart = createLoader(() => client.read("accounts.list", {}), {
+    peek: () => client.peek("accounts.list", {}),
+  });
+  const book = createLoader(() => client.read("book.get", {}), {
+    peek: () => client.peek("book.get", {}),
+  });
   /** Only the payouts that do not add up, which is where the page sends a person who is told of them. */
   const [onlyOff, setOnlyOff] = createSignal(false);
   const [page, setPage] = createSignal(1);
@@ -75,6 +88,9 @@ export function StripePage() {
   const [errors, setErrors] = createSignal<StripeSettingsErrors>({});
   const [saving, setSaving] = createSignal(false);
   const [saved, setSaved] = createSignal(false);
+  const [editingStart, setEditingStart] = createSignal(false);
+  const [draftStart, setDraftStart] = createSignal("");
+  const [startError, setStartError] = createSignal<string | undefined>(undefined);
   const [syncState, setSyncState] = createSignal<StripeSyncState>("idle");
   const [failure, setFailure] = createSignal<string | null>(null);
   const [progress, setProgress] = createSignal<number | null>(null);
@@ -114,7 +130,7 @@ export function StripePage() {
     const current = status.value();
     const setup = book.value()?.setup;
     if (!current || !setup) return null;
-    return settingsValues(current, fiscalYearStart(setup));
+    return settingsValues(current, current.defaultSyncFrom ?? fiscalYearStart(setup));
   });
   /** What the book holds of the options, as one value: the form is made again when it changes, and only then. */
   const savedKey = createMemo(() => {
@@ -299,18 +315,75 @@ export function StripePage() {
     return list;
   };
 
-  const menu = () => {
+  async function saveStartDate() {
+    const next = draftStart().trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(next)) {
+      setStartError(words.needDate);
+      return;
+    }
+    setStartError(undefined);
+    setSaving(true);
+    try {
+      await client.write("stripe.configure", { syncFrom: next }, SETTINGS);
+      setEditingStart(false);
+      forgetHeld();
+      await Promise.all([status.reload(), payouts.reload()]);
+    } catch (cause) {
+      if (cause instanceof ApplicationRequestError) {
+        setStartError(cause.uncertain ? words.saveUncertain : cause.message);
+      } else setStartError(words.saveNothing);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const openChangeStart = () => {
+    setDraftStart(
+      status.value()?.settings?.syncFrom ??
+        status.value()?.defaultSyncFrom ??
+        initial()?.values.syncFrom ??
+        "",
+    );
+    setStartError(undefined);
+    setEditingStart(true);
+  };
+
+  const overflowActions = () => {
+    const list: { id: string; label: string; onSelect: () => void }[] = [];
     const current = view();
-    if (!app || current?.stage !== "connected") return [];
-    const busy = app.ready()?.busy ?? null;
-    return [
-      ...(current.canReadNow && !current.reading && busy === null
-        ? [{ id: "read", label: words.readNow, onSelect: () => app.readNow() }]
-        : []),
-      ...(current.canDisconnect && busy === null
-        ? [{ id: "disconnect", label: words.disconnect, onSelect: () => app.askToStop() }]
-        : []),
-    ];
+    const busy = app?.ready()?.busy ?? null;
+    if (connectedByButton) {
+      if (current?.stage === "connected" && busy === null) {
+        list.push({
+          id: "change-start",
+          label: words.changeStartDate,
+          onSelect: openChangeStart,
+        });
+        if (current.canDisconnect) {
+          list.push({
+            id: "disconnect",
+            label: words.disconnect,
+            onSelect: () => app?.askToStop(),
+          });
+        }
+      }
+      return list;
+    }
+    if (hasAccount()) {
+      list.push({
+        id: "change-start",
+        label: words.changeStartDate,
+        onSelect: openChangeStart,
+      });
+    }
+    return list;
+  };
+
+  const payoutHref = (row: StripePayoutView): string => {
+    const windowDays = status.value()?.settings?.matchWindowDays ?? 2;
+    const from = shiftDate(row.arrivalOn, -windowDays);
+    const to = shiftDate(row.arrivalOn, windowDays);
+    return `/inbox?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
   };
 
   const connectButton = () => (
@@ -323,14 +396,38 @@ export function StripePage() {
     />
   );
 
-  /** The page's one button: connect Stripe where it is not connected and can be, and the sync where a person runs it. */
+  /** The page's top actions: Sync now + clean overflow menu (Change start date, Disconnect), or Connect Stripe. */
   const headerAction = () => {
-    if (connectedByButton)
+    if (connectedByButton) {
+      const current = view();
+      const busy = app?.ready()?.busy ?? null;
+      if (hasAccount() && current?.stage === "connected") {
+        const actions = overflowActions();
+        return (
+          <div class="rt-stripe-head-actions">
+            <Show when={current.canReadNow}>
+              <Button
+                variant="secondary"
+                label={words.syncNow}
+                pendingLabel={words.syncing}
+                pending={reading()}
+                disabled={reading() || busy !== null}
+                onClick={() => app?.readNow()}
+              />
+            </Show>
+            <Show when={actions.length > 0}>
+              <RowMenu id="rt-stripe-page-actions" label={words.actionsLabel} actions={actions} />
+            </Show>
+          </div>
+        );
+      }
       return (
-        <Show when={hasAccount() && view()?.stage !== "connected" && view()?.canConnect}>
+        <Show when={hasAccount() && current?.stage !== "connected" && current?.canConnect}>
           {connectButton()}
         </Show>
       );
+    }
+    const actions = overflowActions();
     return (
       <Show
         when={keyWorks()}
@@ -341,13 +438,19 @@ export function StripePage() {
           </Show>
         }
       >
-        <Button
-          label={words.syncNow}
-          pendingLabel={words.syncing}
-          pending={syncState() === "running"}
-          disabled={unsettled().length > 0 || syncState() === "uncertain"}
-          onClick={() => void sync(false)}
-        />
+        <div class="rt-stripe-head-actions">
+          <Button
+            variant="secondary"
+            label={words.syncNow}
+            pendingLabel={words.syncing}
+            pending={syncState() === "running"}
+            disabled={unsettled().length > 0 || syncState() === "uncertain"}
+            onClick={() => void sync(false)}
+          />
+          <Show when={actions.length > 0}>
+            <RowMenu id="rt-stripe-page-actions" label={words.actionsLabel} actions={actions} />
+          </Show>
+        </div>
       </Show>
     );
   };
@@ -438,6 +541,11 @@ export function StripePage() {
                 status.value()?.account?.id ??
                 null
               }
+              accountName={status.value()?.account?.displayName ?? null}
+              syncFrom={
+                status.value()?.settings?.syncFrom ?? status.value()?.defaultSyncFrom ?? null
+              }
+              reading={reading() || syncState() === "running"}
               note={note()}
               dateline={dateline()}
               attention={attention()}
@@ -446,7 +554,6 @@ export function StripePage() {
                   ? words.syncProgress(progress() ?? 0)
                   : null
               }
-              actions={menu()}
               rows={(payouts.value()?.payouts ?? []).map(payoutView)}
               count={payouts.value()?.count ?? 0}
               page={page()}
@@ -460,33 +567,32 @@ export function StripePage() {
               }
               currency={status.value()?.bookCurrency ?? "USD"}
               inboxHref="/inbox"
+              payoutHref={payoutHref}
               onPageChange={setPage}
               onRetry={() => void payouts.reload()}
               busy={(app?.ready()?.busy ?? null) !== null}
               renderLink={(href, children) => <AppLink href={href}>{children}</AppLink>}
             />
           </Show>
-          {/* The options: every one has its default, so they are folded away, and open by themselves only when an account Stripe needs has none. A disconnected account has none: nothing reads it. */}
-          <Show when={connectedByButton ? hasAccount() && view()?.stage !== "stopped" : true}>
+          {/* Account mapping is resolved automatically from the chart's role keys; only ask the owner if a required account is missing. */}
+          <Show
+            when={
+              unsettled().length > 0 &&
+              (connectedByButton ? hasAccount() && view()?.stage !== "stopped" : true)
+            }
+          >
             <Show
               when={initial()}
               fallback={<PageSkeleton shape="form" label={words.optionsLoading} />}
             >
-              <Details
-                class="rt-stripe-options-fold"
-                flush
-                defaultOpen={unsettled().length > 0}
-                summary={words.settingsTitle}
-              >
-                {/* The form starts from what the book holds, and starts again when that changes behind it (the first reading saves the defaults, with the time zone of the Stripe
-                    account): not at every look at the book, which would take away what a person is typing. */}
+              <section class="rt-stripe-section" aria-labelledby="stripe-accounts-title">
+                <h2 id="stripe-accounts-title">{words.rolesTitle}</h2>
                 <Show when={savedKey()} keyed>
                   {(_key) => (
                     <StripeSettingsForm
                       accounts={options()}
                       initial={(initial() as NonNullable<ReturnType<typeof initial>>).values}
                       roles={roles()}
-                      startLocked={!!status.value()?.through}
                       errors={errors()}
                       pending={saving()}
                       saved={saved()}
@@ -494,10 +600,44 @@ export function StripePage() {
                     />
                   )}
                 </Show>
-              </Details>
+              </section>
             </Show>
           </Show>
         </Show>
+      </Show>
+      <Show when={editingStart()}>
+        <Dialog
+          open={true}
+          title={words.changeStartTitle}
+          onOpenChange={(open) => {
+            if (!open && !saving()) setEditingStart(false);
+          }}
+          footer={
+            <>
+              <DialogClose {...buttonAttrs({ variant: "secondary" })}>{words.keep}</DialogClose>
+              <Button
+                label={words.save}
+                pendingLabel={words.saving}
+                pending={saving()}
+                onClick={() => void saveStartDate()}
+              />
+            </>
+          }
+        >
+          <div class="rt-stripe-start-dialog">
+            <DateField
+              id="stripe-change-start-date"
+              label={words.syncFrom}
+              hint={words.syncFromHint}
+              error={startError()}
+              value={draftStart()}
+              onChange={(value) => {
+                setDraftStart(value);
+                setStartError(undefined);
+              }}
+            />
+          </div>
+        </Dialog>
       </Show>
       <Show when={app?.ready()?.stopping}>
         <Dialog
@@ -512,6 +652,7 @@ export function StripePage() {
             <>
               <DialogClose {...buttonAttrs({ variant: "secondary" })}>{words.keep}</DialogClose>
               <Button
+                variant="danger"
                 label={words.disconnect}
                 pending={app?.ready()?.busy === "disconnect"}
                 onClick={() => app?.stop()}

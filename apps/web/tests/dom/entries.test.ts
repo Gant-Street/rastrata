@@ -304,9 +304,9 @@ test("a closed month is refused in the books' words with nothing posted, and pos
   const refusal = dialog.getByRole("alert").filter({ hasText: /closed/i });
   await expect(refusal).toBeVisible();
   // The sentence reads whole for a person: the way to reopen is the screen, not an operation name, and its
-  // dates read the way every date on a screen does.
+  // period reads in plain English without raw ISO dates.
   await expect(refusal).not.toContainText("periods.prepare");
-  await expect(refusal).toContainText(shown.date("2026-03-31"));
+  await expect(refusal).toContainText("March 2026");
   await expect(refusal).not.toContainText(/\d{4}-\d{2}-\d{2}/);
   expect(await balances(request)).toEqual(before);
   expect(await entries(request)).toHaveLength(posted);
@@ -360,9 +360,9 @@ test("a reply that is lost is resumed once, and the entry is recorded once", asy
     await route.abort("connectionreset");
   });
   await dialog.getByRole("button", { name: "Post" }).click();
-  await expect(dialog.getByText("may not have finished")).toBeVisible();
+  await expect(dialog.getByText("could not confirm")).toBeVisible();
   await page.unroute("**/v1/journal.post");
-  await dialog.getByRole("button", { name: "Resume original request" }).click();
+  await dialog.getByRole("button", { name: "Check status" }).click();
   await expect(dialog).toBeHidden();
   expect(await entries(request)).toHaveLength(count + 1);
   expect(await entryFor(request, "12.40")).toMatchObject({ status: "Posted" });
@@ -382,12 +382,12 @@ test("a reply lost before a reload is found again in a new dialog and resumed", 
     await route.abort("connectionreset");
   });
   await dialog.getByRole("button", { name: "Post" }).click();
-  await expect(dialog.getByText("may not have finished")).toBeVisible();
+  await expect(dialog.getByText("could not confirm")).toBeVisible();
   await page.unroute("**/v1/journal.post");
   // Reload: the form is gone, the request is not. A new dialog says so and offers to finish it.
   const again = await opened(page, "receive", "Receive money");
-  await expect(again.getByText("may not have finished")).toBeVisible();
-  await again.getByRole("button", { name: "Resume original request" }).click();
+  await expect(again.getByText("could not confirm")).toBeVisible();
+  await again.getByRole("button", { name: "Check status" }).click();
   await expect(again).toBeHidden();
   expect(await entries(request)).toHaveLength(count + 1);
   expect(await entryFor(request, "75.00")).toMatchObject({ status: "Posted" });

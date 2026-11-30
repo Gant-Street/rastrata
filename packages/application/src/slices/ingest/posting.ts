@@ -25,8 +25,10 @@
  * books do (see `forgetFailuresThatMayHavePassed`), and says so; a selection by ids tries them again. */
 import { ApplicationError } from "../../errors.ts";
 import type {
+  EntryAttachmentInput,
   InboxActionReport,
   InboxActionResult,
+  InboxEnrichment,
   InboxPostInput,
   InboxRefreshReport,
   InboxRestoreInput,
@@ -36,9 +38,13 @@ import { lockedPeriodForDate } from "../../calendar/periods.ts";
 import { formatMoney, parseMoney } from "../../money.ts";
 import { chartOf } from "./ledger-view.ts";
 import { deriveUuid } from "../../ingest/hash.ts";
-import { sanitizeText } from "../../ingest/text.ts";
+import { sanitizeMultilineText, sanitizeText, shortDate } from "../../ingest/text.ts";
+import type { BankLine, IngestLine } from "../../ingest-types.ts";
 import type { ApplicationService } from "../../service.ts";
 import type { ApplicationStore } from "../../storage.ts";
+import { appendEntryAnnotation, entriesStore } from "../entries/store.ts";
+import { EVIDENCE_MEDIA_TYPES } from "../statements/uploads.ts";
+import { blobInfo } from "./blobs.ts";
 import { ensureProposals, invalidateNeighbours, invalidateProposals } from "./proposing.ts";
 import { syncCovered } from "./covers.ts";
 import {
@@ -62,9 +68,88 @@ const POST_ATTEMPTS = 4;
  * only way to meet the second. */
 const OUTRUN_BY_THE_BOOK = new Set(["stale_book_revision", "temporal_semantics_violation"]);
 
+/** Carry connector enrichment (memo, reference, attachments) and manual categorization enrichment
+ * onto the newly posted journal entry's append-only annotation table. Idempotent per journalId. */
+function carryPostedEnrichment(
+  service: ApplicationService,
+  store: ApplicationStore,
+  now: string,
+  journalId: string,
+  by: string,
+  lineJson: string,
+  decisionJson: string | null,
+): void {
+  const line = JSON.parse(lineJson) as IngestLine;
+  const bank = line.kind === "bankLine" ? (line as BankLine) : null;
+  const decision = decisionJson
+    ? (JSON.parse(decisionJson) as { enrichment?: InboxEnrichment })
+    : null;
+  const manual = decision?.enrichment;
+
+  const hasConnectorEnrichment = Boolean(
+    bank?.memo || (bank?.attachments && bank.attachments.length > 0),
+  );
+  const hasManualEnrichment = Boolean(manual && Object.keys(manual).length > 0);
+  if (!hasConnectorEnrichment && !hasManualEnrichment) return;
+
+  const workpaper = manual?.workpaper ?? bank?.memo;
+  const externalRef = manual?.externalRef ?? bank?.reference;
+  const rawAttachments: EntryAttachmentInput[] = [
+    ...(bank?.attachments ?? []),
+    ...(manual?.attachments ?? []),
+  ];
+  const seen = new Set<string>();
+  const resolvedAttachments: {
+    readonly sha256: string;
+    readonly kind: string;
+    readonly filename: string | null;
+    readonly mediaType: string;
+    readonly size: number;
+    readonly summary: string | null;
+  }[] = [];
+  for (const att of rawAttachments) {
+    if (seen.has(att.sha256)) continue;
+    const info = blobInfo(store, att.sha256);
+    if (!info || !EVIDENCE_MEDIA_TYPES.has(info.mediaType)) continue;
+    seen.add(att.sha256);
+    const rawName = att.filename ?? info.name ?? null;
+    resolvedAttachments.push({
+      sha256: info.sha256,
+      kind: att.kind,
+      filename: rawName === null ? null : sanitizeText(rawName, 200) || null,
+      mediaType: info.mediaType,
+      size: info.size,
+      summary: att.summary === undefined ? null : sanitizeMultilineText(att.summary, 2000) || null,
+    });
+  }
+
+  const hasAny =
+    Boolean(workpaper) ||
+    Boolean(externalRef) ||
+    manual?.payeeId !== undefined ||
+    manual?.taxTag !== undefined ||
+    manual?.businessPct !== undefined ||
+    resolvedAttachments.length > 0;
+  if (!hasAny) return;
+
+  appendEntryAnnotation(entriesStore(service), {
+    operationId: deriveUuid(["ingest.annotate", journalId]),
+    journalId,
+    at: now,
+    actor: by,
+    ...(workpaper ? { workpaper: sanitizeMultilineText(workpaper, 16_000) } : {}),
+    ...(externalRef ? { externalRef: sanitizeText(externalRef, 200) } : {}),
+    ...(manual?.payeeId !== undefined ? { payeeId: manual.payeeId } : {}),
+    ...(manual?.taxTag !== undefined ? { taxTag: manual.taxTag } : {}),
+    ...(manual?.businessPct !== undefined ? { businessPct: manual.businessPct } : {}),
+    ...(resolvedAttachments.length > 0 ? { attachments: resolvedAttachments } : {}),
+  });
+}
+
 /** Record that the draft's journal exists: every line sharing the draft (a transfer's two sides)
  * becomes posted with the journal and the identity it was posted under. */
 function markPosted(
+  service: ApplicationService,
   store: ApplicationStore,
   now: string,
   draftId: string,
@@ -76,9 +161,16 @@ function markPosted(
   // payout books follow it below.
   const rows = store
     .query(
-      "SELECT id, kind, amount, posted_on FROM app_ingest_items WHERE draft_id=? AND status='drafted' AND covered_by IS NULL",
+      "SELECT id, kind, amount, posted_on, line, decision FROM app_ingest_items WHERE draft_id=? AND status='drafted' AND covered_by IS NULL",
     )
-    .all(draftId) as { id: string; kind: string; amount: string; posted_on: string }[];
+    .all(draftId) as {
+    id: string;
+    kind: string;
+    amount: string;
+    posted_on: string;
+    line: string;
+    decision: string | null;
+  }[];
   for (const row of rows) {
     store
       .query(
@@ -86,6 +178,7 @@ function markPosted(
       )
       .run(journalId, operationId, row.id);
     recordEvent(store, row.id, now, "post", by, { draftId, journalId });
+    carryPostedEnrichment(service, store, now, journalId, by, row.line, row.decision);
     if (row.kind === "event") {
       const posted = rowById(store, row.id);
       if (posted) syncCovered(store, now, posted);
@@ -107,7 +200,7 @@ const noteFailure = (
     .query(
       "UPDATE app_ingest_items SET post_error=?, post_error_code=? WHERE id=? AND status='drafted'",
     )
-    .run(sanitizeText(message, 500), lasting, id);
+    .run(sanitizeText(message, 500), lasting ? lasting.slice(0, 80) : null, id);
 };
 
 const problemText = (problems: readonly { code: string; message: string }[], fallback: string) =>
@@ -248,7 +341,7 @@ export async function postOne(
     operationId: string,
     outcomeSequence: string | null | undefined,
   ): InboxActionResult => {
-    markPosted(store, now, draft.id, journalId, operationId, principal);
+    markPosted(service, store, now, draft.id, journalId, operationId, principal);
     return {
       itemId: row.id,
       outcome: "applied",
@@ -278,6 +371,7 @@ export async function postOne(
       const current: SavedDraft = draft;
       if (current.status === "posted" && current.journalId) {
         markPosted(
+          service,
           store,
           now,
           current.id,
@@ -536,7 +630,7 @@ async function postDryRun(
         failed(
           row,
           "fiscal_period_admission",
-          `Period ${locked.label} is closed. Reopen it before posting an entry dated ${day}.`,
+          `${locked.label} is closed. Reopen it before posting an entry dated ${shortDate(day)}.`,
         ),
       );
       continue;
@@ -546,7 +640,7 @@ async function postDryRun(
         failed(
           row,
           "calendar_not_configured",
-          `Date ${day} is before the book's fiscal calendar (${calendarStart} to ${calendarEnd}).`,
+          `${shortDate(day)} is before the book's fiscal calendar (${shortDate(calendarStart)} to ${shortDate(calendarEnd)}).`,
         ),
       );
       continue;
@@ -576,11 +670,11 @@ async function postDryRun(
         break;
       }
       if (day < account.openedOn) {
-        lineError = `Account ${account.code} ${account.name} opened on ${account.openedOn}.`;
+        lineError = `${account.code} ${account.name} opened on ${shortDate(account.openedOn)}.`;
         break;
       }
       if (account.closedOn !== null && day >= account.closedOn) {
-        lineError = `Account ${account.code} ${account.name} closed on ${account.closedOn}.`;
+        lineError = `${account.code} ${account.name} closed on ${shortDate(account.closedOn)}.`;
         break;
       }
       const d = line.debit ? parseMoney(line.debit) : 0n;
@@ -689,6 +783,7 @@ export function reconcileDrafts(service: ApplicationService): number {
     const draft = service.draft(draft_id);
     if (draft?.status === "posted" && draft.journalId) {
       markPosted(
+        service,
         store,
         runtime.now(),
         draft.id,

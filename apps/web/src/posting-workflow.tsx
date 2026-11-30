@@ -41,7 +41,7 @@ export function createPostingWorkflow(
       setInvalidJournal(false);
     } catch (cause) {
       setInvalidJournal(true);
-      setError(cause instanceof Error ? cause.message : "Retained request unavailable");
+      setError(cause instanceof Error ? cause.message : "Previous change status is unavailable");
     }
   };
   onMount(sync);
@@ -132,7 +132,7 @@ export function createPostingWorkflow(
         ) {
           restore?.({ name: result.name, input: JSON.parse(original.body).input } as ReviewRequest);
           await afterPrepare(result.data, JSON.parse(original.body).input);
-        } else throw new Error("Unexpected retained request");
+        } else throw new Error("Unexpected pending change");
       }),
   };
 }

@@ -5,6 +5,7 @@ import { Dialog, DialogClose } from "../dialog";
 import { formatInstant } from "../format";
 import { Notice } from "../notice";
 import { SelectField } from "../select-field";
+import { PageSkeleton } from "../skeleton";
 import { TextField } from "../text-field";
 import type { PluginDetailItem, PluginTokenItem } from "./types";
 import { words } from "./words";
@@ -97,7 +98,10 @@ export function PluginTokensDialog(props: {
           )}
         </Show>
 
-        <Show when={!props.loading} fallback={<p class="rt-plugin-quiet">{words.tokensLoading}</p>}>
+        <Show
+          when={!props.loading}
+          fallback={<PageSkeleton shape="rows" label={words.tokensLoading} />}
+        >
           <Show
             when={props.tokens.length > 0}
             fallback={<p class="rt-plugin-quiet">{words.tokensEmpty}</p>}
@@ -110,14 +114,14 @@ export function PluginTokensDialog(props: {
                       <strong>{token.label}</strong>
                       <span class="rt-plugin-token-meta">
                         {words.tokenCreated(formatInstant(token.createdAt))}
-                        {" · "}
+                        {" — "}
                         {token.status === "revoked"
                           ? words.tokenRevoked
                           : token.status === "expired"
                             ? words.tokenExpired
                             : words.tokenExpires(formatInstant(token.expiresAt))}
                         {token.lastUsedAt
-                          ? ` · ${words.tokenLastUsed(formatInstant(token.lastUsedAt))}`
+                          ? ` — ${words.tokenLastUsed(formatInstant(token.lastUsedAt))}`
                           : ""}
                       </span>
                     </div>

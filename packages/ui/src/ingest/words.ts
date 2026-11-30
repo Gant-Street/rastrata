@@ -16,7 +16,9 @@ export const words = {
   importStatement: "Import a statement",
   rules: "Rules",
   countsLive: (counts: { toReview: number; ready: number }) =>
-    `${formatCount(counts.toReview)} to review, ${formatCount(counts.ready)} ready to post.`,
+    counts.ready > 0
+      ? `${formatCount(counts.toReview)} to review, ${formatCount(counts.ready)} ready to post.`
+      : `${formatCount(counts.toReview)} to review.`,
 
   // The views of the page. "Ready to post" shows only while something is in it, "Excluded" only while it is open.
   views: {
@@ -50,7 +52,8 @@ export const words = {
   source: "Imported from",
   anySource: "Every file and connection",
   clearFilters: "Clear filters",
-  onlyCovered: "Showing only the transactions booked by",
+  showExcluded: "Show excluded",
+  onlyCovered: "Showing only the transactions booked by this payout",
   clearCovered: "Back to the list",
   filtersLabel: "Filter the transactions",
 
@@ -73,10 +76,11 @@ export const words = {
   /** What the category field of a row says while nothing is chosen, and what it is called. */
   chooseCategory: "Choose a category",
   categoryFor: (about: string) => `Category for ${about}`,
-  coveredBy: (id: string) => `Covered by ${id}`,
+  coveredBy: (_id?: string) => "Covered by payout",
   /** What a covered transaction says where a category would be: it follows what covers it. */
   nothingToDecide: "Nothing to decide",
   covered: "Covered",
+  pendingLabel: "Pending",
   loading: "Reading your transactions…",
   loadFailed: "The transactions could not be loaded. Nothing in your books has changed.",
   retry: "Try again",
@@ -122,25 +126,23 @@ export const words = {
   stop: "Stop after this step",
 
   // Empty states: only what is true
-  newBookTitle: "Nothing here yet",
+  newBookTitle: "Ready for your transactions",
   newBookBody:
-    "Import a statement or connect a bank, and its transactions will wait here for you to review.",
+    "Connect a bank or import a statement, and new transactions will arrive here ready to categorize.",
   /** Where the service keeps no bank connection: only the import is offered. */
   newBookBodyImportOnly:
-    "Import a statement, and its transactions will wait here for you to review.",
+    "Import a statement, and new transactions will arrive here ready to categorize.",
   connectBank: "Connect a bank",
-  caughtUpTitle: "You are caught up",
+  caughtUpTitle: "All caught up",
   caughtUpBody:
-    "Every transaction has been decided. New ones appear here after you import a statement or a connected bank sends them.",
-  noMatchesTitle: "No transactions match",
+    "Every transaction has been reviewed. New ones appear automatically as your bank sends them or when you import a statement.",
+  noMatchesTitle: "No matching transactions",
   noMatchesBody: "Try a different search, or clear the filters.",
   tabEmpty: {
     review: "Nothing to review.",
     ready: "Nothing is ready to post.",
     excluded: "Nothing has been excluded.",
   },
-  /** The line under the list that shows what was set aside. */
-  excludedLine: (count: number) => `${formatCount(count)} excluded`,
 
   // Detail
   detailTitle: "Transaction",
@@ -149,12 +151,11 @@ export const words = {
   detailFailed: "The transaction could not be loaded.",
   detailBar: "Actions for this transaction",
   closeDetail: "Close",
-  counterparty: "Counterparty",
-  reference: "Reference",
-  providerId: "Provider's identifier",
+  moreActions: "More actions",
+  singleCategory: "Single category",
+  noteOrReceipt: "Note, description, or receipt",
   showAllText: "Show all text",
   showLessText: "Show less",
-  whyHeading: "Why",
   willRecord: "This will record",
   willExclude: "This will set the transaction aside. Nothing is recorded.",
   willMatch:
@@ -164,17 +165,13 @@ export const words = {
   useThis: "Use this one",
   debit: "Debit",
   credit: "Credit",
-  eventEntry: "What the provider booked",
-  role: "Role",
   matchEntry: "Matches an entry already in your books",
   viewEntry: "View entry",
+  viewPayout: "View payout",
   pairedWith: "The other side of this transfer is another transaction waiting for review.",
   openRule: "Open rule",
   createRule: "Create a rule from this transaction",
-  problemsTitle: "Suggestions that were not shown",
-  problemsBody: "These suggestions could not be used as they were, so they were dropped.",
   categorizeTitle: "Category",
-  categorizeHint: "Choose where this transaction goes.",
   chooseAccount: "Category",
   narration: "Description for the entry (optional)",
   split: "Split between categories",
@@ -245,22 +242,14 @@ export const words = {
   postedAs: "Posted to your books.",
   matchedAs: "Matched to an entry already in your books.",
   postFailed: "The last attempt to post this transaction did not go through",
-  coveredNote: (id: string) =>
-    `This transaction is booked together with ${id}. Decide that one and this follows it.`,
+  coveredNote: (_id?: string) =>
+    "This transaction is booked together with its payout. Decide the payout and this follows it.",
   coversNote: (count: number) =>
     `Books ${transactions(count)}. ${count === 1 ? "It is evidence for this entry and follows it" : "They are evidence for this entry and follow it"}.`,
   showCovered: "Show the transactions it books",
-  coveredAwaiting: (id: string) => `Covered by ${id}, which has not arrived yet`,
+  coveredAwaiting: (_id?: string) => "Covered by a payout that has not arrived yet.",
 
-  // Details: where it came from, in the one place machine detail lives
-  provenance: "Details",
-  provenanceFrom: "Where this transaction came from",
-  line: "Transaction",
-  fromFile: (name: string, row: number) => `${name}, row ${row}`,
-  fromBatch: (provider: string, row: number) => `${provider}, item ${row}`,
-  imported: "Imported",
-  fetched: "Received",
-  rawExcerpt: "As received",
+  // Human action history (machine provenance stays in API, CLI, and audit exports)
   history: "History",
   historyKind: {
     categorize: "Categorized",
@@ -275,7 +264,7 @@ export const words = {
     who === "owner"
       ? "by you"
       : who.startsWith("agent:")
-        ? `by an agent (${who.slice(6, 14)})`
+        ? "by an agent"
         : who === "covered"
           ? "with its payout"
           : `by ${who}`,
@@ -379,17 +368,17 @@ export const words = {
     changedTitle: "The list changed",
     failedTitle: "That did not go through",
     failedBody: "Nothing was changed by the part that failed.",
-    finishedTitle: "The original request finished",
-    finishedBody: "Nothing was sent twice.",
-    unconfirmedTitle: "The original request could not be confirmed",
+    finishedTitle: "Your previous change finished",
+    finishedBody: "Nothing was applied twice.",
+    unconfirmedTitle: "Could not confirm your previous change",
     tryAgain: "Try again.",
     saveFailed: "That did not go through.",
   },
   actionFailed: "That did not go through. Nothing was changed by the part that failed.",
-  uncertainTitle: "The last action may not have finished",
+  uncertainTitle: "Could not confirm your last action",
   uncertainBody:
-    "The reply was lost. Resume the original request before doing anything else; nothing is sent twice and no transaction is posted twice.",
-  resume: "Resume original request",
+    "We could not confirm whether your last change saved. Check its status before making another change; nothing will be posted twice.",
+  resume: "Check status",
   changedTitle: "The list changed",
 
   // Sources

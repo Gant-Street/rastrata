@@ -282,7 +282,7 @@ func runConnect(r Runner, ctx context.Context, o Options, _ *api.Client) int {
 		}
 		preset := o.Flags["preset"]
 		if preset == "" {
-			preset = "draft"
+			preset = "auto"
 		}
 		permissions, known := agentkit.TokenPresets[preset]
 		if !known {

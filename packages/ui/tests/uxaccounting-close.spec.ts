@@ -1,9 +1,9 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
-/** Close the books (Lanes/UXAccounting/Close the books), step 6 of Simpler Rastrata. One page says how far the
- * books are closed and has one card for the months that can be closed now: what is left, each line with its
- * one button, and "Close through <month>", which works when nothing is left. The year, the closed months and
- * the calendar are three folds under it. */
+/** Close the books (Lanes/UXAccounting/Close the books), step 6 of Simpler Rastrata. One sheet with three
+ * views across its top. Close now says how far the books are closed and has one card for the months that can
+ * be closed now: what is left, each line with its one button, and "Close through <month>", which works when
+ * nothing is left. The closed months and the fiscal year with the calendar are the other two views. */
 const story = (name: string) =>
   `/iframe.html?id=lanes-uxaccounting-close-the-books--${name}&viewMode=story`;
 
@@ -127,19 +127,19 @@ test("a member who may not close sees what is left and who closes, and no button
   await expect(october).toContainText(
     "An owner or an administrator of the workspace closes the books.",
   );
-  await page.getByRole("button", { name: "Closed months (9)" }).click();
+  await page.getByRole("tab", { name: "Closed months (9)" }).click();
   await expect(page.getByRole("link", { name: "Closing report" })).toHaveCount(9);
   await expect(page.getByRole("button", { name: /^Reopen/ })).toHaveCount(0);
 });
 
-test("closed months are a fold with Reopen, which opens by itself when a close no longer matches the books", async ({
+test("closed months are a view with Reopen, which opens first when a close no longer matches the books", async ({
   page,
 }) => {
   await page.goto(story("ready-to-close"));
-  const toggle = page.getByRole("button", { name: "Closed months (9)" });
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  const tab = page.getByRole("tab", { name: "Closed months (9)" });
+  await expect(tab).toHaveAttribute("aria-selected", "false");
   await expect(page.getByRole("button", { name: "Reopen September 2026" })).toBeHidden();
-  await toggle.click();
+  await tab.click();
   // The row names the month, so the button says Reopen; its own name still says which month.
   const reopen = page.getByRole("button", { name: "Reopen September 2026" });
   await expect(reopen).toBeVisible();
@@ -149,23 +149,24 @@ test("closed months are a fold with Reopen, which opens by itself when a close n
   await expect(page.getByRole("status").filter({ hasText: "Reopening period-9" })).toBeVisible();
 
   await page.goto(story("year-to-close-again"));
-  await expect(page.getByRole("button", { name: "Closed months (12)" })).toHaveAttribute(
-    "aria-expanded",
+  await expect(page.getByRole("tab", { name: "Closed months (12)" })).toHaveAttribute(
+    "aria-selected",
     "true",
   );
+  await expect(page.getByText("2 closes no longer match the books")).toBeVisible();
   await expect(
     page.locator(".rt-close-closed-list li").filter({ hasText: "May 2026" }),
   ).toContainText("Its close no longer matches the books");
 });
 
-test("Close the year is a fold that says when the year ends, and holds the way into closing it", async ({
+const yearTab = (page: Page) => page.getByRole("tab", { name: "Fiscal year & history" });
+
+test("the fiscal year is a view that says when the year ends, and holds the way into closing it", async ({
   page,
 }) => {
   await page.goto(story("things-left"));
-  const fold = page.getByRole("button", { name: "Close the year", exact: true });
-  await expect(fold).toHaveAttribute("aria-expanded", "false");
-  await expect(page.getByText("Fiscal year 2026 ends Dec 31, 2026")).toBeVisible();
-  await fold.click();
+  await expect(yearTab(page)).toHaveAttribute("aria-selected", "false");
+  await yearTab(page).click();
   const year = page.getByRole("region", { name: "Fiscal year 2026" });
   await expect(year).toContainText("0 of 12 periods closed");
   // The year has not ended: no button, one sentence that says when it does, and no badge.
@@ -176,6 +177,7 @@ test("Close the year is a fold that says when the year ends, and holds the way i
   // A year that has ended is open, with its button; while a month can still be closed, the card's button
   // is the page's main one.
   await page.goto(story("year-ended"));
+  await yearTab(page).click();
   const ended = page.getByRole("region", { name: "Fiscal year 2026" });
   const closeYear = ended.getByRole("button", { name: "Close fiscal year 2026", exact: true });
   await expect(closeYear).toBeEnabled();
@@ -185,6 +187,7 @@ test("Close the year is a fold that says when the year ends, and holds the way i
   ]);
   // With no month left to close, closing the year is the main button.
   await page.goto(story("year-to-close-again"));
+  await yearTab(page).click();
   await expect(page.locator('.rt-button[data-variant="primary"]')).toHaveText([
     "Close fiscal year 2026 again",
   ]);
@@ -192,20 +195,23 @@ test("Close the year is a fold that says when the year ends, and holds the way i
   await expect(
     page.getByRole("status").filter({ hasText: "Year-end in this preview." }),
   ).toBeVisible();
-  // A closed year says so beside the fold, and the button is off with its reason.
+  // A closed year is the work done: Close now says so with the closed book, and nothing to press.
   await page.goto(story("year-closed"));
-  await expect(page.getByText("Fiscal year 2026 is closed")).toBeVisible();
-  // A book of several years chooses the year inside the fold.
+  await expect(
+    page.getByRole("heading", { name: "Books are closed through Dec 31, 2026" }),
+  ).toBeVisible();
+  await expect(page.getByText("Every completed period is locked and up to date.")).toBeVisible();
+  await expect(page.locator('.rt-close-done [data-mark="closed-book"]')).toBeVisible();
+  // A book of several years chooses the year in its view.
   await page.goto(story("several-years"));
+  await yearTab(page).click();
   await page.getByLabel("Fiscal year", { exact: true }).click();
   await expect(page.getByRole("option")).toHaveCount(2);
 });
 
-test("the calendar and the history of closes are one fold at the foot", async ({ page }) => {
+test("the calendar and the history of closes sit with the fiscal year", async ({ page }) => {
   await page.goto(story("ready-to-close"));
-  const fold = page.getByRole("button", { name: "Calendar and history" });
-  await expect(fold).toHaveAttribute("aria-expanded", "false");
-  await fold.click();
+  await yearTab(page).click();
   await expect(page.getByText("Later years are added as your entries need them.")).toBeVisible();
   await expect(page.getByRole("list", { name: "Period change history" })).toContainText(
     "A supplier restated March",
@@ -230,12 +236,11 @@ test("what is left can be reached and used from the keyboard", async ({ page, br
   const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
   await page.keyboard.press(tab);
   await expect(page.getByRole("link", { name: "Reconcile Chase checking" })).toBeFocused();
-  // The button that waits is skipped; the next stop is the year's fold, which Enter opens.
-  await page.keyboard.press(tab);
-  const fold = page.getByRole("button", { name: "Close the year", exact: true });
-  await expect(fold).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(fold).toHaveAttribute("aria-expanded", "true");
+  // The views are tabs: the arrow keys move between them.
+  await page.getByRole("tab", { name: "Close now" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(yearTab(page)).toBeFocused();
+  await expect(yearTab(page)).toHaveAttribute("aria-selected", "true");
 });
 
 test("at a phone's width a line keeps its button beside it and nothing scrolls sideways", async ({

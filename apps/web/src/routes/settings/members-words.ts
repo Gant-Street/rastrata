@@ -34,6 +34,6 @@ export const membersWords = {
   waiting: "Waiting to join",
   waitingCaption: "People who were invited and have not joined",
   expiresUntil: (instant: string) => `link works until ${formatInstant(instant)}`,
-  revoke: "Take back",
-  revokeNamed: (email: string) => `Take back the invitation to ${email}`,
+  revoke: "Revoke",
+  revokeNamed: (email: string) => `Revoke the invitation to ${email}`,
 };

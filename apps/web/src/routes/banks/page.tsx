@@ -25,7 +25,7 @@ import {
   onMount,
   Show,
 } from "solid-js";
-import { AppLink } from "../../app-link";
+import { AppLink, useGoTo } from "../../app-link";
 import { BrowserApplicationClient } from "../../application-client";
 import {
   type BankRow,
@@ -38,6 +38,7 @@ import {
 } from "../../banks-controller";
 import { currentAccount } from "../../boot";
 import { createLoader } from "../../loader";
+import { peekView, putView } from "../../view-cache";
 import { createBankAccount } from "../accounting/create-bank-account";
 import { bankingSummary } from "../ingest/summary";
 import { banksWords as words } from "./words";
@@ -84,11 +85,13 @@ export function BanksPage() {
       >
         {(present) => {
           const client = new BrowserApplicationClient(window.localStorage);
+          const cached = peekView<BanksView>("settings:banks");
           // Made once: the page talks to the one controller it listens to.
           const controller = new BanksController({
             control: present(),
             book: bookCalls(client),
             go: (path) => window.location.assign(path),
+            ...(cached ? { initial: cached } : {}),
           });
           return <BanksBody controller={controller} client={client} />;
         }}
@@ -102,7 +105,13 @@ function BanksBody(props: {
   readonly client: BrowserApplicationClient;
 }) {
   const [state, setState] = createSignal<BanksState>(props.controller.state);
-  const unsubscribe = props.controller.subscribe(setState);
+  const unsubscribe = props.controller.subscribe((next) => {
+    setState(next);
+    if (next.step === "ready") {
+      const { error: _error, notice: _notice, ...clean } = next.view;
+      putView("settings:banks", clean);
+    }
+  });
   onCleanup(unsubscribe);
   // The page is read, and then whatever was just connected and needs no answer is put in the books.
   onMount(() => void props.controller.load().then(() => props.controller.settle()));
@@ -162,6 +171,8 @@ function groupsOf(
     readonly change: (row: BankRow) => void;
     readonly disconnect: (row: BankRow) => void;
     readonly reconnect: () => void;
+    readonly sync: () => void;
+    readonly syncing: boolean;
   },
 ): BankGroup[] {
   const byBank = new Map<string, BankRow[]>();
@@ -170,7 +181,7 @@ function groupsOf(
   return [...byBank].map(([institution, rows]) => {
     const stopped = rows.find((row) => row.state === "inactive");
     const last = rows
-      .map((row) => row.lastReceivedAt)
+      .flatMap((row) => [row.syncedAt, row.lastReceivedAt])
       .filter((at): at is string => at !== null)
       .sort()
       .at(-1);
@@ -222,6 +233,9 @@ function groupsOf(
         ],
       };
     });
+    const canSync =
+      (view.role === "owner" || view.role === "admin") &&
+      rows.some((row) => row.state === "active" && row.booking !== null);
     return {
       institution,
       dateline: last
@@ -229,6 +243,7 @@ function groupsOf(
         : rows.some((row) => row.booking !== null && row.state === "active")
           ? bankWords.waiting
           : null,
+      ...(canSync ? { onSync: act.sync, syncing: act.syncing } : {}),
       ...(stopped
         ? {
             attention: {
@@ -250,14 +265,18 @@ function Ready(props: {
   readonly client: BrowserApplicationClient;
 }) {
   const view = props.view;
+  const goTo = useGoTo();
   const [busy, setBusy] = createSignal(false);
+  const [syncing, setSyncing] = createSignal(false);
   const [asking, setAsking] = createSignal<BankRow | null>(null);
   const [changing, setChanging] = createSignal<BankRow | null>(null);
   const [choice, setChoice] = createSignal("");
   const [startOn, setStartOn] = createSignal("");
   const banking = bankingSummary();
-  onMount(() => void banking.reload(2_000));
-  const book = createLoader(() => props.client.read("book.get", {}));
+  onMount(() => void banking.reload(30_000));
+  const book = createLoader(() => props.client.read("book.get", {}), {
+    peek: () => props.client.peek("book.get", {}),
+  });
   const currency = () => book.value()?.setup?.currency ?? "USD";
 
   async function act(work: () => Promise<unknown>) {
@@ -280,6 +299,12 @@ function Ready(props: {
       },
       disconnect: (row) => setAsking(row),
       reconnect: () => props.controller.connect(),
+      sync: () => {
+        if (busy()) return;
+        setSyncing(true);
+        void act(() => props.controller.readNow()).finally(() => setSyncing(false));
+      },
+      syncing: syncing(),
     }),
   );
   const changeItems = (row: BankRow) => [
@@ -310,7 +335,7 @@ function Ready(props: {
         onConnect={
           view().canConnect && !view().atLimit ? () => props.controller.connect() : undefined
         }
-        onImport={() => window.location.assign("/import")}
+        onImport={() => goTo("/import")}
         renderLink={(href, children, label) => (
           <AppLink href={href} {...(label ? { "aria-label": label } : {})}>
             {children}
@@ -331,7 +356,8 @@ function Ready(props: {
                   <Show when={item.postedOn}>
                     {(on) => (
                       <>
-                        <DateValue value={on()} /> ·{" "}
+                        <DateValue value={on()} />
+                        {" — "}
                       </>
                     )}
                   </Show>
@@ -397,6 +423,7 @@ function Ready(props: {
               <>
                 <DialogClose {...buttonAttrs({ variant: "secondary" })}>{words.keep}</DialogClose>
                 <Button
+                  variant="danger"
                   label={words.disconnect}
                   pending={busy()}
                   onClick={() =>

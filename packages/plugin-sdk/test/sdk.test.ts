@@ -9,6 +9,7 @@ import {
   sanitizeText,
   validateManifest,
 } from "../src/index.ts";
+import { batchToPushPayload } from "../src/runner.ts";
 import { mockHttp, testPlugin } from "../src/testing.ts";
 
 describe("money helpers", () => {
@@ -300,6 +301,7 @@ describe("definePlugin compile-time inference and testPlugin invariants", () => 
       batchCount: 1,
       bankLineCount: 2,
       eventCount: 0,
+      pendingLineCount: 0,
       balanceCheckCount: 1,
     });
     expect(report.preview).toContain("AWS");
@@ -519,5 +521,75 @@ describe("definePlugin compile-time inference and testPlugin invariants", () => 
     });
     expect(exfilReport.ok).toBe(false);
     expect(exfilReport.issues.some((i) => i.invariant === "egress")).toBe(true);
+  });
+
+  test("emit.pendingLine, testPlugin, preview, and batchToPushPayload support read-only pending authorizations", async () => {
+    const cardPlugin = definePlugin({
+      manifest: {
+        id: "cardfeed",
+        version: "0.1.0",
+        name: "CardFeed",
+        description: "Import cleared and pending card charges.",
+        capabilities: ["ingest"],
+        domains: ["api.cardfeed.test"],
+        auth: { kind: "api_key", label: "Key", envVar: "RASTRATA_CARDFEED_KEY" },
+      },
+      async *pull({ http, emit }) {
+        const { data, raw } = await http.getJson<{
+          pending: { id: string; date: string; cents: number; merchant: string }[];
+        }>("https://api.cardfeed.test/pending");
+        yield {
+          sourceKey: "cardfeed:card:usd",
+          raw,
+          lines: [],
+          pendingLines: data.pending.map((tx) =>
+            emit.pendingLine({
+              accountKey: "cardfeed:card:usd",
+              providerId: tx.id,
+              date: tx.date,
+              amount: money.fromCents(tx.cents),
+              currency: "USD",
+              description: tx.merchant,
+              counterparty: tx.merchant,
+            }),
+          ),
+          replacePending: true,
+        };
+      },
+    });
+
+    const report = await testPlugin(cardPlugin, {
+      routes: {
+        "GET https://api.cardfeed.test/pending": {
+          body: {
+            pending: [{ id: "auth_1", date: "2026-11-29", cents: -4820, merchant: "Linear" }],
+          },
+        },
+      },
+    });
+    expect(report.ok, JSON.stringify(report.issues, null, 2)).toBe(true);
+    expect(report.summary.bankLineCount).toBe(0);
+    expect(report.summary.pendingLineCount).toBe(1);
+    expect(report.preview).toContain("[PENDING] Linear [auth_1]");
+    expect(report.preview).not.toContain("(no lines emitted)");
+
+    const batch = report.batches[0];
+    if (!batch) throw new Error("expected batch");
+    const payload = batchToPushPayload("cardfeed", batch, "a".repeat(64), {
+      fetchedAt: "2026-11-29T12:00:00.000Z",
+    });
+    expect(payload.bankLines).toEqual([]);
+    expect(payload.replacePending).toBe(true);
+    expect(payload.pendingLines).toEqual([
+      {
+        accountKey: "cardfeed:card:usd",
+        providerId: "auth_1",
+        date: "2026-11-29",
+        amount: "-48.20",
+        currency: "USD",
+        description: "Linear",
+        counterparty: "Linear",
+      },
+    ]);
   });
 });

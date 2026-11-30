@@ -1,5 +1,6 @@
 import { type JSX, Show } from "solid-js";
 import { buttonAttrs } from "../button";
+import { UiLink } from "../kit/link";
 import { Status } from "../notice";
 import type { ButtonLinkProps } from "./button-link";
 
@@ -39,9 +40,9 @@ export function ConnectionCard(props: ConnectionCardProps): JSX.Element {
         {props.link ? (
           props.link({ ...attrs, href: props.href, children: props.action })
         ) : (
-          <a {...attrs} href={props.href}>
+          <UiLink {...attrs} href={props.href}>
             {props.action}
-          </a>
+          </UiLink>
         )}
       </p>
       <p class="rt-connection-body">{props.body}</p>

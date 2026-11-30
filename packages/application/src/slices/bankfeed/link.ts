@@ -13,7 +13,7 @@ import type {
 } from "../../client-contracts.gen.ts";
 import { ApplicationError } from "../../errors.ts";
 import { deriveUuid } from "../../ingest/hash.ts";
-import { addDays, isCalendarDate } from "../../ingest/text.ts";
+import { addDays, isCalendarDate, sanitizeText } from "../../ingest/text.ts";
 import { callOperation } from "../shadow/operations.ts";
 import type { SliceContext } from "../types.ts";
 import { accountViews, booksView } from "./accounts.ts";
@@ -156,7 +156,7 @@ export async function linkAccount(
     const books = await booksView(context, setup.currency, true);
     const account = accountViews(store, books).find((item) => item.id === row.accountId);
     if (!account) throw new Error("The linked account is missing from its own view");
-    return { account, notes };
+    return { account, notes: notes.slice(0, 10).map((note) => sanitizeText(note, 700)) };
   });
 }
 

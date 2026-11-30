@@ -56,7 +56,7 @@ export function makerName(maker: MakerView, caller?: MakerView): string {
       case "agent":
         return `the agent ${maker.label}`;
       case "unknown":
-        return "not recorded";
+        return makerKindWords.unknown;
     }
   })();
   return isCaller(maker, caller) ? `${words.you}, ${base}` : base;

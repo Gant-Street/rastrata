@@ -8,6 +8,7 @@ import {
 } from "../../billing-controller";
 import { currentAccount } from "../../boot";
 import { BILLING_UPDATED_EVENT } from "../../standing";
+import { peekView, putView } from "../../view-cache";
 import { billingWords as words } from "./words";
 
 /** Settings, Billing: how the workspace stands as to its trial and subscription, and, for an owner, subscribing on Stripe's page and managing the subscription in Stripe's portal. It exists only
@@ -27,10 +28,13 @@ export function BillingPage() {
       >
         {(present) => {
           // Made once: the page talks to the one controller it listens to.
+          const returning = new URLSearchParams(window.location.search).has("checkout");
+          const cached = returning ? undefined : peekView<BillingPageView>("settings:billing");
           const controller = new BillingController({
             control: present(),
             go: (address) => window.location.assign(address),
             onChanged: () => window.dispatchEvent(new CustomEvent(BILLING_UPDATED_EVENT)),
+            ...(cached ? { initial: cached } : {}),
           });
           return <BillingBody controller={controller} />;
         }}
@@ -41,7 +45,13 @@ export function BillingPage() {
 
 function BillingBody(props: { readonly controller: Controller }) {
   const [state, setState] = createSignal<BillingPageState>(props.controller.state);
-  const unsubscribe = props.controller.subscribe(setState);
+  const unsubscribe = props.controller.subscribe((next) => {
+    setState(next);
+    if (next.step === "ready") {
+      const { error: _error, notice: _notice, ...clean } = next.view;
+      putView("settings:billing", clean);
+    }
+  });
   onCleanup(unsubscribe);
   onMount(() => {
     // Stripe's page sends the person back with `?checkout=done&session=…` (or `?checkout=cancelled`): the controller asks the control plane how it went, and the address is cleaned.
@@ -109,7 +119,9 @@ function Ready(props: {
       </Show>
 
       <section class="rt-settings-block billing-standing" aria-labelledby="billing-standing">
-        <h2 id="billing-standing">{view().headline}</h2>
+        <h2 id="billing-standing">
+          {view().state === "complimentary" ? words.complimentaryHeadline : view().headline}
+        </h2>
         <Show when={view().detail}>{(detail) => <p>{detail()}</p>}</Show>
         <Show when={view().coverage}>
           {(coverage) => <p class="billing-coverage">{coverage()}</p>}

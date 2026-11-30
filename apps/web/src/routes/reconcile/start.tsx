@@ -8,12 +8,13 @@ import {
   type StartFormValues,
 } from "@rastrata/ui";
 import { createMemo, createSignal, onMount } from "solid-js";
+import { useGoTo } from "../../app-link";
 import {
   ApplicationRequestError,
   BrowserApplicationClient,
   type PendingRequest,
 } from "../../application-client";
-import { createLoader } from "../../loader";
+import { createKeyedLoader } from "../../loader";
 import { statementBalanceHint } from "./figures";
 
 /** The retained-request key of starting a reconciliation: a reply that is lost is resumed under its
@@ -42,16 +43,25 @@ export function StartReconciliation(props: {
   account?: string | undefined;
 }) {
   const client = new BrowserApplicationClient(window.localStorage);
-  const status = createLoader(() => client.read("reconcile.status", { all: true }));
+  // Read only while the dialog is actually open (mounted closed on Accounts & Reconcile, so eager
+  // reads would fire duplicate `reconcile.status` / `inbox.balanceChecks` POSTs on every visit).
+  const active = () => (props.open ? "open" : undefined);
+  const status = createKeyedLoader(active, () => client.read("reconcile.status", { all: true }), {
+    peek: () => client.peek("reconcile.status", { all: true }),
+  });
   // The balance a statement file reported, when one was imported. For review may be unavailable or
   // empty; either way the form simply has no suggestion.
-  const checks = createLoader(async () => {
-    try {
-      return (await client.read("inbox.balanceChecks", {})).checks;
-    } catch {
-      return [];
-    }
-  });
+  const checks = createKeyedLoader(
+    active,
+    async () => {
+      try {
+        return (await client.read("inbox.balanceChecks", {})).checks;
+      } catch {
+        return [];
+      }
+    },
+    { peek: () => client.peek("inbox.balanceChecks", {})?.checks },
+  );
   const [errors, setErrors] = createSignal<StartFormErrors>({});
   const [starting, setStarting] = createSignal(false);
   const [pending, setPending] = createSignal<PendingRequest | null>(null);
@@ -78,7 +88,8 @@ export function StartReconciliation(props: {
   };
   onMount(syncPending);
 
-  const open = (id: string) => window.location.assign(`/reconcile/${encodeURIComponent(id)}`);
+  const goTo = useGoTo();
+  const open = (id: string) => goTo(`/reconcile/${encodeURIComponent(id)}`);
 
   async function start(values: StartFormValues) {
     const problems: StartFormErrors = {

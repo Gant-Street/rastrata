@@ -40,6 +40,16 @@ export const SAID_BY_THE_CHECKS: readonly string[] = [
   "no_accounts_marked",
 ];
 
+/** Do not falsely claim Stripe charges are flagged in the review list when they may already be posted. */
+const FLAGGED_IN_INBOX = /\s+and (?:is|are) flagged in the Inbox\b/i;
+
+const warningText = (warning: TaxWarningView): string =>
+  formatFiguresInText(
+    warning.code === "stripe_tax_not_reported"
+      ? warning.message.replace(FLAGGED_IN_INBOX, "")
+      : warning.message,
+  );
+
 /** Warnings the service attached to a figure, each as a plain sentence under a heading that says what it
  * is about. They are observations about the books, not determinations about a return. Orange is for the
  * ones where acting would change the figures; the rest are notes. `omit` names the codes the screen has
@@ -59,7 +69,7 @@ export function TaxWarnings(props: {
               tone={ATTENTION.has(warning.code) ? "attention" : "info"}
               role="status"
             >
-              <p>{formatFiguresInText(warning.message)}</p>
+              <p>{warningText(warning)}</p>
             </Notice>
           )}
         </For>

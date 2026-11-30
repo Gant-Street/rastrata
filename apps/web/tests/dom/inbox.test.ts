@@ -229,25 +229,24 @@ test("a first import is worked through from the keyboard: suggestions, Accept al
   await expect(first.locator(".rt-inbox-col-spent")).not.toHaveText("");
   await expect(page.locator(".rt-inbox-table")).not.toContainText("%");
   await expect(first.getByRole("button", { name: /^Why/ })).toHaveCount(0);
-  // The pane is closed until a transaction is opened; then it gives the whole reason, with the rule it
-  // came from, and says what accepting would record.
+  // The pane is closed until a transaction is opened; then it shows the pre-filled category, the rule
+  // reason, the actions, and keeps rules in the overflow menu with zero raw API provenance.
   await expect(pane(page)).toHaveCount(0);
   await first.locator(".rt-inbox-description").click();
   await expect(pane(page)).toBeVisible();
   await expect(pane(page)).toContainText("Software subscriptions");
-  await expect(pane(page).getByRole("link", { name: "Open rule" })).toHaveAttribute(
-    "href",
-    /\/rules\/[^/]+$/,
-  );
+  await expect(pane(page).getByRole("combobox", { name: "Category" })).toHaveValue("Software");
+  await expect(pane(page)).not.toContainText("As received");
+  await expect(pane(page)).not.toContainText("Provider's identifier");
   await expect(
     pane(page).getByRole("toolbar", { name: "Actions for this transaction" }),
   ).toBeVisible();
-  await expect(pane(page).getByRole("region", { name: "This will record" })).toContainText(
-    "Software",
+  await pane(page).getByRole("button", { name: "More actions" }).click();
+  await expect(page.getByRole("menuitem", { name: "Open rule" })).toHaveAttribute(
+    "href",
+    /\/rules\/[^/]+$/,
   );
-  await expect(pane(page).getByRole("region", { name: "This will record" })).toContainText(
-    "Checking",
-  );
+  await page.keyboard.press("Escape");
 
   // One button above the list accepts every suggestion in what is shown, and says how many.
   const bar = page.getByRole("region", { name: "Accept 12 suggested" });
@@ -335,7 +334,8 @@ test("a transaction starts a rule, from its pane", async ({ page }) => {
   await page.goto("/inbox");
   await expect(rows(page).first()).toBeVisible();
   await rows(page).first().locator(".rt-inbox-description").click();
-  await pane(page).getByRole("link", { name: "Create a rule from this transaction" }).click();
+  await pane(page).getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Create a rule from this transaction" }).click();
   await expect(page).toHaveURL(/\/rules\/new\?item=it_/);
   await expect(page.getByRole("heading", { level: 1, name: "New rule" })).toBeVisible();
   await expect(page.getByText("Started from a transaction")).toBeVisible();

@@ -1,11 +1,13 @@
 import { Button, Notice, PageHeader, PageSkeleton } from "@rastrata/ui";
 import { TextField } from "@rastrata/ui/text-field";
 import { createMemo, createSignal, onCleanup, Show } from "solid-js";
+import type { WorkspaceSummary } from "../../account";
 import { ambientFetch } from "../../ambient";
 import { BrowserApplicationClient } from "../../application-client";
 import { currentAccount, START_PATH } from "../../boot";
 import { saveFile } from "../../download";
 import { createLoader } from "../../loader";
+import { peekView, putView } from "../../view-cache";
 import {
   DeleteController,
   type DeleteState,
@@ -38,13 +40,17 @@ export function WorkspacePage() {
 function WorkspaceBody(props: {
   readonly account: NonNullable<ReturnType<typeof currentAccount>>;
 }) {
-  const workspace = createLoader(async () => {
-    const id = props.account.scope();
-    if (id === null) throw new Error("No workspace is open.");
-    const answer = await props.account.workspace(id);
-    if (!answer.ok) throw new Error(answer.message);
-    return answer.value.workspace;
-  });
+  const workspace = createLoader(
+    async () => {
+      const id = props.account.scope();
+      if (id === null) throw new Error("No workspace is open.");
+      const answer = await props.account.workspace(id);
+      if (!answer.ok) throw new Error(answer.message);
+      putView("settings:workspace", answer.value.workspace);
+      return answer.value.workspace;
+    },
+    { peek: () => peekView<WorkspaceSummary>("settings:workspace") },
+  );
   return (
     <Show
       when={workspace.value()}

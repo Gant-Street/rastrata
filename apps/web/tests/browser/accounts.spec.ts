@@ -167,6 +167,34 @@ async function scan(page: Page, label: string) {
 }
 
 const gateHeading = (page: Page, name: string | RegExp) => page.getByRole("heading", { name });
+
+/** The person's own menu at the header's right edge: who is signed in, the theme, and Sign out. */
+const accountMenu = (page: Page) =>
+  page.locator("header.app-header").getByRole("button", { name: /^Account/ });
+
+/** Opens the account menu and returns it. */
+async function openAccountMenu(page: Page) {
+  await accountMenu(page).click();
+  const menu = page.locator(".rt-account-panel");
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
+/** Signs out from the account menu. */
+async function signOutFromMenu(page: Page) {
+  await openAccountMenu(page);
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+}
+
+/** Says who is signed in, and as what, the way the account menu shows it. */
+async function expectSignedInAs(page: Page, email: string, role: string) {
+  await expect(accountMenu(page)).toHaveAccessibleName(`Account: ${email}`);
+  const menu = await openAccountMenu(page);
+  await expect(menu.locator(".rt-account-email")).toHaveText(email);
+  await expect(menu.locator(".rt-account-role")).toHaveText(role);
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+}
 /** Types a code into the code's six boxes, as a person does; the sixth digit sends it. */
 const enterCode = async (page: Page, code: string) => {
   await page.getByLabel("Digit 1 of 6").click();
@@ -412,7 +440,10 @@ test("a page opened again by someone signed in asks for the service's health and
   expect(tokens).toEqual([200]);
   // A browser that remembers no workspace (a first visit, a storage that was cleared) asks for the health and nothing more of the first lines: no token is asked for. The page then
   // chooses the workspace and is read again, and that load, which remembers one, asks for both.
-  await page.evaluate(() => localStorage.removeItem("rastrata:workspace"));
+  await page.evaluate(() => {
+    localStorage.removeItem("rastrata:workspace");
+    sessionStorage.removeItem("rastrata:tab-workspace");
+  });
   // (This page goes on to the one that chooses a workspace, so what it asked is kept where the page is not.)
   const asked: string[] = [];
   page.on("request", (request) => {
@@ -479,7 +510,10 @@ async function drawnAfter(page: Page, link: string, heading: string): Promise<nu
         anchor.click();
         const look = () => {
           const title = document.querySelector("#main h1")?.textContent?.trim();
-          if (title === heading && document.querySelector("#main .rt-skeleton") === null)
+          if (
+            title === heading &&
+            document.querySelector("#main .rt-page-skeleton, #main .rt-skeleton") === null
+          )
             return resolve(performance.now() - started);
           if (performance.now() - started > 5000) return resolve(-1);
           requestAnimationFrame(look);
@@ -504,16 +538,17 @@ test("the places are a click away: with the service taking 400 ms for every read
   // Each place seen once, as a person sees them. The screen the person is on stays until the next one is whole, so what a place is called is waited for by name, and Home's is read while
   // the page is on it.
   const headings = new Map<string, string>([
+    ["Transactions", "Transactions"],
     ["Accounts", "Accounts"],
     ["Reports", "Reports"],
     ["Home", (await page.locator("#main h1").first().innerText()).trim()],
   ]);
-  for (const place of ["Accounts", "Reports", "Home"]) {
+  for (const place of ["Transactions", "Accounts", "Reports", "Home"]) {
     await navigation.getByRole("link", { name: place, exact: true }).click();
     await expect(
       page.getByRole("heading", { level: 1, name: headings.get(place) ?? place, exact: true }),
     ).toBeVisible();
-    await expect(page.locator("#main .rt-skeleton")).toHaveCount(0);
+    await expect(page.locator("#main .rt-page-skeleton, #main .rt-skeleton")).toHaveCount(0);
   }
   // Every screen's file comes while the page is idle after its first draw (src/preload.ts): wait until none has come for two seconds, which also makes what the page holds older than two.
   let seen = -1;
@@ -531,7 +566,16 @@ test("the places are a click away: with the service taking 400 ms for every read
     await route.continue().catch(() => undefined);
   });
   const times: Record<string, number[]> = {};
-  for (const place of ["Reports", "Accounts", "Home", "Accounts", "Reports", "Home"]) {
+  for (const place of [
+    "Transactions",
+    "Reports",
+    "Accounts",
+    "Home",
+    "Transactions",
+    "Accounts",
+    "Reports",
+    "Home",
+  ]) {
     const before = files.length;
     const took = await drawnAfter(page, place, headings.get(place) ?? place);
     times[place] = [...(times[place] ?? []), Math.round(took)];
@@ -711,7 +755,7 @@ test("the page keeps what it has read on the device, locked, draws from it when 
   await page.waitForTimeout(300);
 
   // Signed out: nothing is left on the device, and the sign-in page is what there is.
-  await page.locator("footer.app-footer").getByRole("button", { name: "Sign out" }).click();
+  await signOutFromMenu(page);
   await expect(gateHeading(page, "Sign in or create an account")).toBeVisible();
   expect((await whatIsKept(page)).count).toBe(0);
   expect(watched.problems).toEqual([]);
@@ -877,22 +921,31 @@ test("an invitation's link opens the sign-in page, the person signs in with the 
   expect(watched.problems).toEqual([]);
 });
 
-test("inside, the footer says who is signed in and as what, Members is in Settings and no connection is offered, and signing out leaves the browser a stranger", async ({
+test("inside, the account menu says who is signed in and as what, Members is in Settings and no connection is offered, and signing out leaves the browser a stranger", async ({
   page,
   context,
 }) => {
   const watched = await watch(page);
   await startOut(page, context.request, "dora@example.com", "Dora Studio");
 
-  // The footer: who, and as what, with the way to the workspaces and the way out.
-  const footer = page.locator("footer.app-footer");
-  await expect(footer).toContainText("Signed in as dora@example.com · Owner");
-  await expect(footer).not.toContainText("owner key");
-  await expect(footer.getByRole("link", { name: "Workspaces" })).toHaveAttribute(
+  // The account menu: who, and as what, and the way out; the way to the workspaces is the workspace switcher.
+  await expect(page.locator(".app-footer")).toHaveCount(0);
+  const menu = await openAccountMenu(page);
+  await expect(menu.locator(".rt-account-email")).toHaveText("dora@example.com");
+  await expect(menu.locator(".rt-account-role")).toHaveText("Owner");
+  await expect(menu).not.toContainText("owner key");
+  await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  const switcher = page
+    .locator("header.app-header")
+    .getByRole("button", { name: /^Switch workspace/ });
+  await switcher.click();
+  await expect(page.getByRole("menuitem", { name: "All workspaces" })).toHaveAttribute(
     "href",
     "/start?choose=1",
   );
-  await expect(footer.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await page.keyboard.press("Escape");
 
   // This service keeps no bank or Stripe credential for a book, so it offers none: not in Settings, not on Home, not on For review.
   await page.goto(`${base}/settings`);
@@ -943,7 +996,7 @@ test("inside, the footer says who is signed in and as what, Members is in Settin
   await expect(me).toContainText("You");
   await expect(me).toContainText("Owner");
   await expect(me.getByRole("button")).toHaveCount(0);
-  await expect(page.getByText("You are the only owner.")).toBeVisible();
+  await expect(page.getByText("You are the only owner.")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Invite someone" })).toBeVisible();
   await scan(page, "the members page");
 
@@ -971,7 +1024,8 @@ test("inside, the footer says who is signed in and as what, Members is in Settin
   await expect(page.getByText(/Your books were exported/)).toBeVisible();
 
   // Workspaces: the list, with the one that is open and the form for another.
-  await footer.getByRole("link", { name: "Workspaces" }).click();
+  await switcher.click();
+  await page.getByRole("menuitem", { name: "All workspaces" }).click();
   await expect(gateHeading(page, "Choose a workspace")).toBeVisible();
   await expect(page.getByRole("button", { name: "Open Dora Studio" })).toBeVisible();
   await page.getByLabel("Workspace name").fill("Dora Two");
@@ -1001,7 +1055,7 @@ test("inside, the footer says who is signed in and as what, Members is in Settin
   await expect(page.getByRole("heading", { name: /set up/i }).first()).toBeVisible();
 
   // Signing out: the browser is a stranger again, at every address, and the page remembers no workspace.
-  await page.locator("footer.app-footer").getByRole("button", { name: "Sign out" }).click();
+  await signOutFromMenu(page);
   await expect(gateHeading(page, "Sign in or create an account")).toBeVisible();
   expect(await page.evaluate(() => window.localStorage.getItem("rastrata:workspace"))).toBeNull();
   for (const path of ["/journal", "/settings/members", "/start"]) {
@@ -1047,9 +1101,7 @@ test("the owner asks someone in from the Members page, they accept, the owner ch
   await signUp(fay, fayContext.request, "fay@example.com");
   await fay.getByRole("button", { name: "Accept and open the workspace" }).click();
   await expect(fay.locator("#main")).toBeVisible();
-  await expect(fay.locator("footer.app-footer")).toContainText(
-    "Signed in as fay@example.com · Accountant",
-  );
+  await expectSignedInAs(fay, "fay@example.com", "Accountant");
 
   // The owner sees her among the people, no longer waiting.
   await page.reload();
@@ -1063,9 +1115,7 @@ test("the owner asks someone in from the Members page, they accept, the owner ch
   await page.getByRole("option", { name: "Member" }).click();
   await expect(page.getByText("fay@example.com is now member.")).toBeVisible();
   await fay.reload();
-  await expect(fay.locator("footer.app-footer")).toContainText(
-    "Signed in as fay@example.com · Member",
-  );
+  await expectSignedInAs(fay, "fay@example.com", "Member");
   // She may read and draft, not take the books away: the Workspace page says so and has no button.
   await fay.goto(`${base}/settings/workspace`);
   await expect(
@@ -1437,10 +1487,10 @@ test("an owner connects an agent with a code that works once: the command line e
     .click();
   await expect(page.getByRole("heading", { level: 1, name: "Agents" })).toBeVisible();
   const choices = page.getByRole("radiogroup", { name: "Access level" });
-  // The owner may give all three.
+  // The owner may give all three; Auto (full access) is selected by default.
   await expect(choices.getByRole("radio")).toHaveCount(3);
-  await expect(choices.getByRole("radio", { name: /Prepare, for my approval/ })).toBeChecked();
-  await expect(page.getByText("No agents connected yet.")).toBeVisible();
+  await expect(choices.getByRole("radio", { name: /Auto/ })).toBeChecked();
+  await expect(page.getByRole("heading", { name: "Connected" })).toHaveCount(0);
   const command = page.locator(".rt-agent-code");
   await expect(command).toHaveCount(0);
   // The command needs the command line: the way to get it is beside the button, and opens in a tab of its own.
@@ -1449,6 +1499,8 @@ test("an owner connects an agent with a code that works once: the command line e
   await expect(install).toHaveAttribute("target", "_blank");
   await scan(page, "agents, at rest");
 
+  // Connect a Prepare-only agent first to verify restricted scopes, then an Auto agent below.
+  await choices.getByRole("radio", { name: /Prepare/ }).check({ force: true });
   // The one main button gives the one command. Its code is not a credential: it works once, for ten minutes.
   await page.getByRole("button", { name: "Get the command" }).click();
   await expect(command).toBeVisible();
@@ -1589,7 +1641,7 @@ test("the Agents page of a workspace whose book is not set up yet is the same th
   await page.goto(`${base}/settings/agent`);
   await expect(page.getByRole("heading", { level: 1, name: "Agents" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Get the command" })).toBeVisible();
-  await expect(page.getByText("No agents connected yet.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Connected" })).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
   expect(watched.problems).toEqual([]);
 });
@@ -1610,7 +1662,8 @@ test("Close the books in a hosted workspace asks for no backup, and the old addr
   for (let step = 0; step < 3; step += 1)
     await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "Create book", exact: true }).first().click();
-  await expect(page.locator(".app-book-name")).toHaveText("Nora Studio");
+  await expect(page.locator(".rt-ws-name")).toHaveText("Nora Studio");
+  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
 
   await page.goto(`${base}/cutover`);
   await expect(page).toHaveURL(/\/periods$/);
@@ -1671,7 +1724,8 @@ test("an accountant who joins before the books are set up is told that an owner 
     await route.continue().catch(() => undefined);
   });
   await quinn.reload();
-  await expect(quinn.locator(".app-book-name")).toHaveText("Rhea Ltd");
+  await expect(quinn.locator(".rt-ws-name")).toHaveText("Rhea Ltd");
+  await expect(quinn.getByRole("heading", { name: "Today" })).toBeVisible();
   await quinn.unroute("**/auth/get-session");
   await quinn.goto(`${base}/settings`);
   await expect(quinn.getByText("Only an owner or an administrator changes these")).toBeVisible();
@@ -1721,7 +1775,7 @@ test("when the service has a bad moment Home says so, and asks again when the pe
   await scan(page, "home, the service busy");
   failing = false;
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.locator(".app-book-name")).toHaveText("Tess Ltd");
+  await expect(page.locator(".rt-ws-name")).toHaveText("Tess Ltd");
   await expect(page.getByText("Book unavailable")).toHaveCount(0);
 });
 
@@ -1786,7 +1840,8 @@ test("a first draw that waits over a second shows a rule across the top, never b
   await startOut(page, context.request, "lena@example.com", "Lena Co");
   await slow("**/v1/book.get", 2800);
   await page.reload();
-  await expect(page.locator(".app-book-name")).toHaveText("Lena Co", { timeout: 20_000 });
+  await expect(page.locator(".rt-ws-name")).toHaveText("Lena Co", { timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible({ timeout: 20_000 });
   seen = await mark();
   expect(seen.ranAt).not.toBeNull();
   expect(seen.ranAt as number).toBeGreaterThanOrEqual(1000);
@@ -1796,7 +1851,8 @@ test("a first draw that waits over a second shows a rule across the top, never b
 
   // A book that is open draws at once: nothing runs before the second, so a draw under a second never shows it.
   await page.reload();
-  await expect(page.locator(".app-book-name")).toHaveText("Lena Co");
+  await expect(page.locator(".rt-ws-name")).toHaveText("Lena Co");
+  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
   seen = await mark();
   if ((seen.drawnAt as number) < 1000) expect(seen.ranAt).toBeNull();
   else expect(seen.ranAt === null || seen.ranAt >= 1000).toBe(true);
@@ -1865,17 +1921,17 @@ test("Changes in a workspace: the owner reads what an agent's key did, by its na
     );
   }).toPass({ timeout: 40_000 });
   await line.getByRole("link", { name: /Look at them/ }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Changes" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Activity" })).toBeVisible();
   const agentRows = page.locator('.rt-change[data-maker="agent"]');
   await expect(agentRows).toHaveCount(2);
   await expect(agentRows.first()).toContainText("By the agent weekly-run");
   await expect(page.locator(".rt-change", { hasText: "Opened the books" })).toContainText("By you");
   await scan(page, "changes, the owner");
   await page.screenshot({ path: test.info().outputPath("changes-owner.png"), fullPage: true });
-  // The owner can read all of it, so they can say they looked, and Home no longer asks.
-  await page.getByRole("button", { name: "I have looked at these" }).click();
-  await expect(page.getByText(/^Saved\. You looked at everything up to/)).toBeVisible();
-  await expect(page.getByText("Nothing has changed since you last looked")).toBeVisible();
+  // The owner can read all of it, so they can mark it as reviewed, and Home no longer asks.
+  await page.getByRole("button", { name: "Mark as reviewed" }).click();
+  await expect(page.getByText(/^Saved\. Marked as reviewed through/)).toBeVisible();
+  await expect(page.getByText("All activity reviewed")).toBeVisible();
 
   // An accountant joins. The agent posts once more.
   const invited = await inPage(page, "/auth/invitations", {
@@ -1898,14 +1954,14 @@ test("Changes in a workspace: the owner reads what an agent's key did, by its na
   // that is said in one quiet line, never as a failure to read; the look is not offered: what they did not see
   // would never be shown to the owner. Home does not ask them either.
   await ana.goto(`${base}/changes?since=all`);
-  await expect(ana.getByRole("heading", { level: 1, name: "Changes" })).toBeVisible();
+  await expect(ana.getByRole("heading", { level: 1, name: "Activity" })).toBeVisible();
   await expect(ana.locator('.rt-change[data-maker="agent"]')).toHaveCount(3);
   await expect(
     ana.getByText("Changes to agent keys are shown to the owner.", { exact: true }),
   ).toBeVisible();
   await expect(ana.getByText(/could not be read/)).toHaveCount(0);
-  await expect(ana.getByRole("button", { name: "I have looked at these" })).toHaveCount(0);
-  await expect(ana.getByText(/cannot be marked as looked at/).first()).toBeVisible();
+  await expect(ana.getByRole("button", { name: "Mark as reviewed" })).toHaveCount(0);
+  await expect(ana.getByText(/cannot be marked as reviewed/).first()).toBeVisible();
   await scan(ana, "changes, an accountant");
   await ana.screenshot({ path: test.info().outputPath("changes-accountant.png"), fullPage: true });
   await ana.goto(`${base}/`);

@@ -3,16 +3,18 @@
 export const historyWords = {
   title: "Bring in history",
   bringInTitle: "Bring in your books",
+  loading: "Reading your history…",
   descriptionEmpty: "Import past years from Xero, QuickBooks or a spreadsheet, oldest year first.",
   descriptionYears:
     "Past years in your books. Verify each year against a trial balance, then close it.",
-  descriptionReview: (fileName: string) =>
-    fileName
-      ? `${fileName} · Choose where unrecognized accounts should post.`
-      : "Choose where unrecognized accounts should post.",
+  descriptionReview: (fileName: string, unmapped: number): string | undefined =>
+    unmapped > 0
+      ? fileName
+        ? `${fileName} — Choose where unrecognized accounts should post.`
+        : "Choose where unrecognized accounts should post."
+      : fileName || undefined,
   reviewTitle: (year: number | null) => (year !== null ? `Review ${year} import` : "Review import"),
   importTitle: "Import a year",
-  backToYears: "← Back to years",
   changeFile: "Change file",
   cancel: "Cancel",
   moreOptions: "More migration options",
@@ -20,8 +22,8 @@ export const historyWords = {
   compareXero: "Compare with Xero",
   thingsToCheck: "Things to check",
   drop: {
-    title: "Drop your exports here",
-    hint: "Past entries, trial balance and chart of accounts (.xlsx or .csv).",
+    title: "Upload your exports",
+    hint: "Past entries, trial balance, and chart of accounts (.xlsx or .csv)",
     accept:
       ".csv,.txt,.tsv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   },
@@ -29,8 +31,8 @@ export const historyWords = {
     summary: "Where to export from Xero",
     steps: [
       "Chart of accounts: Accounting → Chart of accounts → Export (CSV).",
-      "Past entries: Accounting → Reports → export each fiscal year's journal entries as Excel (.xlsx).",
-      "Trial balance: Accounting → Reports → Trial Balance as at December 31 of each year, Export → Excel.",
+      "Past entries: Reporting → All reports → Journal Report → set the dates to one fiscal year → Export → Excel (.xlsx).",
+      "Trial balance: Reporting → All reports → Trial Balance → set the date to December 31 of that year → Export → Excel (.xlsx).",
     ],
   },
   chartLoaded: (count: string) => `${count} accounts read from your chart of accounts.`,
@@ -116,27 +118,30 @@ export const historyWords = {
       afterDate === null
         ? "Ready for live transactions?"
         : `Ready for live transactions after ${afterDate}?`,
+    connectedBody: "Live feeds are connected.",
     connectBank: "Connect a bank",
     connectStripe: "Connect Stripe",
+    connectRamp: "Connect Ramp",
+    reviewTransactions: "Review transactions",
     importStatement: "Import a statement",
   },
   compare: {
     title: "Check trial balance",
     yearTitle: (year: number) => `${year} trial balance`,
     drop: {
-      title: "Drop your trial balance here",
-      hint: "A CSV or Excel file (.xlsx) with each account and its debit and credit.",
+      title: "Upload your trial balance",
+      hint: "CSV or Excel (.xlsx) with each account and its debit and credit",
       accept:
         ".csv,.txt,.tsv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     },
-    date: "As at",
-    missingDate: "This file does not include a date. Choose the date the trial balance is as at.",
+    date: "As of",
+    missingDate: "This file does not include a date. Choose the date the trial balance is as of.",
     changeDate: "Change date",
     differentFile: "Try another file",
     action: "Compare",
     comparing: "Comparing…",
     done: "Done",
-    tied: (date: string) => `Every account agrees with your old books as at ${date}.`,
+    tied: (date: string) => `Every account agrees with your old books as of ${date}.`,
     compared: (count: number, shown: string) =>
       `${shown} ${count === 1 ? "account" : "accounts"} matched ($0.00 difference).`,
     otherMatched: (count: number, shown: string) =>

@@ -17,7 +17,6 @@
   "dependencies": {
     "@rastrata/telemetry": "workspace:*",
     "@rastrata/ui": "workspace:*",
-    "@ark-ui/solid": "5.40.0",
     "@tanstack/solid-router": "1.170.43",
     "solid-js": "1.9.18",
     "web-vitals": "6.2.3"

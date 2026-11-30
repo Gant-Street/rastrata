@@ -107,7 +107,18 @@
 .rt-imp-details {
   display: grid;
   gap: var(--rt-space-6);
-  padding-top: var(--rt-space-3);
+}
+
+/* The balance check, one line under what was found; a difference is said, never coloured as a fault. */
+.rt-imp-balance-line {
+  margin: 0;
+  color: var(--rt-muted);
+  font-size: 0.9375rem;
+}
+
+/* Columns & options, under the first rows. */
+.rt-imp-options-open {
+  display: flex;
 }
 
 .rt-imp-read {
@@ -279,12 +290,18 @@
 .rt-imp-columns,
 .rt-imp-options,
 .rt-imp-more {
-  border: 1px solid var(--rt-border-subtle);
-  padding: 0 var(--rt-space-4);
+  margin-top: var(--rt-space-4);
+  padding-top: var(--rt-space-4);
+  border-top: 1px solid var(--rt-divider);
 }
 
-.rt-imp-more {
-  margin-top: var(--rt-space-4);
+.rt-imp-columns h4,
+.rt-imp-more h4 {
+  margin: 0 0 var(--rt-space-3);
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
 }
 
 .rt-imp-mapping {
@@ -504,8 +521,8 @@
     gap: 0.125rem;
   }
 
-  .rt-imp-drop {
-    padding: var(--rt-space-4);
+  .rt-imp-drop .rt-file-drop {
+    padding: var(--rt-space-5) var(--rt-space-4);
   }
 
   .rt-imp-filter {

@@ -16,21 +16,25 @@ declare global {
 async function openFromNav(page: Page, name: "Journal" | "Accounts" | "Periods") {
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   const menu = nav.getByRole("button", { name: "Menu" });
-  if (await menu.isVisible()) await menu.click();
+  let scope = nav;
+  if (await menu.isVisible()) {
+    await menu.click();
+    scope = page.getByRole("dialog", { name: "Menu" });
+  }
   if (name === "Accounts") {
-    await nav.getByRole("link", { name: "Accounts", exact: true }).click();
+    await scope.getByRole("link", { name: "Accounts", exact: true }).click();
     return;
   }
   if (name === "Journal") {
     // The place carries the number waiting for review beside its name when there is one.
-    await nav.getByRole("link", { name: /^Transactions/ }).click();
+    await scope.getByRole("link", { name: /^Transactions/ }).click();
     await page
       .getByRole("navigation", { name: "Show transactions" })
       .getByRole("link", { name: "All", exact: true })
       .click();
     return;
   }
-  await nav.getByRole("link", { name: "Settings", exact: true }).click();
+  await scope.getByRole("link", { name: "Settings", exact: true }).click();
   await page
     .getByRole("navigation", { name: "Settings", exact: true })
     .getByRole("link", { name: "Close the books", exact: true })
@@ -58,10 +62,13 @@ async function newJournalEntry(page: Page) {
   // On a phone it is a link in the Menu; on a wide screen, an item of the New menu.
   if (await menu.isVisible()) {
     await menu.click();
-    await nav.getByRole("link", { name: "Journal entry", exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "Menu" })
+      .getByRole("link", { name: "Journal entry", exact: true })
+      .click();
   } else {
     await nav.getByRole("button", { name: "New", exact: true }).click();
-    await nav.getByRole("menuitem", { name: "Journal entry", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Journal entry", exact: true }).click();
   }
   await expect(page).toHaveURL(/\/journal\/new$/);
 }
@@ -104,11 +111,11 @@ test("a fresh local book is created through the browser and remains after reload
       await route.abort("failed");
     });
     await action();
-    await expect(page.getByRole("button", { name: "Resume original request" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Check status" })).toBeVisible();
     await page.unroute(`**/v1/${path}`);
     await page.reload();
-    await page.getByRole("button", { name: "Resume original request" }).click();
-    await expect(page.getByRole("button", { name: "Resume original request" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Check status" }).click();
+    await expect(page.getByRole("button", { name: "Check status" })).toHaveCount(0);
   };
   await loseReply("book.setup", () =>
     page.getByRole("button", { name: "Create book", exact: true }).first().click(),
@@ -215,23 +222,22 @@ test("a fresh local book is created through the browser and remains after reload
     .getByRole("link")
     .first()
     .click();
-  // Where the entry came from is under its own disclosure, without internal revision or fingerprint fields.
-  await page.getByRole("button", { name: "Where this entry came from", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Source provenance" })).toContainText(
-    "owner-contribution-browser",
-  );
-  await page.screenshot({ path: test.info().outputPath("source-provenance.png") });
-  // From there the form opens for the source: where the entry came from, in the source's own words,
-  // with its record; nothing to type.
-  await page.getByRole("link", { name: "Inspect source event" }).click();
+  // The entry page shows no internal engine metadata or raw source-event IDs.
+  await expect(
+    page.getByRole("button", { name: "Where this entry came from", exact: true }),
+  ).toHaveCount(0);
+  await expect(page.locator("main")).not.toContainText("owner-contribution-browser");
+  // Opening the entry form for a source directly shows the human description and linked status without raw IDs.
+  await page.goto("/journal/new?source=owner-contribution-browser");
   await expect(page.getByRole("button", { name: "Where this entry came from" })).toHaveAttribute(
     "aria-expanded",
     "true",
   );
-  await expect(page.getByRole("region", { name: "Source record" })).toContainText(
-    "Source status: posted",
-  );
+  await expect(page.getByRole("region", { name: "Source record" })).toContainText("Status: posted");
   await expect(page.getByText("receipt-browser")).toBeVisible();
+  await expect(page.locator(".rt-entry-source-fold")).not.toContainText(
+    "owner-contribution-browser",
+  );
   await expect(page.getByRole("textbox", { name: /Source|Evidence/ })).toHaveCount(0);
   await page
     .locator(".rt-entry-source-fold")
@@ -247,10 +253,8 @@ test("a fresh local book is created through the browser and remains after reload
   await entryBar(page).getByRole("button", { name: "Post", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("already posted");
   // The refused draft was saved on the way, so the record is read again on request.
-  await page.getByRole("button", { name: "Inspect source", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Source record" })).toContainText(
-    "Source status: posted",
-  );
+  await page.getByRole("button", { name: "View details", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Details" })).toContainText("Status: posted");
   await entryBar(page).getByRole("button", { name: "Discard draft" }).click();
   for (const entry of [
     { reference: "REV-1", first: "1000", second: "4000", debit: "200.00", credit: "200.00" },
@@ -322,7 +326,6 @@ test("a fresh local book is created through the browser and remains after reload
   // Rename it and close it on its own page; the reply to the commit is lost this time, and resumed there.
   await chart.getByRole("link", { name: "Savings", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Savings" })).toBeVisible();
-  await page.getByRole("button", { name: "Account details", exact: true }).click();
   await page.getByRole("button", { name: "Edit account", exact: true }).click();
   const editing = page.getByRole("dialog", { name: "Edit account" });
   await editing.getByRole("textbox", { name: "Name" }).fill("Reserve cash");
@@ -378,21 +381,21 @@ test("a fresh local book is created through the browser and remains after reload
   await expect(page.getByRole("alert")).toContainText(/period|closed/i);
   await expect(page).toHaveURL(/\/journal\/new/);
   await openFromNav(page, "Periods");
-  await page.getByRole("button", { name: /^Closed months/ }).click();
+  await page.getByRole("tab", { name: /^Closed months/ }).click();
   await page.getByRole("button", { name: "Reopen January 2026" }).click();
   await page.getByLabel("Reason for change").fill("Late receipt found");
   // Reopening is reviewed: the reply to each of its two requests is lost, and each is resumed after a reload.
   await loseReply("periods.prepare", () =>
     page.getByRole("button", { name: "Review change" }).click(),
   );
-  await expect(page.getByRole("button", { name: "Commit period change" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Save period change" })).toBeEnabled();
   await loseReply("operations.commit", () =>
-    page.getByRole("button", { name: "Commit period change" }).click(),
+    page.getByRole("button", { name: "Save period change" }).click(),
   );
   await expect(
     page.getByRole("status").filter({ hasText: "January 2026 is open again." }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Calendar and history" }).click();
+  await page.getByRole("tab", { name: "Fiscal year & history" }).click();
   await expect(page.getByRole("list", { name: "Period change history" })).toContainText(
     "Late receipt found",
   );
@@ -408,12 +411,14 @@ test("a fresh local book is created through the browser and remains after reload
   await expect(page.getByRole("region", { name: /^Transactions of / })).toContainText("2,200.00");
   await page
     .getByRole("region", { name: /^Transactions of / })
-    .getByRole("link")
+    .locator(".rt-register-entry-button")
     .first()
     .click();
-  await expect(page.getByRole("heading", { level: 1, name: /^No\. \d+/ })).toBeVisible();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet).toContainText(/No\. \d+/);
   // The header, the two lines and the total.
-  await expect(page.getByRole("region", { name: "Entry lines" }).getByRole("row")).toHaveCount(4);
+  await expect(sheet.getByRole("region", { name: "Entry lines" }).getByRole("row")).toHaveCount(4);
+  await sheet.getByRole("button", { name: "Close" }).click();
   // Every real page, holding real data, passes the automated accessibility scan in both themes.
   const scan = async (label: string) => {
     await page.addScriptTag({ content: axe.source });
@@ -561,10 +566,10 @@ test("a fresh local book is created through the browser and remains after reload
     await route.abort("failed");
   });
   await page.getByRole("button", { name: "Recover for editing" }).click();
-  await expect(page.getByRole("button", { name: "Resume original request" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Check status" })).toBeVisible();
   await page.unroute("**/v1/drafts.recover");
   await page.reload();
-  await page.getByRole("button", { name: "Resume original request" }).click();
+  await page.getByRole("button", { name: "Check status" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Draft recovered" })).toBeVisible();
   expect((await api("drafts.get", { draftId })).version).toBe(2);
   // The recovered entry is changed and posted again; the commit's reply is lost and the request is resumed.

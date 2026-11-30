@@ -115,6 +115,8 @@ export interface StripeAppOptions {
   readonly link: () => BookLink | null;
   /** Where the browser goes next: Stripe's page. */
   readonly go: (address: string) => void;
+  /** Last known ready state for this workspace, so returning to Stripe paints on Frame 0. */
+  readonly initial?: Extract<StripeAppState, { step: "ready" }>;
 }
 
 export class StripeAppController {
@@ -124,6 +126,7 @@ export class StripeAppController {
 
   constructor(options: StripeAppOptions) {
     this.#options = options;
+    if (options.initial) this.#state = options.initial;
   }
 
   get state(): StripeAppState {

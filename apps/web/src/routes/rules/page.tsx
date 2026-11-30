@@ -5,16 +5,24 @@ import {
   PageHeader,
   RuleList,
   RulesDecided,
-  RulesFacts,
   type RulesFigureData,
   rulesWords as words,
 } from "@rastrata/ui";
 import { createMemo, createSignal, onMount, Show } from "solid-js";
+import { AppLink } from "../../app-link";
 import { BrowserApplicationClient } from "../../application-client";
 import { ClassifierPanel } from "./classifier.tsx";
 import { inputFromRecord, rowOf } from "./draft.ts";
 import { createLoader } from "../../loader.ts";
-import { codeOf, isUncertain, loadChart, messageOf, retained, unreadChart } from "./retained.ts";
+import {
+  codeOf,
+  isUncertain,
+  loadChart,
+  messageOf,
+  peekChart,
+  retained,
+  unreadChart,
+} from "./retained.ts";
 
 /** Every change on this screen (reordering, switching a rule on or off) is one retained write at a
  * time, so a lost reply is resumed before anything else is sent. */
@@ -26,11 +34,15 @@ const DAYS = 90;
  * suggests; nothing on this screen records anything. */
 export function RulesPage() {
   const client = new BrowserApplicationClient(window.localStorage);
-  const chart = createLoader(() => loadChart(client));
+  const chart = createLoader(() => loadChart(client), { peek: () => peekChart(client) });
   // The rules come first and quickly; what each has matched is measured over the Inbox and the
   // last 90 days of history and arrives after, so the list is never held up by it.
-  const list = createLoader(() => client.read("rules.list", {}));
-  const measured = createLoader(() => client.read("rules.list", { usage: true, days: DAYS }));
+  const list = createLoader(() => client.read("rules.list", {}), {
+    peek: () => client.peek("rules.list", {}),
+  });
+  const measured = createLoader(() => client.read("rules.list", { usage: true, days: DAYS }), {
+    peek: () => client.peek("rules.list", { usage: true, days: DAYS }),
+  });
   // An order not yet saved: shown at once, kept while it is saved, dropped when it is known.
   const [order, setOrder] = createSignal<readonly string[] | null>(null);
   const [saving, setSaving] = createSignal(false);
@@ -48,7 +60,7 @@ export function RulesPage() {
     if (id) {
       setSaved(id);
       url.searchParams.delete("saved");
-      window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+      window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}`);
     }
   });
 
@@ -203,9 +215,12 @@ export function RulesPage() {
         title={words.title}
         description={words.pageLine}
         actions={
-          <a {...buttonAttrs({ variant: "primary", size: "md" })} href="/rules/new">
-            {words.newRule}
-          </a>
+          // With no rules the empty state holds the one way to start, so it is not said twice.
+          <Show when={(list.value()?.rules.length ?? 0) > 0}>
+            <AppLink {...buttonAttrs({ variant: "primary", size: "md" })} href="/rules/new">
+              {words.newRule}
+            </AppLink>
+          </Show>
         }
       />
       <Show when={savedName()}>
@@ -219,7 +234,7 @@ export function RulesPage() {
           </Show>
         </Notice>
       </Show>
-      <Show when={problem()}>
+      <Show when={!(change.pending() || change.broken()) ? problem() : null}>
         {(message) => (
           <Notice title={words.failed} tone="error" role="alert">
             <p>{message()}</p>
@@ -246,7 +261,6 @@ export function RulesPage() {
         onToggle={(id, enabled) => void toggle(id, enabled)}
         onRetry={() => void list.reload()}
       />
-      <RulesFacts data={figure()} />
       <ClassifierPanel client={client} chart={names()} />
     </section>
   );

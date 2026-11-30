@@ -41,7 +41,7 @@ export function BusinessSettings() {
   const [message, setMessage] = createSignal("");
   const [error, setError] = createSignal("");
   const [uncertain, setUncertain] = createSignal(false);
-  const [read, setRead] = createSignal(false);
+  const [read, setRead] = createSignal(businessName() !== undefined);
 
   onMount(() => {
     void readBookSettings().then(() => setRead(true));

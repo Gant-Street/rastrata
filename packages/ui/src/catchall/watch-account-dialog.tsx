@@ -75,7 +75,7 @@ export function WatchAccountDialog(props: WatchAccountDialogProps): JSX.Element 
           </Notice>
         )}
       </Show>
-      <Show when={props.error}>
+      <Show when={!props.uncertain ? props.error : undefined}>
         {(message) => (
           <Notice title={w.failedTitle} tone="problem" role="alert">
             <p>{formatFiguresInText(message())}</p>

@@ -131,3 +131,42 @@ export function sideText(
   if (names.length <= limit) return names.join(", ");
   return `${names.slice(0, limit).join(", ")}, ${more(names.length - limit)}`;
 }
+
+export type RegisterFilterEntry = {
+  readonly id: "isoDate" | "accounts" | "type" | "status";
+  readonly value: unknown;
+};
+
+export interface ServerRegisterFilterInput {
+  readonly from: string;
+  readonly to: string;
+  readonly accountId: string;
+  readonly status: string;
+  readonly type?: string | undefined;
+}
+
+/** Active non-search filters derived from server-mode props, in display order. */
+export function serverRegisterFilters(
+  server: ServerRegisterFilterInput,
+): readonly RegisterFilterEntry[] {
+  const active: RegisterFilterEntry[] = [];
+  if (server.from || server.to) active.push({ id: "isoDate", value: [server.from, server.to] });
+  if (server.accountId) active.push({ id: "accounts", value: [server.accountId] });
+  if (server.type) active.push({ id: "type", value: server.type });
+  if (server.status) active.push({ id: "status", value: server.status });
+  return active;
+}
+
+/** How many selected entries fall outside the current filter set. In server mode with multiple pages,
+ * only the current page's IDs are known on the client, so 0 is returned rather than misreporting rows
+ * on other pages as outside filters. */
+export function outsideFilterSelectionCount(
+  selectedIds: readonly string[],
+  visibleIds: readonly string[],
+  server?: { readonly page: number; readonly count: number },
+): number {
+  if (selectedIds.length === 0) return 0;
+  if (server && (server.page !== 1 || server.count > visibleIds.length)) return 0;
+  const visible = new Set(visibleIds);
+  return selectedIds.filter((id) => !visible.has(id)).length;
+}

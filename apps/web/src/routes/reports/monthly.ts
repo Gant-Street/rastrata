@@ -64,3 +64,34 @@ export async function readMonthly(
   }
   return { total, months };
 }
+
+/** Synchronously assembles a by-month report from `reports.get` answers already held in memory
+ * (pinned to the total's `bookRevision`), so switching back to "By month" paints on Frame 0. */
+export function peekMonthly(
+  peek: (input: CoreInput) => Core | undefined,
+  input: MonthlyInput,
+): MonthlyReports<Core> | undefined {
+  const windows = monthWindows({ from: input.from, to: input.asOf });
+  if (windows.length === 0 || windows.length > MAX_MONTH_COLUMNS) return undefined;
+  const total = peek({
+    asOf: input.asOf,
+    from: input.from,
+    ...(input.revision !== undefined ? { revision: input.revision } : {}),
+  });
+  if (!total) return undefined;
+  const revision = total.bookRevision;
+  const months: MonthColumn<Core>[] = [];
+  for (const window of windows) {
+    const data = peek({ asOf: window.to, from: window.from, revision });
+    if (!data) return undefined;
+    months.push({
+      month: window.month,
+      from: window.from,
+      to: window.to,
+      partial: window.partial,
+      endsMonth: window.endsMonth,
+      data,
+    });
+  }
+  return { total, months };
+}

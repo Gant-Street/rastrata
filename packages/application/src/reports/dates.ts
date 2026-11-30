@@ -33,6 +33,28 @@ export function formatDate(year: number, month: number, day: number): string {
   return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
+const SHORT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
+
+/** A calendar date written for prose (`2026-03-20` -> `"Mar 20, 2026"`). Leaves non-date text alone. */
+export function proseDate(value: string): string {
+  const parts = parseDate(value);
+  if (!parts) return value;
+  return `${SHORT_MONTHS[parts.month - 1]} ${parts.day}, ${parts.year}`;
+}
+
 const MILLISECONDS_PER_DAY = 86_400_000;
 
 /** Days since 1970-01-01. `Date.UTC` maps years 0 to 99 to the 1900s, so set the year explicitly. */

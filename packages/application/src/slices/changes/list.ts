@@ -106,11 +106,11 @@ function resolveWindow(args: {
   let since = "the start of the book";
   const point = input.since;
   if (point === "lastReview") {
-    if (review === null) since = "the start of the book (nothing has been marked as looked at yet)";
+    if (review === null) since = "the start of the book";
     else {
       afterRevision = BigInt(review.upToRevision);
       sinceAt = review.upToAt;
-      since = `the last time the changes were marked as looked at (${shortDate(dayOf(review.at))})`;
+      since = `your last review (${shortDate(dayOf(review.at))})`;
     }
   } else if (point === "lastClose") {
     const closed = changes.lastClose(pin);

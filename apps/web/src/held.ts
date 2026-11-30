@@ -13,6 +13,7 @@
  * confirmed (the asking again fails) is dropped and is not shown again. The answers are kept apart for each workspace and book. */
 import { authorizationScope } from "./ambient.ts";
 import { Copy } from "./copy.ts";
+import { clearViews } from "./view-cache.ts";
 
 /** An answer this young is given without asking again. */
 export const FRESH_MS = 2_000;
@@ -26,15 +27,27 @@ const MAX_BYTES = 24 * 1024 * 1024;
  * changed and posted from the page must be what the service has now. */
 const HELD = new Set<string>([
   "accounts.list",
+  "activity.get",
   "bankfeed.status",
   "banks.status",
   "book.get",
+  "changes.list",
+  "classifier.status",
   "cutover.checklist",
+  "import.history",
+  "import.presets",
+  "inbox.balanceChecks",
+  "inbox.list",
+  "inbox.sources",
   "inbox.summary",
   "journal.get",
   "journal.list",
+  "payees.list",
   "payees.totals",
   "periods.list",
+  "plugins.list",
+  "plugins.status",
+  "reconcile.list",
   "reconcile.status",
   "reports.calendar",
   "reports.cashFlow",
@@ -43,6 +56,11 @@ const HELD = new Set<string>([
   "rules.list",
   "stripe.status",
   "taxLines.list",
+  "taxSales.get",
+  "taxSummary.get",
+  "taxVendors.list",
+  "taxWorksheet.get",
+  "tokens.list",
 ]);
 
 interface Entry {
@@ -58,7 +76,7 @@ let epoch = 0;
 let hits = 0;
 let fromDevice = 0;
 let clock: () => number = Date.now;
-const listeners = new Set<() => void>();
+const listeners = new Set<(key?: string) => void>();
 /** The answers being asked for, so that a second read of the same thing waits for the first and does not ask again. */
 const flying = new Map<string, Promise<unknown>>();
 /** The asking again that is behind an answer that was given at once. */
@@ -71,6 +89,10 @@ export function holds(operation: string, input?: unknown): boolean {
     const { text, search } = input as { text?: unknown; search?: unknown };
     if ((typeof text === "string" && text !== "") || (typeof search === "string" && search !== ""))
       return false;
+  }
+  if (operation === "inbox.list" && input !== null && typeof input === "object") {
+    const filter = (input as { filter?: { text?: unknown } }).filter;
+    if (filter && typeof filter.text === "string" && filter.text !== "") return false;
   }
   return true;
 }
@@ -106,6 +128,21 @@ export function peek(key: string): { readonly text: string; readonly fresh: bool
   hits += 1;
   if (!entry.confirmed) fromDevice += 1;
   return { text: entry.text, fresh: entry.confirmed && age < FRESH_MS };
+}
+
+/** Synchronously reads a held value already in memory without triggering a fetch or counting a hit,
+ * so returning to a screen (such as Home) can draw its structure on the first frame instead of
+ * flashing a skeleton while a promise settles. */
+export function peekValue<T>(bookId: string, operation: string, input: unknown): T | undefined {
+  const entry = entries.get(keyOf(bookId, operation, input));
+  if (!entry) return undefined;
+  const age = clock() - entry.at;
+  if (age >= MAX_AGE_MS || age < 0) return undefined;
+  try {
+    return JSON.parse(entry.text) as T;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Keep an answer. `since` is the `epoch` the read began in: an answer to a read that began before a change is not kept. */
@@ -170,8 +207,8 @@ export const heldGiven = (): number => hits;
 /** How many answers have been given that were read back from the device and not yet confirmed by the service (load-timing.ts says whether a page opened from the copy). */
 export const deviceGiven = (): number => fromDevice;
 
-/** `listener` is told each time the asking again behind an old answer finds that the service says something else, so that whatever showed the old one can read again. Returns how to stop. */
-export function onChanged(listener: () => void): () => void {
+/** `listener` is told each time the asking again behind an old answer finds that the service says something else, so that whatever showed the old one can read again. When `key` is given, a loader that tracks its own read keys only re-confirms if `key` is among them. Returns how to stop. */
+export function onChanged(listener: (key?: string) => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
@@ -181,11 +218,11 @@ let announced = 0;
 export const announcements = (): number => announced;
 
 /** What the page held has been found to be different from what the service says. */
-export function announceChanged(): void {
+export function announceChanged(key?: string): void {
   announced += 1;
   for (const listener of [...listeners])
     try {
-      listener();
+      listener(key);
     } catch {
       // A listener that throws is not the answer's problem.
     }
@@ -283,6 +320,7 @@ export async function forgetCopy(): Promise<void> {
   const mine = copy;
   unlockedWith = "";
   clear();
+  clearViews();
   settleWaiting();
   await mine?.forget();
 }
@@ -316,6 +354,7 @@ export function reset(now: () => number = Date.now): void {
   unlockedWith = "";
   settleWaiting();
   clear();
+  clearViews();
   hits = 0;
   fromDevice = 0;
   announced = 0;

@@ -1,6 +1,5 @@
 import type { ApplicationOutputs } from "@rastrata/application/client-contracts";
 import {
-  Button,
   emptyVendorValues,
   TaxVendorForm,
   TaxVendorsView,
@@ -15,7 +14,8 @@ import { type Accessor, createMemo, createSignal, Show } from "solid-js";
 import { ApplicationRequestError, type BrowserApplicationClient } from "../../application-client";
 import { createKeyedLoader } from "../../loader";
 import { payeeHref } from "../payees/controller";
-import { saveCsv } from "./download";
+import type { TaxToolbar } from "./controller";
+import { createCsvExports, provideToolbar } from "./exports";
 import { failureText, TaxFailure } from "./failure";
 
 type Vendor = ApplicationOutputs["taxVendors.save"]["vendor"];
@@ -35,6 +35,8 @@ export function VendorsTab(props: {
   year: Accessor<number | undefined>;
   /** Something that changes the readiness checks was saved: read them again. */
   onChanged: () => void;
+  /** Where the list's downloads go: the Export menu in the row of choices. */
+  onToolbar?: ((toolbar: TaxToolbar | null) => void) | undefined;
 }) {
   const key = createMemo(
     () => {
@@ -44,15 +46,40 @@ export function VendorsTab(props: {
     undefined,
     { equals: (left, right) => left?.taxYear === right?.taxYear },
   );
-  const vendors = createKeyedLoader(key, (input) => props.client.read("taxVendors.list", input));
+  const vendors = createKeyedLoader(key, (input) => props.client.read("taxVendors.list", input), {
+    peek: (input) => props.client.peek?.("taxVendors.list", input),
+  });
   const [editing, setEditing] = createSignal<Editing | null>(null);
   const [history, setHistory] = createSignal<readonly TaxVendorView[]>([]);
   const [saving, setSaving] = createSignal(false);
   const [failure, setFailure] = createSignal<string | undefined>();
   const [pendingAccount, setPendingAccount] = createSignal<string | null>(null);
   const [accountsError, setAccountsError] = createSignal<string | undefined>();
-  const [message, setMessage] = createSignal("");
-  const [exporting, setExporting] = createSignal<string | null>(null);
+  const csv = createCsvExports((file: "vendors" | "payments") => {
+    const input = key();
+    return input ? props.client.read("taxVendors.export", { ...input, file }) : undefined;
+  });
+  provideToolbar(props.onToolbar, () =>
+    vendors.value()
+      ? {
+          busy: csv.exporting() !== null,
+          exports: [
+            {
+              id: "vendors",
+              label: taxWords.exportVendors,
+              onSelect: () => void csv.download("vendors"),
+            },
+            {
+              id: "payments",
+              label: taxWords.exportPayments,
+              onSelect: () => void csv.download("payments"),
+            },
+          ],
+        }
+      : null,
+  );
+  // What the page last said: a vendor saved, or a file downloaded.
+  const message = csv.message;
 
   const changed = async () => {
     await vendors.reload();
@@ -98,7 +125,7 @@ export function VendorsTab(props: {
       );
       const vendor: Vendor = saved.vendor;
       setEditing(null);
-      setMessage(taxWords.formSaved(vendor.name));
+      csv.setMessage(taxWords.formSaved(vendor.name));
       await changed();
     } catch (cause) {
       setFailure(
@@ -132,26 +159,13 @@ export function VendorsTab(props: {
     }
   }
 
-  async function download(file: "vendors" | "payments") {
-    const input = key();
-    if (!input) return;
-    setExporting(file);
-    setMessage("");
-    try {
-      const done = await props.client.read("taxVendors.export", { ...input, file });
-      setMessage(taxWords.exported(saveCsv(done.filename, done.mediaType, done.content)));
-    } catch (cause) {
-      setMessage(failureText(cause, taxWords.exportFailed));
-    } finally {
-      setExporting(null);
-    }
-  }
-
   return (
-    <section class="rt-tax-section" aria-labelledby="tax-vendors-title">
-      <h2 id="tax-vendors-title" class="rt-sr-only">
-        {taxWords.vendorsTitle}
-      </h2>
+    <div class="rt-tax-section">
+      <Show when={message()}>
+        <p class="rt-hint" role="status" aria-live="polite">
+          {message()}
+        </p>
+      </Show>
       <Show
         when={vendors.error() === undefined}
         fallback={<TaxFailure error={vendors.error()} retry={() => void vendors.reload()} />}
@@ -171,31 +185,10 @@ export function VendorsTab(props: {
               onEditVendor={(id) => void openEdit(id)}
               onMakeVendor={(payee) => openNew(payee)}
               payeeHref={(vendorId) => payeeHref(vendorId, data().from, data().to)}
-              exportControls={
-                <>
-                  <Button
-                    variant="secondary"
-                    label={taxWords.exportVendors}
-                    pending={exporting() === "vendors"}
-                    pendingLabel={taxWords.exporting}
-                    onClick={() => void download("vendors")}
-                  />
-                  <Button
-                    variant="secondary"
-                    label={taxWords.exportPayments}
-                    pending={exporting() === "payments"}
-                    pendingLabel={taxWords.exporting}
-                    onClick={() => void download("payments")}
-                  />
-                </>
-              }
             />
           )}
         </Show>
       </Show>
-      <p class="rt-hint" role="status" aria-live="polite">
-        {message()}
-      </p>
       <Show when={editing()} keyed>
         {(current) => (
           <TaxVendorForm
@@ -210,6 +203,6 @@ export function VendorsTab(props: {
           />
         )}
       </Show>
-    </section>
+    </div>
   );
 }

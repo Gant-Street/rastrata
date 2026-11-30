@@ -170,7 +170,7 @@ const keyOf = (code: string): string => code.trim().toLowerCase();
 function scoreOf(xero: XeroAccount, book: BookAccount): Scored | null {
   if (!compatible(xero.role, book.role, xero.bank)) return null;
   const name = similarity(xero.name, book.name);
-  const sameCode = keyOf(xero.code) === keyOf(book.code);
+  const sameCode = xero.code !== xero.name && keyOf(xero.code) === keyOf(book.code);
   if (name === 1 && sameCode)
     return { account: book, score: 1, basis: "name", confidence: "certain" };
   if (name === 1) return { account: book, score: 0.9, basis: "name", confidence: "likely" };

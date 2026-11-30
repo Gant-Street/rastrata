@@ -146,7 +146,7 @@ test("the header lists the four places, then Search, New and Settings, and marks
     "page",
   );
   // The browser tab says where you are, and a screen reader is told when the page changes.
-  await expect(page).toHaveTitle("Transactions · Rastrata");
+  await expect(page).toHaveTitle("Transactions — Rastrata");
   await expect(page.locator(".app-shell > p[aria-live=polite]")).toHaveText("Transactions");
   await expect(page.getByRole("navigation", { name: /pages$/ })).toHaveCount(0);
 
@@ -164,16 +164,16 @@ test("the header lists the four places, then Search, New and Settings, and marks
       "aria-current",
       "true",
     );
-    await expect(page).toHaveTitle(`${title} · Rastrata`);
+    await expect(page).toHaveTitle(`${title} — Rastrata`);
     await expect(page.getByRole("navigation", { name: /pages$/ })).toHaveCount(0);
   }
 
   // Accounts is one page with no row of tabs: an account's own page sits under it, and so does Reconcile.
   await page.goto("/ledger");
-  await expect(page).toHaveTitle("Accounts · Rastrata");
+  await expect(page).toHaveTitle("Accounts — Rastrata");
   await expect(page.getByRole("navigation", { name: /pages$/ })).toHaveCount(0);
   await page.goto("/reconcile");
-  await expect(page).toHaveTitle("Reconcile · Rastrata");
+  await expect(page).toHaveTitle("Reconcile — Rastrata");
   await expect(page.getByRole("navigation", { name: /pages$/ })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Accounts", exact: true })).toHaveAttribute(
     "aria-current",
@@ -206,12 +206,12 @@ test("Settings is a page with a list of its own pages, and what brings books in 
   await expect(list.getByRole("link")).toHaveText([
     "Business",
     "Agents",
-    "Plugins",
     "Connections",
+    "Plugins",
     "Backups and export",
     "Bring in your books",
     "Close the books",
-    "Changes",
+    "Activity",
   ]);
   await expect(list.getByRole("link", { name: "Business" })).toHaveAttribute(
     "aria-current",
@@ -222,11 +222,11 @@ test("Settings is a page with a list of its own pages, and what brings books in 
   const bringIn = list.getByRole("link", { name: "Bring in your books" });
   await bringIn.click();
   await expect(page).toHaveURL(/\/settings\/bring-in$/);
-  await expect(page).toHaveTitle("Bring in your books · Rastrata");
+  await expect(page).toHaveTitle("Bring in your books — Rastrata");
   await expect(page.getByRole("heading", { level: 1, name: "Bring in your books" })).toBeVisible();
   await page.locator("main").getByRole("link", { name: "Start from a date" }).click();
   await expect(page).toHaveURL(/\/opening$/);
-  await expect(page).toHaveTitle("Start date and opening balances · Rastrata");
+  await expect(page).toHaveTitle("Start date and opening balances — Rastrata");
   await expect(bringIn).toHaveAttribute("aria-current", "true");
 
   // Parallel Xero tools live in the overflow menu on Bring in your books; /settings/move still opens it.
@@ -250,7 +250,7 @@ test("Settings is a page with a list of its own pages, and what brings books in 
     "aria-current",
     "true",
   );
-  await list.getByRole("link", { name: "Changes" }).click();
+  await list.getByRole("link", { name: "Activity" }).click();
   await expect(page).toHaveURL(/\/changes$/);
   // Stripe and the bank connection are under Connections.
   await page.goto("/settings/stripe");
@@ -264,7 +264,7 @@ test("+ New is a menu that works from the keyboard", async ({ page }) => {
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   const create = nav.getByRole("button", { name: "New", exact: true });
-  const panel = nav.locator(".rt-appnav-actions");
+  const panel = page.locator(".rt-appnav-actions");
   await expect(create).toHaveAttribute("aria-expanded", "false");
   await expect(panel).toBeHidden();
 
@@ -380,7 +380,7 @@ test("when the session ends the sign-in stands above everything: an open form is
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   await nav.getByRole("button", { name: "New", exact: true }).click();
-  await nav.getByRole("menuitem", { name: "Transaction", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Transaction", exact: true }).click();
   const entry = page.getByRole("dialog", { name: "New transaction" });
   await entry.getByLabel("Amount").fill("12.34");
 
@@ -486,24 +486,25 @@ test("on a phone the Menu button holds every section, New and Search, and no pag
   await menu.focus();
   await page.keyboard.press("Enter");
   await expect(menu).toHaveAttribute("aria-expanded", "true");
+  const sheet = page.getByRole("dialog", { name: "Menu" });
   for (const name of [...bar, "Settings"])
-    await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
-  await expect(nav.getByRole("button", { name: "Search", exact: true })).toBeVisible();
+    await expect(sheet.getByRole("link", { name, exact: true })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Search", exact: true })).toBeVisible();
   for (const name of ["Journal entry", "Account"])
-    await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
+    await expect(sheet.getByRole("link", { name, exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(menu).toHaveAttribute("aria-expanded", "false");
   await expect(menu).toBeFocused();
 
   // Choosing a section goes there and puts the list away.
   await menu.click();
-  await nav.getByRole("link", { name: "Transactions", exact: true }).click();
+  await sheet.getByRole("link", { name: "Transactions", exact: true }).click();
   await expect(page).toHaveURL(/\/inbox$/);
   await expect(menu).toHaveAttribute("aria-expanded", "false");
 
   // Search is in the Menu too.
   await menu.click();
-  await nav.getByRole("button", { name: "Search", exact: true }).click();
+  await sheet.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Search" })).toBeVisible();
   await page.keyboard.press("Escape");
 

@@ -28,6 +28,7 @@ import { observeIngest } from "../../telemetry.ts";
 import { blobInfo, getBlob, putBlob } from "./blobs.ts";
 import { syncCovers } from "./covers.ts";
 import { type BookState, accountBalanceCents } from "./ledger-view.ts";
+import { removePending } from "./pending.ts";
 import { type ExclusionCode, type IngestRuntime, ingestRuntime, sumCents } from "./store.ts";
 
 interface SourceState {
@@ -82,6 +83,35 @@ function readSource(store: ApplicationStore, provider: string, accountKey: strin
     ledger_account_id: string | null;
     start_on: string | null;
   } | null;
+}
+
+/** Active or posted bank lines on the same chart account from a different (provider, accountKey)
+ * source in [first, last], used for cross-source exact date and amount overlap protection. */
+function crossSourceRows(
+  store: ApplicationStore,
+  ledgerAccountId: string,
+  provider: string,
+  accountKey: string,
+  first: string,
+  last: string,
+): { id: string; fingerprint: string; text_key: string }[] {
+  return store
+    .query(
+      `SELECT i.id, i.fingerprint, i.text_key
+       FROM app_ingest_items i
+       JOIN app_ingest_sources s
+         ON s.provider = i.provider AND s.account_key = i.account_key
+       WHERE s.ledger_account_id = ?
+         AND NOT (i.provider = ? AND i.account_key = ?)
+         AND i.kind = 'bankLine'
+         AND i.status != 'excluded'
+         AND i.posted_on BETWEEN ? AND ?`,
+    )
+    .all(ledgerAccountId, provider, accountKey, first, last) as {
+    id: string;
+    fingerprint: string;
+    text_key: string;
+  }[];
 }
 
 /** The identity a line is stored under: derived only from where the line came from, never from
@@ -172,9 +202,19 @@ function analyze(service: ApplicationService, rt: IngestRuntime, input: unknown)
   const order = new Map<LineCheck, number>();
   for (const [position, check] of checks.entries()) order.set(check, position);
 
-  // Lines with a provider id: the database's unique index decides, comparing financial content.
+  // Lines with a provider id: the database's unique index decides within the same source, comparing
+  // financial content; unseen bank lines are also checked for exact date+amount overlap against
+  // other sources mapped to the same chart account.
   const claimedInBatch = new Map<string, { contentKey: string; itemId: string }>();
   const sourceIdsInBatch = new Set<string>();
+  const withIdBankByAccount = new Map<
+    string,
+    {
+      readonly check: Extract<LineCheck, { ok: true }>;
+      readonly identity: { readonly id: string; readonly sourceEventId: string };
+      readonly fingerprint: string;
+    }[]
+  >();
   const idLess: Extract<LineCheck, { ok: true }>[] = [];
   for (const check of checks) {
     if (!check.ok) continue;
@@ -245,10 +285,106 @@ function analyze(service: ApplicationService, rt: IngestRuntime, input: unknown)
       sourceIdsInBatch.add(line.sourceId);
     }
     claimedInBatch.set(key, { contentKey: line.contentKey, itemId: identity.id });
-    planned.set(
-      order.get(check) ?? 0,
-      plan(header, sources, bookCurrency, check, identity, fingerprint, null),
-    );
+    if (line.kind === "bankLine") {
+      const list = withIdBankByAccount.get(line.accountKey) ?? [];
+      list.push({ check, identity, fingerprint });
+      withIdBankByAccount.set(line.accountKey, list);
+    } else {
+      planned.set(
+        order.get(check) ?? 0,
+        plan(header, sources, bookCurrency, check, identity, fingerprint, null),
+      );
+    }
+  }
+
+  // Cross-source exact date+amount overlap protection for provider-id bank lines (e.g. an OAuth or
+  // live bank feed syncing transactions that were already imported from a CSV on the same chart
+  // account). Same-source lines are never compared against each other here so distinct same-day
+  // identical-amount transactions with different provider ids always stay separate.
+  const overlappedIds = new Map<string, string>();
+  for (const [accountKey, group] of withIdBankByAccount) {
+    const ledgerAccountId =
+      sources.get(sourceKeyOf(header.provider, accountKey))?.nextLedgerAccountId ?? null;
+    if (ledgerAccountId !== null) {
+      const dates = group.map((entry) => entry.check.line.date).sort();
+      const first = dates[0] ?? "";
+      const last = dates.at(-1) ?? "";
+      const crossRows = crossSourceRows(
+        store,
+        ledgerAccountId,
+        header.provider,
+        accountKey,
+        first,
+        last,
+      );
+      if (crossRows.length > 0) {
+        const crossStored = new Map<string, StoredCandidate[]>();
+        for (const row of crossRows) {
+          const list = crossStored.get(row.fingerprint) ?? [];
+          list.push({ id: row.id, textKey: row.text_key, occurrence: 0 });
+          crossStored.set(row.fingerprint, list);
+        }
+        const result = matchOverlap(
+          group.map((entry, index) => ({
+            index,
+            fingerprint: entry.fingerprint,
+            textKey: entry.check.line.textKey,
+          })),
+          crossStored,
+        );
+        for (const match of result.matched) {
+          const entry = group[match.index];
+          if (!entry) continue;
+          overlappedIds.set(entry.identity.id, match.itemId);
+          planned.set(order.get(entry.check) ?? 0, {
+            check: entry.check,
+            disposition: {
+              rawIndex: entry.check.line.rawIndex,
+              status: "overlap",
+              reason: "Already imported via another source on this account (same date and amount).",
+              itemId: match.itemId,
+            },
+          });
+        }
+        for (const fresh of result.fresh) {
+          const entry = group[fresh.index];
+          if (!entry) continue;
+          planned.set(
+            order.get(entry.check) ?? 0,
+            plan(
+              header,
+              sources,
+              bookCurrency,
+              entry.check,
+              entry.identity,
+              entry.fingerprint,
+              null,
+            ),
+          );
+        }
+        continue;
+      }
+    }
+    for (const entry of group) {
+      planned.set(
+        order.get(entry.check) ?? 0,
+        plan(header, sources, bookCurrency, entry.check, entry.identity, entry.fingerprint, null),
+      );
+    }
+  }
+  if (overlappedIds.size > 0) {
+    for (const [position, item] of planned) {
+      const remapped = item.disposition.itemId
+        ? overlappedIds.get(item.disposition.itemId)
+        : undefined;
+      if (remapped !== undefined) {
+        planned.set(position, {
+          ...item,
+          disposition: { ...item.disposition, itemId: remapped },
+          ...(item.conflict ? { conflict: { ...item.conflict, itemId: remapped } } : {}),
+        });
+      }
+    }
   }
 
   // Lines without one: overlap detection per provider account.
@@ -278,6 +414,29 @@ function analyze(service: ApplicationService, rt: IngestRuntime, input: unknown)
       list.push({ id: row.id, textKey: row.text_key, occurrence: row.occurrence });
       stored.set(row.fingerprint, list);
     }
+    // Cross-source gap-fill protection: if another source (e.g. a live bank feed) already feeds
+    // the same chart account, skip statement lines that match its non-excluded lines by date and
+    // amount so users can backfill gaps with full-year CSVs without creating duplicates.
+    const crossIds = new Set<string>();
+    const ledgerAccountId =
+      sources.get(sourceKeyOf(header.provider, accountKey))?.nextLedgerAccountId ?? null;
+    if (ledgerAccountId !== null) {
+      const crossRows = crossSourceRows(
+        store,
+        ledgerAccountId,
+        header.provider,
+        accountKey,
+        first,
+        last,
+      );
+      for (const row of crossRows) {
+        crossIds.add(row.id);
+        const list = stored.get(row.fingerprint) ?? [];
+        // occurrence 0 never advances same-source occurrence numbering (1, 2, ...).
+        list.push({ id: row.id, textKey: row.text_key, occurrence: 0 });
+        stored.set(row.fingerprint, list);
+      }
+    }
     const result = matchOverlap(
       group.map((check, index) => ({
         index,
@@ -294,9 +453,11 @@ function analyze(service: ApplicationService, rt: IngestRuntime, input: unknown)
         disposition: {
           rawIndex: check.line.rawIndex,
           status: "overlap",
-          reason: match.sameText
-            ? "Already imported: a line with the same date, amount and description is already in the Inbox."
-            : "Already imported: a line with the same date and amount is already in the Inbox (its description reads differently now).",
+          reason: crossIds.has(match.itemId)
+            ? "Already imported via another source on this account (same date and amount)."
+            : match.sameText
+              ? "Already imported: a line with the same date, amount and description is already in the Inbox."
+              : "Already imported: a line with the same date and amount is already in the Inbox (its description reads differently now).",
           itemId: match.itemId,
         },
       });
@@ -542,6 +703,19 @@ function applyBatch(
       );
       inserted += 1;
     }
+    // Any settled bank line whose providerId had been shown as pending is removed from pending atomically.
+    const settledByAccount = new Map<string, string[]>();
+    for (const check of analysis.checks) {
+      if (!check.ok) continue;
+      const line = check.line;
+      if (line.kind !== "bankLine" || line.providerId === null) continue;
+      const list = settledByAccount.get(line.accountKey);
+      if (list) list.push(line.providerId);
+      else settledByAccount.set(line.accountKey, [line.providerId]);
+    }
+    for (const [accountKey, providerIds] of settledByAccount) {
+      removePending(store, header.provider, accountKey, providerIds);
+    }
     // Lines that learn which event books them, and events that books lines already stored: bring
     // the covered lines in line with their payout.
     const covers = new Map<string, Set<string>>();
@@ -617,22 +791,25 @@ export function applyCutover(
   accountKey: string,
   startOn: string,
   now: string,
+  reason = `Before the cutover date (${startOn}): kept for the record and not queued. Restore it if it belongs in the books.`,
 ): number {
-  const reason = `Before the cutover date (${startOn}): kept for the record and not queued. Restore it if it belongs in the books.`;
-  const ids = store
+  const rows = store
     .query(
-      "SELECT id FROM app_ingest_items WHERE provider=? AND account_key=? AND status IN ('new', 'proposed') AND posted_on < ?",
+      "SELECT id, provider_id FROM app_ingest_items WHERE provider=? AND account_key=? AND status IN ('new', 'proposed') AND covered_by IS NULL AND posted_on < ?",
     )
-    .all(provider, accountKey, startOn) as { id: string }[];
-  for (const { id } of ids) {
+    .all(provider, accountKey, startOn) as { id: string; provider_id: string | null }[];
+  const covers: string[] = [];
+  for (const { id, provider_id } of rows) {
     store
       .query(
         "UPDATE app_ingest_items SET status='excluded', exclusion_code='before_cutover', exclusion_reason=?, exclusion_at=?, proposed_rev=NULL WHERE id=?",
       )
       .run(reason, now, id);
     store.query("DELETE FROM app_ingest_proposals WHERE item_id=?").run(id);
+    if (provider_id !== null) covers.push(provider_id);
   }
-  return ids.length;
+  if (covers.length > 0) syncCovers(store, now, provider, accountKey, covers);
+  return rows.length;
 }
 
 /** Bring back lines the cutover date kept out, when the date moves earlier. */
@@ -641,18 +818,23 @@ export function releaseCutover(
   provider: string,
   accountKey: string,
   startOn: string | null,
+  now = new Date().toISOString(),
 ): number {
   const rows = store
     .query(
-      "SELECT id FROM app_ingest_items WHERE provider=? AND account_key=? AND status='excluded' AND exclusion_code='before_cutover' AND (? IS NULL OR posted_on >= ?)",
+      "SELECT id, provider_id FROM app_ingest_items WHERE provider=? AND account_key=? AND status='excluded' AND exclusion_code='before_cutover' AND covered_by IS NULL AND (? IS NULL OR posted_on >= ?)",
     )
-    .all(provider, accountKey, startOn, startOn) as { id: string }[];
-  for (const { id } of rows)
+    .all(provider, accountKey, startOn, startOn) as { id: string; provider_id: string | null }[];
+  const covers: string[] = [];
+  for (const { id, provider_id } of rows) {
     store
       .query(
         "UPDATE app_ingest_items SET status='new', exclusion_code=NULL, exclusion_reason=NULL, exclusion_at=NULL, proposed_rev=NULL WHERE id=?",
       )
       .run(id);
+    if (provider_id !== null) covers.push(provider_id);
+  }
+  if (covers.length > 0) syncCovers(store, now, provider, accountKey, covers);
   return rows.length;
 }
 

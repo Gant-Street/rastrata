@@ -9,6 +9,9 @@ import type {
   TaxVendorFormErrors,
   TaxVendorFormValues,
   TaxVendorView,
+  TaxWorksheetData,
+  TaxWorksheetLineView,
+  TaxWorksheetPartView,
 } from "./types";
 import { words } from "./words";
 
@@ -136,6 +139,135 @@ export function groupChecks(
 /** How many checks are orange: the number a screen may say "need a look" about. */
 export const attentionCount = (checks: readonly TaxCheckView[]): number =>
   checks.filter((check) => severityOf(check) === "attention").length;
+
+/** A fact about the figures that is true of every book on most days and that nobody can act on. */
+const NEVER_SAID: ReadonlySet<string> = new Set(["year_not_ended"]);
+
+const ZERO = /^-?0+(?:\.0+)?$/;
+const isZero = (amount: string): boolean => ZERO.test(amount.replace(/,/g, ""));
+
+/** The figures the sales tax check states ("collected 0.00 and paid or returned 0.00 ... holds 0.00 at
+ * the end"). */
+const SALES_FIGURES =
+  /collected (-?[\d,]+(?:\.\d+)?) and paid or returned (-?[\d,]+(?:\.\d+)?)\b.*?\bholds (-?[\d,]+(?:\.\d+)?) at the end/;
+
+/** Whether the sales tax check is about an account that collected nothing, paid nothing and holds
+ * nothing: a business that charges no sales tax. Whatever Stripe left unsaid about tax on its charges
+ * then changes no figure on the worksheet or the 1099 list, so those screens keep it in the checklist
+ * and do not count it as something to review. */
+export function salesFiguresAreZero(check: Pick<TaxCheckView, "key" | "detail">): boolean {
+  if (check.key !== "sales") return false;
+  const match = SALES_FIGURES.exec(check.detail);
+  return match?.slice(1, 4).every((figure) => isZero(figure ?? "")) ?? false;
+}
+
+/** The checks as the readiness strip shows them: what to review (orange and counted), the checklist
+ * (everything a person can do, what is left first), and the facts about the figures. */
+export interface TaxReadiness {
+  readonly attention: readonly TaxCheckItem[];
+  /** Good practice still to do, or not known, after the orange items. */
+  readonly open: readonly TaxCheckItem[];
+  readonly done: readonly TaxCheckItem[];
+  readonly notes: readonly TaxCheckItem[];
+  /** Everything on the checklist, and how much of it is done. */
+  readonly total: number;
+  readonly doneCount: number;
+}
+
+/** Sort the checks for the strip. `quiet` names checks that are listed but not counted on this screen
+ * (the sales tax check on its own screen, or on any screen when the account holds nothing); `omitNotes`
+ * the facts said elsewhere on the screen (the draft form is said in the worksheet's caption). */
+export function readinessOf(
+  checks: readonly TaxCheckView[],
+  year: number,
+  options: {
+    quiet?: readonly string[] | undefined;
+    omitNotes?: readonly string[] | undefined;
+  } = {},
+): TaxReadiness {
+  const items = checks.map((check) => {
+    const item = describeCheck(check, year);
+    return item.severity === "attention" && options.quiet?.includes(item.key)
+      ? { ...item, severity: "calm" as const }
+      : item;
+  });
+  const listed = items.filter((item) => item.severity !== "note");
+  const attention = listed.filter((item) => item.severity === "attention");
+  const open = listed.filter((item) => item.severity === "calm" && item.status !== "ok");
+  const done = listed.filter((item) => item.status === "ok");
+  return {
+    attention,
+    open,
+    done,
+    notes: items.filter(
+      (item) =>
+        item.severity === "note" &&
+        !NEVER_SAID.has(item.key) &&
+        !(options.omitNotes ?? []).includes(item.key),
+    ),
+    total: listed.length,
+    doneCount: done.length,
+  };
+}
+
+// ---- The worksheet ------------------------------------------------------------------------------
+
+/** Whether a worksheet line holds anything: a figure that is not zero, or an account tagged with it. */
+export const lineHasActivity = (line: TaxWorksheetLineView): boolean =>
+  !isZero(line.amount) || !isZero(line.booked) || line.accounts.length > 0;
+
+/** The parts and lines of a worksheet a person sees. By default a line with nothing on it is left out,
+ * so a service business reads a dozen lines, not fifty: a line shows when it has a figure or an
+ * account, when it is the net line, or when it is a computed line in a part that has activity (so the
+ * arithmetic of the form stays legible). A part with nothing to show is left out whole. `hidden` is how
+ * many lines that leaves out. */
+export function visibleWorksheet(
+  worksheet: Pick<TaxWorksheetData, "parts">,
+  showEmpty: boolean,
+): {
+  readonly parts: readonly { part: TaxWorksheetPartView; lines: readonly TaxWorksheetLineView[] }[];
+  readonly hidden: number;
+} {
+  let hidden = 0;
+  const parts: { part: TaxWorksheetPartView; lines: TaxWorksheetLineView[] }[] = [];
+  for (const part of worksheet.parts) {
+    const active = part.lines.some((line) => line.kind !== "computed" && lineHasActivity(line));
+    const lines = part.lines.filter(
+      (line) =>
+        showEmpty ||
+        line.net === true ||
+        lineHasActivity(line) ||
+        (line.kind === "computed" && active),
+    );
+    hidden += part.lines.length - lines.length;
+    if (lines.length > 0) parts.push({ part, lines });
+  }
+  return { parts, hidden };
+}
+
+/** The three figures over the worksheet: gross (or total) income, the total of the expenses or
+ * deductions, and the net line, each as the form's own computed line. A form that has none of one says
+ * nothing for it. */
+export function worksheetSummary(worksheet: Pick<TaxWorksheetData, "parts">): {
+  readonly income?: TaxWorksheetLineView | undefined;
+  readonly expenses?: TaxWorksheetLineView | undefined;
+  readonly net?: TaxWorksheetLineView | undefined;
+} {
+  const lines = worksheet.parts.flatMap((part) => part.lines);
+  const income = worksheet.parts
+    .find((part) => part.key === "income")
+    ?.lines.filter((line) => line.kind === "computed" && !line.net)
+    .at(-1);
+  const costs = worksheet.parts
+    .find((part) => part.key === "expenses" || part.key === "deductions")
+    ?.lines.filter((line) => line.kind === "computed" && !line.net);
+  const expenses = costs?.find((line) => /^total\b/i.test(line.label)) ?? costs?.[0];
+  return { income, expenses, net: lines.find((line) => line.net === true) };
+}
+
+/** Whether a wire amount is below zero. */
+export const isNegativeAmount = (amount: string): boolean =>
+  amount.trim().startsWith("-") && !isZero(amount);
 
 // ---- The vendor form ----------------------------------------------------------------------------
 

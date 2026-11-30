@@ -15,6 +15,7 @@ import {
 } from "@rastrata/ui";
 import { createEffect, createMemo, createSignal, Match, Show, Switch } from "solid-js";
 import type { Role } from "../../account";
+import { AppLink } from "../../app-link";
 import { BrowserApplicationClient } from "../../application-client";
 import { createLoader } from "../../loader";
 import { currentRole, may } from "../../role";
@@ -66,9 +67,15 @@ function statementKind(item: {
 export function ImportPage() {
   const client = new BrowserApplicationClient(window.localStorage);
   const controller = createImportController(client);
-  const chart = createLoader(() => client.read("accounts.list", {}));
-  const history = createLoader(() => client.read("import.history", {}));
-  const presets = createLoader(() => client.read("import.presets", {}));
+  const chart = createLoader(() => client.read("accounts.list", {}), {
+    peek: () => client.peek("accounts.list", {}),
+  });
+  const history = createLoader(() => client.read("import.history", {}), {
+    peek: () => client.peek("import.history", {}),
+  });
+  const presets = createLoader(() => client.read("import.presets", {}), {
+    peek: () => client.peek("import.presets", {}),
+  });
   // Making an account needs `configure`: the offer is shown to a role that holds it (a role not yet known is
   // offered it; the service answers for itself).
   const [role, setRole] = createSignal<Role | null>(null);
@@ -223,14 +230,14 @@ export function ImportPage() {
               }
               onAnother={controller.startOver}
               inboxLink={
-                <a
+                <AppLink
                   class="rt-button"
                   data-variant={controller.queue().length > 0 ? "secondary" : "primary"}
                   data-size="md"
                   href="/inbox"
                 >
                   {words.openInbox}
-                </a>
+                </AppLink>
               }
             />
           </Match>

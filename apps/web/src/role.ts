@@ -8,6 +8,7 @@ import { capabilities } from "./capabilities";
 import { openWorkspace } from "./new-book";
 
 let cached: { readonly workspace: string; readonly role: Promise<Role | null> } | undefined;
+let settled: { readonly workspace: string; readonly role: Role | null } | undefined;
 
 /** The role in the open workspace; "owner" on a service with no accounts (one person's own install); null
  * when the workspaces could not be read, which a page takes as "not known", never as "may not". */
@@ -21,8 +22,21 @@ export function currentRole(): Promise<Role | null> {
       () => null,
     );
     cached = { workspace, role };
+    void role.then((resolved) => {
+      if (cached?.workspace === workspace) settled = { workspace, role: resolved };
+    });
   }
   return cached.role;
+}
+
+/** Synchronously reads the known role for the open workspace (falling back to `fallback`, such as
+ * `book.get`'s `member.role`, before `currentRole()` has settled). */
+export function peekRole(fallback?: Role | null): Role | null {
+  const account = currentAccount();
+  const workspace = openWorkspace();
+  if (!capabilities().accounts || !account || !workspace) return "owner";
+  if (settled?.workspace === workspace) return settled.role;
+  return fallback ?? null;
 }
 
 /** Whether a role holds a permission. A role that is not known is not refused anything here: the service

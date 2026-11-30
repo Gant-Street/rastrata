@@ -239,6 +239,7 @@ const DESCRIPTIONS = [
   "payee name",
   "name",
   "merchant",
+  "merchant name",
   "narrative",
   "details",
   "transaction details",

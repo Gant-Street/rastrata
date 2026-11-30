@@ -14,6 +14,17 @@ export const unitOf = (model: "monthly" | "quarterly" | undefined): PeriodUnit =
 export const closeWords = {
   title: "Close the books",
   closedThrough: (date: string) => `Books are closed through ${date}.`,
+  /** Every completed period is closed: the page's quiet moment of work done. */
+  doneTitle: (date: string) => `Books are closed through ${date}`,
+  doneBody: "Every completed period is locked and up to date.",
+
+  /** The three views of the sheet. */
+  tabs: {
+    label: "Close the books",
+    now: "Close now",
+    closed: (count: number, unit: PeriodUnit = "month") => `Closed ${unit}s (${count})`,
+    year: "Fiscal year & history",
+  },
   /** Said while nothing is closed, with what closing is: the one time a person needs telling. */
   nothingClosed: "Nothing is closed yet.",
   nothingToClose: "Nothing to close yet.",
@@ -61,6 +72,9 @@ export const closeWords = {
     seePayees: "See payees",
     seePayeesFor: (payee: string) => `See ${payee} by payee`,
     compareReport: "Compare profit and loss",
+    /** Opens the variances in a sheet at the side. */
+    review: "Review variances",
+    close: "Close",
   },
 
   /** What is left before the books can be closed through a month: one sentence a line, in the words Home
@@ -104,7 +118,7 @@ export const closeWords = {
   /** Periods that are closed. */
   closedMonths: {
     title: (count: number, unit: PeriodUnit = "month") => `Closed ${unit}s (${count})`,
-    /** Beside the fold while it is shut, when a close needs making again. */
+    /** At the head of the list, when a close needs making again. */
     stale: (count: number) =>
       `${count} ${plural(count, "close no longer matches", "closes no longer match")} the books`,
     reopen: "Reopen",
@@ -114,7 +128,7 @@ export const closeWords = {
     report: "Closing report",
   },
 
-  /** The fiscal year, a fold until it has ended. */
+  /** The fiscal year. */
   year: {
     title: "Close the year",
     ends: (year: number, date: string) => `Fiscal year ${year} ends ${date}`,

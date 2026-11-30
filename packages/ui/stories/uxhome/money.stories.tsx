@@ -45,7 +45,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "Six months of money in (solid bars) and money out (hatched bars), drawn thin on a hairline grid, with one line under it: the profit of the year so far, or the figures of the month a person points at or taps. The same figures are a table for a screen reader, which is the text alternative for the drawing.",
+          "Six months of money in (solid bars) and money out (hatched bars), square, on a grid cut in four. Each month is a button: pointing at it, focusing it (the arrows move between months) or tapping it opens one card above it with the month's in, out and net, and the other months step back. The line under the chart is the profit of the year so far and never changes while a person looks. The same figures are a table for a screen reader.",
       },
     },
   },

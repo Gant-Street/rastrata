@@ -389,7 +389,7 @@ test("a change that reaches into a closed period says so, and one after it does 
   );
   expect(inside.status).toBe(200);
   expect(inside.body.data.warnings).toHaveLength(1);
-  expect(inside.body.data.warnings[0]).toContain("2026-01-01 to 2026-01-31");
+  expect(inside.body.data.warnings[0]).toContain("January 2026");
   const after = await f.call(
     "accounts.setTags",
     { accountId: "6000", effectiveOn: "2026-03-01", tags: { taxLine: "scheduleC.line18" } },
@@ -403,6 +403,53 @@ test("a change that reaches into a closed period says so, and one after it does 
     uuid(),
   );
   expect(nothing.body.data).toMatchObject({ changed: false, warnings: [] });
+});
+
+test("backdating a tag across many closed periods stays within the output schema and succeeds with 200", async () => {
+  const f = await chartFixture().then((fixture) => fixture.withBook());
+  // Extend calendar across 2027 and close 18 consecutive monthly periods so an unbounded warning
+  // listing every period would overflow the 600-character output schema limit.
+  const ext = await f.call("periods.extend", { through: 2027 }, uuid());
+  expect(ext.status).toBe(200);
+  const extCommit = await f.call("operations.commit", {
+    planId: ext.body.data.planId,
+    planHash: ext.body.data.planHash,
+  });
+  expect(extCommit.status).toBe(200);
+  const periods = (await f.call("periods.list")).body.data.periods as { id: string }[];
+  for (const period of periods.slice(0, 18)) {
+    const plan = (
+      await f.call(
+        "periods.prepare",
+        { periodId: period.id, operation: "close", reason: "Month closed" },
+        uuid(),
+      )
+    ).body.data;
+    const committed = await f.call("operations.commit", {
+      planId: plan.planId,
+      planHash: plan.planHash,
+    });
+    expect(committed.status).toBe(200);
+  }
+  const opId = uuid();
+  const res = await f.call(
+    "accounts.setTags",
+    { accountId: "6000", effectiveOn: "2026-01-01", tags: { taxLine: "scheduleC.line22" } },
+    opId,
+  );
+  expect(res.status).toBe(200);
+  expect(res.body.ok).toBe(true);
+  expect(res.body.data.warnings).toHaveLength(1);
+  expect(res.body.data.warnings[0]).toContain("18 closed periods");
+  expect(res.body.data.warnings[0].length).toBeLessThan(250);
+  // Retrying with the same operationId replays cleanly without error.
+  const replay = await f.call(
+    "accounts.setTags",
+    { accountId: "6000", effectiveOn: "2026-01-01", tags: { taxLine: "scheduleC.line22" } },
+    opId,
+  );
+  expect(replay.status).toBe(200);
+  expect(replay.body.data).toEqual(res.body.data);
 });
 
 test("tag writes do not touch the ledger or any reported figure", async () => {

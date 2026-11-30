@@ -1,5 +1,6 @@
 import { type Accessor, Index, type JSX, Show } from "solid-js";
 import { formatCount } from "../format";
+import { browserKeeps, UiLink } from "../kit/link";
 import { words } from "./words";
 
 /** One view of the Transactions page: what waits for a decision, what is ready to post, what was set aside,
@@ -32,15 +33,14 @@ export interface TransactionViewHrefs {
 
 /** The views the Transactions page offers, from what waits in them. "For review" and "All" are always
  * there. "Ready to post" is offered only while something is in it (it is where a rule's or an agent's
- * drafts wait for the person), and "Excluded" only while it is the one being shown: its door is the line
- * under the list. `page` says which page is open: the views of For review's page are chosen without
- * leaving it, and the list of everything is a page of its own. */
+ * drafts wait for the person), and "Excluded" only while it is the one being shown — reached from the
+ * Filter panel, with no lifetime count. `page` says which page is open: the views of For review's page
+ * are chosen without leaving it, and the list of everything is a page of its own. */
 export function transactionViews(options: {
   current: TransactionView["id"];
   page: "review" | "all";
   toReview: number;
   ready: number;
-  excluded?: number | undefined;
   hrefs: TransactionViewHrefs;
 }): TransactionView[] {
   const here = options.page === "review";
@@ -61,19 +61,10 @@ export function transactionViews(options: {
     ...(options.ready > 0 || options.current === "ready"
       ? [view("ready", options.ready, here)]
       : []),
-    ...(options.current === "excluded" ? [view("excluded", options.excluded, here)] : []),
+    ...(options.current === "excluded" ? [view("excluded", undefined, here)] : []),
     view("all", undefined, !here),
   ];
 }
-
-/** A click the browser keeps for itself: a new tab or window, a download, a selection. */
-const browserKeeps = (event: MouseEvent): boolean =>
-  event.defaultPrevented ||
-  event.button !== 0 ||
-  event.metaKey ||
-  event.ctrlKey ||
-  event.shiftKey ||
-  event.altKey;
 
 /** The switch under the title of the Transactions page: "For review 8 · All". They are links between
  * addresses, not ARIA tabs, so the keyboard is Tab and Enter as for every other link, a view opens in a new
@@ -132,7 +123,7 @@ export function TransactionViews(props: {
               children: inside(view),
             })}
           >
-            <a
+            <UiLink
               class="rt-inbox-tab"
               href={view().href}
               data-view={view().id}
@@ -144,7 +135,7 @@ export function TransactionViews(props: {
               }}
             >
               {inside(view)}
-            </a>
+            </UiLink>
           </Show>
         )}
       </Index>

@@ -129,7 +129,7 @@ export function salesPeriods(
 ): readonly SalesPeriodSpec[] {
   const first = parseDate(from);
   const last = parseDate(to);
-  if (!first || !last || from > to) throw new TypeError("Invalid range");
+  if (!first || !last || from > to) throw new ApplicationError("invalid_input", "Invalid range");
   if (kind === "year") {
     const key = first.year === last.year ? String(first.year) : `${from} to ${to}`;
     return [{ key, from, to }];
@@ -138,7 +138,7 @@ export function salesPeriods(
   let cursor = from;
   while (cursor <= to) {
     const parts = parseDate(cursor);
-    if (!parts) throw new TypeError("Invalid date");
+    if (!parts) throw new ApplicationError("invalid_input", "Invalid date");
     let end: string;
     let key: string;
     if (kind === "month") {
@@ -168,6 +168,8 @@ export function salesPeriods(
 const SALES_TAX_NAME = /sales\s*tax/i;
 
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
+const clip = (text: string, max: number): string =>
+  text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
 
 const NOTES: readonly TaxNote[] = [
   {
@@ -221,19 +223,32 @@ export function analyzeSalesTax(state: BookState, request: SalesTaxRequest): Sal
     )
     .sort((left, right) => compareCodes(left.code, right.code));
   const accounts = holders.filter((account) => account.role === "liability");
+  const notLiability = holders.filter((account) => account.role !== "liability");
   const warnings: { code: string; message: string }[] = [];
-  for (const account of holders)
-    if (account.role !== "liability")
-      warnings.push({
-        code: "account_not_liability",
-        message: `Account ${account.code} is tagged tax.sales but is not a liability account, so it is left out. Sales tax collected for others is held in a liability account.`,
-      });
+  if (notLiability.length === 1)
+    warnings.push({
+      code: "account_not_liability",
+      message: `Account ${notLiability[0]?.code} is tagged for sales tax, but it is not a liability account, so it is left out. Sales tax collected for others is held in a liability account.`,
+    });
+  else if (notLiability.length > 1)
+    warnings.push({
+      code: "account_not_liability",
+      message: `Accounts ${notLiability
+        .slice(0, 5)
+        .map((account) => account.code)
+        .join(
+          ", ",
+        )}${notLiability.length > 5 ? ", and more" : ""} are tagged for sales tax, but they are not liability accounts, so they are left out. Sales tax collected for others is held in a liability account.`,
+    });
   if (accounts.length > 1)
     warnings.push({
       code: "several_accounts",
-      message: `${accounts.length} accounts carry the tax.sales tag on the first or last day of the range (${accounts
+      message: `${accounts.length} accounts are tagged for sales tax on the first or last day of the range (${accounts
+        .slice(0, 5)
         .map((account) => account.code)
-        .join(", ")}). Their postings are added together.`,
+        .join(
+          ", ",
+        )}${accounts.length > 5 ? ", and more" : ""}). Their postings are added together.`,
     });
 
   const candidates: TaxSalesCandidate[] =
@@ -437,7 +452,7 @@ export function analyzeSalesTax(state: BookState, request: SalesTaxRequest): Sal
     from: range.from,
     to: request.to,
     period: request.period,
-    accounts: accounts.map(
+    accounts: accounts.slice(0, 10).map(
       (account): TaxSalesAccount => ({
         accountId: account.id,
         code: account.code,
@@ -462,7 +477,10 @@ export function analyzeSalesTax(state: BookState, request: SalesTaxRequest): Sal
     },
     statement: SALES_TAX_STATEMENT,
     notes: [...NOTES],
-    warnings,
+    warnings: warnings.slice(0, 12).map((warning) => ({
+      code: warning.code,
+      message: clip(warning.message, 1000),
+    })),
     disclaimer: TAX_DISCLAIMER_LONG,
   };
   return { summary, postings: rows };

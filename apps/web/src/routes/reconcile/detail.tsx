@@ -2,6 +2,7 @@ import type { Reconciliation } from "@rastrata/application/client-contracts";
 import { canonicalStatementBalance } from "@rastrata/application/reconcile-engine";
 import {
   Button,
+  buttonAttrs,
   DateValue,
   Dialog,
   DialogClose,
@@ -11,6 +12,7 @@ import {
   listAccountLabel,
   Notice,
   PageHeader,
+  PageSkeleton,
   ReconcileDiscardDialog,
   ReconcileFinishDialog,
   type ReconcileLine,
@@ -25,13 +27,16 @@ import {
   type ReportFileState,
   Status,
   TextField,
+  type TransactionDrawerPreview,
   DateField,
 } from "@rastrata/ui";
 import { useParams } from "@tanstack/solid-router";
 import { createMemo, createSignal, onMount, Show } from "solid-js";
+import { AppLink, useGoTo } from "../../app-link";
 import { ApplicationRequestError, BrowserApplicationClient } from "../../application-client";
 import { saveFile } from "../../download";
 import { createKeyedLoader, createLoader } from "../../loader";
+import { AppTransactionDrawer } from "../accounting/transaction-drawer";
 import { createDraft } from "./draft-controller";
 import { totalOf } from "./figures";
 import { outstandingView, reportBlob, reportFileName } from "./report";
@@ -41,9 +46,13 @@ import { outstandingView, reportBlob, reportFileName } from "./report";
 const accountName = (account: Reconciliation["account"]) =>
   listAccountLabel(account.name, account.code);
 
-function toLine(line: Reconciliation["lines"][number], revision: string): ReconcileLine {
+/** A line as the columns show it, with its entry, so "View entry" opens it beside the reconciliation. */
+type EntryLine = ReconcileLine & { readonly journalId: string };
+
+function toLine(line: Reconciliation["lines"][number], revision: string): EntryLine {
   return {
     id: line.postingId,
+    journalId: line.journalId,
     date: line.date,
     description: line.narration,
     amount: line.amount,
@@ -53,6 +62,59 @@ function toLine(line: Reconciliation["lines"][number], revision: string): Reconc
 
 const message = (cause: unknown, fallback: string) =>
   cause instanceof Error ? cause.message : fallback;
+
+/** The way back to every account's reconciliations, in the head of each state of this page: a draft is kept as it
+ * is, so stepping back loses nothing. */
+function BackToReconcile() {
+  return (
+    <AppLink {...buttonAttrs({ variant: "secondary", size: "sm" })} href="/reconcile">
+      Reconcile
+    </AppLink>
+  );
+}
+
+/** What a line's "View entry" opens: the entry in the transaction sheet over the reconciliation, read at the
+ * revision the lines were read at, with focus going back to the button that opened it. */
+function createEntrySheet(onChanged?: () => void | Promise<void>) {
+  const [opened, setOpened] = createSignal<{
+    id: string;
+    preview: TransactionDrawerPreview;
+    revision?: string;
+  } | null>(null);
+  let trigger: HTMLElement | null = null;
+  /** Opens entries read at `revision`. */
+  const opener =
+    (revision?: string) =>
+    (
+      journalId: string,
+      preview?: {
+        date?: string | undefined;
+        description?: string | undefined;
+        amount?: string | undefined;
+      },
+      element?: HTMLElement | null,
+    ) => {
+      trigger = element ?? null;
+      setOpened({
+        id: journalId,
+        preview: { id: journalId, ...preview },
+        ...(revision ? { revision } : {}),
+      });
+    };
+  const Sheet = () => (
+    <AppTransactionDrawer
+      journalId={opened()?.id ?? null}
+      preview={opened()?.preview}
+      revision={opened()?.revision}
+      returnFocus={() =>
+        trigger?.isConnected ? trigger : document.getElementById("reconcile-title")
+      }
+      onClose={() => setOpened(null)}
+      onChanged={onChanged}
+    />
+  );
+  return { opener, Sheet };
+}
 
 /** One reconciliation: a draft you work in, or a completed or voided record you read. */
 export function ReconcileDetailPage() {
@@ -81,8 +143,8 @@ function Detail(props: { id: string }) {
         when={loaded.value() !== undefined || loaded.error() !== undefined}
         fallback={
           <>
-            <PageHeader title="Reconciliation" />
-            <p role="status">Opening the reconciliation…</p>
+            <PageHeader title="Reconciliation" actions={<BackToReconcile />} />
+            <PageSkeleton shape="statement" label="Opening the reconciliation…" />
           </>
         }
       >
@@ -90,15 +152,14 @@ function Detail(props: { id: string }) {
           when={loaded.error() === undefined}
           fallback={
             <>
-              <PageHeader title="Reconciliation" />
+              <PageHeader title="Reconciliation" actions={<BackToReconcile />} />
               <Notice title="This reconciliation could not be opened" tone="error" role="alert">
                 <p>It may not exist, or the service could not be reached. Nothing was changed.</p>
                 <Button
                   variant="secondary"
                   label="Try again"
                   onClick={() => void loaded.reload()}
-                />{" "}
-                <a href="/reconcile">Back to Reconcile</a>
+                />
               </Notice>
             </>
           }
@@ -130,6 +191,7 @@ function DraftScreen(props: {
   onCompleted: (done: Reconciliation) => void;
 }) {
   const draft = createDraft(props.initial.id, props.initial);
+  const goTo = useGoTo();
   const view = () => draft.draft() ?? props.initial;
   const [finishOpen, setFinishOpen] = createSignal(false);
   const [discardOpen, setDiscardOpen] = createSignal(false);
@@ -138,6 +200,10 @@ function DraftScreen(props: {
   const [dialogError, setDialogError] = createSignal<string | undefined>();
   let heading: HTMLHeadingElement | undefined;
   onMount(() => heading?.focus());
+  // A reversal posted from the sheet changes the books under the lines: they are read again.
+  const sheet = createEntrySheet(async () => {
+    await draft.load();
+  });
 
   const lines = createMemo(() => view().lines.map((line) => toLine(line, view().snapshotRevision)));
   const figures = () => {
@@ -194,6 +260,7 @@ function DraftScreen(props: {
             the transactions that are on the statement until the difference is 0.00.
           </>
         }
+        actions={<BackToReconcile />}
       />
       <Show when={draft.notice()}>
         <Notice title="Check this" tone="review" role="alert">
@@ -245,8 +312,10 @@ function DraftScreen(props: {
             setDialogError(undefined);
             setDiscardOpen(true);
           }}
+          onOpenEntry={sheet.opener(view().snapshotRevision)}
         />
       </Show>
+      <sheet.Sheet />
       <ReconcileFinishDialog
         open={finishOpen()}
         onOpenChange={setFinishOpen}
@@ -272,7 +341,7 @@ function DraftScreen(props: {
         onConfirm={() =>
           void run(async () => {
             await draft.discard();
-            window.location.assign("/reconcile");
+            goTo("/reconcile");
           })
         }
       />
@@ -372,6 +441,7 @@ function RecordScreen(props: {
   const latest = createKeyedLoader(
     () => props.record.account.id,
     (accountId) => client.read("reconcile.status", { accountId }),
+    { peek: (accountId) => client.peek?.("reconcile.status", { accountId }) },
   );
   // What the statement did not show yet, worked out by the service from the record and the books as they were
   // when it was finished. The record above it does not wait for this.
@@ -381,8 +451,18 @@ function RecordScreen(props: {
   );
   const outstanding = createMemo(() => {
     const read = report.value();
-    return read === undefined ? undefined : outstandingView(read);
+    if (read === undefined) return undefined;
+    const view = outstandingView(read);
+    // Each line carries its entry, so "View entry" opens it over the record.
+    return {
+      ...view,
+      lines: view.lines.map((line, index) => ({
+        ...line,
+        journalId: read.outstanding.lines[index]?.journalId,
+      })),
+    };
   });
+  const sheet = createEntrySheet();
   const outstandingState = () =>
     report.value() !== undefined
       ? "ready"
@@ -442,7 +522,7 @@ function RecordScreen(props: {
     } catch (cause) {
       setError(
         cause instanceof ApplicationRequestError && cause.uncertain
-          ? `${cause.message} Reload this page to resume the original request.`
+          ? `${cause.message} Reload this page to check its status.`
           : message(cause, "It could not be voided."),
       );
     } finally {
@@ -458,22 +538,25 @@ function RecordScreen(props: {
           heading = element;
         }}
         title={accountName(record().account)}
+        status={
+          record().status === "voided" ? <Status tone="neutral">{words.voided}</Status> : undefined
+        }
         description={
           <>
             Statement ending{" "}
             <strong>
               <DateValue value={record().statementDate} />
-            </strong>{" "}
-            <Status tone="neutral">
-              {record().status === "voided" ? words.voided : words.completed}
-            </Status>
+            </strong>
             <Show when={record().completedAt}>
-              {(completedAt) => <> · Completed {formatDate(completedAt())}</>}
+              {(completedAt) => <>, completed {formatDate(completedAt())}</>}
             </Show>
           </>
         }
         actions={
-          <ReconcileReportButton state={fileState()} onDownload={() => void downloadReport()} />
+          <>
+            <BackToReconcile />
+            <ReconcileReportButton state={fileState()} onDownload={() => void downloadReport()} />
+          </>
         }
       />
       <ReconcileReportStatus state={fileState()} fileName={fileName()} error={fileError()} />
@@ -511,12 +594,14 @@ function RecordScreen(props: {
           noun={words.noun.out[kind()]}
           lines={out()}
           total={totalOf(record().lines.filter((line) => isNegativeMoney(line.amount)))}
+          onOpenEntry={sheet.opener(record().snapshotRevision)}
         />
         <ReconcileRecordLines
           title={words.moneyIn[kind()]}
           noun={words.noun.in[kind()]}
           lines={into()}
           total={totalOf(record().lines.filter((line) => !isNegativeMoney(line.amount)))}
+          onOpenEntry={sheet.opener(record().snapshotRevision)}
         />
       </div>
       <ReconcileOutstanding
@@ -524,26 +609,27 @@ function RecordScreen(props: {
         state={outstandingState()}
         error={report.error() === undefined ? undefined : message(report.error(), "")}
         onRetry={() => void report.reload()}
+        onOpenEntry={sheet.opener(report.value()?.bookRevision)}
       />
+      <sheet.Sheet />
       <Show when={record().previous}>
         {(previous) => (
           <p class="rt-hint">
             Continues from{" "}
-            <a href={`/reconcile/${previous().id}`}>
+            <AppLink href={`/reconcile/${previous().id}`}>
               the statement ending {formatDate(previous().statementDate)}
-            </a>
+            </AppLink>
             .
           </p>
         )}
       </Show>
-      <div class="rt-recon-actions">
-        <a href="/reconcile">Back to Reconcile</a>
-        <Show when={record().status === "completed"}>
+      <Show when={record().status === "completed"}>
+        <div class="rt-recon-actions">
           <Show
             when={canVoid()}
             fallback={
               <p class="rt-hint">
-                <Show when={!latest.loading} fallback="Checking whether this can be voided…">
+                <Show when={!latest.loading()} fallback="Checking whether this can be voided…">
                   Only the newest reconciliation of an account can be voided. Void the later ones
                   first.
                 </Show>
@@ -559,8 +645,8 @@ function RecordScreen(props: {
               }}
             />
           </Show>
-        </Show>
-      </div>
+        </div>
+      </Show>
       <ReconcileVoidDialog
         open={voidOpen()}
         onOpenChange={setVoidOpen}

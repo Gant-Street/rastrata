@@ -32,8 +32,7 @@ export const banksWords = {
   /** The choice that makes the account, named as the bank names it. */
   newAccount: (name: string) => `New account: ${name}`,
   startLabel: "First day to read",
-  startHint:
-    "Leave empty to start on your books' start date. Earlier transactions are set aside, not lost.",
+  startHint: "Earlier transactions are set aside.",
   book: "Start reading",
   booking: "Starting…",
   unbook: "Stop reading",
@@ -43,9 +42,9 @@ export const banksWords = {
   disconnectTitle: (name: string) => `Disconnect ${name}?`,
   disconnectBody:
     "Nothing more is read from this account. Transactions waiting for review and in your books stay. To read it again you connect the bank again.",
-  keep: "Keep it",
-  readNow: "Read now",
-  reading: "Reading…",
+  keep: "Cancel",
+  readNow: "Sync now",
+  reading: "Syncing…",
   heldTitle: "Transactions that could not be read exactly",
   heldBody:
     "These were not brought in, because their figures could not be read exactly. Nothing was guessed.",

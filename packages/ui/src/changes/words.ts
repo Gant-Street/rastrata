@@ -35,7 +35,7 @@ export const makerKindWords: Readonly<Record<MakerKind, string>> = {
   person: "a person",
   agent: "an agent",
   service: "Rastrata",
-  unknown: "not recorded",
+  unknown: "recorded automatically",
 };
 
 const ROLES: Readonly<Record<string, string>> = {
@@ -59,12 +59,12 @@ export const openWords: Readonly<Record<SubjectKind, string | null>> = {
 };
 
 export const sinceWords: Readonly<Record<SinceChoice, string>> = {
-  look: "You last looked",
-  close: "The books were last closed",
+  look: "Last reviewed",
+  close: "Last period close",
   week: "7 days ago",
   month: "30 days ago",
-  year: "The start of this year",
-  all: "The start of the books",
+  year: "Start of this year",
+  all: "Start of the books",
 };
 
 export const whatWords: Readonly<Record<"" | WhatGroup, string>> = {
@@ -78,7 +78,7 @@ export const whatWords: Readonly<Record<"" | WhatGroup, string>> = {
 };
 
 export const words = {
-  title: "Changes",
+  title: "Activity",
   description: "What changed in your books, who made it and when.",
   help: [
     "Every entry posted or reversed, every period closed or reopened, and every change to an account, a rule, a reconciliation or who has access is listed here, newest first. A change in this list has already happened: you cannot undo it from here, and nothing here asks you to approve it.",
@@ -104,12 +104,14 @@ export const words = {
       : `${formatCount(shown)} of ${many(all, "change", "changes")}`,
   sinceSentence: (since: string): string => `Since ${since}`,
   untilSentence: (until: string): string => `up to ${until}`,
-  readAt: (time: string): string => `Read at ${time}`,
-  readAgain: "Read again",
+  readAgain: "Refresh",
+  refreshing: "Refreshing…",
   showWhatIsNew: "Show what is new",
   changesNoun: (count: number): string => (count === 1 ? "change" : "changes"),
-  updating: "Reading the newest changes…",
   makersLabel: "Who made them",
+  /** The changes no person, agent or Rastrata is named on (the book recorded them itself), counted so the
+   * makers add up to the total. */
+  makerSystem: "System",
   you: "you",
 
   // The rows
@@ -120,57 +122,55 @@ export const words = {
     owner: "By the owner",
     service: "By Rastrata",
     agent: "By the agent",
-    unknown: "Who made it was not recorded",
+    unknown: "",
   },
   moreAccounts: (more: number): string => `and ${formatCount(more)} more`,
   accountsLabel: "Accounts",
 
-  // Saying you have looked
-  lookButton: "I have looked at these",
+  // Marking activity as reviewed
+  lookButton: "Mark as reviewed",
   lookSaving: "Saving…",
-  lastLook: (when: string, who: string): string =>
-    `Last marked as looked at on ${when}, by ${who}.`,
-  neverLooked: "No one has marked any change as looked at yet.",
+  lastLook: (when: string, who: string): string => `Last reviewed ${when}, by ${who}.`,
   lookSaved: (time: string): string =>
-    `Saved. You looked at everything up to ${time}. Only what is new after that is shown here.`,
+    `Saved. Marked as reviewed through ${time}. Only newer changes appear here.`,
   lookUncertain: {
-    title: "We could not tell whether this was saved",
-    body: "Checking asks again with the same request, so it is recorded once either way.",
-    action: "Check",
+    title: "Could not confirm whether this saved",
+    body: "Check its status before making another change; nothing will be recorded twice.",
+    action: "Check status",
   },
   lookStale: {
-    title: "Someone looked at newer changes",
-    body: "While this page was open, newer changes were marked as looked at. Read the list again to see where things are.",
-    action: "Read again",
+    title: "Newer changes have already been reviewed",
+    body: "While this page was open, newer changes were marked as reviewed. Refresh to see the latest activity.",
+    action: "Refresh",
   },
   lookIncomplete: {
-    title: "This list cannot be marked as looked at",
-    body: "A part of it could not be read, so something may be missing. Someone who can read all of it, such as the owner, can say they have looked.",
+    title: "Cannot mark as reviewed",
+    body: "Part of this list could not be read, so something may be missing. Someone who can read all of it, such as the owner, can mark it as reviewed.",
   },
   lookDenied: {
-    title: "You may not say this",
-    body: "Only someone who may close the books can mark changes as looked at. Ask the owner.",
+    title: "Only someone who can close the books can mark activity as reviewed",
+    body: "Ask the owner to mark these changes as reviewed.",
   },
   lookFailed: {
-    title: "It was not saved",
+    title: "Could not save",
     body: "Nothing was recorded. Try again in a moment.",
     action: "Try again",
   },
   whyNot: {
     filtered:
-      "You are looking at some of the changes. Clear the choices to say you have looked at all of them.",
+      "You are looking at some of the changes. Clear your filters to mark all of them as reviewed.",
     window:
-      "This list starts after changes you have not looked at, so it cannot be marked as looked at. Start it at your last look to see them first.",
+      "This list starts after unreviewed changes, so it cannot be marked as reviewed. Show everything since your last review first.",
     partial:
-      "A part of this list could not be read, so it cannot be marked as looked at. Someone who can read all of it, such as the owner, can.",
+      "Part of this list could not be read, so it cannot be marked as reviewed yet. Someone who can read all of it, such as the owner, can.",
     withheld:
-      "A part of this list is shown only to the owner, so it cannot be marked as looked at here. The owner can.",
+      "Part of this list is shown only to the owner, so it cannot be marked as reviewed here. The owner can.",
   },
 
   // When there is nothing to show
   emptyAfterLook: {
-    title: "Nothing has changed since you last looked",
-    body: "New changes will be here as they are made.",
+    title: "All activity reviewed",
+    body: "No new changes since you last checked. Future updates will appear here.",
     action: "Show all changes",
   },
   emptyFiltered: {
@@ -188,7 +188,7 @@ export const words = {
     action: "Go to the first page",
   },
   emptyBook: {
-    title: "Nothing has changed yet",
+    title: "No activity recorded yet",
     body: "Entries, accounts, rules and who has access appear here as they are made.",
   },
 
@@ -198,22 +198,9 @@ export const words = {
   failedBody: "Nothing in your books has changed.",
   retry: "Try again",
 
-  // What the list could not read, and what it leaves out
+  // What the list could not read
   unreadTitle: "A part of this list could not be read",
   unreadBody: "This list is not everything. These could not be read:",
-  notCoveredTitle: "Not in this list",
-  notCoveredIntro: "These are not listed here yet:",
-  attribution: {
-    from: (when: string): string =>
-      `Who made a change is recorded from ${when} on. A change made before then says “not recorded”: that means the books did not keep who made it, not that no one did.`,
-    never:
-      "The books have not recorded who made any change yet. Every change says “not recorded”: that means the books did not keep who made it, not that no one did.",
-  },
-  sourcesTitle: "Where this list was read from",
-  readAtLabel: "Read at",
-  sourceRead: "Read",
-  sourceUnread: "Could not be read",
-  sourceChanges: (count: number): string => many(count, "change", "changes"),
 } as const;
 
 /** The name of a role, for "by an accountant": a role the book does not know is shown as it is. */

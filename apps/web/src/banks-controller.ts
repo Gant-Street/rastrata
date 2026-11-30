@@ -111,7 +111,7 @@ export function chartOptions(
         !STRIPE_ROLE_KEYS.has(account.tags?.roleKey ?? "") &&
         (!taken.has(account.id) || account.id === own),
     )
-    .map((account) => ({ value: account.id, label: `${account.code} · ${account.name}` }));
+    .map((account) => ({ value: account.id, label: `${account.code}  ${account.name}` }));
 }
 
 /** The accounts the books already hold that a newly connected bank account could be: an open account the chart
@@ -165,6 +165,8 @@ export interface BankRow {
   /** Where it is booked: "1000 Business Checking", and from which day. */
   readonly booking: { readonly account: string; readonly startOn: string } | null;
   readonly lastReceivedAt: string | null;
+  /** When the control plane last checked this account with Stripe, even if no new transactions arrived. */
+  readonly syncedAt: string | null;
   readonly queuedLines: number;
   /** How the control plane says the last reading went, in words, or null. */
   readonly problem: string | null;
@@ -208,6 +210,8 @@ export interface BanksOptions {
   readonly control: ControlCalls;
   /** Where the browser goes next (the window that connects a bank is a page of its own). */
   readonly go: (path: string) => void;
+  /** Last known view for this workspace, so returning to Bank accounts paints on Frame 0 while `load()` confirms. */
+  readonly initial?: BanksView;
 }
 
 const messageOf = (cause: unknown, fallback: string): string =>
@@ -221,6 +225,7 @@ export class BanksController {
 
   constructor(options: BanksOptions) {
     this.#options = options;
+    if (options.initial) this.#state = { step: "ready", view: options.initial };
   }
 
   get state(): BanksState {
@@ -328,6 +333,7 @@ export class BanksController {
             }
           : null,
         lastReceivedAt: account.lastReceivedAt,
+        syncedAt: controlled?.syncedAt ?? null,
         queuedLines: account.queuedLines,
         problem: problemWords(controlled?.problem ?? null),
         // Only a connection that works is booked: one that has stopped has nothing to read until the owner signs in to the bank again (which makes a new connection that replaces it).
@@ -369,7 +375,7 @@ export class BanksController {
     error: string | null,
     notes: readonly string[] = [],
   ): Promise<void> {
-    await this.load();
+    await this.load(true);
     if (this.#state.step !== "ready") return;
     const { error: _old, notice: _older, ...rest } = this.#state.view;
     this.#set({

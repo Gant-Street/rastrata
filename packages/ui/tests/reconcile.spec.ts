@@ -124,7 +124,7 @@ test("Finish is available at exactly 0.00 and never one cent away", async ({ pag
     .locator("xpath=ancestor::label[1]")
     .click();
   await expect(difference(page)).toHaveText("0.00");
-  await expect(page.getByText("Balanced. Ready to finish.")).toBeVisible();
+  await expect(page.getByText("Balanced to the cent. Ready to finish.")).toBeVisible();
   await expect(finish).toBeEnabled();
   await page.getByRole("button", { name: "Clear all" }).click();
   await expect(difference(page)).toHaveText("1,190.00");

@@ -76,11 +76,17 @@ export function createYearEndController(options: {
   // A memo of the id, not of the period: the list is read again after every change, and the
   // month-end checklist must not be read again unless the last period is a different one.
   const lastPeriodId = createMemo(() => lastPeriod()?.id);
-  const reconcile = createLoader(() => client.read("reconcile.status", {}));
-  const cutover = createKeyedLoader(lastPeriodId, (periodId) =>
-    client.read("cutover.checklist", { periodId }),
+  const reconcile = createLoader(() => client.read("reconcile.status", {}), {
+    peek: () => client.peek?.("reconcile.status", {}),
+  });
+  const cutover = createKeyedLoader(
+    lastPeriodId,
+    (periodId) => client.read("cutover.checklist", { periodId }),
+    { peek: (periodId) => client.peek?.("cutover.checklist", { periodId }) },
   );
-  const inbox = createLoader(() => client.read("inbox.summary", {}));
+  const inbox = createLoader(() => client.read("inbox.summary", {}), {
+    peek: () => client.peek?.("inbox.summary", {}),
+  });
 
   const checklist = createMemo(() => {
     const last = lastPeriod();

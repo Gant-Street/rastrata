@@ -366,10 +366,10 @@ test("a service that holds no key says how Stripe gets in when asked to sync", a
   const w = await keyless();
   const sync = await w.call("stripe.sync", {}, uuid());
   expect(sync.body.error.code).toBe("stripe_key_missing");
-  expect(sync.body.error.message).toContain("rastrata stripe pull");
+  expect(sync.body.error.message).toContain("sync from your computer");
   const local = await keyed({ key: null });
   const local2 = await local.call("stripe.sync", {}, uuid());
-  expect(local2.body.error.message).toContain("RASTRATA_STRIPE_KEY");
+  expect(local2.body.error.message).toContain("read-only Stripe key");
 });
 
 test("an upload for Stripe takes a gzip bundle and only that, and a statement upload still takes no JSON and no gzip", async () => {

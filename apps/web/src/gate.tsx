@@ -63,11 +63,23 @@ export function GateScreen(props: {
   onCleanup(unsubscribe);
   onMount(() => void props.controller.start());
 
-  // Each step of the page begins by saying where it is: focus goes to its heading, which a screen reader reads.
+  // Each step of the page begins by saying where it is: focus goes to its heading, which a screen reader reads,
+  // and the browser tab title tracks whether the person is signing in or choosing a workspace.
   createEffect(
     on(
       () => state().step,
-      () => queueMicrotask(() => heading()?.focus()),
+      (step) => {
+        const title =
+          step === "workspaces"
+            ? "Workspaces — Rastrata"
+            : step === "invitation"
+              ? "Invitation — Rastrata"
+              : step === "done"
+                ? "Opening workspace — Rastrata"
+                : "Sign in — Rastrata";
+        if (typeof document !== "undefined") document.title = title;
+        queueMicrotask(() => heading()?.focus());
+      },
     ),
   );
 
@@ -672,7 +684,19 @@ function PasskeysSection(props: { readonly controller: PasskeysController }) {
       <div class="gate-section">
         <h2>Passkeys</h2>
         <Show when={state().step === "loading"}>
-          <p role="status">Reading your passkeys…</p>
+          <div class="rt-page-skeleton" role="status" aria-busy="true">
+            <span class="rt-sr-only">Loading passkeys…</span>
+            <div class="rt-page-skeleton-body rt-skeleton-report" aria-hidden="true">
+              <div class="rt-skeleton-tr">
+                <div class="rt-skeleton rt-skeleton-cell" style={{ width: "54%" }} />
+                <div class="rt-skeleton rt-skeleton-cell rt-skeleton-figure" />
+              </div>
+              <div class="rt-skeleton-tr">
+                <div class="rt-skeleton rt-skeleton-cell" style={{ width: "42%" }} />
+                <div class="rt-skeleton rt-skeleton-cell rt-skeleton-figure" />
+              </div>
+            </div>
+          </div>
         </Show>
         <Show when={failed()}>
           {(message) => <Notice tone="problem" role="alert" title={message()} />}

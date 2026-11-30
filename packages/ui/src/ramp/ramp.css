@@ -1,0 +1,157 @@
+/* Hosted Ramp connection screen, in the ledger language (docs/reference/design-language.md).
+   Tokens from base.css only; orange marks only what needs the owner. */
+
+.rt-ramp-page {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.rt-ramp-page > .rt-page-header {
+  margin-bottom: 0;
+}
+
+.rt-ramp-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rt-ramp-empty {
+  display: grid;
+  justify-items: start;
+  gap: 1.25rem;
+  padding: clamp(1.25rem, 3vw, 1.75rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
+}
+
+.rt-ramp-empty-lead {
+  max-width: 34rem;
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.45;
+}
+
+.rt-rampacct {
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
+}
+
+.rt-rampacct[data-attention] {
+  border-top-color: var(--rt-tone-attention);
+}
+
+.rt-rampacct-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 0.875rem;
+  padding: 1rem clamp(1rem, 2vw, 1.25rem);
+}
+
+.rt-rampacct-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  background: var(--rt-ink);
+  color: var(--rt-paper);
+}
+
+.rt-rampacct-name {
+  display: grid;
+  flex: 1 1 12rem;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.rt-rampacct-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.625rem;
+  min-width: 0;
+}
+
+.rt-rampacct-title-row h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.rt-rampacct-note {
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+}
+
+.rt-rampacct-sub {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+}
+
+.rt-rampacct-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+}
+
+.rt-rampacct-attention {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem 0.75rem;
+  padding: 0.75rem clamp(1rem, 2vw, 1.25rem);
+  border-top: 1px solid var(--rt-divider);
+  background: var(--rt-surface);
+}
+
+.rt-rampacct-attention p {
+  flex: 1 1 14rem;
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.rt-rampacct-body {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem clamp(1rem, 2vw, 1.25rem) 1.25rem;
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-rampacct-binding {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+}
+
+.rt-rampacct-binding > .rt-field {
+  width: 100%;
+  max-width: 24rem;
+}
+
+.rt-rampacct-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--rt-muted);
+}
+
+.rt-ramp-start-dialog {
+  display: grid;
+  gap: 0.75rem;
+}

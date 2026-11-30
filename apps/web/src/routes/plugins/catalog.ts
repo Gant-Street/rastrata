@@ -74,4 +74,24 @@ export const OFFICIAL_PLUGIN_CATALOG: readonly PluginCatalogEntry[] = [
       clearing: { role: "payouts.in-transit", windowDays: 7 },
     },
   },
+  {
+    id: "ramp",
+    version: "1.0.0",
+    name: "Ramp",
+    description:
+      "Imports cleared Ramp corporate card transactions, cardholder memos, and OCR receipts through Ramp's official Developer API.",
+    tier: "official",
+    manifest: {
+      id: "ramp",
+      version: "1.0.0",
+      name: "Ramp",
+      description:
+        "Imports cleared Ramp corporate card transactions, cardholder memos, and OCR receipts through Ramp's official Developer API.",
+      domains: ["api.ramp.com"],
+      authKind: "api_key",
+      authLabel: "Ramp API credentials (client_id:client_secret or OAuth access token)",
+      authEnvVar: "RASTRATA_PLUGIN_RAMP_KEY",
+      roles: [],
+    },
+  },
 ];

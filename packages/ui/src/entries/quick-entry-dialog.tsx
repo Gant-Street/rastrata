@@ -273,7 +273,7 @@ export function QuickEntryDialog(props: QuickEntryDialogProps) {
           />
         </Notice>
       </Show>
-      <Show when={props.error}>
+      <Show when={props.error && !props.uncertain}>
         <Notice title={props.error ?? ""} tone="error" role="alert" />
       </Show>
       <Show when={props.onKind}>
@@ -385,33 +385,31 @@ export function QuickEntryDialog(props: QuickEntryDialogProps) {
       initialFocusEl={() => document.getElementById(ids.date)}
       footer={
         <>
-          <section class="rt-quick-preview" aria-labelledby={previewId}>
-            <h3 id={previewId}>{words.previewTitle}</h3>
-            <Show when={preview()} fallback={<p class="rt-hint">{words.previewEmpty}</p>}>
-              {(lines) => (
-                <>
-                  <ul>
-                    <For each={lines()}>
-                      {(line) => (
-                        <li>
-                          <span class="rt-quick-name">{line.name}</span>
-                          <bdi
-                            class="rt-money rt-quick-change"
-                            data-negative={line.change.startsWith("-") ? "" : undefined}
-                          >
-                            {line.shown}
-                          </bdi>
-                        </li>
-                      )}
-                    </For>
-                  </ul>
-                  <p class="rt-sr-only" role="status">
-                    {quickPreviewSentence(lines())}
-                  </p>
-                </>
-              )}
-            </Show>
-          </section>
+          <Show when={preview()}>
+            {(lines) => (
+              <section class="rt-quick-preview" aria-labelledby={previewId}>
+                <h3 id={previewId}>{words.previewTitle}</h3>
+                <ul>
+                  <For each={lines()}>
+                    {(line) => (
+                      <li>
+                        <span class="rt-quick-name">{line.name}</span>
+                        <bdi
+                          class="rt-money rt-quick-change"
+                          data-negative={line.change.startsWith("-") ? "" : undefined}
+                        >
+                          {line.shown}
+                        </bdi>
+                      </li>
+                    )}
+                  </For>
+                </ul>
+                <p class="rt-sr-only" role="status">
+                  {quickPreviewSentence(lines())}
+                </p>
+              </section>
+            )}
+          </Show>
           <div class="rt-quick-buttons">
             <Button
               type="button"

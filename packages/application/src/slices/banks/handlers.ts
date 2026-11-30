@@ -16,10 +16,12 @@ import type {
 } from "../../client-contracts.gen.ts";
 import { ApplicationError } from "../../errors.ts";
 import { deriveUuid } from "../../ingest/hash.ts";
-import { addDays, isCalendarDate } from "../../ingest/text.ts";
+import { addDays, isCalendarDate, sanitizeText } from "../../ingest/text.ts";
 import type { IngestBatch } from "../../ingest-types.ts";
 import type { ApplicationService } from "../../service.ts";
+import { removePending, replacePending, upsertPending } from "../ingest/pending.ts";
 import { ingestPort } from "../ingest/port.ts";
+import { ingestRuntime } from "../ingest/store.ts";
 import { callOperation } from "../shadow/operations.ts";
 import type { SliceContext, SliceHandlers } from "../types.ts";
 import { type BankAccountRow, banksStore } from "./store.ts";
@@ -95,6 +97,7 @@ function receive(context: SliceContext, input: BankReceiveInput): BankReceiveRes
   const { ledgerAccountId, startOn } = row;
   const bytes = new TextEncoder().encode(JSON.stringify(input));
   const port = ingestPort(service);
+  ingestRuntime(service);
   return service.store.transaction(() => {
     let queued = 0;
     let duplicates = 0;
@@ -121,6 +124,18 @@ function receive(context: SliceContext, input: BankReceiveInput): BankReceiveRes
       const report = port.submit(batch);
       queued = report.newCount;
       duplicates = report.duplicateCount + report.overlapCount;
+    }
+    if (normalised.pendingLines.length > 0) {
+      upsertPending(service.store, PROVIDER, key, normalised.pendingLines, at, startOn);
+    }
+    const clearedIds = [
+      ...normalised.voidIds,
+      ...normalised.lines
+        .map((line) => line.providerId)
+        .filter((pid): pid is string => pid !== undefined),
+    ];
+    if (clearedIds.length > 0) {
+      removePending(service.store, PROVIDER, key, clearedIds);
     }
     store.hold(input.account.id, normalised.held, at);
     // A transaction that was held once and arrives readable is no longer held.
@@ -249,30 +264,56 @@ async function book(
       replaced = taken;
     }
 
-    // An earlier connection may have fed this chart account already. The same transactions come back with new identifiers from a new connection, so reading them again would queue
-    // them twice: unless the owner says otherwise, the first day is the day after the last line the earlier one brought.
+    // Earlier sources (a previous bank connection, statement imports) or imported history may
+    // already cover this chart account up to a date. Unless the owner chooses an explicit first
+    // day, start the day after the latest line already covered so nothing is queued twice.
     const sources = await callOperation<InboxSourceList>(context, "inbox.sources").catch(
       () => null,
     );
     const earlier = (sources?.sources ?? []).filter(
       (other) =>
-        other.provider === PROVIDER &&
         other.accountKey !== key &&
         other.ledgerAccountId === target.id &&
         other.batches > 0 &&
         other.lastLineOn !== null,
     );
-    const lastEarlier =
+    const earlierBank = earlier.filter((other) => other.provider === PROVIDER);
+    const lastEarlierBank =
+      earlierBank
+        .map((other) => other.lastLineOn as string)
+        .sort()
+        .at(-1) ?? null;
+    const lastEarlierSource =
       earlier
         .map((other) => other.lastLineOn as string)
         .sort()
         .at(-1) ?? null;
+    let lastHistoryOn: string | null = null;
+    if (input.startOn === undefined && service.historyImported()) {
+      const { aggregate } = await service.readAggregate();
+      const targetId = target.id.toLowerCase();
+      for (const booked of aggregate.state.journals) {
+        const isHistory = booked.derivations.some((d) =>
+          d.evidence.some((e) => e.sourceRecordId.startsWith("history-")),
+        );
+        if (!isHistory) continue;
+        if (!booked.journal.postings.some((p) => p.accountId.toLowerCase() === targetId)) continue;
+        const day = booked.journal.accountingDate as string;
+        if (lastHistoryOn === null || day > lastHistoryOn) lastHistoryOn = day;
+      }
+    }
+    const lastCovered =
+      [lastEarlierSource, lastHistoryOn]
+        .filter((d): d is string => d !== null)
+        .sort()
+        .at(-1) ?? null;
 
-    // The first day: the owner's, else the day after an earlier connection's last line, else the recorded cutover date, else the first day of the book.
+    // The first day: the owner's, else the day after the latest covered line (earlier connection,
+    // imported statement, or imported history on this account), else cutover, else book start.
     let startOn = input.startOn;
     let afterEarlier = false;
-    if (startOn === undefined && lastEarlier !== null) {
-      startOn = addDays(lastEarlier, 1);
+    if (startOn === undefined && lastCovered !== null) {
+      startOn = addDays(lastCovered, 1);
       afterEarlier = true;
     }
     if (startOn === undefined) {
@@ -311,16 +352,26 @@ async function book(
       notes.push(
         `This replaces the earlier connection of ${replaced.institution} ${replaced.name}${replaced.last4 ? ` ending ${replaced.last4}` : ""}, which had stopped. Its lines stay where they are.`,
       );
-    if (afterEarlier && lastEarlier !== null)
+    if (afterEarlier && lastCovered !== null)
       notes.push(
-        `The first day is ${startOn}, the day after the last line the earlier connection brought (${lastEarlier}), so that nothing is queued twice. A transaction the bank posted late with an earlier date is not read; choose an earlier first day if you need it, and check the lines it brings against what is already there.`,
+        `The first day is ${startOn}, the day after the last line already on ${target.code} ${target.name} (${lastCovered}), so that nothing is queued twice. A transaction the bank posted late with an earlier date is not read; choose an earlier first day if you need it, and check the lines it brings against what is already there.`,
       );
-    else if (earlier.length > 0 && replaced === null)
+    else if (
+      earlierBank.length > 0 &&
+      replaced === null &&
+      lastEarlierBank !== null &&
+      startOn <= lastEarlierBank
+    )
       notes.push(
-        `An earlier connection fed ${target.code} ${target.name} with lines up to ${lastEarlier}. A new connection brings the same transactions with new identifiers, so the ones from your first day to then would be queued twice. Book it again with a first day of ${addDays(lastEarlier as string, 1)} to avoid that.`,
+        `An earlier connection fed ${target.code} ${target.name} with lines up to ${lastEarlierBank}. A new connection brings the same transactions with new identifiers, so the ones from your first day to then would be queued twice. Book it again with a first day of ${addDays(lastEarlierBank, 1)} to avoid that.`,
       );
     for (const other of sources?.sources ?? [])
-      if (other.provider !== PROVIDER && other.ledgerAccountId === target.id && other.batches > 0)
+      if (
+        other.provider !== PROVIDER &&
+        other.ledgerAccountId === target.id &&
+        other.batches > 0 &&
+        (other.lastLineOn === null || startOn <= other.lastLineOn)
+      )
         notes.push(
           `Another source already feeds ${target.code} ${target.name} (${other.provider}, lines from ${other.firstLineOn ?? "?"} to ${other.lastLineOn ?? "?"}). Sources are separate and Rastrata does not match one against the other, so the same transactions would be queued twice for any dates both cover.${
             other.lastLineOn
@@ -335,7 +386,10 @@ async function book(
 
     const updated = store.account(row.accountId);
     if (updated === null) throw new Error("The booked account is missing from its own view");
-    return { account: accountView(updated, labelsOf(chart)), notes };
+    return {
+      account: accountView(updated, labelsOf(chart)),
+      notes: notes.slice(0, 10).map((note) => sanitizeText(note, 700)),
+    };
   });
 }
 
@@ -347,7 +401,14 @@ async function unbook(context: SliceContext, input: { account: string }, operati
     const store = banksStore(service);
     const row = store.account(input.account);
     const unbooked = row?.ledgerAccountId != null;
-    if (unbooked) store.unbook(input.account);
+    if (unbooked) {
+      store.unbook(input.account);
+      const key = accountKeyOf(input.account);
+      if (key !== null) {
+        ingestRuntime(service);
+        replacePending(service.store, PROVIDER, key, [], service.now());
+      }
+    }
     const chart = service.setupState()
       ? await callOperation<AccountList>(context, "accounts.list").catch(() => null)
       : null;

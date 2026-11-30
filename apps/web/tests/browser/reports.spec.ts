@@ -616,7 +616,7 @@ test("by month: a column for each month and the total, every figure the API's, a
   await expect(table.getByRole("columnheader")).toHaveText([
     "Account",
     ...MONTHS.map(monthHeading),
-    "Total · USD",
+    "Total, USD",
   ]);
   // Every figure of the row for Design fees is a figure the API makes for exactly the dates of its column.
   const row = table.getByRole("row", { name: /4000\s+Design fees/ });
@@ -752,7 +752,6 @@ test("a statement downloads as a file that says what it was built from, and prin
 
   await page.emulateMedia({ media: "print" });
   await expect(page.locator(".app-header")).toBeHidden();
-  await expect(page.locator(".app-footer")).toBeHidden();
   await expect(page.locator(".rt-period")).toBeHidden();
   await expect(page.locator(".rt-report-controls")).toBeHidden();
   await expect(page.getByRole("heading", { name: "Profit and loss", level: 1 })).toBeVisible();
@@ -865,7 +864,8 @@ test("both themes and both widths pass the accessibility scan and never scroll t
       "general-ledger",
     ]) {
       await page.goto(`/reports?tab=${tab}&compare=previous-period`);
-      await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(page.locator(".rt-statement, .rt-ledger").first()).toBeVisible();
       await expect(page.getByRole("status").filter({ hasText: /Loading/ })).toHaveCount(0);
       await settle(page, theme);
       await scan(page, `/reports ${tab} (${theme})`);

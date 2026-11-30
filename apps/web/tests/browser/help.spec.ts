@@ -8,26 +8,27 @@ declare global {
 }
 
 // Help, on the build that ships: the list of topics, a topic read from the file the build wrote for it, the
-// one link in the footer of every page, and Search. It reads nothing of a book.
+// one Help icon in the header of every page, and Search. It reads nothing of a book.
 
-const footerHelp = (page: Page) => page.locator(".app-footer").getByRole("link", { name: "Help" });
+const headerHelp = (page: Page) =>
+  page.locator("header.app-header").getByRole("link", { name: "Help", exact: true });
 const fits = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
-test("Help in the footer opens the how-to for the page a person is on, and Back returns to the page", async ({
+test("Help in the header opens the how-to for the page a person is on, and Back returns to the page", async ({
   page,
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/reconcile");
-  await expect(footerHelp(page)).toHaveAttribute("href", "/help/reconcile-an-account");
-  await footerHelp(page).click();
+  await expect(headerHelp(page)).toHaveAttribute("href", "/help/reconcile-an-account");
+  await headerHelp(page).click();
   await expect(page).toHaveURL(/\/help\/reconcile-an-account$/);
   await expect(
     page.getByRole("heading", { level: 1, name: "Reconcile a bank or card account" }),
   ).toBeVisible();
   // The topic's name is the browser tab's, and the text is the how-to's own.
-  await expect(page).toHaveTitle(/^Reconcile a bank or card account · /);
+  await expect(page).toHaveTitle(/^Reconcile a bank or card account — /);
   await expect(page.getByRole("heading", { level: 2, name: "What you need" })).toBeVisible();
   await expect(page.locator(".rt-prose").first()).toContainText(
     "A reconciliation checks one account in your books against a statement",
@@ -43,9 +44,9 @@ test("Help in the footer opens the how-to for the page a person is on, and Back 
   await expect(page).toHaveURL(/\/reconcile$/);
   // A page of several tools opens the tool's own topic; one with no how-to opens the list.
   await page.goto("/tax?tab=vendors");
-  await expect(footerHelp(page)).toHaveAttribute("href", "/help/track-1099-vendors");
+  await expect(headerHelp(page)).toHaveAttribute("href", "/help/track-1099-vendors");
   await page.goto("/settings/workspace");
-  await expect(footerHelp(page)).toHaveAttribute("href", "/help");
+  await expect(headerHelp(page)).toHaveAttribute("href", "/help");
   expect(errors).toEqual([]);
 });
 
@@ -54,7 +55,7 @@ test("the list has every topic under its place, one link a row, and a topic link
 }) => {
   await page.goto("/help");
   await expect(page.getByRole("heading", { level: 1, name: "Help" })).toBeVisible();
-  await expect(page).toHaveTitle(/^Help · /);
+  await expect(page).toHaveTitle(/^Help — /);
   const groups = page.locator(".rt-index-groups > section");
   await expect(groups.getByRole("heading", { level: 2 })).toHaveText([
     "Getting started",
@@ -83,8 +84,8 @@ test("the list has every topic under its place, one link a row, and a topic link
     page.getByRole("heading", { level: 1, name: "How Rastrata books Stripe" }),
   ).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true);
-  // The footer's Help is the way back to the list from a topic.
-  await page.getByRole("contentinfo").getByRole("link", { name: "Help", exact: true }).click();
+  // The header's Help is the way back to the list from a topic.
+  await page.locator("header.app-header").getByRole("link", { name: "Help", exact: true }).click();
   await expect(page).toHaveURL(/\/help$/);
 });
 
@@ -94,11 +95,11 @@ test("a link to one heading lands on it, a command can be copied, and a topic th
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/journal");
-  await expect(footerHelp(page)).toHaveAttribute(
+  await expect(headerHelp(page)).toHaveAttribute(
     "href",
     "/help/work-through-the-inbox#all-transactions",
   );
-  await footerHelp(page).click();
+  await headerHelp(page).click();
   const heading = page.getByRole("heading", { level: 2, name: "All transactions" });
   await expect(heading).toBeInViewport();
   // A command is set apart with Copy, which puts exactly the command on the clipboard and says so.
@@ -114,7 +115,7 @@ test("a link to one heading lands on it, a command can be copied, and a topic th
   await expect(
     page.getByRole("heading", { level: 1, name: "There is no such topic" }),
   ).toBeVisible();
-  await page.locator("#main").getByRole("link", { name: "See every topic" }).click();
+  await page.locator("#main").getByRole("link", { name: "All topics" }).click();
   await expect(page).toHaveURL(/\/help$/);
 });
 

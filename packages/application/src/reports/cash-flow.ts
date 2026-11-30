@@ -66,6 +66,15 @@ function plural(count: number, one: string, many: string): string {
   return count === 1 ? one : many;
 }
 
+const clip = (text: string, max: number): string =>
+  text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
+
+const listAccounts = (items: readonly ChartAccount[]): string =>
+  `${items
+    .slice(0, 5)
+    .map((account) => `${account.code} ${account.name}`)
+    .join(", ")}${items.length > 5 ? ", and more" : ""}`;
+
 /** Classify every balance-sheet account's change in one column.
  *
  * Because each journal balances, the changes of all accounts over a range sum to zero, so
@@ -130,22 +139,26 @@ function classify(
   if (untagged.length > 0)
     warnings.push({
       code: "unclassified_accounts",
-      message: `${untagged.length} ${plural(untagged.length, "account has", "accounts have")} activity in this range and no cash-flow tag (${untagged
-        .slice(0, 5)
-        .map((account) => `${account.code} ${account.name}`)
-        .join(
-          ", ",
-        )}${untagged.length > 5 ? ", and more" : ""}). Their changes are shown under Not classified, not in operating, investing or financing, until they are tagged in your chart of accounts.`,
+      message: clip(
+        `${untagged.length} ${plural(untagged.length, "account has", "accounts have")} activity in this range and no cash-flow tag (${listAccounts(untagged)}). Their changes are shown under Not classified, not in operating, investing or financing, until they are tagged in your chart of accounts.`,
+        1000,
+      ),
     });
   if (notCash.length > 0)
     warnings.push({
       code: "cash_tag_not_an_asset",
-      message: `${notCash.map((account) => `${account.code} ${account.name}`).join(", ")} ${plural(notCash.length, "is", "are")} tagged cash but ${plural(notCash.length, "is", "are")} not an asset account, so ${plural(notCash.length, "it is", "they are")} treated as not classified.`,
+      message: clip(
+        `${listAccounts(notCash)} ${plural(notCash.length, "is", "are")} tagged cash but ${plural(notCash.length, "is", "are")} not an asset account, so ${plural(notCash.length, "it is", "they are")} treated as not classified.`,
+        1000,
+      ),
     });
   if (ignored.length > 0)
     warnings.push({
       code: "tag_ignored",
-      message: `${ignored.map((account) => `${account.code} ${account.name}`).join(", ")} ${plural(ignored.length, "carries", "carry")} a cash-flow tag, which has no effect: income and expense accounts are already in net income.`,
+      message: clip(
+        `${listAccounts(ignored)} ${plural(ignored.length, "carries", "carry")} a cash-flow tag, which has no effect: income and expense accounts are already in net income.`,
+        1000,
+      ),
     });
   return { netIncome, contributions, cash, warnings };
 }
@@ -154,10 +167,14 @@ function classify(
  * not a puzzle: it holds the opening balances, which the statement reads as where the books start. */
 function startingPosition(effect: OpeningEffect): ReportWarning[] {
   if (effect.dates.length === 0) return [];
+  const dates = `${effect.dates.slice(0, 5).join(", ")}${effect.dates.length > 5 ? ", and more" : ""}`;
   return [
     {
       code: "opening_position",
-      message: `The opening balances dated ${effect.dates.join(", ")} are the position the books start from, so they are in the cash at the start of the period and in none of the activity below.`,
+      message: clip(
+        `The opening balances dated ${dates} are the position the books start from, so they are in the cash at the start of the period and in none of the activity below.`,
+        1000,
+      ),
     },
   ];
 }
@@ -262,7 +279,11 @@ export function compileCashFlow(
     basis: context.basis,
     fiscalYear: range.fiscalYear,
   };
-  const warnings = [...figures.warnings, ...startingPosition(position), ...comparisonWarnings];
+  const warnings = [
+    ...figures.warnings,
+    ...startingPosition(position),
+    ...comparisonWarnings,
+  ].slice(0, 16);
   if (figures.cash.length === 0) return unavailable(base, warnings);
 
   // Lines: the union of the accounts that moved in either column, in chart order.

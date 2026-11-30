@@ -74,6 +74,29 @@ emit.event({
 });
 ```
 
+## Pending authorizations (`emit.pendingLine`)
+
+Bank and card connectors that expose unsettled authorizations can emit them separately on `PullBatch.pendingLines` with `replacePending: true`. Rastrata renders them read-only at the top of **For review** until they clear into settled `BankLine` items (or disappear if voided), and never counts them in balances or the general ledger.
+
+```ts
+yield {
+  sourceKey: "mercury:acct_1",
+  raw,
+  lines: clearedLines,
+  pendingLines: pendingTxs.map((tx) =>
+    emit.pendingLine({
+      accountKey: "mercury:acct_1",
+      providerId: tx.id,
+      date: tx.createdAt.slice(0, 10),
+      amount: money.fromCents(Math.round(tx.amount * 100)),
+      currency: "USD",
+      description: tx.counterpartyName,
+    }),
+  ),
+  replacePending: true,
+};
+```
+
 ## Test all five invariants in one call
 
 ```ts

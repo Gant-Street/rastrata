@@ -294,7 +294,7 @@ function inspectZip(bytes: Uint8Array, options: InspectOptions): FileFacts {
   const zipDetails: DetailFacts = { zip: { entries, names, unsafeNames, workbook } };
   if (workbook && unsafeNames === 0) {
     try {
-      const table = sheetTable(bytes);
+      const table = sheetTable(bytes, { preferSheet: /^bank statement$/i });
       const filled = table.records.some((record) =>
         record.fields.some((field) => field.trim() !== ""),
       );
@@ -368,9 +368,18 @@ function headerOf(table: CsvTable): number {
     if (!record) continue;
     const filled = record.fields.map((field) => field.trim()).filter((field) => field !== "");
     if (filled.length < 2) continue;
-    if (filled.some((cell) => isNumericCell(cell) || isDateLike(cell) || cell.length > 60))
+    const signals = signalsOf(record.fields);
+    if (signals.recognised < 2) continue;
+    // Comparative reports (such as Xero's Trial Balance) put a date like "Dec 31, 2024" in an extra
+    // header column alongside several named columns; keep those header rows when at least 3 columns match.
+    if (
+      filled.some(
+        (cell) =>
+          isNumericCell(cell) || (signals.recognised < 3 && isDateLike(cell)) || cell.length > 60,
+      )
+    )
       continue;
-    if (signalsOf(record.fields).recognised >= 2) return record.number;
+    return record.number;
   }
   return first;
 }

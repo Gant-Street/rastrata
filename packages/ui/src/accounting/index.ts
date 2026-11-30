@@ -7,6 +7,51 @@ export { accountingWords } from "./words";
 export { EntryBar, type EntryBarProps } from "./entry-bar";
 export { JournalLines, type JournalLinesProps } from "./journal-lines";
 export { EntrySource, type EntrySourceProps } from "./entry-source";
+export {
+  ATTACHMENT_KIND_LABELS,
+  ATTACHMENT_KIND_OPTIONS,
+  EVIDENCE_ACCEPT,
+  EntryNotes,
+  TAX_TAG_LABELS,
+  TAX_TAG_OPTIONS,
+  type EntryAttachmentItem,
+  type EntryAttachmentKind,
+  type EntryNotesPatch,
+  type EntryNotesProps,
+  type EntryNotesValue,
+  type EntryPayeeOption,
+  type EntryTaxTag,
+  type StagedAttachment,
+  type UploadedEvidenceReceipt,
+} from "./entry-notes";
+export {
+  formatEvidenceDisplay,
+  formatReceiptOcrJson,
+  isOpaqueProviderReference,
+  parseConnectorMemo,
+  triggerBlobDownload,
+  type EvidenceDisplay,
+  type EvidenceDisplayContext,
+  type EvidenceFileData,
+  type LoadEvidence,
+  type ParsedConnectorMemo,
+} from "./evidence-display";
+export {
+  EvidenceViewerDialog,
+  type EvidenceViewerDialogProps,
+  type EvidenceViewerTarget,
+} from "./evidence-viewer";
+export {
+  TransactionDetailDrawer,
+  transactionDrawerWords,
+  type TransactionDrawerAction,
+  type TransactionDrawerCorrection,
+  type TransactionDrawerEntry,
+  type TransactionDrawerLine,
+  type TransactionDrawerLink,
+  type TransactionDrawerPreview,
+  type TransactionDrawerProps,
+} from "./transaction-drawer";
 export { entryWords } from "./entry-words";
 export {
   blankEntryLine,
@@ -46,8 +91,10 @@ export {
   CloseCard,
   ClosedMonths,
   CloseLead,
+  CloseTabs,
   CloseYear,
   type CloseCardProps,
+  type CloseTab,
   type ClosedMonth,
 } from "./close-books";
 export { chartWords } from "./chart-words";

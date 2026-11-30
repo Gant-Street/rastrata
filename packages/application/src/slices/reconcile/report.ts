@@ -22,6 +22,7 @@ import {
   type ReportLine,
 } from "../../reconcile/report.ts";
 import { compareCodes } from "../../reports/chart.ts";
+import { proseDate } from "../../reports/dates.ts";
 import type { ApplicationService } from "../../service.ts";
 import { accountPostingsAt, clip } from "./book.ts";
 import { accountOf, recordHash, voidOut } from "./reconciliations.ts";
@@ -108,7 +109,7 @@ function reportFor(
   if (revision > state.bookRevision)
     throw new ApplicationError(
       "reconcile_report_unavailable",
-      `This reconciliation finished at book revision ${revision}, but the books this service holds are at revision ${state.bookRevision}. A report is read at the revision a reconciliation finished at, so it cannot be made until the books are whole again.`,
+      "This reconciliation was finished on a newer state of the books than this service currently holds, so its report cannot be built until the books catch up.",
       409,
     );
 
@@ -282,7 +283,7 @@ export async function finishedReports(
       if (!(error instanceof ApplicationError)) throw error;
       throw new ApplicationError(
         error.code,
-        `The reconciliation of ${row.account_code} for the statement ending ${row.statement_date} (${row.id}): ${error.message}`,
+        `The reconciliation of ${row.account_code} for the statement ending ${proseDate(row.statement_date)}: ${error.message}`,
         error.status,
       );
     }

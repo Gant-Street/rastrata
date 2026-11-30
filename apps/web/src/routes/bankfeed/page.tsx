@@ -13,6 +13,7 @@ import {
   PageHeader,
 } from "@rastrata/ui";
 import { createMemo, createSignal, onMount, Show } from "solid-js";
+import { AppLink } from "../../app-link";
 import {
   ApplicationRequestError,
   BrowserApplicationClient,
@@ -66,8 +67,12 @@ export function BankfeedPage() {
   const client = new BrowserApplicationClient(window.localStorage);
   // Every read is held in plain signals (see loader.ts): the page is never suspended, so the control a
   // person just used keeps its focus when the figures are read again.
-  const status = createLoader(() => client.read("bankfeed.status", {}));
-  const chart = createLoader(() => client.read("accounts.list", {}));
+  const status = createLoader(() => client.read("bankfeed.status", {}), {
+    peek: () => client.peek("bankfeed.status", {}),
+  });
+  const chart = createLoader(() => client.read("accounts.list", {}), {
+    peek: () => client.peek("accounts.list", {}),
+  });
 
   const [connecting, setConnecting] = createSignal(false);
   const [connectFailure, setConnectFailure] = createSignal<string | null>(null);
@@ -311,7 +316,7 @@ export function BankfeedPage() {
         fallback={
           <Notice title={words.noBookTitle} tone="review">
             <p>{words.noBook}</p>
-            <a href="/">{words.home}</a>
+            <AppLink href="/">{words.home}</AppLink>
           </Notice>
         }
       >

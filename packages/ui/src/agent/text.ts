@@ -9,11 +9,11 @@ import type {
 } from "./types";
 import { permissionWords, words } from "./words";
 
-/** The three choices, in the order the page offers them: the usual one first. */
+/** The three choices, in the order the page offers them: Auto (full access) first as the default. */
 export const AGENT_CHOICES: readonly AgentChoice[] = [
+  { id: "auto", permissions: ["read", "draft", "post", "configure", "correct", "close"] },
   { id: "draft", permissions: ["read", "draft"] },
   { id: "read-only", permissions: ["read"] },
-  { id: "auto", permissions: ["read", "draft", "post", "configure", "correct", "close"] },
 ];
 
 /** The choices a person may give: those whose every permission they hold themselves. */
@@ -49,7 +49,7 @@ export function connectCommand(code: string, origin?: string | undefined): strin
 
 /** The command on a computer that runs the service itself: no code, since its owner is the one asking. */
 export const localConnectCommand = (choice: AgentChoiceId): string =>
-  choice === "draft" ? "rastrata connect" : `rastrata connect --preset ${choice}`;
+  choice === "auto" ? "rastrata connect" : `rastrata connect --preset ${choice}`;
 
 /** The rows of the list from the tokens of a book: those that work, and those that ran out in the last
  * thirty days (so that an agent that stopped is explained). One a person revoked is their own doing. */
@@ -87,5 +87,5 @@ export function connectedLine(row: AgentConnectedRow, now: Date): string {
       parts.push(words.ends(formatDate(row.expiresAt)));
   }
   if (row.owner) parts.push(row.owner);
-  return parts.join(" · ");
+  return parts.join(" — ");
 }

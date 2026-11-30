@@ -1,55 +1,74 @@
-import { createUniqueId, For, type JSX, Show } from "solid-js";
+import { For, type JSX, Show } from "solid-js";
+import { buttonAttrs } from "../button";
 import { formatDate, formatDateRange, formatMonth, moneyDifference } from "../format";
+import { EmptyState } from "../kit";
+import { UiLink } from "../kit/link";
 import { Money } from "../money";
 import { Notice, Status } from "../notice";
 import { ReportBusy } from "../reports/report-state";
-import { SelectField } from "../select-field";
+import type { SegmentOption } from "../segment";
 import { salesPeriodLabel } from "./logic";
 import type { TaxSalesData, TaxSalesPeriodKind } from "./types";
 import { SAID_BY_THE_CHECKS, TaxWarnings } from "./warnings";
 import { words } from "./words";
 
-const PERIOD_ITEMS = [
+/** The periods a sales tax year is read by: the segmented control in the row of choices. */
+export const SALES_PERIODS: readonly SegmentOption<TaxSalesPeriodKind>[] = [
   { value: "month", label: words.periodMonth },
   { value: "quarter", label: words.periodQuarter },
   { value: "year", label: words.periodYear },
-] as const;
+];
 
 /** The sales tax account's year: what the books recorded as collected and as paid or returned, period by
  * period, with the balance, beside what Stripe reported on the payouts booked in the same period. It
- * never says what is owed. What Rastrata does not know (rates, which sales are taxable, where to file,
- * when a return is due) and how the figures are read are in the files it downloads and in Help. */
+ * never says what is owed. The periods are chosen in the row of choices above it and the downloads are in
+ * its Export menu. What Rastrata does not know (rates, which sales are taxable, where to file, when a
+ * return is due) and how the figures are read are in the files it downloads and in Help. A book with no
+ * sales tax account says so, with the way to tag one. */
 export function TaxSalesView(props: {
   data: TaxSalesData;
-  period: TaxSalesPeriodKind;
   busy?: boolean | undefined;
-  onPeriod: (period: TaxSalesPeriodKind) => void;
   /** A link to the account's activity for a period's dates. */
   activityHref?: ((accountId: string, from: string, to: string) => string) | undefined;
   accountsHref?: string | undefined;
   renderLink?: ((href: string, children: JSX.Element) => JSX.Element) | undefined;
-  exportControls?: JSX.Element;
+  /** Warning codes already surfaced above this view (so each finding is stated once). */
+  omitWarnings?: readonly string[] | undefined;
 }) {
-  const titleId = createUniqueId();
   const link = (href: string, children: JSX.Element) =>
-    props.renderLink ? props.renderLink(href, children) : <a href={href}>{children}</a>;
+    props.renderLink ? (
+      props.renderLink(href, children)
+    ) : (
+      <UiLink {...buttonAttrs({ variant: "secondary", size: "sm" })} href={href}>
+        {children}
+      </UiLink>
+    );
   const first = () => props.data.accounts[0];
   const showStripe = () => props.data.stripe.read && props.data.stripe.payouts > 0;
+  const omitted = () => props.omitWarnings ?? SAID_BY_THE_CHECKS;
+  const taxNotReportedAlreadyShown = () =>
+    omitted().includes("stripe_tax_not_reported") ||
+    props.data.warnings.some((warning) => warning.code === "stripe_tax_not_reported");
   return (
     <ReportBusy busy={props.busy ?? false}>
       <div class="rt-tax-sales">
-        <TaxWarnings warnings={props.data.warnings} omit={SAID_BY_THE_CHECKS} />
+        <TaxWarnings warnings={props.data.warnings} omit={omitted()} />
         <Show
           when={props.data.accounts.length > 0}
           fallback={
-            <section class="rt-tax-noaccount" aria-labelledby={titleId}>
-              <h3 id={titleId}>{words.salesNoAccountTitle}</h3>
-              <p>{words.salesNoAccount}</p>
-              <Show when={props.accountsHref}>
-                <p>{link(props.accountsHref as string, words.unmappedFix)}</p>
-              </Show>
+            <div class="rt-tax-noaccount">
+              <EmptyState
+                mark="tax-folder"
+                title={words.salesNoAccountTitle}
+                headingLevel={2}
+                action={
+                  props.accountsHref ? link(props.accountsHref, words.unmappedFix) : undefined
+                }
+              >
+                {words.salesNoAccount}
+              </EmptyState>
               <Show when={props.data.candidates.length > 0}>
-                <h4>{words.salesCandidates}</h4>
+                <h3>{words.salesCandidates}</h3>
                 <ul class="rt-tax-candidates">
                   <For each={props.data.candidates}>
                     {(candidate) => (
@@ -64,28 +83,20 @@ export function TaxSalesView(props: {
                   </For>
                 </ul>
               </Show>
-            </section>
+            </div>
           }
         >
-          <div class="rt-tax-salescontrols">
-            <SelectField
-              label={words.salesPeriodLabel}
-              items={PERIOD_ITEMS}
-              value={props.period}
-              onChange={(value) => props.onPeriod(value as TaxSalesPeriodKind)}
-            />
-            <p class="rt-hint" data-facts="">
-              {words.salesAccounts}:{" "}
-              <For each={props.data.accounts}>
-                {(account, index) => (
-                  <>
-                    <Show when={index() > 0}>, </Show>
-                    <span class="rt-code">{account.code}</span> {account.name}
-                  </>
-                )}
-              </For>
-            </p>
-          </div>
+          <p class="rt-hint rt-tax-salesaccount" data-facts="">
+            {words.salesAccounts}:{" "}
+            <For each={props.data.accounts}>
+              {(account, index) => (
+                <>
+                  <Show when={index() > 0}>, </Show>
+                  <span class="rt-code">{account.code}</span> {account.name}
+                </>
+              )}
+            </For>
+          </p>
           <section
             class="rt-table-scroll"
             tabindex={0}
@@ -132,18 +143,20 @@ export function TaxSalesView(props: {
                           when={props.activityHref && first()}
                           fallback={salesPeriodLabel(period, formatMonth, formatDate)}
                         >
-                          <a
-                            href={props.activityHref?.(
-                              first()?.accountId ?? "",
-                              period.from,
-                              period.to,
-                            )}
+                          <UiLink
+                            href={
+                              props.activityHref?.(
+                                first()?.accountId ?? "",
+                                period.from,
+                                period.to,
+                              ) ?? ""
+                            }
                           >
                             {salesPeriodLabel(period, formatMonth, formatDate)}
                             <span class="rt-sr-only">
                               , {words.salesActivity(first()?.code ?? "", first()?.name ?? "")}
                             </span>
-                          </a>
+                          </UiLink>
                         </Show>
                         <small>{formatDateRange(period.from, period.to)}</small>
                       </th>
@@ -214,13 +227,12 @@ export function TaxSalesView(props: {
           <Show when={!props.data.stripe.read}>
             <Notice title={words.salesStripeNotRead} tone="review" role="status" />
           </Show>
-          <Show when={(props.data.stripe.taxNotReported ?? 0) > 0}>
+          <Show when={(props.data.stripe.taxNotReported ?? 0) > 0 && !taxNotReportedAlreadyShown()}>
             <p class="rt-hint" data-facts="">
               {words.salesStripeTaxNotReported(props.data.stripe.taxNotReported ?? 0)}
             </p>
           </Show>
         </Show>
-        <div class="rt-tax-exports">{props.exportControls}</div>
       </div>
     </ReportBusy>
   );

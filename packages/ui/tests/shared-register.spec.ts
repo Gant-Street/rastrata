@@ -22,7 +22,7 @@ test("successive saves use the last confirmed entry and retain both history even
   for (const value of ["First reference", "Second reference"]) {
     await expect(page.getByText(`Draft reference saved: ${value}`, { exact: true })).toBeVisible();
   }
-  await page.getByRole("button", { name: "Back to entries" }).click();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("button", { name: "Second reference", exact: true }).click();
   await expect(reference).toHaveValue("Second reference");
   await expect(
@@ -37,7 +37,7 @@ test("shared inspector preserves split lines, exact amounts, currency and suppli
   await expect(page.getByRole("columnheader", { name: "Amount" })).toBeVisible();
   await page.getByRole("button", { name: "Equipment and supplies", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "EUR-001", exact: true });
-  const lines = dialog.getByRole("table", { name: "Posted entry lines · EUR" });
+  const lines = dialog.getByRole("table", { name: "Posted entry lines (EUR)" });
   await expect(lines.locator("tbody tr")).toHaveCount(3);
   // A line is on one side: the other cell is blank, not a dash and not 0.00.
   await expect(lines.locator("tbody tr").nth(0).locator("td")).toHaveText([
@@ -57,10 +57,8 @@ test("shared inspector preserves split lines, exact amounts, currency and suppli
   await expect(lines.locator("tfoot td").first()).toHaveText("9,007,199,254,741.03");
   await expect(dialog.getByText("Imported by Finance team")).toBeVisible();
   await expect(dialog.getByText(/Alex Morgan|USD/)).toHaveCount(0);
-  await expect(dialog.getByRole("textbox", { name: "Reference", exact: true })).toHaveAttribute(
-    "readonly",
-    "",
-  );
+  await expect(dialog.getByRole("textbox", { name: "Reference", exact: true })).toHaveCount(0);
+  await expect(dialog.getByText("Equipment and supplies")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Save draft" })).toHaveCount(0);
 });
 
@@ -79,7 +77,7 @@ test("an uncertain save preserves the reference without offering blind retry", a
   await expect(reference).toHaveValue("Awaiting confirmation");
   await expect(reference).toBeDisabled();
   await expect(page.getByRole("button", { name: "Save draft", exact: true })).toBeDisabled();
-  await page.getByRole("button", { name: "Back to entries" }).click();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
   const leave = page.getByRole("alertdialog");
   await expect(leave.getByText("Save outcome not confirmed", { exact: true })).toBeVisible();
   await expect(leave.getByRole("button", { name: "Save and leave" })).toBeDisabled();

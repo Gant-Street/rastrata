@@ -283,7 +283,8 @@ test("a book that does not tag the sales tax account is told what to do, and not
   expect(paths).not.toContain("tax/sales-tax-postings.csv");
   const check = pack.checks.find((entry: Json) => entry.key === "sales");
   expect(check).toMatchObject({ status: "unknown", href: "/accounts" });
-  expect(check.detail).toContain("tax.sales");
+  expect(check.detail).toContain("marked for sales tax");
+  expect(check.detail).not.toContain("tax.sales");
   // The README still lists the check, in the words a person reads.
   const readme = pack.files.find((entry: Json) => entry.path === "README.md").content as string;
   expect(readme).toContain("**Sales tax** (could not be checked)");

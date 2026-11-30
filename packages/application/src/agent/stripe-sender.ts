@@ -341,6 +341,9 @@ export interface StripeGetOptions {
 
 /** One read of Stripe, trying again when Stripe is limiting requests or has a fault. Any other answer is returned as it is: the book says what a refusal means, as the sync does. */
 export function stripeGetter(options: StripeGetOptions): SenderDeps["get"] {
+  // Call fetch as a standalone function (never as options.fetch(...)) so Cloudflare Workers'
+  // native globalThis.fetch never throws "TypeError: Illegal invocation" from a non-global `this`.
+  const send = options.fetch;
   const sleep = options.sleep ?? sleepFor;
   const attempts = options.attempts ?? 4;
   const backoff = options.backoffMs ?? 250;
@@ -355,7 +358,7 @@ export function stripeGetter(options: StripeGetOptions): SenderDeps["get"] {
       if (attempt > 1) await sleep(backoff * 2 ** (attempt - 2));
       let response: Response;
       try {
-        response = await options.fetch(`${STRIPE_WIRE.origin}${request}`, {
+        response = await send(`${STRIPE_WIRE.origin}${request}`, {
           method: "GET",
           headers: {
             authorization: `Bearer ${options.key}`,
@@ -364,13 +367,19 @@ export function stripeGetter(options: StripeGetOptions): SenderDeps["get"] {
             "user-agent": "rastrata-stripe-connection/1",
             ...(options.account === undefined ? {} : { "stripe-account": options.account }),
           },
-          redirect: "error",
+          // Cloudflare Workers does not support `redirect: "error"`; use `"manual"` and refuse 3xx explicitly.
+          redirect: "manual",
           signal: AbortSignal.timeout(30_000),
         });
       } catch {
         last = "Stripe could not be reached.";
         continue;
       }
+      if (response.status >= 300 && response.status < 400)
+        throw new PullError(
+          "stripe_unreachable",
+          "Stripe redirected a read, which is never followed.",
+        );
       let body: Uint8Array;
       try {
         body = new Uint8Array(await response.arrayBuffer());

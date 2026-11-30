@@ -1,6 +1,13 @@
 import { PluginError } from "./errors.ts";
 import { fromCents, isMoney, toCents } from "./money.ts";
-import type { BalanceCheck, BankLine, IngestLine, LedgerEvent, PluginManifest } from "./types.ts";
+import type {
+  BalanceCheck,
+  BankLine,
+  IngestLine,
+  LedgerEvent,
+  PendingLine,
+  PluginManifest,
+} from "./types.ts";
 
 /** Validation rules shared by `definePlugin()`, `emit`, and `testPlugin()`.
  * Every diagnostic carries a field path and an actionable fix hint. */
@@ -312,6 +319,45 @@ function validateBankLine(line: BankLine, prefix: string, issues: ValidationIssu
       hint: "Pass the provider's memo/payee text or a fallback identifier.",
     });
   }
+  if (line.memo !== undefined && line.memo.length > 2000) {
+    issues.push({
+      code: "invalid_line",
+      field: `${prefix}.memo`,
+      message: "BankLine memo exceeds 2,000 characters.",
+      hint: "Truncate memos or OCR summaries to at most 2,000 characters.",
+    });
+  }
+  if (line.attachments !== undefined) {
+    if (line.attachments.length > 10) {
+      issues.push({
+        code: "invalid_line",
+        field: `${prefix}.attachments`,
+        message: "BankLine may carry at most 10 attachments.",
+        hint: "Attach only the primary supporting receipts/invoices (up to 10 per line).",
+      });
+    }
+    const validKinds = new Set(["receipt", "invoice", "check_image", "contract", "other"]);
+    for (let i = 0; i < line.attachments.length; i += 1) {
+      const att = line.attachments[i];
+      if (!att) continue;
+      if (!/^[0-9a-f]{64}$/.test(att.sha256)) {
+        issues.push({
+          code: "invalid_line",
+          field: `${prefix}.attachments[${i}].sha256`,
+          message: `Invalid attachment sha256 "${att.sha256}".`,
+          hint: "Upload supporting files through ctx.evidence.upload() to obtain a 64-char hex SHA-256.",
+        });
+      }
+      if (!validKinds.has(att.kind)) {
+        issues.push({
+          code: "invalid_line",
+          field: `${prefix}.attachments[${i}].kind`,
+          message: `Invalid attachment kind "${String(att.kind)}".`,
+          hint: 'Use one of: "receipt", "invoice", "check_image", "contract", "other".',
+        });
+      }
+    }
+  }
 }
 
 function validateLedgerEvent(
@@ -421,6 +467,59 @@ function validateLedgerEvent(
       hint: "Ensure all legs sum to 0.00 (positive = debit, negative = credit). Check fee, tax, or refund legs before emitting.",
     });
   }
+}
+
+export function validatePendingLine(line: PendingLine, prefix = "pendingLine"): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  if (!line.accountKey.trim()) {
+    issues.push({
+      code: "invalid_line",
+      field: `${prefix}.accountKey`,
+      message: "PendingLine accountKey cannot be empty.",
+      hint: "Match the accountKey used on settled BankLine items for the same account.",
+    });
+  }
+  if (!line.providerId.trim()) {
+    issues.push({
+      code: "invalid_line",
+      field: `${prefix}.providerId`,
+      message: "PendingLine requires a non-empty providerId.",
+      hint: "Pass the provider's unique authorization or transaction ID so pending holds clear automatically when settled.",
+    });
+  }
+  if (!isCalendarDate(line.date)) {
+    issues.push({
+      code: "invalid_date",
+      field: `${prefix}.date`,
+      message: `Invalid pending date "${line.date}".`,
+      hint: 'Format dates as real calendar YYYY-MM-DD strings (e.g. "2026-09-09").',
+    });
+  }
+  if (!isMoney(line.amount)) {
+    issues.push({
+      code: "invalid_money",
+      field: `${prefix}.amount`,
+      message: `Invalid pending amount "${line.amount}".`,
+      hint: 'Use a signed two-decimal string (e.g. "-42.50") via money.fromCents().',
+    });
+  }
+  if (!CURRENCY_PATTERN.test(line.currency)) {
+    issues.push({
+      code: "invalid_line",
+      field: `${prefix}.currency`,
+      message: `Invalid ISO 4217 currency "${line.currency}".`,
+      hint: 'Use a 3-letter uppercase code such as "USD".',
+    });
+  }
+  if (!line.description.trim()) {
+    issues.push({
+      code: "invalid_line",
+      field: `${prefix}.description`,
+      message: "PendingLine description cannot be empty.",
+      hint: "Pass the merchant descriptor or name.",
+    });
+  }
+  return issues;
 }
 
 export function validateBalanceCheck(check: BalanceCheck, prefix = "balance"): ValidationIssue[] {

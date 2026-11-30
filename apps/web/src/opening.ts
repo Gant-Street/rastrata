@@ -1,8 +1,8 @@
 /** What the page reads before it draws itself, so that it is drawn once and whole: the book (its name is in the
  * header, and whether it is set up decides which page Home is), who is signed in and their place in the workspace
- * (the footer), what the service says of itself, and where the workspace stands with its subscription (the banner
- * under the header). Without it the header was drawn first and each of these arrived in its own time: the name of
- * the business came half a second late and pushed the navigation sideways, the footer wrote itself in two steps,
+ * (the account menu), what the service says of itself, and where the workspace stands with its subscription (the
+ * banner under the header). Without it the header was drawn first and each of these arrived in its own time: the name
+ * of the business came half a second late and pushed the navigation sideways, the footer (since removed) wrote itself in two steps,
  * and Home showed a placeholder, then its title, then another placeholder (the founder, 2026-11-19: "I notice that
  * my business name pops in on load. I don't want any pop in in the app. It's not professional.").
  *

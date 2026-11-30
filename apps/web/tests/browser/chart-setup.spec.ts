@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import axe from "axe-core";
-import { chartRow, openAccount, openAccountDetails, showWholeChart } from "../support/chart";
+import { chartRow, openAccount, showWholeChart } from "../support/chart";
 import { shown } from "../support/shown";
 import { pick, putAway } from "../support/pick";
 import { chooseRadio } from "../support/accounting";
@@ -46,11 +46,18 @@ const fitsWidth = (page: Page) =>
 /** The review step's one Create book, at the foot after the folded chart. */
 const createBook = (page: Page) => page.getByRole("button", { name: "Create book", exact: true });
 
-/** The chart is folded under its heading on the review step: open it to look at or edit the accounts. */
+/** The chart opens in a sheet at the side of the review step: open it to read the accounts. */
 async function openChart(page: Page): Promise<void> {
-  const toggle = page.getByRole("button", { name: /^Chart of accounts \(\d+ accounts\)$/ });
-  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const sheet = page.getByRole("dialog", { name: /^Chart of accounts \(\d+ accounts\)$/ });
+  if ((await sheet.count()) === 0)
+    await page.getByRole("button", { name: /^Preview chart \(\d+\)$/ }).click();
+  await expect(sheet).toBeVisible();
+}
+
+/** Close the chart's sheet, back to the review. */
+async function closeChart(page: Page): Promise<void> {
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 }
 
 test("the setup wizard builds a Schedule C online business, with the keyboard, and the book keeps every tag", async ({
@@ -180,6 +187,7 @@ test("the setup wizard builds a Schedule C online business, with the keyboard, a
     await openChart(page);
     await expect(row("1100")).toContainText("Stripe balance");
     await expect(row("1200")).toHaveCount(0);
+    await closeChart(page);
     await page.getByRole("button", { name: "Back", exact: true }).click();
     await chooseRadio(page, "Accrual");
     await page.getByRole("button", { name: "Continue", exact: true }).click();
@@ -187,6 +195,7 @@ test("the setup wizard builds a Schedule C online business, with the keyboard, a
     await expect(row("1200")).toContainText("Accounts receivable");
     await expect(row("6000")).toContainText("Advertising and marketing");
     // And back to cash: the receivable has no place in a cash book.
+    await closeChart(page);
     await page.getByRole("button", { name: "Back", exact: true }).click();
     await chooseRadio(page, "Cash");
     await page.getByRole("button", { name: "Continue", exact: true }).click();
@@ -195,6 +204,7 @@ test("the setup wizard builds a Schedule C online business, with the keyboard, a
     // No bank or card line is in a chart: those are made from what the person brings.
     await expect(row("1000")).toHaveCount(0);
     await expect(row("2000")).toHaveCount(0);
+    await closeChart(page);
   });
 
   await test.step("step 4: the review says when the books start, and nothing about the calendar was asked", async () => {
@@ -208,7 +218,7 @@ test("the setup wizard builds a Schedule C online business, with the keyboard, a
 
   await test.step("step 4: the chart is a list to read, each account with its tax line, nothing to edit and nothing internal", async () => {
     await openChart(page);
-    const fold = page.locator(".rt-details-body");
+    const fold = page.getByRole("dialog");
     // Two short sentences and the list: which form the lines are on, and that nothing here is final.
     await expect(fold).toContainText(
       "Tax lines are from Schedule C. You can change any account later.",
@@ -231,17 +241,15 @@ test("the setup wizard builds a Schedule C online business, with the keyboard, a
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await fitsWidth(page)).toBe(true);
     await page.setViewportSize({ width: 1280, height: 900 });
+    await closeChart(page);
   });
 
-  await test.step("step 4 is kind to a keyboard: the chart is folded, so Create book is three stops from the heading", async () => {
+  await test.step("step 4 is kind to a keyboard: the chart is in its sheet, so Create book is three stops from the heading", async () => {
     const button = createBook(page);
     await expect(button).toHaveCount(1);
     await expect(button).toBeEnabled();
-    // Fold the chart again, as a person first sees it: the accounts are out of the way.
-    const toggle = page.getByRole("button", { name: /^Chart of accounts/ });
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await expect(page.locator(".rt-chart-preview")).toBeHidden();
+    // The chart is closed, as a person first sees it: the accounts are out of the way.
+    await expect(page.locator(".rt-chart-preview")).toHaveCount(0);
     // Safari does not Tab to buttons unless the person turns that on.
     if (browserName === "webkit") return;
     await page.getByRole("heading", { name: "Step 4 of 4: Review and create" }).focus();
@@ -285,7 +293,7 @@ test("the setup wizard builds a Schedule C online business, with the keyboard, a
       page.getByText("Account 4000: Gross receipts or sales (line 1) takes an income account."),
     ).toBeVisible();
     await expect(page.getByText("The book was not created")).toBeInViewport();
-    await expect(page.getByRole("button", { name: "Resume original request" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Check status" })).toHaveCount(0);
     // The person's choices are all still there.
     await expect(page.getByText("Example Studio LLC", { exact: true })).toBeVisible();
     await page.unroute("**/v1/book.setup");
@@ -297,13 +305,13 @@ test("the setup wizard builds a Schedule C online business, with the keyboard, a
       await route.abort("failed");
     });
     await createBook(page).click();
-    await expect(page.getByRole("button", { name: "Resume original request" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Check status" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Set up your books" })).toHaveCount(0);
     await page.unroute("**/v1/book.setup");
     await page.reload();
-    await page.getByRole("button", { name: "Resume original request" }).click();
+    await page.getByRole("button", { name: "Check status" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Resume original request" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Check status" })).toHaveCount(0);
     // With the book made the header grows the sections and says which book this is, without a reload.
     await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
     await expect(page.locator(".app-book-name")).toHaveText("Example Studio LLC");
@@ -494,11 +502,11 @@ test("the Accounts screen shows every tag, finds accounts, and edits tags from a
     ((await api("accounts.list")).data.accounts as { code: string; tags: object }[]).find(
       (account) => account.code === code,
     )?.tags;
-  /** The tag editor of an account: its own page, Account details, then Edit tags. */
+  /** The tag editor of an account: its own page, header More menu, then Edit tags. */
   const editTags = async (name: string) => {
     await openAccount(page, name);
-    await openAccountDetails(page);
-    await page.getByRole("button", { name: "Edit tags", exact: true }).click();
+    await page.getByRole("button", { name: /^More actions for / }).click();
+    await page.getByRole("menuitem", { name: "Edit tags", exact: true }).click();
   };
   const history = async (id: string) =>
     (await api("accounts.tagHistory", { accountId: id })).data.events as {
@@ -539,8 +547,8 @@ test("the Accounts screen shows every tag, finds accounts, and edits tags from a
   await test.step("every tag is in words in the account's tag editor, and in the books", async () => {
     await editTags("Stripe balance");
     const dialog = page.getByRole("dialog", { name: "Edit tags" });
-    await expect(dialog.getByLabel("Cash-flow class")).toHaveAttribute("data-value", "cash");
-    await expect(dialog.getByLabel("Role key")).toHaveValue("stripe.balance");
+    await expect(dialog.getByLabel("Cash flow")).toHaveAttribute("data-value", "cash");
+    await expect(dialog.getByLabel("Role key")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     expect(await tagsOf("1590")).toMatchObject({ cashFlowClass: "noncash" });
@@ -603,35 +611,37 @@ test("the Accounts screen shows every tag, finds accounts, and edits tags from a
   });
 
   await test.step("editing tags from a date, with the keyboard, keeps the earlier tag for earlier dates", async () => {
-    // On the account's own page, under Account details, from the keyboard.
+    // On the account's own page, via the header More menu, from the keyboard.
     await openAccount(page, "Software and subscriptions");
-    await openAccountDetails(page);
-    const open = page.getByRole("button", { name: "Edit tags", exact: true });
+    const open = page.getByRole("button", { name: /^More actions for / });
     await open.focus();
     await page.keyboard.press("Enter");
+    await page.getByRole("menuitem", { name: "Edit tags", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Edit tags" });
     await expect(dialog).toBeVisible();
-    await expect(
-      dialog.getByRole("heading", { name: "History of this account's tags" }),
-    ).toBeVisible();
-    await expect(dialog.getByText(/Tax line: Schedule C line 27b · Other expenses/)).toBeVisible();
-    await expect(dialog.getByText("Set when the book was created.")).toBeVisible();
     // Only the tag that applies to an expense is offered, and only lines that take an expense.
-    await expect(dialog.getByLabel("Cash-flow class")).toHaveCount(0);
+    await expect(dialog.getByLabel("Cash flow")).toHaveCount(0);
+    await expect(dialog.getByLabel("Role key")).toHaveCount(0);
     await dialog.getByLabel("Tax line", { exact: true }).click();
     await expect(page.getByRole("option").first()).toBeVisible();
     const lines = await page.getByRole("option").allTextContents();
     expect(lines.some((text) => text.startsWith("Line 27b"))).toBe(true);
-    expect(lines.some((text) => text.startsWith("Line 1 ·"))).toBe(false);
+    expect(lines.some((text) => text.startsWith("Line 1 —"))).toBe(false);
     await putAway(page);
     await pick(page, dialog.getByLabel("Tax line", { exact: true }), { value: "scheduleC.line18" });
+    // The history is its own tab.
+    await dialog.getByRole("tab", { name: "History" }).click();
+    await expect(dialog.getByText(/Schedule C line 27b — Other expenses/)).toBeVisible();
+    await expect(dialog.getByText("Set when the book was created")).toBeVisible();
+    await dialog.getByRole("tab", { name: "Tags" }).click();
+    await dialog.getByRole("button", { name: "Change effective date" }).click();
     await dialog.getByLabel("Effective from").fill("2026-07-01");
-    await dialog.getByRole("button", { name: "Save tags" }).click();
-    await expect(dialog.getByText("Tags saved")).toBeVisible();
-    await expect(
-      dialog.getByText(`The tags apply from ${shown.date("2026-07-01")}.`),
-    ).toBeVisible();
-    await expect(dialog.getByText(/Tax line: Schedule C line 18 · Office expense/)).toBeVisible();
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(dialog.getByText("Saved", { exact: true })).toBeVisible();
+    await expect(dialog.getByText(`Applies from ${shown.date("2026-07-01")}.`)).toBeVisible();
+    await dialog.getByRole("tab", { name: "History" }).click();
+    await expect(dialog.getByText(/Schedule C line 18 — Office expense/)).toBeVisible();
+    await dialog.getByRole("tab", { name: "Tags" }).click();
     expect(
       (await history("6200")).map((event) => [event.source, event.value, event.effectiveOn]),
     ).toEqual([
@@ -641,7 +651,7 @@ test("the Accounts screen shows every tag, finds accounts, and edits tags from a
       ["change", "scheduleC.line18", "2026-07-01"],
     ]);
     // Saving what is already in force is said plainly, and records nothing.
-    await dialog.getByRole("button", { name: "Save tags" }).click();
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
     await expect(dialog.getByText("Nothing changed")).toBeVisible();
     expect(await history("6200")).toHaveLength(2);
     await scan(page, "tag editor");
@@ -652,21 +662,21 @@ test("the Accounts screen shows every tag, finds accounts, and edits tags from a
     expect(await tagsOf("6200")).toMatchObject({ taxLine: "scheduleC.line18" });
   });
 
-  await test.step("a role key is held by one account, and a refusal changes nothing", async () => {
-    await editTags("Operating account");
+  await test.step("saving tags from the UI preserves internal role keys without exposing them", async () => {
+    await editTags("Stripe balance");
     const dialog = page.getByRole("dialog", { name: "Edit tags" });
-    await expect(dialog.getByLabel("Cash-flow class")).toHaveAttribute("data-value", "cash");
-    await dialog.getByLabel("Role key").fill("Not A Key");
-    await dialog.getByRole("button", { name: "Save tags" }).click();
-    await expect(
-      dialog.getByRole("link", { name: /Use lower-case words joined by dots or hyphens/ }),
-    ).toBeVisible();
-    await dialog.getByLabel("Role key").fill("stripe.balance");
-    await dialog.getByRole("button", { name: "Save tags" }).click();
-    await expect(dialog.getByText("The tags were not saved")).toBeVisible();
-    await expect(dialog.getByText(/Role key stripe\.balance is on account 1100/)).toBeVisible();
-    await expect(dialog.getByRole("button", { name: "Resume original request" })).toHaveCount(0);
-    expect(await tagsOf("1000")).toEqual({ cashFlowClass: "cash", kind: "bank" });
+    await expect(dialog.getByLabel("Cash flow")).toHaveAttribute("data-value", "cash");
+    await expect(dialog.getByLabel("Role key")).toHaveCount(0);
+    await pick(page, dialog.getByLabel("Cash flow"), { value: "operating" });
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(dialog.getByText("Saved", { exact: true })).toBeVisible();
+    expect(await tagsOf("1100")).toMatchObject({
+      cashFlowClass: "operating",
+      roleKey: "stripe.balance",
+    });
+    await pick(page, dialog.getByLabel("Cash flow"), { value: "cash" });
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(dialog.getByText("Saved", { exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
   });
 
@@ -674,19 +684,20 @@ test("the Accounts screen shows every tag, finds accounts, and edits tags from a
     await editTags("Advertising and marketing");
     const dialog = page.getByRole("dialog", { name: "Edit tags" });
     await pick(page, dialog.getByLabel("Tax line", { exact: true }), { value: "scheduleC.line22" });
+    await dialog.getByRole("button", { name: "Change effective date" }).click();
     await dialog.getByLabel("Effective from").fill("2026-08-01");
     await page.route("**/v1/accounts.setTags", async (route) => {
       await route.fetch();
       await route.abort("failed");
     });
-    await dialog.getByRole("button", { name: "Save tags" }).click();
-    await expect(dialog.getByText("The result of the last save is not known")).toBeVisible();
-    await expect(dialog.getByRole("button", { name: "Save tags" })).toBeDisabled();
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(dialog.getByText("Save did not confirm")).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
     await page.unroute("**/v1/accounts.setTags");
     await page.reload();
-    const waiting = page.getByRole("status").filter({ hasText: "A tag change is waiting" });
+    const waiting = page.getByRole("status").filter({ hasText: "Tag change needs confirmation" });
     await expect(waiting).toBeVisible();
-    await waiting.getByRole("button", { name: "Resume original request" }).click();
+    await waiting.getByRole("button", { name: "Check status" }).click();
     await expect(page.getByText("Tag change saved.")).toBeVisible();
     expect(await tagsOf("6000")).toMatchObject({ taxLine: "scheduleC.line22" });
     expect(
@@ -711,18 +722,20 @@ test("the Accounts screen shows every tag, finds accounts, and edits tags from a
     const dialog = page.getByRole("dialog", { name: "Edit tags" });
     // A different line from the one in force then (8), so the change is real and reaches January.
     await pick(page, dialog.getByLabel("Tax line", { exact: true }), { value: "scheduleC.line18" });
-    await dialog.getByRole("button", { name: /Use the date the account opened/ }).click();
+    await dialog.getByRole("button", { name: "Change effective date" }).click();
+    await dialog.getByRole("button", { name: "Account start" }).click();
     await expect(dialog.getByLabel("Effective from")).toHaveValue(shown.dateBox("2026-01-01"));
-    await expect(dialog.getByText("This date reaches a closed period")).toBeVisible();
     await expect(
-      dialog.getByText(`January (${shown.range("2026-01-01", "2026-01-31")})`),
+      dialog.getByText(
+        `Includes closed period January (${shown.range("2026-01-01", "2026-01-31")})`,
+      ),
     ).toBeVisible();
-    await dialog.getByRole("button", { name: "Save tags" }).click();
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
     await expect(dialog.getByText(/closed period/).last()).toBeVisible();
-    await expect(dialog.getByText("Tags saved")).toBeVisible();
+    await expect(dialog.getByText("Saved", { exact: true })).toBeVisible();
     // A date after the closed period carries no warning.
-    await dialog.getByRole("button", { name: "Use today" }).click();
-    await expect(dialog.getByText("This date reaches a closed period")).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Today", exact: true }).click();
+    await expect(dialog.getByText(/Includes closed period/)).toHaveCount(0);
     await scan(page, "tag editor with a closed period");
     await page.keyboard.press("Escape");
   });
@@ -770,6 +783,6 @@ test("Close the books asks nothing of months that hold nothing", async ({ page, 
   );
   await expect(page.locator(".rt-close-card")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Close (through )?[A-Z]/ })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Closed months (1)" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Closed months (1)" })).toBeVisible();
   await scan(page, "close the books, nothing to close");
 });

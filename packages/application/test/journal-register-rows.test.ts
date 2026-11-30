@@ -124,9 +124,9 @@ test("the accounts of a book come with their code and their name on their own", 
   const f = await seeded();
   const { accounts } = await list(f);
   const cash = accounts.find((account: { value: string }) => account.value === "1000");
-  expect(cash).toMatchObject({ code: "1000", name: "Cash", label: "1000 · Cash" });
+  expect(cash).toMatchObject({ code: "1000", name: "Cash", label: "1000 Cash" });
   expect(accounts.length).toBe(baseSetup.accounts.length);
-  for (const account of accounts) expect(account.label).toBe(`${account.code} · ${account.name}`);
+  for (const account of accounts) expect(account.label).toBe(`${account.code} ${account.name}`);
 });
 
 test("a search finds an entry by its number, its words, its amount, its date, its accounts and its identifier", async () => {
@@ -239,7 +239,7 @@ test("a reversal is of the type of the entry it reverses, and its pair has both 
   // The entry's own page says the same, and its lines come with the account's code and name.
   const detail = (await f.call("journal.get", { journalId: original?.id })).body.data;
   expect(detail.correction).toEqual(page.corrections[0]);
-  expect(detail.lines[0]).toMatchObject({ code: "1000", name: "Cash", account: "1000 · Cash" });
+  expect(detail.lines[0]).toMatchObject({ code: "1000", name: "Cash", account: "1000 Cash" });
   const reversalPage = (await f.call("journal.get", { journalId: back?.id })).body.data;
   expect(reversalPage.correction.originalPostingSequence).toBe("2");
   // A new reversal's own narration names the original by its number, never by its identifier.

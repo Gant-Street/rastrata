@@ -104,11 +104,13 @@ test("before anything is connected the screen says what this is, what it costs a
   await expect(page).toHaveURL(/\/settings\/bankfeed$/);
   await expect(page.getByRole("heading", { name: "Bank connection", level: 1 })).toBeFocused();
 
-  // The honest part, before any token is asked for.
-  await expect(page.getByText("The SimpleFIN Bridge is a separate paid service.")).toBeVisible();
-  await expect(page.getByText(/about \$15 a year when this was written/)).toBeVisible();
-  await expect(page.getByText(/business accounts are covered less often/)).toBeVisible();
-  await expect(page.getByText(/stops at 20 in any 24 hours/)).toBeVisible();
+  // The honest part, before any token is asked for: one sentence, and Help says what it costs and who sees
+  // the data.
+  await expect(page.getByText(/The SimpleFIN Bridge is a separate paid service/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "How to connect" })).toHaveAttribute(
+    "href",
+    "/help/connect-your-bank",
+  );
 
   // The token is typed into a masked field. Nothing else on the page can take one.
   const token = page.getByLabel("Setup token");
@@ -229,7 +231,7 @@ test("linking chooses what is read; a sync queues the transactions in For review
 
   // Link the checking account to the chart account of the same name, from the keyboard.
   const checking = account(page, "Business Checking");
-  await pick(page, checking.getByLabel("Chart account"), "1000 · Business Checking");
+  await pick(page, checking.getByLabel("Chart account"), "1000 Business Checking");
   await checking.getByLabel("First day to read").fill("2026-09-01");
   await checking.getByRole("button", { name: "Link this account" }).focus();
   await page.keyboard.press("Enter");

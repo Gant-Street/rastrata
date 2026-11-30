@@ -1,8 +1,10 @@
 import { Dialog as ArkDialog } from "@ark-ui/solid/dialog";
 import { createEffect, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { Portal } from "solid-js/web";
-import { Button } from "./button";
+import { Button, buttonAttrs } from "./button";
 import { Dialog } from "./dialog";
+import { formatTransactionDescription } from "./entries/display";
+import { UiLink } from "./kit/link";
 import { Money } from "./money";
 import { Notice, Status } from "./notice";
 import { TextField } from "./text-field";
@@ -146,6 +148,8 @@ export function EntryInspector(props: {
       }}
       initialFocusEl={() => closeButton ?? null}
       finalFocusEl={props.returnFocus}
+      lazyMount
+      unmountOnExit
     >
       <Portal>
         <ArkDialog.Backdrop class="rt-backdrop" />
@@ -170,7 +174,9 @@ export function EntryInspector(props: {
                   <ArkDialog.Title>
                     <bdi>{label()}</bdi>
                   </ArkDialog.Title>
-                  <Status>{ui.messages.status[props.entry.status] ?? props.entry.status}</Status>
+                  <Show when={props.entry.status !== "Posted"}>
+                    <Status>{ui.messages.status[props.entry.status] ?? props.entry.status}</Status>
+                  </Show>
                 </div>
                 <Button
                   ref={closeButton}
@@ -197,8 +203,11 @@ export function EntryInspector(props: {
               </Show>
               <ArkDialog.Description class="rt-inspector-description">
                 {/* Each value is isolated so Arabic, Latin and digits never reorder each other. */}
-                <bdi>{props.context.bookName}</bdi> · <DateValue value={props.entry.isoDate} /> ·{" "}
-                <bdi>{props.context.currency}</bdi>. <bdi>{props.context.description}</bdi>
+                <bdi>{props.context.bookName}</bdi>
+                <Show when={props.context.description}>
+                  {" — "}
+                  <bdi>{props.context.description}</bdi>
+                </Show>
               </ArkDialog.Description>
               <div class="rt-inspector-meta-strip">
                 <div class="rt-inspector-meta-item">
@@ -226,34 +235,42 @@ export function EntryInspector(props: {
               when={selectedAccount()}
               fallback={
                 <div class="rt-inspector-body rt-stack">
-                  <Show when={!editable()}>
-                    <div class="rt-inspector-readonly-banner">
-                      {props.entry.status === "Posted" ? m().postedReadOnly : m().draftReadOnly}
-                    </div>
-                  </Show>
-                  <form
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      setTouched(true);
-                      void save();
-                    }}
-                    class="rt-inspector-form-card rt-stack"
+                  <Show
+                    when={editable()}
+                    fallback={
+                      <Show when={reference().trim()}>
+                        <div class="rt-inspector-form-card">
+                          <div class="rt-inspector-meta-item">
+                            <span class="rt-inspector-meta-label">{m().reference}</span>
+                            <span class="rt-inspector-meta-value">
+                              <bdi>{formatTransactionDescription(reference())}</bdi>
+                            </span>
+                          </div>
+                        </div>
+                      </Show>
+                    }
                   >
-                    <TextField
-                      label={m().reference}
-                      help={editable() ? m().referenceHelp : undefined}
-                      value={reference()}
-                      readOnly={!editable()}
-                      disabled={saving() || uncertain()}
-                      required
-                      error={touched() && empty() ? m().referenceRequired : ""}
-                      onBlur={() => setTouched(true)}
-                      onInput={(event) => {
-                        setReference(event.currentTarget.value);
-                        setSaveState("idle");
+                    <form
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        setTouched(true);
+                        void save();
                       }}
-                    />
-                    <Show when={editable()}>
+                      class="rt-inspector-form-card rt-stack"
+                    >
+                      <TextField
+                        label={m().reference}
+                        help={m().referenceHelp}
+                        value={reference()}
+                        disabled={saving() || uncertain()}
+                        required
+                        error={touched() && empty() ? m().referenceRequired : ""}
+                        onBlur={() => setTouched(true)}
+                        onInput={(event) => {
+                          setReference(event.currentTarget.value);
+                          setSaveState("idle");
+                        }}
+                      />
                       <div class="rt-save-bar">
                         <p
                           role="status"
@@ -280,19 +297,24 @@ export function EntryInspector(props: {
                           <p>{m().saveFailedBody}</p>
                         </Notice>
                       </Show>
-                    </Show>
-                    <Show when={uncertain()}>
-                      <Notice tone="error" title={m().unknownTitle}>
-                        {m().unknownBody}
-                      </Notice>
-                    </Show>
-                  </form>
+                      <Show when={uncertain()}>
+                        <Notice tone="error" title={m().unknownTitle}>
+                          {m().unknownBody}
+                        </Notice>
+                      </Show>
+                    </form>
+                  </Show>
 
                   <Show when={props.detailHref}>
                     {(href) => (
-                      <a href={href()}>
-                        {props.entry.status === "Draft" ? m().editDraft : m().viewEntry}
-                      </a>
+                      <div>
+                        <UiLink
+                          {...buttonAttrs({ variant: "secondary", size: "sm" })}
+                          href={href()}
+                        >
+                          {props.entry.status === "Draft" ? m().editDraft : m().viewEntry}
+                        </UiLink>
+                      </div>
                     )}
                   </Show>
                   <div class="rt-inspector-section">
@@ -408,7 +430,6 @@ export function EntryInspector(props: {
                     <p class="rt-inspector-account-path">
                       <bdi>{account().path}</bdi>
                     </p>
-                    <p class="rt-hint">{m().accountId(account().value)}</p>
                     <p class="rt-inspector-account-note">{m().accountNote(label())}</p>
                   </div>
                 </section>

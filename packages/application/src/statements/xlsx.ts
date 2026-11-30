@@ -173,13 +173,22 @@ function columnOf(reference: string): number {
   return column - 1;
 }
 
-/** The first worksheet's part name, from the workbook and its relationships, or the usual place. */
-function firstSheetName(parts: Map<string, Entry>, read: (name: string) => string | null): string {
+/** The chosen worksheet's part name, from the workbook and its relationships, or the usual place. */
+function pickSheetName(
+  parts: Map<string, Entry>,
+  read: (name: string) => string | null,
+  preferSheet?: RegExp,
+): string {
   const workbook = read("xl/workbook.xml");
   const relationships = read("xl/_rels/workbook.xml.rels");
   if (workbook && relationships) {
-    const first = /<sheet\b([^>]*)\/?>/.exec(workbook)?.[1] ?? "";
-    const id = attribute(first, "r:id");
+    const sheets = [...workbook.matchAll(/<sheet\b([^>]*)\/?>/g)].map((match) => ({
+      name: attribute(match[1] ?? "", "name") ?? "",
+      id: attribute(match[1] ?? "", "r:id"),
+    }));
+    const chosen =
+      (preferSheet ? sheets.find((sheet) => preferSheet.test(sheet.name)) : undefined) ?? sheets[0];
+    const id = chosen?.id;
     if (id) {
       for (const match of relationships.matchAll(/<Relationship\b([^>]*)\/?>/g)) {
         const tag = match[1] ?? "";
@@ -198,15 +207,56 @@ function firstSheetName(parts: Map<string, Entry>, read: (name: string) => strin
   return sheets[0];
 }
 
-/** The table of the workbook's first sheet. Throws when the bytes are not a workbook. */
-export function sheetTable(bytes: Uint8Array): CsvTable {
+/** Exact decimal addition (scaled to 4 fractional digits) for simple `SUM(A1:A99)` or `SUBTOTAL(9, A1:A99)`
+ * total cells whose cached `<v>` Xero leaves as `0` with `ca="1"`. Never executes arbitrary formulas. */
+function evaluateSimpleSum(formula: string, records: readonly CsvRecord[]): string | null {
+  const match =
+    /^\s*(?:SUM\(|SUBTOTAL\(\s*9\s*,)\s*\$?([A-Z]+)\$?(\d+):\$?([A-Z]+)\$?(\d+)\s*\)\s*$/i.exec(
+      formula,
+    );
+  if (!match) return null;
+  const startCol = columnOf((match[1] as string).toUpperCase());
+  const startRow = Number(match[2]);
+  const endCol = columnOf((match[3] as string).toUpperCase());
+  const endRow = Number(match[4]);
+  if (startCol < 0 || endCol < startCol || startRow < 1 || endRow < startRow) return null;
+  let total = 0n;
+  let found = 0;
+  for (let r = startRow; r <= endRow; r += 1) {
+    const rec = records[r - 1];
+    if (!rec) continue;
+    for (let c = startCol; c <= endCol; c += 1) {
+      const raw = (rec.fields[c] ?? "").trim();
+      if (raw === "") continue;
+      const num = /^([+-]?)(\d+)(?:\.(\d+))?$/.exec(raw);
+      if (!num) continue;
+      const sign = num[1] === "-" ? -1n : 1n;
+      const whole = BigInt(num[2] as string);
+      const frac = (num[3] ?? "").slice(0, 4).padEnd(4, "0");
+      total += sign * (whole * 10000n + BigInt(frac));
+      found += 1;
+    }
+  }
+  if (found === 0) return null;
+  const negative = total < 0n;
+  const abs = negative ? -total : total;
+  const whole = abs / 10000n;
+  const frac = (abs % 10000n).toString().padStart(4, "0").replace(/0+$/, "");
+  return `${negative ? "-" : ""}${whole}${frac === "" ? "" : `.${frac}`}`;
+}
+
+/** The table of the workbook's chosen sheet (first sheet by default). Throws when the bytes are not a workbook. */
+export function sheetTable(
+  bytes: Uint8Array,
+  options?: { readonly preferSheet?: RegExp },
+): CsvTable {
   const parts = entries(bytes);
   const decoder = new TextDecoder();
   const read = (name: string): string | null => {
     const entry = parts.get(name);
     return entry ? decoder.decode(unpack(bytes, entry)) : null;
   };
-  const sheet = read(firstSheetName(parts, read));
+  const sheet = read(pickSheetName(parts, read, options?.preferSheet));
   if (sheet === null) throw new Error("no worksheet");
   const strings = sharedStrings(read("xl/sharedStrings.xml"));
   const dated = dateStyles(read("xl/styles.xml"));
@@ -235,12 +285,24 @@ export function sheetTable(bytes: Uint8Array): CsvTable {
       if (column < 0) continue;
       const type = attribute(tag, "t");
       const value = /<v>([\s\S]*?)<\/v>/.exec(inner)?.[1] ?? "";
+      const formulaMatch = /<f\b([^>]*)>([\s\S]*?)<\/f>/.exec(inner);
       let text: string;
       if (type === "s") text = strings[Number(value)] ?? "";
       else if (type === "inlineStr") text = textOf(inner);
       else if (type === "str" || type === "e" || type === "d") text = decodeEntities(value);
       else if (type === "b") text = value === "1" ? "TRUE" : "FALSE";
-      else if (value === "") text = "";
+      else if (
+        formulaMatch &&
+        (value === "" || value === "0" || attribute(formulaMatch[1] ?? "", "ca") === "1")
+      ) {
+        const computed = evaluateSimpleSum(decodeEntities(formulaMatch[2] ?? ""), records);
+        if (computed !== null) text = computed;
+        else if (value === "") text = "";
+        else {
+          const style = Number(attribute(tag, "s") ?? "-1");
+          text = dated[style] === true ? dateOfSerial(Number(value), from1904) : numberText(value);
+        }
+      } else if (value === "") text = "";
       else {
         const style = Number(attribute(tag, "s") ?? "-1");
         text = dated[style] === true ? dateOfSerial(Number(value), from1904) : numberText(value);

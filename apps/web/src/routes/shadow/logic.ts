@@ -79,7 +79,7 @@ export function offsetFor(
 export const offsetChoices = (chart: readonly ChartRow[]) =>
   chart
     .filter((row) => row.role === "equity" && row.closedOn === null)
-    .map((row) => ({ value: row.id, label: `${row.code} · ${row.name}` }));
+    .map((row) => ({ value: row.id, label: `${row.code} ${row.name}` }));
 
 export interface EntryFigures {
   readonly entered: OpeningTotalsView;

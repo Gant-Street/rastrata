@@ -3,6 +3,7 @@ import { FileField } from "../file-field";
 import { Button, buttonAttrs } from "../button";
 import { FieldError } from "../field";
 import { formatBytes, formatCount, formatDate, formatFiguresInText } from "../format";
+import { UiLink } from "../kit/link";
 import { Money } from "../money";
 import { Notice, Status } from "../notice";
 import type {
@@ -41,31 +42,35 @@ function EntryRow(props: { entry: TaxAdjustmentEntryView; journalHref: string })
   const entry = () => props.entry;
   // The status is in its own column, and on a phone under the entry instead (the column is hidden there), so
   // the figures keep the room.
-  const status = () => (
-    <>
-      <Status
-        tone={
-          entry().status === "new" || entry().status === "already_imported" ? "neutral" : "error"
-        }
-      >
-        {STATUS_WORD[entry().status]}
-      </Status>
-      <Show when={entry().draft}>
-        {(draft) => (
-          <small>
-            <a href={props.journalHref}>{words.draftLink(entry().entry)}</a>
-            <span class="rt-sr-only">, {draft().status}</span>
-          </small>
-        )}
-      </Show>
-    </>
-  );
+  const status = () => {
+    const isProblem = entry().status === "conflict" || entry().status === "invalid";
+    return (
+      <>
+        <Show
+          when={isProblem}
+          fallback={<span class="rt-tax-statusplain">{STATUS_WORD[entry().status]}</span>}
+        >
+          <Status tone="error">{STATUS_WORD[entry().status]}</Status>
+        </Show>
+        <Show when={entry().draft}>
+          {(draft) => (
+            <>
+              {" "}
+              <small>
+                <UiLink href={props.journalHref}>{words.draftLink(entry().entry)}</UiLink>
+                <span class="rt-sr-only">, {draft().status}</span>
+              </small>
+            </>
+          )}
+        </Show>
+      </>
+    );
+  };
   return (
     <tbody class="rt-tax-entry" data-status={entry().status}>
       <tr>
         <th scope="row">
-          <strong>{entry().entry}</strong>
-          <small>{entry().narration}</small>
+          <strong>{entry().entry}</strong> <small>{entry().narration}</small>{" "}
           <span class="rt-tax-statusinline">{status()}</span>
         </th>
         <td class="rt-tax-datecell">{entry().date ? formatDate(entry().date as string) : "—"}</td>
@@ -125,10 +130,12 @@ export function TaxAdjustmentsPreview(props: {
       <p class="rt-tax-previewcounts">
         {words.previewCounts(counts().entries, counts().lines)}{" "}
         <Show when={counts().new > 0}>
-          <Status>{words.previewNew(counts().new)}</Status>{" "}
+          <span class="rt-tax-statusplain">{words.previewNew(counts().new)}</span>{" "}
         </Show>
         <Show when={counts().alreadyImported > 0}>
-          <Status>{words.previewAlready(counts().alreadyImported)}</Status>{" "}
+          <span class="rt-tax-statusplain">
+            {words.previewAlready(counts().alreadyImported)}
+          </span>{" "}
         </Show>
         <Show when={counts().conflict > 0}>
           <Status tone="error">{words.previewConflict(counts().conflict)}</Status>{" "}
@@ -204,6 +211,7 @@ export function TaxAdjustmentsImport(props: {
   const uid = createUniqueId();
   const busy = () => props.state === "checking" || props.state === "importing";
   const newCount = () => props.preview?.counts.new ?? 0;
+  const visibleError = () => (props.uncertain ? undefined : props.error);
   return (
     <div class="rt-tax-adjustments">
       <Show when={props.uncertain}>
@@ -226,8 +234,8 @@ export function TaxAdjustmentsImport(props: {
         button={words.fileChoose}
         accept=".csv,.tsv,.txt,text/csv,text/plain"
         disabled={busy()}
-        invalid={Boolean(props.error)}
-        describedBy={`${uid}-hint${props.error ? ` ${uid}-error` : ""}`}
+        invalid={Boolean(visibleError())}
+        describedBy={`${uid}-hint${visibleError() ? ` ${uid}-error` : ""}`}
         onFile={(file) => props.onFile(file)}
         actionsClass="rt-tax-filepick-actions"
         lead={() => (
@@ -248,8 +256,8 @@ export function TaxAdjustmentsImport(props: {
             {words.fileChecking}
           </p>
         </Show>
-        <Show when={props.error}>
-          <FieldError id={`${uid}-error`}>{props.error}</FieldError>
+        <Show when={visibleError()}>
+          <FieldError id={`${uid}-error`}>{visibleError()}</FieldError>
         </Show>
       </FileField>
       <Show when={props.state !== "imported" ? props.preview : null}>
@@ -286,9 +294,12 @@ export function TaxAdjustmentsImport(props: {
               </p>
             </Show>
             <p>
-              <a {...buttonAttrs({ variant: "secondary", size: "sm" })} href={props.journalHref}>
+              <UiLink
+                {...buttonAttrs({ variant: "secondary", size: "sm" })}
+                href={props.journalHref}
+              >
                 {words.openJournal}
-              </a>
+              </UiLink>
             </p>
           </section>
         )}

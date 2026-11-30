@@ -120,8 +120,8 @@ test("an account reconciled only to an earlier statement blocks, and says which 
     section: "accounts",
     accountId: "1000",
   });
-  expect(result.verdict.blocking[0]?.message).toContain("reconciled through 2026-09-30");
-  expect(result.verdict.blocking[0]?.message).toContain("on or after 2026-10-31");
+  expect(result.verdict.blocking[0]?.message).toContain("reconciled through Sep 30, 2026");
+  expect(result.verdict.blocking[0]?.message).toContain("on or after Oct 31, 2026");
   expect(result.accounts[0]).toMatchObject({ status: "blocked", throughPeriodEnd: false });
 });
 
@@ -143,7 +143,7 @@ test("never reconciled, and a draft that is open is named with its difference", 
   );
   const message = never.verdict.blocking[0]?.message ?? "";
   expect(never.verdict.blocking[0]?.code).toBe("never_reconciled");
-  expect(message).toContain("A draft for 2026-10-31 is open with a difference of 12.00.");
+  expect(message).toContain("A draft for Oct 31, 2026 is open with a difference of 12.00.");
 });
 
 test("an account with no activity at all never blocks the month", () => {
@@ -221,7 +221,7 @@ test("Inbox lines waiting are one reason in the verdict and a line on each accou
   );
   expect(codes(result.verdict.blocking)).toEqual(["inbox_waiting"]);
   expect(result.verdict.blocking[0]?.message).toBe(
-    "4 Inbox lines dated through 2026-10-31 still need a decision or a posting (oldest 2026-10-02).",
+    "4 Inbox lines through Oct 31, 2026 still need a decision or a posting (oldest Oct 2, 2026).",
   );
   expect(result.accounts[0]?.reasons[0]?.message).toContain(
     "3 Inbox lines for 1000 Business checking",
@@ -243,7 +243,7 @@ test("until the period has ended the one reason is the date", () => {
   );
   expect(codes(result.verdict.blocking)).toEqual(["period_not_ended"]);
   expect(result.verdict.blocking[0]?.message).toBe(
-    "October 2026 ends on 2026-10-31; it cannot close before then.",
+    "October 2026 ends on Oct 31, 2026; it cannot close before then.",
   );
   // The row still says what the account needs.
   expect(result.accounts[0]?.status).toBe("blocked");
@@ -410,7 +410,7 @@ test("a payout with no deposit is normal when it was sent in the last day or two
   ]);
   expect(mixed.verdict.attention[0]?.message).toContain("1 booked Stripe payout has no matched");
   expect(mixed.verdict.attention[1]?.message).toContain(
-    "1 booked Stripe payout was due at the bank (the oldest on 2026-10-02) and has no matched bank deposit. That is not normal for a payout that old",
+    "1 booked Stripe payout was due at the bank (oldest Oct 2, 2026) and has no matched bank deposit. That is not normal for a payout that old",
   );
   // Nothing but old payouts: the sentence that excuses them is not said at all.
   const old = evaluateChecklist(
@@ -462,7 +462,7 @@ test("backups: none verified, too old, a failed drill block; a drill never run i
     facts({ backups: { ...base, drill: { ranAt: "2026-11-02T08:00:00.000Z", passed: false } } }),
   );
   expect(failed.verdict.blocking[0]).toMatchObject({ code: "drill_failed", section: "backups" });
-  expect(failed.verdict.blocking[0]?.message).toContain("2026-11-02");
+  expect(failed.verdict.blocking[0]?.message).toContain("Nov 2, 2026");
   const never = evaluateChecklist(facts({ backups: { ...base, drill: null } }));
   expect(never.verdict.state).toBe("ready");
   expect(codes(never.verdict.attention)).toEqual(["drill_never_run"]);

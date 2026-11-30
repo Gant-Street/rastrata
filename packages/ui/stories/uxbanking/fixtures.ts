@@ -73,6 +73,18 @@ export const stripeConnected: BankTileData = {
   connection: { kind: "stripe", state: "connected", syncedAt: "2026-10-04T09:12:00.000Z" },
 };
 
+export const stripeWaiting: BankTileData = {
+  accountId: "acc_1100",
+  code: "1100",
+  name: "Stripe",
+  kind: "stripe",
+  bookBalance: "14.26",
+  waitingForPayout: true,
+  toReview: 0,
+  imported: true,
+  connection: { kind: "stripe", state: "connected", syncedAt: "2026-11-28T22:51:00.000Z" },
+};
+
 export const feedChecking: BankTileData = {
   ...checking,
   statementSource: "feed",

@@ -12,7 +12,7 @@
  *   every score carries the reasons that produced it, so a person can see why before accepting.
  *
  * Everything here is pure and deterministic: the same inputs always give the same ranking. */
-import { daysBetween, normalizeForKey, tokens } from "./text.ts";
+import { daysBetween, normalizeForKey, sanitizeText, tokens } from "./text.ts";
 
 export interface MatchConfig {
   readonly transfer: {
@@ -195,4 +195,190 @@ export function chooseTransfer(
     return { itemId: best.candidate.itemId, confidence: Math.min(base, 50), reasons };
   }
   return { itemId: best.candidate.itemId, confidence: base, reasons };
+}
+
+/** Words that describe how a payment moved, generic billing terms, or corporate suffixes rather than
+ * who was paid. Never allowed to carry a cross-source duplicate match on their own. */
+const GENERIC_MERCHANT_WORDS: ReadonlySet<string> = new Set([
+  "the",
+  "and",
+  "for",
+  "from",
+  "with",
+  "via",
+  "per",
+  "inc",
+  "llc",
+  "ltd",
+  "corp",
+  "corporation",
+  "company",
+  "group",
+  "holdings",
+  "partners",
+  "solutions",
+  "technologies",
+  "technology",
+  "systems",
+  "international",
+  "com",
+  "net",
+  "org",
+  "pos",
+  "debit",
+  "credit",
+  "card",
+  "purchase",
+  "checkcard",
+  "check",
+  "cheque",
+  "recurring",
+  "pending",
+  "posted",
+  "online",
+  "payment",
+  "payments",
+  "pmt",
+  "pymt",
+  "ach",
+  "wire",
+  "eft",
+  "web",
+  "ppd",
+  "ccd",
+  "withdrawal",
+  "deposit",
+  "transfer",
+  "transaction",
+  "charge",
+  "fee",
+  "fees",
+  "bill",
+  "invoice",
+  "order",
+  "refund",
+  "subscription",
+  "subscr",
+  "monthly",
+  "annual",
+  "renewal",
+  "autopay",
+  "auto",
+  "service",
+  "services",
+  "billing",
+  "account",
+  "merchant",
+  "vendor",
+  "store",
+  "shop",
+  "market",
+  "bank",
+  "usa",
+]);
+
+function digitCount(word: string): number {
+  let count = 0;
+  for (let index = 0; index < word.length; index++) {
+    const code = word.charCodeAt(index);
+    if (code >= 0x30 && code <= 0x39) count++;
+  }
+  return count;
+}
+
+/** Distinctive merchant words from a line's description and counterparty: at least 3 characters,
+ * at most one digit (skipping reference numbers and dates), and not generic banking/corporate noise. */
+export function meaningfulMerchantTokens(text: string): string[] {
+  return tokens(text).filter((word) => digitCount(word) <= 1 && !GENERIC_MERCHANT_WORDS.has(word));
+}
+
+export interface DuplicateCandidate {
+  readonly itemId: string;
+  readonly date: string;
+  readonly status: "posted" | "drafted";
+  readonly description: string;
+  readonly counterparty?: string;
+}
+
+export interface DuplicateChoice {
+  readonly itemId: string;
+  readonly date: string;
+  readonly status: "posted" | "drafted";
+  readonly label: string;
+  readonly days: number;
+  readonly confidence: number;
+  readonly sharedTokens: readonly string[];
+}
+
+export const CROSS_SOURCE_DUPLICATE_DAYS = 3;
+
+const normalizedCounterparty = (value: string | undefined): string => {
+  if (!value) return "";
+  const clean = normalizeForKey(value)
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+  if (clean.length < 2 || GENERIC_MERCHANT_WORDS.has(clean)) return "";
+  return clean;
+};
+
+/** Pick the best cross-source duplicate among already-posted or drafted lines on the same chart
+ * account with the exact same amount and currency within ±3 days. Requires meaningful shared
+ * merchant/counterparty/description tokens (or an exact non-generic counterparty match) so two
+ * unrelated merchants with the same dollar amount are never falsely flagged. */
+export function chooseCrossSourceDuplicate(
+  own: { readonly date: string; readonly description: string; readonly counterparty?: string },
+  candidates: readonly DuplicateCandidate[],
+  windowDays = CROSS_SOURCE_DUPLICATE_DAYS,
+): DuplicateChoice | null {
+  const ownTokens = new Set(
+    meaningfulMerchantTokens(`${own.counterparty ?? ""} ${own.description}`),
+  );
+  const ownCounterparty = normalizedCounterparty(own.counterparty);
+
+  const ranked: {
+    readonly candidate: DuplicateCandidate;
+    readonly days: number;
+    readonly shared: readonly string[];
+    readonly exactCounterparty: boolean;
+  }[] = [];
+
+  for (const candidate of candidates) {
+    const days = Math.abs(daysBetween(own.date, candidate.date));
+    if (days > windowDays) continue;
+    const candidateTokens = meaningfulMerchantTokens(
+      `${candidate.counterparty ?? ""} ${candidate.description}`,
+    );
+    const shared = candidateTokens.filter((word) => ownTokens.has(word));
+    const candidateCounterparty = normalizedCounterparty(candidate.counterparty);
+    const exactCounterparty =
+      ownCounterparty !== "" &&
+      candidateCounterparty !== "" &&
+      ownCounterparty === candidateCounterparty;
+    if (shared.length === 0 && !exactCounterparty) continue;
+    ranked.push({ candidate, days, shared, exactCounterparty });
+  }
+
+  ranked.sort(
+    (left, right) =>
+      Number(right.exactCounterparty) - Number(left.exactCounterparty) ||
+      right.shared.length - left.shared.length ||
+      left.days - right.days ||
+      (left.candidate.status === "posted" ? 0 : 1) -
+        (right.candidate.status === "posted" ? 0 : 1) ||
+      (left.candidate.itemId < right.candidate.itemId ? -1 : 1),
+  );
+
+  const best = ranked[0];
+  if (!best) return null;
+  const base = best.days === 0 ? 95 : best.days === 1 ? 92 : best.days === 2 ? 88 : 85;
+  const label = sanitizeText(best.candidate.counterparty || best.candidate.description, 80);
+  return {
+    itemId: best.candidate.itemId,
+    date: best.candidate.date,
+    status: best.candidate.status,
+    label,
+    days: best.days,
+    confidence: base,
+    sharedTokens: best.shared,
+  };
 }

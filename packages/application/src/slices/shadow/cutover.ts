@@ -138,8 +138,7 @@ async function sourceEffects(
       note = "Its first day is set in its own settings.";
     } else if (mapped === null) {
       action = "unmapped";
-      note =
-        "Choose this source's chart account (inbox.configureSource) before it can start on a date.";
+      note = "Choose which chart account this source belongs to before setting a start date.";
     } else if (!chosen.has(mapped))
       note = "Not one of the accounts with statements; its start date is left alone.";
     else if (date !== null)

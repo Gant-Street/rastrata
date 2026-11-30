@@ -238,7 +238,7 @@ test("register search, sorting, pagination, selection and empty recovery are fun
   await search.fill("Office supplies");
   await expect(page.getByRole("table").locator("tbody tr")).toHaveCount(1);
   await search.fill("no such entry");
-  await expect(page.getByText("No transactions match", { exact: true })).toBeVisible();
+  await expect(page.getByText("No matching transactions", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Clear search" }).click();
   await page.getByRole("button", { name: "Date", exact: true }).click();
   await expect(page.getByRole("columnheader", { name: "Date", exact: true })).toHaveAttribute(

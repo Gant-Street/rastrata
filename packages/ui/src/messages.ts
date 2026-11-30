@@ -32,8 +32,7 @@ export const defaultMessages = {
     placeholder: "Search by name or code",
     show: "Show accounts",
     choose: "Choose a posting account. Group accounts cannot receive entries.",
-    unavailable: (id: string) =>
-      `Account ${id} is unavailable. Its ID is retained; choose a replacement explicitly.`,
+    unavailable: (_id?: string) => "Unavailable account. Choose a replacement account.",
     loading: "Loading accounts…",
     loadError: "Accounts could not be loaded. Try again.",
     noMatch: "No matching accounts. Try another name or code.",
@@ -63,7 +62,11 @@ export const defaultMessages = {
     open: "Open calendar",
     previousMonth: "Previous month",
     nextMonth: "Next month",
-    format: (locale: string) => `${dateInputOrder(locale)} · Date only, no time zone conversion`,
+    previousYear: "Previous year",
+    nextYear: "Next year",
+    previousDecade: "Previous decade",
+    nextDecade: "Next decade",
+    format: (locale: string) => dateInputOrder(locale),
   },
   dialog: { close: "Close" },
   summary: { title: "There is a problem" },
@@ -101,8 +104,8 @@ export const defaultMessages = {
     retry: "Try again",
     loadingLabel: "Loading transactions",
     loadingText: "Reading your transactions…",
-    noMatchesTitle: "No transactions match",
-    noEntriesTitle: "No transactions yet",
+    noMatchesTitle: "No matching transactions",
+    noEntriesTitle: "Your ledger starts here",
     noMatchesBody: "Try other words, or take a filter off.",
     noEntriesBody:
       "Entries you post, transactions you accept from your bank and your opening balances will appear here.",
@@ -149,7 +152,7 @@ export const defaultMessages = {
     // The state a list says of an entry that was reversed (a posted entry says nothing).
     reversed: "Reversed",
     summary: (count: number, currency: string) =>
-      `${count} ${count === 1 ? "transaction" : "transactions"} · Amounts in ${currency}`,
+      `${count} ${count === 1 ? "transaction" : "transactions"}, amounts in ${currency}`,
     announceResults: (from: number, to: number, total: number, page: number, pages: number) =>
       `Showing ${from} to ${to} of ${total} transactions. Page ${page} of ${pages}.`,
     announceNone: "No transactions match.",
@@ -157,7 +160,7 @@ export const defaultMessages = {
       `Sorted by date, ${ascending ? "oldest first" : "newest first"}.`,
   },
   inspector: {
-    back: "Back to entries",
+    back: "Close",
     postingDate: "Posting date",
     currency: "Currency",
     totalAmount: "Total amount",
@@ -180,8 +183,8 @@ export const defaultMessages = {
       "Your reference is preserved here. Check the entry’s saved state before trying again; this request may have succeeded.",
     viewEntry: "View journal entry",
     editDraft: "Edit draft",
-    draftLines: (currency: string) => `Draft entry lines · ${currency}`,
-    postedLines: (currency: string) => `Posted entry lines · ${currency}`,
+    draftLines: (currency: string) => `Draft entry lines (${currency})`,
+    postedLines: (currency: string) => `Posted entry lines (${currency})`,
     selectAccount: "Select an account to inspect",
     linesScroll: "Entry lines, scroll horizontally on narrow screens",
     columnAccount: "Account",
@@ -191,9 +194,8 @@ export const defaultMessages = {
     history: "History",
     historyRegion: "Entry history",
     auditTrail: "Audit trail",
-    backToEntry: "Back to entry",
+    backToEntry: "Back",
     accountContext: "Account ledger context",
-    accountId: (id: string) => `Account ID: ${id}`,
     accountNote: (entry: string) =>
       `This account is used in ${entry}. Your register filters, page and selections have not changed.`,
     leaveTitle: "Save changes before leaving?",

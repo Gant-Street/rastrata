@@ -18,6 +18,7 @@
  * number means the same in both books whatever the account's role. The service turns it into the
  * account's normal orientation for people. The engine is pure: the service gathers Rastrata's side
  * through the reports lane's operations and Xero's from what was imported, and hands both here. */
+import { sanitizeText } from "../../ingest/text.ts";
 import type { OpeningRole } from "../opening.ts";
 import { isProfitLoss } from "../opening.ts";
 
@@ -252,7 +253,7 @@ function tiePeriod(input: TieOutInput, period: PeriodInput, tolerance: number): 
     const skip = (reason: Reason): AccountResult => ({
       ...base,
       status: "not_comparable",
-      reason,
+      reason: { code: reason.code, message: sanitizeText(reason.message, 700) },
       xero: null,
       rastrata,
       difference: null,
@@ -298,12 +299,16 @@ function tiePeriod(input: TieOutInput, period: PeriodInput, tolerance: number): 
         : notReconciled;
     if (blockedBy.length > 0) {
       const first = blockedBy[0];
+      const ownNames = blockedBy
+        .slice(0, 3)
+        .map((item) => item.name)
+        .join(", ");
       results.push(
         skip({
           code: "xero_not_reconciled",
           message:
             ownBanks.length > 0
-              ? `Xero was reconciled ${through(first?.through)} for ${blockedBy.map((item) => item.name).join(", ")}, not through ${period.to}, so Xero's figures for it are not a yardstick.`
+              ? `Xero was reconciled ${through(first?.through)} for ${ownNames}${blockedBy.length > 3 ? " and more" : ""}, not through ${period.to}, so Xero's figures for it are not a yardstick.`
               : `Xero's bank accounts were not all reconciled through ${period.to} (${blockedBy
                   .slice(0, 3)
                   .map((item) => `${item.name}: ${through(item.through)}`)

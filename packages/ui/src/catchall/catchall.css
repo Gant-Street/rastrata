@@ -14,12 +14,12 @@
   gap: var(--rt-space-2);
   padding: var(--rt-space-3);
   border: 1px solid var(--rt-divider);
-  border-left: 4px solid var(--rt-ink);
+  border-top: var(--rt-rule);
   background: var(--rt-paper);
 }
 
 .rt-close-note[data-state="not_checked"] {
-  border-left-color: var(--rt-tone-attention);
+  border-top-color: var(--rt-tone-attention);
 }
 
 .rt-close-note h3 {

@@ -30,7 +30,8 @@ export const SECTIONS: readonly { readonly id: NavSection; readonly label: strin
   { id: "settings", label: "Settings" },
 ];
 
-/** Help: on no bar (its link is in the footer), with pages that have names like any other. */
+/** Help: on no bar (its link is an icon among the header's tools, never marked current), with pages that have names
+ * like any other. */
 export const HELP_SECTION: { readonly id: NavSection; readonly label: string } = {
   id: "help",
   label: "Help",
@@ -196,6 +197,7 @@ const tabOf = (
   return {
     path: route.path,
     label: route.nav.label ?? route.path,
+    ...(route.nav.group !== undefined ? { group: route.nav.group } : {}),
     ...(count !== undefined ? { count } : {}),
     ...(current ? { current } : {}),
   };

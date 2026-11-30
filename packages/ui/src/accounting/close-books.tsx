@@ -1,4 +1,4 @@
-import { createUniqueId, For, Show, type JSX } from "solid-js";
+import { children, createMemo, createSignal, createUniqueId, For, Show, type JSX } from "solid-js";
 import { Button, buttonAttrs } from "../button";
 import { CalendarLine } from "../calendar/calendar-panel";
 import { PeriodHistoryList } from "../calendar/period-history";
@@ -7,9 +7,12 @@ import type { CalendarView, FiscalYearView, HistoryEntry } from "../calendar/typ
 import { FiscalYearPicker, YearSummary } from "../calendar/year-picker";
 import { CloseNotes } from "../catchall/close-notes";
 import type { CloseNote } from "../catchall/types";
-import { formatDate } from "../format";
+import { Dialog } from "../dialog";
+import { EmptyState } from "../kit";
 import { Details } from "../kit/details";
+import { UiLink } from "../kit/link";
 import { Money } from "../money";
+import { Tabs } from "../tabs";
 import type { CloseLine, CloseVarianceSummary } from "./close-logic";
 import { closeWords, type PeriodUnit } from "./close-words";
 
@@ -120,7 +123,7 @@ export function CloseCard(props: CloseCardProps): JSX.Element {
                   </span>
                   <Show when={line.action}>
                     {(action) => (
-                      <a
+                      <UiLink
                         class="rt-button"
                         data-variant="secondary"
                         data-size="sm"
@@ -128,7 +131,7 @@ export function CloseCard(props: CloseCardProps): JSX.Element {
                         aria-label={action().name}
                       >
                         {action().label}
-                      </a>
+                      </UiLink>
                     )}
                   </Show>
                 </li>
@@ -153,47 +156,7 @@ export function CloseCard(props: CloseCardProps): JSX.Element {
           </div>
         </Show>
         <Show when={props.variance && props.variance.items.length > 0 ? props.variance : undefined}>
-          {(found) => (
-            <div class="rt-close-look rt-close-variance">
-              <Details summary={found().summary}>
-                <ul class="rt-close-variance-list" data-facts="">
-                  <For each={found().items}>
-                    {(item) => (
-                      <li class="rt-close-variance-row">
-                        <span class="rt-close-variance-name">
-                          <bdi dir="auto">{item.label}</bdi>
-                          <small>
-                            <bdi dir="auto">{item.detail}</bdi>
-                          </small>
-                        </span>
-                        <span class="rt-number">
-                          <Money value={item.amount} />
-                        </span>
-                        <Show when={item.href && item.actionLabel}>
-                          <a
-                            class="rt-close-variance-link"
-                            href={item.href as string}
-                            aria-label={item.actionName ?? item.actionLabel}
-                          >
-                            {item.actionLabel}
-                          </a>
-                        </Show>
-                      </li>
-                    )}
-                  </For>
-                </ul>
-                <Show when={found().compareHref}>
-                  {(href) => (
-                    <p class="rt-close-variance-actions">
-                      <a class="rt-button" data-variant="secondary" data-size="sm" href={href()}>
-                        {w.variance.compareReport}
-                      </a>
-                    </p>
-                  )}
-                </Show>
-              </Details>
-            </div>
-          )}
+          {(found) => <CloseVariances found={found()} />}
         </Show>
         {props.panel}
         <div class="rt-close-actions">
@@ -222,9 +185,67 @@ export interface ClosedMonth {
   readonly reportHref: string | null;
 }
 
-/** "Closed months (3)": a shut list, each with Reopen. Reopening is rare and may undo later closes, so it
- * sits out of the way. It opens by itself, and says why beside its name, when a close no longer matches the
- * books: that is the one thing here a person has to do something about. */
+/** The variances (period-over-period changes, recurring payees that did not come, unusual balances): one
+ * line in the card that says how many, and a button that opens them in a sheet at the side, where each has
+ * its way to look closer. They never keep a month from closing. */
+function CloseVariances(props: { found: CloseVarianceSummary }): JSX.Element {
+  const w = closeWords.variance;
+  const [open, setOpen] = createSignal(false);
+  return (
+    <div class="rt-close-variance-bar">
+      <span class="rt-close-variance-summary">{props.found.summary}</span>
+      <Button variant="secondary" size="sm" label={w.review} onClick={() => setOpen(true)} />
+      <Dialog
+        open={open()}
+        onOpenChange={setOpen}
+        placement="end"
+        title={props.found.summary}
+        closeLabel={w.close}
+        class="rt-close-variance-sheet"
+      >
+        <ul class="rt-close-variance-list" data-facts="">
+          <For each={props.found.items}>
+            {(item) => (
+              <li class="rt-close-variance-row">
+                <span class="rt-close-variance-name">
+                  <bdi dir="auto">{item.label}</bdi>
+                  <small>
+                    <bdi dir="auto">{item.detail}</bdi>
+                  </small>
+                </span>
+                <span class="rt-number">
+                  <Money value={item.amount} />
+                </span>
+                <Show when={item.href && item.actionLabel}>
+                  <UiLink
+                    class="rt-close-variance-link"
+                    href={item.href as string}
+                    aria-label={item.actionName ?? item.actionLabel}
+                  >
+                    {item.actionLabel}
+                  </UiLink>
+                </Show>
+              </li>
+            )}
+          </For>
+        </ul>
+        <Show when={props.found.compareHref}>
+          {(href) => (
+            <p class="rt-close-variance-actions">
+              <UiLink class="rt-button" data-variant="secondary" data-size="sm" href={href()}>
+                {w.compareReport}
+              </UiLink>
+            </p>
+          )}
+        </Show>
+      </Dialog>
+    </div>
+  );
+}
+
+/** The closed months, newest first, each with Reopen. Reopening is rare and may undo later closes, so the
+ * list is a view of its own beside the close. When a close no longer matches the books it says so first:
+ * that is the one thing here a person has to do something about. */
 export function ClosedMonths(props: {
   months: readonly ClosedMonth[];
   blocked?: boolean | undefined;
@@ -240,54 +261,52 @@ export function ClosedMonths(props: {
   return (
     <Show when={props.months.length > 0}>
       <div class="rt-close-closed">
-        <Details
-          summary={w.title(props.months.length, props.unit)}
-          preview={stale() > 0 ? w.stale(stale()) : undefined}
-          defaultOpen={stale() > 0}
-        >
-          <ul class="rt-close-closed-list">
-            <For each={props.months}>
-              {(month) => (
-                <li class="rt-close-closed-row">
-                  <span>
-                    <bdi>{month.label}</bdi>
-                    <Show when={month.superseded}>
-                      <small>
-                        {" "}
-                        · {w.superseded}. {w.closeAgainHint}
-                      </small>
-                    </Show>
-                  </span>
-                  <Show when={month.reportHref && !month.superseded}>
-                    <a href={month.reportHref as string}>{w.report}</a>
+        <Show when={stale() > 0}>
+          <p class="rt-close-stale" role="status">
+            {w.stale(stale())}
+          </p>
+        </Show>
+        <ul class="rt-close-closed-list" aria-label={w.title(props.months.length, props.unit)}>
+          <For each={props.months}>
+            {(month) => (
+              <li class="rt-close-closed-row">
+                <span>
+                  <bdi>{month.label}</bdi>
+                  <Show when={month.superseded}>
+                    <small>
+                      {" "}
+                      — {w.superseded}. {w.closeAgainHint}
+                    </small>
                   </Show>
-                  <Show when={props.mayReopen !== false}>
-                    {/* The row names the month; the button's own name says it again for a screen reader. */}
-                    <button
-                      {...buttonAttrs({ variant: "secondary", size: "sm" })}
-                      type="button"
-                      id={periodActionId(month.id)}
-                      aria-label={w.reopenNamed(month.label)}
-                      disabled={props.blocked === true}
-                      onClick={() => props.onReopen(month.id)}
-                    >
-                      {w.reopen}
-                    </button>
-                  </Show>
-                </li>
-              )}
-            </For>
-          </ul>
-        </Details>
+                </span>
+                <Show when={month.reportHref && !month.superseded}>
+                  <UiLink href={month.reportHref as string}>{w.report}</UiLink>
+                </Show>
+                <Show when={props.mayReopen !== false}>
+                  {/* The row names the month; the button's own name says it again for a screen reader. */}
+                  <button
+                    {...buttonAttrs({ variant: "secondary", size: "sm" })}
+                    type="button"
+                    id={periodActionId(month.id)}
+                    aria-label={w.reopenNamed(month.label)}
+                    disabled={props.blocked === true}
+                    onClick={() => props.onReopen(month.id)}
+                  >
+                    {w.reopen}
+                  </button>
+                </Show>
+              </li>
+            )}
+          </For>
+        </ul>
         {props.panel}
       </div>
     </Show>
   );
 }
 
-/** "Close the year": a fold until the year has ended, with when it ends beside its name. Once the year has
- * ended and something in it is left to close, the page opens it. Inside are the year's dates, how many of
- * its periods are closed and the way into closing it; a book with several years chooses one here. */
+/** The fiscal year: its dates, how many of its periods are closed and the way into closing it; a book with
+ * several years chooses one here. */
 export function CloseYear(props: {
   year: FiscalYearView;
   years: readonly FiscalYearView[];
@@ -298,58 +317,145 @@ export function CloseYear(props: {
   main?: boolean | undefined;
   /** The person may close. */
   mayClose?: boolean | undefined;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
   onCloseYear: () => void;
 }): JSX.Element {
-  const w = closeWords.year;
-  const left = () => (props.year.beforeBooks ? 0 : props.year.periodCount - props.year.closedCount);
-  const preview = () =>
-    !props.year.ended
-      ? w.ends(props.year.fiscalYear, formatDate(props.year.endsOn))
-      : left() === 0 && props.year.supersededCount === 0
-        ? w.closed(props.year.fiscalYear)
-        : w.ended(props.year.fiscalYear);
   return (
-    <Details
-      summary={w.title}
-      preview={preview()}
-      open={props.open}
-      onOpenChange={props.onOpenChange}
-    >
-      <div class="rt-close-year">
-        <Show when={props.years.length > 1}>
-          <FiscalYearPicker
-            years={props.years}
-            value={props.year.fiscalYear}
-            onChange={props.onYear}
-          />
-        </Show>
-        <YearSummary
-          year={props.year}
-          booksBegan={props.booksBegan ?? null}
-          blocked={props.blocked ?? false}
-          secondary={props.main !== true}
-          mayClose={props.mayClose}
-          onCloseYear={props.onCloseYear}
+    <div class="rt-close-year">
+      <Show when={props.years.length > 1}>
+        <FiscalYearPicker
+          years={props.years}
+          value={props.year.fiscalYear}
+          onChange={props.onYear}
         />
-      </div>
-    </Details>
+      </Show>
+      <YearSummary
+        year={props.year}
+        booksBegan={props.booksBegan ?? null}
+        blocked={props.blocked ?? false}
+        secondary={props.main !== true}
+        mayClose={props.mayClose}
+        onCloseYear={props.onCloseYear}
+      />
+    </div>
   );
 }
 
-/** "Calendar and history": what the calendar covers, and every close and reopening the book has recorded.
- * A record to look something up in, so it is one shut line at the foot. */
+/** What the calendar covers, and every close and reopening the book has recorded: a record to look
+ * something up in, under the year. */
 export function CloseCalendar(props: {
   calendar: CalendarView;
   history: readonly HistoryEntry[];
 }): JSX.Element {
   return (
-    <Details summary={closeWords.calendar.title}>
-      <div class="rt-close-calendar">
-        <CalendarLine calendar={props.calendar} />
-        <PeriodHistoryList entries={props.history} />
-      </div>
-    </Details>
+    <div class="rt-close-calendar">
+      <CalendarLine calendar={props.calendar} />
+      <PeriodHistoryList entries={props.history} />
+    </div>
+  );
+}
+
+/** The views of Close the books. */
+export type CloseTab = "now" | "closed" | "year";
+
+/** Close the books as one sheet under one rule, with three views across its top: what can be closed now,
+ * the closed months, and the fiscal year with the calendar's history. It opens on the view that needs the
+ * person: the closed months when a close no longer matches the books, the year when it has ended and only
+ * the year is left, and otherwise what can be closed now. When every completed period is closed, "Close
+ * now" says so as the work done. */
+export function CloseTabs(props: {
+  /** How far the books are closed, as it is shown ("Oct 31, 2026"); null when nothing is. */
+  through: string | null;
+  /** The id of the line that says how far, where the page puts the cursor after a close. */
+  leadId?: string | undefined;
+  /** Something can be closed now: the card is shown. */
+  hasCard: boolean;
+  /** The card of what can be closed now. */
+  card?: JSX.Element;
+  /** The year has ended and something in it is left to close. */
+  yearNeeds?: boolean | undefined;
+  closedCount: number;
+  /** How many closes no longer match the books. */
+  stale?: number | undefined;
+  unit?: PeriodUnit | undefined;
+  /** The view, when the page holds it (it opens the year after a year-end); otherwise the sheet does. */
+  value?: CloseTab | undefined;
+  onChange?: ((tab: CloseTab) => void) | undefined;
+  closed: JSX.Element;
+  year: JSX.Element;
+  history: JSX.Element;
+}): JSX.Element {
+  const w = closeWords;
+  // Each view is made once: switching views, or a count changing in a tab's name, never rebuilds one (a
+  // review panel half filled in stays as it was).
+  const card = children(() => props.card);
+  const closed = children(() => props.closed);
+  const year = children(() => props.year);
+  const history = children(() => props.history);
+  const [own, setOwn] = createSignal<CloseTab | undefined>(undefined);
+  const first = (): CloseTab =>
+    (props.stale ?? 0) > 0 ? "closed" : props.yearNeeds === true && !props.hasCard ? "year" : "now";
+  const current = (): CloseTab => {
+    const wanted = props.value ?? own() ?? first();
+    return wanted === "closed" && props.closedCount === 0 ? "now" : wanted;
+  };
+  const done = () => !props.hasCard && props.yearNeeds !== true && props.through !== null;
+  const now = (
+    <div class="rt-close-now">
+      <Show
+        when={!done()}
+        fallback={
+          <div class="rt-close-done" id={props.leadId} tabindex="-1">
+            <EmptyState
+              mark="closed-book"
+              tone="accomplished"
+              title={w.doneTitle(props.through ?? "")}
+              headingLevel={2}
+            >
+              {w.doneBody}
+            </EmptyState>
+          </div>
+        }
+      >
+        <CloseLead
+          id={props.leadId}
+          through={props.through}
+          hasWork={props.hasCard}
+          unit={props.unit}
+        />
+        <Show when={props.hasCard}>{card()}</Show>
+      </Show>
+    </div>
+  );
+  const yearView = (
+    <div class="rt-close-year-view">
+      {year()}
+      {history()}
+    </div>
+  );
+  const items = createMemo(() => [
+    { value: "now", label: w.tabs.now, content: now },
+    ...(props.closedCount > 0
+      ? [
+          {
+            value: "closed",
+            label: w.tabs.closed(props.closedCount, props.unit),
+            content: closed(),
+          },
+        ]
+      : []),
+    { value: "year", label: w.tabs.year, content: yearView },
+  ]);
+  return (
+    <div class="rt-sheet rt-close-sheet">
+      <Tabs
+        label={w.tabs.label}
+        value={current()}
+        onChange={(value) => {
+          setOwn(value as CloseTab);
+          props.onChange?.(value as CloseTab);
+        }}
+        items={items()}
+      />
+    </div>
   );
 }

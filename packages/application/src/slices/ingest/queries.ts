@@ -17,6 +17,7 @@ import type {
 import type { BalanceCheck, IngestLine } from "../../ingest-types.ts";
 import type { ApplicationService } from "../../service.ts";
 import { findLines } from "./find.ts";
+import { listPending, shouldIncludePending } from "./pending.ts";
 import { balanceResult } from "./port.ts";
 import { reconcileDrafts } from "./posting.ts";
 import { ensureProposals } from "./proposing.ts";
@@ -61,6 +62,7 @@ export async function listInbox(
   );
   const covers = coversFor(store, rows);
   const reconciled = reconciledLines(service, rows);
+  const pending = shouldIncludePending(filter, page) ? listPending(store, filter) : [];
   return {
     items: rows.map((row) =>
       toInboxItem(row, {
@@ -71,6 +73,7 @@ export async function listInbox(
         reconciled: reconciled.get(row.id),
       }),
     ),
+    ...(pending.length > 0 ? { pending } : {}),
     count: total,
     page,
     pageSize,
@@ -234,7 +237,7 @@ export async function inboxSummary(service: ApplicationService): Promise<InboxSu
   };
   return {
     counts: inboxCounts(store),
-    sources: sourcesView(store),
+    sources: sourcesView(store).slice(0, 500),
     unmapped: unmapped.n,
     oldestToReviewOn: oldest.day,
     lastSubmittedAt: last.at,
@@ -242,7 +245,7 @@ export async function inboxSummary(service: ApplicationService): Promise<InboxSu
 }
 
 export function inboxSources(service: ApplicationService): InboxSourceList {
-  return { sources: sourcesView(ingestRuntime(service).store) };
+  return { sources: sourcesView(ingestRuntime(service).store).slice(0, 500) };
 }
 
 /** The newest balance each provider account reported, set against the books as they are now. */
@@ -304,5 +307,5 @@ export async function inboxBalanceChecks(
       batchId: entry.batchId,
     });
   }
-  return { checks };
+  return { checks: checks.slice(0, 500) };
 }
