@@ -229,13 +229,13 @@ export async function loadWebApp(
           },
         });
       }
-      // A link in an invitation, and `/start` (where the application sends someone who has to choose a workspace), open the sign-in page for everyone, signed in or not: that
-      // page reads what the link is for, signs the person in if need be, lets them choose or make a workspace, and lets them in.
+      // A link in an invitation, `/start`, and `/oauth/authorize` (chat app consent) open the sign-in page for everyone, signed in or not: that
+      // page signs the person in if need be, lets them choose or approve, and sends them on.
       if (
         accounts &&
         signIn &&
         who &&
-        (path.startsWith("/invite/") || path === "/start") &&
+        (path.startsWith("/invite/") || path === "/start" || path === "/oauth/authorize") &&
         asksForPage(request)
       )
         return respond("/signin.html", signIn, request);

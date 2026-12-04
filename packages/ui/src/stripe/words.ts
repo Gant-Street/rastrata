@@ -53,6 +53,12 @@ export const words = {
   accountFallback: "Stripe",
   payoutsTitle: "Payouts",
   payoutCaption: "Stripe payouts",
+  /** The page of the payouts, under Accounts. */
+  payoutsPage: "Stripe payouts",
+  /** The button on Settings, Stripe that opens them. */
+  viewPayouts: "View payouts",
+  /** In the payouts page's menu: the way to the connection, in Settings. */
+  connection: "Stripe connection",
   actionsLabel: "Actions for Stripe",
   practice: "Test mode",
   disconnected: "Disconnected",
@@ -125,7 +131,7 @@ export const words = {
       case "stripe_not_configured":
         return "Choose the accounts Stripe is booked to.";
       case "workspace_read_only":
-        return "This workspace is read-only until it is subscribed, so Stripe is not being read.";
+        return "These books are read-only until a subscription starts, so Stripe is not being read.";
       case "app_removed":
         return "The Rastrata app was removed in Stripe. Reconnect to continue.";
       case "stripe_mode_changed":
@@ -138,6 +144,8 @@ export const words = {
       case "stripe_permission_denied":
       case "stripe_key_rejected":
         return "Stripe refused access to this account. Reconnect to continue.";
+      case "oauth_reconnect_required":
+        return "Stripe authorization expired. Reconnect to continue.";
       case "no_sandbox_key":
         return "Test mode accounts cannot be read here yet.";
       default:

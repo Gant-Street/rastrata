@@ -43,6 +43,8 @@ export class VirtualClock implements Clock {
   }
 
   sleep(ms: number): Promise<void> {
+    if (!Number.isFinite(ms))
+      throw new RangeError(`VirtualClock.sleep expects a finite duration, got ${ms}`);
     return new Promise((resolve) => {
       const timer: Timer = {
         at: this.#now + Math.max(0, ms),

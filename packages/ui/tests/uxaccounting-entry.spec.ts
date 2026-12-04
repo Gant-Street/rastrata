@@ -169,15 +169,15 @@ test("an entry typed by hand has no fold for a source; a form opened for one say
   await page.goto(story("from-source"));
   const toggle = page.getByRole("button", { name: "Where this entry came from" });
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  // The facts are the source's own, shown and not typed.
-  await expect(page.getByText("invoice-1042")).toBeVisible();
+  // Raw source IDs stay out of the UI; the human description and evidence are shown.
+  await expect(page.getByText("invoice-1042")).toHaveCount(0);
   await expect(page.getByText("Invoice 1042 to Harbor Studio")).toBeVisible();
   await expect(page.getByText("invoices/1042.pdf")).toBeVisible();
   await expect(page.getByRole("button", { name: "View details" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: /Source|Evidence/ })).toHaveCount(0);
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(page.getByText("invoice-1042")).toBeHidden();
+  await expect(page.getByText("Invoice 1042 to Harbor Studio")).toBeHidden();
 });
 
 test("a long account name wraps and on a phone the lines fit the window", async ({ page }) => {

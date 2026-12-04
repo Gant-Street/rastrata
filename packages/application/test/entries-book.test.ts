@@ -284,7 +284,7 @@ test("standing accounting policies are sanitized, audited, persisted, cleared, a
 
   const tooBig = await f.call(
     "book.update",
-    { policies: Array.from({ length: 11 }, (_, i) => `${i}: ` + "x".repeat(380)) },
+    { policies: Array.from({ length: 11 }, (_, i) => `${i}: ${"x".repeat(380)}`) },
     uuid(),
   );
   expect(tooBig.status).toBe(400);

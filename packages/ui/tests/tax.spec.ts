@@ -39,7 +39,7 @@ test("a pack's files are two columns on a phone, with the size under the descrip
   page,
 }) => {
   await page.setViewportSize(DESKTOP);
-  await page.goto(story("year-end-pack--pack-ready"));
+  await page.goto(story("export-for-your-cpa--export-downloaded"));
   await expect(page.locator(".rt-tax-filecolumn").first()).toBeVisible();
   await expect(page.locator(".rt-tax-filemeta").first()).toBeHidden();
   await page.setViewportSize(PHONE);
@@ -86,9 +86,9 @@ test("the worksheet keeps both columns of figures beside their labels at a phone
     (box?.x ?? Infinity) + (box?.width ?? 0),
     "the last figure's right edge",
   ).toBeLessThanOrEqual(PHONE.width);
-  // The caption keeps each date whole.
-  const caption = page.locator(".rt-tax-worksheet caption .rt-tax-nowrap").first();
-  const lines = await caption.evaluate((element) => element.getClientRects().length);
+  // The heading keeps the date range whole.
+  const dates = page.locator(".rt-tax-tablehead-dates").first();
+  const lines = await dates.evaluate((element) => element.getClientRects().length);
   expect(lines).toBe(1);
   expect(await fits(page)).toBe(true);
 });

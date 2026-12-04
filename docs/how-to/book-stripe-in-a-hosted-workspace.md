@@ -1,89 +1,99 @@
-# Book Stripe in a hosted workspace
+# Book Stripe with your own key on app.rastrata.com
 
-For someone whose books are in a Rastrata workspace on app.rastrata.com, takes payments through Stripe, and would rather keep a key of their own than press [Connect Stripe](connect-stripe-in-a-hosted-workspace.md) (a button on Stripe's page, opened from Accounts, which needs no key). A hosted workspace never holds a Stripe key, so it cannot read Stripe itself: a command on your own computer reads Stripe with a key that stays there, and hands the answers to your workspace, which books them. [How Rastrata books Stripe](../explanation/stripe-booking.md) says what ends up in the books: one entry for each payout, with every charge, fee, refund and dispute it paid out kept as evidence.
+Sync Stripe payouts into Rastrata Cloud from your local machine using a restricted read-only Stripe API key, without installing the Rastrata Stripe app. Your API key stays on your computer and is never sent to Rastrata.
+
+Prefer one-click OAuth with no API keys to manage? Use [Connect Stripe](connect-stripe-in-a-hosted-workspace.md) instead. See [Stripe payouts and fees](../explanation/stripe-booking.md) for how each payout is recorded.
 <!-- help: skip -->
-If you run Rastrata on your own computer, use [Connect Stripe](connect-stripe.md) instead.
+If you self-host Rastrata, see [Connect Stripe](connect-stripe.md).
 <!-- help: end -->
 
-You need the command line, signed in to your workspace ([connect your agent to a hosted workspace](connect-your-agent-to-a-hosted-workspace.md) says how), and a Stripe account you can make a key in.
+## Prerequisites
 
-## 1. Make a restricted key
+- The `rastrata` CLI connected to your business ([Connect your agent](connect-your-agent-to-a-hosted-workspace.md)).
+- A Stripe account with permission to create restricted API keys.
 
-In the Stripe dashboard open Developers, then API keys, then create a restricted key. Give it Read access to exactly these and None to everything else (they are Stripe's own permission names):
+## 1. Create a restricted Stripe API key
 
-| Permission | Why |
+In the Stripe Dashboard, go to **Developers → API keys** and create a restricted key with **Read** access for only these resources (leave everything else set to **None**):
+
+| Permission | Purpose |
 | --- | --- |
-| `balance_read` | Balance transactions and Stripe's own balance |
-| `balance_transaction_source_read` | The charge, refund or dispute behind each balance transaction |
-| `charge_read` | The charges and refunds behind each balance transaction |
-| `dispute_read` | The disputes behind each balance transaction |
-| `payout_read` | Payouts and their transactions |
-| `checkout_session_read` | The sales tax Stripe reports on Checkout payments |
-| `invoice_read` | The sales tax Stripe reports on invoices and subscriptions |
-| `connected_account_read` | Which Stripe account this is, and its time zone |
+| `balance_read` | Balance transactions and current Stripe balance |
+| `balance_transaction_source_read` | Underlying charge, refund, or dispute source records |
+| `charge_read` | Charges and refunds included in payouts |
+| `dispute_read` | Disputed charges and dispute fees |
+| `payout_read` | Payout records and itemization |
+| `checkout_session_read` | Reported sales tax on Checkout payments (optional) |
+| `invoice_read` | Reported sales tax on invoices and subscriptions (optional) |
+| `connected_account_read` | Account identifier and reporting time zone |
 
-If Stripe refuses a request for a permission the key lacks, the message names it: add it. If you do not collect sales tax through Stripe, leave out the two tax permissions and choose `--sales-tax none` in step 3. The key starts with `rk_live_`. The command refuses a key that starts with `sk_` (it can do more than read) and a test key (`rk_test_`), unless you add `--test-mode=true` to book test data on purpose.
+If you do not collect sales tax through Stripe, omit the two tax permissions and pass `--sales-tax none` in step 3. Use a restricted live key (`rk_live_`). The CLI rejects secret keys (`sk_`) and rejects test keys (`rk_test_`) unless you pass `--test-mode=true`.
 
-## 2. Keep the key on your computer, outside any chat
+## 2. Load the key into your shell environment
 
-Put the key in an environment variable of the terminal you will run the command in, without it ending up in your shell's history:
+Export the key without saving it to your shell history:
 
 ```sh
 read -rs RASTRATA_STRIPE_KEY && export RASTRATA_STRIPE_KEY
 ```
 
-Paste the key and press Return. Nothing is shown. The key goes to Stripe, from this computer, and nowhere else: not to Rastrata, not to your workspace, not into a file. Do not paste it into a conversation with an agent, and no Rastrata tool will ask you to. An agent that runs the command for you needs the variable to be in its environment already, which you set before you start it.
+Paste the key and press **Return**. The CLI sends the key only to Stripe's API directly from your machine and never uploads it to Rastrata or writes it to disk.
 
-## 3. Choose the accounts, once
+> **Caution:** Never paste a Stripe API key into an agent chat or commit it to a repository. Set `RASTRATA_STRIPE_KEY` in your shell before launching your agent.
 
-Stripe is booked against eight roles in your chart: the Stripe balance, payouts in transit, sales, sales tax, refunds, chargebacks, Stripe fees and, if you want it, other adjustments. If your chart came from the online business template they are tagged already:
+## 3. Configure account mapping
+
+Map Stripe's reporting roles (Sales, Stripe fees, Refunds, Chargebacks, Sales tax payable, Payouts in transit, Stripe balance, and optional adjustments) and set your sync start date:
 
 ```sh
 rastrata stripe configure --time-zone America/Denver --sync-from 2026-01-01
 ```
 
-The answer lists each role and the account it resolves to, or what is missing. `--sync-from` is the first day to read and cannot change once Stripe has been read.
+If your chart uses the online business template, these roles resolve automatically. `--sync-from` cannot be changed after your first sync.
 <!-- help: skip -->
-The other options, and how to choose an account yourself, are in [Connect Stripe](connect-stripe.md#3-choose-the-accounts).
+For custom account mapping options, see [Connect Stripe](connect-stripe.md#3-choose-the-accounts).
 <!-- help: end -->
 
-## 4. Pull
+## 4. Pull payouts
+
+Run `rastrata stripe pull` to fetch new payouts from Stripe and queue them in your books:
 
 ```sh
 rastrata stripe pull
 ```
 
-The command asks your workspace what it needs to see, reads exactly that from Stripe, and delivers it, round after round, until the workspace needs nothing more. A first pull of a year of a small business is a few dozen rounds and takes a minute or two; a pull a day later is a handful of rounds and a few seconds. It prints what it did:
+The CLI fetches only the required Stripe endpoints, verifies every payout to the cent, and prints a summary:
 
 ```
-Stripe pull: done in 9 rounds, 41 requests made of Stripe: 3 payouts booked, 27 lines queued in the Inbox.
+Stripe pull: done in 9 rounds, 41 requests made of Stripe: 3 payouts booked, 27 lines queued.
 ```
 
-It never posts anything and never changes anything in Stripe. For each payout Stripe has finished itemising, one entry waits in For review with the transactions it carries as evidence; a payout Stripe is still itemising is booked by a later pull. Run it whenever you like, for example each morning: each run reads what is new, with a three-day overlap so a late movement is not missed, and nothing is booked twice. If it stops partway (the connection, Stripe limiting requests), run it again and it carries on.
+Nothing is posted automatically and nothing is modified in Stripe. Re-run `rastrata stripe pull` on a schedule or whenever you want to sync; each run overlaps by three days to catch late items without creating duplicates.
 
-## 5. Check it and post
+## 5. Verify and post
+
+Check balance parity and payout status from the CLI:
 
 ```sh
 rastrata stripe status
 rastrata stripe payouts
 ```
 
-`status` compares Stripe's own balance with what Rastrata knows is in Stripe and not yet paid out, and says why they differ if they do. `payouts` shows each payout, how it is booked, whether the transactions Stripe lists for it add up to its amount to the cent, and whether a bank deposit has been matched to it. A payout that does not add up is reported and never booked. Then look at a few of the entries and accept and post the ones you have checked, as in [Work through For review](work-through-the-inbox.md).
+- `status` compares Stripe's live balance against unsettled transactions in Rastrata.
+- `payouts` lists each payout, its verification status, and whether its matching bank deposit has cleared.
 
-## What your workspace sees
+Open **Transactions → For review** to accept and post verified payouts ([Review and categorize transactions](work-through-the-inbox.md)).
 
-Stripe's own answers, byte for byte, in the same form the books keep as evidence when Rastrata reads Stripe itself. It sees nothing else of your Stripe account, and the command asks for nothing outside balance transactions, payouts, the account, the balance and the tax figures of Checkout sessions and invoices: if the workspace ever asked for anything else, the command would refuse and say so. What the workspace is told is the word of your computer, as a statement file you upload is: it checks that every payout's transactions add up to the payout to the cent and holds the ones that do not.
+## Troubleshooting
 
-## If it does not work
-
-| It says | What to do |
+| Error code | Resolution |
 | --- | --- |
-| `stripe_key_unusable` | The key is missing, is not a restricted live key, or is a test key. The message says which. |
-| `stripe_not_configured` | An account Stripe needs is not in your chart: choose it (step 3). Nothing else has to be set first. |
-| `stripe_permission_denied` | The key lacks a permission; the message names it. Add Read access for it in the dashboard, or leave sales tax out (step 1). |
-| `stripe_account_changed` | The key belongs to a different Stripe account than the one this workspace has been reading. Nothing was imported. Use the original account's key. |
-| `permission_denied` | The token you are signed in with cannot draft. A pull needs the right to draft (the `draft` preset of an agent key). |
-| `clock_ahead` | Your computer's clock is more than two minutes ahead of the service's. Set it right. |
-| `stripe_unreachable` | Stripe could not be reached or kept limiting requests. Run the pull again in a moment. |
-| `stripe_pull_unavailable` | The workspace's service is older than this command line. Wait for it to be updated, or use an older command line. |
-| `stripe_pull_stalled` | The pull stopped because it was not getting anywhere. Run it again; if it happens again, tell Rastrata. |
+| `stripe_key_unusable` | Key is missing, uses `sk_` instead of `rk_live_`, or is a test key without `--test-mode=true`. |
+| `stripe_not_configured` | One or more required accounts are unmapped. Run `rastrata stripe configure`. |
+| `stripe_permission_denied` | Add **Read** access for the named permission in the Stripe Dashboard, or pass `--sales-tax none`. |
+| `stripe_account_changed` | The key belongs to a different Stripe account than the one linked to these books. |
+| `permission_denied` | Your CLI token needs at least `draft` permissions. |
+| `clock_ahead` | Your local system clock is more than two minutes ahead of the server. Sync your system time. |
+| `stripe_unreachable` | Stripe API error or rate limit. Retry `rastrata stripe pull` shortly. |
+| `stripe_pull_unavailable` | Update the `rastrata` CLI or wait for the hosted service update to complete. |
+| `stripe_pull_stalled` | Re-run `rastrata stripe pull`. Contact support if the error repeats. |

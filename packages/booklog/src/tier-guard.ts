@@ -1,4 +1,5 @@
 import { counter } from "@rastrata/telemetry";
+import { assert } from "./assert.ts";
 import { systemClock, type Clock } from "./clock.ts";
 import { ObjectStoreError, ObjectStoreUncertain } from "./objectstore.ts";
 import type {
@@ -108,9 +109,18 @@ export class GuardedLogTier implements LogTier {
       const adopt = inner.adopt.bind(inner);
       this.adopt = (book, state) => this.#run(() => adopt(book, state), false);
     }
-    this.#threshold = Math.max(1, options.failureThreshold ?? 3);
-    this.#baseMs = Math.max(1, options.baseMs ?? 1000);
-    this.#maxMs = Math.max(this.#baseMs, options.maxMs ?? 60_000);
+    const threshold = options.failureThreshold ?? 3;
+    const baseMs = options.baseMs ?? 1000;
+    const maxMs = options.maxMs ?? 60_000;
+    assert(
+      Number.isFinite(threshold) && threshold >= 1,
+      "GuardedLogTier failureThreshold must be finite and >= 1",
+    );
+    assert(Number.isFinite(baseMs) && baseMs >= 1, "GuardedLogTier baseMs must be finite and >= 1");
+    assert(Number.isFinite(maxMs) && maxMs >= 1, "GuardedLogTier maxMs must be finite and >= 1");
+    this.#threshold = Math.max(1, threshold);
+    this.#baseMs = Math.max(1, baseMs);
+    this.#maxMs = Math.max(this.#baseMs, maxMs);
     this.#clock = options.clock ?? systemClock;
     this.#random = options.random ?? Math.random;
   }
@@ -171,6 +181,12 @@ export class GuardedLogTier implements LogTier {
       this.#answered(probe);
       return value;
     } catch (error) {
+      // Local JS programming errors (TypeError, RangeError, etc.) did not reach the tail: never
+      // let them close a half-open breaker as if the remote service answered.
+      if (error instanceof TypeError || error instanceof RangeError) {
+        if (probe) this.#open(false);
+        throw error;
+      }
       // Any error but a failure is an answer (the tail refused the request, which means it was reached).
       if (!isFailure(error)) {
         this.#answered(probe);

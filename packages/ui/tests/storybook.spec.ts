@@ -63,6 +63,10 @@ const stories = [
   ].map((name) => `patterns-register--${name}`),
   ...["review", "unbalanced", "posted"].map((name) => `patterns-journal--${name}`),
   "patterns-report--review",
+  ...["editing", "empty-editable", "populated"].map((name) => `accounting-entrynotes--${name}`),
+  ...["connected", "needs-card-account", "sandbox-mode", "disconnected"].map(
+    (name) => `connections-rampaccount--${name}`,
+  ),
 ];
 
 for (const theme of ["light", "dark"] as const) {

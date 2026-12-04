@@ -31,7 +31,7 @@ const STAND_INS: Readonly<
     title: "Stripe",
     description: "Import your Stripe payouts automatically.",
     notice: "Stripe is read from your own computer",
-    body: "This workspace keeps no Stripe key. The command line on your computer reads Stripe with a key that stays there and hands each payout to your books.",
+    body: "This business keeps no Stripe key. The command line on your computer reads Stripe with a key that stays there and hands each payout to your books.",
     action: { label: "Open For review", href: "/inbox" },
   },
   rampApp: {
@@ -52,9 +52,9 @@ const STAND_INS: Readonly<
   // A service that does not charge for workspaces has no trial and no subscription to show.
   billing: {
     title: "Billing",
-    description: "Your workspace's trial and subscription.",
+    description: "Your trial and subscription.",
     notice: "There is nothing to pay for here",
-    body: "This service does not charge for workspaces.",
+    body: "This service does not charge.",
   },
   // A hosted service keeps the backups of a book itself: the log is the backup.
   backups: {
@@ -62,7 +62,7 @@ const STAND_INS: Readonly<
     description: "Keeping a copy of your books.",
     notice: "There are no backups to make here",
     body: "This service keeps the complete history of your books, so there is nothing for you to back up. To keep a copy of your own, export your books.",
-    action: { label: "Export your books", href: "/settings/workspace" },
+    action: { label: "Export your books", href: "/settings" },
   },
   // A hosted service that takes only the owner's key, or only people's, and no agent's token.
   agents: {

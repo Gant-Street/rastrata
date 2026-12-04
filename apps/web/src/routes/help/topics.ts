@@ -65,7 +65,7 @@ export const helpTopics: readonly HelpTopic[] = [
   {
     id: "move-in-with-your-agent",
     file: "how-to/move-in-with-your-agent.md",
-    title: "Move to Rastrata with your own agent",
+    title: "Migrate your books with an agent",
     group: "start",
   },
   {
@@ -77,25 +77,25 @@ export const helpTopics: readonly HelpTopic[] = [
   {
     id: "work-through-the-inbox",
     file: "how-to/work-through-the-inbox.md",
-    title: "Work through For review",
+    title: "Review and categorize transactions",
     group: "transactions",
   },
   {
     id: "record-money-in-and-out",
     file: "how-to/record-money-in-and-out.md",
-    title: "Record money you spent, received or moved",
+    title: "Record manual transactions",
     group: "transactions",
   },
   {
     id: "write-bank-rules",
     file: "how-to/write-bank-rules.md",
-    title: "Write rules for recurring transactions",
+    title: "Set up bank rules",
     group: "transactions",
   },
   {
     id: "fix-a-category-in-bulk",
     file: "how-to/fix-a-category-in-bulk.md",
-    title: "Fix a category in bulk",
+    title: "Recategorize transactions in bulk",
     group: "transactions",
   },
   {
@@ -130,7 +130,7 @@ export const helpTopics: readonly HelpTopic[] = [
   {
     id: "book-stripe-in-a-hosted-workspace",
     file: "how-to/book-stripe-in-a-hosted-workspace.md",
-    title: "Book Stripe with a key of your own",
+    title: "Connect Stripe with an API key",
     renamed: true,
     group: "accounts",
     only: "hosted",
@@ -152,25 +152,25 @@ export const helpTopics: readonly HelpTopic[] = [
   {
     id: "stripe-booking",
     file: "explanation/stripe-booking.md",
-    title: "How Rastrata books Stripe",
+    title: "Stripe payouts and fees",
     group: "accounts",
   },
   {
     id: "read-financial-statements",
     file: "how-to/read-financial-statements.md",
-    title: "Read your financial statements",
+    title: "Financial statements",
     group: "reports",
   },
   {
     id: "see-who-you-paid-and-who-paid-you",
     file: "how-to/see-who-you-paid-and-who-paid-you.md",
-    title: "See who you paid and who paid you",
+    title: "Income and expenses by payee",
     group: "reports",
   },
   {
     id: "get-your-books-ready-for-tax-time",
     file: "how-to/get-your-books-ready-for-tax-time.md",
-    title: "Get your books ready for tax time",
+    title: "Prepare for tax time",
     group: "reports",
   },
   {
@@ -188,7 +188,7 @@ export const helpTopics: readonly HelpTopic[] = [
   {
     id: "connect-your-agent",
     file: "how-to/connect-your-agent-to-a-hosted-workspace.md",
-    title: "Connect your agent to your books",
+    title: "Connect your agent",
     renamed: true,
     group: "settings",
     only: "hosted",
@@ -196,26 +196,26 @@ export const helpTopics: readonly HelpTopic[] = [
   {
     id: "connect-your-agent",
     file: "how-to/connect-your-agent.md",
-    title: "Connect your agent to your books",
+    title: "Connect your agent",
     group: "settings",
     only: "installed",
   },
   {
     id: "bring-in-history",
     file: "how-to/bring-in-history.md",
-    title: "Bring in your past years",
+    title: "Import historical books",
     group: "settings",
   },
   {
     id: "move-from-xero",
     file: "how-to/move-from-xero.md",
-    title: "Move from Xero to Rastrata",
+    title: "Migrate from Xero",
     group: "settings",
   },
   {
     id: "change-your-books-after-you-have-entries",
     file: "how-to/change-your-books-after-you-have-entries.md",
-    title: "Change your accounting method, fiscal year or currency after you have entries",
+    title: "Change accounting method or fiscal year",
     group: "settings",
   },
   {
@@ -227,13 +227,13 @@ export const helpTopics: readonly HelpTopic[] = [
   {
     id: "see-what-changed-in-your-books",
     file: "how-to/see-what-changed-in-your-books.md",
-    title: "See what changed in your books",
+    title: "Activity log",
     group: "settings",
   },
   {
     id: "invite-people-to-your-books",
     file: "how-to/invite-people-to-your-books.md",
-    title: "Invite people to your books",
+    title: "Invite team members and accountants",
     group: "settings",
     only: "hosted",
   },
@@ -247,7 +247,7 @@ export const helpTopics: readonly HelpTopic[] = [
   {
     id: "export-or-delete-your-workspace",
     file: "how-to/export-or-delete-your-workspace.md",
-    title: "Export or delete your workspace",
+    title: "Export or delete your business",
     group: "settings",
     only: "hosted",
   },

@@ -17,7 +17,7 @@ export function BillingPage() {
   const account = currentAccount();
   return (
     <section aria-labelledby="billing-title">
-      <PageHeader titleId="billing-title" title={words.title} />
+      <PageHeader titleId="billing-title" title={words.title} description={words.description} />
       <Show
         when={account}
         fallback={
@@ -119,65 +119,66 @@ function Ready(props: {
       </Show>
 
       <section class="rt-settings-block billing-standing" aria-labelledby="billing-standing">
-        <h2 id="billing-standing">
+        <div class="rt-settings-head">
+          <h2 id="billing-standing" class="rt-settings-label">
+            {words.planEyebrow}
+          </h2>
+          <Show when={view().canManage}>
+            <Button
+              variant="secondary"
+              size="sm"
+              label={words.manage}
+              pending={busy()}
+              pendingLabel={words.opening}
+              onClick={() => void act(() => props.controller.manage())}
+            />
+          </Show>
+        </div>
+
+        <p class="billing-headline">
           {view().state === "complimentary" ? words.complimentaryHeadline : view().headline}
-        </h2>
-        <Show when={view().detail}>{(detail) => <p>{detail()}</p>}</Show>
+        </p>
+        <Show when={view().detail}>{(detail) => <p class="billing-detail">{detail()}</p>}</Show>
         <Show when={view().coverage}>
           {(coverage) => <p class="billing-coverage">{coverage()}</p>}
         </Show>
-      </section>
 
-      <Show when={view().canSubscribe && view().prices}>
-        {(prices) => (
-          <section class="rt-settings-block" aria-labelledby="billing-subscribe">
-            <h2 id="billing-subscribe">{words.subscribeTitle}</h2>
-            <p>{words.subscribeBody}</p>
-            <div class="billing-plans">
-              <Button
-                label={words.subscribe(prices().month)}
-                pending={busy()}
-                pendingLabel={words.opening}
-                onClick={() => void act(() => props.controller.startCheckout("month"))}
-              />
-              <Button
-                variant="secondary"
-                label={words.subscribe(prices().year)}
-                pending={busy()}
-                pendingLabel={words.opening}
-                onClick={() => void act(() => props.controller.startCheckout("year"))}
-              />
+        <Show when={view().canSubscribe && view().prices}>
+          {(prices) => (
+            <div class="billing-subscribe-band">
+              <p class="billing-detail">{words.subscribeBody}</p>
+              <div class="billing-plans">
+                <Button
+                  label={words.subscribe(prices().month)}
+                  pending={busy()}
+                  pendingLabel={words.opening}
+                  onClick={() => void act(() => props.controller.startCheckout("month"))}
+                />
+                <Button
+                  variant="secondary"
+                  label={words.subscribe(prices().year)}
+                  pending={busy()}
+                  pendingLabel={words.opening}
+                  onClick={() => void act(() => props.controller.startCheckout("year"))}
+                />
+              </div>
+              <Show when={prices().note}>{(note) => <p class="billing-note">{note()}</p>}</Show>
             </div>
-            <Show when={prices().note}>{(note) => <p class="billing-note">{note()}</p>}</Show>
-          </section>
-        )}
-      </Show>
+          )}
+        </Show>
 
-      <Show when={view().canManage}>
-        <section class="rt-settings-block" aria-labelledby="billing-manage">
-          <h2 id="billing-manage">{words.manageTitle}</h2>
-          <p>{words.manageBody}</p>
-          <Button
-            variant="secondary"
-            label={words.manage}
-            pending={busy()}
-            pendingLabel={words.opening}
-            onClick={() => void act(() => props.controller.manage())}
-          />
-        </section>
-      </Show>
-
-      <Show
-        when={
-          view().available &&
-          !view().isBillingOwner &&
-          (view().state === "trialing" ||
-            view().state === "read_only" ||
-            view().state === "past_due")
-        }
-      >
-        <p>{words.onlyOwner}</p>
-      </Show>
+        <Show
+          when={
+            view().available &&
+            !view().isBillingOwner &&
+            (view().state === "trialing" ||
+              view().state === "read_only" ||
+              view().state === "past_due")
+          }
+        >
+          <p class="billing-note">{words.onlyOwner}</p>
+        </Show>
+      </section>
     </>
   );
 }

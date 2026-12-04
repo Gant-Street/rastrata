@@ -79,7 +79,7 @@ test("a rule is switched off and on in place, with a pointer or the keyboard, an
   const toggle = row.getByRole("switch", { name: "AWS" });
   await expect(toggle).toBeChecked();
   await expect(row.getByText("On", { exact: true })).toBeVisible();
-  await row.locator(".rt-rules-switch-control").click();
+  await row.locator(".rt-switch-control").click();
   await expect(toggle).not.toBeChecked();
   await expect(row.getByText("Off", { exact: true })).toBeVisible();
   await toggle.focus();
@@ -163,14 +163,15 @@ test("a book with nothing posted is the list alone: no figure, no facts, no clas
 test("the classifier has nothing to press, except when a history is too long to learn from on its own", async ({
   page,
 }) => {
-  // One bar under the rules: a switch and a line, nothing folded away.
+  // One bar under the rules: a switch and a line, with internal evaluation tables kept in API/CLI.
   await page.goto(story("classifier--ready"));
   await expect(page.getByRole("switch", { name: "Learn from past decisions" })).toBeChecked();
   await expect(page.getByText(/Learned from 1,204 transactions across 14 accounts/)).toBeVisible();
-  await expect(page.getByRole("heading", { name: "How well it does on your books" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "How well it does on your books" })).toHaveCount(
+    0,
+  );
   await expect(page.getByRole("button", { name: "Train now" })).toHaveCount(0);
   await page.goto(story("classifier--not-ready"));
-  // Too little to score: the measurement is not shown, and nothing says it is missing.
   await expect(page.getByText(/Learned from 2 transactions/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "How well it does on your books" })).toHaveCount(
     0,
@@ -178,7 +179,7 @@ test("the classifier has nothing to press, except when a history is too long to 
   await expect(page.getByText(/nothing to measure/)).toHaveCount(0);
   await page.goto(story("classifier--long-history"));
   await expect(page.getByText(/more than it learns from on its own at once/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Train now" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Update suggestions" })).toBeVisible();
   await expect(page.getByText(/trained/)).toHaveCount(0);
 });
 
@@ -195,8 +196,8 @@ test("conditions are added, changed and removed, and an amount test shows its bo
   await page.goto(story("editor--new-rule"));
   await page.getByRole("button", { name: "Add a condition" }).first().click();
   // The new row's first control has focus.
-  await expect(page.getByLabel("Condition 2: What to test")).toBeFocused();
-  await pick(page, page.getByLabel("Condition 2: What to test"), { value: "amount" });
+  await expect(page.getByLabel("Condition 2: Field")).toBeFocused();
+  await pick(page, page.getByLabel("Condition 2: Field"), { value: "amount" });
   // "is between" shows two boxes; "is at least" shows one.
   await expect(page.getByLabel("Condition 2: At least")).toBeVisible();
   await expect(page.getByLabel("Condition 2: At most")).toBeVisible();
@@ -206,10 +207,10 @@ test("conditions are added, changed and removed, and an amount test shows its bo
   await pick(page, page.getByLabel("Condition 2: How"), { value: "exactly" });
   await expect(page.getByLabel("Condition 2: Amount")).toBeVisible();
   // With two conditions the rule says how they combine.
-  await expect(page.getByLabel("Match")).toBeVisible();
+  await expect(page.getByLabel("Match", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Remove condition 2" }).click();
-  await expect(page.getByLabel("Condition 2: What to test")).toHaveCount(0);
-  await expect(page.getByLabel("Match")).toHaveCount(0);
+  await expect(page.getByLabel("Condition 2: Field")).toHaveCount(0);
+  await expect(page.getByLabel("Match", { exact: true })).toHaveCount(0);
   // Focus goes to a control that is still there.
   await expect(page.getByRole("button", { name: "Add a condition" }).first()).toBeFocused();
 });
@@ -229,11 +230,11 @@ test("a text test offers the negated operators in words", async ({ page }) => {
 test("a group holds its own conditions and can be removed", async ({ page }) => {
   await page.goto(story("editor--new-rule"));
   await page.getByRole("button", { name: "Add a group" }).click();
-  await expect(page.getByLabel("Group 1, condition 1: What to test")).toBeFocused();
+  await expect(page.getByLabel("Group 1, condition 1: Field")).toBeFocused();
   await page.getByRole("button", { name: "Add a condition to group 1" }).click();
-  await expect(page.getByLabel("Group 1, condition 2: What to test")).toBeFocused();
+  await expect(page.getByLabel("Group 1, condition 2: Field")).toBeFocused();
   await page.getByRole("button", { name: "Remove group 1", exact: true }).click();
-  await expect(page.getByLabel("Group 1, condition 1: What to test")).toHaveCount(0);
+  await expect(page.getByLabel("Group 1, condition 1: Field")).toHaveCount(0);
 });
 
 test("only one part of a split can take the rest", async ({ page }) => {

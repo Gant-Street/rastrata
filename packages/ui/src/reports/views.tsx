@@ -284,7 +284,18 @@ export function CashFlowView(props: ViewProps & { data: CashFlowData }) {
 }
 
 export function GeneralLedgerView(
-  props: ViewProps & { data: GeneralLedgerData; onPage: (page: number) => void },
+  props: ViewProps & {
+    data: GeneralLedgerData;
+    onPage: (page: number) => void;
+    /** Opens a transaction beside the report in place, keeping dates, page and scroll. */
+    onOpenEntry?:
+      | ((
+          journalId: string,
+          line: GeneralLedgerData["lines"][number],
+          trigger: HTMLElement | null,
+        ) => void)
+      | undefined;
+  },
 ) {
   const ui = useUi();
   const m = () => ui.messages.reports;
@@ -298,6 +309,9 @@ export function GeneralLedgerView(
           `${account.code} ${account.name}`,
         ]),
       ),
+  );
+  const linesByPosting = createMemo(
+    () => new Map(props.data.lines.map((line) => [line.postingId, line])),
   );
   const first = () => (props.data.page - 1) * props.data.pageSize + 1;
   const last = () => Math.min(props.data.count, props.data.page * props.data.pageSize);
@@ -350,6 +364,7 @@ export function GeneralLedgerView(
         captionHidden
         lines={props.data.lines.map((line) => ({
           key: line.postingId,
+          journalId: line.journalId,
           accountKey: line.accountId,
           account: names().get(line.accountId) ?? "Unavailable account",
           date: line.date,
@@ -360,6 +375,14 @@ export function GeneralLedgerView(
           credit: line.credit,
           balance: line.runningBalance,
         }))}
+        onOpenEntry={
+          props.onOpenEntry
+            ? (row, trigger) => {
+                const raw = linesByPosting().get(row.key);
+                if (raw) props.onOpenEntry?.(raw.journalId, raw, trigger);
+              }
+            : undefined
+        }
       />
       <Show when={props.data.count > props.data.pageSize}>
         <div class="rt-report-no-print">
@@ -394,6 +417,7 @@ export function ProfitLossMonthlyView(props: MonthlyViewProps) {
   const total = () => props.reports.total;
   const period = () => describeRange({ from: total().periodStart, to: total().asOf });
   const disagrees = () => monthsAddUp(props.reports) !== null;
+  const copy = () => (props.reports.granularity === "quarter" ? m().quarterly : m().monthly);
   return (
     <div class="rt-report">
       <Context
@@ -406,8 +430,8 @@ export function ProfitLossMonthlyView(props: MonthlyViewProps) {
       />
       <ReportWarnings warnings={total().warnings} />
       <Show when={disagrees()}>
-        <Notice title={m().monthly.doNotAddTitle} tone="problem" role="alert">
-          <p>{m().monthly.doNotAdd}</p>
+        <Notice title={copy().doNotAddTitle} tone="problem" role="alert">
+          <p>{copy().doNotAdd}</p>
         </Notice>
       </Show>
       <StatementTable
@@ -433,6 +457,7 @@ export function BalanceSheetMonthlyView(props: MonthlyViewProps) {
   const period = () => describeRange({ from: total().periodStart, to: total().asOf });
   const unbalanced = () =>
     props.reports.months.some((column) => !column.data.balanceSheet.balanced);
+  const copy = () => (props.reports.granularity === "quarter" ? m().quarterly : m().monthly);
   return (
     <div class="rt-report">
       <Context
@@ -445,7 +470,7 @@ export function BalanceSheetMonthlyView(props: MonthlyViewProps) {
       />
       <ReportWarnings warnings={total().warnings} />
       <Show when={unbalanced()}>
-        <Notice title={m().monthly.notBalancedTitle} tone="problem" role="alert">
+        <Notice title={copy().notBalancedTitle} tone="problem" role="alert">
           <p>{m().tie.notBalancedBody}</p>
         </Notice>
       </Show>

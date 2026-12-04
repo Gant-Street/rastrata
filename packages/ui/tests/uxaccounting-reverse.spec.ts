@@ -77,9 +77,9 @@ test("while a request is on its way nothing can be sent twice or cancelled", asy
 test("a lost reply offers to resume the original request and nothing else", async ({ page }) => {
   await page.goto(story("reply-lost"));
   const dialog = dialogOf(page);
-  await expect(dialog).toContainText("An original request is retained");
+  await expect(dialog).toContainText("We could not confirm whether your last reversal saved");
   await expect(dialog.getByRole("button", { name: "Reverse transaction" })).toBeDisabled();
-  await dialog.getByRole("button", { name: "Resume original request" }).click();
+  await dialog.getByRole("button", { name: "Check status" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "Resumed in this preview" }),
   ).toBeVisible();

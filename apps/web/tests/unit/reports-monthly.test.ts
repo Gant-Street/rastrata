@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { ApplicationInputs, ApplicationOutputs } from "@rastrata/application/client-contracts";
-import { type ReadCore, readMonthly } from "../../src/routes/reports/monthly";
+import { peekMonthly, type ReadCore, readMonthly } from "../../src/routes/reports/monthly";
 
 type Core = ApplicationOutputs["reports.get"];
 type Input = ApplicationInputs["reports.get"];
@@ -118,5 +118,44 @@ describe("a report by month is one book read many times", () => {
     await expect(readMonthly(failing, { from: "2026-01-01", asOf: "2026-03-31" })).rejects.toThrow(
       "The service is unavailable",
     );
+  });
+
+  test("by quarter reads each fiscal quarter pinned to the total revision and supports synchronous peek", async () => {
+    const stand = service({ current: "55" });
+    const years = [{ year: 2026, startsOn: "2026-01-01", endsOn: "2026-12-31" }];
+    const reports = await readMonthly(stand.read, {
+      from: "2026-01-01",
+      asOf: "2026-06-30",
+      granularity: "quarter",
+      years,
+    });
+    expect(reports.granularity).toBe("quarter");
+    expect(reports.months.map((c) => [c.month, c.label, c.from, c.to])).toEqual([
+      ["2026-Q1", "Q1 2026", "2026-01-01", "2026-03-31"],
+      ["2026-Q2", "Q2 2026", "2026-04-01", "2026-06-30"],
+    ]);
+    expect(stand.calls.slice(1)).toEqual([
+      { asOf: "2026-03-31", from: "2026-01-01", revision: "55" },
+      { asOf: "2026-06-30", from: "2026-04-01", revision: "55" },
+    ]);
+    const cache = new Map<string, Core>([
+      [JSON.stringify({ asOf: "2026-06-30", from: "2026-01-01" }), reports.total],
+      [
+        JSON.stringify({ asOf: "2026-03-31", from: "2026-01-01", revision: "55" }),
+        reports.months[0]?.data as Core,
+      ],
+      [
+        JSON.stringify({ asOf: "2026-06-30", from: "2026-04-01", revision: "55" }),
+        reports.months[1]?.data as Core,
+      ],
+    ]);
+    const peeked = peekMonthly((req) => cache.get(JSON.stringify(req)), {
+      from: "2026-01-01",
+      asOf: "2026-06-30",
+      granularity: "quarter",
+      years,
+    });
+    expect(peeked?.granularity).toBe("quarter");
+    expect(peeked?.months.map((c) => c.label)).toEqual(["Q1 2026", "Q2 2026"]);
   });
 });

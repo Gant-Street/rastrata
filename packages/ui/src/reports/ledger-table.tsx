@@ -99,6 +99,8 @@ export function LedgerAccounts(props: {
 /** One posting of the general ledger. */
 export interface LedgerLineRow {
   readonly key: string;
+  /** The journal entry this posting belongs to, when opening it in place beside the report. */
+  readonly journalId?: string | undefined;
   /** Lines of one account are grouped under its heading; this is that heading. */
   readonly accountKey: string;
   readonly account: string;
@@ -117,6 +119,8 @@ export function LedgerLines(props: {
   caption: string;
   lines: readonly LedgerLineRow[];
   captionHidden?: boolean | undefined;
+  /** Opens a transaction beside the report instead of navigating away, keeping dates, page and scroll. */
+  onOpenEntry?: ((line: LedgerLineRow, trigger: HTMLElement | null) => void) | undefined;
 }) {
   const ui = useUi();
   const t = () => ui.messages.reports.ledger;
@@ -168,8 +172,22 @@ export function LedgerLines(props: {
                         <DateValue value={line.date} />
                       </td>
                       <th scope="row">
-                        <Show when={line.entryHref} fallback={line.description}>
-                          {(href) => <UiLink href={href()}>{line.description}</UiLink>}
+                        <Show
+                          when={props.onOpenEntry && line.journalId}
+                          fallback={
+                            <Show when={line.entryHref} fallback={line.description}>
+                              {(href) => <UiLink href={href()}>{line.description}</UiLink>}
+                            </Show>
+                          }
+                        >
+                          <button
+                            type="button"
+                            class="rt-register-entry-button"
+                            data-entry-id={line.journalId}
+                            onClick={(event) => props.onOpenEntry?.(line, event.currentTarget)}
+                          >
+                            <bdi>{line.description}</bdi>
+                          </button>
                         </Show>
                         <Show when={line.sequence}>
                           {(sequence) => (

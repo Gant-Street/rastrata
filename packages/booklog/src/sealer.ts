@@ -4,7 +4,7 @@ import { EntryError, sha256 } from "./entry.ts";
 import type { BookKeys, ObjectStore } from "./objectstore.ts";
 import { encodeSegment, verifySegment } from "./segment.ts";
 import { SegmentConflictError, writeSegmentVerified } from "./segment-store.ts";
-import type { LogTier, SealResult, TailEntry } from "./tier.ts";
+import { BookDeletedError, type LogTier, type SealResult, type TailEntry } from "./tier.ts";
 
 export { SegmentConflictError };
 
@@ -97,6 +97,7 @@ export class Sealer {
       if (head.seq <= head.sealedThrough) return { status: "nothing" };
       page = await this.#tier.readFrom(book, head.sealedThrough + 1, this.#max);
     } catch (error) {
+      if (error instanceof BookDeletedError || error instanceof EntryError) throw error;
       return this.#defer(`the tail could not be read: ${describe(error)}`);
     }
     const entries = page.entries;
@@ -146,6 +147,7 @@ export class Sealer {
         lastHash: last.hash,
       });
     } catch (error) {
+      if (error instanceof BookDeletedError || error instanceof EntryError) throw error;
       return this.#defer(`the seal could not be recorded: ${describe(error)}`);
     }
     if (!sealed.ok) throw new EntryError("sequence", "The tail has fewer entries than were sealed");
@@ -180,8 +182,10 @@ export class Sealer {
       try {
         return await this.#tier.seal(this.#keys.bookId, { upTo, manifest });
       } catch (error) {
+        if (error instanceof BookDeletedError || error instanceof EntryError) throw error;
         lastError = error;
-        if (attempt < this.#attempts) await this.#clock.sleep(this.#backoff * 2 ** (attempt - 1));
+        if (attempt < this.#attempts)
+          await this.#clock.sleep(this.#backoff * 2 ** Math.min(attempt - 1, 5));
       }
     }
     throw lastError;

@@ -3,15 +3,14 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import {
   type AccountView,
   BankRows,
-  type ChartGroupId,
   ChartGroups,
+  type ChartTabId,
   EditAccountDrawer,
   type EditAccountValues,
   groupAccounts,
   ListSearch,
   NewAccountDrawer,
   type NewAccountValues,
-  openAtRest,
   searchAccounts,
   suggestCode,
   UiProvider,
@@ -63,6 +62,7 @@ const accounts: AccountView[] = [
   view("6200", "Software and subscriptions", "expense", "19.00", {
     tags: { taxLine: "scheduleC.line18" },
   }),
+  view("6205", "Cloud hosting", "expense", "12.00", { parentCode: "6200" }),
   view("6290", "Other expenses", "expense", "0.00"),
   view("6280", "Old account", "expense", "0.00", { closedOn: "2026-01-31" }),
 ];
@@ -79,15 +79,36 @@ const total = (rows: readonly AccountView[]): string => {
   return (cents / 100).toFixed(2);
 };
 
-function Chart(props: { empty?: boolean; open?: readonly ChartGroupId[]; width?: string }) {
+function Chart(props: {
+  empty?: boolean;
+  includeZeroBank?: boolean;
+  tab?: ChartTabId;
+  width?: string;
+}) {
   const rows = () =>
     props.empty ? accounts.map((account) => ({ ...account, balance: "0.00" })) : accounts;
   const [query, setQuery] = createSignal("");
   const [said, setSaid] = createSignal("");
+  const [tab, setTab] = createSignal<ChartTabId>(props.tab ?? "all");
   const groups = () => groupAccounts(searchAccounts(rows(), query(), taxLineText));
-  const [open, setOpen] = createSignal<readonly ChartGroupId[] | undefined>(props.open);
-  const opened = () => open() ?? openAtRest(groups());
-  const [full, setFull] = createSignal<readonly ChartGroupId[]>([]);
+  const bankTiles = () => {
+    if (props.empty) return [stripeIdle];
+    if (!props.includeZeroBank) return [checking, card, stripeIdle];
+    return [
+      checking,
+      {
+        accountId: "acc_1015",
+        code: "1015",
+        name: "Reserve Account 0960",
+        kind: "bank" as const,
+        bookBalance: "0.00",
+        toReview: 0,
+        imported: false,
+      },
+      card,
+      stripeIdle,
+    ];
+  };
   return (
     <Frame>
       <div style={{ "max-width": props.width ?? "none" }}>
@@ -99,7 +120,7 @@ function Chart(props: { empty?: boolean; open?: readonly ChartGroupId[]; width?:
           </div>
           <BankRows
             label="Bank and cards"
-            tiles={props.empty ? [stripeIdle] : [checking, card, stripeIdle]}
+            tiles={bankTiles()}
             links={links}
             onReconcile={(tile) => setSaid(`Reconcile ${tile.name}`)}
           />
@@ -122,16 +143,8 @@ function Chart(props: { empty?: boolean; open?: readonly ChartGroupId[]; width?:
             <ChartGroups
               groups={groups()}
               total={(group) => total(group.accounts)}
-              open={opened()}
-              onToggle={(id, isOpen) =>
-                setOpen(
-                  isOpen ? [...new Set([...opened(), id])] : opened().filter((kind) => kind !== id),
-                )
-              }
-              full={full()}
-              onFull={(id, isFull) =>
-                setFull(isFull ? [...full(), id] : full().filter((kind) => kind !== id))
-              }
+              tab={tab()}
+              onTabChange={setTab}
               searching={query().trim() !== ""}
               accountHref={(account) => `/ledger?accountId=${account.id}`}
             />
@@ -272,7 +285,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Accounts: the bank and card accounts as rows (what the bank says, the balance, Reconcile), then the Chart of accounts folded by kind, each kind with how many accounts it has and what they add up to. An open kind lists the accounts that hold something; the rest are counted under it. "New account" and "Edit account" open in a drawer whose footer says what saving will do.',
+          'Accounts: the bank and card accounts as rows (what the bank says, the balance, Reconcile), then the Chart of accounts with type tabs (All, Assets, Liabilities, Equity, Income, Expenses, and Closed when closed accounts exist), each type showing all active accounts directly with indented sub-accounts and muted zero balances. "New account" and "Edit account" open in a drawer whose footer says what saving will do.',
       },
     },
   },
@@ -281,16 +294,18 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A working book: income and expenses are open because they hold something. */
+/** A working book: All active accounts shown across type tabs, closed accounts in Closed tab. */
 export const Default: Story = {};
-/** Every kind open. */
+/** Single account-type tab active. */
 export const EveryKindOpen: Story = {
-  args: { open: ["asset", "liability", "equity", "income", "expense"] },
+  args: { tab: "all" },
 };
-/** A new book: nothing holds anything, so every kind is one closed line. */
+/** A new book: all active accounts still show cleanly with muted zero balances. */
 export const NewBook: Story = { args: { empty: true } };
 /** A phone: a bank row is two lines, and the chart keeps the name and the balance on one. */
 export const AtPhoneWidth: Story = { args: { width: "22.5rem" } };
+/** All bank and card accounts show by default with muted zero balances. */
+export const WithZeroBalance: Story = { args: { includeZeroBank: true } };
 
 export const NewAccountDrawerOpen: StoryObj = {
   render: () => <NewAccount name="Software" />,

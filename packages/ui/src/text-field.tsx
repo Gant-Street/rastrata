@@ -1,13 +1,17 @@
-import { splitProps, type JSX } from "solid-js";
+import { Show, splitProps, type JSX } from "solid-js";
 import { FieldLabel, FieldMessages, useField } from "./field";
 import { HelpTip } from "./help-tip";
 
 type FieldExtras = {
   label: string;
+  /** Keep the label for assistive technology only, where neighboring controls already name the field. */
+  hideLabel?: boolean | undefined;
+  /** Extra class on the outer `.rt-field` container. */
+  fieldClass?: string | undefined;
   /** Persistent guidance. Placeholders are examples, never instructions. */
-  hint?: string;
+  hint?: string | undefined;
   /** Says what is wrong and what to do. Presence marks the field invalid. */
-  error?: string;
+  error?: string | undefined;
   /** Longer explanation, shown on demand beside the label (help in context). */
   help?: JSX.Element;
 };
@@ -18,6 +22,8 @@ export type TextFieldProps = Omit<JSX.InputHTMLAttributes<HTMLInputElement>, "ch
 export function TextField(props: TextFieldProps) {
   const [local, rest] = splitProps(props, [
     "label",
+    "hideLabel",
+    "fieldClass",
     "hint",
     "error",
     "help",
@@ -29,14 +35,23 @@ export function TextField(props: TextFieldProps) {
   ]);
   const field = useField(local);
   return (
-    <div class="rt-field">
-      <FieldLabel
-        for={field.id()}
-        required={props.required}
-        help={local.help ? <HelpTip topic={local.label}>{local.help}</HelpTip> : undefined}
+    <div class={local.fieldClass ? `rt-field ${local.fieldClass}` : "rt-field"}>
+      <Show
+        when={!local.hideLabel}
+        fallback={
+          <label class="rt-sr-only" for={field.id()}>
+            {local.label}
+          </label>
+        }
       >
-        {local.label}
-      </FieldLabel>
+        <FieldLabel
+          for={field.id()}
+          required={props.required}
+          help={local.help ? <HelpTip topic={local.label}>{local.help}</HelpTip> : undefined}
+        >
+          {local.label}
+        </FieldLabel>
+      </Show>
       <input
         {...rest}
         id={field.id()}

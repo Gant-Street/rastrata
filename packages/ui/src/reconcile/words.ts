@@ -34,7 +34,7 @@ export const words = {
   // Summary
   difference: "Difference",
   statementBalance: "Statement balance",
-  opening: "Cleared by earlier statements",
+  opening: "Beginning balance",
   selected: (count: number) => `Selected (${transactions(count)})`,
   clearedBalance: "Cleared balance",
   figures: "Reconciliation figures",
@@ -46,10 +46,10 @@ export const words = {
   // Workspace
   find: "Find a transaction",
   findHint:
-    "Type an amount or part of a description. With one match, Enter ticks it. With several, Enter moves to the first.",
+    "Type an amount or part of a description. With one match, Enter marks it cleared. With several, Enter moves to the first.",
   findNone: "No transaction matches.",
-  findTicked: (what: string) => `Ticked ${what}.`,
-  findUnticked: (what: string) => `Unticked ${what}.`,
+  findTicked: (what: string) => `Cleared ${what}.`,
+  findUnticked: (what: string) => `Uncleared ${what}.`,
   findCount: (shown: number, total: number) =>
     `Showing ${shown} of ${total} ${plural(total, "transaction", "transactions")}.`,
   selectEvery: "Select all transactions",
@@ -107,7 +107,7 @@ export const words = {
   statusCaption: "Accounts",
   account2: "Account",
   lastReconciled: "Last reconciled",
-  notOnStatement: "Not yet on a statement",
+  notOnStatement: "Unreconciled",
   never: "Never",
   reconcile: "Reconcile",
   continueDraft: "Continue",
@@ -119,10 +119,10 @@ export const words = {
   unavailableBody: "The accounts could not be read. Your books have not been changed.",
   unclearedSummary: (count: number, total: string, oldest: string | null) =>
     `${transactions(count)}, ${total}${oldest ? `, from ${formatDate(oldest)}` : ""}`,
-  allOnStatements: "Everything is on a statement.",
+  allOnStatements: "All reconciled",
   /** An account nothing has reached yet: no posting, no statement, no reconciliation. */
   nothingYet: "Nothing to reconcile yet.",
-  historyCaption: "Earlier reconciliations",
+  historyCaption: "Reconciliation history",
   statementCol: "Statement",
   linesCol: "Transactions",
   statusCol: "Status",
@@ -140,20 +140,19 @@ export const words = {
   reportSaved: (name: string) => `Saved ${name}. It opens in any spreadsheet.`,
   reportFailedTitle: "The report could not be made",
   reportFailedBody: "Nothing in your books has changed. Try again.",
-  outstandingTitle: "Not yet on the statement",
-  outstandingCaption: (count: number) => `Not yet on the statement: ${transactions(count)}`,
-  outstandingLoading: "Working out what was not yet on the statement…",
-  outstandingFailedTitle: "What was not yet on the statement could not be worked out",
+  outstandingTitle: "Uncleared transactions",
+  outstandingCaption: (count: number) => `Uncleared transactions: ${transactions(count)}`,
+  outstandingLoading: "Loading uncleared transactions…",
+  outstandingFailedTitle: "Uncleared transactions could not be loaded",
   outstandingFailedBody: "Nothing in your books has changed.",
   outstandingExplain:
     "Transactions recorded on or before the statement date that had not yet cleared, such as an uncashed check or a deposit in transit.",
-  outstandingNone: (date: string) =>
-    `Nothing was outstanding: every transaction in your books on or before ${formatDate(date)} is on this statement.`,
+  outstandingNone: (date: string) => `No uncleared transactions on or before ${formatDate(date)}.`,
   tieStatement: "Statement balance",
-  tieNotYet: (count: number) => `Plus ${transactions(count)} not yet on it`,
+  tieNotYet: (count: number) => `Uncleared transactions (${transactions(count)})`,
   tieBooks: (date: string) => `Your books on ${formatDate(date)}`,
   tieSentence:
-    "The statement balance plus the transactions not yet on it is the balance in your books on that day.",
+    "Statement balance plus uncleared transactions equals your book balance on that date.",
   tryAgain: "Try again",
 
   // Dialogs

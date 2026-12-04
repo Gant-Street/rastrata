@@ -1,5 +1,12 @@
+import { createSignal } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { BankTileBand, type BankTileData, UiProvider } from "../../src";
+import {
+  AccountVisibilityMenu,
+  BankTileBand,
+  type BankTileData,
+  UiProvider,
+  visibleBankTiles,
+} from "../../src";
 import {
   card,
   checking,
@@ -94,3 +101,53 @@ export const Stale: Story = { args: { tiles: everyKind, stale: true } };
 export const Narrow: Story = { args: { tiles: everyKind, width: "22rem" } };
 
 export const Medium: Story = { args: { tiles: manyAccounts, width: "40rem" } };
+
+/** Per-account Show/hide popover over Home's Accounts band: all accounts show by default, any
+ * individual account can be hidden regardless of balance, and at least one always stays visible. */
+export const WithShowHide: StoryObj = {
+  render: () => {
+    const tiles: readonly BankTileData[] = [
+      checking,
+      {
+        accountId: "acc_1015",
+        code: "1015",
+        name: "Reserve Account 0960",
+        kind: "bank",
+        bookBalance: "0.00",
+        toReview: 0,
+        imported: false,
+      },
+      card,
+      stripeConnected,
+    ];
+    const [hidden, setHidden] = createSignal<ReadonlySet<string>>(new Set());
+    const toggle = (key: string, visible: boolean) => {
+      const next = new Set(hidden());
+      if (visible) next.delete(key);
+      else next.add(key);
+      setHidden(next);
+    };
+    return (
+      <UiProvider locale="en-US">
+        <div class="rt-theme" style={{ "max-width": "76rem" }}>
+          <div class="rt-sheet rt-tiles">
+            <div class="rt-tiles-head">
+              <h2 class="rt-home-heading">Accounts</h2>
+              <AccountVisibilityMenu
+                tiles={tiles}
+                hiddenKeys={hidden()}
+                onToggle={toggle}
+                onShowAll={() => setHidden(new Set())}
+              />
+            </div>
+            <BankTileBand
+              tiles={visibleBankTiles(tiles, hidden())}
+              links={links}
+              onRetry={() => undefined}
+            />
+          </div>
+        </div>
+      </UiProvider>
+    );
+  },
+};

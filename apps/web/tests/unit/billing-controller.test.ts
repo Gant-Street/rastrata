@@ -153,15 +153,13 @@ test("how a workspace stands is said in plain words for every state", () => {
   const late = inWords(summary({ state: "past_due" }));
   expect(late.headline).toBe("Your last payment did not go through");
   expect(late.detail).toContain("Stripe will try the card again");
-  expect(late.detail).toContain("becomes read-only");
+  expect(late.detail).toContain("become read-only");
   // Stripe decides how long it tries: no date is promised.
   expect(late.detail).not.toMatch(/\b(20\d\d|by [A-Z][a-z]+ \d)/);
   const frozen = inWords(summary({ state: "read_only", readOnly: true }));
-  expect(frozen.headline).toBe("This workspace is read-only");
+  expect(frozen.headline).toBe("These books are read-only");
   expect(frozen.detail).toContain("Nothing has been deleted");
-  expect(inWords(summary({ state: "complimentary" })).headline).toBe(
-    "This workspace is not billed",
-  );
+  expect(inWords(summary({ state: "complimentary" })).headline).toBe("This business is not billed");
 });
 
 test("an owner in a trial may subscribe, for a month or a year, and is sent to Stripe's page; nothing is typed here", async () => {
@@ -236,7 +234,7 @@ test("a subscribed owner may open Stripe's portal, and a workspace that is read-
   expect(viewOf(second)).toMatchObject({
     canSubscribe: true,
     canManage: false,
-    headline: "This workspace is read-only",
+    headline: "These books are read-only",
   });
   // A payment that failed: the owner manages the card in the portal.
   const late = control({
@@ -255,7 +253,7 @@ test("coming back from Stripe the page asks the control plane how it went, and s
   expect(viewOf(controller)).toMatchObject({
     state: "active",
     headline: "Subscribed",
-    notice: "Thank you. This workspace is subscribed.",
+    notice: "Thank you. This business is subscribed.",
   });
   // A checkout that was not finished.
   const unfinished = control();
@@ -298,7 +296,7 @@ test("a service that is not set up says so and offers nothing; no workspace open
   const none = control({ scope: null });
   const second = page(none);
   await second.load();
-  expect(second.state).toEqual({ step: "problem", message: "No workspace is open." });
+  expect(second.state).toEqual({ step: "problem", message: "No business is open." });
   const failing = control();
   failing.calls_.billing = async () => no(500, "boom", "Billing could not be read.");
   const third = page(failing);
@@ -318,7 +316,7 @@ test("the shell tells everyone about the last days of a trial, a payment that fa
   });
   expect(trial(1, "owner")?.title).toBe("1 day left in your trial");
   expect(trial(3, "member")).toMatchObject({ tone: "info", link: "Billing" });
-  expect(trial(3, "member")?.text).toContain("An owner of this workspace can subscribe");
+  expect(trial(3, "member")?.text).toContain("An owner of this business can subscribe");
   const late = bannerFor(workspace("owner", summary({ state: "past_due" })));
   expect(late).toMatchObject({
     tone: "attention",
@@ -332,12 +330,12 @@ test("the shell tells everyone about the last days of a trial, a payment that fa
   );
   expect(frozen).toMatchObject({
     tone: "attention",
-    title: "This workspace is read-only",
+    title: "These books are read-only",
     link: "Subscribe",
   });
   expect(
     bannerFor(workspace("admin", summary({ state: "read_only", readOnly: true })))?.text,
-  ).toContain("An owner of this workspace can subscribe");
+  ).toContain("An owner of this business can subscribe");
   // Nothing to say: a subscription, a workspace that is not billed, one the service does not charge for, and none at all.
   expect(bannerFor(workspace("owner", summary({ state: "active", plan: "month" })))).toBeNull();
   expect(bannerFor(workspace("owner", summary({ state: "complimentary" })))).toBeNull();

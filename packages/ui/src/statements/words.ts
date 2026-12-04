@@ -40,7 +40,7 @@ export const words = {
     remaining === 1 ? "Next statement (1 left)" : `Next statement (${remaining} left)`,
   skipQueued: "Skip this file",
   clearQueue: "Clear remaining",
-  readOnlyTitle: "This workspace is read-only",
+  readOnlyTitle: "These books are read-only",
   readOnlyBody: "You can review past imports. Subscribe to import new statements.",
   uploading: (name: string) => `Uploading ${name}…`,
   reading: (name: string) => `Reading ${name}…`,

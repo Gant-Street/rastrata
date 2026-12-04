@@ -101,6 +101,21 @@ export interface MonthWindow extends DateRange {
  * held where a person asking for it can be told why it stopped. */
 export const MAX_MONTH_COLUMNS = 24;
 
+/** One fiscal quarter a range touches, clipped to the range. A quarter the range covers whole has
+ * `partial` false; `endsQuarter` is true when `to` is the quarter's last day, so a balance sheet
+ * column calls itself by the quarter rather than a mid-quarter date. */
+export interface QuarterWindow extends DateRange {
+  /** "2026-Q1": fiscal quarter identifier for keys and CSV headings. */
+  readonly key: string;
+  /** "Q1 2026": human column heading. */
+  readonly label: string;
+  readonly partial: boolean;
+  readonly endsQuarter: boolean;
+}
+
+/** The most quarters a by-quarter report reads. */
+export const MAX_QUARTER_COLUMNS = 16;
+
 /** The calendar months a range touches, in order, each clipped to the range. A range that is not two
  * real dates in order has none. The months need not belong to one fiscal year: a column is a month. */
 export function monthWindows(range: DateRange): MonthWindow[] {
@@ -121,6 +136,49 @@ export function monthWindows(range: DateRange): MonthWindow[] {
     });
     // A range cannot have more months than this, so a malformed call can never loop for long.
     if (offset > 12_000) break;
+  }
+  return windows;
+}
+
+/** The fiscal quarters a range touches, in order, clipped to the range. Follows the book's own
+ * fiscal years when provided (so an October year has Q1 = Oct–Dec), and falls back to calendar
+ * quarters when no fiscal years are given. */
+export function quarterWindows(
+  range: DateRange,
+  years: readonly FiscalYearSpan[],
+): QuarterWindow[] {
+  if (!isDate(range.from) || !isDate(range.to) || range.from > range.to) return [];
+  const startYear = (parseDate(range.from) as DateParts).year;
+  const endYear = (parseDate(range.to) as DateParts).year;
+  const spans: FiscalYearSpan[] =
+    years.length > 0
+      ? [...years].sort((a, b) => a.startsOn.localeCompare(b.startsOn))
+      : Array.from({ length: Math.min(endYear - startYear + 1, 200) }, (_, index) => {
+          const year = startYear + index;
+          return { year, startsOn: `${pad(year, 4)}-01-01`, endsOn: `${pad(year, 4)}-12-31` };
+        });
+  const windows: QuarterWindow[] = [];
+  for (const span of spans) {
+    if (span.endsOn < range.from) continue;
+    if (span.startsOn > range.to) break;
+    for (let q = 1; q <= 4; q++) {
+      const first = monthStart(span.startsOn, (q - 1) * 3);
+      if (first > span.endsOn || first > range.to) break;
+      const rawLast = monthEnd(first, 2);
+      const last = rawLast > span.endsOn ? span.endsOn : rawLast;
+      if (last < range.from) continue;
+      const from = first < range.from ? range.from : first;
+      const to = last > range.to ? range.to : last;
+      if (from > to) continue;
+      windows.push({
+        key: `${span.year}-Q${q}`,
+        label: `Q${q} ${span.year}`,
+        from,
+        to,
+        partial: from !== first || to !== last,
+        endsQuarter: to === last,
+      });
+    }
   }
   return windows;
 }

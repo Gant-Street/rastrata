@@ -115,28 +115,21 @@ test("the page is three steps and one command, which follows the choice and hold
   await expect(choices.getByRole("radio")).toHaveCount(3);
   await expect(choices.getByRole("radio", { name: /Auto/ })).toBeChecked();
   // On this computer the owner is the one asking, so there is no code and nothing to press: the command is there.
-  await expect(page.getByRole("button", { name: "Get the command" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Get command" })).toHaveCount(0);
   await expect(command(page)).toHaveText("rastrata connect");
-  await expect(page.locator(".rt-agent-ask")).toContainText(
-    "“Set up my books and migrate my history from Xero.”",
-  );
   await page.getByRole("button", { name: "Copy", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Copied" })).toBeVisible();
   if (browserName === "chromium")
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("rastrata connect");
 
-  // The command and what to say follow the choice, by keyboard: the arrow keys move it.
+  // The command follows the choice, by keyboard: the arrow keys move it.
   await choices.getByRole("radio", { name: /Auto/ }).focus();
   await page.keyboard.press("ArrowDown");
   await expect(choices.getByRole("radio", { name: /Prepare, for my approval/ })).toBeChecked();
   await expect(command(page)).toHaveText("rastrata connect --preset draft");
-  await expect(page.locator(".rt-agent-ask")).toContainText(
-    "“Review this week’s transactions and show me what you would post.”",
-  );
   await page.keyboard.press("ArrowDown");
   await expect(choices.getByRole("radio", { name: /Read only/ })).toBeChecked();
   await expect(command(page)).toHaveText("rastrata connect --preset read-only");
-  await expect(page.locator(".rt-agent-ask")).toContainText("“How did last month go?”");
 
   await expect(page.getByRole("heading", { name: "Connected" })).toHaveCount(0);
   // Nothing about tokens, permissions or keys is on the page, and no "how this works".
@@ -171,7 +164,8 @@ test("what the command line connected is listed when the person comes back, by i
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   const row = connected(page).filter({ hasText: "Agent on studio-mac" });
   await expect(row).toHaveCount(1);
-  await expect(row).toContainText("Auto — Not used yet");
+  await expect(row).toContainText("Auto");
+  await expect(row).toContainText("Never");
   // Being on the list is being connected: nothing says "active", and its end is said only when it is near.
   await expect(row).not.toContainText(/Active|Ends|Expires/);
   await expect(page.getByRole("heading", { name: "Connected" })).toBeVisible();
@@ -193,7 +187,8 @@ test("what the command line connected is listed when the person comes back, by i
   });
   expect(denied.status()).toBe(403);
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(row).toContainText("Auto — Used just now");
+  await expect(row).toContainText("Auto");
+  await expect(row).toContainText("just now");
 
   // The page never held the credential: not in what it shows, not in what it keeps.
   await expect(page.locator("body")).not.toContainText(secret.slice(21));
@@ -202,7 +197,7 @@ test("what the command line connected is listed when the person comes back, by i
   ).not.toContain(secret.slice(21));
 
   // What the agents changed is one link away, where the changes are listed.
-  await page.getByRole("link", { name: "What agents changed" }).click();
+  await page.getByRole("link", { name: "Agent activity" }).click();
   await expect(page).toHaveURL(/\/changes\?who=agent$/);
   // A connection that works is a setting, not a need: Home says nothing about it.
   await page.goto("/");
@@ -232,9 +227,9 @@ test("an agent that is about to stop working is the one thing Home says about ag
   await line.getByRole("link", { name: /See agents/ }).click();
   await expect(page).toHaveURL(/\/settings\/agent$/);
   // The page says which, and when.
-  await expect(connected(page).filter({ hasText: "Ends in a week" })).toContainText(
-    /Read only — Not used yet — Ends [A-Z][a-z]{2} \d{1,2}, \d{4}/,
-  );
+  const expiringRow = connected(page).filter({ hasText: "Ends in a week" });
+  await expect(expiringRow).toContainText("Read only");
+  await expect(expiringRow).toContainText(/Never · Ends [A-Z][a-z]{2} \d{1,2}, \d{4}/);
   await page.goto("/");
   await expect(line).toBeVisible();
   await scan(page, "light", "home-line");
@@ -336,7 +331,7 @@ test("at 360 and 390 px wide nothing on the page is wider than the screen", asyn
     const row = connected(page).filter({ hasText: "Agent-on-a-very-long-hostname" });
     await expect(row).toContainText("Read, Draft, Post, Configure");
     await page.getByRole("radio", { name: /Auto/ }).check({ force: true });
-    await expect(command(page)).toHaveText("rastrata connect --preset auto");
+    await expect(command(page)).toHaveText("rastrata connect");
     const widths = await page.evaluate(() => ({
       page: document.documentElement.scrollWidth,
       window: window.innerWidth,

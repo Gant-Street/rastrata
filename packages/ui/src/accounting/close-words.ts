@@ -45,7 +45,7 @@ export const closeWords = {
   through: (label: string) => `Through ${label}`,
   closeThrough: (label: string) => `Close through ${label}`,
   /** For a person who may not close: said in place of the button. */
-  ownerCloses: "An owner or an administrator of the workspace closes the books.",
+  ownerCloses: "An owner or an administrator of the business closes the books.",
   /** What does not stand in the way and is worth a look: "2 things to look at first". */
   look: (count: number) => `${count} ${plural(count, "thing", "things")} to look at first`,
 

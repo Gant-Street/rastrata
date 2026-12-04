@@ -13,7 +13,10 @@ export interface StripeAppControl {
   scope(): string | null;
   workspace(id: string): Promise<Result<{ workspace: WorkspaceSummary }>>;
   stripeAppConnection(workspace: string): Promise<Result<StripeAppConnections>>;
-  stripeAppStart(workspace: string): Promise<Result<{ url: string }>>;
+  stripeAppStart(
+    workspace: string,
+    mode?: "live" | "test" | "sandbox",
+  ): Promise<Result<{ url: string }>>;
   stripeAppDisconnect(workspace: string): Promise<Result<unknown>>;
   stripeAppReadNow(workspace: string): Promise<Result<unknown>>;
 }
@@ -152,7 +155,7 @@ export class StripeAppController {
     const { control, link } = this.#options;
     const id = control.scope();
     if (id === null) {
-      this.#set({ step: "problem", message: "No workspace is open." });
+      this.#set({ step: "problem", message: "No business is open." });
       return;
     }
     const detail = await control.workspace(id);
@@ -207,12 +210,12 @@ export class StripeAppController {
     if (after) this.#set({ ...after, busy: null });
   }
 
-  /** Send the owner to the app's install page at Stripe. */
-  connect(): Promise<void> {
+  /** Send the owner to Stripe's OAuth authorization page. */
+  connect(mode?: "live" | "test" | "sandbox"): Promise<void> {
     return this.#act(
       "connect",
       async (id) => {
-        const started = await this.#options.control.stripeAppStart(id);
+        const started = await this.#options.control.stripeAppStart(id, mode);
         if (started.ok) this.#options.go(started.value.url);
         return started;
       },

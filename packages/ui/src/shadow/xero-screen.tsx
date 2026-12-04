@@ -101,7 +101,25 @@ export function XeroScreen(props: XeroScreenProps): JSX.Element {
   // opens by itself.
   const [chosen, setChosen] = createSignal<string | null | undefined>(undefined);
   const next = () => nextStep(props.status);
-  createEffect(on(next, () => setChosen(undefined), { defer: true }));
+  createEffect(
+    on(
+      next,
+      (current, previous) => {
+        // After keeping a trial balance that can fill the opening balances, keep the step open so the
+        // confirmation and "Use as opening balances" remain in reach.
+        if (
+          previous === "trialBalance" &&
+          current !== "trialBalance" &&
+          props.trialBalance.canUseAsOpening
+        ) {
+          setChosen("trialBalance");
+          return;
+        }
+        setChosen(undefined);
+      },
+      { defer: true },
+    ),
+  );
   const open = () => (chosen() === undefined ? next() : (chosen() as string | null));
   // A file chosen for a step opens that step: what was read from it is what the person looks at next.
   const files = (): [StepId, string | null | undefined][] => [

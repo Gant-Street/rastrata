@@ -172,28 +172,32 @@ fieldset.rt-quick-presets {
 /* The form spans its sheet, so the tab row's rule and every hairline cross the whole sheet; the fields keep a
    comfortable measure inside it. */
 .rt-business-form {
+  display: grid;
+  gap: 0;
   max-width: none;
 }
 
-.rt-business-form > .rt-tabs > [data-scope="tabs"][data-part="content"] {
+.rt-business-card-fields {
   max-width: 36rem;
-  padding-bottom: 0.25rem;
+}
+
+.rt-business-card-fields--wide {
+  max-width: 40rem;
+}
+
+.rt-business-card-fields--wide .rt-field {
+  max-width: none;
 }
 
 .rt-business-hint {
   margin: calc(var(--rt-space-2) * -1) 0 0;
 }
 
-.rt-business-form .rt-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--rt-space-4);
-}
-
 .rt-business-status {
   margin: 0;
-  font-weight: 700;
+  color: var(--rt-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
 .rt-business-policies .rt-field {
@@ -214,8 +218,15 @@ fieldset.rt-quick-presets {
 
 .rt-business-entity-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   gap: var(--rt-space-4);
+  align-items: start;
+}
+
+.rt-business-entity-street {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--rt-space-3);
   align-items: start;
 }
 
@@ -227,6 +238,7 @@ fieldset.rt-quick-presets {
 }
 
 @media (max-width: 40rem) {
+  .rt-business-entity-street,
   .rt-business-entity-addr {
     grid-template-columns: minmax(0, 1fr);
   }

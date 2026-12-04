@@ -36,9 +36,6 @@ export function accessName(permissions: readonly TokenPermission[]): string {
   return choice ? words.choices[choice.id].name : permissionList(permissions);
 }
 
-/** What to say to an agent that was given a choice. */
-export const askFor = (choice: AgentChoiceId): string => words.choices[choice].ask;
-
 /** The command a person runs. A workspace at the service's own address needs only the code; any other
  * (a copy for trying things out) names its address, since the command line would not find it. */
 export function connectCommand(code: string, origin?: string | undefined): string {
@@ -76,16 +73,19 @@ export function connectedRows(
     }));
 }
 
-/** The one line under an agent's name: what it may do, when it was last used, when it ends if that is
- * soon, and whose it is when it is someone else's. */
-export function connectedLine(row: AgentConnectedRow, now: Date): string {
-  const parts = [accessName(row.permissions)];
-  if (row.status === "expired") parts.push(words.ended(formatDate(row.expiresAt)));
-  else {
-    parts.push(row.lastUsedAt ? words.used(formatAge(row.lastUsedAt, now)) : words.notUsed);
-    if (Date.parse(row.expiresAt) - now.getTime() <= EXPIRING_SOON_DAYS * 86_400_000)
-      parts.push(words.ends(formatDate(row.expiresAt)));
+/** Last-used / expiry cell text for a connected agent row. */
+export function lastUsedText(row: AgentConnectedRow, now: Date): string {
+  if (row.status === "expired") return words.ended(formatDate(row.expiresAt));
+  const used = row.lastUsedAt ? words.used(formatAge(row.lastUsedAt, now)) : words.notUsed;
+  if (Date.parse(row.expiresAt) - now.getTime() <= EXPIRING_SOON_DAYS * 86_400_000) {
+    return `${used} · ${words.ends(formatDate(row.expiresAt))}`;
   }
+  return used;
+}
+
+/** Compact single-line summary for narrow screens or assistive labels. */
+export function connectedLine(row: AgentConnectedRow, now: Date): string {
+  const parts = [accessName(row.permissions), lastUsedText(row, now)];
   if (row.owner) parts.push(row.owner);
-  return parts.join(" — ");
+  return parts.join(" · ");
 }

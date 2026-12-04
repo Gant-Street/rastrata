@@ -229,7 +229,8 @@ test("the table is on screen at once: the toolbar is one row of choices and the 
     .getByRole("button", { name: "Export", exact: true })
     .boundingBox();
   expect((exportButton?.y ?? 0) - (title?.y ?? 0)).toBeLessThan(160);
-  for (const label of ["Date range", "Compare"]) await expect(select(page, label)).toBeVisible();
+  await expect(select(page, "Date range")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Compare\b/ })).toBeVisible();
   await expect(viewButton(page)).toBeVisible();
   // The old explanations of the page are not above the table.
   await expect(page.getByText(/This book's fiscal calendar covers/)).toHaveCount(0);
@@ -263,7 +264,8 @@ test("the period, the comparison and the statement live in the address and survi
   await expect(netIncome(page)).toHaveText(shown.money("900.00"));
   await expect(page).toHaveURL(/period=custom&from=2026-03-01&to=2026-03-31/);
   // A comparison with the period before: the same range's own figures, side by side with the change.
-  await pick(page, list(page, "Compare"), { value: "previousPeriod" });
+  await page.getByRole("button", { name: /^Compare\b/ }).click();
+  await page.getByRole("menuitemradio", { name: "Previous period", exact: true }).click();
   await expect(page).toHaveURL(/compare=previous-period/);
   await expect(
     page.getByRole("columnheader", { name: shown.range("2026-02-01", "2026-02-28") }),
@@ -293,7 +295,7 @@ test("the period, the comparison and the statement live in the address and survi
   }
   // A list of postings has no comparison and no months, so those choices are not offered on it; the
   // comparison is still in the address, and is there again on the statement that can use it.
-  await expect(list(page, "Compare")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Compare\b/ })).toHaveCount(0);
   await expect(viewButton(page)).toHaveCount(0);
   await expect(page).toHaveURL(/compare=previous-period/);
   await page.reload();
@@ -303,7 +305,10 @@ test("the period, the comparison and the statement live in the address and survi
   await expect(select(page, "To")).toHaveValue(shown.dateBox("2026-03-31"));
   await expect(page.getByText("Showing 1 to 2 of 2 transactions.")).toBeVisible();
   await openReport(page, "Profit and loss");
-  await expect(list(page, "Compare")).toHaveAttribute("data-value", "previousPeriod");
+  await expect(page.getByRole("button", { name: /^Compare\b/ })).toHaveAttribute(
+    "data-value",
+    "previousPeriod",
+  );
   await expect(page.getByRole("columnheader", { name: /^Change/ })).toBeVisible();
 });
 
@@ -394,8 +399,12 @@ test("Export is a menu the keyboard opens, moves in and leaves, as View beside i
 // December alone: no income, and supplies of 300.00. February alone: no income, and supplies of 80.00.
 /** The report's View button, and a choice in its menu (there only while the menu is open). */
 const viewButton = (page: Page) => page.getByRole("button", { name: "View", exact: true });
+const RADIO_VIEWS = new Set(["Total", "By month", "By quarter"]);
 const viewChoice = (page: Page, name: string) =>
-  page.getByRole("menuitemcheckbox", { name, exact: true });
+  page.getByRole(RADIO_VIEWS.has(name) ? "menuitemradio" : "menuitemcheckbox", {
+    name,
+    exact: true,
+  });
 /** Whether a choice of View is on: opens the menu, reads it, and puts the menu away. */
 const expectView = async (page: Page, name: string, on: boolean) => {
   await viewButton(page).click();
@@ -408,8 +417,10 @@ const setView = async (page: Page, name: string, on: boolean) => {
   await viewButton(page).click();
   const choice = viewChoice(page, name);
   await expect(choice).toBeVisible();
-  if ((await choice.isChecked()) !== on) await choice.click();
-  else await page.keyboard.press("Escape");
+  if ((await choice.isChecked()) !== on) {
+    if (!on && RADIO_VIEWS.has(name)) await viewChoice(page, "Total").click();
+    else await choice.click();
+  } else await page.keyboard.press("Escape");
   await expect(choice).toBeHidden();
   await expectView(page, name, on);
 };
@@ -606,12 +617,8 @@ test("by month: a column for each month and the total, every figure the API's, a
   await expect(netIncome(page)).toBeVisible();
   await setView(page, "By month", true);
   await expect(page).toHaveURL(/by=month/);
-  // A comparison and months do not combine: the comparison is off, and says why.
-  await expect(list(page, "Compare")).toBeDisabled();
-  await expect(list(page, "Compare")).toHaveAttribute("data-value", "none");
-  await expect(list(page, "Compare")).toHaveAccessibleDescription(
-    "Not available with months in columns.",
-  );
+  // A comparison and period columns do not combine: Compare is hidden while months are in columns.
+  await expect(page.getByRole("button", { name: /^Compare\b/ })).toHaveCount(0);
   const table = statement(page, "Profit and loss");
   await expect(table.getByRole("columnheader")).toHaveText([
     "Account",
@@ -649,14 +656,14 @@ test("by month: a column for each month and the total, every figure the API's, a
   expect(monthReads).toHaveLength(MONTHS.length);
   expect(monthReads.every((read) => read.revision === total.bookRevision)).toBe(true);
   expect(reads.at(first)?.revision).toBeUndefined();
-  // It survives a reload, and the comparison is still off.
+  // It survives a reload, and Compare remains hidden.
   await page.reload();
   await expectView(page, "By month", true);
-  await expect(list(page, "Compare")).toBeDisabled();
+  await expect(page.getByRole("button", { name: /^Compare\b/ })).toHaveCount(0);
   await expect(table.getByRole("columnheader")).toHaveCount(MONTHS.length + 2);
-  // Turning months off brings the comparison back, and the single column.
+  // Turning months off brings Compare back, and the single column.
   await setView(page, "By month", false);
-  await expect(list(page, "Compare")).toBeEnabled();
+  await expect(page.getByRole("button", { name: /^Compare\b/ })).toBeVisible();
   await expect(page).not.toHaveURL(/by=month/);
   await expect(table.getByRole("columnheader")).toHaveCount(2);
 });
@@ -785,9 +792,8 @@ test("a statement downloads as a file that says what it was built from, and prin
   });
   expect(printed.paper).toEqual([255, 255, 255]);
   expect(printed.ink.slice(0, 3).every((channel) => channel < 40)).toBe(true);
-  // The help button beside the basis does nothing on paper.
-  await expect(page.locator(".rt-report-context .rt-icon-button")).toHaveCount(1);
-  await expect(page.locator(".rt-report-context .rt-icon-button").first()).toBeHidden();
+  // No defensive help button sits beside the accounting basis on screen or on paper.
+  await expect(page.locator(".rt-report-context .rt-icon-button")).toHaveCount(0);
   await page.emulateMedia({ media: "screen" });
   await expect(page.locator(".app-header")).toBeVisible();
   await expect(page.locator(".rt-report-proof")).toBeHidden();

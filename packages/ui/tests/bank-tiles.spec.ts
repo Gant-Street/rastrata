@@ -25,12 +25,16 @@ test("each account is a cell: its name, the books' balance and one line, and the
   await expect(tiles(page)).toHaveCount(4);
   await expect(page.getByRole("heading", { level: 3 })).toHaveCount(4);
 
-  // What the bank says is said because it is not what the books hold, and what waits is counted in words.
+  // What the bank says is said because it is not what the books hold, and what waits sits on its own line below.
   const checking = tile(page, "Business checking");
   await expect(checking).toContainText(shown.money("20729.65"));
   await expect(checking.locator(".rt-bank-tile-line")).toHaveText(
     new RegExp(`^Bank says ${shown.money("21004.15").replace(".", "\\.")},\\s*8 to review$`),
   );
+  const saidBox = await checking.locator(".rt-bank-tile-said").boundingBox();
+  const waitBox = await checking.locator(".rt-bank-tile-waiting").boundingBox();
+  expect(waitBox?.y).toBeGreaterThanOrEqual((saidBox?.y ?? 0) + (saidBox?.height ?? 0) - 1);
+  await expect(checking.locator(".rt-acct-mark")).toHaveAttribute("data-mark-variant", "cash");
   const open = checking.getByRole("link", { name: "Business checking", exact: true });
   await expect(open).toHaveAttribute("href", "#account-acc_1000");
   // The link covers the cell: a click anywhere on it opens the account.
@@ -208,4 +212,47 @@ test("each state of the read is said in words, and no figure is shown that was n
     "These figures may be out of date",
   );
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+});
+
+test("Show/hide popover shows every open account by default, toggles individual accounts live, keeps at least one visible, and resets with Show all", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(story("with-show-hide"));
+  // All 4 accounts (including $0.00 Reserve Account 0960) show by default; zero buttons inside the tile band.
+  await expect(tiles(page)).toHaveCount(4);
+  await expect(page.locator(".rt-bank-tiles").getByRole("button")).toHaveCount(0);
+  await expect(tile(page, "Reserve Account 0960").locator(".rt-bank-tile-balance")).toHaveAttribute(
+    "data-zero",
+    "",
+  );
+
+  const trigger = page.getByRole("button", { name: "Show or hide accounts" });
+  await expect(trigger).toHaveText("Show/hide");
+  await expect(trigger).not.toHaveAttribute("data-active", "");
+  await trigger.click();
+
+  const dialog = page.getByRole("dialog", { name: "Show accounts" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Show all" })).toHaveCount(0);
+
+  // Uncheck both a $0.00 bank account and a non-zero credit card in one open popover session.
+  await dialog.locator("label", { hasText: "Reserve Account 0960" }).click();
+  await dialog.locator("label", { hasText: "Business credit card" }).click();
+  await expect(tiles(page)).toHaveCount(2);
+  await expect(tile(page, "Reserve Account 0960")).toHaveCount(0);
+  await expect(tile(page, "Business credit card")).toHaveCount(0);
+  const activeTrigger = page.getByRole("button", { name: "Show or hide accounts, 2 hidden" });
+  await expect(activeTrigger).toHaveText("2 hidden");
+  await expect(activeTrigger).toHaveAttribute("data-active", "");
+
+  // Uncheck a third account: the last remaining account's checkbox disables so Home never empties.
+  await dialog.locator("label", { hasText: "Stripe" }).click();
+  await expect(tiles(page)).toHaveCount(1);
+  await expect(dialog.getByRole("checkbox", { name: "Business checking" })).toBeDisabled();
+
+  // Show all restores every account in one click.
+  await dialog.getByRole("button", { name: "Show all" }).click();
+  await expect(tiles(page)).toHaveCount(4);
+  await expect(page.getByRole("button", { name: "Show or hide accounts" })).toHaveText("Show/hide");
 });

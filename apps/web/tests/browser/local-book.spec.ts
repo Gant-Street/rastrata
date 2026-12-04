@@ -11,8 +11,9 @@ declare global {
 }
 
 /** The list of all transactions is a tab of Transactions, the Chart of accounts is where Accounts opens,
- * and Close the books is a page of Settings: open the place (on a phone, from the Menu), then the tab or
- * the entry of the Settings list. Reports is a place of its own. */
+ * and Close the books is opened from Settings, Accounting: open the place (on a phone, from the Menu), then
+ * the tab, or the entry of the Settings list (on a phone, one bar that opens the list) and the page's own
+ * button. Reports is a place of its own. */
 async function openFromNav(page: Page, name: "Journal" | "Accounts" | "Periods") {
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   const menu = nav.getByRole("button", { name: "Menu" });
@@ -35,10 +36,11 @@ async function openFromNav(page: Page, name: "Journal" | "Accounts" | "Periods")
     return;
   }
   await scope.getByRole("link", { name: "Settings", exact: true }).click();
-  await page
-    .getByRole("navigation", { name: "Settings", exact: true })
-    .getByRole("link", { name: "Close the books", exact: true })
-    .click();
+  const list = page.getByRole("navigation", { name: "Settings", exact: true });
+  const bar = list.getByRole("button", { name: "Settings", exact: true });
+  if (await bar.isVisible()) await bar.click();
+  await list.getByRole("link", { name: "Accounting", exact: true }).click();
+  await page.getByRole("main").getByRole("link", { name: "Close the books", exact: true }).click();
 }
 
 /** A journal entry starts from "+ New", the one place that starts things from any page. On a phone the Menu
@@ -77,8 +79,8 @@ test("a fresh local book is created through the browser and remains after reload
   page,
   request,
 }) => {
-  // It drives a book through every screen and takes about 25 s alone; give it room on a shared machine.
-  test.setTimeout(90_000);
+  // It drives a book through every screen (~33 s on Mac WebKit, ~100 s on slower Linux WebKit runners); give it room.
+  test.setTimeout(180_000);
   /** The application's API, the way an import or an agent uses it beside the browser. */
   const api = async (name: string, input: unknown, operationId?: string) => {
     const response = await request.post(`/v1/${name}`, {
@@ -155,13 +157,13 @@ test("a fresh local book is created through the browser and remains after reload
     ],
   });
   await entryBar(page).getByRole("button", { name: "Save draft" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Draft saved" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Draft saved" }).first()).toBeVisible();
   await openFromNav(page, "Journal");
   await page.getByRole("link", { name: "TEMP-1" }).first().click();
   await expect(page.getByRole("textbox", { name: /^Reference/ })).toHaveValue("TEMP-1");
   await page.getByRole("textbox", { name: /^Reference/ }).fill("TEMP-EDIT");
   await entryBar(page).getByRole("button", { name: "Save draft" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Draft saved" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Draft saved" }).first()).toBeVisible();
   await entryBar(page).getByRole("button", { name: "Discard draft" }).click();
   await expect(page.getByRole("heading", { name: "Transactions", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "TEMP-EDIT" })).toHaveCount(0);
@@ -216,12 +218,13 @@ test("a fresh local book is created through the browser and remains after reload
   await api("operations.commit", { planId: plan.planId, planHash: plan.planHash });
   await page.reload();
   await expect(page.getByRole("table")).toContainText("OWNER-1");
-  // The description is the way into the entry.
+  // The description opens the transaction drawer, which links to the entry's full page.
   await page
     .getByRole("row", { name: /OWNER-1/ })
-    .getByRole("link")
+    .getByRole("button")
     .first()
     .click();
+  await page.getByRole("dialog").getByRole("link", { name: "Open full page" }).click();
   // The entry page shows no internal engine metadata or raw source-event IDs.
   await expect(
     page.getByRole("button", { name: "Where this entry came from", exact: true }),
@@ -233,7 +236,7 @@ test("a fresh local book is created through the browser and remains after reload
     "aria-expanded",
     "true",
   );
-  await expect(page.getByRole("region", { name: "Source record" })).toContainText("Status: posted");
+  await expect(page.getByRole("region", { name: "Details" })).toContainText("Status: posted");
   await expect(page.getByText("receipt-browser")).toBeVisible();
   await expect(page.locator(".rt-entry-source-fold")).not.toContainText(
     "owner-contribution-browser",
@@ -363,7 +366,7 @@ test("a fresh local book is created through the browser and remains after reload
   await service("operations.commit", { planId: closing.planId, planHash: closing.planHash });
   await page.reload();
   await expect(
-    page.getByText(`Books are closed through ${shown.date("2026-01-31")}.`),
+    page.getByText(`Books are closed through ${shown.date("2026-01-31")}`),
   ).toBeVisible();
   await openFromNav(page, "Journal");
   await newJournalEntry(page);

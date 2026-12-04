@@ -62,7 +62,7 @@ test("cutover.checklist bounds a 1500-char Stripe explanation and long arrays wi
       {
         id: "1000",
         code: "1000",
-        name: "Business checking " + "A".repeat(250),
+        name: `Business checking ${"A".repeat(250)}`,
         role: "asset",
         kind: "bank",
         reason: "imported",
@@ -98,11 +98,11 @@ test("cutover.checklist bounds a 1500-char Stripe explanation and long arrays wi
       ageHours: null,
       limitHours: 48,
       drill: null,
-      reason: "Backup storage check failed: " + "R".repeat(600),
+      reason: `Backup storage check failed: ${"R".repeat(600)}`,
     },
     unavailable: Array.from({ length: 15 }, (_, i) => ({
       section: "accounts" as const,
-      reason: `Unavailable reason ${i}: ` + "U".repeat(500),
+      reason: `Unavailable reason ${i}: ${"U".repeat(500)}`,
     })),
   };
 
@@ -150,7 +150,7 @@ test("cutover.checklist HTTP endpoint slices shadowRun.months and openPeriods at
 test("tieout.report summarizes more than 3 bank accounts and bounds TieoutReason messages to 700 chars", () => {
   const xeroBanks = Array.from({ length: 6 }, (_, i) => ({
     code: `09${i}`,
-    name: `Operating Xero Bank Account Number ${i + 1} ` + "X".repeat(220),
+    name: `Operating Xero Bank Account Number ${i + 1} ${"X".repeat(220)}`,
     bank: true,
   }));
   const bank: AccountInput = {
@@ -215,7 +215,7 @@ test("rules.test summarizes >3 scoped accounts and clips long condition reasons 
   // Set up the book with 10 bank accounts (with long names) so we can scope a rule to many accounts.
   const extraBanks = Array.from({ length: 8 }, (_, i) => ({
     code: String(1200 + i),
-    name: `Checking Account Branch ${i + 1} ` + "N".repeat(60),
+    name: `Checking Account Branch ${i + 1} ${"N".repeat(60)}`,
     role: "asset" as const,
   }));
   const setupRes = await f.call(
@@ -319,8 +319,8 @@ test("history.preview and history.tieOut clip oversized CSV codes, names, labels
   );
   expect(setup.body.ok, JSON.stringify(setup.body)).toBe(true);
 
-  const longCode = "CODE-" + "9".repeat(260);
-  const longName = "Very Long Vendor Account Name " + "W".repeat(280);
+  const longCode = `CODE-${"9".repeat(260)}`;
+  const longName = `Very Long Vendor Account Name ${"W".repeat(280)}`;
   const csv = [
     "Journal,Date,Reference,Description,Account Code,Account,Debit,Credit",
     `J-1,2025-06-15,REF-1,Big Entry,1000,Cash,100.00,`,
@@ -442,8 +442,8 @@ test("inbox skipped/failed helpers and inbox.post clip oversized codes (80) and 
   const originalPrepare = f.service.prepareDraft.bind(f.service);
   f.service.prepareDraft = async () => {
     throw new ApplicationError(
-      "long_failure_code_" + "x".repeat(100),
-      "Posting refused because: " + "z".repeat(700),
+      `long_failure_code_${"x".repeat(100)}`,
+      `Posting refused because: ${"z".repeat(700)}`,
       422,
     );
   };

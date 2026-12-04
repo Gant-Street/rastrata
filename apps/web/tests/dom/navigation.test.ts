@@ -88,9 +88,6 @@ test("a link drawn by a shared component moves inside the application", async ({
   const main = page.locator("main");
   // The chart is the shared ChartGroups, whose account names are its own links (UiLink), not the page's.
   const account = main.getByRole("link", { name: "Business checking", exact: true });
-  const assets = main.getByRole("button", { name: /^Assets/ });
-  await expect(assets).toBeVisible();
-  if (!(await account.isVisible())) await assets.click();
   await expect(account).toBeVisible();
   const shell = shellNow();
 

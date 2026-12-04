@@ -65,25 +65,76 @@
   min-width: 0;
 }
 
-.rt-bank-tile-mark {
-  display: grid;
+/* Swiss Polarity account marks (shared by Home tiles and Accounts rows):
+   solid ink square for cash, reserve, and payments; 1.5px ink-framed paper square with a solid top
+   card-stripe bar for credit cards so cash and debt are immediately distinct within the 5-color kit. */
+.rt-acct-mark {
+  position: relative;
+  display: inline-grid;
   flex: none;
   place-items: center;
-  width: 1.5rem;
-  height: 1.5rem;
+  box-sizing: border-box;
+  width: 1.75rem;
+  height: 1.75rem;
   background: var(--rt-ink);
   color: var(--rt-paper);
   font: 600 0.75rem / 1 var(--rt-mono);
 }
 
-.rt-bank-tile[data-idle] .rt-bank-tile-mark {
+.rt-acct-mark[data-mark-variant="reserve"] {
+  box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--rt-paper) 24%, transparent);
+}
+
+.rt-acct-mark[data-mark-variant="card"] {
+  padding-top: 2px;
+  border: 1.5px solid var(--rt-ink);
   background: var(--rt-paper);
-  color: var(--rt-muted);
+  color: var(--rt-ink);
+}
+
+.rt-acct-mark[data-mark-variant="card"]::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: 3px;
+  background: var(--rt-ink);
+}
+
+.rt-theme .rt-acct-mark > svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  stroke-width: 1.5;
+}
+
+.rt-theme .rt-acct-mark[data-glyph="stripe"] > svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.rt-theme .rt-acct-mark[data-glyph="ramp"] > svg {
+  width: 0.8125rem;
+  height: 0.8125rem;
+}
+
+.rt-bank-tile[data-idle] .rt-bank-tile-mark,
+.rt-bank-row[data-idle] .rt-bank-row-mark {
+  padding-top: 0;
   border: 1px solid var(--rt-divider);
+  background: var(--rt-well);
+  color: var(--rt-muted);
+  box-shadow: none;
+}
+
+.rt-bank-tile[data-idle] .rt-bank-tile-mark::before,
+.rt-bank-row[data-idle] .rt-bank-row-mark::before {
+  display: none;
 }
 
 .rt-bank-tile-name {
   margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
   font-size: 0.9375rem;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -117,6 +168,10 @@
   overflow-wrap: anywhere;
 }
 
+.rt-bank-tile-balance[data-zero] {
+  color: var(--rt-muted);
+}
+
 .rt-bank-tile-balance[data-quiet] {
   color: var(--rt-muted);
   font-size: 1.25rem;
@@ -124,12 +179,13 @@
   letter-spacing: -0.03em;
 }
 
+/* Context ("Balance owed", "Waiting for payout", "Bank says ...") sits above "N to review", which
+   always stands on its own dedicated line so the orange review signal never crowds beside context. */
 .rt-bank-tile-line {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 0.75rem;
-  row-gap: 0.125rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1875rem;
   margin: 0;
   font-size: 0.875rem;
   line-height: 1.45;
@@ -192,6 +248,134 @@
   text-decoration: underline;
   text-underline-offset: 0.2em;
   cursor: pointer;
+}
+
+/* ---- Per-account Show/hide popover (Home Accounts band) --------------------------------------- */
+
+.rt-acct-vis-trigger[data-active] {
+  border-color: var(--rt-ink);
+  color: var(--rt-ink);
+}
+
+.rt-acct-vis-trigger[data-active]::before {
+  content: "";
+  flex: none;
+  width: 0.375rem;
+  height: 0.375rem;
+  background: var(--rt-ink);
+}
+
+.rt-acct-vis-chevron {
+  margin-inline-start: 0.125rem;
+}
+
+.rt-popup.rt-acct-vis-popover {
+  display: flex;
+  flex-direction: column;
+  width: min(23rem, calc(100vw - 1.5rem));
+  max-height: min(34rem, var(--available-height, 34rem));
+  overflow: hidden;
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  border-radius: 0;
+}
+
+.rt-acct-vis-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0.4375rem 0.875rem;
+  background: var(--rt-well);
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-acct-vis-title {
+  margin: 0;
+  font: 600 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-acct-vis-body {
+  overflow-y: auto;
+  padding-block: 0.25rem;
+}
+
+.rt-acct-vis-group + .rt-acct-vis-group {
+  margin-top: 0.25rem;
+  padding-top: 0.25rem;
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-acct-vis-group-head {
+  padding: 0.375rem 0.875rem 0.1875rem;
+  font: 500 0.6875rem / 1.3 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-choice.rt-acct-vis-row {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  min-height: 2.375rem;
+  padding: 0.375rem 0.875rem;
+  transition: background-color var(--rt-motion);
+}
+
+.rt-choice.rt-acct-vis-row:hover:not([data-disabled]) {
+  background: var(--rt-hover);
+}
+
+.rt-acct-vis-label {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.rt-acct-mark.rt-acct-vis-mark {
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
+.rt-theme .rt-acct-mark.rt-acct-vis-mark > svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.rt-theme .rt-acct-mark.rt-acct-vis-mark[data-glyph="stripe"] > svg {
+  width: 0.625rem;
+  height: 0.625rem;
+}
+
+.rt-acct-vis-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 600;
+  color: var(--rt-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rt-acct-vis-balance {
+  flex: none;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--rt-text);
+  white-space: nowrap;
+}
+
+.rt-acct-vis-balance[data-zero] {
+  color: var(--rt-muted);
 }
 
 /* The row decides how many cells it holds from its own width, not the screen's. */

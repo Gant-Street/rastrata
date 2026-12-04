@@ -207,7 +207,7 @@ test("the menu says who and as what with no middle dot, switches the theme in pl
   expect(menu.textContent).not.toContain("·");
   // Nothing that is elsewhere in the header: no Help, no Workspaces.
   expect(menu.textContent).not.toContain("Help");
-  expect(menu.textContent).not.toContain("Workspaces");
+  expect(menu.textContent).not.toContain("Businesses");
 
   await user.click(screen.getByRole("radio", { name: "Dark" }));
   expect(themes).toEqual(["dark"]);

@@ -8,6 +8,9 @@ import type {
   Account,
   CaptchaConfig,
   InvitationView,
+  OAuthAuthorizeParams,
+  OAuthChoiceId,
+  OAuthInspectView,
   Person,
   Result,
   WorkspaceSummary,
@@ -40,7 +43,8 @@ type Calls = Pick<
   | "removePasskey"
   | "select"
   | "scope"
->;
+> &
+  Partial<Pick<Account, "inspectOAuth" | "approveOAuth">>;
 
 export type GateState =
   | { readonly step: "loading" }
@@ -90,6 +94,13 @@ export type GateState =
       readonly person: Person;
       readonly error?: string;
     }
+  | {
+      readonly step: "oauth";
+      readonly view: OAuthInspectView;
+      readonly workspaceId: string;
+      readonly choice: OAuthChoiceId;
+      readonly error?: string;
+    }
   | { readonly step: "problem"; readonly message: string; readonly retry: boolean }
   | { readonly step: "done" };
 
@@ -115,6 +126,8 @@ export interface GateOptions {
   readonly go: (path: string) => void;
   /** The address the page was opened at. */
   readonly path: string;
+  /** The query string of the address (used by `/oauth/authorize`). */
+  readonly search?: string;
   /** A UUID for each form that makes a workspace. */
   readonly newRequestId?: () => string;
   /** The person came to choose, or to make another workspace (the application's "Workspaces" link): a workspace is never opened for them, however few they have. */
@@ -157,6 +170,7 @@ export class GateController {
   #captcha: CaptchaConfig | null = null;
   #nonce = 0;
   #invitation: { view: InvitationView; token: string } | null = null;
+  #oauth: OAuthAuthorizeParams | null = null;
   #request: { name: string; id: string } | null = null;
   /** The workspace id returned in `"provisioning"` state so `refresh()` opens it as soon as it becomes ready, even when the account already owns other workspaces. */
   #pendingWorkspaceId: string | null = null;
@@ -199,6 +213,32 @@ export class GateController {
     if (!session.ok) {
       this.#set({ step: "problem", message: session.message, retry: true });
       return;
+    }
+    if (path === "/oauth/authorize") {
+      const q = new URLSearchParams(this.#options.search ?? "");
+      const clientId = q.get("client_id");
+      const redirectUri = q.get("redirect_uri");
+      const codeChallenge = q.get("code_challenge");
+      const codeChallengeMethod = q.get("code_challenge_method");
+      const responseType = q.get("response_type") ?? "code";
+      if (!clientId || !redirectUri || !codeChallenge || !codeChallengeMethod) {
+        this.#set({
+          step: "problem",
+          message: "This connection link is incomplete. Start again from your chat application.",
+          retry: false,
+        });
+        return;
+      }
+      this.#oauth = {
+        clientId,
+        redirectUri,
+        responseType,
+        codeChallenge,
+        codeChallengeMethod,
+        state: q.get("state") ?? undefined,
+        resource: q.get("resource") ?? undefined,
+        scope: q.get("scope") ?? undefined,
+      };
     }
     const token = INVITATION.exec(path)?.[1];
     if (token) {
@@ -420,6 +460,7 @@ export class GateController {
 
   /** Whether to offer a passkey after a code: the device can make one it checks itself, the person has none, and this browser was not told "Not now". */
   async #shouldOffer(): Promise<boolean> {
+    if (this.#oauth) return false;
     if (!this.#webauthn.available() || this.#declined.said()) return false;
     if (!(await this.#webauthn.onThisDevice())) return false;
     const held = await this.#options.account.passkeys();
@@ -486,6 +527,10 @@ export class GateController {
   }
 
   async #afterSignIn(person: Person): Promise<void> {
+    if (this.#oauth) {
+      await this.#loadOAuthConsent();
+      return;
+    }
     if (this.#invitation) {
       this.#set({
         step: "invitation",
@@ -496,6 +541,91 @@ export class GateController {
       return;
     }
     await this.#chooseWorkspace(person);
+  }
+
+  async #loadOAuthConsent(): Promise<void> {
+    const params = this.#oauth;
+    const inspect = this.#options.account.inspectOAuth;
+    if (!params || !inspect) {
+      this.#set({
+        step: "problem",
+        message: "Connecting chat applications is not available here.",
+        retry: false,
+      });
+      return;
+    }
+    const result = await inspect.call(this.#options.account, params);
+    if (!result.ok) {
+      this.#set({
+        step: "problem",
+        message: result.message,
+        retry: result.status === 0 || result.status >= 500,
+      });
+      return;
+    }
+    const view = result.value;
+    const remembered = view.workspaces.find((ws) => ws.id === this.#options.account.scope());
+    const chosen = remembered ?? view.workspaces[0] ?? null;
+    const defaultChoice: OAuthChoiceId = chosen?.choices[0]?.id ?? "read-only";
+    this.#set({
+      step: "oauth",
+      view,
+      workspaceId: chosen?.id ?? "",
+      choice: defaultChoice,
+    });
+  }
+
+  chooseOAuthWorkspace(workspaceId: string): void {
+    const current = this.#state;
+    if (current.step !== "oauth") return;
+    const ws = current.view.workspaces.find((item) => item.id === workspaceId);
+    if (!ws) return;
+    const keepChoice = ws.choices.some((c) => c.id === current.choice);
+    const choice: OAuthChoiceId = keepChoice ? current.choice : (ws.choices[0]?.id ?? "read-only");
+    this.#set({ step: "oauth", view: current.view, workspaceId: ws.id, choice });
+  }
+
+  chooseOAuthMode(choice: OAuthChoiceId): void {
+    const current = this.#state;
+    if (current.step !== "oauth") return;
+    this.#set({ step: "oauth", view: current.view, workspaceId: current.workspaceId, choice });
+  }
+
+  async approveOAuth(): Promise<void> {
+    if (this.#state.step !== "oauth") return;
+    const params = this.#oauth;
+    const approve = this.#options.account.approveOAuth;
+    if (!params || !approve) return;
+    const current = this.#state;
+    const ws = current.view.workspaces.find((item) => item.id === current.workspaceId);
+    const mode = ws?.choices.find((item) => item.id === current.choice);
+    if (!ws || !mode) {
+      this.#set({ ...current, error: "Choose a business and an access level." });
+      return;
+    }
+    const result = await approve.call(this.#options.account, {
+      ...params,
+      workspace: ws.id,
+      scopes: mode.permissions,
+    });
+    if (!result.ok) {
+      this.#set({ ...current, error: result.message });
+      return;
+    }
+    this.#set({ step: "done" });
+    this.#options.go(result.value.redirectTo);
+  }
+
+  denyOAuth(): void {
+    if (this.#state.step !== "oauth") return;
+    const target = this.#state.view.denyUrl;
+    this.#set({ step: "done" });
+    this.#options.go(target);
+  }
+
+  openAppFromOAuth(): void {
+    this.#set({ step: "done" });
+    this.#options.go("/");
   }
 
   /** The workspaces of a person who is in: one is opened at once, several are listed, none is the form to make the first. */
@@ -593,12 +723,12 @@ export class GateController {
   }
 
   /** Make a workspace. Asking again with the same name is the same workspace: the page holds the key of the form until the name changes. */
-  async createWorkspace(name: string): Promise<void> {
+  async createWorkspace(name: string, referralSource?: string): Promise<void> {
     if (this.#state.step !== "workspaces") return;
     const current = this.#state;
     const wanted = name.trim();
     if (wanted === "") {
-      this.#set({ ...current, error: "Give the workspace a name." });
+      this.#set({ ...current, error: "Give the business a name." });
       return;
     }
     if (this.#request?.name !== wanted)
@@ -606,7 +736,10 @@ export class GateController {
         name: wanted,
         id: (this.#options.newRequestId ?? (() => crypto.randomUUID()))(),
       };
-    const answer = await this.#options.account.createWorkspace(wanted, this.#request.id);
+    const source = referralSource?.trim();
+    const answer = source
+      ? await this.#options.account.createWorkspace(wanted, this.#request.id, source)
+      : await this.#options.account.createWorkspace(wanted, this.#request.id);
     if (!answer.ok) {
       this.#set({ ...current, error: answer.message });
       return;

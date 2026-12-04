@@ -137,10 +137,25 @@ describe("months in columns", () => {
     expect(read.compare).toBe("none");
   });
 
-  test("anything but month is the total", () => {
-    for (const value of ["total", "", "months", "MONTH", "__proto__", "1"])
+  test("anything but month or quarter is the total", () => {
+    for (const value of ["total", "", "months", "MONTH", "quarters", "QUARTER", "__proto__", "1"])
       expect(parse(`by=${value}`).state.by).toBe("total");
     expect(start().by).toBe("total");
+  });
+
+  test("by quarter is written for profit-loss and balance-sheet, read back, and turns off comparison and share", () => {
+    for (const tab of ["profit-loss", "balance-sheet"] as const) {
+      const state = { ...start(), tab, by: "quarter" as const };
+      const address = serializeState(state);
+      expect(address).toContain("by=quarter");
+      expect(parse(address).state).toEqual(state);
+    }
+    const read = parse("by=quarter&compare=previous-year&share=income").state;
+    expect(read.by).toBe("quarter");
+    expect(read.compare).toBe("none");
+    expect(read.share).toBe("none");
+    for (const tab of ["trial-balance", "general-ledger", "cash-flow"] as const)
+      expect(serializeState({ ...start(), tab, by: "quarter" })).toBe(`tab=${tab}`);
   });
 
   test("a comparison is kept on every statement, so a reload on the trial balance still has it", () => {

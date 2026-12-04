@@ -1,3 +1,4 @@
+import { listAll } from "./assert.ts";
 import { systemClock, type Clock } from "./clock.ts";
 import { BookKeys, MAX_LIST, type ObjectStore } from "./objectstore.ts";
 import {
@@ -62,15 +63,11 @@ export class ObjectStoreLogTier implements LogTier {
     // The common case, a book nobody else has written: one HEAD of the next key says so.
     if (known.seq > 0 && (await this.#store.head(keys.log(known.seq + 1))) === null) return;
     let last = known.seq;
-    let after = known.seq > 0 ? keys.log(known.seq) : undefined;
-    for (;;) {
-      const page = await this.#store.list(keys.logPrefix, after, MAX_LIST);
-      for (const item of page.objects) {
-        const seq = keys.seqOfLog(item.key);
-        if (seq !== null && seq > last) last = seq;
-      }
-      if (!page.truncated) break;
-      after = page.objects[page.objects.length - 1]?.key;
+    const after = known.seq > 0 ? keys.log(known.seq) : undefined;
+    const { objects } = await listAll(this.#store, keys.logPrefix, { after });
+    for (const item of objects) {
+      const seq = keys.seqOfLog(item.key);
+      if (seq !== null && seq > last) last = seq;
     }
     if (last === known.seq) return;
     const newest = await this.#store.head(keys.log(last));

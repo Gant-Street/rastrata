@@ -133,9 +133,17 @@ test("the production build emits static assets, no dev runtime or private enviro
     for (const reference of signin.matchAll(/(?:src|href)="([^"#]+)"/g))
       expect(await Bun.file(join(directory, reference[1] ?? "missing")).exists()).toBe(true);
     const page = await waitedFor("signin.html");
-    // 275 kB since Ark's pin input (the code's boxes) joined it, about 10 kB.
-    expect(page.bytes).toBeLessThan(275_000);
-    expect(page.gzipBytes).toBeLessThan(100_000);
+    // 275 kB since Ark's pin input (the code's boxes) joined it, about 10 kB; 282 kB since the gate learned to approve
+    // a connector (the step in its controller, about 4 kB). The consent screen itself, about 59 kB, is not in it: it
+    // is fetched at `/oauth/authorize` and nowhere else (gate.tsx).
+    expect(page.bytes).toBeLessThan(282_000);
+    const consent = report.assets.filter(
+      (asset) => asset.file.endsWith(".js") && asset.file.includes("oauth-consent"),
+    );
+    expect(consent.length, "the consent screen is a file of its own").toBe(1);
+    // 101 kB compressed since the same day (it was 100): that step is about 1.3 kB compressed. Splitting the step out of
+    // the sign-in page would give the kilobyte back.
+    expect(page.gzipBytes).toBeLessThan(101_000);
     expect(page.bytes).toBeLessThan(everything / 4);
     for (const mark of ["Opening your book", "Page not found", "journal.list", "book.get"])
       expect(page.text, mark).not.toContain(mark);

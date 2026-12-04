@@ -29,7 +29,7 @@ describe("business policies helpers", () => {
     );
     expect(policiesProblem("a".repeat(401))).toBe("Keep each policy under 400 characters.");
     expect(
-      policiesProblem(Array.from({ length: 11 }, (_, i) => `${i}: ` + "x".repeat(380)).join("\n")),
+      policiesProblem(Array.from({ length: 11 }, (_, i) => `${i}: ${"x".repeat(380)}`).join("\n")),
     ).toBe("Keep policies under 4,000 characters total.");
   });
 });

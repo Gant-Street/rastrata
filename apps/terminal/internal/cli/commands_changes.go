@@ -52,7 +52,7 @@ var (
 	changesInstant  = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,6})?Z$`)
 	changesKinds    = map[string]bool{
 		"entry.posted": true, "entry.reversed": true, "period.closed": true, "period.reopened": true,
-		"calendar.extended": true, "account.added": true, "account.changed": true, "account.closed": true,
+		"calendar.extended": true, "account.added": true, "account.changed": true, "account.closed": true, "account.reopened": true,
 		"account.tagged": true, "rule.created": true, "rule.changed": true,
 		"reconciliation.completed": true, "reconciliation.voided": true, "access.granted": true,
 		"access.revoked": true, "book.opened": true, "book.changed": true,

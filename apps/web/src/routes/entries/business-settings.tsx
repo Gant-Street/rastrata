@@ -1,5 +1,6 @@
 import {
-  BusinessSettingsForm,
+  AccountingSettingsForm,
+  BusinessProfileForm,
   type BusinessValues,
   businessWords,
   Button,
@@ -32,10 +33,11 @@ const DATE_EXAMPLES = {
   numeric: formatDate(EXAMPLE_DAY, { format: "numeric" }),
 } as const;
 
-/** Settings, Business: rename the business, how dates read, account numbers, and what accepting a
- * suggestion does. The reply to `book.update` becomes what every screen reads, so a change shows at once
- * (the header, the lists, Accept) without a reload. */
-export function BusinessSettings() {
+/** The book's own settings, as the two Settings pages edit them: Business (the name and the legal details)
+ * and Accounting (how dates read, account numbers, what accepting a suggestion does, the policies). They are
+ * one record, so both parts save through the same write. The reply to `book.update` becomes what every screen
+ * reads, so a change shows at once (the header, the lists, Accept) without a reload. */
+export function BusinessSettings(props: { readonly part: "business" | "accounting" }) {
   const client = new BrowserApplicationClient(window.localStorage);
   const [pending, setPending] = createSignal(false);
   const [message, setMessage] = createSignal("");
@@ -111,15 +113,15 @@ export function BusinessSettings() {
   }
 
   return (
-    <section class="rt-settings-block" aria-labelledby="business-preferences">
-      {/* The page's own title already says what this is; the heading is for a screen reader's outline, and
-          it keeps the name field the first thing on the page. */}
-      <h2 id="business-preferences" class="rt-sr-only">
-        {businessWords.sectionTitle}
-      </h2>
-      <Show
-        when={saved()}
-        fallback={
+    <Show
+      when={saved()}
+      fallback={
+        <section class="rt-settings-block" aria-labelledby="business-preferences">
+          <h2 id="business-preferences" class="rt-sr-only">
+            {props.part === "business"
+              ? businessWords.profileLabel
+              : businessWords.preferencesSummary}
+          </h2>
           <Show
             when={read() && bookSettingsUnreadable()}
             fallback={<PageSkeleton shape="form" label={businessWords.loading} />}
@@ -134,12 +136,27 @@ export function BusinessSettings() {
               />
             </Notice>
           </Show>
-        }
-      >
-        {(values) => (
-          <BusinessSettingsForm
+        </section>
+      }
+    >
+      {(values) => (
+        <Show
+          when={props.part === "business"}
+          fallback={
+            <AccountingSettingsForm
+              saved={values()}
+              dateExamples={DATE_EXAMPLES}
+              pending={pending()}
+              message={message() || undefined}
+              error={error() || undefined}
+              uncertain={uncertain()}
+              onResume={() => void resume()}
+              onSave={(next) => void save(next)}
+            />
+          }
+        >
+          <BusinessProfileForm
             saved={values()}
-            dateExamples={DATE_EXAMPLES}
             pending={pending()}
             message={message() || undefined}
             error={error() || undefined}
@@ -147,8 +164,8 @@ export function BusinessSettings() {
             onResume={() => void resume()}
             onSave={(next) => void save(next)}
           />
-        )}
-      </Show>
-    </section>
+        </Show>
+      )}
+    </Show>
   );
 }

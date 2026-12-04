@@ -64,7 +64,12 @@ export async function checkAstroSource(root: string, file: string, source: strin
   });
 
   function checkImport(specifier: string) {
-    if (specifier === IMAGE_MODULE) return;
+    if (
+      specifier === IMAGE_MODULE ||
+      specifier === "astro" ||
+      specifier.startsWith("@astrojs/starlight/")
+    )
+      return;
     if (!specifier.startsWith(".")) fail(`Unsupported Astro import: ${specifier}`);
     const target = resolve(dirname(file), specifier);
     const resolved = [target, `${target}.ts`, `${target}/index.ts`].find(

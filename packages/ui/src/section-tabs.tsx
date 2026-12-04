@@ -1,5 +1,17 @@
-import { type Accessor, createEffect, createMemo, Index, type JSX, on, Show } from "solid-js";
+import { Collapsible } from "@ark-ui/solid/collapsible";
+import {
+  type Accessor,
+  createEffect,
+  createMemo,
+  createSignal,
+  Index,
+  type JSX,
+  on,
+  onCleanup,
+  Show,
+} from "solid-js";
 import { formatCount } from "./format";
+import { ChevronDown } from "./icons";
 import { UiLink } from "./kit/link";
 import type { NavLinkEntry, NavTab } from "./nav-types";
 
@@ -14,9 +26,14 @@ export interface TabLinkExtras {
  * detail page keeps the tab it belongs to underlined. They are links between pages, not ARIA tabs: each
  * goes to its own address, so the keyboard model is Tab and Enter as everywhere else.
  *
- * `orientation="vertical"` is the Settings list: the same entries in a column beside the page. On a phone
- * either one is a row that scrolls sideways.
+ * `orientation="vertical"` is the Settings list: the same entries in a column beside the page, under their
+ * headings. On a phone the row of tabs scrolls sideways; the Settings list does not (a row that scrolls hides
+ * its later pages and has no room for the headings): it is one bar under the header, named as the list is,
+ * that opens the whole list in place and closes when a page is chosen.
  */
+/** The width under which the Settings list is a bar that opens (the same as the styles': 56rem). */
+const NARROW = "(max-width: 56rem)";
+
 export function SectionTabs(props: {
   /** Names the navigation for assistive technology ("Banking pages"). */
   label: string;
@@ -85,6 +102,47 @@ export function SectionTabs(props: {
   );
   const grouped = () =>
     props.orientation === "vertical" && props.tabs.some((tab) => tab.group !== undefined);
+  // The Settings list on a phone is shut until its bar is pressed, and shut again when a page opens, so the
+  // page is what is seen. Beside the page (a wide screen) it is always open and has no bar. The width is read
+  // as the list is made, so the first draw is the right one at either width.
+  const narrowQuery =
+    props.orientation === "vertical" && typeof window !== "undefined" && window.matchMedia
+      ? window.matchMedia(NARROW)
+      : undefined;
+  const [narrow, setNarrow] = createSignal(narrowQuery?.matches ?? false);
+  if (narrowQuery) {
+    const change = (event: MediaQueryListEvent) => setNarrow(event.matches);
+    narrowQuery.addEventListener("change", change);
+    onCleanup(() => narrowQuery.removeEventListener("change", change));
+  }
+  const [opened, setOpened] = createSignal(false);
+  createEffect(on(here, () => setOpened(false), { defer: true }));
+  const list = (): JSX.Element => (
+    <ul ref={row}>
+      <Index each={props.tabs}>
+        {(tab, index) => (
+          <>
+            <Show
+              when={
+                props.orientation === "vertical" &&
+                tab().group &&
+                tab().group !== (index > 0 ? props.tabs[index - 1]?.group : undefined)
+              }
+            >
+              <li
+                class="rt-sectiontabs-group"
+                data-first={index === 0 ? "" : undefined}
+                aria-hidden="true"
+              >
+                {tab().group}
+              </li>
+            </Show>
+            <li>{link(tab)}</li>
+          </>
+        )}
+      </Index>
+    </ul>
+  );
   return (
     <nav
       class="rt-sectiontabs"
@@ -92,30 +150,21 @@ export function SectionTabs(props: {
       data-grouped={grouped() ? "" : undefined}
       aria-label={props.label}
     >
-      <ul ref={row}>
-        <Index each={props.tabs}>
-          {(tab, index) => (
-            <>
-              <Show
-                when={
-                  props.orientation === "vertical" &&
-                  tab().group &&
-                  tab().group !== (index > 0 ? props.tabs[index - 1]?.group : undefined)
-                }
-              >
-                <li
-                  class="rt-sectiontabs-group"
-                  data-first={index === 0 ? "" : undefined}
-                  aria-hidden="true"
-                >
-                  {tab().group}
-                </li>
-              </Show>
-              <li>{link(tab)}</li>
-            </>
-          )}
-        </Index>
-      </ul>
+      <Show when={props.orientation === "vertical"} fallback={list()}>
+        <Collapsible.Root
+          class="rt-sectiontabs-fold"
+          open={!narrow() || opened()}
+          onOpenChange={(details) => {
+            if (narrow()) setOpened(details.open);
+          }}
+        >
+          <Collapsible.Trigger class="rt-sectiontabs-toggle">
+            {props.label}
+            <ChevronDown aria-hidden="true" />
+          </Collapsible.Trigger>
+          <Collapsible.Content class="rt-sectiontabs-list">{list()}</Collapsible.Content>
+        </Collapsible.Root>
+      </Show>
     </nav>
   );
 }

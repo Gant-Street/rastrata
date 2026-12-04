@@ -273,7 +273,7 @@ export class BanksController {
     const { book, control } = this.#options;
     const id = control.scope();
     if (id === null) {
-      this.#set({ step: "problem", message: "No workspace is open." });
+      this.#set({ step: "problem", message: "No business is open." });
       return null;
     }
     const detail = await control.workspace(id);

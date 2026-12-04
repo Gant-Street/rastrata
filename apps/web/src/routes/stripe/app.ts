@@ -24,6 +24,10 @@ export interface StripeApp {
 }
 
 const returnedWith = (): string | null => new URL(window.location.href).searchParams.get("connect");
+const requestedMode = (): "live" | "test" | "sandbox" | undefined => {
+  const mode = new URL(window.location.href).searchParams.get("mode");
+  return mode === "live" || mode === "test" || mode === "sandbox" ? mode : undefined;
+};
 
 export function useStripeApp(options: {
   readonly account: Account;
@@ -101,7 +105,7 @@ export function useStripeApp(options: {
     told,
     connect: () => {
       setTold(null);
-      void controller.connect();
+      void controller.connect(requestedMode());
     },
     readNow: () => {
       setTold(null);

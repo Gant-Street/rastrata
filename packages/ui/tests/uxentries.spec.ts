@@ -236,10 +236,10 @@ test.describe("the dialogs", () => {
     page,
   }) => {
     await page.goto(story("lanes-uxentries-quickentry--reply-lost"));
-    await expect(dialog(page).getByText(/may not have finished/)).toBeVisible();
     await expect(
-      dialog(page).getByRole("button", { name: "Resume original request" }),
+      dialog(page).getByText(/could not confirm whether your last transaction saved/i),
     ).toBeVisible();
+    await expect(dialog(page).getByRole("button", { name: "Check status" })).toBeVisible();
   });
 
   test("accounts that cannot be chosen are not offered: a group, a closed account, the other side", async ({
@@ -283,15 +283,23 @@ test.describe("the dialogs", () => {
   });
 });
 
-test.describe("the Business form", () => {
+// The story draws the two forms of Settings one over the other: Business (the name and the legal details) and
+// Accounting (how the books read, what Accept does, the policies). Each has one Save.
+test.describe("the Business and Accounting forms", () => {
   const BUSINESS = "lanes-uxentries-businesssettings--default";
+  const business = (page: import("@playwright/test").Page) =>
+    page.getByRole("form", { name: "Business details" });
+  const accounting = (page: import("@playwright/test").Page) =>
+    page.getByRole("form", { name: "Preferences" });
 
   test("there is nothing to save until something changes, and a name that is too short is refused where it is typed", async ({
     page,
   }) => {
     await page.goto(story(BUSINESS));
-    const save = page.getByRole("button", { name: "Save changes" });
+    const save = business(page).getByRole("button", { name: "Save changes" });
     await expect(save).toBeDisabled();
+    await expect(business(page).getByRole("button", { name: /^Save/ })).toHaveCount(1);
+    await expect(accounting(page).getByRole("button", { name: /^Save/ })).toHaveCount(1);
     const name = page.getByLabel("Business name");
     await name.fill("W");
     await expect(save).toBeEnabled();
@@ -300,14 +308,13 @@ test.describe("the Business form", () => {
     await expect(name).toHaveAttribute("aria-invalid", "true");
   });
 
-  test("the name, the date format, account numbers and what Accept does are each a control of their own, in that order", async ({
+  test("the date format, account numbers and what Accept does are each a control of their own, in that order", async ({
     page,
     browserName,
   }) => {
     await page.goto(story(BUSINESS));
-    await page.getByLabel("Business name").focus();
+    await page.getByRole("combobox", { name: "Date format" }).focus();
     for (const next of [
-      page.getByRole("combobox", { name: "Date format" }),
       page.getByRole("checkbox", { name: /Show account numbers/ }),
       page.getByRole("combobox", { name: "When I accept a suggestion" }),
     ]) {
@@ -321,13 +328,13 @@ test.describe("the Business form", () => {
   }) => {
     await page.goto(story(BUSINESS));
     await page.getByLabel("Business name").fill("Willow Lane Studio LLC");
-    await page.getByRole("button", { name: "Save changes" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    await business(page).getByRole("button", { name: "Save changes" }).click();
+    await expect(business(page).getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+    await expect(business(page).getByRole("button", { name: "Save changes" })).toBeDisabled();
   });
 
   test("a save whose reply was lost offers to resume the original request", async ({ page }) => {
     await page.goto(story("lanes-uxentries-businesssettings--reply-lost"));
-    await expect(page.getByRole("button", { name: "Resume original request" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Check status" }).first()).toBeVisible();
   });
 });

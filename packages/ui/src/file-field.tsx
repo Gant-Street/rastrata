@@ -2,6 +2,9 @@ import { FileUpload, useFileUpload } from "@ark-ui/solid/file-upload";
 import { type JSX, Show } from "solid-js";
 import { buttonAttrs } from "./button";
 
+/** Ark UI trigger for callers embedding a custom trigger inside `FileField`. */
+export const FileFieldTrigger = FileUpload.Trigger;
+
 /** Choose one or more files, with a button; where `drop` is set, the field renders Ark UI's
  * native clickable, keyboard-accessible, drag-and-drop Dropzone. The field keeps no file of its
  * own: it reports the file and clears Ark's store so choosing the same file again always reports

@@ -1,84 +1,66 @@
-# Change your accounting method, fiscal year or currency after you have entries
+# Change accounting method or fiscal year
 
-A book keeps one currency, one cash-or-accrual method and one fiscal-year month for as long as it has entries.
-The fiscal-year month can still be changed until the first entry is posted (Settings, Business), and the method
-and the currency are chosen when the book is made. When the books must be kept another way later (an accountant
-asks for accrual, the business changes its year, it starts to bill in another currency), the way is to **rebuild
-them in a new book** with the settings you want. Every entry comes across, dated as it was, and the old books
-prove it with their own trial balances.
+A book keeps a fixed currency, accounting method (cash or accrual), and fiscal-year end once entries are posted. Before your first entry is posted, you can still update the fiscal-year end under **Settings → Accounting**.
 
-This is for the owner, or the owner's agent through the `rastrata` command line. It is a few minutes of work for
-a small business and does not touch the old book, which stays as it is until you stop using it.
+To change accounting method, fiscal year, or currency after posting entries, rebuild your history in a new book and verify each year against your original trial balances. Your original book remains untouched for reference.
 
-## What comes across and what does not
+## What migrates and what does not
 
-- **Comes across:** every entry, with its date, accounts, amounts, reference and description, and the accounts
-  they use (added to the new book).
-- **Is set up again:** bank connections and statement imports (the entries they made come across, the
-  connections do not), rules, reconciliations, who has access, agents, Stripe. These belong to the old book.
-- **Does not carry the old source of an entry.** An entry that came from a bank line comes across as an entry
-  of the history, not as that bank line. Keep the old book, or its export, for the audit trail.
+- **Migrates:** Every posted entry (date, accounts, amounts, reference, description) and every chart account used by those entries.
+- **Reconfigure in the new book:** Bank feeds, Stripe and Ramp connections, bank rules, reconciliations, team members, and connected agents.
+- **Source links:** Migrated entries import as historical journals rather than linked bank-feed rows. Retain your old business or its full export for audit records.
 
-## 1. Export the old books
+## 1. Export your general ledger and trial balances
 
-The general ledger is the whole history in the form the importer reads. For the first day you have entries to
-today:
+Export your full general ledger and each year-end trial balance from the original book:
 
 ```sh
 rastrata reports general-ledger --from 2019-01-01 --as-of 2026-12-31 --format csv > ledger.csv
-```
-
-Also make a trial balance of the old book at the end of each year, to prove the new one against:
-
-```sh
 rastrata reports trial-balance --as-of 2019-12-31 --format csv > tb-2019.csv
 ```
 
-## 2. Make the new book
+## 2. Create the new book
 
 <!-- help: hosted -->
-Make another workspace with the settings you want.
+Add a new business configured with your target accounting method, fiscal year, and currency.
 <!-- help: end -->
 <!-- help: installed -->
-Make a book with the settings you want: another workspace in the browser, or, for an agent, the book setup tool
-(`rastrata_setup_book`) with the method, the fiscal-year month and the currency.
+Add a new business in the browser (or run `rastrata_setup_book`) configured with your target accounting method, fiscal year, and currency.
 <!-- help: end -->
-Leave it with no entries: the import adds the accounts of the old books to it, and an account cannot be added
-once a book has entries.
 
-## 3. Bring the entries in
+Leave the new book empty before importing history.
+
+## 3. Import historical entries
+
+Preview and import your exported general ledger:
 
 ```sh
 rastrata history preview ledger.csv
 rastrata history import ledger.csv
 ```
 
-Or in the browser, **Settings, Bring in your books, Bring in history**. The accounts of the file are added to the new book as they
-were named, each as the kind of account the old book had (the preview suggests it; confirm it). See
-[Bring in your past years](bring-in-history.md) for what the preview says and what it refuses.
+You can also upload the file in the web app under **Settings → Import** ([Import historical books](bring-in-history.md)).
 
-## 4. Tie each year to the old books
+## 4. Verify trial balances
+
+Check each year against the original book's closing trial balance:
 
 ```sh
 rastrata history tie-out tb-2019.csv --as-of 2019-12-31
 ```
 
-The entries are the same, so every year ties to the cent; a year that does not tie names the account and by how
-much, which is a problem to find before you stop using the old book.
+Every account should match to `$0.00`. Resolve any discrepancy before closing the year.
 
-## 5. Close the years and move over
+## 5. Close completed years
 
-Close each year ([Close a fiscal year](close-a-fiscal-year.md)), then do the day-to-day work in the new book.
+Close each completed fiscal year ([Close a fiscal year](close-a-fiscal-year.md)) and resume day-to-day bookkeeping in the new business.
 <!-- help: hosted -->
-Keep the old workspace, or its [exported books](export-or-delete-your-workspace.md), for as long as you must keep records.
+Keep the original business or download a full export ([Export or delete your business](export-or-delete-your-workspace.md)) for statutory retention.
 <!-- help: end -->
 <!-- help: installed -->
-Keep the old book, or its [open export](back-up-and-restore.md), for as long as you must keep records.
+Keep the original book or an open export ([Back up, verify and restore your book](back-up-and-restore.md)) for statutory retention.
 <!-- help: end -->
 
-## When it is not worth it
+## Alternative: accountant adjustments
 
-A book with a short history and few entries is quickest to rebuild. A book whose bank connections, rules and
-reconciliations took months to set up has more to set up again: ask first whether the report you need (for
-example an accrual view for one tax return) can be made from the entries you have, which an accountant can do
-from the [accountant pack](work-with-your-accountant.md) without changing your books.
+If you only need an accrual-basis view for a single tax return or lender package, your accountant can prepare adjusting entries from the standard [CPA packet](work-with-your-accountant.md) without rebuilding your books.

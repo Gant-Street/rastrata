@@ -14,8 +14,8 @@ import {
 /** The application's own screens: Home, the list of all transactions and its entries, the Chart of
  * accounts and its register, Close the books, Reports. They are in the router with every lane's routes;
  * this file is where they say which place and tab they belong to. (The map, from the plan of 2026-11-11,
- * docs/reference/ux-simplify-plan.md: Home, Transactions, Accounts, Reports; Close the books is a page of
- * Settings.) */
+ * docs/reference/ux-simplify-plan.md: Home, Transactions, Accounts, Reports; Close the books is opened from
+ * Settings, Accounting.) */
 export const ui: LaneUi = {
   routes: [
     { path: "/", component: Home, nav: { section: "home", label: "Home", order: 0 } },
@@ -65,11 +65,13 @@ export const ui: LaneUi = {
     {
       path: "/periods",
       component: PeriodsPage,
+      // Closing a month is a task Home brings; how far the books are closed is a fact of Settings,
+      // Accounting, and this page is opened from that row (QuickBooks keeps its closing date under Advanced,
+      // Accounting; Xero its lock dates under Financial settings).
       nav: {
         section: "settings",
         label: "Close the books",
-        group: "Books",
-        order: 70,
+        parent: "/settings/accounting",
         keywords: ["periods", "lock", "close", "month end", "fiscal year", "cutover", "reopen"],
       },
     },

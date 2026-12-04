@@ -92,7 +92,7 @@ export const words = {
   categoryTransferTo: (name: string) => `Transfer to ${name}`,
   categoryTransferFrom: (name: string) => `Transfer from ${name}`,
   categoryMatch: "Already in your books",
-  categoryExclude: "Set aside",
+  categoryExclude: "Excluded",
   categoryPayout: "Stripe payout",
   categoryProviderEntry: "Provider entry",
 
@@ -281,7 +281,7 @@ export const words = {
     categorize: "Category",
     transfer: "Transfer between your accounts",
     match: "Already in your books",
-    exclude: "Set aside",
+    exclude: "Excluded",
     event: "Provider entry",
   } as Record<string, string>,
 

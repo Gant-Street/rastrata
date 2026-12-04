@@ -32,6 +32,7 @@ export const helpPages: readonly HelpPage[] = [
   { path: "/reconcile", topic: "reconcile-an-account" },
   { path: "/reconcile/$id", topic: "reconcile-an-account" },
   { path: "/settings/stripe", topic: "connect-stripe" },
+  { path: "/accounts/stripe", topic: "connect-stripe" },
   { path: "/settings/ramp", topic: "connect-ramp" },
   { path: "/settings/bankfeed", topic: "connect-your-bank" },
   { path: "/settings/banks", topic: "connect-your-bank" },
@@ -53,6 +54,7 @@ export const helpPages: readonly HelpPage[] = [
   },
   // Settings
   { path: "/settings", topic: "set-up-your-books" },
+  { path: "/settings/accounting", topic: "set-up-your-books" },
   { path: "/settings/members", topic: "invite-people-to-your-books" },
   { path: "/settings/workspace", topic: "export-or-delete-your-workspace" },
   { path: "/settings/billing", topic: "manage-your-subscription" },
@@ -76,12 +78,26 @@ export const helpPages: readonly HelpPage[] = [
   { path: "/help/$topic", topic: null },
 ];
 
+export const PUBLIC_HELP_ORIGIN = "https://rastrata.com";
+
+/** Resolves a Help topic (or the index) for the given audience. Hosted users go to the public
+ * searchable Starlight docs at rastrata.com/help/; self-hosted copies keep offline in-app Help. */
+export function helpTopicHref(topic: string | null, audience: HelpAudience): string {
+  if (audience === "hosted") {
+    if (topic === null) return `${PUBLIC_HELP_ORIGIN}/help/`;
+    const [id = "", hash = ""] = topic.split("#", 2);
+    if (!topicFor(id, audience)) return `${PUBLIC_HELP_ORIGIN}/help/`;
+    return `${PUBLIC_HELP_ORIGIN}/help/${id}/${hash ? `#${hash}` : ""}`;
+  }
+  if (topic === null) return "/help";
+  const [id = ""] = topic.split("#", 1);
+  return topicFor(id, audience) ? `/help/${topic}` : "/help";
+}
+
 /** Where Help opens from an address, for these readers: the page's topic, or the list. */
 export function helpHref(pathname: string, search: string, audience: HelpAudience): string {
   const page = matchRoute(helpPages, pathname);
   const tab = new URLSearchParams(search).get("tab") ?? "";
   const topic = page?.tabs?.[tab] ?? page?.topic ?? null;
-  if (topic === null) return "/help";
-  const [id = ""] = topic.split("#", 1);
-  return topicFor(id, audience) ? `/help/${topic}` : "/help";
+  return helpTopicHref(topic, audience);
 }

@@ -17,7 +17,11 @@ export function FactsPopover(props: {
   children: JSX.Element;
 }) {
   return (
-    <Popover.Root lazyMount unmountOnExit positioning={{ placement: "bottom-end" }}>
+    <Popover.Root
+      lazyMount
+      unmountOnExit
+      positioning={{ strategy: "fixed", placement: "bottom-end", gutter: 6, flip: true }}
+    >
       <Popover.Trigger
         {...buttonAttrs({ variant: "quiet", size: "sm", iconOnly: props.text === undefined })}
         aria-label={props.label}

@@ -269,11 +269,11 @@ test("a request waiting for its answer is resumed, not repeated: moving is not o
   await page.setViewportSize(DESKTOP);
   await page.goto(change("waiting-for-an-answer"));
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText("Waiting for the answer")).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Resume" })).toBeEnabled();
+  await expect(dialog.getByText("Could not confirm your last change")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Check status" })).toBeEnabled();
   // The progress bar would say something that is not true while nothing is moving.
   await expect(dialog.getByRole("progressbar")).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Resume" }).click();
+  await dialog.getByRole("button", { name: "Check status" }).click();
   await expect(page.getByText("Resumed in this preview.")).toBeVisible();
 });
 

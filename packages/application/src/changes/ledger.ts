@@ -228,6 +228,12 @@ function configParts(revision: RevisionRecord): ConfigPart[] {
         sentence: () =>
           `Closed account ${code} ${name}, so nothing more can be posted to it from ${shortDate(account.closedOn as string)}.`,
       });
+    } else if (was.closedOn && !account.closedOn) {
+      parts.push({
+        kind: "account.reopened",
+        subject,
+        sentence: () => `Reopened account ${code} ${name}, so entries can be posted to it again.`,
+      });
     } else if (
       was.name !== account.name ||
       was.code !== account.code ||

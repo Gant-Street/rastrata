@@ -429,18 +429,17 @@ interface MonthlyColumn {
   readonly span: string;
 }
 
-/** The heading of a month's column. A profit and loss column is a stretch of days, so a month the
- * range covers only part of says which days; a balance sheet column is one day, so it is called by
- * the month when the day is the month's last, and by the day when the range ends inside the month. */
+/** The heading of a month or quarter column. A profit and loss column is a stretch of days, so a
+ * partial period says which days; a balance sheet column is one day, so it is called by the period
+ * when the day is the period's last, and by the day when the range ends inside the period. */
 function monthHeading(
   column: MonthlyReports<CoreReportsData>["months"][number],
   m: Messages,
   asOf: boolean,
 ): string {
-  if (asOf) return column.endsMonth ? formatMonthShort(column.month) : m.columns.asOf(column.to);
-  return column.partial
-    ? describeRange({ from: column.from, to: column.to })
-    : formatMonthShort(column.month);
+  const full = column.label ?? formatMonthShort(column.month);
+  if (asOf) return column.endsMonth ? full : m.columns.asOf(column.to);
+  return column.partial ? describeRange({ from: column.from, to: column.to }) : full;
 }
 
 function monthColumns(

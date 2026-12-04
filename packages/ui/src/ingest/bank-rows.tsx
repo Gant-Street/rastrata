@@ -1,4 +1,4 @@
-import { For, type JSX, Show } from "solid-js";
+import { createMemo, For, type JSX, Show } from "solid-js";
 import { Button, buttonAttrs } from "../button";
 import { normalBalance } from "../chart/chart-logic";
 import { formatCount, formatDate, isZeroMoney } from "../format";
@@ -6,8 +6,9 @@ import { UiLink } from "../kit/link";
 import { Money } from "../money";
 import { Notice } from "../notice";
 import { PageSkeleton } from "../skeleton";
+import { AccountMark } from "./account-mark";
+import { groupBankTilesByType } from "./bank-order";
 import type { BankTileData, BankTileLinks } from "./bank-tile-types";
-import { StripeMark } from "./bank-tiles";
 import { tileWords as words } from "./tile-words";
 
 export interface BankRowsProps {
@@ -27,13 +28,15 @@ export interface BankRowsProps {
 /** The id of a row's Reconcile button, so a host can return focus to it when its form closes. */
 export const bankReconcileId = (accountId: string): string => `rt-bank-reconcile-${accountId}`;
 
-/** The bank, card and Stripe accounts as rows of the Accounts page: the account's name (the link to it),
- * what the bank says and how many transactions wait, the balance in the books, and the one thing to do
- * (Reconcile; for Stripe that is not connected or not set up yet, the way in). An account with nothing
- * to reconcile yet has no button. Every state of the read is said in words; with no account there is
- * no list (the page that holds it leaves it out). */
+/** The bank, card and Stripe accounts as rows of the Accounts page, grouped by type (`Cash and
+ * banks`, `Credit cards`, `Payments`) with right-aligned group subtotals. Each row shows the
+ * account's Swiss Polarity mark, name (the link to it), what the bank says and `N to review` on
+ * its own line, the balance in the books, and Reconcile. Every open bank and card account is listed
+ * here so Accounts remains the complete directory. */
 export function BankRows(props: BankRowsProps): JSX.Element {
   const state = () => props.state ?? "ready";
+  const groups = createMemo(() => groupBankTilesByType(props.tiles));
+  const showGroupHeads = () => groups().length > 1;
   return (
     <section
       class="rt-bank-rows"
@@ -61,11 +64,32 @@ export function BankRows(props: BankRowsProps): JSX.Element {
           </Show>
         }
       >
-        <ul class="rt-bank-row-list">
-          <For each={props.tiles}>
-            {(tile) => <BankRow tile={tile} links={props.links} onReconcile={props.onReconcile} />}
-          </For>
-        </ul>
+        <For each={groups()}>
+          {(group) => (
+            <div class="rt-bank-group" data-group={group.id}>
+              <Show when={showGroupHeads()}>
+                <div class="rt-bank-group-head">
+                  <span class="rt-bank-group-label">
+                    {words.groups[group.id]}{" "}
+                    <span class="rt-bank-group-count">({formatCount(group.tiles.length)})</span>
+                  </span>
+                  <Show when={group.total !== null}>
+                    <span class="rt-bank-group-total">
+                      <Money value={group.total as string} />
+                    </span>
+                  </Show>
+                </div>
+              </Show>
+              <ul class="rt-bank-row-list">
+                <For each={group.tiles}>
+                  {(tile) => (
+                    <BankRow tile={tile} links={props.links} onReconcile={props.onReconcile} />
+                  )}
+                </For>
+              </ul>
+            </div>
+          )}
+        </For>
         <Show when={props.stale}>
           <p class="rt-bank-tiles-stale" role="status">
             {words.stale}
@@ -115,16 +139,10 @@ function BankRow(props: {
     !stripe() &&
     (tile().lastReconciled !== undefined ||
       (tile().bookBalance !== null && tile().bookBalance !== "0.00"));
-  const mark = () => {
-    if (stripe()) return <StripeMark />;
-    return tile().name.trim().charAt(0).toUpperCase() || (tile().kind === "card" ? "C" : "B");
-  };
   return (
     <li class="rt-bank-row" data-kind={tile().kind} data-idle={idle() ? "" : undefined}>
       <span class="rt-bank-row-name">
-        <span class="rt-bank-row-mark" aria-hidden="true">
-          {mark()}
-        </span>
+        <AccountMark tile={tile()} class="rt-bank-row-mark" />
         <Show when={!idle() && !setup()} fallback={<bdi>{tile().name}</bdi>}>
           <UiLink href={props.links.open(tile())}>
             <bdi>{tile().name}</bdi>
@@ -169,7 +187,12 @@ function BankRow(props: {
           </Show>
         </Show>
       </span>
-      <span class="rt-bank-row-balance">
+      <span
+        class="rt-bank-row-balance"
+        data-zero={
+          displayBalance() !== null && isZeroMoney(displayBalance() as string) ? "" : undefined
+        }
+      >
         <Show when={!idle() && displayBalance() !== null}>
           <Money value={displayBalance() as string} />
         </Show>

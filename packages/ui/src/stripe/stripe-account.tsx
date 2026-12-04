@@ -1,7 +1,7 @@
 import { For, type JSX, Show } from "solid-js";
 import { RowMenu } from "../accounting/row-menu";
 import type { RowAction } from "../accounting-types";
-import { Button } from "../button";
+import { Button, buttonAttrs } from "../button";
 import { DateValue } from "../date-value";
 import { formatDate, formatFiguresInText, formatMoney } from "../format";
 import { UiLink } from "../kit/link";
@@ -43,6 +43,9 @@ export function StripeAccount(props: {
   progress?: string | null | undefined;
   /** Optional account actions inside the sheet header when not rendered in the page header. */
   actions?: readonly RowAction[] | undefined;
+  /** Where the payouts are listed. Given, the block is the connection alone (Settings): the account, when it
+   * was read and what needs the person, and one button to the payouts in place of the list. */
+  payoutsHref?: string | undefined;
   rows: readonly StripePayoutView[];
   count: number;
   page: number;
@@ -131,10 +134,21 @@ export function StripeAccount(props: {
           {props.progress}
         </p>
       </Show>
+      <Show when={props.payoutsHref}>
+        {(href) => (
+          <div class="rt-stripeacct-foot">
+            <UiLink {...buttonAttrs({ variant: "secondary" })} href={href()}>
+              {words.viewPayouts}
+            </UiLink>
+          </div>
+        )}
+      </Show>
       <Show
-        when={props.state !== "loading" && props.state !== "error"}
+        when={
+          props.payoutsHref === undefined && props.state !== "loading" && props.state !== "error"
+        }
         fallback={
-          props.state === "error" ? (
+          props.payoutsHref !== undefined ? null : props.state === "error" ? (
             <div class="rt-stripeacct-attention" role="alert">
               <span class="rt-cell" data-tone="problem" aria-hidden="true" />
               <p>{words.payoutsFailed}</p>

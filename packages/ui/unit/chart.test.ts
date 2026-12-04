@@ -8,7 +8,7 @@ import {
   newKey,
   nextSlotCode,
   normalBalance,
-  openAtRest,
+  orderChartRows,
   reachedPeriods,
   ROLE_KEY_MAX,
   ROLE_KEY_PATTERN,
@@ -366,19 +366,33 @@ describe("the chart folded by kind", () => {
     ]);
   });
 
-  test("a kind shows the open accounts that hold something; a zero balance and a closed account are the rest", () => {
+  test("all active accounts including zero-balance ones stay visible; only closed accounts separate into closed", () => {
     const expenses = groups.find((group) => group.id === "expense");
-    expect(codesOf(expenses?.holding ?? [])).toEqual(["6000"]);
-    expect(codesOf(expenses?.rest ?? [])).toEqual(["6200", "6900"]);
+    expect(expenses?.active.map((row) => row.account.code)).toEqual(["6000", "6200"]);
+    expect(codesOf(expenses?.closed ?? [])).toEqual(["6900"]);
     expect(codesOf(expenses?.accounts ?? [])).toEqual(["6000", "6200", "6900"]);
     const liabilities = groups.find((group) => group.id === "liability");
-    expect(liabilities?.holding).toEqual([]);
-    expect(codesOf(liabilities?.rest ?? [])).toEqual(["2000"]);
+    expect(liabilities?.active.map((row) => row.account.code)).toEqual(["2000"]);
+    expect(liabilities?.closed).toEqual([]);
   });
 
-  test("income and expenses are open at rest when they hold something; what is owned and owed opens when asked", () => {
-    expect(openAtRest(groups)).toEqual(["income", "expense"]);
-    expect(openAtRest(groupAccounts(rows.map((row) => ({ ...row, balance: "0.00" }))))).toEqual([]);
+  test("orderChartRows nests sub-accounts beneath their parent, handles missing parents, and breaks cycles", () => {
+    const parent = held("6200", "expense", "19.00");
+    const child: AccountView = { ...held("6205", "expense", "10.00"), parentCode: "6200" };
+    const grandchild: AccountView = { ...held("6206", "expense", "0.00"), parentCode: "6205" };
+    const orphan: AccountView = { ...held("6300", "expense", "5.00"), parentCode: "9999" };
+    const ordered = orderChartRows([orphan, grandchild, child, parent]);
+    expect(ordered.map((row) => ({ code: row.account.code, depth: row.depth }))).toEqual([
+      { code: "6200", depth: 0 },
+      { code: "6205", depth: 1 },
+      { code: "6206", depth: 2 },
+      { code: "6300", depth: 0 },
+    ]);
+
+    const cycleA: AccountView = { ...held("7000", "expense", "0.00"), parentCode: "7010" };
+    const cycleB: AccountView = { ...held("7010", "expense", "0.00"), parentCode: "7000" };
+    const broken = orderChartRows([cycleB, cycleA]);
+    expect(broken.map((row) => row.account.code)).toEqual(["7000", "7010"]);
   });
 
   test("credit-normal groups display positive balances while debit-normal groups keep their sign", () => {

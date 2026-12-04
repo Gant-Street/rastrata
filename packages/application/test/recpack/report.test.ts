@@ -297,7 +297,7 @@ describe("it fails loudly instead of giving a figure that may be wrong", () => {
       const store = other.world.service.store;
       store.query("DROP TRIGGER recon_sessions_frozen_update").run();
       store
-        .query("UPDATE recon_sessions SET record_hash='" + "0".repeat(64) + "' WHERE id=?")
+        .query(`UPDATE recon_sessions SET record_hash='${"0".repeat(64)}' WHERE id=?`)
         .run(first.record.id);
       const damaged = await other.owner.call("reconcile.report", { id: second.record.id });
       expect(damaged.status).toBe(409);

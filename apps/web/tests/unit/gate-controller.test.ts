@@ -333,12 +333,12 @@ test("a workspace that is being deleted is listed and never opened by itself; an
   expect(errorOf(gate)).toBeUndefined();
   // Too late: the words are the control plane's, and the list stays as it was.
   f.set("restoreWorkspace", () =>
-    no(409, "too_late", "It is too late: the books of this workspace are being erased."),
+    no(409, "too_late", "It is too late: the books of this business are being erased."),
   );
   await gate.restore("wsp_a");
   expect(gate.state).toMatchObject({
     step: "workspaces",
-    error: "It is too late: the books of this workspace are being erased.",
+    error: "It is too late: the books of this business are being erased.",
   });
   // Nothing happens outside the workspace list.
   const other = f.make("/");
@@ -365,7 +365,7 @@ test("a workspace is made once however often the form is sent, with a new key wh
   const gate = f.make("/", { newRequestId: () => keys.shift() as string });
   await gate.start();
   await gate.createWorkspace("   ");
-  expect(gate.state).toMatchObject({ step: "workspaces", error: "Give the workspace a name." });
+  expect(gate.state).toMatchObject({ step: "workspaces", error: "Give the business a name." });
   f.set("createWorkspace", () => no(409, "workspace_limit", "You can have up to 3 workspaces."));
   await gate.createWorkspace(" Acme ");
   expect(gate.state).toMatchObject({

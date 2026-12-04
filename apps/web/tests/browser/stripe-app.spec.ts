@@ -246,7 +246,7 @@ test("an owner connects Stripe with the button, the first reading books every pa
   const problems = await watch(page);
   const main = page.locator("#main");
   // The account and its payouts, one block.
-  const block = page.getByRole("region", { name: "Payouts" });
+  const block = page.locator("section.rt-stripeacct");
   const rows = block.getByRole("list", { name: "Stripe payouts" }).getByRole("listitem");
   const menu = page.getByRole("button", { name: "Actions for Stripe" });
 
@@ -258,9 +258,9 @@ test("an owner connects Stripe with the button, the first reading books every pa
     const code = await codeFor(request, address);
     await page.getByLabel("Digit 1 of 6").click();
     await page.keyboard.type(code);
-    await expect(page.getByRole("heading", { name: "Create your workspace" })).toBeVisible();
-    await page.getByLabel("Workspace name").fill("Acme Books");
-    await page.getByRole("button", { name: "Create workspace" }).click();
+    await expect(page.getByRole("heading", { name: "Add your business" })).toBeVisible();
+    await page.getByLabel("Business name").fill("Acme Books");
+    await page.getByRole("button", { name: "Add business" }).click();
     await expect(page.locator("#main")).toBeVisible();
     await setUpBook(page);
   });
@@ -299,46 +299,45 @@ test("an owner connects Stripe with the button, the first reading books every pa
     await main.getByRole("button", { name: "Connect Stripe", exact: true }).click();
     await page.getByRole("link", { name: "Install the app" }).click();
     await expect(block).toBeVisible();
-    await expect(block.getByText(stripeAccount)).toBeVisible();
+    await expect(block).not.toContainText(stripeAccount);
     // The reading finishes by itself: the block says when, and the books are read again. Nobody was asked to save anything first.
     await expect(block.getByText(/^Updated /)).toBeVisible({ timeout: 60_000 });
-    await expect(rows).toHaveCount(6);
     await expect(main.getByText("New payouts sync automatically.")).toBeVisible();
+    // The connection is the account alone; its payouts are a page under Accounts, one button away.
+    await expect(rows).toHaveCount(0);
+    await block.getByRole("link", { name: "View payouts" }).click();
+    await expect(page).toHaveURL(`${base}/accounts/stripe`);
+    await expect(page.getByRole("heading", { name: "Stripe payouts", level: 1 })).toBeVisible();
+    await expect(rows).toHaveCount(6);
     // A payout in the books is not marked; the way to match its bank deposit is the cell itself.
-    await expect(rows.getByRole("link", { name: "Match", exact: true })).toHaveCount(5);
+    await expect(rows.getByRole("link", { name: "Match deposit", exact: true })).toHaveCount(5);
     await expect(rows.filter({ hasText: "Returned to Stripe" })).toHaveCount(1);
-    // What works is not spoken of: no record of the reading, no balance that agrees, no kind of data, nothing that needs the person.
-    await expect(main).not.toContainText(/sync|agree to the cent|live mode|Imported through/i);
+    // What works is not spoken of: no balance that agrees, no kind of data, nothing that needs the person.
+    await expect(main).not.toContainText(/agree to the cent|live mode|Imported through/i);
     await expect(block.locator(".rt-stripeacct-attention")).toHaveCount(0);
-    // The options are there, folded, with the first day gone: it is fixed, and nothing can be done about it.
-    const options = main.getByRole("button", { name: "Options" });
-    await expect(options).toHaveAttribute("aria-expanded", "false");
-    await options.click();
-    // The book took the time zone of the Stripe account, which nobody typed.
-    await expect(main.getByLabel("Time zone")).toHaveValue("America/Denver");
-    await expect(main.getByLabel("First day to import")).toHaveCount(0);
-    await scan(page, "Stripe, connected, options open");
-    await look(page, "3b-connected-options-open");
-    await options.click();
+    await expect(main.getByRole("heading", { name: "Accounts" })).toHaveCount(0);
     await scan(page, "Stripe, connected and read");
     await look(page, "3-connected");
   });
 
   await test.step("reading again books nothing twice", async () => {
-    await menu.click();
-    await page.getByRole("menuitem", { name: "Read now" }).click();
+    await main.getByRole("button", { name: "Sync now", exact: true }).click();
     await expect(block.getByText(/^Updated /)).toBeVisible({ timeout: 60_000 });
     await expect(rows).toHaveCount(6);
   });
 
   await test.step("disconnecting asks first, and what is booked stays", async () => {
+    // Beside the payouts the menu holds only the way to the connection, where disconnecting is.
+    await menu.click();
+    await page.getByRole("menuitem", { name: "Stripe connection" }).click();
+    await expect(page).toHaveURL(`${base}/settings/stripe`);
     await menu.click();
     await page.getByRole("menuitem", { name: "Disconnect" }).click();
     const asking = page.getByRole("alertdialog", { name: "Disconnect Stripe?" });
     await expect(asking).toBeVisible();
     await scan(page, "Stripe, asked to disconnect");
     await look(page, "4-asked-to-disconnect");
-    await asking.getByRole("button", { name: "Keep it" }).click();
+    await asking.getByRole("button", { name: "Cancel" }).click();
     await expect(asking).toHaveCount(0);
     await expect(block.getByText("Disconnected")).toHaveCount(0);
     await menu.click();
@@ -347,7 +346,10 @@ test("an owner connects Stripe with the button, the first reading books every pa
     await expect(block.getByText("Disconnected")).toBeVisible();
     // The way back is the page's button, and the payouts are in the books.
     await expect(main.getByRole("button", { name: "Connect Stripe", exact: true })).toBeVisible();
+    await block.getByRole("link", { name: "View payouts" }).click();
     await expect(rows).toHaveCount(6);
+    await page.goBack();
+    await expect(block.getByText("Disconnected")).toBeVisible();
     await scan(page, "Stripe, disconnected");
     await look(page, "5-disconnected");
   });

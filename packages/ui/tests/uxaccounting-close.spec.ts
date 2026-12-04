@@ -26,8 +26,8 @@ test("the line under the title says how far the books are closed, and what closi
   await expect(page.locator(".rt-close-through")).toContainText("Nothing to close yet.");
   await expect(page.locator(".rt-close-card")).toHaveCount(0);
   await page.goto(story("everything-closed"));
-  await expect(page.locator(".rt-close-through")).toHaveText(
-    "Books are closed through Oct 31, 2026.",
+  await expect(page.locator(".rt-close-done")).toContainText(
+    "Books are closed through Oct 31, 2026",
   );
   await expect(page.locator(".rt-close-card")).toHaveCount(0);
 });
@@ -125,7 +125,7 @@ test("a member who may not close sees what is left and who closes, and no button
   await expect(october.getByRole("listitem")).toHaveCount(2);
   await expect(october.getByRole("button", { name: /^Close through/ })).toHaveCount(0);
   await expect(october).toContainText(
-    "An owner or an administrator of the workspace closes the books.",
+    "An owner or an administrator of the business closes the books.",
   );
   await page.getByRole("tab", { name: "Closed months (9)" }).click();
   await expect(page.getByRole("link", { name: "Closing report" })).toHaveCount(9);

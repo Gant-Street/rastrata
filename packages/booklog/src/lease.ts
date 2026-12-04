@@ -1,3 +1,4 @@
+import { assert } from "./assert.ts";
 import { systemClock, type Clock } from "./clock.ts";
 import { ObjectStoreUncertain } from "./objectstore.ts";
 import { TailUnavailableError } from "./tier-guard.ts";
@@ -84,6 +85,9 @@ export class LeaseKeeper {
   readonly #clock: Clock;
   readonly #onLost: LeaseOptions["onLost"];
   #tenure: Tenure | null = null;
+  /** Monotonic epoch incremented on every acquire, stop, and forget so an in-flight renew or
+   * acquire response from an earlier tenure can never resurrect a stopped lease or wipe a newer one. */
+  #tenureEpoch = 0;
   #running = false;
   /** Which renewal loop is the current one: a loop that finds it is not stops, so that stopping and
    * starting again while the old loop sleeps never leaves two. */
@@ -110,6 +114,23 @@ export class LeaseKeeper {
     this.#drift = options.driftBound ?? 0.01;
     this.#safety = options.safetyMs ?? 100;
     this.#tolerance = options.skewToleranceMs ?? 250;
+    assert(Number.isFinite(this.#ttl) && this.#ttl > 0, "Lease ttlMs must be positive and finite");
+    assert(
+      Number.isFinite(this.#every) && this.#every > 0,
+      "Lease renewEveryMs must be positive and finite",
+    );
+    assert(
+      Number.isFinite(this.#drift) && this.#drift >= 0,
+      "Lease driftBound must be non-negative and finite",
+    );
+    assert(
+      Number.isFinite(this.#safety) && this.#safety >= 0,
+      "Lease safetyMs must be non-negative and finite",
+    );
+    assert(
+      Number.isFinite(this.#tolerance) && this.#tolerance >= 0,
+      "Lease skewToleranceMs must be non-negative and finite",
+    );
     this.#pod = options.pod ?? systemPodClock;
     this.#clock = options.clock ?? systemClock;
     this.#onLost = options.onLost;
@@ -159,6 +180,7 @@ export class LeaseKeeper {
 
   /** Ask for the lease. On success the process holds it until the deadline unless it renews. */
   async acquire(): Promise<AcquireResult> {
+    const epoch = ++this.#tenureEpoch;
     const monoAtRequest = this.#pod.mono();
     const wallAtRequest = this.#pod.wall();
     const result = await this.#tier.acquire(this.#book, this.holder, this.#ttl);
@@ -169,7 +191,7 @@ export class LeaseKeeper {
       return result;
     }
     this.stats.acquires += 1;
-    this.#take(result.lease, monoAtRequest, wallAtRequest);
+    if (this.#tenureEpoch === epoch) this.#take(result.lease, monoAtRequest, wallAtRequest);
     return result;
   }
 
@@ -185,26 +207,28 @@ export class LeaseKeeper {
   async renew(): Promise<boolean> {
     const tenure = this.#tenure;
     if (!tenure) return false;
+    const epoch = this.#tenureEpoch;
+    const fence = tenure.fence;
     const monoAtRequest = this.#pod.mono();
     const wallAtRequest = this.#pod.wall();
     let result: RenewResult;
     try {
-      result = await this.#tier.renew(
-        this.#book,
-        { holder: this.holder, fence: tenure.fence },
-        this.#ttl,
-      );
+      result = await this.#tier.renew(this.#book, { holder: this.holder, fence }, this.#ttl);
     } catch (error) {
       if (error instanceof ObjectStoreUncertain) {
         this.stats.renewFailures += 1;
-        this.#unavailable = error instanceof TailUnavailableError ? error : null;
+        if (this.#tenureEpoch === epoch)
+          this.#unavailable = error instanceof TailUnavailableError ? error : null;
         return false;
       }
       throw error;
     }
+    // Stale reply: stop(), forget(), or a newer acquire() ran while this renewal was in flight.
+    if (this.#tenureEpoch !== epoch || this.#tenure?.fence !== fence) return false;
     this.#unavailable = null;
     if (!result.ok) {
       this.stats.losses += 1;
+      this.#tenureEpoch += 1;
       this.#tenure = null;
       this.#lastHead = result.head;
       this.#onLost?.(result.reason);
@@ -216,10 +240,25 @@ export class LeaseKeeper {
   }
 
   #take(grant: LeaseGrant, monoAtRequest: number, wallAtRequest: number): void {
+    assert(
+      Number.isSafeInteger(grant.fence) && grant.fence >= (this.leases ? 1 : 0),
+      `Lease grant must carry a valid fence, got ${grant.fence}`,
+    );
+    assert(
+      Number.isFinite(grant.ttlMs) && grant.ttlMs > 0,
+      `Lease grant ttlMs must be positive, got ${grant.ttlMs}`,
+    );
     this.#lastHead = grant.head;
+    const computedDeadline = monoAtRequest + grant.ttlMs / (1 + this.#drift) - this.#safety;
+    const prior = this.#tenure;
+    // Never move the deadline backwards for the same fence when out-of-order renewals complete.
+    const deadline =
+      prior && prior.fence === grant.fence
+        ? Math.max(prior.deadline, computedDeadline)
+        : computedDeadline;
     this.#tenure = {
       fence: grant.fence,
-      deadline: monoAtRequest + grant.ttlMs / (1 + this.#drift) - this.#safety,
+      deadline,
       monoAtRequest,
       wallAtRequest,
       grant,
@@ -254,6 +293,7 @@ export class LeaseKeeper {
   /** Stop renewing and give the lease up so the next holder need not wait for it to lapse. */
   async stop(options: { readonly release?: boolean } = {}): Promise<void> {
     this.#running = false;
+    this.#tenureEpoch += 1;
     const tenure = this.#tenure;
     this.#tenure = null;
     if (options.release !== false && tenure) {
@@ -268,6 +308,7 @@ export class LeaseKeeper {
 
   /** Forget the lease without telling the tier (a process that learned it lost). */
   forget(): void {
+    this.#tenureEpoch += 1;
     this.#tenure = null;
   }
 }

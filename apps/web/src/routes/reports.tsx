@@ -14,14 +14,17 @@ import {
   ExportMenu,
   GeneralLedgerView,
   isUsableRange,
+  isZeroMoney,
   localToday,
   MAX_MONTH_COLUMNS,
+  MAX_QUARTER_COLUMNS,
   monthlyCsv,
   Notice,
   PageHeader,
   ProfitLossMonthlyView,
   ProfitLossView,
   parseState,
+  quarterWindows,
   ReportBusy,
   ReportControls,
   Loading,
@@ -36,12 +39,14 @@ import {
   yearContaining,
   type CompareChoice,
   type DateRangeValue,
+  type GeneralLedgerData,
   type NavTab,
   type ReportCalendar,
   type ReportColumns,
   type ReportHrefs,
   type ReportScreenState,
   type ReportTab,
+  type TransactionDrawerPreview,
 } from "@rastrata/ui";
 import {
   type Accessor,
@@ -56,7 +61,9 @@ import {
 } from "solid-js";
 import { AppLink } from "../app-link";
 import { ApplicationRequestError, BrowserApplicationClient } from "../application-client";
+import { saveCsvFile } from "../download";
 import { createKeyedLoader, createLoader, type Loader } from "../loader";
+import { AppTransactionDrawer } from "./accounting/transaction-drawer";
 import { Failure } from "./reports/failure";
 import { keepChoices, lastChoices, STATEMENT_CHOICES, TAX_CHOICES } from "./reports/last-choices";
 import { type MonthlyInput, peekMonthly, readMonthly } from "./reports/monthly";
@@ -126,20 +133,6 @@ function onScreen<T>(loader: Loader<T>): T | undefined {
   return loader.loading() || loader.error() !== undefined ? undefined : loader.value();
 }
 
-/** Save text as a file through the browser, as UTF-8 with a byte order mark so a spreadsheet reads
- * accented names correctly. The service's file has none; this is only for the download. */
-function saveFile(filename: string, mediaType: string, content: string): void {
-  const blob = new Blob(["﻿", content], { type: mediaType });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 /** Reports: the list of every report, in three groups, when the address names none; the report itself
  * when it does (`?tab=balance-sheet`, or any address a figure or a link wrote, which is the profit and
  * loss unless it says otherwise). */
@@ -177,6 +170,7 @@ function ReportsIndex() {
         { href: statement("trial-balance"), label: t().statements.trialBalance },
         { href: statement("general-ledger"), label: t().statements.generalLedger },
         { href: "/reports/payees", label: t().index.byPayee },
+        { href: "/changes", label: t().index.activity },
       ],
     },
     {
@@ -293,16 +287,17 @@ function StatementPage() {
     setStale(false);
     setState((current) => ({ ...current, ...patch }));
   };
-  /** Months in columns turn the comparison off: the columns already set the months side by side. They turn
-   * the share of income off too: a share for each month would double the columns. */
+  /** Period columns (by month or by quarter) turn the comparison off: the columns already set the
+   * periods side by side. They turn the share of income off too: a share for each column would double
+   * the table width. */
   const onBy = (by: ReportColumns) =>
     update({
       by,
       page: 1,
-      ...(by === "month" ? { compare: "none" as CompareChoice, share: "none" as const } : {}),
+      ...(by !== "total" ? { compare: "none" as CompareChoice, share: "none" as const } : {}),
     });
 
-  /** The share of income takes the months out of the columns, for the same reason. */
+  /** The share of income returns to a single total column, for the same reason. */
   const onShare = (on: boolean) =>
     update(on ? { share: "income", by: "total", page: 1 } : { share: "none" });
 
@@ -327,24 +322,35 @@ function StatementPage() {
 
   // A memo: the statement is drawn again only when it is another statement, never when its dates change.
   const tab = createMemo(() => state().tab);
-  /** Months in columns: only the statements that have months, and never together with a comparison. */
-  const byMonth = () => canBeByMonth(tab()) && state().by === "month";
-  const monthCount = createMemo(() => {
+  /** Period columns (by month or by quarter): only the statements that support them, never with a comparison. */
+  const byPeriod = () => canBeByMonth(tab()) && state().by !== "total";
+  const byQuarter = () => byPeriod() && state().by === "quarter";
+  const periodCount = createMemo(() => {
     const shared = base();
-    return shared ? monthWindows({ from: shared.from, to: shared.asOf }).length : 0;
+    if (!shared) return 0;
+    return state().by === "quarter"
+      ? quarterWindows({ from: shared.from, to: shared.asOf }, years()).length
+      : monthWindows({ from: shared.from, to: shared.asOf }).length;
   });
-  const tooManyMonths = () => monthCount() > MAX_MONTH_COLUMNS;
+  const periodLimit = () => (state().by === "quarter" ? MAX_QUARTER_COLUMNS : MAX_MONTH_COLUMNS);
+  const tooManyPeriods = () => periodCount() > periodLimit();
   const coreInput = whileActive(
-    () => CORE_TABS.includes(tab()) && !byMonth(),
+    () => CORE_TABS.includes(tab()) && !byPeriod(),
     (): ApplicationInputs["reports.get"] | undefined => {
       const shared = base();
       return shared && { ...shared, ...withComparison(), ...withShare() };
     },
   );
-  // By month is the whole range once and then each month, all at one book revision (see monthly.ts).
+  // By month or quarter: the whole range once and then each period, all at one book revision (see monthly.ts).
   const monthlyInput = whileActive(
-    () => byMonth(),
-    (): MonthlyInput | undefined => (monthCount() > 0 && !tooManyMonths() ? base() : undefined),
+    () => byPeriod(),
+    (): MonthlyInput | undefined => {
+      const shared = base();
+      if (!shared || periodCount() === 0 || tooManyPeriods()) return undefined;
+      return state().by === "quarter"
+        ? { ...shared, granularity: "quarter", years: years() }
+        : { ...shared, granularity: "month" };
+    },
   );
   const monthly = createKeyedLoader(
     monthlyInput,
@@ -391,6 +397,40 @@ function StatementPage() {
   const readAgain = () => {
     reloadAll();
     queueMicrotask(() => heading?.focus());
+  };
+
+  // A posting on the General Ledger opens in the side sheet in place: dates, page and scroll stay put.
+  const [opened, setOpened] = createSignal<{
+    id: string;
+    preview: TransactionDrawerPreview;
+  } | null>(null);
+  let entryTrigger: HTMLElement | null = null;
+  const openEntry = (
+    journalId: string,
+    line: GeneralLedgerData["lines"][number],
+    element: HTMLElement | null,
+  ) => {
+    entryTrigger = element;
+    const amount = isZeroMoney(line.debit) ? line.credit : line.debit;
+    setOpened({
+      id: journalId,
+      preview: {
+        id: journalId,
+        entryNumber: line.postingSequence,
+        date: line.date,
+        description: line.narration.replace(/^Reversal of ([^\s:]+):/, "Reversal:"),
+        amount,
+        currency: ledger.value()?.currency,
+      },
+    });
+  };
+  const sheetFocus = (): HTMLElement | null => {
+    if (entryTrigger?.isConnected) return entryTrigger;
+    const id = opened()?.id;
+    const again = [...document.querySelectorAll<HTMLElement>("[data-entry-id]")].find(
+      (element) => element.dataset.entryId === id,
+    );
+    return again ?? heading ?? null;
   };
 
   /** Where an amount leads: the activity behind it, in the population its own column was read from.
@@ -493,8 +533,8 @@ function StatementPage() {
   const downloadCsv = async () => {
     const shared = base();
     if (!shared || exporting()) return;
-    if (byMonth()) {
-      // The months are several reads laid side by side and no single service file says so: the file is
+    if (byPeriod()) {
+      // The periods are several reads laid side by side and no single service file says so: the file is
       // made from exactly the figures on screen, which are the service's own.
       const reports = onScreen(monthly);
       if (!reports) return;
@@ -503,7 +543,7 @@ function StatementPage() {
         bookName: book.value() ?? "",
         reports,
       });
-      saveFile(file.filename, file.mediaType, file.content);
+      saveCsvFile(file.filename, file.mediaType, file.content);
       setMessage(t().actions.exported(file.filename));
       return;
     }
@@ -524,7 +564,7 @@ function StatementPage() {
           : {}),
       };
       const file = await client.read("reports.export", input);
-      saveFile(file.filename, file.mediaType, file.content);
+      saveCsvFile(file.filename, file.mediaType, file.content);
       const shown = shownPopulation();
       if (shown !== undefined && file.populationHash !== shown) {
         // The file is the book as it is now, and the screen is older: say so rather than let the two
@@ -568,13 +608,14 @@ function StatementPage() {
               bookName={book.value() ?? undefined}
               hideTitle
               onPage={(page) => update({ page })}
+              onOpenEntry={openEntry}
             />
           )}
         </Loaded>
       </Match>
-      <Match when={value === "profit-loss" && byMonth()}>
+      <Match when={value === "profit-loss" && byPeriod()}>
         <MonthlyStatement>
-          <Loaded loader={monthly} what={t().monthly.loading}>
+          <Loaded loader={monthly} what={byQuarter() ? t().quarterly.loading : t().monthly.loading}>
             {(data) => (
               <ProfitLossMonthlyView
                 reports={data()}
@@ -587,9 +628,9 @@ function StatementPage() {
           </Loaded>
         </MonthlyStatement>
       </Match>
-      <Match when={value === "balance-sheet" && byMonth()}>
+      <Match when={value === "balance-sheet" && byPeriod()}>
         <MonthlyStatement>
-          <Loaded loader={monthly} what={t().monthly.loading}>
+          <Loaded loader={monthly} what={byQuarter() ? t().quarterly.loading : t().monthly.loading}>
             {(data) => (
               <BalanceSheetMonthlyView
                 reports={data()}
@@ -644,14 +685,22 @@ function StatementPage() {
     </Switch>
   );
 
-  /** A report by month: said plainly when the range has more months than a page can hold, and
-   * otherwise the months, read at one book revision. */
+  /** A report by month or quarter: said plainly when the range has more periods than a page can hold,
+   * and otherwise the periods, read at one book revision. */
   const MonthlyStatement = (props: { children: JSX.Element }) => (
     <Show
-      when={!tooManyMonths()}
+      when={!tooManyPeriods()}
       fallback={
-        <Notice title={t().monthly.tooManyTitle} tone="info" role="status">
-          <p>{t().monthly.tooMany(MAX_MONTH_COLUMNS)}</p>
+        <Notice
+          title={byQuarter() ? t().quarterly.tooManyTitle : t().monthly.tooManyTitle}
+          tone="info"
+          role="status"
+        >
+          <p>
+            {byQuarter()
+              ? t().quarterly.tooMany(MAX_QUARTER_COLUMNS)
+              : t().monthly.tooMany(MAX_MONTH_COLUMNS)}
+          </p>
         </Notice>
       }
     >
@@ -785,7 +834,7 @@ function StatementPage() {
                     {
                       id: "csv",
                       label: t().actions.exportCsv,
-                      disabled: exporting() || (byMonth() && !monthly.value()),
+                      disabled: exporting() || (byPeriod() && !monthly.value()),
                       onSelect: () => void downloadCsv(),
                     },
                     {
@@ -812,6 +861,15 @@ function StatementPage() {
           </Show>
         </Show>
       </Loading>
+      <AppTransactionDrawer
+        client={client}
+        journalId={opened()?.id ?? null}
+        preview={opened()?.preview}
+        revision={state().revision}
+        returnFocus={sheetFocus}
+        onClose={() => setOpened(null)}
+        onChanged={reloadAll}
+      />
     </section>
   );
 }

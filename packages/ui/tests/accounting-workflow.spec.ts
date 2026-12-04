@@ -58,7 +58,7 @@ test("account paths disambiguate names and group accounts cannot be posted to", 
 test("an unavailable account is retained until explicitly replaced", async ({ page }) => {
   await page.goto("/iframe.html?id=components-forms--unavailable-account&viewMode=story");
   const input = page.getByRole("combobox", { name: "Account", exact: true });
-  await expect(input).toHaveAccessibleDescription(/removed-account-7100.*ID is retained/);
+  await expect(input).toHaveAccessibleDescription(/Unavailable account.*replacement/);
   await input.fill("cash");
   await page.getByRole("option", { name: "1000 · Cash", exact: true }).click();
   await expect(input).toHaveValue("1000 · Cash");
@@ -84,7 +84,10 @@ test("account and status filters intersect, expose hidden selections and reset t
   await page.getByRole("button", { name: "Remove Status: Draft", exact: true }).click();
   await expect(page.getByRole("table").locator("tbody tr")).toHaveCount(3);
   await page.getByRole("button", { name: "Clear all filters", exact: true }).click();
-  await expect(page.getByText("Page 1 of 2", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Page 1 of 2", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   await expect(page.getByRole("checkbox", { name: "Select JRN-0044", exact: true })).toBeChecked();
 });
 
@@ -101,7 +104,10 @@ test("posting date range filters by inclusive calendar dates and clears the cont
   await expect(page.getByRole("table").locator("tbody tr")).toHaveCount(2);
   await expect(entryButton(page, NAMES["JRN-0042"])).toBeVisible();
   await expect(entryButton(page, NAMES["JRN-0043"])).toBeVisible();
-  await expect(page.getByText("Page 1 of 1", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Page 1 of 1", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   await page.getByRole("button", { name: "Clear all filters", exact: true }).click();
   await expect(page.locator('[data-scope="date-picker"][data-part="input"]').first()).toHaveValue(
     "",
@@ -109,7 +115,10 @@ test("posting date range filters by inclusive calendar dates and clears the cont
   await expect(page.locator('[data-scope="date-picker"][data-part="input"]').last()).toHaveValue(
     "",
   );
-  await expect(page.getByText("Page 1 of 2", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Page 1 of 2", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
 });
 
 test("entry and account drilldown preserve page, selection, sort and keyboard focus", async ({
@@ -130,7 +139,10 @@ test("entry and account drilldown preserve page, selection, sort and keyboard fo
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
-  await expect(page.getByText("Page 2 of 2", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Page 2 of 2", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   await expect(page.getByRole("checkbox", { name: "Select JRN-0039", exact: true })).toBeChecked();
 });
 
@@ -259,7 +271,10 @@ test("saving on page two preserves context and the saved history survives reopen
     "Draft saved in this preview.",
   );
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(page.getByText("Page 2 of 2", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Page 2 of 2", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   // The saved reference is the row's name now.
   const renamed = entryButton(page, "International review");
   await expect(renamed).toBeFocused();

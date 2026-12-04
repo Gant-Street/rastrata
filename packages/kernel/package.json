@@ -23,7 +23,7 @@
     "check:release": "bun run check:trace --require-complete && bun run check:syside && bun run test:slow && bun run mutation:self-test && bun run mutation:check"
   },
   "devDependencies": {
-    "@types/bun": "1.4.4",
+    "@types/bun": "1.4.5",
     "fast-check": "^4.11.0",
     "typescript": "7.0.2"
   }

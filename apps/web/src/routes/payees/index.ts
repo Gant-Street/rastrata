@@ -1,3 +1,4 @@
+import { payeesSource } from "../../search/sources.ts";
 import type { LaneUi } from "../registry.ts";
 import { screen } from "../screen.ts";
 
@@ -30,4 +31,5 @@ export const ui: LaneUi = {
     },
   ],
   homeCards: [],
+  searchSources: [payeesSource],
 };

@@ -208,6 +208,12 @@
   overflow-wrap: anywhere;
 }
 .rt-stripeacct-progress,
+/* The connection alone: the way to its payouts, under the account. */
+.rt-stripeacct-foot {
+  padding: 0.9375rem clamp(1rem, 2vw, 1.25rem);
+  border-top: 1px solid var(--rt-divider);
+}
+
 .rt-stripeacct-empty {
   margin: 0;
   padding: 0.9375rem clamp(1rem, 2vw, 1.25rem);

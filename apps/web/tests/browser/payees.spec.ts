@@ -578,7 +578,7 @@ test("a refusal says why and keeps every answer; a reply that is lost is sent ag
   });
   await dialog.getByRole("button", { name: "Name this payee" }).click();
   await expect(
-    dialog.getByRole("status").filter({ hasText: "The reply to the save was lost" }),
+    dialog.getByRole("status").filter({ hasText: "We could not confirm whether this payee saved" }),
   ).toBeVisible();
   // The payee is there already: the service did what it was asked.
   expect((await listed(request)).filter((payee) => payee.name === "Chipotle")).toHaveLength(1);

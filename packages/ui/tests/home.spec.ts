@@ -147,14 +147,18 @@ test("nothing to do is said once every check was read; a new book says nothing n
   page,
 }) => {
   await page.goto(needs("nothing-needs-you"));
-  await expect(page.getByText("Nothing needs you right now.")).toBeVisible();
+  await expect(page.getByText("All clear")).toBeVisible();
+  await expect(page.getByText("Everything in your books is up to date.")).toBeVisible();
   await expect(page.locator(".rt-needs-count")).toHaveCount(0);
   await page.goto(needs("new-book"));
-  await expect(page.getByText("Nothing needs you yet.")).toBeVisible();
+  await expect(page.getByText("Ready when you are")).toBeVisible();
+  await expect(
+    page.getByText("Connect a bank or import a statement to get started."),
+  ).toBeVisible();
   await page.goto(needs("checking"));
   await expect(page.getByRole("status").filter({ hasText: "Checking…" })).toBeVisible();
   await expect(page.locator("section.rt-needs")).toHaveAttribute("aria-busy", "true");
-  await expect(page.getByText("Nothing needs you")).toHaveCount(0);
+  await expect(page.getByText("All clear")).toHaveCount(0);
 });
 
 test("a check that could not be read is said, with a way to try again, and never reads as all clear", async ({
@@ -165,7 +169,7 @@ test("a check that could not be read is said, with a way to try again, and never
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await expect(page.getByText("8 transactions to review.")).toBeVisible();
   await page.goto(needs("nothing-could-be-checked"));
-  await expect(page.getByText("Nothing needs you right now.")).toHaveCount(0);
+  await expect(page.getByText("All clear")).toHaveCount(0);
   await expect(page.getByRole("alert")).toContainText("What needs you could not be checked.");
 });
 
@@ -197,7 +201,7 @@ test("six months are drawn as two bars a month, to a scale whose top is an easy 
   await expect(page.getByRole("heading", { name: "Money in and out" })).toBeVisible();
   // The axis names the months: nothing else says how many there are.
   await expect(page.getByText("Last 6 months")).toHaveCount(0);
-  const chart = page.getByRole("img", { name: /Bar chart of money in and money out/ });
+  const chart = page.getByRole("figure", { name: /Bar chart of money in and money out/ });
   await expect(chart).toBeVisible();
   await expect(chart.locator(".rt-inout-col")).toHaveCount(6);
   await expect(chart.locator(".rt-inout-bar")).toHaveCount(12);
@@ -217,18 +221,18 @@ test("six months are drawn as two bars a month, to a scale whose top is an easy 
     (await chart.locator(".rt-inout-col").nth(4).locator('[data-series="in"]').boundingBox())
       ?.height ?? 0;
   expect(Math.abs(bar / plot - 0.936)).toBeLessThan(0.02);
-  // The legend says which is which, and the second is hatched so no meaning rests on colour.
+  // The legend says which is which, and the second is hatched with an SVG pattern so no meaning rests on colour.
   const legend = page.locator(".rt-inout-legend");
   await expect(legend).toContainText("Money in");
   await expect(legend).toContainText("Money out");
   const hatch = await chart
-    .locator('.rt-inout-bar[data-series="out"]')
+    .locator('.rt-inout-bar[data-series="out"] rect')
     .first()
-    .evaluate((element) => getComputedStyle(element).backgroundImage);
-  expect(hatch).toContain("repeating-linear-gradient");
+    .getAttribute("fill");
+  expect(hatch).toMatch(/^url\(#.+\)$/);
 });
 
-test("the same figures are a table for a screen reader, and no button swaps the drawing away", async ({
+test("the same figures are a table for a screen reader, and each month is an accessible button", async ({
   page,
 }) => {
   await page.goto(money("six-months"));
@@ -239,15 +243,15 @@ test("the same figures are a table for a screen reader, and no button swaps the 
   await expect(first.getByRole("rowheader")).toHaveText("May 2026");
   await expect(first.getByRole("cell").nth(0)).toHaveText("6,300.00");
   await expect(first.getByRole("cell").nth(1)).toHaveText("2,100.00");
-  // The table is out of sight, the drawing says the table has its figures, and the section has no control.
+  // The table is out of sight, the figure says the table has its figures, and each of the six months is a button.
   await expect(table).toHaveClass(/rt-sr-only/);
   await expect(
-    page.getByRole("img", { name: /The table after it has the figures\.$/ }),
+    page.getByRole("figure", { name: /the table after it has them all\.$/ }),
   ).toBeVisible();
-  await expect(page.locator(".rt-inout").getByRole("button")).toHaveCount(0);
+  await expect(page.locator(".rt-inout-chart").getByRole("button")).toHaveCount(6);
 });
 
-test("one line under the chart: the year's profit, or the figures of the month pointed at, in the same place", async ({
+test("hovering a month opens its readout card without moving the year's profit line below", async ({
   page,
 }) => {
   await page.goto(money("six-months"));
@@ -256,17 +260,18 @@ test("one line under the chart: the year's profit, or the figures of the month p
   await expect(facts.locator("dt")).toHaveCount(1);
   const before = await facts.boundingBox();
   await page.locator(".rt-inout-col").nth(2).hover();
-  await expect(facts).toContainText("July 2026");
-  await expect(facts).toContainText("In 5,200.00");
-  await expect(facts).toContainText("Out 4,870.20");
-  await expect(facts).not.toContainText("This year so far");
-  // The month's line takes the year's place: nothing under it moves.
+  const readout = page.locator(".rt-inout-readout");
+  await expect(readout).toBeVisible();
+  await expect(readout).toContainText("July 2026");
+  await expect(readout).toContainText("5,200.00");
+  await expect(readout).toContainText("4,870.20");
+  // The year's profit line stays in place underneath.
   expect(await facts.boundingBox()).toEqual(before);
   await page.mouse.move(0, 0);
-  await expect(facts).toContainText("Profit 3,278.41");
+  await expect(readout).toBeHidden();
 });
 
-test("a tap shows a month's figures and they stay; a second tap puts the year back", async ({
+test("a tap opens a month's readout card and keeps it open; a second tap closes it", async ({
   browser,
 }) => {
   const context = await browser.newContext({
@@ -278,11 +283,13 @@ test("a tap shows a month's figures and they stay; a second tap puts the year ba
   const facts = page.locator(".rt-inout-facts");
   await expect(facts).toContainText("This year so far");
   const column = page.locator(".rt-inout-col").nth(4);
+  const readout = page.locator(".rt-inout-readout");
   await column.tap();
-  await expect(facts).toContainText("September 2026");
-  await expect(facts).toContainText("In 9,360.00");
+  await expect(readout).toBeVisible();
+  await expect(readout).toContainText("September 2026");
+  await expect(readout).toContainText("9,360.00");
   await column.tap();
-  await expect(facts).toContainText("This year so far");
+  await expect(readout).toBeHidden();
   await context.close();
 });
 
@@ -397,7 +404,7 @@ test("before anything is posted there is no chart, and what needs you fills the 
 
 test("a book with everything done says nothing needs it, once", async ({ page }) => {
   await page.goto(home("all-quiet"));
-  await expect(page.getByText("Nothing needs you right now.")).toBeVisible();
+  await expect(page.getByText("All clear")).toBeVisible();
   // Nothing asks to be done: no main button. (A tile may still offer a quiet one, to connect Stripe.)
   await expect(page.locator('.rt-today .rt-button[data-variant="primary"]')).toHaveCount(0);
 });

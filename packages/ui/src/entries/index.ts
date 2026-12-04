@@ -29,7 +29,8 @@ export {
   type QuickValues,
 } from "./quick-entry";
 export {
-  BusinessSettingsForm,
+  AccountingSettingsForm,
+  BusinessProfileForm,
   changesIn,
   type BusinessAcceptMode,
   type BusinessDateFormat,

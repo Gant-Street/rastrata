@@ -515,7 +515,7 @@ describe("what the lists and checks show", () => {
     expect(describeAction({ kind: "transfer", accountId: "a-1020" }, chart)).toBe(
       "Transfer with Savings",
     );
-    expect(describeAction({ kind: "exclude" }, chart)).toBe("Set aside");
+    expect(describeAction({ kind: "exclude" }, chart)).toBe("Excluded");
     expect(
       describeAction(
         {

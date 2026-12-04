@@ -143,8 +143,10 @@ export const undoWords = {
 
 export const businessWords = {
   title: "Business",
-  /** The form's heading on the Business page, for a screen reader's outline (the page's own title is what shows). */
-  sectionTitle: "Name and preferences",
+  /** The name of the Business page's form, for assistive technology (the page's own title is what shows). */
+  profileLabel: "Business details",
+  /** The heading over a form's own list of what to correct. */
+  fixFirst: "Fix this before you save",
   loading: "Loading your settings…",
   nameLabel: "Business name",
   nameRequired: "Enter a name of at least two characters.",
@@ -158,13 +160,13 @@ export const businessWords = {
   accountNumbersLabel: "Show account numbers beside account names in lists",
   acceptLabel: "When I accept a suggestion",
   acceptOptions: {
-    post: "Post it (I can undo it)",
-    draft: "Save it as a draft to post later",
+    post: "Post automatically",
+    draft: "Save as a draft to post later",
   },
-  entitySummary: "Legal entity details",
+  entitySummary: "Legal details",
+  entitySubtitle: "Optional. Used on exports and year-end packets.",
   entityLegalNameLabel: "Legal name",
-  entityLegalNameHint:
-    "Optional. Used on exports and year-end packets if different from your business name.",
+  entityLegalNameHint: "If different from your business name.",
   entityEinLabel: "EIN",
   entityEinHint: "Nine digits, such as 12-3456789.",
   entityEinBad: "Enter a nine-digit EIN, such as 12-3456789, or leave it blank.",
@@ -191,11 +193,13 @@ export const businessWords = {
   entityAddressStateLabel: "State",
   entityAddressPostalLabel: "ZIP code",
   policiesSummary: "Accounting policies",
-  policiesLabel: "Standing conventions (one per line)",
-  policiesHint: "Optional. Shared with your agent and accountant; up to 25 policies.",
+  policiesSubtitle: "Optional. Shared with your agent and your accountant.",
+  policiesLabel: "Policies, one per line",
+  policiesHint: "For example: expense equipment under $2,500 immediately.",
   policiesTooMany: "Use at most 25 policies.",
   policiesLineTooLong: "Keep each policy under 400 characters.",
   policiesTooLong: "Keep policies under 4,000 characters total.",
+  preferencesSummary: "Preferences",
   save: "Save changes",
   saving: "Saving…",
   saved: "Saved.",

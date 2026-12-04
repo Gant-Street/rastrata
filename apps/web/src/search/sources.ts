@@ -1,3 +1,4 @@
+import { formatTransactionDescription } from "@rastrata/ui/entries/display";
 import { formatDate, formatMoney } from "@rastrata/ui/format";
 import type { BrowserApplicationClient } from "../application-client.ts";
 import type { SearchHit, SearchSource } from "../routes/registry-types.ts";
@@ -22,15 +23,22 @@ export const reviewSource: SearchSource = {
     if (text === "") return [];
     const page = await client.read(
       "inbox.list",
-      { filter: { text, status: ["new", "proposed", "drafted"] }, page: 1, pageSize: MOST },
+      {
+        filter: { text, status: ["new", "proposed", "drafted"], covered: false },
+        page: 1,
+        pageSize: MOST,
+      },
       { signal },
     );
     return page.items.map(
       (item): SearchHit => ({
         id: item.id,
-        label: item.line.description,
+        label: formatTransactionDescription(item.line.description),
         detail: `${formatDate(item.line.date)} — ${formatMoney(item.line.amount)}`,
-        href: `/inbox?item=${encodeURIComponent(item.id)}`,
+        href:
+          item.status === "drafted"
+            ? `/inbox?tab=ready&item=${encodeURIComponent(item.id)}`
+            : `/inbox?item=${encodeURIComponent(item.id)}`,
         kind: "review",
       }),
     );
@@ -56,12 +64,39 @@ export const transactionsSource: SearchSource = {
       ];
       return {
         id: entry.id,
-        label: entry.description?.trim() || entry.reference.trim() || formatDate(entry.isoDate),
+        label:
+          formatTransactionDescription(entry.description?.trim() || "") ||
+          entry.reference.trim() ||
+          formatDate(entry.isoDate),
         detail: facts.join(" — "),
         href: draft
           ? `/journal/new?draft=${encodeURIComponent(entry.id)}`
           : `/journal/${encodeURIComponent(entry.id)}`,
         kind: "transaction",
+      };
+    });
+  },
+};
+
+/** Named payees (vendors, customers, counterparties), found by name, matching bank words, or note. */
+export const payeesSource: SearchSource = {
+  id: "payees",
+  label: "Payees",
+  order: 45,
+  async search(query, client, signal) {
+    const text = query.trim();
+    if (text === "") return [];
+    const page = await client.read("payees.list", { text, page: 1, pageSize: MOST }, { signal });
+    return page.payees.map((payee): SearchHit => {
+      const lowered = payee.name.trim().toLowerCase();
+      const alias = payee.words.find((word) => word.trim().toLowerCase() !== lowered);
+      const detail = payee.hasTaxDetails ? "1099 vendor" : alias;
+      return {
+        id: payee.id,
+        label: payee.name,
+        ...(detail ? { detail } : {}),
+        href: `/reports/payees?payee=${encodeURIComponent(payee.id)}`,
+        kind: "payee",
       };
     });
   },
@@ -75,7 +110,7 @@ export const accountsSource: SearchSource = {
   async search(query, client, signal) {
     const text = query.trim();
     if (text === "") return [];
-    const { accounts } = await client.read("accounts.list", {}, { signal, fresh: true });
+    const { accounts } = await client.read("accounts.list", {}, { signal });
     return accounts
       .map((account) => ({
         account,

@@ -3,18 +3,25 @@ import type { LaneUi } from "../registry.ts";
 import { screen } from "../screen.ts";
 
 const HistoryPage = screen(() => import("../history/page.tsx"), "HistoryPage");
+const AccountingPage = screen(() => import("./accounting.tsx"), "AccountingPage");
 const BringInPage = screen(() => import("./bring-in.tsx"), "BringInPage");
 const BusinessPage = screen(() => import("./business.tsx"), "BusinessPage");
 const ConnectionsPage = screen(() => import("./connections.tsx"), "ConnectionsPage");
 const MembersPage = screen(() => import("./members.tsx"), "MembersPage");
-const WorkspacePage = screen(() => import("./workspace.tsx"), "WorkspacePage");
+const WorkspaceRedirect = screen(() => import("./workspace-redirect.tsx"), "WorkspaceRedirect");
 
-/** The Settings hub: Business (the facts of the book and the theme; Workspace, the export and the
- * deletion, is opened from it), Members (who has access, on a service with accounts), Connections (the
- * bank connection and Stripe, each linking to its page, on a service that can keep their credentials) and
- * Bring in your books (the start date and opening balances, history from a file, and the move from Xero,
- * each a page of its own under it). The other Settings pages are their own lanes' (Agents, Billing, Bank
- * accounts, Stripe, Backups and export, Close the books, Changes). */
+/** Settings holds what is set once and left: who the business is, how its books are kept, who and what may
+ * work in them, where its transactions come from, and what it pays. The list, in that order (the map of
+ * 2026-12-02, docs/reference/program/settings.md):
+ *
+ *   Business, Accounting, Billing, Import    the business itself (no heading: it is what Settings opens on)
+ *   Access: Members, Agents                  who may work in the books
+ *   Connections: Bank accounts, Stripe, Ramp where transactions come from
+ *
+ * This file registers the shell's own (Business, Accounting, Members, Connections on a person's own computer,
+ * Import with the pages under it); the others are their lanes'. What is not set and left is not
+ * here: closing a month is a task that Home brings (its page is opened from Accounting, on the row that says
+ * how far the books are closed), and the record of who changed what is a report (Reports, Activity). */
 export const ui: LaneUi = {
   routes: [
     {
@@ -23,9 +30,41 @@ export const ui: LaneUi = {
       nav: {
         section: "settings",
         label: "Business",
-        group: "Workspace",
         order: 10,
-        keywords: ["business name", "fiscal year", "currency", "theme", "dark mode", "appearance"],
+        keywords: [
+          "business name",
+          "company",
+          "legal name",
+          "ein",
+          "address",
+          "entity",
+          "export",
+          "download",
+          "take my data",
+          "delete business",
+          "delete workspace",
+        ],
+      },
+    },
+    {
+      path: "/settings/accounting",
+      component: AccountingPage,
+      nav: {
+        section: "settings",
+        label: "Accounting",
+        order: 15,
+        keywords: [
+          "fiscal year",
+          "accounting method",
+          "cash",
+          "accrual",
+          "currency",
+          "date format",
+          "account numbers",
+          "policies",
+          "closing date",
+          "lock date",
+        ],
       },
     },
     {
@@ -34,22 +73,18 @@ export const ui: LaneUi = {
       nav: {
         section: "settings",
         label: "Members",
-        group: "Workspace",
-        order: 20,
+        group: "Access",
+        order: 30,
         needs: "accounts",
         keywords: ["people", "team", "users", "invite", "access", "roles", "workspace", "leave"],
       },
     },
     {
+      // The page that held the export and the deletion is gone: both are at the foot of Business, and its
+      // address opens Business.
       path: "/settings/workspace",
-      component: WorkspacePage,
-      nav: {
-        section: "settings",
-        label: "Workspace",
-        parent: "/settings",
-        needs: "accounts",
-        keywords: ["export", "download", "take my data", "backup", "delete", "workspace"],
-      },
+      component: WorkspaceRedirect,
+      nav: { section: "settings", parent: "/settings" },
     },
     {
       path: "/settings/connections",
@@ -68,11 +103,12 @@ export const ui: LaneUi = {
       component: BringInPage,
       nav: {
         section: "settings",
-        label: "Bring in your books",
-        group: "Books",
-        order: 60,
+        label: "Import",
+        order: 25,
         keywords: [
           "import",
+          "bring in",
+          "bring in your books",
           "migrate",
           "switch",
           "opening balances",

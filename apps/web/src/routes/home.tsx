@@ -13,14 +13,24 @@ import {
   PageHeader,
   PageSkeleton,
 } from "@rastrata/ui";
-import { createEffect, createMemo, createSignal, Match, onMount, Show, Switch } from "solid-js";
+import {
+  type Component,
+  createEffect,
+  createMemo,
+  createSignal,
+  Match,
+  onMount,
+  Show,
+  Switch,
+} from "solid-js";
+import { Dynamic } from "solid-js/web";
 import { authorizationScope } from "../ambient";
 import { BrowserApplicationClient } from "../application-client";
 import { currentEpoch, peekValue } from "../held";
 import { createLoader } from "../loader";
 import { fromOpening } from "../opening";
 import { noteSetupPending, openWorkspace, setupPending } from "../new-book";
-import { announceBook, PendingSetup, prefetchSetupChoices, SetupFlow } from "./chart/setup-flow";
+import { announceBook, PendingSetup, prefetchSetupChoices } from "./chart/setup-pending";
 import { homeCashSummary } from "./home-cash";
 import { type HomeFacts, loadHomeFacts, peekHomeFacts } from "./home-facts";
 import { loadMoney, type MoneyView, peekMoney } from "./home-money";
@@ -29,6 +39,29 @@ import { homeStart } from "./home-start";
 import { currentRole, peekRole } from "../role";
 import { BankTiles } from "./ingest/bank-tiles";
 import { bankingSummary } from "./ingest/summary";
+
+/** SetupWizard is only needed once when configuring a new book, so load it on demand instead of
+ * carrying its Select and wizard UI in the critical first-draw script for configured books. */
+let setupFlowPromise: Promise<Component<{ onCreated: () => unknown }>> | undefined;
+function loadSetupFlow(): Promise<Component<{ onCreated: () => unknown }>> {
+  if (!setupFlowPromise) {
+    const asked = import("./chart/setup-flow.tsx").then((mod) => mod.SetupFlow);
+    setupFlowPromise = asked;
+    asked.catch(() => {
+      if (setupFlowPromise === asked) setupFlowPromise = undefined;
+    });
+  }
+  return setupFlowPromise;
+}
+
+function LazySetupFlow(props: { onCreated: () => unknown }) {
+  const loaded = createLoader(loadSetupFlow);
+  return (
+    <Show when={loaded.value()} fallback={<PageSkeleton label={homeWords.book.opening} />}>
+      {(Flow) => <Dynamic component={Flow()} onCreated={props.onCreated} />}
+    </Show>
+  );
+}
 
 const readBook = () => new BrowserApplicationClient(window.localStorage).read("book.get", {});
 /** The book as Home takes it: one that is not enabled is a failure of the page. */
@@ -299,8 +332,7 @@ function Today(props: { setup: BookSetup; role?: BookContext["member"]; focusTit
 
         <Show when={showTiles()}>
           <div class="rt-sheet rt-tiles">
-            <h2 class="rt-home-heading">{homeWords.tiles.heading}</h2>
-            <BankTiles headingLevel={3} />
+            <BankTiles heading={homeWords.tiles.heading} headingLevel={3} />
           </div>
         </Show>
       </Show>
@@ -334,7 +366,10 @@ export function Home() {
   const pending = setupPending(workspace);
   // Its choices are then read beside the book, not after it. A book that is set up never asks for them (the setup
   // reads them itself when it shows).
-  if (pending) void prefetchSetupChoices().catch(() => undefined);
+  if (pending) {
+    void prefetchSetupChoices().catch(() => undefined);
+    void loadSetupFlow().catch(() => undefined);
+  }
   const view = createMemo(() => {
     const context = book.value();
     if (context === undefined) {
@@ -386,7 +421,7 @@ export function Home() {
           </Notice>
         </Match>
         <Match when={view() === "setup"}>
-          <SetupFlow onCreated={made} />
+          <LazySetupFlow onCreated={made} />
         </Match>
         {/* Setting the books up needs `provision`, which an owner has and an accountant or a member does not: they are told, and not given a form that would be refused at the end. */}
         <Match when={view() === "notSetUp"}>

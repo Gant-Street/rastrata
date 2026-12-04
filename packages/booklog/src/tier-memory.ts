@@ -398,6 +398,10 @@ export class MemoryLogTier implements LogTier {
       if (input.upTo > state.seq) return { ok: false, reason: "ahead", head: this.#headOf(state) };
       if (input.upTo <= state.sealedThrough)
         return { ok: true, trimmed: 0, head: this.#headOf(state) };
+      // Match book-tail.ts: verify manifest.lastHash agrees with the stored tail entry before trimming!
+      const anchor = state.entries.find((entry) => entry.seq === input.upTo);
+      if (anchor && anchor.hash !== input.manifest.lastHash)
+        return { ok: false, reason: "ahead", head: this.#headOf(state) };
       const before = state.entries.length;
       state.entries = state.entries.filter((entry) => entry.seq > input.upTo);
       state.sealedThrough = input.upTo;

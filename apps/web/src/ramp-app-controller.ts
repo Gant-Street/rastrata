@@ -46,7 +46,7 @@ export function rampProblemText(code: string | null): string | null {
     case "ramp_reauth_required":
       return "Ramp access expired or was revoked. Connect Ramp again to resume syncing.";
     case "workspace_read_only":
-      return "This workspace is read-only until it is subscribed.";
+      return "These books are read-only until a subscription starts.";
     case "plugin_disabled":
       return "Ramp syncing is paused in plugin settings.";
     case "ramp_rate_limited":
@@ -65,11 +65,11 @@ export const RAMP_BACK_NOTICES: Readonly<Record<string, RampAppNotice>> = {
   },
   other_account: {
     tone: "problem",
-    text: "These books already read a different Ramp business. Use a separate workspace for another company.",
+    text: "These books already read a different Ramp business. Add a separate business for another company.",
   },
   other_mode: {
     tone: "problem",
-    text: "These books hold the other Ramp environment (sandbox vs live). Use a separate workspace.",
+    text: "These books hold the other Ramp environment (sandbox vs live). Add a separate business.",
   },
   signin: { tone: "problem", text: "Sign in to connect Ramp." },
   unavailable: { tone: "problem", text: "Connecting Ramp is not available yet." },
@@ -185,7 +185,7 @@ export class RampAppController {
     const { control } = this.#options;
     const id = control.scope();
     if (id === null) {
-      this.#set({ step: "problem", message: "No workspace is open." });
+      this.#set({ step: "problem", message: "No business is open." });
       return;
     }
     const detail = await control.workspace(id);

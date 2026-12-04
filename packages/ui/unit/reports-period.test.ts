@@ -2,10 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { shown } from "../tests/support/shown";
 import {
   MAX_MONTH_COLUMNS,
+  MAX_QUARTER_COLUMNS,
   describeDate,
   describeRange,
   monthWindows,
   olderPeriod,
+  quarterWindows,
   yearContaining,
   type FiscalYearSpan,
 } from "../src/reports/period";
@@ -172,5 +174,35 @@ describe("the months a range touches, for a report by month", () => {
     expect(monthWindows({ from: "2025-01-01", to: "2027-01-01" })).toHaveLength(
       MAX_MONTH_COLUMNS + 1,
     );
+  });
+});
+
+describe("the fiscal quarters a range touches, for a report by quarter", () => {
+  test("a calendar year produces four whole quarters Q1..Q4", () => {
+    const windows = quarterWindows({ from: "2026-01-01", to: "2026-12-31" }, [calendarYear(2026)]);
+    expect(windows.map((w) => [w.key, w.label, w.from, w.to, w.partial, w.endsQuarter])).toEqual([
+      ["2026-Q1", "Q1 2026", "2026-01-01", "2026-03-31", false, true],
+      ["2026-Q2", "Q2 2026", "2026-04-01", "2026-06-30", false, true],
+      ["2026-Q3", "Q3 2026", "2026-07-01", "2026-09-30", false, true],
+      ["2026-Q4", "Q4 2026", "2026-10-01", "2026-12-31", false, true],
+    ]);
+  });
+
+  test("an October fiscal year puts Oct-Dec in Q1 and clips partial ranges cleanly", () => {
+    const windows = quarterWindows({ from: "2025-11-15", to: "2026-05-10" }, [october(2025)]);
+    expect(windows.map((w) => [w.key, w.label, w.from, w.to, w.partial, w.endsQuarter])).toEqual([
+      ["2025-Q1", "Q1 2025", "2025-11-15", "2025-12-31", true, true],
+      ["2025-Q2", "Q2 2025", "2026-01-01", "2026-03-31", false, true],
+      ["2025-Q3", "Q3 2025", "2026-04-01", "2026-05-10", true, false],
+    ]);
+  });
+
+  test("invalid or inverted ranges have no quarters, and the cap is four years (16)", () => {
+    expect(quarterWindows({ from: "2026-06-01", to: "2026-01-01" }, [calendarYear(2026)])).toEqual(
+      [],
+    );
+    expect(MAX_QUARTER_COLUMNS).toBe(16);
+    const fourYears = [2023, 2024, 2025, 2026].map(calendarYear);
+    expect(quarterWindows({ from: "2023-01-01", to: "2026-12-31" }, fourYears)).toHaveLength(16);
   });
 });

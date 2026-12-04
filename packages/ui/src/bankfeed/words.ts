@@ -104,7 +104,7 @@ export const words = {
   feedReported: "The Bridge's balance",
   feedBooks: "Posted in your books",
   feedWaiting: "Waiting for review",
-  feedAside: "Set aside",
+  feedAside: "Excluded",
   feedDifference: "Not explained",
   feedNotStatement:
     "A balance from the connection is what the Bridge says, not your bank's statement. A reconciliation always asks for the statement's own ending balance.",

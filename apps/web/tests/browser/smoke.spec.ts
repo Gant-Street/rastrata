@@ -51,7 +51,7 @@ for (const [theme, expected] of [
     "light",
     { muted: "rgb(92, 92, 92)", divider: "rgb(227, 227, 227)", hover: "rgb(245, 245, 245)" },
   ],
-  ["dark", { muted: "rgb(173, 173, 173)", divider: "rgb(41, 41, 41)", hover: "rgb(20, 20, 20)" }],
+  ["dark", { muted: "rgb(173, 173, 173)", divider: "rgb(54, 54, 54)", hover: "rgb(20, 20, 20)" }],
 ] as const) {
   test(`shared color tints resolve to real mixtures, not black or white (${theme})`, async ({
     page,
@@ -203,55 +203,67 @@ test("Settings is a page with a list of its own pages, and what brings books in 
     "page",
   );
   const list = page.getByRole("navigation", { name: "Settings", exact: true });
+  // What is set once and left, the business itself first; a task and a record are not in the list.
   await expect(list.getByRole("link")).toHaveText([
     "Business",
+    "Accounting",
+    "Backups and export",
+    "Import",
     "Agents",
     "Connections",
     "Plugins",
-    "Backups and export",
-    "Bring in your books",
-    "Close the books",
-    "Activity",
   ]);
   await expect(list.getByRole("link", { name: "Business" })).toHaveAttribute(
     "aria-current",
     "page",
   );
-  // Bring in your books opens directly into the migration workspace, with Start from a date and
+  // Import opens directly into the migration workspace, with Start from a date and
   // parallel Xero options in the header; the Settings entry stays marked on every sub-route.
-  const bringIn = list.getByRole("link", { name: "Bring in your books" });
+  const bringIn = list.getByRole("link", { name: "Import" });
   await bringIn.click();
   await expect(page).toHaveURL(/\/settings\/bring-in$/);
-  await expect(page).toHaveTitle("Bring in your books — Rastrata");
-  await expect(page.getByRole("heading", { level: 1, name: "Bring in your books" })).toBeVisible();
+  await expect(page).toHaveTitle("Import — Rastrata");
+  await expect(page.getByRole("heading", { level: 1, name: "Import" })).toBeVisible();
   await page.locator("main").getByRole("link", { name: "Start from a date" }).click();
   await expect(page).toHaveURL(/\/opening$/);
   await expect(page).toHaveTitle("Start date and opening balances — Rastrata");
   await expect(bringIn).toHaveAttribute("aria-current", "true");
 
-  // Parallel Xero tools live in the overflow menu on Bring in your books; /settings/move still opens it.
+  // Parallel Xero tools live in the overflow menu on Import; /settings/move still opens it.
   for (const [name, path] of [
     ["Compare with Xero", /\/tie-out$/],
     ["Things to check", /\/gaps$/],
   ] as const) {
     await page.goto("/settings/move");
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Bring in your books" }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Import" })).toBeVisible();
     await page.getByRole("button", { name: "More migration options" }).click();
     await page.getByRole("menuitem", { name }).click();
     await expect(page).toHaveURL(path);
     await expect(bringIn).toHaveAttribute("aria-current", "true");
   }
-  // Close the books and the record of changes are pages of Settings.
-  await list.getByRole("link", { name: "Close the books" }).click();
+  // Close the books is opened from Accounting, which stays marked while it is open. (This book is not set up
+  // yet, so Accounting has nothing to close and offers no button: the page is opened by its address.)
+  await list.getByRole("link", { name: "Accounting" }).click();
+  await expect(page).toHaveURL(/\/settings\/accounting$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Accounting" })).toBeVisible();
+  await page.goto("/periods");
   await expect(page).toHaveURL(/\/periods$/);
   await expect(nav.getByRole("link", { name: "Settings", exact: true })).toHaveAttribute(
     "aria-current",
     "true",
   );
-  await list.getByRole("link", { name: "Activity" }).click();
+  await expect(list.getByRole("link", { name: "Accounting" })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  // The record of changes is a report.
+  await nav.getByRole("link", { name: "Reports", exact: true }).click();
+  await page.locator("main").getByRole("link", { name: "Activity", exact: true }).click();
   await expect(page).toHaveURL(/\/changes$/);
+  await expect(nav.getByRole("link", { name: "Reports", exact: true })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
   // Stripe and the bank connection are under Connections.
   await page.goto("/settings/stripe");
   await expect(list.getByRole("link", { name: "Connections" })).toHaveAttribute(
@@ -512,7 +524,7 @@ test("on a phone the Menu button holds every section, New and Search, and no pag
   await page.goto("/reports");
   await expect(page.getByRole("navigation", { name: /pages$/ })).toHaveCount(0);
   await expect(page.getByRole("list", { name: "Statements" }).getByRole("link")).toHaveCount(3);
-  await expect(page.getByRole("list", { name: "Tax time" }).getByRole("link")).toHaveCount(5);
+  await expect(page.getByRole("list", { name: "Tax time" }).getByRole("link")).toHaveCount(4);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
@@ -563,8 +575,8 @@ for (const [theme, width] of [
 // in either theme at either width.
 for (const path of [
   "/settings",
+  "/settings/accounting",
   "/settings/members",
-  "/settings/workspace",
   "/settings/connections",
   "/settings/bring-in",
   "/settings/move",

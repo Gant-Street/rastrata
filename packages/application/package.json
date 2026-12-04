@@ -38,19 +38,20 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "bun test --timeout 60000 ./test",
+    "test:lean": "bun test --timeout 60000 ./test-lean",
     "test:slow": "bun test --timeout 3600000 ./slow"
   },
   "dependencies": {
     "@rastrata/kernel": "workspace:*",
     "@rastrata/ledger": "workspace:*",
     "@rastrata/telemetry": "workspace:*",
-    "jose": "6.2.15"
+    "jose": "6.2.19"
   },
   "devDependencies": {
     "@gantstreet/rastrata-plugin-sdk": "workspace:*",
     "@rastrata/plugin-ramp": "workspace:*",
     "@rastrata/plugin-stripe": "workspace:*",
-    "@types/bun": "1.4.4",
+    "@types/bun": "1.4.5",
     "typescript": "7.0.2"
   }
 }

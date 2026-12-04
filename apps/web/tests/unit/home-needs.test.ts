@@ -375,7 +375,7 @@ test("Stripe is a need only when something is wrong: a failed sync, payouts that
     tone: "problem",
     text: "The last Stripe sync did not finish.",
     verb: "Check Stripe",
-    href: "/settings/stripe",
+    href: "/accounts/stripe",
   });
   expect(rows(homeFacts({ stripe: stripe({}, { mismatched: 2 }) }))[0]?.text).toBe(
     "2 Stripe payouts do not add up.",

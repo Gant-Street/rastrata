@@ -699,6 +699,26 @@
       ],
       "additionalProperties": false
     },
+    "AccountReopenInput": {
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "effectiveOn": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        }
+      },
+      "required": [
+        "accountId",
+        "effectiveOn"
+      ],
+      "additionalProperties": false
+    },
     "ReverseInput": {
       "type": "object",
       "properties": {
@@ -964,6 +984,34 @@
         "configurationRevision",
         "suggestedEffectiveOn",
         "accounts"
+      ],
+      "additionalProperties": false
+    },
+    "AccountExport": {
+      "type": "object",
+      "properties": {
+        "filename": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "mediaType": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 16000000
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "filename",
+        "mediaType",
+        "content",
+        "count"
       ],
       "additionalProperties": false
     },
@@ -5587,6 +5635,7 @@
             "account.added",
             "account.changed",
             "account.closed",
+            "account.reopened",
             "account.tagged",
             "rule.created",
             "rule.changed",
@@ -5832,6 +5881,7 @@
               "account.added",
               "account.changed",
               "account.closed",
+              "account.reopened",
               "account.tagged",
               "rule.created",
               "rule.changed",
@@ -5843,7 +5893,7 @@
               "book.changed"
             ]
           },
-          "maxItems": 17
+          "maxItems": 18
         },
         "by": {
           "$ref": "#/$defs/ChangeActorFilter"
@@ -32180,6 +32230,18 @@
       }
     },
     {
+      "name": "accounts.export",
+      "description": "Export the chart of accounts, statuses, balances and tags as a spreadsheet-safe CSV file.",
+      "permission": "read",
+      "writes": false,
+      "input": {
+        "$ref": "#/$defs/Empty"
+      },
+      "output": {
+        "$ref": "#/$defs/AccountExport"
+      }
+    },
+    {
       "name": "accounts.prepareCreate",
       "description": "Prepare and review a new account before changing the chart.",
       "permission": "configure",
@@ -32198,6 +32260,18 @@
       "writes": true,
       "input": {
         "$ref": "#/$defs/AccountChangeInput"
+      },
+      "output": {
+        "$ref": "#/$defs/PreparedOperation"
+      }
+    },
+    {
+      "name": "accounts.prepareReopen",
+      "description": "Prepare reopening a closed account on a prospective effective date so it can accept new entries again.",
+      "permission": "configure",
+      "writes": true,
+      "input": {
+        "$ref": "#/$defs/AccountReopenInput"
       },
       "output": {
         "$ref": "#/$defs/PreparedOperation"
@@ -34463,6 +34537,7 @@
   "preparedPermissions": {
     "createAccount": "configure",
     "changeAccount": "configure",
+    "reopenAccount": "configure",
     "postDraft": "post",
     "reverseJournal": "correct",
     "closePeriod": "close",

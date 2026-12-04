@@ -506,7 +506,11 @@ export class ApplicationHttp {
         access.principal?.kind === "service" && name === "plugins.install";
       if (name !== "operations.commit" && !servicePluginInstall)
         this.requirePermission(access, operation.permission);
-      if (access.operations && !access.operations.includes(name)) {
+      if (
+        access.operations &&
+        !access.operations.includes(name) &&
+        !(name === "operations.commit" && access.readOnly)
+      ) {
         if (access.readOnly?.held.includes(operation.permission)) throw readOnlyRefusal();
         throw new ApplicationError(
           "permission_denied",
@@ -577,6 +581,14 @@ export class ApplicationHttp {
             409,
           );
         this.requirePermission(access, permission);
+        if (access.operations && !access.operations.includes(name)) {
+          if (access.readOnly?.held.includes(permission)) throw readOnlyRefusal();
+          throw new ApplicationError(
+            "permission_denied",
+            "This credential may not call this operation",
+            403,
+          );
+        }
       }
       const data = await this.dispatch(access, name, input, operationId ?? "");
       // Output validation protects all clients from a silently changed contract.
@@ -911,6 +923,8 @@ export class ApplicationHttp {
     switch (name) {
       case "accounts.list":
         return service.accounts();
+      case "accounts.export":
+        return service.exportAccounts();
       case "accounts.prepareCreate":
         return service.createAccount(
           {
@@ -930,6 +944,15 @@ export class ApplicationHttp {
             accountId: string(input, "accountId"),
             name: string(input, "name"),
             close: input.close as boolean,
+            effectiveOn: string(input, "effectiveOn"),
+          },
+          true,
+        );
+      case "accounts.prepareReopen":
+        return service.reopenAccount(
+          {
+            actionId: operationId,
+            accountId: string(input, "accountId"),
             effectiveOn: string(input, "effectiveOn"),
           },
           true,

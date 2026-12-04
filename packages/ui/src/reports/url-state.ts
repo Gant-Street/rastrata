@@ -28,8 +28,8 @@ export const REPORT_TABS = [
 ] as const;
 export type ReportTab = (typeof REPORT_TABS)[number];
 
-/** How the figures are laid out: one column for the dates, or a column for each month in them. */
-export type ReportColumns = "total" | "month";
+/** How the figures are laid out: one column for the dates, or a column for each month or quarter. */
+export type ReportColumns = "total" | "month" | "quarter";
 
 /** What the profit and loss is shown beside its amounts: nothing more, or each amount's share of total
  * income (the service's `share`, and the address's `share=income`). */
@@ -179,15 +179,17 @@ export function parseState(
   const { range, notice } = parseRange(params, calendar);
   const pageText = params.get("page");
   const revision = params.get("revision");
-  const by: ReportColumns = params.get("by") === "month" ? "month" : "total";
+  const rawBy = params.get("by");
+  const by: ReportColumns = rawBy === "month" ? "month" : rawBy === "quarter" ? "quarter" : "total";
+  const multiColumn = by !== "total";
   return {
     state: {
       tab: isReportTab(tab) ? tab : base.tab,
       range,
-      // Months in columns and a comparison do not combine; the months win. Nor do months and shares.
-      compare: by === "month" ? "none" : compareFromParam(params.get("compare")),
+      // Period columns and a comparison do not combine; the columns win. Nor do period columns and shares.
+      compare: multiColumn ? "none" : compareFromParam(params.get("compare")),
       by,
-      share: by !== "month" && params.get("share") === "income" ? "income" : "none",
+      share: !multiColumn && params.get("share") === "income" ? "income" : "none",
       // Plain digits only: "1e3" and " 7" are not page numbers.
       page:
         pageText !== null && PAGE.test(pageText) && Number(pageText) <= 100000
@@ -214,14 +216,14 @@ export function serializeState(state: ReportScreenState): string {
     params.set("from", range.from);
     params.set("to", range.to);
   }
-  // A trial balance has no months to lay side by side, and months in columns turn the comparison off.
+  // A trial balance has no periods to lay side by side, and period columns turn the comparison off.
   // The comparison is kept on every statement, so a reload on the trial balance still has it when the
   // person goes back to the profit and loss.
-  const byMonth = state.by === "month" && canBeByMonth(state.tab);
-  if (byMonth) params.set("by", "month");
-  if (state.compare !== "none" && !byMonth) params.set("compare", COMPARE_PARAM[state.compare]);
-  // The share of income is kept on every statement, like the comparison, and is off with months in columns.
-  if (state.share === "income" && !byMonth) params.set("share", "income");
+  const multiColumn = state.by !== "total" && canBeByMonth(state.tab);
+  if (multiColumn) params.set("by", state.by);
+  if (state.compare !== "none" && !multiColumn) params.set("compare", COMPARE_PARAM[state.compare]);
+  // The share of income is kept on every statement, like the comparison, and is off with period columns.
+  if (state.share === "income" && !multiColumn) params.set("share", "income");
   if (state.page !== 1) params.set("page", String(state.page));
   if (state.showZero) params.set("zero", "1");
   if (state.revision !== undefined) params.set("revision", state.revision);

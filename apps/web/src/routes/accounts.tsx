@@ -7,8 +7,9 @@ import {
   bankReconcileId,
   Button,
   buttonAttrs,
-  type ChartGroupId,
   ChartGroups,
+  type ChartTabId,
+  chartCsv,
   chartGroupOf,
   chartMessages,
   chartWords,
@@ -16,15 +17,16 @@ import {
   ListSearch,
   Loading,
   Notice,
-  openAtRest,
   PageHeader,
   searchAccounts,
+  useToast,
 } from "@rastrata/ui";
 import { useRouter } from "@tanstack/solid-router";
 import { createMemo, createSignal, onCleanup, onMount, Show } from "solid-js";
 import { AppLink } from "../app-link";
 import { ApplicationRequestError, BrowserApplicationClient } from "../application-client";
 import { capabilities } from "../capabilities";
+import { saveCsvFile } from "../download";
 import { createLoader } from "../loader";
 import { createAccountEditing } from "./accounting/account-editing";
 import { loadTaxLines, peekTaxLines } from "./accounting/tax-lines";
@@ -34,41 +36,33 @@ import { hasRetainedStart, StartReconciliation } from "./reconcile/start";
 type AccountList = ApplicationOutputs["accounts.list"];
 
 const NEW_BUTTON_ID = "new-account";
-const OPEN_KEY = "rastrata:accounts:open";
+const TAB_KEY = "rastrata:accounts:tab";
+const VALID_TABS: ReadonlySet<string> = new Set([
+  "all",
+  "asset",
+  "liability",
+  "equity",
+  "income",
+  "expense",
+  "closed",
+]);
 
-/** The kinds of account a person opened or shut, for this visit of the browser: coming back from an
- * account finds the chart as it was left. Only what was touched is kept, so a kind nobody touched still
- * opens by itself when it comes to hold something. A per-viewer convenience, so it may be unavailable;
- * the chart then opens as it does the first time. */
-type Touched = Partial<Record<ChartGroupId, boolean>>;
-
-function readTouched(): Touched {
+/** The Chart of accounts tab chosen during this visit: coming back from an account's register
+ * returns to the same tab. Defaults to "all" so every open account is immediately visible. */
+function readTab(): ChartTabId {
   try {
-    const kept = window.sessionStorage.getItem(OPEN_KEY) ?? "";
-    return Object.fromEntries(
-      kept
-        .split(",")
-        .filter(Boolean)
-        .map((entry) => {
-          const [id, open] = entry.split(":");
-          return [id, open === "1"];
-        }),
-    ) as Touched;
+    const kept = window.sessionStorage.getItem(TAB_KEY) ?? "";
+    return VALID_TABS.has(kept) ? (kept as ChartTabId) : "all";
   } catch {
-    return {};
+    return "all";
   }
 }
 
-function writeTouched(touched: Touched): void {
+function writeTab(tab: ChartTabId): void {
   try {
-    window.sessionStorage.setItem(
-      OPEN_KEY,
-      Object.entries(touched)
-        .map(([id, open]) => `${id}:${open ? "1" : "0"}`)
-        .join(","),
-    );
+    window.sessionStorage.setItem(TAB_KEY, tab);
   } catch {
-    // The chart opens as it does the first time.
+    // Defaults to "all" on next visit.
   }
 }
 
@@ -91,6 +85,7 @@ async function loadAccounts(): Promise<AccountList | null> {
  * "Connect a bank" goes where a bank is connected, where the service can. */
 export function AccountsPage() {
   const w = chartWords;
+  const toast = useToast();
   const router = useRouter();
   // Every read is held in plain signals (see loader.ts), seeded synchronously from `held` when in
   // memory so returning to Accounts paints whole on Frame 0 with zero blank flash, and reading again
@@ -140,35 +135,40 @@ export function AccountsPage() {
     newButtonId: NEW_BUTTON_ID,
     created: (account) => {
       const kind = chartGroupOf(account.role);
-      toggle(kind, true);
-      showFull(kind, true);
+      if (tab() !== "all" && tab() !== kind) selectTab(kind);
     },
   });
   const { views, taxLineText, drawers } = editing;
   const searching = () => query().trim() !== "";
   const groups = createMemo(() => groupAccounts(searchAccounts(views(), query(), taxLineText)));
-  // What is open: a kind the person opened or shut in this visit is as they left it; any other is open
-  // when it is income or expenses that hold something.
-  const [touched, setTouched] = createSignal<Touched>(readTouched());
-  const open = () => {
-    const atRest = openAtRest(groups());
-    return groups()
-      .map((group) => group.id)
-      .filter((id) => touched()[id] ?? atRest.includes(id));
+  const [tab, setTab] = createSignal<ChartTabId>(readTab());
+  const selectTab = (next: ChartTabId) => {
+    setTab(next);
+    writeTab(next);
   };
-  const toggle = (id: ChartGroupId, isOpen: boolean) => {
-    const next = { ...touched(), [id]: isOpen };
-    setTouched(next);
-    writeTouched(next);
-  };
-  // The kinds that list their accounts with nothing in them too: asked for under the kind, and opened for
-  // an account that was just added, so that it is seen where it now lives.
-  const [full, setFull] = createSignal<readonly ChartGroupId[]>([]);
-  const showFull = (id: ChartGroupId, isFull: boolean) =>
-    setFull(isFull ? [...new Set([...full(), id])] : full().filter((kind) => kind !== id));
 
   const registerHref = (account: AccountView) =>
     `/ledger?accountId=${encodeURIComponent(account.id)}`;
+
+  const exportChart = () => {
+    const accounts = chart.value()?.accounts;
+    if (!accounts) return;
+    const codes = new Map(accounts.map((account) => [account.id, account.code]));
+    const file = chartCsv(
+      accounts.map((account) => ({
+        code: account.code,
+        name: account.name,
+        role: account.role,
+        parentCode: account.parentId ? (codes.get(account.parentId) ?? account.parentId) : null,
+        openedOn: account.openedOn,
+        closedOn: account.closedOn,
+        balance: account.balance,
+        tags: account.tags,
+      })),
+    );
+    saveCsvFile(file.filename, file.mediaType, file.content);
+    toast.show({ message: w.exportedCsv(file.filename) });
+  };
 
   // "/" jumps to the search box, as it does in the Transactions list; never while typing or in a dialog.
   onMount(() => {
@@ -282,17 +282,20 @@ export function AccountsPage() {
                 <h2 id="accounts-chart-title" class="rt-accounts-section-title">
                   {w.chart}
                 </h2>
-                <ListSearch
-                  label={chartMessages.accounts.search}
-                  placeholder={chartMessages.accounts.search}
-                  hint={chartMessages.accounts.searchHint}
-                  keyshortcuts="/"
-                  value={query()}
-                  onInput={setQuery}
-                  inputRef={(element) => {
-                    searchBox = element;
-                  }}
-                />
+                <div class="rt-accounts-section-tools">
+                  <ListSearch
+                    label={chartMessages.accounts.search}
+                    placeholder={chartMessages.accounts.search}
+                    hint={chartMessages.accounts.searchHint}
+                    keyshortcuts="/"
+                    value={query()}
+                    onInput={setQuery}
+                    inputRef={(element) => {
+                      searchBox = element;
+                    }}
+                  />
+                  <Button variant="secondary" size="sm" label={w.exportCsv} onClick={exportChart} />
+                </div>
               </div>
               <Show
                 when={groups().length > 0}
@@ -305,10 +308,8 @@ export function AccountsPage() {
                 <ChartGroups
                   groups={groups()}
                   total={(group) => sumMoney(group.accounts.map((account) => account.balance))}
-                  open={open()}
-                  onToggle={toggle}
-                  full={full()}
-                  onFull={showFull}
+                  tab={tab()}
+                  onTabChange={selectTab}
                   searching={searching()}
                   accountHref={registerHref}
                 />

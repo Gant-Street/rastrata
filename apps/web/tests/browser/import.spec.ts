@@ -139,7 +139,7 @@ test("a Chase statement is read, previewed, imported, and imported again without
     ["2026-01-20", "-750.00", `RENT ${tag}`],
   ]);
   await open(page);
-  await expect(page.getByRole("group", { name: "Drop the file here" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Statement file" })).toBeVisible();
   await pickAccount(page, bankName(browser, 1));
   await chooseFile(page, file(`Chase_${tag}.csv`, statement));
 
@@ -170,6 +170,7 @@ test("a Chase statement is read, previewed, imported, and imported again without
   // The statement balance is checked against the books and the difference shown, not hidden.
   await expect(page.getByRole("heading", { name: "Statement balance" })).toBeVisible();
   await expect(page.getByText("Until your opening balance is entered")).toBeVisible();
+  await closeDetails(page);
   const lines = page.getByRole("region", {
     name: /Transactions in this file, scroll horizontally/,
   });
@@ -192,7 +193,6 @@ test("a Chase statement is read, previewed, imported, and imported again without
     document.documentElement.dataset.theme = "light";
   });
 
-  await closeDetails(page);
   await page.getByRole("button", { name: "Import 5 transactions" }).click();
   await expect(
     page.getByRole("heading", { name: "5 transactions are waiting for review" }),
@@ -217,7 +217,7 @@ test("a Chase statement is read, previewed, imported, and imported again without
   await expect(page.locator(".rt-imp-found")).toContainText(
     "Every transaction in this file was already imported.",
   );
-  await expect(page.getByRole("button", { name: /^Import / })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Import \d/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Choose a different file" })).toBeVisible();
   await openDetails(page);
   await expect(page.getByRole("region", { name: "5 transactions in this file" })).toContainText(
@@ -249,13 +249,13 @@ test("a card issuer that writes charges as positive numbers is caught, and the s
   await open(page);
   await pickAccount(page, cardName(browser));
   await chooseFile(page, file(`card_${tag}.csv`, statement));
-  await expect(page.getByRole("heading", { name: "Check what was found" })).toBeVisible();
+  // The column editor opens by itself when the columns were only guessed, with the warning inside it.
+  await expect(page.getByRole("dialog", { name: "Columns & options" })).toBeVisible();
   await expect(
     page.getByText("Most transactions are positive, but on a credit card"),
   ).toBeVisible();
   const figures = page.getByRole("region", { name: "6 transactions in this file" });
   await expect(figures).toContainText("1,511.97");
-  // The column editor opens by itself when the columns were only guessed.
   const columns = page.locator(".rt-imp-columns");
   await expect(columns).toBeVisible();
   // The checkbox is a custom control: a person clicks its label.
@@ -266,6 +266,7 @@ test("a card issuer that writes charges as positive numbers is caught, and the s
   await expect(figures).toContainText("\u22121,511.97");
   await expect(figures).toContainText("700.00");
   await closeDetails(page);
+  await expect(page.getByRole("heading", { name: "Check what was found" })).toBeVisible();
   await page.getByRole("button", { name: "Import 6 transactions" }).click();
   await expect(
     page.getByRole("heading", { name: "6 transactions are waiting for review" }),
@@ -312,7 +313,7 @@ test("a bank's layout is chosen by name when the file does not say which bank it
   await open(page);
   await pickAccount(page, amexName(browser));
   await chooseFile(page, file(`amex_${tag}.csv`, statement));
-  await expect(page.getByRole("heading", { name: "Check what was found" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Columns & options" })).toBeVisible();
   await expect(
     page.getByText("Most transactions are positive, but on a credit card"),
   ).toBeVisible();
@@ -376,11 +377,10 @@ test("a file nobody recognised is read by choosing its columns against a live pr
   await open(page);
   await pickAccount(page, bankName(browser, 3));
   await chooseFile(page, file(`neobank_${tag}.csv`, statement));
-  await expect(page.getByRole("heading", { name: "Check what was found" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Columns & options" })).toBeVisible();
   await expect(page.locator(".rt-imp-details")).toContainText(
     "Choose which column holds the date, the amount and the description.",
   );
-  await expect(page.getByRole("button", { name: /^Import / })).toHaveCount(0);
   const editor = page.locator(".rt-imp-columns");
   await expect(editor).toBeVisible();
 
@@ -433,6 +433,8 @@ test("text in a file is data: it is flagged, shown as plain text, and nothing in
   await open(page);
   await pickAccount(page, bankName(browser, 4));
   await chooseFile(page, file(`hostile_${tag}.csv`, statement));
+  await expect(page.getByRole("dialog", { name: "Columns & options" })).toBeVisible();
+  await closeDetails(page);
   await expect(page.getByRole("heading", { name: "Check what was found" })).toBeVisible();
   const lines = page.getByRole("region", {
     name: /Transactions in this file, scroll horizontally/,
@@ -506,17 +508,18 @@ test("files that cannot be statements are turned away in plain words, before and
   await chooseFile(page, file("renamed.csv", "%PDF-1.7\nnot a statement\n"));
   await expect(page.getByRole("heading", { name: "Check what was found" })).toBeVisible();
   await expect(page.getByText("This is a PDF, not a statement file")).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Import / })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Import \d/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Choose a different file" }).click();
   // Rows that cannot be read are listed, and importing the rest is a choice, not a default.
   await chooseFile(
     page,
     file("mixed.csv", "Date,Description,Amount\n01/15/2026,GOOD,-1.00\n01/16/2026,BAD,1.234\n"),
   );
+  // The columns were only guessed from the header, so the columns and options opened by themselves.
+  await expect(page.getByRole("dialog", { name: "Columns & options" })).toBeVisible();
+  await closeDetails(page);
   await expect(page.getByText("has more than two decimal places")).toBeVisible();
   await expect(page.getByRole("button", { name: "Import 1 transaction" })).toBeDisabled();
-  // The columns were only guessed from the header, so the columns and options opened by themselves.
-  await closeDetails(page);
   await page.getByText(/Leave out the 1 row that cannot be read/).click();
   await expect(
     page.getByRole("checkbox", { name: /Leave out the 1 row that cannot be read/ }),
@@ -553,9 +556,9 @@ test("the whole flow works from the keyboard, and focus goes where the person lo
   // Safari does not Tab onto buttons unless the person turns that on, so there the button is focused
   // directly; the rest of the path is the same keys.
   if (info.project.name === "import-webkit")
-    await page.getByRole("button", { name: "Choose a file" }).focus();
+    await page.getByRole("button", { name: "Statement file" }).focus();
   else await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Choose a file" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Statement file" })).toBeFocused();
   const chooser = page.waitForEvent("filechooser");
   await page.keyboard.press("Enter");
   await (await chooser).setFiles(file(`Keyboard_${tag}.csv`, statement));
@@ -592,7 +595,7 @@ test("the page says one thing at a time, and an address that names an account ch
   );
   // Before a file is chosen the page says one sentence, and lists what was imported before.
   await expect(page.locator(".rt-page-description")).toHaveText(
-    "Download your account's activity from your bank as a CSV, OFX, QFX or QBO file.",
+    "Download your account's activity from your bank as a CSV, XLSX, OFX, QFX or QBO file. You can drop several months at once.",
   );
   await expect(page.getByText(/^Step \d/)).toHaveCount(0);
   await expect(page.getByText("How this works")).toHaveCount(0);

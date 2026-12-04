@@ -312,7 +312,7 @@ test("the toolbar is usable from the keyboard alone: its choices, the Export lis
   await page.keyboard.press("Tab");
   await expect(list(page, "Date range")).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(list(page, "Compare")).toBeFocused();
+  await expect(page.getByRole("button", { name: /^Compare\b/ })).toBeFocused();
   // View (months in columns, % of income) comes before Export.
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "View", exact: true })).toBeFocused();
@@ -353,8 +353,12 @@ test("the toolbar is usable from the keyboard alone: its choices, the Export lis
 // December alone: no income, and supplies of 300.00. February alone: no income, and supplies of 80.00.
 /** The report's View button, and a choice in its menu (there only while the menu is open). */
 const viewButton = (page: Page) => page.getByRole("button", { name: "View", exact: true });
+const RADIO_VIEWS = new Set(["Total", "By month", "By quarter"]);
 const viewChoice = (page: Page, name: string) =>
-  page.getByRole("menuitemcheckbox", { name, exact: true });
+  page.getByRole(RADIO_VIEWS.has(name) ? "menuitemradio" : "menuitemcheckbox", {
+    name,
+    exact: true,
+  });
 /** Whether a choice of View is on: opens the menu, reads it, and puts the menu away. */
 const expectView = async (page: Page, name: string, on: boolean) => {
   await viewButton(page).click();
@@ -367,13 +371,15 @@ const setView = async (page: Page, name: string, on: boolean) => {
   await viewButton(page).click();
   const choice = viewChoice(page, name);
   await expect(choice).toBeVisible();
-  if ((await choice.isChecked()) !== on) await choice.click();
-  else await page.keyboard.press("Escape");
+  if ((await choice.isChecked()) !== on) {
+    if (!on && RADIO_VIEWS.has(name)) await viewChoice(page, "Total").click();
+    else await choice.click();
+  } else await page.keyboard.press("Escape");
   await expect(choice).toBeHidden();
   await expectView(page, name, on);
 };
 const SHARE = "% of income";
-const EMPTY = "Accounts with no activity";
+const EMPTY = "Show zero-balance accounts";
 const shareHeaders = (page: Page) => page.getByRole("columnheader", { name: /^% of income/ });
 const choose = (page: Page, on: boolean) => setView(page, SHARE, on);
 const profitRow = (page: Page, pattern: RegExp) =>
@@ -533,7 +539,9 @@ test("% of income: the keyboard turns it on and off from View, and focus comes b
   await viewButton(page).focus();
   await page.keyboard.press("Enter");
   await expect(viewChoice(page, SHARE)).toBeVisible();
-  // The menu opens on its first choice (By month); one step down is % of income.
+  // The menu opens on its first choice (Total); three steps down past By month and By quarter is % of income.
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(viewChoice(page, SHARE)).toBeHidden();
@@ -549,12 +557,14 @@ test("% of income: the keyboard turns it on and off from View, and focus comes b
   await page.keyboard.press("Enter");
   await expect(viewChoice(page, SHARE)).toBeChecked();
   await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(viewButton(page)).toBeFocused();
   await expect(shareHeaders(page)).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: "with % of income" })).toHaveCount(0);
   // It is the choice after Compare, and the one before Export, in the order a person tabs.
-  await list(page, "Compare").focus();
+  await page.getByRole("button", { name: /^Compare\b/ }).focus();
   await page.keyboard.press("Tab");
   await expect(viewButton(page)).toBeFocused();
   await page.keyboard.press("Tab");

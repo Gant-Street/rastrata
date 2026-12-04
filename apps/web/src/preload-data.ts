@@ -222,7 +222,7 @@ export function preloadData(target: URL): void {
     warm("classifier.status", {});
     return;
   }
-  if (path === "/periods" || path === "/settings") {
+  if (path === "/periods" || path === "/settings/accounting") {
     warm("periods.list", {});
     return;
   }
@@ -255,7 +255,7 @@ export function preloadData(target: URL): void {
     warm("accounts.list", {});
     return;
   }
-  if (path === "/settings/stripe") {
+  if (path === "/settings/stripe" || path === "/accounts/stripe") {
     warm("stripe.status", {});
     warm("accounts.list", {});
     return;

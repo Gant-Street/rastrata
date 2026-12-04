@@ -9,6 +9,7 @@ import {
   localToday,
   NewAccountDrawer,
   Notice,
+  ReopenAccountDialog,
   type TagChange,
   TagEditor,
   type TagEvent,
@@ -244,6 +245,10 @@ export function createAccountEditing(options: {
   function editAccount(account: AccountView, opener: string) {
     drawers.openEdit(account, opener);
   }
+  /** Reopen a closed account, from the control with this id. */
+  function reopenAccount(account: AccountView, opener: string) {
+    drawers.openReopen(account, opener);
+  }
   /** Watch an account at month end, or stop, from the control with this id. */
   function watchAccount(account: AccountView, opener: string) {
     setFrom(opener);
@@ -371,6 +376,28 @@ export function createAccountEditing(options: {
           />
         )}
       </Show>
+      <Show when={drawers.mode() === "reopen" && drawers.reopening()}>
+        {(account) => (
+          <ReopenAccountDialog
+            open
+            account={account()}
+            effectiveOn={drawers.reopenDate()}
+            onChangeDate={drawers.setReopenDate}
+            stage={drawers.stage()}
+            warnings={drawers.warnings()}
+            problems={drawers.problems()}
+            error={drawers.error()}
+            uncertain={drawers.pending() !== null}
+            onResume={() => void drawers.resume()}
+            onSubmit={() => void drawers.submitReopen()}
+            onConfirm={() => void drawers.confirm()}
+            onCancel={drawers.cancel}
+            returnFocus={() =>
+              document.getElementById(drawers.opener() ?? options.newButtonId ?? "")
+            }
+          />
+        )}
+      </Show>
       <Show when={watch.target()}>
         {(open) => {
           // Read once: the dialog hands focus back after it has closed, when the target is already gone.
@@ -440,6 +467,7 @@ export function createAccountEditing(options: {
     /** No drawer or dialog about an account is open. */
     idle: () => editingTags() === null && drawers.mode() === "" && watch.target() === null,
     editAccount,
+    reopenAccount,
     watchAccount,
     editTags,
     Notices,

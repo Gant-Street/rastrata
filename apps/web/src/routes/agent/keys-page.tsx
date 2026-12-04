@@ -1,7 +1,8 @@
 import {
-  AgentConnect,
+  AgentCliDialog,
   AgentConnectedList,
   AgentDisconnectDialog,
+  AgentMcpCard,
   agentDisconnectId,
   agentWords,
   Button,
@@ -19,11 +20,11 @@ import {
   type AgentKeysView,
 } from "../../agent-keys-controller";
 import { currentAccount, START_PATH } from "../../boot";
+import { SITE } from "../../links";
 import { returnAfterSignIn } from "../../return-after-sign-in";
 import { peekView, putView } from "../../view-cache";
 import { keysWords as words } from "./keys-words";
 import { AgentAccessPage } from "./page";
-import { SITE } from "../../links";
 
 const PATH = "/settings/agent";
 /** What the person had chosen when they were sent to sign in again: on the way back the command is asked for with it, so that they do not press the button twice. For this
@@ -42,9 +43,9 @@ function takeResume(): AgentChoiceId | undefined {
   }
 }
 
-/** Settings, Agents: on a service with accounts an agent is a key of the control plane's (exchanged for a short-lived token at the service), connected with a code that the
- * command line exchanges; on any other it is a token of the book's own, which the command line makes as the owner (page.tsx). One route, so that an address that was typed or
- * bookmarked works on both. */
+/** Settings, Agents: on a hosted workspace, follows mature incumbent conventions (Midday, Linear,
+ * Stripe, GitHub): connected agents table first when populated, compact MCP server card for Claude,
+ * ChatGPT, and Claude Code, and a `Connect CLI` primary action opening a one-time command dialog. */
 export function AgentsPage() {
   const account = currentAccount();
   return (
@@ -52,7 +53,6 @@ export function AgentsPage() {
       {(present) => {
         const resumed = takeResume();
         const cached = resumed ? undefined : peekView<AgentKeysView>("settings:agent-keys");
-        // Made once: the page talks to the one controller it listens to.
         const controller = new AgentKeysController({
           account: present(),
           choice: resumed,
@@ -72,6 +72,8 @@ function KeysBody(props: {
   readonly resume: boolean;
 }) {
   const [state, setState] = createSignal<AgentKeysState>(props.controller.state);
+  const [cliOpen, setCliOpen] = createSignal(props.resume);
+
   onCleanup(
     props.controller.subscribe((next) => {
       setState(next);
@@ -92,12 +94,16 @@ function KeysBody(props: {
       }
     }),
   );
+
   onMount(() => {
     void props.controller.load().then(() => {
-      // Back from signing in again: the command they asked for.
-      if (props.resume) void props.controller.getCommand();
+      if (props.resume) {
+        setCliOpen(true);
+        void props.controller.getCommand();
+      }
     });
   });
+
   const view = createMemo<AgentKeysView | null>(() => {
     const current = state();
     return current.step === "ready" ? current.view : null;
@@ -106,7 +112,9 @@ function KeysBody(props: {
     const current = state();
     return current.step === "problem" ? current.message : null;
   };
-  // While a code is on the screen: was it used? The list gains the agent and the code goes, with no reload.
+
+  // While a code is on the screen: poll whether the CLI exchanged it so the dialog confirms and
+  // the Connected table updates live with no reload.
   createEffect(
     on(
       () => view()?.code ?? null,
@@ -124,6 +132,19 @@ function KeysBody(props: {
         titleId="agent-access-title"
         title={agentWords.title}
         description={agentWords.intro}
+        actions={
+          <Show when={view()}>
+            <Button
+              type="button"
+              variant="primary"
+              label={agentWords.connectCli}
+              onClick={() => {
+                props.controller.resetConnect();
+                setCliOpen(true);
+              }}
+            />
+          </Show>
+        }
       />
       <Show when={state().step === "loading"}>
         <PageSkeleton shape="table" label={words.loading} />
@@ -141,7 +162,15 @@ function KeysBody(props: {
         )}
       </Show>
       <Show when={view()}>
-        {(ready) => <Ready view={ready()} controller={props.controller} account={props.account} />}
+        {(ready) => (
+          <Ready
+            view={ready()}
+            controller={props.controller}
+            account={props.account}
+            cliOpen={cliOpen()}
+            onCliOpenChange={setCliOpen}
+          />
+        )}
       </Show>
     </section>
   );
@@ -151,6 +180,8 @@ function Ready(props: {
   readonly view: AgentKeysView;
   readonly controller: AgentKeysController;
   readonly account: Account;
+  readonly cliOpen: boolean;
+  readonly onCliOpenChange: (open: boolean) => void;
 }) {
   const signInAgain = async () => {
     try {
@@ -167,14 +198,24 @@ function Ready(props: {
       <span class="rt-sr-only" role="status">
         {props.view.announcement}
       </span>
-      <AgentConnect
+      <AgentConnectedList
+        rows={props.view.rows}
+        disconnecting={props.view.disconnectPending ? props.view.disconnecting?.id : undefined}
+        onDisconnect={(row) => props.controller.askDisconnect(row)}
+        changesHref={
+          props.view.canSeeChanges && props.view.rows.length > 0 ? "/changes?who=agent" : undefined
+        }
+      />
+      <AgentMcpCard url={`${window.location.origin}/mcp`} />
+      <AgentCliDialog
+        open={props.cliOpen}
+        onOpenChange={props.onCliOpenChange}
         choices={props.view.choices}
         choice={props.view.choice}
         onChoice={(choice) => props.controller.choose(choice)}
         command={
           props.view.code ? connectCommand(props.view.code.code, window.location.origin) : null
         }
-        // While the sign-in is too old the one thing to press is "Sign in again": the command's button would only be refused.
         onGetCommand={props.view.needsSignIn ? undefined : () => void props.controller.getCommand()}
         pending={props.view.getting}
         problem={props.view.problem ?? undefined}
@@ -193,15 +234,7 @@ function Ready(props: {
             />
           </Notice>
         </Show>
-      </AgentConnect>
-      <AgentConnectedList
-        rows={props.view.rows}
-        disconnecting={props.view.disconnectPending ? props.view.disconnecting?.id : undefined}
-        onDisconnect={(row) => props.controller.askDisconnect(row)}
-        changesHref={
-          props.view.canSeeChanges && props.view.rows.length > 0 ? "/changes?who=agent" : undefined
-        }
-      />
+      </AgentCliDialog>
       <AgentDisconnectDialog
         agent={props.view.disconnecting}
         pending={props.view.disconnectPending}

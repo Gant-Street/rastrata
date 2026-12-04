@@ -3,8 +3,10 @@ import Oracle.Numeric
 import Oracle.Canonical
 import Oracle.Wave2a
 import Oracle.Wave2b
+import Oracle.Auth
 
 open Oracle
+open Oracle.Auth (authEntries)
 open Rastrata.Kernel
 
 /-- Single dispatch table for every kernel model function exposed by the oracle. -/
@@ -26,7 +28,7 @@ def dispatchTable : Std.HashMap String Handler :=
     , ("ExactDecimal.isZero", fn1 ExactDecimal.isZero)
     , ("ExactDecimal.negate", fn1 ExactDecimal.negate)
     , ("ExactDecimal.toRational", fn1 ExactDecimal.toRational)
-    ] |>.insertMany canonicalEntries |>.insertMany wave2aEntries |>.insertMany wave2bEntries
+    ] |>.insertMany canonicalEntries |>.insertMany wave2aEntries |>.insertMany wave2bEntries |>.insertMany authEntries
 
 /-- Process one JSON request line and return the JSON response object. -/
 def handleLine (table : Std.HashMap String Handler) (line : String) : Lean.Json :=

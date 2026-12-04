@@ -1,4 +1,4 @@
-# Connect your agent to your books
+# Connect your agent
 
 For the owner of a Rastrata book who uses a coding agent such as Claude Code, Codex or opencode and
 wants it to do the routine bookkeeping. You choose what the agent may do and run one command in the
@@ -9,8 +9,8 @@ disconnect the agent at any time.
 Read [Agent access](../explanation/agent-access.md) first if you want to know what a token does and
 does not protect you from.
 
-This page is for books on your own computer. If your books are in a workspace at app.rastrata.com, see
-[Connect your agent to a hosted workspace](connect-your-agent-to-a-hosted-workspace.md).
+This page is for books on your own computer. If your books are at app.rastrata.com, see
+[Connect your agent on app.rastrata.com](connect-your-agent-to-a-hosted-workspace.md).
 <!-- help: end -->
 
 ## Before you start
@@ -31,7 +31,7 @@ In the web app open **Settings**, then **Agents**. Under **Access level** choose
 - **Read only**: the agent reads and explains.
 - **Auto (full access)**: the agent sets up, imports, posts, corrects, reconciles and closes periods on its own.
 
-None of the three lets an agent connect other agents, manage members or billing, or delete a workspace.
+None of the three lets an agent connect other agents, manage members or billing, or delete a business.
 
 ## 2. Run the one command
 
@@ -131,7 +131,7 @@ a long list and drafted nothing. Give it what it needs:
 
 ## 4. See what it did, and take access away
 
-- **Settings**, **Changes** (the Agents page links to it) lists what agents changed, by each agent's
+- **Reports**, **Activity** (the Agents page links to it) lists what agents changed, by each agent's
   name. `rastrata tokens activity` lists every request made with a token: when, which token, which
   operation, and whether it was allowed or refused. Your own requests are not recorded.
 - The Agents page, or `rastrata tokens list`, shows each agent's access and last use. Home tells you

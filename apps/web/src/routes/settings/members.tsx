@@ -33,45 +33,44 @@ import {
 import { peekView, putView } from "../../view-cache";
 import { membersWords as words } from "./members-words";
 
-/** Settings, Members: who can open the open workspace and as what, with the few things an owner or an administrator does about that. It exists only on a service with accounts; a
- * page opened by its address on any other says that it is not here. */
+/** Settings, Members (Linear / Stripe / Vercel / Midday convention): PageHeader primary CTA `Invite member`
+ * opening a modal dialog, clean tabular ledger for active members, and `Pending invitations` table only when
+ * invitations exist. */
 export function MembersPage() {
   const account = currentAccount();
   return (
-    <section aria-labelledby="members-title">
-      <PageHeader titleId="members-title" title={words.title} />
-      <Show
-        when={account}
-        fallback={
+    <Show
+      when={account}
+      fallback={
+        <section aria-labelledby="members-title">
+          <PageHeader titleId="members-title" title={words.title} description={words.description} />
           <Notice title={words.notHere} tone="info">
             <p>{words.notHereBody}</p>
           </Notice>
-        }
-      >
-        {(present) => {
-          // Made once: a prop written as an expression is read each time it is used, and the page must talk to the one controller it listens to.
-          const cached = peekView<MembersView>("settings:members");
-          const controller = new MembersController({
-            account: present(),
-            go: (path) => window.location.assign(path),
-            forget: () => present().select(null),
-            startPath: START_PATH,
-            ...(cached ? { initial: cached } : {}),
-          });
-          return <MembersBody controller={controller} />;
-        }}
-      </Show>
-    </section>
+        </section>
+      }
+    >
+      {(present) => {
+        const cached = peekView<MembersView>("settings:members");
+        const controller = new MembersController({
+          account: present(),
+          go: (path) => window.location.assign(path),
+          forget: () => present().select(null),
+          startPath: START_PATH,
+          ...(cached ? { initial: cached } : {}),
+        });
+        return <MembersBody controller={controller} />;
+      }}
+    </Show>
   );
 }
 
 const roleItems = (roles: readonly Role[]) =>
   roles.map((role) => ({ value: role, label: ROLE_LABEL[role] }));
 
-/** What the controller says, drawn. The list is not made again when it is read again (every few seconds while someone is being added): a row keeps its place and its focus, and
- * the form for an invitation keeps what was typed in it. */
 function MembersBody(props: { readonly controller: MembersController }) {
   const [state, setState] = createSignal<MembersState>(props.controller.state);
+  const [inviteOpen, setInviteOpen] = createSignal(false);
   const unsubscribe = props.controller.subscribe((next) => {
     setState(next);
     if (next.step === "ready") {
@@ -90,6 +89,7 @@ function MembersBody(props: { readonly controller: MembersController }) {
     const current = state();
     return current.step === "problem" ? current.message : null;
   };
+  const canInvite = () => (view()?.inviteAs.length ?? 0) > 0;
 
   // Someone who is being put into the books: look again every few seconds.
   createEffect(() => {
@@ -99,7 +99,25 @@ function MembersBody(props: { readonly controller: MembersController }) {
   });
 
   return (
-    <>
+    <section aria-labelledby="members-title">
+      <PageHeader
+        titleId="members-title"
+        title={words.title}
+        description={words.description}
+        actions={
+          <Show when={canInvite()}>
+            <Button
+              type="button"
+              variant="primary"
+              label={words.invite}
+              onClick={() => {
+                props.controller.clearError();
+                setInviteOpen(true);
+              }}
+            />
+          </Show>
+        }
+      />
       <Show when={step() === "loading"}>
         <PageSkeleton shape="table" label={words.loading} />
       </Show>
@@ -118,14 +136,25 @@ function MembersBody(props: { readonly controller: MembersController }) {
           </Notice>
         )}
       </Show>
-      <Show when={view()}>{(ready) => <Ready view={ready} controller={props.controller} />}</Show>
-    </>
+      <Show when={view()}>
+        {(ready) => (
+          <Ready
+            view={ready}
+            controller={props.controller}
+            inviteOpen={inviteOpen}
+            setInviteOpen={setInviteOpen}
+          />
+        )}
+      </Show>
+    </section>
   );
 }
 
 function Ready(props: {
   readonly view: Accessor<MembersView>;
   readonly controller: MembersController;
+  readonly inviteOpen: Accessor<boolean>;
+  readonly setInviteOpen: (open: boolean) => void;
 }) {
   const view = props.view;
   const [asking, setAsking] = createSignal<MemberRow | null>(null);
@@ -143,7 +172,7 @@ function Ready(props: {
 
   return (
     <>
-      <Show when={view().error}>
+      <Show when={!props.inviteOpen() && view().error}>
         {(message) => <Notice title={message()} tone="problem" role="alert" />}
       </Show>
       <Show when={!view().error && view().notice}>
@@ -151,92 +180,143 @@ function Ready(props: {
       </Show>
 
       <section class="rt-settings-block" aria-labelledby="members-people">
-        <h2 id="members-people">{words.people}</h2>
-        <ul class="members-list" aria-label={words.peopleCaption(view().workspace.name)}>
-          <Index each={view().members}>
-            {(row) => (
-              <li class="members-row">
-                <div class="members-who">
-                  <span>{row().email}</span>
-                  <Show when={row().you}>
-                    <small>{words.you}</small>
-                  </Show>
-                  <Show when={!row().ready}>
-                    <small>
-                      <Status tone="calm">{words.joining}</Status>
-                    </small>
-                  </Show>
-                </div>
-                <div class="members-role">
-                  <Show
-                    when={row().roles.length > 0}
-                    fallback={<span>{ROLE_LABEL[row().role]}</span>}
-                  >
-                    <SelectField
-                      label={words.roleOf(row().email)}
-                      hideLabel
-                      items={roleItems(row().roles)}
-                      value={row().role}
-                      disabled={busy()}
-                      onChange={(role) =>
-                        void act(() => props.controller.setRole(row().userId, role as Role))
-                      }
-                    />
-                  </Show>
-                </div>
-                <div class="members-actions">
-                  <Show when={row().canRemove}>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      label={row().you ? words.leave : words.remove}
-                      aria-label={row().you ? words.leave : words.removeNamed(row().email)}
-                      disabled={busy()}
-                      onClick={() => setAsking(row())}
-                    />
-                  </Show>
-                </div>
-              </li>
-            )}
-          </Index>
-        </ul>
+        <div class="rt-settings-head">
+          <h2 id="members-people" class="rt-settings-label">
+            {words.people}
+          </h2>
+        </div>
+        <table class="rt-settings-table" aria-label={words.peopleCaption(view().workspace.name)}>
+          <thead>
+            <tr>
+              <th scope="col">{words.colMember}</th>
+              <th scope="col">{words.colRole}</th>
+              <th scope="col" class="rt-settings-col-action">
+                <span class="rt-sr-only">{words.colActions}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <Index each={view().members}>
+              {(row) => (
+                <tr>
+                  <td class="rt-settings-cell-primary">
+                    <span class="rt-settings-lead">
+                      <span class="rt-settings-mark" aria-hidden="true">
+                        {row().email.trim().charAt(0).toUpperCase() || "M"}
+                      </span>
+                      <span class="rt-settings-lead-text">
+                        <bdi class="rt-settings-lead-name">{row().email}</bdi>
+                        <Show when={row().you}>
+                          <span class="rt-settings-lead-meta">{words.you}</span>
+                        </Show>
+                        <Show when={!row().ready}>
+                          <Status tone="calm">{words.joining}</Status>
+                        </Show>
+                      </span>
+                    </span>
+                  </td>
+                  <td class="rt-settings-cell-secondary members-role">
+                    <Show
+                      when={row().roles.length > 0}
+                      fallback={<span>{ROLE_LABEL[row().role]}</span>}
+                    >
+                      <SelectField
+                        label={words.roleOf(row().email)}
+                        hideLabel
+                        items={roleItems(row().roles)}
+                        value={row().role}
+                        disabled={busy()}
+                        onChange={(role) =>
+                          void act(() => props.controller.setRole(row().userId, role as Role))
+                        }
+                      />
+                    </Show>
+                  </td>
+                  <td class="rt-settings-cell-action">
+                    <Show when={row().canRemove}>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        label={row().you ? words.leave : words.remove}
+                        aria-label={row().you ? words.leave : words.removeNamed(row().email)}
+                        disabled={busy()}
+                        onClick={() => setAsking(row())}
+                      />
+                    </Show>
+                  </td>
+                </tr>
+              )}
+            </Index>
+          </tbody>
+        </table>
         <Show when={view().soleOwner && view().members.length > 1}>
-          <p>{words.soleOwner}</p>
+          <p class="rt-settings-foot-meta" style={{ "margin-top": "0.75rem" }}>
+            {words.soleOwner}
+          </p>
         </Show>
       </section>
 
-      <Show when={view().inviteAs.length > 0}>
-        <InviteForm view={view} busy={busy} controller={props.controller} act={act} />
-      </Show>
-
       <Show when={view().invitations.length > 0}>
         <section class="rt-settings-block" aria-labelledby="members-waiting">
-          <h2 id="members-waiting">{words.waiting}</h2>
-          <ul class="members-list" aria-label={words.waitingCaption}>
-            <Index each={view().invitations}>
-              {(invitation) => (
-                <li class="members-row" data-kind="invitation">
-                  <div class="members-who">
-                    <span>{invitation().email}</span>
-                    <small>
-                      {ROLE_LABEL[invitation().role]}, {words.expiresUntil(invitation().expiresAt)}
-                    </small>
-                  </div>
-                  <div class="members-actions">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      label={words.revoke}
-                      aria-label={words.revokeNamed(invitation().email)}
-                      disabled={busy()}
-                      onClick={() => void act(() => props.controller.revoke(invitation().id))}
-                    />
-                  </div>
-                </li>
-              )}
-            </Index>
-          </ul>
+          <div class="rt-settings-head">
+            <h2 id="members-waiting" class="rt-settings-label">
+              {words.waiting}
+            </h2>
+          </div>
+          <table class="rt-settings-table" aria-label={words.waitingCaption}>
+            <thead>
+              <tr>
+                <th scope="col">{words.colEmail}</th>
+                <th scope="col">{words.colRole}</th>
+                <th scope="col">{words.colExpires}</th>
+                <th scope="col" class="rt-settings-col-action">
+                  <span class="rt-sr-only">{words.colActions}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <Index each={view().invitations}>
+                {(invitation) => (
+                  <tr>
+                    <td class="rt-settings-cell-primary">
+                      <span class="rt-settings-lead">
+                        <span class="rt-settings-mark" aria-hidden="true">
+                          {invitation().email.trim().charAt(0).toUpperCase() || "I"}
+                        </span>
+                        <bdi class="rt-settings-lead-name">{invitation().email}</bdi>
+                      </span>
+                    </td>
+                    <td class="rt-settings-cell-secondary">{ROLE_LABEL[invitation().role]}</td>
+                    <td class="rt-settings-cell-meta">{words.expiresAt(invitation().expiresAt)}</td>
+                    <td class="rt-settings-cell-action">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        label={words.revoke}
+                        aria-label={words.revokeNamed(invitation().email)}
+                        disabled={busy()}
+                        onClick={() => void act(() => props.controller.revoke(invitation().id))}
+                      />
+                    </td>
+                  </tr>
+                )}
+              </Index>
+            </tbody>
+          </table>
         </section>
+      </Show>
+
+      <Show when={props.inviteOpen() && view().inviteAs.length > 0}>
+        <InviteDialog
+          view={view}
+          busy={busy}
+          controller={props.controller}
+          act={act}
+          onClose={() => {
+            props.controller.clearError();
+            props.setInviteOpen(false);
+          }}
+        />
       </Show>
 
       <Show when={asking()}>
@@ -272,31 +352,59 @@ function Ready(props: {
   );
 }
 
-function InviteForm(props: {
+function InviteDialog(props: {
   readonly view: Accessor<MembersView>;
   readonly busy: Accessor<boolean>;
   readonly controller: MembersController;
   readonly act: (work: () => Promise<unknown>) => Promise<void>;
+  readonly onClose: () => void;
 }) {
   const [email, setEmail] = createSignal("");
   const [role, setRole] = createSignal<Exclude<Role, "owner">>("member");
-  // A role the person may no longer give (their own changed while the page was open) is not kept.
   const allowed = () => props.view().inviteAs;
   const chosen = () => (allowed().includes(role()) ? role() : (allowed()[0] ?? "member"));
+  const formId = "members-invite-form";
   return (
-    <section class="rt-settings-block" aria-labelledby="members-invite">
-      <h2 id="members-invite">{words.invite}</h2>
-      <p>{words.inviteBody}</p>
+    <Dialog
+      open={true}
+      title={words.invite}
+      description={words.inviteBody}
+      onOpenChange={(open) => {
+        if (!open && !props.busy()) props.onClose();
+      }}
+      footer={
+        <>
+          <DialogClose {...buttonAttrs({ variant: "secondary" })} disabled={props.busy()}>
+            {words.keep}
+          </DialogClose>
+          <Button
+            type="submit"
+            form={formId}
+            variant="primary"
+            label={words.sendInvitation}
+            pending={props.busy()}
+            pendingLabel={words.sending}
+          />
+        </>
+      }
+    >
       <form
-        class="members-invite"
+        id={formId}
+        class="rt-stack"
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
           void props.act(async () => {
-            if (await props.controller.invite(email(), chosen())) setEmail("");
+            if (await props.controller.invite(email(), chosen())) {
+              setEmail("");
+              props.onClose();
+            }
           });
         }}
       >
+        <Show when={props.view().error}>
+          {(message) => <Notice title={message()} tone="problem" role="alert" />}
+        </Show>
         <TextField
           label={words.emailLabel}
           type="email"
@@ -312,13 +420,7 @@ function InviteForm(props: {
           hint={ROLE_ALLOWS[chosen()]}
           onChange={(value) => setRole(value as Exclude<Role, "owner">)}
         />
-        <Button
-          type="submit"
-          label={words.sendInvitation}
-          pending={props.busy()}
-          pendingLabel={words.sending}
-        />
       </form>
-    </section>
+    </Dialog>
   );
 }

@@ -23,7 +23,7 @@ export const words = {
 
   // The figure. On a book with nothing to measure (nothing waiting in For review, nothing posted in
   // the window) the figure and the facts behind it are not shown at all.
-  figureLabel: "Decided by a rule",
+  figureLabel: "Matched by a rule",
   figureBody: (decided: number, considered: number, days: number) =>
     `${grouped(decided)} of ${grouped(considered)} ${plural(considered, "transaction", "transactions")} waiting for review or posted in the last ${days} days ${plural(decided, "is", "are")} decided by a rule.`,
   figureLoading: "Counting the transactions your rules decide…",
@@ -86,7 +86,7 @@ export const words = {
   doesBook: (account: string) => account,
   doesTransfer: (account: string) => `Transfer with ${account}`,
   doesSplit: (parts: number) => `Split across ${parts} accounts`,
-  doesExclude: "Set aside",
+  doesExclude: "Excluded",
   doesNothingYet: "Not complete yet",
   scopeAll: "Every account",
   scopeSomeAccounts: (count: number) => `${count} accounts`,
@@ -139,7 +139,7 @@ export const words = {
   groupModeLabel: (position: number) => `Group ${position} matches when`,
   groupMatchAll: "All of these are true",
   groupMatchAny: "Any of these is true",
-  fieldLabel: "What to test",
+  fieldLabel: "Field",
   operatorLabel: "How",
   valueLabel: "Text to look for",
   fieldNames: {
@@ -339,7 +339,7 @@ export const words = {
   tryAmountHint: "Negative for money out (for example, -50.00), positive for money in.",
   tryAccount: "On account",
   tryAccountDefault: "The rule's own account",
-  tryRun: "Try it",
+  tryRun: "Test",
   tryRunning: "Trying…",
   tryApplies: "The rule applies to this transaction.",
   tryShadowed: (name: string) => `It matches, but “${name}” decides it first.`,

@@ -3,8 +3,9 @@ import { UiProvider } from "@rastrata/ui/locale";
 import { render } from "solid-js/web";
 import { Account } from "./account";
 import { wipeDevice } from "./copy";
-import { GateScreen } from "./gate";
+import { fetchConsentScreen, GateScreen } from "./gate";
 import { GateController } from "./gate-controller";
+import { identifyHostedUser, scheduleHostedObservability } from "./observability-hook";
 import { takeReturnPath } from "./return-after-sign-in";
 import { readService } from "./service-state";
 import { rememberSignIn, SESSION_NOT_KEPT_MESSAGE, signInJustTaken } from "./session";
@@ -25,15 +26,25 @@ import { SignInScreen } from "./signin";
 const root = document.getElementById("root");
 if (!root) throw new Error("Sign-in root is missing");
 registerFonts();
+// Someone approving a connector gets its screen's code while the page finds out who they are (gate.tsx).
+if (window.location.pathname === "/oauth/authorize") fetchConsentScreen();
 const service = await readService();
 if (service.accounts) {
+  const account = new Account({ copy: { unlock: () => {}, giveUp: () => {}, forget: wipeDevice } });
   const controller = new GateController({
     // This page keeps nothing of a book, and signing out or deleting the account from it deletes what the application kept on the device.
-    account: new Account({ copy: { unlock: () => {}, giveUp: () => {}, forget: wipeDevice } }),
+    account,
     // A page that sent the person here to sign in again (Settings, Agents) is where they go back to; anyone else goes where the gate says.
     go: (path) => window.location.assign(path === "/" ? (takeReturnPath() ?? path) : path),
     path: window.location.pathname,
+    search: window.location.search,
     choose: new URLSearchParams(window.location.search).has("choose"),
+  });
+  controller.subscribe((state) => {
+    if (state.step === "workspaces" || state.step === "oauth") {
+      const personId = state.step === "workspaces" ? state.person.id : undefined;
+      if (personId) identifyHostedUser(personId);
+    }
   });
   render(
     () => (
@@ -43,6 +54,17 @@ if (service.accounts) {
     ),
     root,
   );
+  // Idle-loaded hosted observability (never runs on local/self-hosted installs and never delays initial paint).
+  scheduleHostedObservability({
+    getConfig: async () => {
+      const cfg = await account.config();
+      return cfg.ok ? (cfg.value.observability ?? null) : null;
+    },
+    getUserId: async () => {
+      const s = await account.session();
+      return s.ok ? (s.value?.id ?? null) : null;
+    },
+  });
 } else {
   const notKept = signInJustTaken();
   render(

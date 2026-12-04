@@ -157,7 +157,7 @@ export class AgentKeysController {
   async load(): Promise<readonly AgentKeySummary[] | null> {
     const workspace = this.#account.scope();
     if (workspace === null) {
-      this.#set({ step: "problem", message: "No workspace is open." });
+      this.#set({ step: "problem", message: "No business is open." });
       return null;
     }
     const [keys, detail, session] = await Promise.all([
@@ -210,6 +210,12 @@ export class AgentKeysController {
     if (this.#state.step !== "ready" || this.#getting) return;
     if (!this.#state.view.choices.some((offered) => offered.id === choice)) return;
     this.#change({ choice, code: null, problem: null, ranOut: false, connected: null });
+  }
+
+  /** Clear finished or transient connect-dialog notices when reopening the Connect CLI dialog. */
+  resetConnect(): void {
+    if (this.#state.step !== "ready" || this.#getting) return;
+    this.#change({ problem: null, ranOut: false, connected: null });
   }
 
   /** Ask for the code that the command carries. A second call while one is under way is that one. */

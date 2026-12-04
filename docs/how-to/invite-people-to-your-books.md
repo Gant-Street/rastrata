@@ -1,34 +1,29 @@
-# Invite people to your books
+# Invite team members and accountants
 
-**Settings**, **Members** lists who can open your books and what each of them can do. Everyone signs in
-with their own email address and sees only what their role allows.
+Manage who can open your business under **Settings → Members**. Invite partners, team members, bookkeepers, and your CPA at no extra per-seat cost; every user signs in with their own email and inherits permissions strictly from their assigned role.
 
-## What each role can do
+## Roles and permissions
 
-| Role | What it allows |
+| Role | Permissions |
 | --- | --- |
-| Owner | Everything, including who has access. |
-| Administrator | Everything in the books. Adds and removes accountants and members. |
-| Accountant | Reads, drafts, posts, corrects and closes. |
-| Member | Reads and drafts. |
+| **Owner** | Full access, including billing, bank/Stripe connections, member management, and deleting the business. |
+| **Administrator** | Full bookkeeping access plus adding or removing accountants and members. |
+| **Accountant** | Read books, draft and post entries, reverse mistakes, reconcile accounts, and close periods. |
+| **Member** | Read books and prepare drafts without posting. |
 
-## Invite someone
+## Invite a member
 
-1. Open **Settings**, then **Members**.
-2. Under **Invite someone**, enter their email address and choose a role.
-3. Choose **Send invitation**.
+1. Go to **Settings → Members**.
+2. Click **Invite member**, enter their email address, and choose a role.
+3. Click **Send invitation**.
 
-They get an email with a link, sign in with that address, and are in. The link works for seven days.
-Until they join they are listed under **Waiting to join**, where **Take back** withdraws the invitation.
+The recipient receives a sign-in link valid for 7 days. Pending invites appear under **Pending invitations**, where you can withdraw them by clicking **Revoke**.
 
-## Change what someone can do
+## Change a member's role
 
-Choose another role beside their name. The change takes effect at their next request, and there is nothing
-for them to do. An owner can change anyone's role; an administrator can change accountants and members.
+Select a new role beside the member's name. Role updates take effect immediately on their next request. Owners can change any role; Administrators can change Accountant and Member roles.
 
-## Remove someone, or leave
+## Remove a member or leave a business
 
-**Remove** takes away their access at once. What they entered stays in the books.
-
-**Leave** takes away your own. An owner or an administrator can invite you again. The only owner of a
-workspace cannot leave: make someone else an owner first.
+- Click **Remove** to revoke a member's access immediately. All entries they created remain in the ledger and activity log.
+- Click **Leave** to remove yourself from a business. The sole Owner must transfer ownership to another member before leaving.

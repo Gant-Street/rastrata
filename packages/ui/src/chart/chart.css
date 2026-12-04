@@ -372,6 +372,7 @@
 
 .rt-accounts-section {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0;
   padding: 0;
 }
@@ -405,9 +406,56 @@
   flex: 0 1 16rem;
 }
 
-/* Bank and card rows: the square mark + name, what the bank says, the balance, Reconcile. */
+.rt-accounts-section-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  min-width: 0;
+}
+
+.rt-accounts-section-tools .rt-list-search {
+  flex: 1 1 13rem;
+}
+
+/* Bank and card rows, grouped by type: the Swiss Polarity mark + name, stacked context and
+   "N to review" on its own line, the balance, and Reconcile. */
 .rt-bank-rows {
   container-type: inline-size;
+}
+
+.rt-bank-group + .rt-bank-group {
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-bank-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 1.25rem;
+  background: color-mix(in srgb, var(--rt-well) 55%, var(--rt-paper));
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-bank-group-label {
+  font: 500 0.6875rem / 1.3 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-bank-group-count {
+  font-weight: 400;
+  opacity: 0.85;
+}
+
+.rt-bank-group-total {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+  color: var(--rt-text);
 }
 
 .rt-bank-row-list {
@@ -421,7 +469,7 @@
   grid-template-columns: minmax(9rem, 1.3fr) minmax(0, 2fr) minmax(5rem, auto) minmax(8.5rem, auto);
   align-items: center;
   gap: 0.25rem 1rem;
-  min-height: 3.5rem;
+  min-height: 3.625rem;
   padding: 0.625rem 1.25rem;
   border-bottom: 1px solid var(--rt-divider);
   transition: background-color var(--rt-motion);
@@ -438,34 +486,17 @@
 .rt-bank-row-name {
   display: inline-flex;
   align-items: center;
-  gap: 0.625rem;
+  gap: 0.75rem;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 
-.rt-bank-row-mark {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  background: var(--rt-ink);
-  color: var(--rt-paper);
-  font: 600 0.75rem / 1 var(--rt-mono);
-}
-
-.rt-bank-row[data-idle] .rt-bank-row-mark {
-  background: var(--rt-well);
-  color: var(--rt-muted);
-  border: 1px solid var(--rt-border-subtle);
-}
-
+/* Status column stacks vertically so "N to review" always sits cleanly on its own line. */
 .rt-bank-row-line {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 0.75rem;
-  row-gap: 0.125rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1875rem;
   font-size: 0.875rem;
   color: var(--rt-muted);
   overflow-wrap: anywhere;
@@ -504,6 +535,10 @@
   white-space: nowrap;
 }
 
+.rt-bank-row-balance[data-zero] {
+  color: var(--rt-muted);
+}
+
 .rt-bank-row-action {
   display: flex;
   justify-content: flex-end;
@@ -535,6 +570,7 @@
 
   .rt-bank-row-line {
     grid-area: 2 / 1;
+    padding-inline-start: 2.5rem;
   }
 
   .rt-bank-row-action {
@@ -547,75 +583,117 @@
   }
 }
 
-/* The chart: one line a kind, which opens to its accounts. */
-.rt-chart-group {
+/* ---- Chart of accounts: Ark UI type tabs, static type headers, muted zero figures, indented sub-accounts ---- */
+
+.rt-chart-groups {
+  min-width: 0;
+}
+
+.rt-chart-tabs-root {
+  min-width: 0;
   border-bottom: 1px solid var(--rt-divider);
+  background: var(--rt-paper);
 }
 
-.rt-chart-group:last-child {
-  border-bottom: 0;
+.rt-chart-tabs {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 0.25rem;
+  padding-inline: 1rem;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
-.rt-chart-group-head {
-  display: grid;
-  grid-template-columns: 1.25rem minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.5rem;
-  width: 100%;
-  min-height: 3.125rem;
-  padding: 0.625rem 1.25rem;
+.rt-chart-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.rt-chart-tab {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: baseline;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0.6875rem 0.625rem;
   border: 0;
   background: none;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-  transition: background-color var(--rt-motion);
-}
-
-.rt-chart-group-head:hover {
-  background: var(--rt-hover);
-}
-
-.rt-chart-group-head[disabled] {
-  cursor: default;
-}
-
-.rt-chart-group-head[disabled]:hover {
-  background: none;
-}
-
-.rt-chart-group-chevron {
-  width: 1rem;
-  height: 1rem;
   color: var(--rt-muted);
-  transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  font: 500 0.875rem / 1.3 var(--rt-font);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--rt-motion);
 }
 
-.rt-chart-group-head[data-state="open"] .rt-chart-group-chevron {
+.rt-chart-tab:hover {
   color: var(--rt-ink);
-  transform: rotate(90deg);
+}
+
+.rt-chart-tab[data-selected] {
+  color: var(--rt-ink);
+  font-weight: 600;
+}
+
+.rt-chart-tab-count {
+  font: 500 0.75rem / 1 var(--rt-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--rt-muted);
+}
+
+.rt-chart-tab-indicator {
+  bottom: 0;
+  height: 2px;
+  width: var(--width);
+  background: var(--rt-ink);
+  transition:
+    transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    width 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.rt-chart-tab-panel {
+  min-width: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rt-chart-group-chevron {
+  .rt-chart-tab-indicator {
     transition: none;
   }
 }
 
+.rt-chart-group + .rt-chart-group {
+  border-top: 1px solid var(--rt-divider);
+}
+
+/* Type header band harmonizes with Bank and cards' .rt-bank-group-head right above it. */
+.rt-chart-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 1.25rem;
+  background: color-mix(in srgb, var(--rt-well) 55%, var(--rt-paper));
+  border-bottom: 1px solid var(--rt-divider);
+}
+
 .rt-chart-group-name {
-  font-weight: 700;
+  font: 500 0.6875rem / 1.3 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
 }
 
 .rt-chart-group-count {
   font-weight: 400;
-  color: var(--rt-muted);
+  opacity: 0.85;
 }
 
 .rt-chart-group-total {
+  font-size: 0.8125rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums lining-nums;
   white-space: nowrap;
+  color: var(--rt-text);
 }
 
 .rt-chart-group-table {
@@ -634,19 +712,19 @@
 .rt-chart-group-table th,
 .rt-chart-group-table td {
   padding: 0.5625rem 1.25rem;
-  border-top: 1px solid var(--rt-divider);
+  border-bottom: 1px solid var(--rt-divider);
   vertical-align: middle;
 }
 
+.rt-chart-group-table tbody tr:last-child th,
+.rt-chart-group-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
 .rt-chart-group-account {
-  padding-inline-start: 2.875rem;
   font-weight: 400;
   text-align: start;
   overflow-wrap: anywhere;
-}
-
-.rt-chart-group-table th.rt-chart-group-account {
-  padding-inline-start: 2.875rem;
 }
 
 .rt-chart-group-account-line {
@@ -655,6 +733,26 @@
   gap: 0.625rem;
   flex-wrap: nowrap;
   min-width: 0;
+}
+
+/* Sub-accounts indent cleanly beneath their parent with a subtle ledger corner tick. */
+.rt-chart-group-table th.rt-chart-group-account[data-depth] {
+  padding-inline-start: calc(1.25rem + var(--rt-chart-depth, 1) * 1.5rem);
+}
+
+.rt-chart-group-account[data-depth] .rt-chart-group-account-line {
+  position: relative;
+}
+
+.rt-chart-group-account[data-depth] .rt-chart-group-account-line::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -0.95rem;
+  top: 0.15rem;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-inline-start: 1px solid var(--rt-divider);
+  border-bottom: 1px solid var(--rt-divider);
 }
 
 .rt-chart-group-code {
@@ -681,9 +779,15 @@
 }
 
 .rt-chart-group-table td.amount {
+  font-weight: 600;
   text-align: end;
   font-variant-numeric: tabular-nums lining-nums;
   white-space: nowrap;
+}
+
+.rt-chart-group-table td.amount[data-zero] {
+  font-weight: 400;
+  color: var(--rt-muted);
 }
 
 .rt-chart-group-table td.rt-chart-actions {
@@ -696,26 +800,9 @@
   color: var(--rt-muted);
 }
 
-.rt-chart-group-rest {
-  max-width: none;
-  margin: 0;
-  padding: 0.5rem 1.25rem 0.625rem 2.875rem;
-  border-top: 1px solid var(--rt-divider);
-  background: var(--rt-well);
-  font-size: 0.875rem;
-  color: var(--rt-muted);
-}
-
-/* The way to show the rest is a small quiet button after the sentence, not a link inside it. */
-.rt-chart-group-rest {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.375rem 0.5rem;
-}
-
 @media (max-width: 40rem) {
   .rt-accounts-section-head,
+  .rt-bank-group-head,
   .rt-bank-row,
   .rt-chart-group-head,
   .rt-chart-group-table th,
@@ -723,9 +810,12 @@
     padding-inline: 1rem;
   }
 
-  .rt-chart-group-table th.rt-chart-group-account,
-  .rt-chart-group-rest {
-    padding-inline-start: 1.75rem;
+  .rt-chart-tabs {
+    padding-inline: 0.5rem;
+  }
+
+  .rt-chart-group-table th.rt-chart-group-account[data-depth] {
+    padding-inline-start: calc(1rem + var(--rt-chart-depth, 1) * 1rem);
   }
 }
 

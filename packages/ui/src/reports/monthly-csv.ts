@@ -41,9 +41,15 @@ export interface MonthlyCsv {
 
 type Statement = "profit-loss" | "balance-sheet";
 
-const TITLE: Readonly<Record<Statement, string>> = {
-  "profit-loss": "Profit and loss by month",
-  "balance-sheet": "Balance sheet by month",
+const TITLE: Readonly<Record<"month" | "quarter", Readonly<Record<Statement, string>>>> = {
+  month: {
+    "profit-loss": "Profit and loss by month",
+    "balance-sheet": "Balance sheet by month",
+  },
+  quarter: {
+    "profit-loss": "Profit and loss by quarter",
+    "balance-sheet": "Balance sheet by quarter",
+  },
 };
 
 /** One column of the file: what to call it, the dates it covers and the report it was read from. */
@@ -65,15 +71,16 @@ export function monthlyCsv(input: {
   reports: MonthlyReports<CoreReportsData>;
 }): MonthlyCsv {
   const { statement, reports } = input;
+  const granularity = reports.granularity ?? "month";
   const total = reports.total;
-  // A profit and loss has a column for the whole range after the months; a balance sheet is a position
-  // on the last day of each month and has none.
+  // A profit and loss has a column for the whole range after the periods; a balance sheet is a position
+  // on the last day of each period and has none.
   const columns: Column[] = [
-    ...reports.months.map((month) => ({
-      label: month.month,
-      from: month.from,
-      to: month.to,
-      data: month.data,
+    ...reports.months.map((column) => ({
+      label: column.label ?? column.month,
+      from: column.from,
+      to: column.to,
+      data: column.data,
     })),
     ...(statement === "profit-loss"
       ? [{ label: "Total", from: total.periodStart, to: total.asOf, data: total }]
@@ -114,7 +121,7 @@ export function monthlyCsv(input: {
     return ["", "", text(label), "", ...found.map((entry) => amount(entry?.amount ?? "0.00"))];
   });
   const rows: string[][] = [
-    [text("Report"), text(TITLE[statement])],
+    [text("Report"), text(TITLE[granularity][statement])],
     [text("Book"), text(input.bookName)],
     [text("Currency"), text(total.currency)],
     [text("Basis"), text(total.basis)],
@@ -139,7 +146,7 @@ export function monthlyCsv(input: {
   // A file is data: its cells and its name keep the dates in the form the service sent them.
   const { periodStart, asOf } = total;
   return {
-    filename: `${statement}-by-month-${periodStart}-to-${asOf}.csv`,
+    filename: `${statement}-by-${granularity}-${periodStart}-to-${asOf}.csv`,
     mediaType: "text/csv; charset=utf-8",
     content: render(rows),
   };

@@ -12,8 +12,7 @@ export const ui: LaneUi = {
       nav: {
         section: "settings",
         label: "Backups and export",
-        group: "Books",
-        order: 56,
+        order: 24,
         needs: "backups",
         keywords: ["backup", "restore", "export", "download", "verify"],
       },

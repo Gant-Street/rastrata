@@ -2,15 +2,14 @@
  * counted under its kind. A test that is about one account's row opens the whole chart first. */
 import { expect, type Page } from "@playwright/test";
 
-/** Open every kind and list every account, so that any account's row is on the page. It can be called
- * again after the chart changed or the page was read again. */
+/** Ensure the Chart of accounts is on its "All" tab so every active account row is visible. */
 export async function showWholeChart(page: Page): Promise<void> {
   const chart = page.locator(".rt-chart-groups");
   await expect(chart).toBeVisible();
-  const closed = chart.locator('.rt-chart-group-head[aria-expanded="false"]');
-  while ((await closed.count()) > 0) await closed.first().click();
-  const more = chart.locator('.rt-chart-group-rest button[aria-expanded="false"]');
-  while ((await more.count()) > 0) await more.first().click();
+  const allTab = chart.getByRole("tab", { name: /^All\b/ });
+  if ((await allTab.count()) > 0 && (await allTab.getAttribute("aria-selected")) !== "true") {
+    await allTab.click();
+  }
 }
 
 /** An account's row in the chart, by its name. */

@@ -14,6 +14,7 @@ import { createEffect, createMemo, For, type JSX, on, Show } from "solid-js";
 import { AppLink, useGoTo } from "../../app-link";
 import { createKeyedLoader } from "../../loader";
 import { helpAudience } from "./audience";
+import { helpTopicHref } from "./pages";
 import { type HelpDocument, helpContentPath, topicFor, topicsByGroup } from "./topics";
 
 const words = {
@@ -29,9 +30,15 @@ const words = {
 
 const link = (props: IndexLinkProps): JSX.Element => <AppLink {...props} />;
 
-/** Help: every topic, under the place it belongs to. One link a row and nothing else on the page. */
+/** Help: every topic, under the place it belongs to. Hosted workspaces hand off to the public
+ * searchable docs at rastrata.com/help/; self-hosted copies render offline in-app Help. */
 export function HelpPage() {
-  const groups = topicsByGroup(helpAudience());
+  const audience = helpAudience();
+  if (audience === "hosted") {
+    window.location.replace(helpTopicHref(null, "hosted"));
+    return null;
+  }
+  const groups = topicsByGroup(audience);
   return (
     <section class="app-help" aria-labelledby="help-title">
       <PageHeader titleId="help-title" title={words.title} />
@@ -78,8 +85,15 @@ const allTopics = (): JSX.Element => (
 export function HelpTopicPage() {
   const params = useParams({ strict: false }) as () => { topic?: string };
   const location = useLocation();
+  const audience = helpAudience();
+  if (audience === "hosted") {
+    const id = params().topic ?? null;
+    const hash = location().hash ? `#${location().hash}` : "";
+    window.location.replace(helpTopicHref(id ? `${id}${hash}` : null, "hosted"));
+    return null;
+  }
   const go = useGoTo();
-  const topic = createMemo(() => topicFor(params().topic ?? "", helpAudience()));
+  const topic = createMemo(() => topicFor(params().topic ?? "", audience));
   const content = createKeyedLoader(
     () => {
       const found = topic();

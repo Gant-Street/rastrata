@@ -71,7 +71,7 @@ function leftLinks(): CloseLinks {
     reconcile: (accountId) => `/reconcile?account=${encodeURIComponent(accountId)}`,
     inbox: first("/inbox"),
     opening: first("/opening"),
-    stripe: first("/settings/stripe", "/stripe"),
+    stripe: first("/accounts/stripe", "/settings/stripe", "/stripe"),
     backups: first("/settings/backups", "/settings/backup", "/backups"),
   };
 }
@@ -161,13 +161,19 @@ export function PeriodsPage() {
     },
   });
   createEffect(() => {
+    const open = changes.change();
+    if (open?.operation === "reopen") setTab("closed");
+    else if (open?.operation === "close") setTab("now");
+  });
+  createEffect(() => {
     const id = focusAfter();
     if (id === undefined || changes.blocked()) return;
     setFocusAfter(undefined);
     // How far the books are closed is said in the first view: after a close or a reopening, that view is
-    // shown, so the line the cursor moves to is on the screen.
+    // shown, so the line the cursor moves to is on the screen. Wait a frame so the tab panel's `hidden`
+    // state has settled before moving focus into it.
     if (id === CLOSE_THROUGH_ID) setTab("now");
-    queueMicrotask(() => document.getElementById(id)?.focus());
+    requestAnimationFrame(() => document.getElementById(id)?.focus());
   });
   const checklists = createChecklists(client);
   const [variances, setVariances] = createSignal<ReadonlyMap<string, VarianceReport | null>>(

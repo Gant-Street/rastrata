@@ -1,4 +1,4 @@
-/** What Settings, Workspace does about taking the books away, as a state machine with no screen in it: ask the service to make the open export (a job that takes
+/** What the foot of Settings, Business does about taking the books away, as a state machine with no screen in it: ask the service to make the open export (a job that takes
  * as long as the book is big), then fetch it as one file and hand it to the browser to save. The Solid view (routes/settings/workspace.tsx) draws the state and calls
  * `run`; the tests drive it with stand-ins for the service and for saving. Nothing here knows about the DOM. */
 import type { BackupJob } from "@rastrata/application/client-contracts";
@@ -191,7 +191,7 @@ export class DeleteController {
     if (this.#running) return;
     const { account, workspace } = this.#options;
     if (!sameName(typed, workspace.name)) {
-      this.#set({ step: "failed", message: "Type the name of the workspace to delete it." });
+      this.#set({ step: "failed", message: "Type the name of the business to delete it." });
       return;
     }
     this.#running = true;

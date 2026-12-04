@@ -45,7 +45,7 @@ test("Help in the header opens the how-to for the page a person is on, and Back 
   // A page of several tools opens the tool's own topic; one with no how-to opens the list.
   await page.goto("/tax?tab=vendors");
   await expect(headerHelp(page)).toHaveAttribute("href", "/help/track-1099-vendors");
-  await page.goto("/settings/workspace");
+  await page.goto("/settings/bring-in");
   await expect(headerHelp(page)).toHaveAttribute("href", "/help");
   expect(errors).toEqual([]);
 });
@@ -78,10 +78,10 @@ test("the list has every topic under its place, one link a row, and a topic link
   await page.evaluate(() => {
     (window as unknown as { stayed?: boolean }).stayed = true;
   });
-  await page.locator(".rt-prose").getByRole("link", { name: "How Rastrata books Stripe" }).click();
+  await page.locator(".rt-prose").getByRole("link", { name: "Stripe payouts and fees" }).click();
   await expect(page).toHaveURL(/\/help\/stripe-booking$/);
   await expect(
-    page.getByRole("heading", { level: 1, name: "How Rastrata books Stripe" }),
+    page.getByRole("heading", { level: 1, name: "Stripe payouts and fees" }),
   ).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true);
   // The header's Help is the way back to the list from a topic.

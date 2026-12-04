@@ -5,6 +5,7 @@ import {
   type ReportOptions,
 } from "./reports.ts";
 import { accountActivity, verifyPopulation } from "./reports/activity.ts";
+import { amount as csvAmount, text as csvText } from "./reports/csv.ts";
 import { sanitizeMultilineText } from "./ingest/text.ts";
 import { bookView, ledgerView } from "./reports/ledger.ts";
 import { linksOf } from "./reports/ledger-links.ts";
@@ -2161,6 +2162,46 @@ export class ApplicationService {
     };
   }
 
+  async exportAccounts(asOf?: string) {
+    const listed = await this.accounts(asOf);
+    const codeById = new Map(listed.accounts.map((account) => [account.id, account.code]));
+    const ordered = [...listed.accounts].sort((a, b) =>
+      a.code.localeCompare(b.code, undefined, { numeric: true, sensitivity: "base" }),
+    );
+    const header = [
+      "Code",
+      "Name",
+      "Type",
+      "Parent code",
+      "Status",
+      "Balance",
+      "Opened on",
+      "Closed on",
+      "Cash flow",
+      "Tax line",
+      "Role",
+    ].map(csvText);
+    const rows = ordered.map((account) => [
+      csvText(account.code),
+      csvText(account.name),
+      csvText(account.role),
+      csvText(account.parentId ? (codeById.get(account.parentId) ?? account.parentId) : ""),
+      csvText(account.closedOn ? "Closed" : "Active"),
+      csvAmount(account.balance),
+      csvText(account.openedOn),
+      csvText(account.closedOn ?? ""),
+      csvText(account.tags.cashFlowClass ?? ""),
+      csvText(account.tags.taxLine ?? ""),
+      csvText(account.tags.roleKey ?? ""),
+    ]);
+    return {
+      filename: "chart-of-accounts.csv",
+      mediaType: "text/csv; charset=utf-8",
+      content: `${[header, ...rows].map((row) => row.join(",")).join("\r\n")}\r\n`,
+      count: ordered.length,
+    };
+  }
+
   /** Seal, retain and prepare (or commit) one kernel command under a durable action identity.
    * Slices that issue their own commands (calendar, close) use this, never the ledger directly. */
   async executeAction(
@@ -2435,6 +2476,60 @@ export class ApplicationService {
                   }
                 : account,
             ),
+          },
+          policies: state.policies,
+          quantizationPolicies: state.quantizationPolicies,
+          accountingPolicies: state.accountingPolicySnapshot.policies,
+        });
+      },
+      prepareOnly,
+      committer,
+    );
+  }
+
+  async reopenAccount(
+    input: {
+      actionId: string;
+      accountId: string;
+      effectiveOn: string;
+    },
+    prepareOnly = false,
+    committer?: Committer,
+  ) {
+    if (!input.accountId?.trim())
+      throw new ApplicationError("invalid_input", "Account id is required");
+    return this.executeAction(
+      input.actionId,
+      "reopenAccount",
+      input,
+      (state) => {
+        const existing = state.admissionSnapshot.accounts.find(
+          (account) => account.id === input.accountId,
+        );
+        if (!existing) throw new ApplicationError("account_not_found", "Account not found", 404);
+        if (!existing.closedOn)
+          throw new ApplicationError("account_not_closed", "Account is already open", 409);
+        const now = instant(new Date().toISOString());
+        return sealCommand({
+          id: commandId(input.actionId),
+          type: "replaceConfiguration",
+          protocolVersion: version,
+          bookId: state.identity.bookId,
+          expectedBookRevision: state.bookRevision,
+          expectedConfigurationRevision: state.configurationRevision,
+          actorId: this.actor,
+          issuedAt: now,
+          completedAt: now,
+          committedAt: now,
+          effectiveOn: localDate(input.effectiveOn),
+          periods: state.periods,
+          admissionSnapshot: {
+            ...state.admissionSnapshot,
+            accounts: state.admissionSnapshot.accounts.map((account) => {
+              if (account.id !== existing.id) return account;
+              const { closedOn: _closedOn, ...rest } = account;
+              return { ...rest, postingAllowed: true };
+            }),
           },
           policies: state.policies,
           quantizationPolicies: state.quantizationPolicies,

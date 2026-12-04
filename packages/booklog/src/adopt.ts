@@ -1,5 +1,6 @@
+import { listAll } from "./assert.ts";
 import { parseEntry } from "./entry.ts";
-import { MAX_LIST, type BookKeys, type ObjectStore } from "./objectstore.ts";
+import type { BookKeys, ObjectStore } from "./objectstore.ts";
 import { decodeSegment } from "./segment.ts";
 import { listSnapshotSeqs } from "./snapshot.ts";
 import type { LogTier } from "./tier.ts";
@@ -53,15 +54,10 @@ export async function adoptFromBulk(options: AdoptOptions): Promise<AdoptOutcome
     );
 
   const ranges: { key: string; from: number; to: number }[] = [];
-  let after: string | undefined;
-  for (;;) {
-    const page = await bulk.list(keys.sealedPrefix, after, MAX_LIST);
-    for (const item of page.objects) {
-      const range = keys.rangeOfSealed(item.key);
-      if (range) ranges.push({ key: item.key, ...range });
-    }
-    if (!page.truncated) break;
-    after = page.objects[page.objects.length - 1]?.key;
+  const { objects } = await listAll(bulk, keys.sealedPrefix);
+  for (const item of objects) {
+    const range = keys.rangeOfSealed(item.key);
+    if (range) ranges.push({ key: item.key, ...range });
   }
   if (ranges.length === 0)
     throw new AdoptError(

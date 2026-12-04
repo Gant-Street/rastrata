@@ -45,62 +45,84 @@ export const permissionWords: Record<
 
 export const words = {
   title: "Agents",
-  intro: "Connect Claude Code, Codex or another agent to your books.",
+  intro: "Connect Claude, ChatGPT, or a coding agent to your books.",
+  introLocal: "Connect Claude Code, Codex, or another command-line agent to your books.",
 
-  // Access level. Three clean modes: draft for approval, read only, or auto (full access).
+  // Access level. Three clean modes: auto (full access), prepare for approval, or read only.
   choiceTitle: "Access level",
   choices: {
     draft: {
       name: "Prepare",
       label: "Prepare, for my approval",
       detail: "Reads and drafts entries. Nothing is posted until you accept it.",
-      ask: "Review this week’s transactions and show me what you would post.",
     },
     "read-only": {
       name: "Read only",
       label: "Read only",
       detail: "Reads balances, transactions and reports. Cannot change anything.",
-      ask: "How did last month go?",
     },
     auto: {
       name: "Auto",
       label: "Auto (full access)",
       detail: "Sets up, imports, posts, reconciles and closes periods. Every change is logged.",
-      ask: "Set up my books and migrate my history from Xero.",
     },
   },
 
-  // The one command.
-  commandTitle: "Run in your agent's folder",
-  getCommand: "Get the command",
-  gettingCommand: "Getting the command…",
-  codeOnce: "The code works once, for ten minutes.",
-  codeRanOut: "That code ran out.",
+  // Command-line connection (header CTA, modal, and local CLI card).
+  connectCli: "Connect CLI",
+  cliTitle: "Command line",
+  cliDialogTitle: "Connect command line",
+  cliDialogDescription: "Choose an access level, then run the one-time command in your terminal.",
+  cliDialogClose: "Close",
+  getCommand: "Get command",
+  gettingCommand: "Getting command…",
+  codeOnce: "This code works once, for ten minutes.",
+  codeRanOut: "That code expired.",
   nowConnected: (name: string) => `${name} is connected.`,
   another: "Connect another",
-  install: "Install the command line",
+  install: "Install CLI",
   copyCommand: "Copy",
   commandCopied: "Copied",
-  commandFailed: "The command could not be made. Try again.",
+  commandFailed: "The command could not be created. Try again.",
 
-  // Quiet prompt hint under the command.
-  askTitle: "Try asking",
-  askHint: (prompt: string) => `Try asking: “${prompt}”`,
+  // Remote MCP server card (Claude, ChatGPT, Claude Code).
+  mcpTitle: "MCP server",
+  mcpClients: "Claude, ChatGPT, Claude Code",
+  mcpSteps: [
+    "In Claude, open Connectors and add a custom connector. In ChatGPT, enable Developer mode under Apps & Connectors and create an app.",
+    "Paste the URL above, or add it in Claude Code as an HTTP MCP server.",
+    "Sign in to Rastrata to pick your business and access level.",
+  ] as readonly string[],
 
-  // What is connected.
+  // OAuth consent screen.
+  oauthTitle: (name: string) => `Connect ${name}`,
+  oauthSubtitle: (name: string) => `Choose what ${name} may do in your books.`,
+  oauthBusiness: "Business",
+  oauthAllow: (name: string) => `Allow ${name}`,
+  oauthAllowing: "Connecting…",
+  oauthCancel: "Cancel",
+  oauthSignedInAs: "Signed in as",
+  oauthExpiry: "Expires in 90 days",
+  oauthNoBusiness: "Create a business in Rastrata first, then try connecting again.",
+  oauthOpenApp: "Open Rastrata",
+
+  // Connected agents table.
   connectedTitle: "Connected",
+  colAgent: "Agent",
+  colAccess: "Access",
+  colLastUsed: "Last used",
   connectedEmpty: "No agents connected yet.",
   connectedLoading: "Reading what is connected…",
   connectedFailed: "What is connected could not be read",
   retry: "Try again",
-  used: (age: string) => `Used ${age}`,
-  notUsed: "Not used yet",
+  used: (age: string) => age,
+  notUsed: "Never",
   ends: (date: string) => `Ends ${date}`,
   ended: (date: string) => `Ended ${date}`,
   disconnect: "Disconnect",
   disconnectFor: (name: string) => `Disconnect ${name}`,
   disconnecting: "Disconnecting…",
-  changes: "What agents changed",
+  changes: "Agent activity",
 
   // Disconnecting.
   disconnectTitle: (name: string) => `Disconnect ${name}?`,

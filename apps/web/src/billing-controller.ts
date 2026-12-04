@@ -72,7 +72,7 @@ export function inWords(billing: BillingSummary): Headline {
         headline: `Your trial has ${days} ${plural(days, "day", "days")} left`,
         detail: `Everything works during the trial and no card is needed. It ends on ${
           billing.trialEndsAt ? formatDate(billing.trialEndsAt) : "the day shown"
-        }. After that this workspace is read-only until it is subscribed: you can still read your books and export them.`,
+        }. After that these books are read-only until a subscription starts: you can still read your books and export them.`,
       };
     }
     case "active": {
@@ -82,7 +82,7 @@ export function inWords(billing: BillingSummary): Headline {
           headline: "Subscribed, and ending",
           detail: `This subscription will not renew. It ends on ${
             billing.periodEnd ? formatDate(billing.periodEnd) : "the end of the period"
-          }, and then this workspace is read-only.`,
+          }, and then these books are read-only.`,
         };
       return {
         headline: "Subscribed",
@@ -95,16 +95,16 @@ export function inWords(billing: BillingSummary): Headline {
       return {
         headline: "Your last payment did not go through",
         detail:
-          "Stripe will try the card again. If it keeps failing, the subscription ends and this workspace becomes read-only. Update the card to avoid that.",
+          "Stripe will try the card again. If it keeps failing, the subscription ends and these books become read-only. Update the card to avoid that.",
       };
     case "read_only":
       return {
-        headline: "This workspace is read-only",
+        headline: "These books are read-only",
         detail:
           "You can read your books and export them. Subscribing lets you post, import and change things again. Nothing has been deleted.",
       };
     case "complimentary":
-      return { headline: "This workspace is not billed", detail: null };
+      return { headline: "This business is not billed", detail: null };
   }
 }
 
@@ -208,7 +208,7 @@ export class BillingController {
     const { control } = this.#options;
     const id = control.scope();
     if (id === null) {
-      this.#fail("No workspace is open.");
+      this.#fail("No business is open.");
       return null;
     }
     const [detail, answer] = await Promise.all([control.workspace(id), control.billing(id)]);
@@ -254,7 +254,7 @@ export class BillingController {
             : `One subscription covers all ${ownedWorkspaces} businesses you own (${ownedWorkspaces} of ${workspaceLimit} included).`
           : `One subscription covers all ${ownedWorkspaces} ${plural(ownedWorkspaces, "business", "businesses")} you own.`
         : "One subscription covers all businesses you own."
-      : "Billing for this workspace is managed by its billing owner.";
+      : "Billing for this business is managed by its billing owner.";
     return {
       workspace,
       role,
@@ -290,7 +290,7 @@ export class BillingController {
       if (done.value.completed) this.#options.onChanged?.();
       return this.#say(
         done.value.completed
-          ? { notice: "Thank you. This workspace is subscribed." }
+          ? { notice: "Thank you. This business is subscribed." }
           : { notice: "The checkout was not finished. Nothing was charged." },
       );
     }
@@ -355,7 +355,7 @@ export function bannerFor(workspace: WorkspaceSummary | null | undefined): Banne
         title: `${days} ${plural(days, "day", "days")} left in your trial`,
         text: owner
           ? "Subscribe to keep editing after it ends."
-          : "An owner of this workspace can subscribe to keep editing after it ends.",
+          : "An owner of this business can subscribe to keep editing after it ends.",
         link: owner ? "Subscribe" : "Billing",
       };
     }
@@ -366,8 +366,8 @@ export function bannerFor(workspace: WorkspaceSummary | null | undefined): Banne
         tone: "info",
         title: "Your subscription will not renew",
         text: owner
-          ? `It ends on ${ends}, and then your owned workspaces become read-only.`
-          : `It ends on ${ends}, and then this workspace becomes read-only.`,
+          ? `It ends on ${ends}, and then the books of every business you own become read-only.`
+          : `It ends on ${ends}, and then these books become read-only.`,
         link: owner ? "Manage subscription" : "Billing",
       };
     }
@@ -377,16 +377,16 @@ export function bannerFor(workspace: WorkspaceSummary | null | undefined): Banne
         title: "Your last payment did not go through",
         text: owner
           ? "Update the card to keep editing."
-          : "An owner of this workspace needs to update the card to keep it editable.",
+          : "An owner of this business needs to update the card to keep it editable.",
         link: owner ? "Update the card" : "Billing",
       };
     case "read_only":
       return {
         tone: "attention",
-        title: "This workspace is read-only",
+        title: "These books are read-only",
         text: owner
           ? "You can read and export your books. Subscribe to edit again."
-          : "You can read and export your books. An owner of this workspace can subscribe to edit again.",
+          : "You can read and export your books. An owner of this business can subscribe to edit again.",
         link: owner ? "Subscribe" : "Billing",
       };
     default:

@@ -36,6 +36,7 @@ export const APPLICATION_API_VERSION = "rastrata-application-v1";
 const corePreparedPermissions: Readonly<Record<string, BusinessPermission>> = {
   createAccount: "configure",
   changeAccount: "configure",
+  reopenAccount: "configure",
   postDraft: "post",
   reverseJournal: "correct",
   closePeriod: "close",
@@ -213,6 +214,10 @@ const coreDefinitions: Readonly<Record<string, Schema>> = {
     close: { type: "boolean" },
     effectiveOn: date,
   }),
+  AccountReopenInput: object({
+    accountId: id,
+    effectiveOn: date,
+  }),
   ReverseInput: object({
     journalId: id,
     accountingDate: date,
@@ -266,6 +271,12 @@ const coreDefinitions: Readonly<Record<string, Schema>> = {
     },
     ["currency", "configurationRevision", "suggestedEffectiveOn", "accounts"],
   ),
+  AccountExport: object({
+    filename: text(200),
+    mediaType: text(100),
+    content: { type: "string", maxLength: 16_000_000 },
+    count: { type: "integer", minimum: 0 },
+  }),
   DraftPage: object({
     count: { type: "integer", minimum: 0 },
     page,
@@ -617,6 +628,14 @@ const coreOperations: readonly OperationDefinition[] = [
     "AccountList",
   ),
   operation(
+    "accounts.export",
+    "Export the chart of accounts, statuses, balances and tags as a spreadsheet-safe CSV file.",
+    "read",
+    "Empty",
+    false,
+    "AccountExport",
+  ),
+  operation(
     "accounts.prepareCreate",
     "Prepare and review a new account before changing the chart.",
     "configure",
@@ -629,6 +648,14 @@ const coreOperations: readonly OperationDefinition[] = [
     "Prepare an account rename or closure under existing accounting rules.",
     "configure",
     "AccountChangeInput",
+    true,
+    "PreparedOperation",
+  ),
+  operation(
+    "accounts.prepareReopen",
+    "Prepare reopening a closed account on a prospective effective date so it can accept new entries again.",
+    "configure",
+    "AccountReopenInput",
     true,
     "PreparedOperation",
   ),

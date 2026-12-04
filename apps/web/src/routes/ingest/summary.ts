@@ -12,6 +12,7 @@ import type { AccountChoiceItem, BankTileData, BankTileLinks } from "@rastrata/u
 import { createMemo, createRoot } from "solid-js";
 import { BrowserApplicationClient } from "../../application-client";
 import { capabilities, has } from "../../capabilities";
+import { currentEpoch } from "../../held";
 import { createLoader } from "../../loader";
 import { STATEMENT_BALANCE_PROVIDERS } from "../reconcile/figures";
 
@@ -105,6 +106,8 @@ function accountTiles(reads: BankingReads): BankTileData[] {
   const tiles: BankTileData[] = [];
   for (const row of reads.status.accounts) {
     if (!row.tracked) continue;
+    const chartAccount = byId.get(row.account.id);
+    if (chartAccount?.closedOn) continue;
     const sources = reads.inbox.sources.filter(
       (source) => source.ledgerAccountId === row.account.id,
     );
@@ -224,12 +227,12 @@ export function buildBanking(reads: BankingReads): BankingRead {
   };
 }
 
-/** Where a tile goes: a bank or card account opens its own transactions; Stripe opens Stripe's page,
- * where it is connected, set up and read. */
+/** Where a tile goes: a bank or card account opens its own transactions; Stripe opens its payouts. Connecting
+ * Stripe is done in Settings. */
 export const bankTileLinks: BankTileLinks = {
   open: (tile) =>
     tile.kind === "stripe"
-      ? "/settings/stripe"
+      ? "/accounts/stripe"
       : `/ledger?accountId=${encodeURIComponent(tile.accountId)}`,
   connect: () => "/settings/stripe",
 };
@@ -278,10 +281,14 @@ function peekBanking(client: BrowserApplicationClient): BankingRead | undefined 
  * owner; `bankingSummary()` is the one the application shares. */
 export function createBankingSummary(client: BrowserApplicationClient): BankingSummary {
   let finishedAt = 0;
+  let loadedEpoch = -1;
   const reads = createLoader(
     async () => {
+      const epoch = currentEpoch();
       try {
-        return await readBanking(client);
+        const result = await readBanking(client);
+        loadedEpoch = epoch;
+        return result;
       } finally {
         finishedAt = Date.now();
       }
@@ -297,7 +304,12 @@ export function createBankingSummary(client: BrowserApplicationClient): BankingS
     refreshing: () => reads.loading(),
     toReview: () => reads.value()?.toReview,
     reload: async (maxAgeMs = 0) => {
-      if (maxAgeMs > 0 && (reads.loading() || Date.now() - finishedAt < maxAgeMs)) return;
+      if (
+        maxAgeMs > 0 &&
+        loadedEpoch === currentEpoch() &&
+        (reads.loading() || Date.now() - finishedAt < maxAgeMs)
+      )
+        return;
       await reads.reload();
     },
   };
@@ -322,7 +334,7 @@ export function bankingSummary(): BankingSummary {
   // Every successful write of the application says so (the shell re-reads its tab counts on it); what is
   // waiting, and the balances, may have moved, so the tiles read again.
   if (typeof window !== "undefined")
-    window.addEventListener("rastrata:write", () => void made.reload(1_000));
+    window.addEventListener("rastrata:write", () => void made.reload());
   return made;
 }
 

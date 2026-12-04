@@ -188,7 +188,7 @@ test("the list is still drawn when who is signed in cannot be read: the person's
 test("with no workspace open, or a list that cannot be read, the page says so; a list that cannot be read again leaves the one on the screen", async () => {
   const none = setUp({ scope: null });
   await none.controller.load();
-  expect(none.controller.state).toEqual({ step: "problem", message: "No workspace is open." });
+  expect(none.controller.state).toEqual({ step: "problem", message: "No business is open." });
 
   let fail = true;
   const failing = setUp({ read: () => (fail ? no(503, "unavailable", "Try again.") : undefined) });
@@ -275,9 +275,14 @@ test("while a code shows, the page asks whether it was used: the agent that used
   expect(view().connected).toBe("Agent on studio-mac");
   expect(view().announcement).toBe("Agent on studio-mac is connected");
   expect(view().rows.map((row) => row.name)).toContain("Agent on studio-mac");
+  // Reopening the Connect CLI dialog clears the completed notice while keeping any active code untouched.
+  controller.resetConnect();
+  expect(view().connected).toBeNull();
   // Asking for another clears what was said about the last.
   await controller.getCommand();
   expect(view().connected).toBeNull();
+  controller.resetConnect();
+  expect(view().code).not.toBeNull();
 });
 
 test("a code that ran out is taken off the screen, and the page says so until another is asked for", async () => {

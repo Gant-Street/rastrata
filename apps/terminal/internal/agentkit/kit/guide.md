@@ -1210,8 +1210,10 @@ Each tool is one operation of the application. From the command line, `rastrata 
 | `rastrata_configure_book` | `book.configure` | configure | yes |
 | `rastrata_get_capabilities` | `capabilities.get` | read | no |
 | `rastrata_list_accounts` | `accounts.list` | read | no |
+| `rastrata_export_accounts` | `accounts.export` | read | no |
 | `rastrata_prepare_account` | `accounts.prepareCreate` | configure | yes |
 | `rastrata_prepare_account_change` | `accounts.prepareChange` | configure | yes |
+| `rastrata_prepare_account_reopen` | `accounts.prepareReopen` | configure | yes |
 | `rastrata_get_source` | `sources.get` | read | no |
 | `rastrata_list_sources` | `sources.list` | read | no |
 | `rastrata_list_drafts` | `drafts.list` | read | no |

@@ -184,7 +184,7 @@ describe("the accountant pack", () => {
       pack.files.find((file: Json) => file.path === "journal.csv").content,
       "Journal ID",
     );
-    const zelle = rows.filter((row) => row["Narration"].includes("ZELLE"));
+    const zelle = rows.filter((row) => row.Narration.includes("ZELLE"));
     expect(zelle.length).toBeGreaterThan(0);
     for (const row of zelle) {
       expect(row["Imported from"]).toBe("csv");
@@ -198,7 +198,7 @@ describe("the accountant pack", () => {
       expect(row["Source content hash"]).toMatch(/^[0-9a-f]{64}$/);
     }
     // Typed in by hand: nothing recorded, and the pack does not pretend otherwise.
-    const typed = rows.filter((row) => row["Narration"] === "Typed in by hand");
+    const typed = rows.filter((row) => row.Narration === "Typed in by hand");
     expect(typed).toHaveLength(2);
     for (const row of typed) {
       expect(row["Imported from"]).toBe("");

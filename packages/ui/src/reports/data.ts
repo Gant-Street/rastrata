@@ -210,25 +210,29 @@ export interface AccountActivityData {
   }[];
 }
 
-/** One month of a by-month report: the dates it covers (the range's own at either end, when the range
- * starts or ends inside a month) and the report the service made for exactly those dates. */
+/** One column of a by-month or by-quarter report: the dates it covers (the range's own at either
+ * end, when the range starts or ends inside a period) and the report the service made for exactly
+ * those dates. */
 export interface MonthColumn<T> {
-  /** "2026-03". */
+  /** "2026-03" for a month, or "2026-Q1" for a quarter. */
   readonly month: string;
+  /** Optional display heading (e.g. "Q1 2026"); when omitted, `month` is formatted as a short month. */
+  readonly label?: string | undefined;
   readonly from: string;
   readonly to: string;
-  /** True when the range covers only part of the month. */
+  /** True when the range covers only part of the period. */
   readonly partial: boolean;
-  /** True when `to` is the month's last day. */
+  /** True when `to` is the period's last day. */
   readonly endsMonth: boolean;
   readonly data: T;
 }
 
-/** A report by month: one read for the whole range and one for each month in it, all of them read at
- * the same book revision, so the columns and the total agree to the cent. */
+/** A report by month or by quarter: one read for the whole range and one for each period in it, all
+ * of them read at the same book revision, so the columns and the total agree to the cent. */
 export interface MonthlyReports<T> {
   readonly total: T;
   readonly months: readonly MonthColumn<T>[];
+  readonly granularity?: "month" | "quarter" | undefined;
 }
 
 /** Where an amount links to. The application owns its addresses; the views only ask. `span` says

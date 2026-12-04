@@ -416,7 +416,7 @@ test("the page behind the dialog shows the entry once it is posted, without a re
   await expect(table).toContainText("Behind the dialog");
 });
 
-test("Business settings: the name, the date format, account numbers and what Accept does", async ({
+test("Settings: the name on Business; the date format, account numbers and what Accept does on Accounting", async ({
   page,
   request,
 }) => {
@@ -424,11 +424,24 @@ test("Business settings: the name, the date format, account numbers and what Acc
   await expect(page.getByRole("heading", { level: 1, name: "Business" })).toBeVisible();
   const name = page.getByLabel("Business name");
   await expect(name).toHaveValue("Entries Co");
-  const save = page.getByRole("button", { name: "Save changes" });
-  // Nothing changed, nothing to save.
-  await expect(save).toBeDisabled();
+  // Nothing changed, nothing to save; and the page has one way to save.
+  await expect(page.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /^Save/ })).toHaveCount(1);
   await name.fill("Willow Lane Studio");
-  await expect(save).toBeEnabled();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+  // The header carries the new name without a reload.
+  await expect(page.getByText("Willow Lane Studio").first()).toBeVisible();
+
+  // How the books read is the next page of Settings.
+  await page
+    .getByRole("navigation", { name: "Settings" })
+    .getByRole("link", { name: "Accounting" })
+    .click();
+  await expect(page.getByRole("heading", { level: 1, name: "Accounting" })).toBeVisible();
+  const save = page.getByRole("button", { name: "Save changes" });
+  await expect(save).toBeDisabled();
+  await expect(page.getByRole("button", { name: /^Save/ })).toHaveCount(1);
   // Each choice that needs one shows what it looks like, written by the formatter every screen uses; the
   // year-first choice says what it is in words, because a year-month-day date is not shown as text.
   await page.getByRole("combobox", { name: "Date format" }).click();
@@ -447,8 +460,7 @@ test("Business settings: the name, the date format, account numbers and what Acc
   await page.getByRole("option", { name: /draft/ }).click();
   await save.click();
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
-  // The header carries the new name without a reload, and the book holds it.
-  await expect(page.getByText("Willow Lane Studio").first()).toBeVisible();
+  // The book holds both pages' changes.
   const book = await api(request, "book.get", {});
   expect(book.setup.name).toBe("Willow Lane Studio");
   expect(book.settings).toEqual({
@@ -456,10 +468,12 @@ test("Business settings: the name, the date format, account numbers and what Acc
     showAccountNumbers: true,
     acceptMode: "draft",
   });
-  // It is the book's: a reload shows the same.
+  // It is the book's: a reload shows the same, on each page.
   await page.reload();
-  await expect(page.getByLabel("Business name")).toHaveValue("Willow Lane Studio");
   await expect(page.getByRole("checkbox", { name: /Show account numbers/ })).toBeChecked();
+  await expect(page.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  await page.goto("/settings");
+  await expect(page.getByLabel("Business name")).toHaveValue("Willow Lane Studio");
   await expect(page.getByRole("button", { name: "Save changes" })).toBeDisabled();
   // And every date in the app is written the way it chose: the closed-month test's entry is dated March 10.
   await page.goto("/journal");

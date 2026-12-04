@@ -231,7 +231,10 @@ test("register search, sorting, pagination, selection and empty recovery are fun
   await page.getByRole("checkbox", { name: "Select page", exact: true }).locator("..").click();
   await expect(page.getByText("4 selected across pages", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Next page" }).click();
-  await expect(page.getByText("Page 2 of 2", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Page 2 of 2", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   await page.getByRole("button", { name: "Review selected" }).click();
   await expect(page.getByRole("status").filter({ hasText: /\S/ })).toContainText("JRN-0044");
   const search = page.getByRole("searchbox", { name: "Search transactions" });

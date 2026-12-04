@@ -352,11 +352,13 @@ test("the owner asks to watch Other expenses from the chart, and the chart says 
   await expect(page.getByRole("menuitem", { name: "Stop watching this account" })).toBeVisible();
   await page.keyboard.press("Escape");
 
-  // The chart says it is watched, under the account's name.
+  // Active Chart of accounts rows keep to code, name and balance: watch status lives in the account's Details tab.
+  await page.getByRole("tab", { name: "Details", exact: true }).click();
+  await expect(page.locator(".rt-account-details")).toContainText("Watched at month end");
+  await shot(page, "chart-watched");
   await page.goto("/accounts");
   await showWholeChart(page);
-  await expect(chartRow(page, "Other expenses").getByText("Watched at month end")).toBeVisible();
-  await shot(page, "chart-watched");
+  await expect(chartRow(page, "Other expenses").getByText("Watched at month end")).toHaveCount(0);
 });
 
 test("Close the books says how much has collected, from how many transactions and who took the most, and links to them", async ({
@@ -411,7 +413,7 @@ test("Close the books says how much has collected, from how many transactions an
   await expect(page.getByRole("heading", { name: "Transactions", level: 1 })).toBeVisible();
   await expect(journalRegister(page)).toBeVisible();
   // The list opens on that account and that month, and says so.
-  await expect(page).toHaveURL(/\/journal\?accountId=6290/);
+  await expect(page).toHaveURL(/\/journal\?.*accountId=6290/);
   await expect(page.getByRole("combobox", { name: "Account" })).toHaveValue("Other expenses");
   await expect(page.getByLabel("From")).toHaveValue(shown.dateBox("2026-01-01"));
   await expect(page.getByLabel("To")).toHaveValue(shown.dateBox("2026-01-31"));

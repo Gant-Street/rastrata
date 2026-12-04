@@ -21,7 +21,7 @@ export interface SearchHitView {
   readonly id: string;
   readonly label: string;
   readonly detail?: string | undefined;
-  readonly kind: "transaction" | "review" | "account" | "page" | "action";
+  readonly kind: "transaction" | "review" | "payee" | "account" | "page" | "action";
 }
 
 /** The results of one source, under its own heading. A group still being read, or one that could not

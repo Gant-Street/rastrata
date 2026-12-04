@@ -12,7 +12,7 @@ export const banksWords = {
   onlyOwner: "Only an owner can connect a bank.",
   unavailable: "A bank cannot be connected just now.",
   atLimit: (limit: number) =>
-    `This workspace has ${limit} bank accounts connected, which is all it can have. Disconnect one to connect another.`,
+    `This business has ${limit} bank accounts connected, which is all it can have. Disconnect one to connect another.`,
   accountsTitle: "Connected accounts",
   accountsCaption: (workspace: string) => `Bank accounts connected to ${workspace}`,
   none: "No bank is connected yet.",
@@ -50,6 +50,6 @@ export const banksWords = {
     "These were not brought in, because their figures could not be read exactly. Nothing was guessed.",
   notes: "Worth knowing",
   notHere: "Bank accounts are not here",
-  notHereBody: "This page is for a workspace on the service with accounts.",
+  notHereBody: "This page is for a business on the service with accounts.",
   seeOnly: "You can see these accounts. An owner or an administrator chooses what happens to them.",
 };

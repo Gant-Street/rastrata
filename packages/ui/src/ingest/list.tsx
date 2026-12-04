@@ -3,6 +3,7 @@ import { createEffect, createMemo, createUniqueId, For, on, Show, type JSX } fro
 import { RowCheck } from "../row-check";
 import { PageSkeleton } from "../skeleton";
 import { Button } from "../button";
+import { formatTransactionDescription } from "../entries/display";
 import { undoWords } from "../entries/words";
 import { formatDate, formatMoneyAbsolute, isNegativeMoney } from "../format";
 import { Paperclip, TriangleAlert } from "../icons";
@@ -523,7 +524,11 @@ export function InboxList(props: {
                             }}
                           >
                             <span class="rt-inbox-clamp rt-inbox-text">
-                              <bdi>{item.line.counterparty?.trim() || item.line.description}</bdi>
+                              <bdi>
+                                {formatTransactionDescription(
+                                  item.line.counterparty?.trim() || item.line.description,
+                                )}
+                              </bdi>
                             </span>
                           </button>
                           <span class="rt-inbox-muted rt-inbox-source">
@@ -541,9 +546,11 @@ export function InboxList(props: {
                             <Show when={(item.line.attachments?.length ?? 0) > 0}>
                               <span class="rt-inbox-receipt-ind">
                                 <Paperclip aria-hidden="true" />
-                                {(item.line.attachments?.length ?? 0) === 1
-                                  ? "Receipt"
-                                  : `${item.line.attachments?.length} receipts`}
+                                <span class="rt-inbox-receipt-text">
+                                  {(item.line.attachments?.length ?? 0) === 1
+                                    ? "Receipt"
+                                    : `${item.line.attachments?.length} receipts`}
+                                </span>
                               </span>
                             </Show>
                             <Show when={item.reconciled}>

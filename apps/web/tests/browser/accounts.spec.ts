@@ -273,9 +273,9 @@ async function setUpBook(page: Page, name = "Acme Books"): Promise<string> {
 async function startOut(page: Page, request: APIRequestContext, address: string, name: string) {
   await page.goto(`${base}/`);
   await signUp(page, request, address);
-  await expect(gateHeading(page, "Create your workspace")).toBeVisible();
-  await page.getByLabel("Workspace name").fill(name);
-  await page.getByRole("button", { name: "Create workspace" }).click();
+  await expect(gateHeading(page, "Add your business")).toBeVisible();
+  await page.getByLabel("Business name").fill(name);
+  await page.getByRole("button", { name: "Add business" }).click();
   await expect(page.locator("#main")).toBeVisible();
   const workspace = await setUpBook(page, name);
   await page.reload();
@@ -355,14 +355,14 @@ test("a stranger sees only the sign-in page, signs up with an emailed code, make
   await enterCode(page, right);
 
   // Nobody has a workspace yet: the page asks for one.
-  await expect(gateHeading(page, "Create your workspace")).toBeVisible();
+  await expect(gateHeading(page, "Add your business")).toBeVisible();
   await scan(page, "the workspace page");
-  await page.getByLabel("Workspace name").fill("Acme Books");
-  await page.getByRole("button", { name: "Create workspace" }).click();
+  await page.getByLabel("Business name").fill("Acme Books");
+  await page.getByRole("button", { name: "Add business" }).click();
 
   // In the application: its shell, and every request for data carries a signed token.
   await expect(page.locator("#main")).toBeVisible();
-  await expect(gateHeading(page, "Create your workspace")).toHaveCount(0);
+  await expect(gateHeading(page, "Add your business")).toHaveCount(0);
   await expect.poll(() => watched.data.length).toBeGreaterThan(0);
   expect(
     watched.data.every((request) =>
@@ -381,9 +381,9 @@ test("a reload stays in the application, with no sign-in page in between; the st
   // Each test has a browser context of its own, so this one signs up a person of its own.
   await page.goto(`${base}/`);
   await signUp(page, context.request, "carol@example.com");
-  await expect(gateHeading(page, "Create your workspace")).toBeVisible();
-  await page.getByLabel("Workspace name").fill("Second Co");
-  await page.getByRole("button", { name: "Create workspace" }).click();
+  await expect(gateHeading(page, "Add your business")).toBeVisible();
+  await page.getByLabel("Business name").fill("Second Co");
+  await page.getByRole("button", { name: "Add business" }).click();
   await expect(page.locator("#main")).toBeVisible();
   // The page is read again from the server: the application, straight away (the hint cookie), and the sign-in page is never in the document.
   const response = await page.reload();
@@ -878,9 +878,9 @@ test("an invitation's link opens the sign-in page, the person signs in with the 
   const watched = await watch(page);
   await page.goto(`${base}/`);
   await signUp(page, context.request, "olive@example.com");
-  await expect(gateHeading(page, "Create your workspace")).toBeVisible();
-  await page.getByLabel("Workspace name").fill("Olive Ltd");
-  await page.getByRole("button", { name: "Create workspace" }).click();
+  await expect(gateHeading(page, "Add your business")).toBeVisible();
+  await page.getByLabel("Business name").fill("Olive Ltd");
+  await page.getByRole("button", { name: "Add business" }).click();
   await expect(page.locator("#main")).toBeVisible();
 
   // The owner sets the book up and invites an accountant (the Members page does this in a later test; here the control plane's route is asked directly).
@@ -908,7 +908,7 @@ test("an invitation's link opens the sign-in page, the person signs in with the 
   await expect(
     bob.getByText("Signed in as").or(bob.getByText("You are signed in as")),
   ).toBeVisible();
-  await bob.getByRole("button", { name: "Accept and open the workspace" }).click();
+  await bob.getByRole("button", { name: "Accept and open the business" }).click();
   await expect(bob.locator("#main")).toBeVisible();
   // Bob is in the book Olive set up: the business name is in the header.
   await expect(bob.getByText("Acme Books").first()).toBeVisible();
@@ -939,9 +939,9 @@ test("inside, the account menu says who is signed in and as what, Members is in 
   await expect(menu).toBeHidden();
   const switcher = page
     .locator("header.app-header")
-    .getByRole("button", { name: /^Switch workspace/ });
+    .getByRole("button", { name: /^Switch business/ });
   await switcher.click();
-  await expect(page.getByRole("menuitem", { name: "All workspaces" })).toHaveAttribute(
+  await expect(page.getByRole("menuitem", { name: "All businesses" })).toHaveAttribute(
     "href",
     "/start?choose=1",
   );
@@ -956,11 +956,10 @@ test("inside, the account menu says who is signed in and as what, Members is in 
   // to verify: the open export is on the Workspace page.
   await expect(settings.getByRole("link", { name: "Agents" })).toBeVisible();
   await expect(settings.getByRole("link", { name: "Backups and export" })).toHaveCount(0);
-  // Workspace (the export, and deleting it) is opened from the last line of Business.
+  // Export and Danger zone (Delete workspace) sit directly at the bottom of Business (no hidden Workspace button).
   await expect(settings.getByRole("link", { name: "Workspace" })).toHaveCount(0);
-  await expect(
-    page.getByRole("main").getByRole("link", { name: "Export or delete this workspace" }),
-  ).toHaveAttribute("href", "/settings/workspace");
+  await expect(page.getByRole("button", { name: "Export your books" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Delete business" })).toBeVisible();
   await page.goto(`${base}/`);
   // A new book: the one thing to do is to import a statement, since this service connects no bank.
   await expect(page.getByRole("heading", { name: "Import a statement to start" })).toBeVisible();
@@ -985,25 +984,28 @@ test("inside, the account menu says who is signed in and as what, Members is in 
   await expect(page.getByText("There are no backups to make here")).toBeVisible();
   await expect(page.getByRole("link", { name: "Export your books" })).toHaveAttribute(
     "href",
-    "/settings/workspace",
+    "/settings",
   );
 
-  // Members: the owner, alone, who cannot leave, and the form that asks someone in.
+  // Members: tabular ledger with the owner alone (cannot leave), and Invite member CTA in the PageHeader.
   await page.goto(`${base}/settings/members`);
   await expect(page.getByRole("heading", { level: 1, name: "Members" })).toBeVisible();
-  const people = page.getByRole("list", { name: "People who can open Dora Studio" });
-  const me = people.getByRole("listitem").filter({ hasText: "dora@example.com" });
+  const people = page.getByRole("table", { name: "People who can open Dora Studio" });
+  const me = people.getByRole("row").filter({ hasText: "dora@example.com" });
   await expect(me).toContainText("You");
   await expect(me).toContainText("Owner");
   await expect(me.getByRole("button")).toHaveCount(0);
   await expect(page.getByText("You are the only owner.")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Invite someone" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Invite member" })).toBeVisible();
   await scan(page, "the members page");
 
-  // Workspace: the owner takes the books away as one file. The browser is given a zip named for the export; it tests clean, and is a whole export.
+  // The foot of Business: the owner takes the books away as one file. The browser is given a zip named for the export; it tests clean, and is a whole export.
+  // The old address of the Workspace page (a bookmark) opens Business.
   await page.goto(`${base}/settings/workspace`);
-  await expect(page.getByRole("heading", { level: 1, name: "Workspace" })).toBeVisible();
-  await scan(page, "the workspace page");
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Business" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Export your books" })).toBeVisible();
+  await scan(page, "the business page");
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     page.getByRole("button", { name: "Export your books" }).click(),
@@ -1025,10 +1027,10 @@ test("inside, the account menu says who is signed in and as what, Members is in 
 
   // Workspaces: the list, with the one that is open and the form for another.
   await switcher.click();
-  await page.getByRole("menuitem", { name: "All workspaces" }).click();
-  await expect(gateHeading(page, "Choose a workspace")).toBeVisible();
+  await page.getByRole("menuitem", { name: "All businesses" }).click();
+  await expect(gateHeading(page, "Choose a business")).toBeVisible();
   await expect(page.getByRole("button", { name: "Open Dora Studio" })).toBeVisible();
-  await page.getByLabel("Workspace name").fill("Dora Two");
+  await page.getByLabel("Business name").fill("Dora Two");
   // It is a workspace of its own, with no book yet: the setup screen, at once, even while the book is slow to
   // answer (no skeleton of Home in between), and still there, with what was typed, when it does.
   const slow = async (route: import("@playwright/test").Route) => {
@@ -1036,7 +1038,7 @@ test("inside, the account menu says who is signed in and as what, Members is in 
     await route.continue().catch(() => undefined);
   };
   await page.route("**/v1/book.get", slow);
-  await page.getByRole("button", { name: "Create workspace" }).click();
+  await page.getByRole("button", { name: "Add business" }).click();
   await expect(page.locator("#main")).toBeVisible();
   await expect(page.getByRole("heading", { name: /set up/i }).first()).toBeVisible({
     timeout: 2_000,
@@ -1074,19 +1076,24 @@ test("the owner asks someone in from the Members page, they accept, the owner ch
   await startOut(page, context.request, "erin@example.com", "Erin Ltd");
   await page.goto(`${base}/settings/members`);
 
-  // An address that is not one is told so; a good one is sent a link.
-  await page.getByLabel("Email address").fill("not an address");
-  await page.getByRole("button", { name: "Send invitation" }).click();
+  // Open the Invite member dialog: an invalid address is flagged inside the modal; a good one closes it and lists the invite.
+  await page.getByRole("button", { name: "Invite member" }).click();
+  const inviteDialog = page.getByRole("dialog", { name: "Invite member" });
+  await inviteDialog.getByLabel("Email address").fill("not an address");
+  await inviteDialog.getByRole("button", { name: "Send invitation" }).click();
   await expect(
-    page.getByRole("alert").filter({ hasText: "Enter the email address of the person to invite." }),
+    inviteDialog
+      .getByRole("alert")
+      .filter({ hasText: "Enter the email address of the person to invite." }),
   ).toBeVisible();
-  await page.getByLabel("Email address").fill("fay@example.com");
-  await page.getByRole("combobox", { name: "Role", exact: true }).click();
+  await inviteDialog.getByLabel("Email address").fill("fay@example.com");
+  await inviteDialog.getByRole("combobox", { name: "Role", exact: true }).click();
   await page.getByRole("option", { name: "Accountant" }).click();
-  await page.getByRole("button", { name: "Send invitation" }).click();
+  await inviteDialog.getByRole("button", { name: "Send invitation" }).click();
+  await expect(inviteDialog).toHaveCount(0);
   await expect(page.getByText("We sent an invitation to fay@example.com.")).toBeVisible();
-  const waiting = page.getByRole("list", { name: "People who were invited and have not joined" });
-  await expect(waiting.getByRole("listitem").filter({ hasText: "fay@example.com" })).toContainText(
+  const waiting = page.getByRole("table", { name: "People who were invited and have not joined" });
+  await expect(waiting.getByRole("row").filter({ hasText: "fay@example.com" })).toContainText(
     "Accountant",
   );
   await scan(page, "the members page with an invitation waiting");
@@ -1099,16 +1106,16 @@ test("the owner asks someone in from the Members page, they accept, the owner ch
   const fayWatched = await watch(fay);
   await fay.goto(link);
   await signUp(fay, fayContext.request, "fay@example.com");
-  await fay.getByRole("button", { name: "Accept and open the workspace" }).click();
+  await fay.getByRole("button", { name: "Accept and open the business" }).click();
   await expect(fay.locator("#main")).toBeVisible();
   await expectSignedInAs(fay, "fay@example.com", "Accountant");
 
   // The owner sees her among the people, no longer waiting.
   await page.reload();
-  const people = page.getByRole("list", { name: "People who can open Erin Ltd" });
-  const row = people.getByRole("listitem").filter({ hasText: "fay@example.com" });
+  const people = page.getByRole("table", { name: "People who can open Erin Ltd" });
+  const row = people.getByRole("row").filter({ hasText: "fay@example.com" });
   await expect(row).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Waiting to join" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Pending invitations" })).toHaveCount(0);
 
   // Her role is changed from the list: a member reads and drafts.
   await row.getByRole("combobox").click();
@@ -1116,16 +1123,16 @@ test("the owner asks someone in from the Members page, they accept, the owner ch
   await expect(page.getByText("fay@example.com is now member.")).toBeVisible();
   await fay.reload();
   await expectSignedInAs(fay, "fay@example.com", "Member");
-  // She may read and draft, not take the books away: the Workspace page says so and has no button.
-  await fay.goto(`${base}/settings/workspace`);
-  await expect(
-    fay.getByText("Only an owner or an administrator can export the books."),
-  ).toBeVisible();
+  // She may read and draft, not take the books away or delete them: Business offers her neither.
+  await fay.goto(`${base}/settings`);
+  await expect(fay.getByRole("heading", { level: 1, name: "Business" })).toBeVisible();
+  await expect(fay.getByText("Only an owner or an administrator changes these")).toBeVisible();
   await expect(fay.getByRole("button", { name: "Export your books" })).toHaveCount(0);
-  // Her own Members page lists the people, offers her no form and no one to remove, and lets her leave.
+  await expect(fay.getByRole("button", { name: "Delete business" })).toHaveCount(0);
+  // Her own Members page lists the people, offers her no invite CTA and no one to remove, and lets her leave.
   await fay.goto(`${base}/settings/members`);
   await expect(fay.getByRole("heading", { level: 1, name: "Members" })).toBeVisible();
-  await expect(fay.getByRole("heading", { name: "Invite someone" })).toHaveCount(0);
+  await expect(fay.getByRole("button", { name: "Invite member" })).toHaveCount(0);
   await expect(fay.getByRole("button", { name: "Leave" })).toBeVisible();
   await expect(fay.getByRole("button", { name: /^Remove/ })).toHaveCount(0);
   await expect(fay.getByRole("combobox")).toHaveCount(0);
@@ -1142,7 +1149,7 @@ test("the owner asks someone in from the Members page, they accept, the owner ch
     .getByRole("button", { name: "Remove" })
     .click();
   await expect(page.getByText("fay@example.com no longer has access.")).toBeVisible();
-  await expect(people.getByRole("listitem").filter({ hasText: "fay@example.com" })).toHaveCount(0);
+  await expect(people.getByRole("row").filter({ hasText: "fay@example.com" })).toHaveCount(0);
 
   // Fay's page, which still holds a token that has not run out, asks for something: the pod says she is not a member, the control plane will not give a new token, and the page
   // takes her to the place where she chooses a workspace. She has none now.
@@ -1152,7 +1159,7 @@ test("the owner asks someone in from the Members page, they accept, the owner ch
     .getByRole("link", { name: "Accounts", exact: true })
     .click({ timeout: 3_000 })
     .catch(() => undefined);
-  await expect(gateHeading(fay, "Create your workspace")).toBeVisible();
+  await expect(gateHeading(fay, "Add your business")).toBeVisible();
   expect(await fay.evaluate(() => window.localStorage.getItem("rastrata:workspace"))).toBeNull();
   expect(fayWatched.problems.filter((line) => !/not_a_member|403/.test(line))).toEqual([]);
   await fayContext.close();
@@ -1179,25 +1186,28 @@ test("an owner deletes the workspace by typing its name, the page leaves for the
   const hana = await hanaContext.newPage();
   await hana.goto(link);
   await signUp(hana, hanaContext.request, "hana@example.com");
-  await hana.getByRole("button", { name: "Accept and open the workspace" }).click();
+  await hana.getByRole("button", { name: "Accept and open the business" }).click();
   await expect(hana.locator("#main")).toBeVisible();
 
-  // Settings, Workspace: the form that deletes it, which says what will happen, and does nothing until the name is typed.
-  await page.goto(`${base}/settings/workspace`);
-  await expect(page.getByRole("heading", { name: "Delete this workspace" })).toBeVisible();
-  await expect(page.getByText(/after that they are erased/)).toBeVisible();
-  const confirm = page.getByLabel('Type "Gus Garage" to confirm');
-  const remove = page.getByRole("button", { name: "Delete this workspace" });
+  // Settings, Business (Danger zone): Delete workspace opens a confirmation modal that waits for the workspace name.
+  await page.goto(`${base}/settings`);
+  await expect(page.getByRole("heading", { name: "Danger zone" })).toBeVisible();
+  await expect(page.getByText(/after that it is erased/)).toBeVisible();
+  await page.getByRole("button", { name: "Delete business" }).click();
+  const deleteDialog = page.getByRole("alertdialog", { name: "Delete this business?" });
+  await expect(deleteDialog).toBeVisible();
+  const confirm = deleteDialog.getByLabel('Type "Gus Garage" to confirm');
+  const remove = deleteDialog.getByRole("button", { name: "Delete this business" });
   await expect(remove).toBeDisabled();
   await confirm.fill("Gus Garag");
   await expect(remove).toBeDisabled();
-  await scan(page, "the workspace page with the delete form");
+  await scan(page, "the delete workspace confirmation dialog");
   await confirm.fill("Gus Garage");
   await expect(remove).toBeEnabled();
   await remove.click();
 
   // The page leaves for the list of workspaces: this one is there, with its date, and is not opened.
-  await expect(gateHeading(page, "Choose a workspace")).toBeVisible();
+  await expect(gateHeading(page, "Choose a business")).toBeVisible();
   const row = page.getByRole("listitem").filter({ hasText: "Gus Garage" });
   await expect(row).toContainText("Being deleted");
   await expect(row.getByRole("button", { name: "Bring back Gus Garage" })).toBeVisible();
@@ -1210,7 +1220,7 @@ test("an owner deletes the workspace by typing its name, the page leaves for the
     .getByRole("link", { name: "Accounts", exact: true })
     .click();
   await expect(
-    gateHeading(hana, "Create your workspace").or(gateHeading(hana, "Choose a workspace")),
+    gateHeading(hana, "Add your business").or(gateHeading(hana, "Choose a business")),
   ).toBeVisible();
   const hanaRow = hana.getByRole("listitem").filter({ hasText: "Gus Garage" });
   if (await hanaRow.count()) {
@@ -1225,11 +1235,13 @@ test("an owner deletes the workspace by typing its name, the page leaves for the
   await expect(page.locator("#main")).toBeVisible();
   await expect(page.getByText("Gus Garage").first()).toBeVisible();
 
-  // Deleted again, and this time left: when the days are over the workspace is not in any list.
-  await page.goto(`${base}/settings/workspace`);
-  await page.getByLabel('Type "Gus Garage" to confirm').fill("Gus Garage");
-  await page.getByRole("button", { name: "Delete this workspace" }).click();
-  await expect(gateHeading(page, "Choose a workspace")).toBeVisible();
+  // Deleted again, and this time left: when the days are over it is gone.
+  await page.goto(`${base}/settings`);
+  await page.getByRole("button", { name: "Delete business" }).click();
+  const secondDelete = page.getByRole("alertdialog", { name: "Delete this business?" });
+  await secondDelete.getByLabel('Type "Gus Garage" to confirm').fill("Gus Garage");
+  await secondDelete.getByRole("button", { name: "Delete this business" }).click();
+  await expect(gateHeading(page, "Choose a business")).toBeVisible();
   await expect
     .poll(
       async () =>
@@ -1240,7 +1252,7 @@ test("an owner deletes the workspace by typing its name, the page leaves for the
     )
     .toBe(false);
   await page.reload();
-  await expect(gateHeading(page, "Create your workspace")).toBeVisible();
+  await expect(gateHeading(page, "Add your business")).toBeVisible();
   await hanaContext.close();
   expect(watched.problems.filter((line) => !/\b(410|409)\b/.test(line))).toEqual([]);
 });
@@ -1258,7 +1270,7 @@ test("a person deletes their account from the list of workspaces: told they are 
 
   // The account's page, from the foot of the list: a button, and a dialog that says what will happen and does nothing until the address is typed (in any case).
   await page.goto(`${base}/start?choose=1`);
-  await expect(gateHeading(page, "Choose a workspace")).toBeVisible();
+  await expect(gateHeading(page, "Choose a business")).toBeVisible();
   await page.getByRole("button", { name: "Account", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Account", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Delete account" }).click();
@@ -1274,21 +1286,23 @@ test("a person deletes their account from the list of workspaces: told they are 
   await remove.click();
 
   // The only owner of a workspace in use: told which, and nothing was done.
-  const blocked = dialog.getByRole("alert").filter({ hasText: "only owner of a workspace" });
+  const blocked = dialog.getByRole("alert").filter({ hasText: "only owner of a business" });
   await expect(blocked).toBeVisible();
   await expect(blocked.getByRole("listitem")).toHaveText(["Ivy Interiors"]);
   await scan(page, "the account's dialog with its refusal");
   expect((await inPage(page, "/auth/get-session")).body.user.email).toBe("ivy@example.com");
   await dialog.getByRole("button", { name: "Cancel" }).click();
-  await page.getByRole("button", { name: "Back to workspaces" }).click();
+  await page.getByRole("button", { name: "Back to businesses" }).click();
 
   // Delete the workspace (inside it, in Settings), and the page leaves for the list, where it is being deleted.
   await page.getByRole("button", { name: "Open Ivy Interiors" }).click();
   await expect(page.locator("#main")).toBeVisible();
-  await page.goto(`${base}/settings/workspace`);
-  await page.getByLabel('Type "Ivy Interiors" to confirm').fill("Ivy Interiors");
-  await page.getByRole("button", { name: "Delete this workspace" }).click();
-  await expect(gateHeading(page, "Choose a workspace")).toBeVisible();
+  await page.goto(`${base}/settings`);
+  await page.getByRole("button", { name: "Delete business" }).click();
+  const deleteIvy = page.getByRole("alertdialog", { name: "Delete this business?" });
+  await deleteIvy.getByLabel('Type "Ivy Interiors" to confirm').fill("Ivy Interiors");
+  await deleteIvy.getByRole("button", { name: "Delete this business" }).click();
+  await expect(gateHeading(page, "Choose a business")).toBeVisible();
 
   // Now the account may go: every session ends, and the page is the sign-in page.
   await page.getByRole("button", { name: "Account", exact: true }).click();
@@ -1304,7 +1318,7 @@ test("a person deletes their account from the list of workspaces: told they are 
 
   // The same address starts again with nothing: a new account, and the form to make its first workspace.
   await signUp(page, context.request, "ivy@example.com");
-  await expect(gateHeading(page, "Create your workspace")).toBeVisible();
+  await expect(gateHeading(page, "Add your business")).toBeVisible();
   expect((await inPage(page, "/auth/workspaces")).body.workspaces).toEqual([]);
   expect(watched.problems.filter((line) => !/\b(410|409|401)\b/.test(line))).toEqual([]);
 });
@@ -1325,7 +1339,7 @@ test("signing out of every browser from the list ends the session in the other b
   await other.goto(`${base}/`);
   await signUp(other, otherContext.request, "kit@example.com");
   await expect(
-    other.getByRole("heading", { name: "Choose a workspace" }).or(other.locator("#main")),
+    other.getByRole("heading", { name: "Choose a business" }).or(other.locator("#main")),
   ).toBeVisible();
   expect((await inPage(other, "/auth/get-session")).body.user.email).toBe("kit@example.com");
 
@@ -1341,7 +1355,7 @@ test("signing out of every browser from the list ends the session in the other b
 
   // Signing in again finds the workspace: only the sessions went. (The page was asked for the list, so it shows it and opens nothing by itself.)
   await signUp(page, context.request, "kit@example.com");
-  await expect(gateHeading(page, "Choose a workspace")).toBeVisible();
+  await expect(gateHeading(page, "Choose a business")).toBeVisible();
   await expect(page.getByRole("button", { name: "Open Kit Kitchens" })).toBeVisible();
   expect((await inPage(page, "/auth/workspaces")).body.workspaces).toHaveLength(1);
   await otherContext.close();
@@ -1381,7 +1395,7 @@ test("a person adds a passkey on this device, signs out and signs in with it alo
   });
 
   await page.goto(`${base}/start?choose=1`);
-  await expect(gateHeading(page, "Choose a workspace")).toBeVisible();
+  await expect(gateHeading(page, "Choose a business")).toBeVisible();
   await page.getByRole("button", { name: "Account", exact: true }).click();
   await expect(
     page.getByText("Sign in with your face, your finger or your screen lock."),
@@ -1397,13 +1411,13 @@ test("a person adds a passkey on this device, signs out and signs in with it alo
   await scan(page, "the account's page with a passkey");
 
   // Signed out, the page offers the passkey, and it signs in without a code.
-  await page.getByRole("button", { name: "Back to workspaces" }).click();
+  await page.getByRole("button", { name: "Back to businesses" }).click();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page.getByLabel("Email address")).toBeVisible();
   const sent = await mailCount(context.request);
   await scan(page, "the address step with the passkey button");
   await page.getByRole("button", { name: "Sign in with a passkey" }).click();
-  await expect(gateHeading(page, "Choose a workspace")).toBeVisible();
+  await expect(gateHeading(page, "Choose a business")).toBeVisible();
   expect(await mailCount(context.request)).toBe(sent);
   expect((await inPage(page, "/auth/get-session")).body.user.email).toBe("pia@example.com");
 
@@ -1411,7 +1425,7 @@ test("a person adds a passkey on this device, signs out and signs in with it alo
   await page.getByRole("button", { name: "Account", exact: true }).click();
   await page.getByRole("button", { name: /^Remove passkey/ }).click();
   await expect(page.getByText("The passkey was removed.")).toBeVisible();
-  await page.getByRole("button", { name: "Back to workspaces" }).click();
+  await page.getByRole("button", { name: "Back to businesses" }).click();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await page.getByRole("button", { name: "Sign in with a passkey" }).click();
   await expect(
@@ -1453,10 +1467,10 @@ test("right after a first code a new person is offered a passkey, makes it with 
   await expect(gateHeading(page, "Sign in faster next time")).toBeVisible();
   await scan(page, "the passkey offer");
   await page.getByRole("button", { name: "Make a passkey" }).click();
-  await expect(gateHeading(page, "Create your workspace")).toBeVisible();
+  await expect(gateHeading(page, "Add your business")).toBeVisible();
   await mailTo(context.request, "quin@example.com", /sign in with your passkey/);
-  await page.getByLabel("Workspace name").fill("Quin Studio");
-  await page.getByRole("button", { name: "Create workspace" }).click();
+  await page.getByLabel("Business name").fill("Quin Studio");
+  await page.getByRole("button", { name: "Add business" }).click();
   await expect(page.locator("#main")).toBeVisible();
   const signedIn = await inPage(page, "/auth/get-session");
   expect(signedIn.body.user.email).toBe("quin@example.com");
@@ -1479,30 +1493,34 @@ test("an owner connects an agent with a code that works once: the command line e
   const watched = await watch(page);
   await startOut(page, context.request, "agnes@example.com", "Agnes Studio");
 
-  // The way in is Settings, then Agents: three steps, the usual choice made, one main button, nothing connected.
+  // Hosted Settings -> Agents: MCP server URL card on page, Connect CLI primary CTA in header opening the modal.
   await page.goto(`${base}/settings`);
   await page
     .getByRole("navigation", { name: "Settings", exact: true })
     .getByRole("link", { name: "Agents", exact: true })
     .click();
   await expect(page.getByRole("heading", { level: 1, name: "Agents" })).toBeVisible();
-  const choices = page.getByRole("radiogroup", { name: "Access level" });
-  // The owner may give all three; Auto (full access) is selected by default.
+  await expect(page.getByRole("heading", { name: "Connected" })).toHaveCount(0);
+  await expect(page.locator(".rt-agent-url")).toHaveText(`${base}/mcp`);
+  await scan(page, "agents, at rest");
+
+  // Open the Connect CLI modal: owner holds all three choices, Auto (full access) selected by default.
+  await page.getByRole("button", { name: "Connect CLI" }).click();
+  const cliDialog = page.getByRole("dialog", { name: "Connect command line" });
+  const choices = cliDialog.getByRole("radiogroup", { name: "Access level" });
   await expect(choices.getByRole("radio")).toHaveCount(3);
   await expect(choices.getByRole("radio", { name: /Auto/ })).toBeChecked();
-  await expect(page.getByRole("heading", { name: "Connected" })).toHaveCount(0);
-  const command = page.locator(".rt-agent-code");
+  const command = cliDialog.locator(".rt-agent-code");
   await expect(command).toHaveCount(0);
   // The command needs the command line: the way to get it is beside the button, and opens in a tab of its own.
-  const install = page.getByRole("link", { name: "Install the command line" });
+  const install = cliDialog.getByRole("link", { name: "Install CLI" });
   await expect(install).toHaveAttribute("href", "https://rastrata.com/install/#command-line");
   await expect(install).toHaveAttribute("target", "_blank");
-  await scan(page, "agents, at rest");
 
   // Connect a Prepare-only agent first to verify restricted scopes, then an Auto agent below.
   await choices.getByRole("radio", { name: /Prepare/ }).check({ force: true });
   // The one main button gives the one command. Its code is not a credential: it works once, for ten minutes.
-  await page.getByRole("button", { name: "Get the command" }).click();
+  await cliDialog.getByRole("button", { name: "Get command" }).click();
   await expect(command).toBeVisible();
   const shown = ((await command.textContent()) ?? "").trim();
   const code =
@@ -1512,8 +1530,8 @@ test("an owner connects an agent with a code that works once: the command line e
   expect(code, shown).not.toBeNull();
   // A workspace that is not at the service's own address names its address in the command.
   expect(code?.[2]).toBe(base);
-  await expect(page.getByText("The code works once, for ten minutes.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Get the command" })).toHaveCount(0);
+  await expect(cliDialog.getByText("This code works once, for ten minutes.")).toBeVisible();
+  await expect(cliDialog.getByRole("button", { name: "Get command" })).toHaveCount(0);
   await scan(page, "agents, the command");
 
   // The command line, with no cookie and no page: the code for a key, named for where the agent runs.
@@ -1532,19 +1550,21 @@ test("an owner connects an agent with a code that works once: the command line e
   expect(again.status()).toBe(401);
   expect((await again.json()) as Json).toEqual({
     code: "code_used",
-    message: "This code was already used. Get a new one in your workspace.",
+    message: "This code was already used. Get a new one in Rastrata.",
   });
 
-  // The page, which the person left open, says so by itself: the code goes, the agent is named and listed.
-  await expect(page.getByText("Agent on studio-mac is connected.")).toBeVisible({
+  // The dialog, which the person left open, says so by itself: the code goes, the agent is named and listed.
+  await expect(cliDialog.getByText("Agent on studio-mac is connected.")).toBeVisible({
     timeout: 20_000,
   });
   await expect(command).toHaveCount(0);
+  await expect(cliDialog.getByRole("button", { name: "Connect another" })).toBeVisible();
+  await cliDialog.getByRole("button", { name: "Close" }).click();
+  await expect(cliDialog).toHaveCount(0);
   const row = page.locator(".rt-agent-connected-row").filter({ hasText: "Agent on studio-mac" });
   await expect(row).toContainText("Prepare");
   // It is the person's own, so nothing says whose; being listed is being connected, so nothing says "active".
   await expect(row).not.toContainText(/agnes@example\.com|Active/);
-  await expect(page.getByRole("button", { name: "Connect another" })).toBeVisible();
   await scan(page, "agents, one connected");
 
   // The agent: exchanges the key for a token, and works in the book with what was chosen.
@@ -1574,24 +1594,22 @@ test("an owner connects an agent with a code that works once: the command line e
     await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage })),
   ).not.toContain(secret.slice(-20));
   // An owner reads what agents changed where changes are listed.
-  await expect(page.getByRole("link", { name: "What agents changed" })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "Agent activity" })).toHaveAttribute(
     "href",
     "/changes?who=agent",
   );
 
   // Another, with full auto access: the choice is in the code.
+  await page.getByRole("button", { name: "Connect CLI" }).click();
   await choices.getByRole("radio", { name: /Auto/ }).check({ force: true });
-  await expect(page.locator(".rt-agent-ask")).toContainText(
-    "“Set up my books and migrate my history from Xero.”",
-  );
-  await page.getByRole("button", { name: "Get the command" }).click();
+  await cliDialog.getByRole("button", { name: "Get command" }).click();
   await expect(command).toBeVisible();
   const next = /connect (\S+)/.exec((await command.textContent()) ?? "")?.[1];
   // Changing one's mind takes the code off the screen (it was made for the other choice), and asking again ends it.
   await choices.getByRole("radio", { name: /Read only/ }).check({ force: true });
   await expect(command).toHaveCount(0);
   await choices.getByRole("radio", { name: /Auto/ }).check({ force: true });
-  await page.getByRole("button", { name: "Get the command" }).click();
+  await cliDialog.getByRole("button", { name: "Get command" }).click();
   await expect(command).toBeVisible();
   const latest = /connect (\S+)/.exec((await command.textContent()) ?? "")?.[1];
   expect(latest).not.toBe(next);
@@ -1606,6 +1624,10 @@ test("an owner connects an agent with a code that works once: the command line e
     "correct",
     "close",
   ]);
+  await expect(cliDialog.getByText("Codex weekly routine is connected.")).toBeVisible({
+    timeout: 20_000,
+  });
+  await cliDialog.getByRole("button", { name: "Close" }).click();
   const routine = page
     .locator(".rt-agent-connected-row")
     .filter({ hasText: "Codex weekly routine" });
@@ -1627,20 +1649,21 @@ test("an owner connects an agent with a code that works once: the command line e
   expect(watched.problems).toEqual([]);
 });
 
-test("the Agents page of a workspace whose book is not set up yet is the same three steps, with nothing connected and nothing said to have failed", async ({
+test("the Agents page of a workspace whose book is not set up yet shows MCP server and Connect CLI, with nothing connected and nothing said to have failed", async ({
   page,
   context,
 }) => {
   const watched = await watch(page);
   await page.goto(`${base}/`);
   await signUp(page, context.request, "nina@example.com");
-  await expect(gateHeading(page, "Create your workspace")).toBeVisible();
-  await page.getByLabel("Workspace name").fill("Nina Books");
-  await page.getByRole("button", { name: "Create workspace" }).click();
+  await expect(gateHeading(page, "Add your business")).toBeVisible();
+  await page.getByLabel("Business name").fill("Nina Books");
+  await page.getByRole("button", { name: "Add business" }).click();
   await expect(page.locator("#main")).toBeVisible();
   await page.goto(`${base}/settings/agent`);
   await expect(page.getByRole("heading", { level: 1, name: "Agents" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Get the command" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Connect CLI" })).toBeVisible();
+  await expect(page.locator(".rt-agent-url")).toHaveText(`${base}/mcp`);
   await expect(page.getByRole("heading", { name: "Connected" })).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
   expect(watched.problems).toEqual([]);
@@ -1653,9 +1676,9 @@ test("Close the books in a hosted workspace asks for no backup, and the old addr
   const watched = await watch(page);
   await page.goto(`${base}/`);
   await signUp(page, context.request, "nora@example.com");
-  await expect(gateHeading(page, "Create your workspace")).toBeVisible();
-  await page.getByLabel("Workspace name").fill("Nora Studio");
-  await page.getByRole("button", { name: "Create workspace" }).click();
+  await expect(gateHeading(page, "Add your business")).toBeVisible();
+  await page.getByLabel("Business name").fill("Nora Studio");
+  await page.getByRole("button", { name: "Add business" }).click();
   await expect(page.locator("#main")).toBeVisible();
   // The setup wizard, with what it offers.
   await page.getByRole("textbox", { name: "Business name" }).fill("Nora Studio");
@@ -1684,9 +1707,9 @@ test("an accountant who joins before the books are set up is told that an owner 
   const watched = await watch(page);
   await page.goto(`${base}/`);
   await signUp(page, context.request, "rhea@example.com");
-  await expect(gateHeading(page, "Create your workspace")).toBeVisible();
-  await page.getByLabel("Workspace name").fill("Rhea Ltd");
-  await page.getByRole("button", { name: "Create workspace" }).click();
+  await expect(gateHeading(page, "Add your business")).toBeVisible();
+  await page.getByLabel("Business name").fill("Rhea Ltd");
+  await page.getByRole("button", { name: "Add business" }).click();
   await expect(page.locator("#main")).toBeVisible();
   // The owner invites an accountant before the books are set up.
   const list = await inPage(page, "/auth/workspaces");
@@ -1704,7 +1727,7 @@ test("an accountant who joins before the books are set up is told that an owner 
   const quinnWatched = await watch(quinn);
   await quinn.goto(link);
   await signUp(quinn, quinnContext.request, "sol@example.com");
-  await quinn.getByRole("button", { name: "Accept and open the workspace" }).click();
+  await quinn.getByRole("button", { name: "Accept and open the business" }).click();
   await expect(quinn.locator("#main")).toBeVisible();
   // An accountant may not set the books up (that is the owner's), so there is no setup to fill in: they are told who does.
   await expect(quinn.getByText("The books are not set up yet")).toBeVisible();
@@ -1946,7 +1969,7 @@ test("Changes in a workspace: the owner reads what an agent's key did, by its na
   const anaWatched = await watch(ana);
   await ana.goto(link);
   await signUp(ana, anaContext.request, "ana@example.com");
-  await ana.getByRole("button", { name: "Accept and open the workspace" }).click();
+  await ana.getByRole("button", { name: "Accept and open the business" }).click();
   await expect(ana.locator("#main")).toBeVisible();
   await post("2026-03-18", "GITHUB TEAM");
 

@@ -21,6 +21,7 @@ export function RowMenu(props: {
     <Menu.Root
       lazyMount
       unmountOnExit
+      positioning={{ strategy: "fixed", placement: "bottom-end", gutter: 6, flip: true }}
       // The trigger's id is the host's (registerActionsId), told to Ark so that it still finds the button when it
       // places the list (an id set on the element alone leaves the list off-screen since Ark 5.40).
       ids={{ trigger: props.id }}

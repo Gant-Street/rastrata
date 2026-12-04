@@ -144,7 +144,7 @@ test("a statement is reconciled from the keyboard, finished, then voided with a 
   await page.keyboard.press("Enter");
   await expect(difference).toHaveText("1,250.00");
   await expect(
-    page.getByRole("status").filter({ hasText: "Ticked 40.10 Office supplies" }),
+    page.getByRole("status").filter({ hasText: "Cleared 40.10 Office supplies" }),
   ).toBeAttached();
   await page.keyboard.type("1000.00");
   await page.keyboard.press("Enter");
@@ -196,12 +196,12 @@ test("a statement is reconciled from the keyboard, finished, then voided with a 
   await expect(page.getByText("Book revision", { exact: true })).toHaveCount(0);
   await expect(page.getByText(/^[0-9a-f]{64}$/)).toHaveCount(0);
 
-  // What the statement did not show yet is on the page, with the sum that gets from the statement to the books.
-  const notYet = page.getByRole("region", { name: "Not yet on the statement" });
+  // Uncleared transactions appear on the page with the tie-out summary from statement balance to book balance.
+  const notYet = page.getByRole("region", { name: "Uncleared transactions" });
   await expect(notYet).toBeVisible();
   await expect(notYet.getByRole("row", { name: /Software subscription/ })).toContainText("19.90");
   await expect(notYet.getByText("Statement balance", { exact: true })).toBeVisible();
-  await expect(notYet.getByText("Plus 1 transaction not yet on it")).toBeVisible();
+  await expect(notYet.getByText("Uncleared transactions (1 transaction)")).toBeVisible();
   await expect(notYet.getByText(`Your books on ${shown.date("2026-01-31")}`)).toBeVisible();
   await expect(notYet).toContainText("1,209.90");
   await expect(notYet).toContainText("1,190.00");
@@ -285,7 +285,7 @@ test("a statement is reconciled from the keyboard, finished, then voided with a 
   // A voided record is still reported on: the page still says what was not yet on the statement, and the file
   // says it was voided, and why.
   await expect(
-    page.getByRole("region", { name: "Not yet on the statement" }).getByRole("row", {
+    page.getByRole("region", { name: "Uncleared transactions" }).getByRole("row", {
       name: /Software subscription/,
     }),
   ).toBeVisible();
@@ -296,7 +296,7 @@ test("a statement is reconciled from the keyboard, finished, then voided with a 
   expect(voidedFile).toContain("Void reason,Wrong statement balance");
   expect(voidedFile).toContain("Outstanding total,-19.90");
   await page.goto("/reconcile");
-  await expect(page.getByRole("table", { name: "Reconciliations" })).toContainText("Voided");
+  await expect(page.getByRole("table", { name: "Reconciliation history" })).toContainText("Voided");
   expect(errors).toEqual([]);
 });
 
@@ -389,7 +389,7 @@ async function openVoidedRecord(page: Page) {
     .getByRole("link", { name: new RegExp(`${shown.date("2026-01-31")}.*Voided`) })
     .first()
     .click();
-  await expect(page.getByRole("region", { name: "Not yet on the statement" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Uncleared transactions" })).toBeVisible();
   await expect(page.getByRole("row", { name: /Software subscription/ })).toBeVisible();
 }
 

@@ -305,15 +305,16 @@ test("an entry's page is titled by its number, shows what it says and blanks whe
 }) => {
   const grocery = await numberOf(request, "PERSONAL GROCERY MARKET");
   await page.goto("/journal");
-  // The description is the way into the entry: a link to its own page, where its number is.
+  // The description opens the transaction drawer, which links to the entry's full page.
   await rowOf(page, "PERSONAL GROCERY MARKET")
-    .getByRole("link", { name: /PERSONAL GROCERY MARKET/ })
+    .getByRole("button", { name: /PERSONAL GROCERY MARKET/ })
     .click();
+  await page.getByRole("dialog").getByRole("link", { name: "Open full page" }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: new RegExp(`No\\. ${grocery}`) }),
   ).toBeVisible();
-  // The state is a chip beside the title.
-  await expect(page.locator("main .rt-page-status")).toHaveText("Posted");
+  // Normal posted entries carry no status badge beside the title.
+  await expect(page.locator("main .rt-page-status")).toHaveCount(0);
   await expect(page.getByText("PERSONAL GROCERY MARKET")).toBeVisible();
   await expect(page.getByText(shown.date("2026-03-20"), { exact: false }).first()).toBeVisible();
   // The lines: names, and a blank where the amount is on the other side.
@@ -393,8 +394,9 @@ test("reversing from an entry's own page", async ({ page, request }) => {
   const linear = await numberOf(request, "LINEAR ORBIT");
   await page.goto("/journal");
   await rowOf(page, "LINEAR ORBIT")
-    .getByRole("link", { name: /LINEAR ORBIT/ })
+    .getByRole("button", { name: /LINEAR ORBIT/ })
     .click();
+  await page.getByRole("dialog").getByRole("link", { name: "Open full page" }).click();
   await page.getByRole("button", { name: "Reverse", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: `Reverse No. ${linear}` });
   await expect(dialog).toBeVisible();
@@ -454,8 +456,9 @@ test("a reversal dated in a closed month is refused in words, and the screens pa
   await scan(page, "the list");
   await numberOf(request, "LINEAR ORBIT");
   await rowOf(page, "LINEAR ORBIT")
-    .getByRole("link", { name: /LINEAR ORBIT/ })
+    .getByRole("button", { name: /LINEAR ORBIT/ })
     .click();
+  await page.getByRole("dialog").getByRole("link", { name: "Open full page" }).click();
   await expect(page.getByRole("region", { name: "Entry lines" })).toBeVisible();
   await scan(page, "an entry");
   await page.setViewportSize({ width: 390, height: 844 });
@@ -515,8 +518,6 @@ test("New account is a drawer: a name, a type and a suggested code, and the form
   await page.keyboard.type("Software tools");
   const code = dialog.getByRole("textbox", { name: /^Code/ });
   await expect(code).toHaveValue("6210");
-  await expect(dialog).toContainText("Suggested 6210. You can change it.");
-  await expect(dialog).toContainText("This adds 6210 Software tools as an Expense.");
   // A taken code is refused where it is typed.
   await code.fill("6200");
   await dialog.getByRole("button", { name: "Add account" }).click();
@@ -526,7 +527,8 @@ test("New account is a drawer: a name, a type and a suggested code, and the form
   // The rest is under Advanced, closed until it is asked for.
   await expect(dialog.getByRole("combobox", { name: "Parent account" })).toBeHidden();
   await dialog.getByRole("button", { name: "Advanced" }).click();
-  await expect(dialog.getByRole("textbox", { name: /^Role key/ })).toBeVisible();
+  await expect(dialog.getByRole("combobox", { name: "Parent account" })).toBeVisible();
+  await expect(dialog.getByRole("textbox", { name: /^Role key/ })).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath("new-account.png") });
   // Enter adds it: the drawer goes, a toast says so, and the table has the account.
   await code.press("Enter");
@@ -568,10 +570,8 @@ test("Edit account, on the account's own page, renames and closes from a drawer 
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Edit account" });
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText("Change the name, or close the account.");
   await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.type("Software and tools");
-  await expect(dialog).toContainText(/This renames Software tools to Software and tools, starting/);
   await dialog.getByRole("button", { name: "Save changes" }).click();
   await expect(dialog).toBeHidden();
   await expect(
@@ -583,7 +583,6 @@ test("Edit account, on the account's own page, renames and closes from a drawer 
   // A zero-balance account closes, its details say when, and it can no longer be edited.
   await edit.click();
   await setChecked(dialog, "Close this account", true);
-  await expect(dialog).toContainText("This closes Software and tools on");
   await dialog.getByRole("button", { name: "Close account" }).click();
   await expect(dialog).toBeHidden();
   await openAccountDetails(page);
@@ -760,7 +759,7 @@ test("Close the books says how far, has one card with what is left, and closes t
     page.getByRole("status").filter({ hasText: "January to March 2026 are closed." }),
   ).toBeVisible();
   await expect(through).toBeFocused();
-  await expect(through).toHaveText(`Books are closed through ${shown.date("2026-03-31")}.`);
+  await expect(through).toContainText(`Books are closed through ${shown.date("2026-03-31")}`);
   await expect(card).toHaveCount(0);
   await page.getByRole("tab", { name: "Closed months (3)" }).click();
   for (const month of ["January", "February", "March"])

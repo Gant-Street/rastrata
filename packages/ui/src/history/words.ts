@@ -2,7 +2,7 @@
  * words are clearer. */
 export const historyWords = {
   title: "Bring in history",
-  bringInTitle: "Bring in your books",
+  bringInTitle: "Import",
   loading: "Reading your history…",
   descriptionEmpty: "Import past years from Xero, QuickBooks or a spreadsheet, oldest year first.",
   descriptionYears:

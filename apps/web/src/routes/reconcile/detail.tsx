@@ -42,7 +42,7 @@ import { totalOf } from "./figures";
 import { outstandingView, reportBlob, reportFileName } from "./report";
 
 /** The account as a title and a sentence say it: its name, and its number first only when the owner asked
- * for numbers (Settings, Business). */
+ * for numbers (Settings, Accounting). */
 const accountName = (account: Reconciliation["account"]) =>
   listAccountLabel(account.name, account.code);
 
@@ -562,7 +562,7 @@ function RecordScreen(props: {
       <ReconcileReportStatus state={fileState()} fileName={fileName()} error={fileError()} />
       <Show when={props.completed}>
         <p role="status" class="rt-recon-done-note">
-          Reconciliation completed. These transactions are now on a statement.
+          Reconciliation completed.
         </p>
       </Show>
       <Show when={record().void}>

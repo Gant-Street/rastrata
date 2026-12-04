@@ -3,5 +3,12 @@
 export { BookFacts, type BookFact } from "./book-facts";
 export type { ButtonLinkProps } from "./button-link";
 export { ConnectionCard, type ConnectionCardProps } from "./connection-card";
-export { YearStartBlock, type YearStartReview, type YearStartStage } from "./year-start";
+export {
+  YearStartChange,
+  YearStartNote,
+  yearStartHasNote,
+  type YearStartProps,
+  type YearStartReview,
+  type YearStartStage,
+} from "./year-start";
 export { settingsWords } from "./words";

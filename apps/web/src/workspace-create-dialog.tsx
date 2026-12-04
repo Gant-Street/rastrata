@@ -62,7 +62,7 @@ export function CreateWorkspaceDialog(props: {
     if (phase() !== "idle") return;
     const wanted = name().trim();
     if (wanted.length < 2) {
-      setError("Enter a business or workspace name.");
+      setError("Enter a business name.");
       return;
     }
     setError(null);
@@ -103,7 +103,7 @@ export function CreateWorkspaceDialog(props: {
       onOpenChange={(open) => {
         if (!open) close();
       }}
-      title="New workspace"
+      title="New business"
       description="Create a separate set of books for another business under your account."
       closeLabel="Close"
       closeOnInteractOutside={!busy()}
@@ -113,7 +113,7 @@ export function CreateWorkspaceDialog(props: {
           <Button variant="quiet" label="Cancel" disabled={busy()} onClick={close} />
           <Button
             variant="primary"
-            label="Create workspace"
+            label="Add business"
             pending={busy()}
             pendingLabel={phase() === "provisioning" ? "Preparing books…" : "Creating…"}
             onClick={() => void submit()}
@@ -134,7 +134,7 @@ export function CreateWorkspaceDialog(props: {
         </Show>
         <Show when={phase() === "provisioning"}>
           <Notice title="Preparing your books…" tone="info" role="status">
-            <p>Your new workspace will open automatically in a moment.</p>
+            <p>Your new business will open automatically in a moment.</p>
           </Notice>
         </Show>
         <TextField

@@ -86,7 +86,7 @@ export function AgentAccessPage() {
       <PageHeader
         titleId="agent-access-title"
         title={agentWords.title}
-        description={agentWords.intro}
+        description={agentWords.introLocal}
       />
       <span class="rt-sr-only" role="status">
         {announcement()}

@@ -1,6 +1,7 @@
+import { listAll } from "./assert.ts";
 import { systemClock, type Clock } from "./clock.ts";
 import { parseEntry } from "./entry.ts";
-import { MAX_LIST, type BookKeys, type ObjectStore } from "./objectstore.ts";
+import type { BookKeys, ObjectStore } from "./objectstore.ts";
 import { decodeSegment, encodeSegment } from "./segment.ts";
 import { SegmentConflictError, writeSegmentVerified } from "./segment-store.ts";
 
@@ -53,16 +54,11 @@ export async function compactOnce(options: CompactOptions): Promise<CompactOutco
 
   const found: Ref[] = [];
   try {
-    let after: string | undefined;
-    for (;;) {
-      const page = await bulk.list(keys.sealedPrefix, after, MAX_LIST);
-      for (const item of page.objects) {
-        const range = keys.rangeOfSealed(item.key);
-        if (range && (options.upTo === undefined || range.to <= options.upTo))
-          found.push({ key: item.key, ...range });
-      }
-      if (!page.truncated) break;
-      after = page.objects[page.objects.length - 1]?.key;
+    const { objects } = await listAll(bulk, keys.sealedPrefix);
+    for (const item of objects) {
+      const range = keys.rangeOfSealed(item.key);
+      if (range && (options.upTo === undefined || range.to <= options.upTo))
+        found.push({ key: item.key, ...range });
     }
   } catch (error) {
     return { status: "deferred", reason: `the segments could not be listed: ${describe(error)}` };

@@ -1,7 +1,8 @@
+import { assert } from "./assert.ts";
 import { systemClock, type Clock } from "./clock.ts";
-import { sha256 } from "./entry.ts";
+import { parseEntry, payloadOf, sha256 } from "./entry.ts";
 import { ObjectStoreUncertain, type ObjectStore } from "./objectstore.ts";
-import { segmentIdentity } from "./segment.ts";
+import { decodeSegment } from "./segment.ts";
 
 export class SegmentConflictError extends Error {
   constructor(key: string) {
@@ -10,12 +11,27 @@ export class SegmentConflictError extends Error {
   }
 }
 
-/** Two packagings of the same entries are the same segment. */
+/** Two packagings of the same entries are the same segment — AND every entry's compressed payload
+ * in `left` must decompress and match its header digest and hash chain (so bit-rot in the bulk
+ * store is never accepted as reusable before the tail trims). */
 export function sameEntries(left: Uint8Array, right: Uint8Array): boolean {
   try {
-    const a = segmentIdentity(left);
-    const b = segmentIdentity(right);
-    return a.length === b.length && a.every((hash, index) => hash === b[index]);
+    const leftEntries = decodeSegment(left);
+    const rightEntries = decodeSegment(right);
+    if (leftEntries.length === 0 || leftEntries.length !== rightEntries.length) return false;
+    let prev: { seq: number; hash: string } | null = null;
+    for (let i = 0; i < leftEntries.length; i += 1) {
+      const lBytes = leftEntries[i] as Uint8Array;
+      const rBytes = rightEntries[i] as Uint8Array;
+      const lh = parseEntry(lBytes).header;
+      const rh = parseEntry(rBytes).header;
+      if (lh.hash !== rh.hash || lh.seq !== rh.seq || lh.bookId !== rh.bookId) return false;
+      if (prev && (lh.seq !== prev.seq + 1 || lh.prev !== prev.hash)) return false;
+      // Full payload decompression + SHA-256 verification on the stored candidate (`left`).
+      payloadOf(lBytes);
+      prev = { seq: lh.seq, hash: lh.hash };
+    }
+    return true;
   } catch {
     return false;
   }
@@ -45,6 +61,8 @@ export async function writeSegmentVerified(
   const clock = options.clock ?? systemClock;
   const attempts = options.attempts ?? 4;
   const backoff = options.backoffMs ?? 100;
+  assert(Number.isSafeInteger(attempts) && attempts >= 1, "attempts must be >= 1");
+  assert(Number.isFinite(backoff) && backoff >= 0, "backoffMs must be >= 0");
   const digest = sha256(bytes);
   const ours = (body: Uint8Array): boolean => sha256(body) === digest || sameEntries(body, bytes);
   let reused = false;

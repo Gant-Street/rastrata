@@ -1,27 +1,24 @@
-# Export or delete your workspace
+# Export or delete your business
 
-A workspace is one business and its books. Everything in it belongs to the business, and you can take all
-of it away at any time. Both are on **Settings**, **Business**, **Export or delete this workspace**.
+Export a complete, portable copy of your business books at any time, or permanently delete a business from **Export** and **Danger zone** at the bottom of **Settings → Business**.
 
 ## Export your books
 
-An owner or an administrator can export the books.
+Owners and Administrators can download a full archive by clicking **Export your books**. The archive contains standard files you can inspect or reload without Rastrata Cloud:
 
-Choose **Export your books**. You get everything in your books as one file you can keep and open without
-Rastrata:
+- All posted journal entries and supporting metadata
+- Chart of accounts and financial statements (CSV)
+- Reconciliations, bank rules, and payee records
+- Full activity and audit log
+- Complete SQLite and replayable command archive to rebuild an identical local copy
 
-- the entries;
-- the accounts and balances, as spreadsheets;
-- your reconciliations, rules and payees;
-- the history of what changed;
-- the record that lets another copy of Rastrata rebuild the same books exactly.
+Export archives are generated on demand and expire after one hour.
 
-The file is made when you ask and is kept for an hour; it is saved to your downloads.
+## Delete a business
 
-## Delete the workspace
+Only an Owner can delete a business.
 
-Only an owner can delete the workspace.
+1. Open **Settings → Business** and scroll to **Danger zone**.
+2. Click **Delete business**, type the exact business name to confirm, and click **Delete this business**.
 
-Type the workspace's name to confirm, then choose **Delete this workspace**. Deleting closes the books to
-everyone at once. For thirty days you can bring them back from the list of your workspaces; after that
-they are erased and cannot be brought back. Export your books first if you want to keep them.
+> **Caution:** Access closes immediately for all members and connected agents. Deleted businesses remain recoverable from the list of your businesses for 30 days, after which all data is permanently erased. Download a full export first if you need to retain records.

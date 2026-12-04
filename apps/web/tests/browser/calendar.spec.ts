@@ -366,8 +366,9 @@ test("reopening a period names the closes it supersedes, and closing the year ag
   await expect(closedMonth(page, "October 2024")).not.toContainText("no longer matches the books");
   await expect(closedMonth(page, "December 2024")).toContainText("no longer matches the books");
   await expect(closedMonth(page, "September 2025")).toContainText("no longer matches the books");
-  await expect(page.getByText(/10 closes were superseded by a reopening/)).toBeVisible();
+  await expect(page.getByText(/10 closes no longer match the books/)).toBeVisible();
   await openCalendar(page);
+  await expect(page.getByText(/10 closes were superseded by a reopening/)).toBeVisible();
   await expect(page.getByRole("list", { name: "Period change history" })).toContainText(
     "Late November invoice found",
   );

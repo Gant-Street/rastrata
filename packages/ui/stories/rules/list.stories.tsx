@@ -1,13 +1,6 @@
 import { createSignal, type JSX } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import {
-  ClassifierCard,
-  RuleList,
-  RulesDecided,
-  RulesFacts,
-  type RuleRow,
-  UiProvider,
-} from "../../src";
+import { ClassifierCard, RuleList, RulesDecided, type RuleRow, UiProvider } from "../../src";
 import {
   classifierEmptyBook,
   figure,
@@ -189,7 +182,6 @@ export const FigureReady: Story = {
   render: () => (
     <Frame>
       <RulesDecided state="ready" data={figure} />
-      <RulesFacts data={figure} />
     </Frame>
   ),
 };
@@ -198,7 +190,6 @@ export const FigureWithNotes: Story = {
   render: () => (
     <Frame>
       <RulesDecided state="ready" data={figureNotes} />
-      <RulesFacts data={figureNotes} />
     </Frame>
   ),
 };
@@ -217,7 +208,6 @@ export const EmptyBook: Story = {
         onMove={noop}
         onToggle={noop}
       />
-      <RulesFacts data={figureEmptyBook} />
       <ClassifierCard state="ready" view={classifierEmptyBook} onTrain={noop} onSave={noop} />
     </Frame>
   ),
@@ -227,7 +217,6 @@ export const FigureNotMeasured: Story = {
   render: () => (
     <Frame>
       <RulesDecided state="ready" data={{ ...figure, window: null }} />
-      <RulesFacts data={{ ...figure, window: null }} />
     </Frame>
   ),
 };

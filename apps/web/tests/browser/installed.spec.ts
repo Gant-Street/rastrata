@@ -93,6 +93,7 @@ const ROUTES = [
   "/journal/new",
   "/journal/not-an-entry",
   "/accounts",
+  "/accounts/stripe",
   "/periods",
   "/changes",
   "/reports",
@@ -109,6 +110,7 @@ const ROUTES = [
   "/opening",
   // Settings: the hub (Business, Members, Connections, Bring in your books) and the pages that sit in it. (Members says it is not here: the installed service has no accounts.)
   "/settings",
+  "/settings/accounting",
   "/settings/members",
   "/settings/workspace",
   "/settings/connections",

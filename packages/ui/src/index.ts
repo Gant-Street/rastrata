@@ -11,7 +11,8 @@ export { PinField, type PinFieldProps } from "./pin-field";
 export { SelectField, type SelectFieldProps, type SelectItem } from "./select-field";
 export { RadioField, type RadioItem } from "./radio-field";
 export { NumberField } from "./number-field";
-export { FileField } from "./file-field";
+export { FileField, FileFieldTrigger } from "./file-field";
+export { SwitchField, type SwitchFieldProps } from "./switch-field";
 export { ComboField } from "./combo-field";
 export { DateField } from "./date-field";
 export { readTypedDate } from "./date-typed";
@@ -21,6 +22,11 @@ export { Notice, Status } from "./notice";
 export { CalendarField, CheckField, InlineHelp } from "./accounting-controls";
 export { Pager } from "./pager";
 export { Dialog, DialogClose, type DialogProps } from "./dialog";
+export {
+  ShortcutsDialog,
+  type ShortcutsDialogProps,
+  type ShortcutGroup,
+} from "./shortcuts-dialog";
 export { Segment, type SegmentOption } from "./segment";
 export { Tabs, type TabItem } from "./tabs";
 export { Tooltip } from "./tooltip";

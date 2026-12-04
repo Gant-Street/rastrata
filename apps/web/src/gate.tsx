@@ -36,6 +36,17 @@ export const ROLE_WORDS: Readonly<Record<Role, string>> = {
 };
 
 /** A role in a sentence: "as an administrator". */
+// The screen that asks whether a connector may work in the books is fetched at `/oauth/authorize` and nowhere else:
+// someone who is only signing in does not load it. (The size of what the sign-in page waits for is held by
+// tests/unit/compiler.test.ts; signin-main.tsx starts this fetch as the page starts, so the screen is not waited for.
+// It is fetched by hand: Solid's `lazy` and `Suspense` would be code the sign-in page does not otherwise carry.)
+type Consent = typeof import("@rastrata/ui/agent/oauth-consent").OAuthConsent;
+const [consentScreen, setConsentScreen] = createSignal<Consent>();
+export const fetchConsentScreen = () =>
+  void import("@rastrata/ui/agent/oauth-consent").then((module) =>
+    setConsentScreen(() => module.OAuthConsent),
+  );
+
 const ROLE_PHRASE: Readonly<Record<Role, string>> = {
   owner: "an owner",
   admin: "an administrator",
@@ -62,6 +73,10 @@ export function GateScreen(props: {
   const unsubscribe = props.controller.subscribe(setState);
   onCleanup(unsubscribe);
   onMount(() => void props.controller.start());
+  // The connector's screen is fetched when its step comes, if the page's start did not already ask for it.
+  createEffect(() => {
+    if (state().step === "oauth") fetchConsentScreen();
+  });
 
   // Each step of the page begins by saying where it is: focus goes to its heading, which a screen reader reads,
   // and the browser tab title tracks whether the person is signing in or choosing a workspace.
@@ -69,14 +84,17 @@ export function GateScreen(props: {
     on(
       () => state().step,
       (step) => {
+        const current = state();
         const title =
           step === "workspaces"
-            ? "Workspaces — Rastrata"
+            ? "Businesses — Rastrata"
             : step === "invitation"
               ? "Invitation — Rastrata"
-              : step === "done"
-                ? "Opening workspace — Rastrata"
-                : "Sign in — Rastrata";
+              : step === "oauth" && current.step === "oauth"
+                ? `Connect ${current.view.client.clientName} — Rastrata`
+                : step === "done"
+                  ? "Opening business — Rastrata"
+                  : "Sign in — Rastrata";
         if (typeof document !== "undefined") document.title = title;
         queueMicrotask(() => heading()?.focus());
       },
@@ -106,10 +124,12 @@ export function GateScreen(props: {
   return (
     <Show when={state().step !== "loading"}>
       <main class="gate rt-theme" aria-live="polite">
-        <div class="gate-card">
-          <Logo class="gate-logo" height={17} />
+        <div class={state().step === "oauth" ? "gate-card oauth-card" : "gate-card"}>
+          <Show when={state().step !== "oauth"}>
+            <Logo class="gate-logo" height={17} />
+          </Show>
           <Show when={state().step === "done"}>
-            <p role="status">Opening your workspace…</p>
+            <p role="status">Continuing…</p>
           </Show>
           <Show when={state()} keyed>
             {(current) => (
@@ -166,7 +186,9 @@ export function GateScreen(props: {
                         passkeys={passkeys}
                         onOpen={(id) => props.controller.open(id)}
                         onRestore={(id) => void act(() => props.controller.restore(id))}
-                        onCreate={(name) => void act(() => props.controller.createWorkspace(name))}
+                        onCreate={(name, referralSource) =>
+                          void act(() => props.controller.createWorkspace(name, referralSource))
+                        }
                         onOther={() => void act(() => props.controller.useAnotherAddress())}
                         onEverywhere={() => void act(() => props.controller.signOutEverywhere())}
                       />
@@ -189,7 +211,7 @@ export function GateScreen(props: {
                       </Show>
                       <div class="gate-actions">
                         <Button
-                          label="Accept and open the workspace"
+                          label="Accept and open the business"
                           pending={pending()}
                           pendingLabel="Opening…"
                           onClick={() => void act(() => props.controller.acceptInvitation())}
@@ -201,6 +223,30 @@ export function GateScreen(props: {
                         />
                       </div>
                     </section>
+                  )}
+                </Show>
+                <Show when={current.step === "oauth" ? current : null} keyed>
+                  {(oauth) => (
+                    <Show when={consentScreen()} fallback={<p role="status">Continuing…</p>} keyed>
+                      {(OAuthConsent) => (
+                        <OAuthConsent
+                          clientName={oauth.view.client.clientName}
+                          clientHost={oauth.view.client.host}
+                          workspaces={oauth.view.workspaces}
+                          workspaceId={oauth.workspaceId}
+                          onWorkspace={(id) => props.controller.chooseOAuthWorkspace(id)}
+                          choice={oauth.choice}
+                          onChoice={(choice) => props.controller.chooseOAuthMode(choice)}
+                          userEmail={oauth.view.userEmail}
+                          pending={pending()}
+                          error={oauth.error}
+                          heading={setHeading}
+                          onApprove={() => void act(() => props.controller.approveOAuth())}
+                          onDeny={() => props.controller.denyOAuth()}
+                          onOpenApp={() => props.controller.openAppFromOAuth()}
+                        />
+                      )}
+                    </Show>
                   )}
                 </Show>
                 <Show when={current.step === "problem" ? current : null} keyed>
@@ -508,7 +554,7 @@ function WorkspacesStep(props: {
   readonly passkeys: PasskeysController;
   readonly onOpen: (id: string) => void;
   readonly onRestore: (id: string) => void;
-  readonly onCreate: (name: string) => void;
+  readonly onCreate: (name: string, referralSource?: string) => void;
   readonly onOther: () => void;
   readonly onEverywhere: () => void;
 }) {
@@ -535,14 +581,14 @@ function WorkspacesStep(props: {
       }
     >
       <section class="gate-form" aria-labelledby="gate-title">
-        <h1 id="gate-title" tabindex="-1" ref={props.heading}>
-          {none() ? "Create your workspace" : "Choose a workspace"}
+        <h1 id="gate-title" class="ph-unmask" tabindex="-1" ref={props.heading}>
+          {none() ? "Add your business" : "Choose a business"}
         </h1>
         <Show when={props.state.error}>
           <Notice tone="problem" role="alert" title={props.state.error ?? ""} />
         </Show>
         <Show when={!none()}>
-          <ul class="gate-list" aria-label="Your workspaces">
+          <ul class="gate-list" aria-label="Your businesses">
             <For each={props.state.workspaces}>
               {(workspace: WorkspaceSummary) => (
                 <li>
@@ -591,30 +637,42 @@ function WorkspacesStep(props: {
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            props.onCreate(String(new FormData(event.currentTarget).get("name") ?? ""));
+            const form = new FormData(event.currentTarget);
+            const name = String(form.get("name") ?? "");
+            const referralSource = String(form.get("referralSource") ?? "").trim();
+            props.onCreate(name, referralSource || undefined);
           }}
         >
           <Show when={!none()}>
-            <h2>New workspace</h2>
+            <h2 class="ph-unmask">New business</h2>
           </Show>
           <TextField
-            label="Workspace name"
-            hint="Usually your business's name."
+            label="Business name"
             name="name"
             autocomplete="organization"
             maxlength={80}
             aria-required="true"
           />
+          <Show when={none()}>
+            <TextField
+              label="How did you hear about Rastrata?"
+              hint="Optional"
+              name="referralSource"
+              placeholder="ChatGPT, Claude, Google, a friend, GitHub"
+              maxlength={160}
+            />
+          </Show>
           <Button
+            class="ph-unmask"
             type="submit"
             variant={none() ? "primary" : "secondary"}
-            label="Create workspace"
+            label="Add business"
             pending={props.pending}
             pendingLabel="Creating…"
           />
         </form>
         <Show when={props.state.waiting}>
-          <p role="status">Preparing your workspace. This takes a few seconds.</p>
+          <p role="status">Setting up your business. This takes a few seconds.</p>
         </Show>
         <div class="gate-foot">
           <span class="gate-foot-who">{props.state.person.email}</span>
@@ -657,7 +715,7 @@ function AccountView(props: {
         />
       </div>
       <DeleteAccountSection controller={props.deletion} address={props.state.person.email} />
-      <Button variant="quiet" label="Back to workspaces" onClick={props.onBack} />
+      <Button variant="quiet" label="Back to businesses" onClick={props.onBack} />
     </section>
   );
 }
@@ -781,7 +839,7 @@ function DeleteAccountSection(props: {
           open={true}
           role="alertdialog"
           title="Delete your account?"
-          description="You'll be signed out everywhere and removed from every workspace. This can't be undone."
+          description="You'll be signed out everywhere and removed from every business. This can't be undone."
           closeOnInteractOutside={false}
           onOpenChange={(open) => {
             if (!open) {
@@ -813,8 +871,8 @@ function DeleteAccountSection(props: {
                 role="alert"
                 title={
                   workspaces().length === 1
-                    ? "You're the only owner of a workspace"
-                    : `You're the only owner of ${workspaces().length} workspaces`
+                    ? "You're the only owner of a business"
+                    : `You're the only owner of ${workspaces().length} businesses`
                 }
               >
                 <ul>
@@ -826,7 +884,7 @@ function DeleteAccountSection(props: {
                     )}
                   </For>
                 </ul>
-                <p>Make someone else an owner, or delete the workspace, first.</p>
+                <p>Make someone else an owner, or delete the business, first.</p>
               </Notice>
             )}
           </Show>

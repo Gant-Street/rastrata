@@ -15,7 +15,8 @@ export { default as Menu } from "lucide-solid/icons/menu";
 export { default as Minus } from "lucide-solid/icons/minus";
 export { default as Ellipsis } from "lucide-solid/icons/ellipsis";
 export { default as ListFilter } from "lucide-solid/icons/list-filter";
-export { default as TriangleAlert } from "lucide-solid/icons/triangle-alert";
+// triangle-alert is an alias with no types of its own; triangle-exclamation-point is the same drawing.
+export { default as TriangleAlert } from "lucide-solid/icons/triangle-exclamation-point";
 export { default as Info } from "lucide-solid/icons/info";
 export { default as Trash } from "lucide-solid/icons/trash";
 export { default as Upload } from "lucide-solid/icons/upload";

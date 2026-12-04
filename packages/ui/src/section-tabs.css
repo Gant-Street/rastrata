@@ -1,7 +1,8 @@
 /* ==========================================================================
    The pages of a section: a row of tabs under the header (Banking: For review, Reconcile, Rules), or
    the Settings list in a column beside the page. The tab you are on is underlined in blue ("where you
-   are"); a count is a small square figure, never a colour. On a phone the row scrolls sideways.
+   are"); a count is a small square figure, never a colour. On a phone the row scrolls sideways, and the
+   Settings list is one bar that opens the list in place.
    ========================================================================== */
 
 .rt-sectiontabs {
@@ -67,15 +68,18 @@
   background: var(--rt-tone-attention);
 }
 
-/* ---- The Settings list: grouped left rail sitting cleanly on the workspace desk --------------------- */
+/* ---- The Settings list: a sheet of its own beside the page ---------------------------------------------
+   Everything that stands on the desk is an elevated sheet of paper under one ink rule (design-language.md),
+   and so is the list: it is told from the page beside it by its own edge, not by the space between them. */
 
 .rt-sectiontabs[data-orientation="vertical"] {
   position: sticky;
   top: calc(var(--rt-sticky-top, 3.5rem) + 1.25rem);
-  background: transparent;
-  padding-inline: 0;
-  border: 0;
-  box-shadow: none;
+  padding: 0.5rem;
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
 }
 
 .rt-sectiontabs[data-orientation="vertical"] ul {
@@ -134,6 +138,12 @@
   background: var(--rt-ink);
 }
 
+/* The bar that opens the list on a phone is not drawn beside the page, where the list is always open
+   (section-tabs.tsx reads the same width). */
+.rt-sectiontabs-toggle {
+  display: none;
+}
+
 @media (max-width: 56rem) {
   .rt-sectiontabs[data-orientation="vertical"] {
     position: static;
@@ -143,44 +153,49 @@
     border-bottom: 1px solid var(--rt-header-border);
     box-shadow: none;
     margin-inline: calc(clamp(1rem, 2.5vw, 2rem) * -1);
+    padding-block: 0;
     padding-inline: clamp(1rem, 2.5vw, 2rem);
   }
 
-  .rt-sectiontabs[data-orientation="vertical"] ul {
-    flex-direction: row;
-    gap: 0 1.5rem;
-    overflow-x: auto;
-    border-top: 0;
-  }
-
-  .rt-sectiontabs[data-orientation="vertical"] .rt-sectiontabs-group {
-    display: none;
-  }
-
-  .rt-sectiontabs[data-orientation="vertical"] .rt-sectiontab {
-    display: inline-flex;
-    padding: 0.625rem 0 0.5rem;
-    border-radius: 0;
-    border-bottom: 2px solid transparent;
+  /* One bar, named as the list is, the height of a finger: it opens the list under it. */
+  .rt-sectiontabs-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0;
     background: transparent;
+    border: 0;
+    color: var(--rt-ink);
+    font: inherit;
     font-size: 0.9375rem;
-    white-space: nowrap;
+    font-weight: 600;
+    text-align: start;
+    cursor: pointer;
   }
 
-  .rt-sectiontabs[data-orientation="vertical"] .rt-sectiontab[aria-current]::before {
-    display: none;
+  .rt-sectiontabs-toggle svg {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    color: var(--rt-muted);
+    transition: transform var(--rt-motion);
   }
 
-  .rt-sectiontabs[data-orientation="vertical"] .rt-sectiontab:hover,
-  .rt-sectiontabs[data-orientation="vertical"] .rt-sectiontab[aria-current] {
-    background: transparent;
+  .rt-sectiontabs-toggle[data-state="open"] svg {
+    transform: rotate(180deg);
   }
 
-  .rt-sectiontabs[data-orientation="vertical"] .rt-sectiontab:hover {
-    border-bottom-color: transparent;
+  .rt-sectiontabs[data-orientation="vertical"] ul {
+    padding-bottom: 0.75rem;
   }
 
-  .rt-sectiontabs[data-orientation="vertical"] .rt-sectiontab[aria-current] {
-    border-bottom-color: var(--rt-ink);
+  /* A row of the list is as tall as a finger, and its mark runs to the page's edge. */
+  .rt-sectiontabs[data-orientation="vertical"] .rt-sectiontab {
+    min-height: 2.75rem;
+    align-items: center;
+    font-size: 0.9375rem;
   }
 }

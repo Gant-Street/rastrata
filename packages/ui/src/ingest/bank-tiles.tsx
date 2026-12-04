@@ -1,4 +1,4 @@
-import { For, type JSX, Show } from "solid-js";
+import { createMemo, For, type JSX, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { Button, buttonAttrs } from "../button";
 import { normalBalance } from "../chart/chart-logic";
@@ -7,10 +7,13 @@ import { UiLink } from "../kit/link";
 import { Money } from "../money";
 import { Notice } from "../notice";
 import { PageSkeleton } from "../skeleton";
+import { AccountMark, StripeMark } from "./account-mark";
+import { sortBankTilesByType, wideTileColumns } from "./bank-order";
 import type { BankTileData, BankTileLinks } from "./bank-tile-types";
 import { tileWords as words } from "./tile-words";
 
 export type { BankTileData, BankTileLinks };
+export { StripeMark };
 
 export interface BankTileBandProps {
   tiles: readonly BankTileData[];
@@ -26,13 +29,13 @@ export interface BankTileBandProps {
   label?: string;
 }
 
-/** The band of bank, card and Stripe accounts: one cell for each, divided by rules (a band, not boxes).
- * A cell is the account's name, its balance in the books and one line: what the bank says when that
- * differs, and how many transactions wait. The cell is the link to the account and carries no button;
- * what to do about an account is said once, in "Needs you". Every state of the read is said in words;
- * a band with no account in it draws nothing (the page that holds it leaves it out). */
+/** The band of bank, card and Stripe accounts, sorted by type: one cell for each, divided by rules
+ * (a band, not boxes). A cell is the account's Swiss Polarity mark, name, balance in the books,
+ * optional context line, and `N to review` on its own line. The cell is the link to the account
+ * and carries no button; what to do about an account is said once, in "Needs you". */
 export function BankTileBand(props: BankTileBandProps): JSX.Element {
   const state = () => props.state ?? "ready";
+  const sorted = createMemo(() => sortBankTilesByType(props.tiles));
   return (
     <section
       class="rt-bank-tiles"
@@ -65,11 +68,11 @@ export function BankTileBand(props: BankTileBandProps): JSX.Element {
         <ul
           class="rt-bank-tile-list"
           style={{
-            "--rt-bank-wide": Math.min(4, props.tiles.length),
-            "--rt-bank-mid": Math.min(2, props.tiles.length),
+            "--rt-bank-wide": wideTileColumns(sorted().length),
+            "--rt-bank-mid": Math.min(2, sorted().length),
           }}
         >
-          <For each={props.tiles}>
+          <For each={sorted()}>
             {(tile) => (
               <li class="rt-bank-tile-item">
                 <BankTile tile={tile} links={props.links} level={props.headingLevel ?? 3} />
@@ -90,16 +93,6 @@ export function BankTileBand(props: BankTileBandProps): JSX.Element {
         </Show>
       </Show>
     </section>
-  );
-}
-
-/** Stripe's own mark in an account's square, the same drawing the Stripe account page uses, so a
- * Stripe balance is known at a glance from a bank whose name starts with S. */
-export function StripeMark(): JSX.Element {
-  return (
-    <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true">
-      <path d="M7.34 5.95c0-.58.48-.8 1.27-.8 1.13 0 2.57.34 3.7.96V2.62C11.07 2.13 9.85 1.94 8.6 1.94 5.58 1.94 3.57 3.52 3.57 6.15c0 4.1 5.65 3.45 5.65 5.22 0 .68-.6.9-1.43.9-1.24 0-2.82-.51-4.08-1.2v3.54c1.39.6 2.8.85 4.08.85 3.1 0 5.23-1.53 5.23-4.2 0-4.43-5.68-3.64-5.68-5.31z" />
-    </svg>
   );
 }
 
@@ -132,10 +125,6 @@ function BankTile(props: {
     const said = tile().statementBalance;
     return said !== undefined && said !== tile().bookBalance ? shown(said) : undefined;
   };
-  const mark = () => {
-    if (tile().kind === "stripe") return <StripeMark />;
-    return tile().name.trim().charAt(0).toUpperCase() || (card() ? "C" : "B");
-  };
   return (
     <article
       class="rt-bank-tile"
@@ -144,9 +133,7 @@ function BankTile(props: {
       data-idle={idle() ? "" : undefined}
     >
       <div class="rt-bank-tile-head">
-        <span class="rt-bank-tile-mark" aria-hidden="true">
-          {mark()}
-        </span>
+        <AccountMark tile={tile()} class="rt-bank-tile-mark" />
         <Dynamic component={`h${props.level}`} class="rt-bank-tile-name">
           <Show when={!idle() && !setup()} fallback={<bdi>{tile().name}</bdi>}>
             <UiLink class="rt-bank-tile-open" href={props.links.open(tile())}>
@@ -165,7 +152,10 @@ function BankTile(props: {
         }
       >
         <Show when={displayBalance() !== null}>
-          <p class="rt-bank-tile-balance">
+          <p
+            class="rt-bank-tile-balance"
+            data-zero={isZeroMoney(displayBalance() as string) ? "" : undefined}
+          >
             <Money value={displayBalance() as string} />
           </p>
         </Show>

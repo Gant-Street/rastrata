@@ -22,7 +22,7 @@ export interface NavSectionEntry {
 export interface NavTab {
   readonly path: string;
   readonly label: string;
-  /** Optional section heading in a vertical Settings list ("Workspace", "Connections", "Books"). */
+  /** Optional section heading in a vertical Settings list ("Access", "Connections"). */
   readonly group?: string | undefined;
   /** A live count (what is waiting for review). It is shown only above zero. */
   readonly count?: number | undefined;

@@ -3,7 +3,8 @@
  * is read, no lease is taken and no entry is written, so a bad history is not extended and a book that may be wrong is not shown as right. Nothing here removes one: the gateway has no route that deletes, so
  * clearing a book is an operator's step in the bucket (docs/reference/program/hosting/verifier.md). A review names a kind of failure, the entry it was found at, the hashes involved, the verifier's build
  * and the time, and nothing of what the book holds: no amount, no name. */
-import { type BookKeys, MAX_LIST, type ObjectStore } from "./objectstore.ts";
+import { listAll } from "./assert.ts";
+import type { BookKeys, ObjectStore } from "./objectstore.ts";
 
 /** Why a book was stopped. `chain_break`: the stored entries do not link, or a snapshot or a segment does not match its log. `replay_failed`: the ledger replays to a result other than the one
  * it recorded, or cannot be replayed. `integrity`: SQLite or the ledger's own checks fail on the rebuilt file. `snapshot_mismatch`: a snapshot the pod would open differs from the log it claims
@@ -40,14 +41,15 @@ export class BookUnderReviewError extends Error {
 
 /** How many findings the book has. The newest is not looked for: any one stops the book. */
 export async function reviewCount(bulk: ObjectStore, keys: BookKeys): Promise<number> {
-  const page = await bulk.list(keys.reviewPrefix, undefined, MAX_LIST);
-  return page.objects.filter((item) => keys.numberOfReview(item.key) !== null).length;
+  const { objects } = await listAll(bulk, keys.reviewPrefix);
+  return objects.filter((item) => keys.numberOfReview(item.key) !== null).length;
 }
 
-/** Refuse a book that has a finding. Called before a book is opened. */
+/** Refuse a book that has a finding. Called before a book is opened. Lists every page under
+ * `reviewPrefix` so a stray non-review object sorting before `00000001.json` can never fail open. */
 export async function assertNotUnderReview(bulk: ObjectStore, keys: BookKeys): Promise<void> {
-  const page = await bulk.list(keys.reviewPrefix, undefined, 1);
-  if (page.objects.some((item) => keys.numberOfReview(item.key) !== null))
+  const { objects } = await listAll(bulk, keys.reviewPrefix);
+  if (objects.some((item) => keys.numberOfReview(item.key) !== null))
     throw new BookUnderReviewError(keys.bookId);
 }
 
@@ -58,13 +60,9 @@ export async function recordReview(
   record: ReviewRecord,
 ): Promise<number> {
   const body = new TextEncoder().encode(JSON.stringify(record));
-  const page = await bulk.list(keys.reviewPrefix, undefined, MAX_LIST);
+  const { objects } = await listAll(bulk, keys.reviewPrefix);
   let next =
-    1 +
-    page.objects.reduce(
-      (highest, item) => Math.max(highest, keys.numberOfReview(item.key) ?? 0),
-      0,
-    );
+    1 + objects.reduce((highest, item) => Math.max(highest, keys.numberOfReview(item.key) ?? 0), 0);
   for (let attempt = 0; attempt < 20; attempt += 1, next += 1) {
     const made = await bulk.putIfAbsent(keys.review(next), body, {
       contentType: "application/json",
@@ -79,9 +77,9 @@ export async function readReviews(
   bulk: ObjectStore,
   keys: BookKeys,
 ): Promise<readonly (ReviewRecord & { readonly number: number })[]> {
-  const page = await bulk.list(keys.reviewPrefix, undefined, MAX_LIST);
+  const { objects } = await listAll(bulk, keys.reviewPrefix);
   const found: (ReviewRecord & { readonly number: number })[] = [];
-  for (const item of page.objects) {
+  for (const item of objects) {
     const number = keys.numberOfReview(item.key);
     if (number === null) continue;
     const stored = await bulk.get(item.key);

@@ -9,12 +9,11 @@ export const ui: LaneUi = {
       path: "/changes",
       component: ChangesPage,
       nav: {
-        // The record of who changed what is where QuickBooks keeps its audit log and Xero its history:
-        // an entry of Settings, the last.
-        section: "settings",
+        // The record of who changed what is read, not set: it is a report, in the list's Detail group (where
+        // QuickBooks lists its audit log among its reports). Home says when someone else changed something.
+        section: "reports",
         label: "Activity",
-        group: "Books",
-        order: 80,
+        parent: "/reports",
         keywords: [
           "changes",
           "history",

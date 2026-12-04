@@ -294,56 +294,7 @@
 
 /* The switch is a square track with a square thumb, like every control here; the word beside it says On or Off,
    so the state is never only a position or a colour. */
-.rt-rules-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--rt-space-2);
-  cursor: pointer;
-}
-
-.rt-rules-switch[data-disabled] {
-  cursor: progress;
-  opacity: 0.6;
-}
-
-.rt-rules-switch-control {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  width: 2.75rem;
-  height: 1.5rem;
-  padding: 0.125rem;
-  border: 2px solid var(--rt-ink);
-  border-radius: 999px;
-  background: var(--rt-paper);
-}
-
-.rt-rules-switch-control[data-state="checked"] {
-  background: var(--rt-ink);
-}
-
-.rt-rules-switch-thumb {
-  width: 1rem;
-  height: 1rem;
-  border-radius: 999px;
-  background: var(--rt-ink);
-  transition: transform var(--rt-motion);
-}
-
-.rt-rules-switch-thumb[data-state="checked"] {
-  background: var(--rt-paper);
-  transform: translateX(1.25rem);
-}
-
-.rt-rules-switch-control[data-focus-visible] {
-  outline: 2px solid var(--rt-accent);
-  outline-offset: 3px;
-}
-
-.rt-rules-switch-label {
-  min-width: 2rem;
-  font-weight: 700;
-}
+/* Switch styling now lives in base.css (.rt-switch). */
 
 /* ---- The editor ----------------------------------------------------------------------------- */
 

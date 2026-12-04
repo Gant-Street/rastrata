@@ -17,6 +17,7 @@ export const reportsMessages = {
     detail: "Detail",
     taxTime: "Tax time",
     byPayee: "Money by payee",
+    activity: "Activity",
     taxWorksheet: "Tax worksheet",
     yearEndPack: "Year-end pack",
     vendors: "1099 vendors",
@@ -81,8 +82,6 @@ export const reportsMessages = {
     previousPeriod: "Previous period",
     previousYear: "Previous year",
     unavailable: "There is nothing to compare with before the book's first fiscal period.",
-    /** Why the Compare control is off while months are in columns. */
-    offByMonth: "Not available with months in columns.",
   },
   /** The % of income choice on the profit and loss, and its column. */
   share: {
@@ -101,9 +100,11 @@ export const reportsMessages = {
   toolbar: {
     group: "Report options",
     view: "View",
+    total: "Total",
     byMonth: "By month",
+    byQuarter: "By quarter",
     /** A choice in View: the accounts with nothing in them, which a statement leaves out unless it is asked to show them. */
-    emptyAccounts: "Accounts with no activity",
+    emptyAccounts: "Show zero-balance accounts",
     export: "Export",
   },
   /** A report with a column for each month. */
@@ -118,14 +119,20 @@ export const reportsMessages = {
       "The monthly figures do not add up to the total. Do not rely on this report: read it again.",
     notBalancedTitle: "A month does not balance",
   },
+  /** A report with a column for each fiscal quarter. */
+  quarterly: {
+    tooMany: (limit: number) =>
+      `A report by quarter shows up to ${limit} quarters at a time. Choose a shorter range, or show the total.`,
+    loading: "the quarterly figures",
+    tooManyTitle: "That is too many quarters to lay out",
+    doNotAddTitle: "The quarters do not add up to the total",
+    doNotAdd:
+      "The quarterly figures do not add up to the total. Do not rely on this report: read it again.",
+    notBalancedTitle: "A quarter does not balance",
+  },
   header: {
     basisCash: "Cash basis",
     basisAccrual: "Accrual basis",
-    basisHelpTopic: "the basis of this report",
-    basisCashHelp:
-      "The cash basis counts money when it moves in or out of your accounts. This book is kept on the cash basis, so a report on the accrual basis is not available: it would need the receivables and payables that a cash-basis book does not record.",
-    basisAccrualHelp:
-      "The accrual basis counts income and expenses when they are recorded, not when money moves. This book is kept on the accrual basis, so a report on the cash basis is not available: it would need the date each receivable and payable was settled, which this book does not record.",
   },
   table: {
     account: "Account",
@@ -185,8 +192,8 @@ export const reportsMessages = {
   } as Record<string, string>,
   cashFlow: {
     cashAccounts: "Cash accounts",
-    opening: "At the start",
-    closing: "At the end",
+    opening: "Opening",
+    closing: "Closing",
     change: "Change",
     startOfPeriod: "Cash at the start of the period",
     endOfPeriod: "Cash at the end of the period",

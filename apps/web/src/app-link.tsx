@@ -65,10 +65,13 @@ export function AppLink(
   const wanted = () => {
     if (routed()) intendTo(own.href);
   };
+  const external = () => /^https?:\/\//i.test(own.href) && !isSiteAddress(own.href);
   return (
     <a
       {...rest}
       href={own.href}
+      target={rest.target ?? (external() ? "_blank" : undefined)}
+      rel={rest.rel ?? (external() ? "noopener noreferrer" : undefined)}
       aria-current={own.current}
       // A menu's item props (the phone menu's) bring their own handlers: they run, then the link's.
       onPointerEnter={(event) => {

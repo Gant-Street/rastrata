@@ -166,12 +166,15 @@ function Loaded(props: ChangesWorkspaceProps & { list: ChangeListView }) {
         </ChangeOpenEntryContext.Provider>
       </Show>
       <Show when={props.list.count > props.list.pageSize}>
-        <Pager
-          count={props.list.count}
-          page={props.list.page}
-          pageSize={props.list.pageSize}
-          onPageChange={(page) => props.onChange({ page })}
-        />
+        {/* The list is a sheet a day, so its pages are a strip of paper of their own under the last day. */}
+        <div class="rt-changes-pages">
+          <Pager
+            count={props.list.count}
+            page={props.list.page}
+            pageSize={props.list.pageSize}
+            onPageChange={(page) => props.onChange({ page })}
+          />
+        </div>
       </Show>
       <ChangesNotes list={props.list} timeZone={props.timeZone} />
     </div>

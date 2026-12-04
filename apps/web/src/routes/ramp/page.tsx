@@ -337,7 +337,7 @@ export function RampPage() {
                 ? "Connecting Ramp is not available on this service yet."
                 : view()?.canConnect
                   ? "Import cleared Ramp card transactions, cardholder memos, and receipts automatically with read-only access."
-                  : "An owner can connect this workspace to Ramp."}
+                  : "An owner can connect this business to Ramp."}
             </p>
             <Show when={view()?.canConnect}>{connectButton()}</Show>
           </div>

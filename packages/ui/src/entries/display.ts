@@ -1,6 +1,6 @@
 import { createSignal } from "solid-js";
 
-/** How the owner asked for accounts to be shown in lists (Settings, Business, "Show account numbers").
+/** How the owner asked for accounts to be shown in lists (Settings, Accounting, "Show account numbers").
  * It is one preference for the whole app, held in a signal so a list that reads it follows a change at
  * once. The web app sets it from `book.get` and after the owner saves; a story or a test sets it itself.
  * The chart, the pickers and the reports always show an account's number (muted); this is about lists. */

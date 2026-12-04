@@ -345,21 +345,29 @@ describe("the topic of each page", () => {
   });
 
   test("Help opens the page's topic, the tool's own on a page of several, and the list where there is none", () => {
-    expect(helpHref("/reconcile", "", "hosted")).toBe("/help/reconcile-an-account");
-    expect(helpHref("/reconcile/abc", "", "hosted")).toBe("/help/reconcile-an-account");
+    expect(helpHref("/reconcile", "", "hosted")).toBe(
+      "https://rastrata.com/help/reconcile-an-account/",
+    );
+    expect(helpHref("/reconcile/abc", "", "hosted")).toBe(
+      "https://rastrata.com/help/reconcile-an-account/",
+    );
     expect(helpHref("/journal", "", "hosted")).toBe(
-      "/help/work-through-the-inbox#all-transactions",
+      "https://rastrata.com/help/work-through-the-inbox/#all-transactions",
     );
-    expect(helpHref("/tax", "?tab=vendors&year=2026", "hosted")).toBe("/help/track-1099-vendors");
+    expect(helpHref("/tax", "?tab=vendors&year=2026", "hosted")).toBe(
+      "https://rastrata.com/help/track-1099-vendors/",
+    );
     expect(helpHref("/tax", "?tab=worksheet", "hosted")).toBe(
-      "/help/get-your-books-ready-for-tax-time",
+      "https://rastrata.com/help/get-your-books-ready-for-tax-time/",
     );
-    expect(helpHref("/", "", "hosted")).toBe("/help");
-    expect(helpHref("/settings/members", "", "hosted")).toBe("/help/invite-people-to-your-books");
-    expect(helpHref("/settings/bring-in", "", "hosted")).toBe("/help");
-    expect(helpHref("/no-such-page", "", "hosted")).toBe("/help");
+    expect(helpHref("/", "", "hosted")).toBe("https://rastrata.com/help/");
+    expect(helpHref("/settings/members", "", "hosted")).toBe(
+      "https://rastrata.com/help/invite-people-to-your-books/",
+    );
+    expect(helpHref("/settings/bring-in", "", "hosted")).toBe("https://rastrata.com/help/");
+    expect(helpHref("/no-such-page", "", "hosted")).toBe("https://rastrata.com/help/");
     // A topic these readers do not have is not offered: the list is.
-    expect(helpHref("/settings/backups", "", "hosted")).toBe("/help");
+    expect(helpHref("/settings/backups", "", "hosted")).toBe("https://rastrata.com/help/");
     expect(helpHref("/settings/backups", "", "installed")).toBe("/help/back-up-and-restore");
     // The same address is each reader's own document.
     expect(topicFor("connect-stripe", "hosted")?.file).toBe(

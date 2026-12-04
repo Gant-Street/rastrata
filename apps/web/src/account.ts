@@ -9,6 +9,7 @@
  * person, with its status and code for the page to act on. None throws for an answer the control plane gave. */
 import type { Authorizer } from "./ambient";
 import { takeEarlyConfig, takeEarlySession, takeEarlyToken } from "./early";
+import type { ObservabilityConfig } from "./observability-hook";
 
 export type Role = "owner" | "admin" | "accountant" | "member";
 
@@ -106,6 +107,40 @@ export interface AgentKeyList {
   readonly grantable: readonly AgentScope[];
   readonly defaultExpiryDays: number;
   readonly maxExpiryDays: number;
+}
+export type OAuthChoiceId = "auto" | "draft" | "read-only";
+export interface OAuthAuthorizeParams {
+  readonly clientId: string;
+  readonly redirectUri: string;
+  readonly responseType: string;
+  readonly codeChallenge: string;
+  readonly codeChallengeMethod: string;
+  readonly state?: string | undefined;
+  readonly resource?: string | undefined;
+  readonly scope?: string | undefined;
+}
+export interface OAuthInspectWorkspace {
+  readonly id: string;
+  readonly name: string;
+  readonly role: Role;
+  readonly grantable: readonly AgentScope[];
+  readonly choices: readonly {
+    readonly id: OAuthChoiceId;
+    readonly permissions: readonly AgentScope[];
+  }[];
+}
+export interface OAuthInspectView {
+  readonly client: {
+    readonly clientId: string;
+    readonly clientName: string;
+    readonly host: string;
+  };
+  readonly redirectUri: string;
+  readonly resource: string;
+  readonly state: string | null;
+  readonly denyUrl: string;
+  readonly userEmail: string;
+  readonly workspaces: readonly OAuthInspectWorkspace[];
 }
 export interface InvitationView {
   readonly workspace: string;
@@ -400,6 +435,7 @@ export class Account implements Authorizer {
       billing?: boolean;
       stripeApp?: boolean;
       rampApp?: boolean;
+      observability?: ObservabilityConfig | null;
     }>
   > {
     const early = await this.#takeEarly(takeEarlyConfig());
@@ -516,9 +552,18 @@ export class Account implements Authorizer {
   }
 
   /** `requestId` is made once for a form and sent again if the answer is not heard: the same key is the same workspace. */
-  async createWorkspace(name: string, requestId: string): Promise<Result<WorkspaceSummary>> {
+  async createWorkspace(
+    name: string,
+    requestId: string,
+    referralSource?: string,
+  ): Promise<Result<WorkspaceSummary>> {
+    const trimmedSource = referralSource?.trim();
     const answer = await this.#call<{ workspace: WorkspaceSummary }>("POST", "/auth/workspaces", {
-      body: { name, requestId },
+      body: {
+        name,
+        requestId,
+        ...(trimmedSource ? { referralSource: trimmedSource } : {}),
+      },
     });
     return answer.ok ? ok(answer.value.workspace) : answer;
   }
@@ -671,9 +716,14 @@ export class Account implements Authorizer {
     );
   }
 
-  /** An owner begins connecting Stripe: the answer is the address of the app's install page at Stripe, which the person is sent to. */
-  stripeAppStart(workspace: string): Promise<Result<{ url: string }>> {
-    return this.#call("POST", "/auth/stripe-app/start", { body: { workspace } });
+  /** An owner begins connecting Stripe via OAuth 2.0: the answer is Stripe's authorize URL, which the person is sent to. */
+  stripeAppStart(
+    workspace: string,
+    mode?: "live" | "test" | "sandbox",
+  ): Promise<Result<{ url: string }>> {
+    return this.#call("POST", "/auth/stripe-app/start", {
+      body: { workspace, ...(mode ? { mode } : {}) },
+    });
   }
 
   /** Stop reading the connected account (an owner): what is already in the books stays. */
@@ -773,6 +823,21 @@ export class Account implements Authorizer {
     return this.#call("POST", "/auth/agent-keys/revoke", {
       body: { id, ...(reason ? { reason } : {}) },
     });
+  }
+
+  /** Inspect an OAuth 2.1 authorization request and the signed-in person's allowable workspaces and access modes. */
+  inspectOAuth(params: OAuthAuthorizeParams): Promise<Result<OAuthInspectView>> {
+    return this.#call("POST", "/auth/oauth/inspect", { body: params });
+  }
+
+  /** Approve an OAuth 2.1 authorization request for one workspace and return the callback redirect URL. */
+  approveOAuth(
+    params: OAuthAuthorizeParams & {
+      readonly workspace: string;
+      readonly scopes: readonly AgentScope[];
+    },
+  ): Promise<Result<{ readonly redirectTo: string }>> {
+    return this.#call("POST", "/auth/oauth/approve", { body: params });
   }
 
   changeRole(workspace: string, userId: string, role: Role): Promise<Result<unknown>> {

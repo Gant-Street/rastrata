@@ -12,6 +12,7 @@ import {
 } from "solid-js";
 import { AccountPicker } from "../kit/account-picker";
 import { Button, buttonAttrs } from "../button";
+import { formatTransactionDescription } from "../entries/display";
 import {
   centsToMoney,
   formatBytes,
@@ -120,7 +121,8 @@ function Facts(props: {
   const description = () => line().description.trim();
   const hasSeparateMerchant = () =>
     counterparty().length > 0 && counterparty().toLowerCase() !== description().toLowerCase();
-  const heading = () => (hasSeparateMerchant() ? counterparty() : line().description);
+  const heading = () =>
+    formatTransactionDescription(hasSeparateMerchant() ? counterparty() : line().description);
   const long = () => !hasSeparateMerchant() && line().description.length > LONG;
 
   const visibleReference = () => {

@@ -307,38 +307,83 @@ export function normalBalance(balance: string, group: ChartGroupId): string {
   return trimmed;
 }
 
-/** One kind of account as the folded chart shows it. */
-export interface ChartGroup {
-  readonly id: ChartGroupId;
-  /** Every account of the kind that the search admits, in the order given. */
-  readonly accounts: readonly AccountView[];
-  /** The ones shown at rest: open accounts that hold something. */
-  readonly holding: readonly AccountView[];
-  /** The rest: accounts with a zero balance, and closed ones. Shown when asked for. */
-  readonly rest: readonly AccountView[];
+/** One account row ordered for display inside its type group, with nesting depth under its parent. */
+export interface OrderedChartRow {
+  readonly account: AccountView;
+  /** Nesting level under a parent account present in the same list (0 = top-level, capped at 3). */
+  readonly depth: number;
 }
 
-/** The chart, folded by kind. At rest a kind shows the accounts that hold something; the others (a zero
- * balance, or closed) are counted under it and shown when asked. A kind with no account is left out. */
+/** Order accounts in natural code order while placing sub-accounts directly beneath their parent
+ * (matching `parentCode`). Orphans whose parent is absent from this slice sit at depth 0, and
+ * cycles are broken deterministically so every account appears exactly once. */
+export function orderChartRows(accounts: readonly AccountView[]): OrderedChartRow[] {
+  const byCode = new Map<string, AccountView>();
+  for (const account of accounts) {
+    if (account.code) byCode.set(account.code, account);
+  }
+  const children = new Map<string, AccountView[]>();
+  const roots: AccountView[] = [];
+  const sorted = [...accounts].sort(
+    (left, right) =>
+      compareCodes(left.code, right.code) || left.name.localeCompare(right.name, "en"),
+  );
+  for (const account of sorted) {
+    const parent = account.parentCode;
+    if (parent && parent !== account.code && byCode.has(parent)) {
+      const list = children.get(parent) ?? [];
+      list.push(account);
+      children.set(parent, list);
+    } else {
+      roots.push(account);
+    }
+  }
+  const visited = new Set<string>();
+  const ordered: OrderedChartRow[] = [];
+  const visit = (account: AccountView, depth: number) => {
+    if (visited.has(account.id)) return;
+    visited.add(account.id);
+    ordered.push({ account, depth: Math.min(depth, 3) });
+    for (const child of children.get(account.code) ?? []) visit(child, depth + 1);
+  };
+  for (const root of roots) visit(root, 0);
+  // Cycle fallback: any account caught in a parent cycle still appears at depth 0.
+  for (const account of sorted) visit(account, 0);
+  return ordered;
+}
+
+/** Active tab in the Chart of accounts: all open accounts, one account type, or closed accounts. */
+export type ChartTabId = "all" | ChartGroupId | "closed";
+
+/** One kind of account in the Chart of accounts. */
+export interface ChartGroup {
+  readonly id: ChartGroupId;
+  /** Every account of the kind that the search admits, in hierarchical code order. */
+  readonly accounts: readonly AccountView[];
+  /** Open (active) accounts of this kind, ordered with sub-accounts indented beneath parents. */
+  readonly active: readonly OrderedChartRow[];
+  /** Closed accounts of this kind, kept out of active tabs and shown in the Closed tab or search. */
+  readonly closed: readonly AccountView[];
+}
+
+/** Group the chart by kind (`Assets`, `Liabilities`, `Equity`, `Income`, `Expenses`). All active
+ * accounts — including zero-balance ones — are listed directly inside their group with sub-accounts
+ * nested beneath parents; only closed accounts are separated into `closed`. */
 export function groupAccounts(accounts: readonly AccountView[]): ChartGroup[] {
   return CHART_GROUPS.flatMap((id) => {
     const own = accounts.filter((account) => chartGroupOf(account.role) === id);
     if (own.length === 0) return [];
-    const holding = own.filter(
-      (account) => account.closedOn === null && !isZeroBalance(account.balance),
-    );
+    const activeAccounts = own.filter((account) => account.closedOn === null);
+    const closed = own
+      .filter((account) => account.closedOn !== null)
+      .sort((left, right) => compareCodes(left.code, right.code));
     return [
-      { id, accounts: own, holding, rest: own.filter((account) => !holding.includes(account)) },
+      {
+        id,
+        accounts: orderChartRows(own).map((row) => row.account),
+        active: orderChartRows(activeAccounts),
+        closed,
+      },
     ];
   });
 }
-
-/** The kinds that are open when the page is first seen: income and expenses, when they hold something.
- * They are what a person categorizes to every day; what is owned and owed is in the bank and card rows
- * above the chart, and opens when asked. */
-export const openAtRest = (groups: readonly ChartGroup[]): ChartGroupId[] =>
-  groups
-    .filter(
-      (group) => (group.id === "income" || group.id === "expense") && group.holding.length > 0,
-    )
-    .map((group) => group.id);

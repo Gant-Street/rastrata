@@ -181,17 +181,18 @@ test("a day is picked from the calendar, which opens on the date's month and clo
   page,
 }) => {
   await page.goto(story("default"));
+  const monthHeading = page.getByRole("button", { name: "October 2026" });
   await page.getByRole("button", { name: "Open calendar" }).click();
-  await expect(page.getByText("October 2026")).toBeVisible();
+  await expect(monthHeading).toBeVisible();
   await page.getByRole("button", { name: /October 15, 2026/ }).click();
-  await expect(page.getByText("October 2026")).toBeHidden();
+  await expect(monthHeading).toBeHidden();
   await expect(box(page)).toHaveValue("10/15/2026");
   await expect(stored(page)).toHaveText("Stored as 2026-10-15.");
   // Escape puts the calendar away without a choice.
   await page.getByRole("button", { name: "Open calendar" }).click();
-  await expect(page.getByText("October 2026")).toBeVisible();
+  await expect(monthHeading).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByText("October 2026")).toBeHidden();
+  await expect(monthHeading).toBeHidden();
   await expect(stored(page)).toHaveText("Stored as 2026-10-15.");
 });
 

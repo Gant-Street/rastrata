@@ -1,10 +1,15 @@
-import { createSignal, type JSX } from "solid-js";
+import { createSignal, type JSX, Show } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import {
   AccountRegister,
   type AccountRegisterData,
   type AccountRegisterRow,
+  Button,
+  buttonAttrs,
+  chartWords,
+  formatCount,
   PageHeader,
+  UiLink,
   UiProvider,
 } from "../../src";
 
@@ -84,9 +89,15 @@ const DATA: AccountRegisterData = {
   rows: ROWS,
 };
 
-function Register(props: { data?: Partial<AccountRegisterData>; ledger?: boolean }) {
+function Register(props: {
+  data?: Partial<AccountRegisterData>;
+  ledger?: boolean;
+  toReview?: number;
+}) {
   const [said, setSaid] = createSignal("");
   const data = (): AccountRegisterData => ({ ...DATA, ...props.data });
+  const waiting = () => (props.ledger ? 0 : (props.toReview ?? 2));
+  const w = chartWords.register;
   return (
     <Frame>
       <PageHeader
@@ -96,8 +107,26 @@ function Register(props: { data?: Partial<AccountRegisterData>; ledger?: boolean
             <span class="rt-bank-row-line">
               <span>13,352.36 in your books</span>
               <span>Bank says 13,401.12 as of Mar 24, 2026</span>
-              <span class="rt-bank-row-waiting">2 to review</span>
             </span>
+          )
+        }
+        actions={
+          props.ledger ? undefined : (
+            <>
+              <UiLink {...buttonAttrs({ variant: "secondary" })} href="/import?account=acc_1000">
+                {w.importStatement}
+              </UiLink>
+              <Button
+                variant={waiting() > 0 ? "secondary" : "primary"}
+                label={w.reconcile}
+                onClick={() => setSaid("Reconcile in this preview.")}
+              />
+              <Show when={waiting() > 0}>
+                <UiLink {...buttonAttrs({ variant: "primary" })} href="/inbox?account=acc_1000">
+                  {w.reviewPending(waiting(), formatCount(waiting()))}
+                </UiLink>
+              </Show>
+            </>
           )
         }
         back={{ label: "Accounts", href: "/accounts" }}

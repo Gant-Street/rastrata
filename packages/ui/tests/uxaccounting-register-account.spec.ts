@@ -29,9 +29,17 @@ test("a bank account reads Date, Description, Spent, Received and Balance, with 
   // What was spent is the credit and what was received the debit: the totals sit under their own headings.
   const totals = table.getByRole("row", { name: /Totals for this period/ }).getByRole("cell");
   await expect(totals).toHaveText(["142.76", "13,495.12", "13,352.36"]);
-  // One line under the name says what the books hold and what the bank says; nothing else is said above the table.
+  // One line under the name says what the books hold and what the bank says; pending items are an action button.
   await expect(page.getByText(/13,352\.36 in your books/)).toBeVisible();
   await expect(page.getByText(/Bank says 13,401\.12/)).toBeVisible();
+  const reviewLink = page.getByRole("link", { name: "Review 2 transactions" });
+  await expect(reviewLink).toHaveAttribute("href", "/inbox?account=acc_1000");
+  await expect(reviewLink).toHaveAttribute("data-variant", "primary");
+  await expect(page.getByRole("button", { name: "Reconcile" })).toHaveAttribute(
+    "data-variant",
+    "secondary",
+  );
+  await expect(page.getByText(/2 to review/)).toHaveCount(0);
   await expect(
     page.getByText(/Balance at the end of this period|carries on from the start/),
   ).toHaveCount(0);

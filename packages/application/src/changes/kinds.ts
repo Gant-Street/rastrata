@@ -14,6 +14,7 @@ export const CHANGE_KINDS = [
   "account.added",
   "account.changed",
   "account.closed",
+  "account.reopened",
   "account.tagged",
   "rule.created",
   "rule.changed",

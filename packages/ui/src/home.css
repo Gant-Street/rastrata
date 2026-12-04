@@ -267,6 +267,14 @@
   padding-bottom: 0;
 }
 
+.rt-tiles-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
 /* The sheet already carries the heavy 2px top rule and the outer edge, so the inner tile band sits
    flush below the heading with one hairline over it and borrows the sheet's sides and bottom. */
 .rt-tiles > .rt-bank-tiles {

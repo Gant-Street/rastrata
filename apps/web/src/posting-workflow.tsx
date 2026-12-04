@@ -9,6 +9,7 @@ import { BrowserApplicationClient, type PendingRequest } from "./application-cli
 type Preparation =
   | "accounts.prepareCreate"
   | "accounts.prepareChange"
+  | "accounts.prepareReopen"
   | "journal.prepareReverse"
   | "periods.prepare"
   | "periods.extend";
@@ -126,6 +127,7 @@ export function createPostingWorkflow(
         else if (
           result.name === "accounts.prepareCreate" ||
           result.name === "accounts.prepareChange" ||
+          result.name === "accounts.prepareReopen" ||
           result.name === "journal.prepareReverse" ||
           result.name === "periods.prepare" ||
           result.name === "periods.extend"

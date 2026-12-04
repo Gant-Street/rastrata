@@ -1,5 +1,5 @@
 import { Menu } from "@ark-ui/solid/menu";
-import { Index, type JSX } from "solid-js";
+import { For, Index, Show, type JSX } from "solid-js";
 import { buttonAttrs } from "../button";
 import { Check, ChevronDown } from "../icons";
 import { FloatingPortal } from "../portal";
@@ -12,18 +12,32 @@ export interface ViewChoice {
   readonly onChange: (on: boolean) => void;
 }
 
-/** The report's View button: the ways the same figures can be laid out (a column for each month, each
- * amount with its share of income), as a menu of choices that are on or off. Ark keeps the keyboard
- * (arrows, Enter, Escape) and puts focus back on the button; a choice that is on has a tick and says so
- * to a screen reader. Choosing one closes the menu, so the report is what is looked at next. */
+/** A group of mutually exclusive view choices (e.g., Total / By month / By quarter). */
+export interface ViewRadioGroup {
+  readonly id: string;
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+  readonly items: readonly { readonly value: string; readonly label: string }[];
+}
+
+/** The report's View button: the ways the same figures can be laid out (total, by month, by quarter,
+ * share of income, zero-balance accounts), using Ark's radio and checkbox menu items. Ark keeps the
+ * keyboard (arrows, Enter, Escape) and puts focus back on the button; a selected choice has a tick
+ * and says so to a screen reader. Choosing one closes the menu, so the report is what is looked at next. */
 export function ViewMenu(props: {
   /** The button's visible name: "View". */
   label: string;
+  radioGroups?: readonly ViewRadioGroup[] | undefined;
   choices: readonly ViewChoice[];
   disabled?: boolean | undefined;
 }): JSX.Element {
+  const hasRadios = () => (props.radioGroups?.length ?? 0) > 0;
   return (
-    <Menu.Root lazyMount unmountOnExit positioning={{ placement: "bottom-end" }}>
+    <Menu.Root
+      // Keep the small menu mounted (hidden when closed) so Zag's highlightFirstItem and
+      // trackInteractOutside resolve in a microtask instead of an animation frame.
+      positioning={{ strategy: "fixed", placement: "bottom-end", gutter: 6, flip: true }}
+    >
       <Menu.Trigger {...buttonAttrs({ variant: "secondary" })} disabled={props.disabled ?? false}>
         {props.label}
         <ChevronDown aria-hidden="true" class="rt-export-chevron" />
@@ -31,6 +45,28 @@ export function ViewMenu(props: {
       <FloatingPortal>
         <Menu.Positioner>
           <Menu.Content class="rt-popup rt-view-menu">
+            <For each={props.radioGroups ?? []}>
+              {(group) => (
+                <Menu.RadioItemGroup
+                  value={group.value}
+                  onValueChange={(details) => group.onChange(details.value)}
+                >
+                  <Index each={group.items}>
+                    {(item) => (
+                      <Menu.RadioItem class="rt-item" value={item().value}>
+                        <Menu.ItemText>{item().label}</Menu.ItemText>
+                        <Menu.ItemIndicator class="rt-view-tick">
+                          <Check aria-hidden="true" />
+                        </Menu.ItemIndicator>
+                      </Menu.RadioItem>
+                    )}
+                  </Index>
+                </Menu.RadioItemGroup>
+              )}
+            </For>
+            <Show when={hasRadios() && props.choices.length > 0}>
+              <Menu.Separator class="rt-view-sep" />
+            </Show>
             <Index each={props.choices}>
               {(choice) => (
                 <Menu.CheckboxItem

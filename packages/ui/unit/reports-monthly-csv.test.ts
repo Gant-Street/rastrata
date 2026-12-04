@@ -262,4 +262,35 @@ describe("the by-month CSV is safe to open in a spreadsheet", () => {
       /money cell/,
     );
   });
+
+  test("by-quarter reports use quarterly titles, filenames, and quarter column labels", () => {
+    const base = monthlyReports();
+    const quarterly = {
+      ...base,
+      granularity: "quarter" as const,
+      months: base.months.slice(0, 2).map((column, idx) => ({
+        ...column,
+        month: `2025-Q${idx + 1}`,
+        label: `Q${idx + 1} 2025`,
+      })),
+    };
+    const file = monthlyCsv({
+      statement: "profit-loss",
+      bookName: "Harbor Studio",
+      reports: quarterly,
+    });
+    const rows = parse(file.content);
+    expect(file.filename).toBe("profit-loss-by-quarter-2025-10-01-to-2026-03-31.csv");
+    expect(cellValue(rows, "Report")).toBe("Profit and loss by quarter");
+    const heading = rows.find((row) => row[0] === "Account ID");
+    expect(heading).toEqual([
+      "Account ID",
+      "Code",
+      "Account",
+      "Type",
+      "Q1 2025",
+      "Q2 2025",
+      "Total",
+    ]);
+  });
 });

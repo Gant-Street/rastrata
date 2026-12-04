@@ -371,7 +371,7 @@ test("a rule is switched off and on in place, and survives a reload", async ({ p
   await expect(switchOf("GitHub subscriptions")).not.toBeChecked();
   await expect(rowOf("GitHub subscriptions").getByText("Off", { exact: true })).toBeVisible();
   // With a pointer too.
-  await rowOf("GitHub subscriptions").locator(".rt-rules-switch-control").click();
+  await rowOf("GitHub subscriptions").locator(".rt-switch-control").click();
   await expect(switchOf("GitHub subscriptions")).toBeChecked();
   await expect(rowOf("GitHub subscriptions").getByText("On", { exact: true })).toBeVisible();
 });
@@ -411,7 +411,7 @@ test("a rule is opened, edited, tried on a transaction, and saved with its histo
   await page.getByRole("tab", { name: "Test a transaction" }).click();
   await page.getByLabel("Description", { exact: true }).last().fill("GITHUB MARKETPLACE 8812");
   await page.getByLabel("Amount", { exact: true }).last().fill("-12.40");
-  await page.getByRole("button", { name: "Try it" }).click();
+  await page.getByRole("button", { name: "Test" }).click();
   await expect(page.getByText("The rule applies to this transaction.")).toBeVisible();
   await expect(page.getByText("description contains “github”").first()).toBeVisible();
   await expect(page.getByText("Software 12.40")).toBeVisible();
@@ -424,7 +424,7 @@ test("a rule is opened, edited, tried on a transaction, and saved with its histo
 
   // A bad amount says so beside the box.
   await page.getByLabel("Amount", { exact: true }).last().fill("12");
-  await page.getByRole("button", { name: "Try it" }).click();
+  await page.getByRole("button", { name: "Test" }).click();
   await expect(
     page.getByText(
       "Enter an amount with two decimals, negative for money out (for example, -50.00).",

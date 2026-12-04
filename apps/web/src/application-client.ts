@@ -9,6 +9,7 @@ import {
 import { formatFiguresInText } from "@rastrata/ui/format";
 import { ambientFetch, authorizationScope } from "./ambient.ts";
 import * as held from "./held.ts";
+import { reportHostedApiError } from "./observability-hook.ts";
 import { outcomeOfError, timeAction } from "./rum-hook.ts";
 import { announceSignInRequired, SESSION_ENDED_MESSAGE, SIGN_IN_REQUIRED_CODE } from "./session.ts";
 
@@ -526,6 +527,11 @@ export class BrowserApplicationClient {
       )
         throw new Error("Invalid application response");
     } catch {
+      reportHostedApiError({
+        operation: pending.name,
+        status: 0,
+        code: workflow ? "operation_unresolved" : "service_unavailable",
+      });
       throw new ApplicationRequestError(
         workflow
           ? "We could not confirm whether your last change saved. Check its status before making another change."
@@ -545,6 +551,13 @@ export class BrowserApplicationClient {
       throw new ApplicationRequestError(SESSION_ENDED_MESSAGE, SIGN_IN_REQUIRED_CODE, !!workflow);
     }
     if (!result.ok) {
+      if (response.status >= 500 || result.error.code === "service_unavailable") {
+        reportHostedApiError({
+          operation: pending.name,
+          status: response.status,
+          code: result.error.code,
+        });
+      }
       const uncertain =
         result.error.retryable ||
         result.error.code === "operation_unresolved" ||

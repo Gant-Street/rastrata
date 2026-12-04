@@ -169,7 +169,7 @@ export function TaxReadiness(props: {
             unmountOnExit
             open={open()}
             onOpenChange={(detail) => setOpen(detail.open)}
-            positioning={{ placement: "bottom-end" }}
+            positioning={{ strategy: "fixed", placement: "bottom-end", gutter: 6, flip: true }}
           >
             <Popover.Trigger {...buttonAttrs({ variant: "secondary", size: "sm" })}>
               {view().total > 0

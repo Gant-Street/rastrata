@@ -1,6 +1,7 @@
 import { span } from "@rastrata/telemetry";
+import { assert, listAll } from "./assert.ts";
 import { EntryError, checkLink, checkSchema, parseEntry, type EntryHeader } from "./entry.ts";
-import { MAX_LIST, type BookKeys, type ObjectStore } from "./objectstore.ts";
+import type { BookKeys, ObjectStore } from "./objectstore.ts";
 import { decodeSegment } from "./segment.ts";
 import { GENESIS_HASH, type LogTier, type TierHead, type TierPage } from "./tier.ts";
 
@@ -60,24 +61,19 @@ export async function listSealedSegments(
   bulk: ObjectStore,
   keys: BookKeys,
 ): Promise<{ readonly segments: SegmentRef[]; readonly lists: number }> {
+  const { objects, lists } = await listAll(bulk, keys.sealedPrefix);
   const found: SegmentRef[] = [];
-  let lists = 0;
-  let after: string | undefined;
-  for (;;) {
-    const page = await bulk.list(keys.sealedPrefix, after, MAX_LIST);
-    lists += 1;
-    for (const item of page.objects) {
-      const range = keys.rangeOfSealed(item.key);
-      if (range) found.push({ key: item.key, ...range });
-    }
-    if (!page.truncated) break;
-    after = page.objects[page.objects.length - 1]?.key;
+  for (const item of objects) {
+    const range = keys.rangeOfSealed(item.key);
+    if (range) found.push({ key: item.key, ...range });
   }
   return { segments: found.sort((a, b) => a.from - b.from || b.to - a.to), lists };
 }
 
 /** How many sealed segments after the one being read are asked for at once: their round trips to the store overlap with the reading of this one. */
 const SEGMENTS_AHEAD = 4;
+/** Upper bound on outer seal-race retries without forward progress before reporting a gap. */
+const MAX_SEAL_RACES = 64;
 
 /** Every entry after a position, in order, verified link by link: first from the sealed segments in
  * the bulk store (only if the tail has trimmed them), then from the tail. It is a generator so a
@@ -134,10 +130,21 @@ export async function* readLog(
 
   // The head to start the next look from when one is already known: the caller's, and then the one the last page of the tail came with.
   let known: TierHead | null = options.head ?? null;
+  let stalledRounds = 0;
   for (;;) {
+    const roundStartNext = next;
     const head = known ?? (await span("tail.read", { "book.id": book }, () => tier.head(book)));
     known = null;
-    if (next > head.seq) break;
+    if (next > head.seq) {
+      // Paired fork detection: if the caller's starting sequence equals the tail's head sequence
+      // with a different hash, the caller is on a forked history rather than caught up!
+      if (previous !== null && previous.seq === head.seq && previous.hash !== head.hash)
+        throw new EntryError(
+          "chain",
+          `Local head at entry ${head.seq} disagrees with the log's hash`,
+        );
+      break;
+    }
 
     // The first page of the tail is asked for now when the segments come first, so that its round trip overlaps with theirs.
     let tailAhead: Promise<TierPage> | null = null;
@@ -148,6 +155,7 @@ export async function* readLog(
 
     // 1. Entries the tail has trimmed live in sealed segments.
     while (next <= head.sealedThrough) {
+      const beforeSegmentNext = next;
       let segment: SegmentRef | undefined;
       let object: Awaited<ReturnType<ObjectStore["get"]>> = null;
       for (let attempt = 0; attempt <= retries && !object; attempt += 1) {
@@ -189,6 +197,7 @@ export async function* readLog(
       }
       if (used === 0)
         throw new LogGapError(next, `the sealed segment ${segment.key} does not reach it`);
+      assert(next > beforeSegmentNext, `Sealed segment ${segment.key} failed to advance next`);
     }
 
     // 2. The rest is in the tail.
@@ -199,13 +208,23 @@ export async function* readLog(
             tier.readFrom(book, next, pageSize),
           );
     if (page.entries.length === 0) {
-      if (next <= page.head.sealedThrough) continue; // sealed while we were looking: segments again
+      if (next <= page.head.sealedThrough) {
+        stalledRounds += 1;
+        if (stalledRounds > MAX_SEAL_RACES)
+          throw new LogGapError(next, "repeated seal races prevented forward progress");
+        continue; // sealed while we were looking: segments again
+      }
       if (next > page.head.seq) break;
       throw new LogGapError(next, "the tail reports the entry but does not return it");
     }
     const first = page.entries[0];
     if (first && first.seq > next) {
-      if (next <= page.head.sealedThrough) continue;
+      if (next <= page.head.sealedThrough) {
+        stalledRounds += 1;
+        if (stalledRounds > MAX_SEAL_RACES)
+          throw new LogGapError(next, "repeated seal races prevented forward progress");
+        continue;
+      }
       throw new LogGapError(next, `the tail resumes at entry ${first.seq}`);
     }
     for (const entry of page.entries) {
@@ -217,6 +236,13 @@ export async function* readLog(
           `The tail's record of entry ${entry.seq} disagrees with the entry`,
         );
       yield accepted;
+    }
+    if (next > roundStartNext) {
+      stalledRounds = 0;
+    } else {
+      stalledRounds += 1;
+      if (stalledRounds > MAX_SEAL_RACES)
+        throw new LogGapError(next, "log reader made no forward progress");
     }
     // The page came with the tail's head as it stood: the next look starts from it, and does not ask again.
     known = page.head;

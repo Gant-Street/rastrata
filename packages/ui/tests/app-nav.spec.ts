@@ -221,7 +221,7 @@ test("the tabs scroll sideways in a narrow window instead of wrapping", async ({
   ).toHaveAttribute("aria-current", "page");
 });
 
-test("on a phone the Settings row opens scrolled to the page you are on, and a first tab leaves it where it is", async ({
+test("on a phone the Settings list is one bar that opens the whole list in place, with the page you are on marked", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -229,31 +229,37 @@ test("on a phone the Settings row opens scrolled to the page you are on, and a f
     "/iframe.html?id=lanes-uxshell-sectiontabs--settings-list-last-current&viewMode=story",
   );
   const nav = page.getByRole("navigation", { name: "Settings" });
-  const row = nav.locator("ul");
-  await expect(row).toHaveCSS("flex-direction", "row");
+  const bar = nav.getByRole("button", { name: "Settings", exact: true });
+  // Shut, the page is what is seen: one bar, and no link of the list.
+  await expect(bar).toBeVisible();
+  await expect(bar).toHaveAttribute("aria-expanded", "false");
+  await expect(nav.getByRole("link")).toHaveCount(0);
+  await bar.click();
+  await expect(bar).toHaveAttribute("aria-expanded", "true");
+  // Open, it is the same column as beside the page, and nothing scrolls sideways to reach a later entry.
+  await expect(nav.locator("ul")).toHaveCSS("flex-direction", "column");
   const current = nav.locator("[aria-current]");
   await expect(current).toHaveText("Changes");
-  // The row is scrolled when the page opens and once more when its font has arrived, so the answer is waited for.
-  const inRow = () =>
-    current.evaluate((element) => {
-      const box = (element.closest("ul") as HTMLElement).getBoundingClientRect();
-      const mine = element.getBoundingClientRect();
-      return mine.left >= box.left - 1 && mine.right <= box.right + 1;
-    });
-  await expect.poll(inRow).toBe(true);
-  expect(await row.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
-  // The page does not move: only the row does.
-  expect(await page.evaluate(() => window.scrollX)).toBe(0);
-  await page.goto("/iframe.html?id=lanes-uxshell-sectiontabs--settings-list&viewMode=story");
-  const first = page.getByRole("navigation", { name: "Settings" }).locator("ul");
-  await expect(first).toHaveCSS("flex-direction", "row");
-  expect(await first.evaluate((element) => element.scrollLeft)).toBe(0);
+  await expect(current).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+  await bar.click();
+  await expect(bar).toHaveAttribute("aria-expanded", "false");
+  await expect(nav.getByRole("link")).toHaveCount(0);
 });
 
-test("the Settings list is a column on a wide window and a row on a phone", async ({ page }) => {
+test("the Settings list is a column with no bar on a wide window, and a bar that opens on a phone", async ({
+  page,
+}) => {
   await page.goto("/iframe.html?id=lanes-uxshell-sectiontabs--settings-list&viewMode=story");
-  const list = page.getByRole("navigation", { name: "Settings" }).locator("ul");
-  await expect(list).toHaveCSS("flex-direction", "column");
+  const nav = page.getByRole("navigation", { name: "Settings" });
+  const bar = nav.getByRole("button", { name: "Settings", exact: true });
+  await expect(nav.locator("ul")).toHaveCSS("flex-direction", "column");
+  await expect(bar).toBeHidden();
+  await expect(nav.getByRole("link").first()).toBeVisible();
+  // Made narrow, the list shuts behind its bar.
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(list).toHaveCSS("flex-direction", "row");
+  await expect(bar).toBeVisible();
+  await expect(nav.getByRole("link")).toHaveCount(0);
 });

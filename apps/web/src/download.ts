@@ -12,3 +12,8 @@ export function saveFile(file: Blob, name: string): void {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
+
+/** Save UTF-8 CSV text with a byte-order mark so spreadsheets open accented text cleanly. */
+export function saveCsvFile(filename: string, mediaType: string, content: string): void {
+  saveFile(new Blob(["\uFEFF", content], { type: mediaType }), filename);
+}

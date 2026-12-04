@@ -43,7 +43,7 @@ export const words = {
   recorded: (date: string) => `Start date recorded: ${formatDate(date)}.`,
   recordedBy: (by: string, at: string) => `Recorded by ${by} on ${formatDate(at)}.`,
   changeDate: "Change the start date",
-  setAside: "Set aside",
+  setAside: "Excluded",
   noneSetAside: "None",
   recordFailed: "The start date could not be recorded.",
   sourcesCaption: "Where each statement starts",

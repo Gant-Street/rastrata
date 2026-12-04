@@ -1,5 +1,4 @@
 import { Show } from "solid-js";
-import { HelpTip } from "../help-tip";
 import { useUi } from "../locale";
 
 /** What a report is, in one line above its table: which statement, for which book, which dates and
@@ -31,9 +30,6 @@ export function ReportContext(props: {
         <span class="rt-report-period">{props.period}</span>
         <span class="rt-report-basis">
           {props.basis === "cash" ? t().basisCash : t().basisAccrual}
-          <HelpTip topic={t().basisHelpTopic}>
-            {props.basis === "cash" ? t().basisCashHelp : t().basisAccrualHelp}
-          </HelpTip>
         </span>
       </p>
     </header>

@@ -80,8 +80,8 @@ async function scan(page: Page, label: string) {
   expect(violations, label).toEqual([]);
 }
 
-/** The account and its payouts, one block. */
-const blockOf = (page: Page) => page.getByRole("region", { name: "Payouts" });
+/** The account, one block: alone on Settings, Stripe (the connection), with its payouts on Accounts, Stripe payouts. */
+const blockOf = (page: Page) => page.locator("section.rt-stripeacct");
 const rowsOf = (page: Page) =>
   blockOf(page).getByRole("list", { name: "Stripe payouts" }).getByRole("listitem");
 
@@ -108,31 +108,15 @@ test("a key is found and nothing is asked: a sync books every payout with the bo
   await expect(main).not.toContainText(/key/i);
   await expect(page.locator("body")).not.toContainText(stripeKey);
   await expect(page.locator("input[type=password]")).toHaveCount(0);
-  await expect(blockOf(page).getByText("No payouts yet.")).toBeVisible();
+  // The connection is the account alone: its payouts are a page under Accounts, one button away.
+  await expect(blockOf(page).getByRole("link", { name: "View payouts" })).toHaveAttribute(
+    "href",
+    "/accounts/stripe",
+  );
+  await expect(rowsOf(page)).toHaveCount(0);
 
-  // Every option has its default, so they are folded away; under Advanced each account is the one the chart names.
-  const options = main.getByRole("button", { name: "Options" });
-  await expect(options).toHaveAttribute("aria-expanded", "false");
-  await options.click();
-  await main.getByRole("button", { name: "Advanced" }).click();
-  // A role's field says which account it uses, and nothing more is said of one that is settled.
-  for (const [role, account] of [
-    ["payouts.in-transit", "1110 · Stripe payouts in transit (from your chart)"],
-    ["revenue.sales", "4000 · Sales (from your chart)"],
-    ["tax.sales", "2500 · Sales tax payable (from your chart)"],
-    ["refunds", "4100 · Returns and allowances (from your chart)"],
-    ["chargebacks", "6026 · Chargebacks and disputes (from your chart)"],
-    ["stripe.fees", "6025 · Stripe fees (from your chart)"],
-    ["stripe.balance", "1100 · Stripe balance (from your chart)"],
-  ] as const) {
-    await expect(page.locator(`[data-role="${role}"]`)).toContainText(account);
-    await expect(page.locator(`[data-role="${role}"] .rt-stripe-role-status`)).toBeEmpty();
-  }
-  await expect(page.locator('[data-role="stripe.adjustments"]')).toContainText("Optional");
-  await expect(page.locator('[data-role="stripe.adjustments"] .rt-stripe-role-status')).toBeEmpty();
-  // Before anything is imported the first day can still be chosen.
-  await expect(main.getByLabel("First day to import")).toBeVisible();
-  await options.click();
+  // Every required account resolves from the chart automatically, so no account mapping form is shown.
+  await expect(main.getByRole("heading", { name: "Accounts" })).toHaveCount(0);
 
   // Nothing was saved, and nothing has to be: the sync is the page's button, from the keyboard.
   const sync = main.getByRole("button", { name: "Sync now" });
@@ -141,38 +125,57 @@ test("a key is found and nothing is asked: a sync books every payout with the bo
   await page.keyboard.press("Enter");
   await expect(blockOf(page).getByText(/^Updated /)).toBeVisible({ timeout: 60_000 });
 
-  // Six payouts in the books; the failed one went back to Stripe, and the way to match a bank deposit is the cell itself.
+  // Start date can be adjusted from the header overflow menu, which is the connection's.
+  await main.getByRole("button", { name: "Actions for Stripe" }).click();
+  await expect(page.getByRole("menuitem", { name: "Change start date" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Six payouts in the books, on their own page under Accounts; the failed one went back to Stripe, and the way to
+  // match a bank deposit is the cell itself.
+  await blockOf(page).getByRole("link", { name: "View payouts" }).click();
+  await expect(page).toHaveURL(/\/accounts\/stripe$/);
+  await expect(page.getByRole("heading", { name: "Stripe payouts", level: 1 })).toBeVisible();
+  await expect(
+    page
+      .getByRole("navigation", { name: "Main navigation" })
+      .getByRole("link", { name: "Accounts", exact: true }),
+  ).toHaveAttribute("aria-current", "true");
   await expect(rowsOf(page)).toHaveCount(6);
-  await expect(rowsOf(page).getByRole("link", { name: "Match", exact: true })).toHaveCount(5);
+  await expect(rowsOf(page).getByRole("link", { name: "Match deposit", exact: true })).toHaveCount(
+    5,
+  );
   await expect(rowsOf(page).filter({ hasText: "Returned to Stripe" })).toHaveCount(1);
   await expect(rowsOf(page).filter({ hasText: "93.31" })).toHaveCount(1);
-  await expect(rowsOf(page).getByRole("link").first()).toHaveAttribute("href", "/inbox");
-  // The account was learned from Stripe.
-  await expect(blockOf(page).getByText("acct_1FixtureAccount0001")).toBeVisible();
-  // What works is not spoken of: no record of the sync, no balance that agrees, nothing that needs the person.
+  await expect(rowsOf(page).getByRole("link").first()).toHaveAttribute(
+    "href",
+    /^\/inbox\?from=.*&to=/,
+  );
+  // Raw Stripe account IDs stay out of the UI; what works is not spoken of.
+  await expect(blockOf(page)).not.toContainText("acct_1FixtureAccount0001");
   await expect(main).not.toContainText(
     /Sync finished|agree to the cent|Already imported|Stripe holds/,
   );
   await expect(blockOf(page).locator(".rt-stripeacct-attention")).toHaveCount(0);
+  await expect(main.getByRole("heading", { name: "Accounts" })).toHaveCount(0);
 
-  // The book took the time zone of the Stripe account, which nobody typed; the first day is fixed now, and gone.
-  await options.click();
-  await expect(main.getByLabel("Time zone")).toHaveValue("America/Denver");
-  await expect(main.getByLabel("First day to import")).toHaveCount(0);
-  // The options are saved from the keyboard.
-  await main.locator("label").filter({ hasText: "Do not split sales tax" }).click();
-  await main.getByRole("button", { name: "Save", exact: true }).focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
-  await main.locator("label").filter({ hasText: "Take it from Stripe" }).click();
-  await main.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+  // Beside the payouts the menu holds the way back to the connection, and nothing that changes it.
+  await main.getByRole("button", { name: "Actions for Stripe" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Stripe connection"]);
+  await page.keyboard.press("Escape");
 
-  // Home carries the same story at a glance: the payouts without a deposit are a row under Needs you.
+  // Home carries the same story at a glance: the payouts without a deposit are a row under Needs you, which opens them.
   await page.getByRole("link", { name: "Home", exact: true }).click();
   await expect(homeTile.getByRole("link", { name: "Stripe", exact: true })).toBeVisible();
   await expect(homeTile).not.toContainText("Finish setting up");
   await expect(page.locator('[data-need="stripe"]')).toContainText("no matching bank deposit");
+  await expect(page.locator('[data-need="stripe"]').getByRole("link")).toHaveAttribute(
+    "href",
+    "/accounts/stripe",
+  );
+  await expect(homeTile.getByRole("link", { name: "Stripe", exact: true })).toHaveAttribute(
+    "href",
+    "/accounts/stripe",
+  );
   expect(errors).toEqual([]);
 });
 
@@ -196,15 +199,10 @@ test("an account the chart does not name is the one thing asked: the block says 
   const asked = blockOf(page).getByText("Choose an account for Sales.", { exact: true });
   await expect(asked).toBeVisible();
   await expect(main.getByRole("button", { name: "Sync now" })).toBeDisabled();
-  // The options are open, on the account that is missing.
-  await expect(main.getByRole("button", { name: "Options" })).toHaveAttribute(
-    "aria-expanded",
-    "true",
-  );
+  // The Accounts section opens automatically when a required account is missing.
+  await expect(main.getByRole("heading", { name: "Accounts" })).toBeVisible();
   const sales = page.locator('[data-role="revenue.sales"]');
-  await expect(sales).toContainText(
-    "No account is chosen for Sales, and no open account carries the role key revenue.sales.",
-  );
+  await expect(sales).toContainText("No account is chosen for Sales.");
   await scan(page, "stripe, an account to choose");
   // Kept with the run, to be looked at: the one state of the screen in which it asks something.
   await page.screenshot({ path: test.info().outputPath("stripe-asks-1440.png"), fullPage: true });
@@ -223,20 +221,16 @@ test("an account the chart does not name is the one thing asked: the block says 
   // Choose the account here: the screen says it is chosen, and syncing works again.
   await page.goto("/settings/stripe");
   await pick(page, page.getByLabel("Sales", { exact: true }), { value: "4000" });
-  await expect(sales).toContainText("4000 · Sales");
+  await expect(sales).toContainText("4000");
+  await expect(sales).toContainText("Sales");
   await expect(sales.locator(".rt-stripe-role-status")).toBeEmpty();
   await main.getByRole("button", { name: "Save", exact: true }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
   await expect(main.getByRole("button", { name: "Sync now" })).toBeEnabled();
   await expect(asked).toHaveCount(0);
   await page.reload();
-  // Settled, so the options are folded again; what was chosen is there.
-  const options = main.getByRole("button", { name: "Options" });
-  await expect(options).toHaveAttribute("aria-expanded", "false");
-  await options.click();
-  await main.getByRole("button", { name: "Advanced" }).click();
-  await expect(page.getByLabel("Sales", { exact: true })).toHaveAttribute("data-value", "4000");
+  // Settled, so the Accounts section is no longer shown.
+  await expect(main.getByRole("heading", { name: "Accounts" })).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText(stripeKey);
   expect(errors).toEqual([]);
 });
@@ -245,7 +239,17 @@ for (const theme of ["light", "dark"] as const) {
   test(`the Stripe screen passes the accessibility scan, fits a phone and stays in its own scroll boxes (${theme})`, async ({
     page,
   }) => {
+    // The connection first, then the payouts: both pages, in this theme.
     await page.goto("/settings/stripe");
+    await expect(blockOf(page).getByRole("link", { name: "View payouts" })).toBeVisible();
+    await page.evaluate((value) => {
+      document.documentElement.dataset.theme = value;
+    }, theme);
+    await page.addStyleTag({
+      content: "*,*::before,*::after{transition:none!important;animation:none!important}",
+    });
+    await scan(page, `stripe connection (${theme})`);
+    await page.goto("/accounts/stripe");
     await expect(rowsOf(page)).toHaveCount(6);
     await page.evaluate((value) => {
       document.documentElement.dataset.theme = value;

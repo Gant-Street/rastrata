@@ -204,10 +204,12 @@ test("Home says an agent made changes since the owner last looked, and the line 
   await line.getByRole("link", { name: /Look at them/ }).click();
   await expect(page).toHaveURL(/\/changes$/);
   await expect(page.getByRole("heading", { level: 1, name: "Activity" })).toBeFocused();
-  await expect(page.getByRole("link", { name: "Activity", exact: true })).toHaveAttribute(
+  // Activity is a report: the bar marks Reports as where the person is, and no list of Settings is drawn.
+  await expect(page.getByRole("link", { name: "Reports", exact: true })).toHaveAttribute(
     "aria-current",
-    "page",
+    "true",
   );
+  await expect(page.getByRole("navigation", { name: "Settings" })).toHaveCount(0);
 });
 
 test("Changes lists each change newest first with who made it, and text from outside is only text", async ({
@@ -427,7 +429,8 @@ test("a long list is read a page at a time at the moment it was first read, and 
   await expect(rows(page)).toHaveCount(25);
   const count = Number((await page.locator(".rt-changes-count").innerText()).replace(/\D+/g, ""));
   expect(count).toBeGreaterThan(25);
-  await expect(page.getByText("Page 1 of 2")).toBeVisible();
+  const onPage = (name: string) => page.getByRole("button", { name, exact: true });
+  await expect(onPage("Page 1 of 2")).toHaveAttribute("aria-current", "page");
   // While this page is open the agent posts again: the second page is of the list as it was when the first was
   // read, so it holds the rest of that list and not the new entry, and nothing is shown twice or missed.
   await post(
@@ -443,7 +446,7 @@ test("a long list is read a page at a time at the moment it was first read, and 
     agentSecret,
   );
   await page.getByRole("button", { name: "Next page" }).click();
-  await expect(page.getByText("Page 2 of 2")).toBeVisible();
+  await expect(onPage("Page 2 of 2")).toHaveAttribute("aria-current", "page");
   await expect(rows(page)).toHaveCount(count - 25);
   await expect(page).toHaveURL(/page=2/);
   await expect(page.locator(".rt-changes-count")).toHaveText(`${count} changes`);

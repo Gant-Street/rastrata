@@ -91,11 +91,27 @@ module.exports = {
       },
     },
     {
+      name: "mcp-tools-portable-boundary",
+      severity: "error",
+      from: { path: "^packages/mcp-tools/src/" },
+      to: {
+        path: "^(packages/(kernel|ledger)/|packages/application/src/(?!schema\\.ts$)|apps/|cloudflare:|bun:|node:)",
+      },
+    },
+    {
       name: "mcp-application-client-boundary",
       severity: "error",
       from: { path: "^apps/mcp/src/" },
       to: {
         path: "^packages/(kernel|ledger)/|^packages/application/src/(?!schema\\.ts$|client-contracts\\.gen\\.ts$|agent/local\\.ts$)|^apps/(?!mcp/)",
+      },
+    },
+    {
+      name: "mcp-worker-application-client-boundary",
+      severity: "error",
+      from: { path: "^apps/mcp-worker/src/" },
+      to: {
+        path: "^packages/(kernel|ledger)/|^packages/application/src/(?!schema\\.ts$|client-contracts\\.gen\\.ts$|agent/member\\.ts$)|^apps/(?!mcp-worker/)|^node:fs$|^bun:",
       },
     },
     {
@@ -123,13 +139,20 @@ module.exports = {
       from: {
         pathNot: "^(packages/booklog/experiments/x2-better-auth-d1/|apps/marketing/shots/film/)",
       },
-      to: { couldNotResolve: true, pathNot: "^cloudflare:workers$" },
+      to: { couldNotResolve: true, pathNot: "^(cloudflare:workers|astro:content)$" },
+    },
+    {
+      name: "astro-virtual-boundary",
+      severity: "error",
+      from: { pathNot: "^apps/marketing/src/" },
+      to: { path: "^astro:content$" },
     },
     {
       name: "cloudflare-runtime-boundary",
       severity: "error",
       from: {
-        pathNot: "^(apps/(ledger-service|tail-worker)/|packages/booklog/experiments/x1-do-tail/)",
+        pathNot:
+          "^(apps/(ledger-service|tail-worker|control-worker|mcp-worker)/|packages/booklog/experiments/x1-do-tail/)",
       },
       to: { path: "^cloudflare:workers$" },
     },

@@ -1,8 +1,9 @@
 import { type JSX, Show } from "solid-js";
-import { Button } from "../button";
-import { SelectField } from "../select-field";
+import { Button, buttonAttrs } from "../button";
+import { Dialog, DialogClose } from "../dialog";
 import { formatDate, monthName } from "../format";
 import { Notice } from "../notice";
+import { SelectField } from "../select-field";
 import { settingsWords } from "./words";
 
 /** What changing the fiscal year would do, read from the prepared plan. */
@@ -19,10 +20,8 @@ const MONTHS = Array.from({ length: 12 }, (_, index) => ({
   label: monthName(index + 1),
 }));
 
-/** The month fiscal years start in, with the way to change it while that is still possible: choose a
- * month, review what the calendar becomes, then change it. The block is shown only while the book has
- * no entry; afterwards the month is a plain fact in the list above. */
-export function YearStartBlock(props: {
+/** What the two parts of the control are told: where the change stands and what a person does next. */
+export interface YearStartProps {
   month: number;
   stage: YearStartStage;
   chosen: number;
@@ -42,19 +41,104 @@ export function YearStartBlock(props: {
   onCommit: () => void;
   onCancel: () => void;
   onResume?: () => void;
-}): JSX.Element {
-  const w = settingsWords.business.yearStart;
-  const isUncertain = () => Boolean(props.uncertain || props.blocked);
-  const busy = () =>
-    props.stage === "preparing" || props.stage === "committing" || Boolean(props.resuming);
+}
+
+const w = settingsWords.business.yearStart;
+const isUncertain = (props: YearStartProps) => Boolean(props.uncertain || props.blocked);
+const isBusy = (props: YearStartProps) =>
+  props.stage === "preparing" || props.stage === "committing" || Boolean(props.resuming);
+
+/** The way to change the month fiscal years start in, at the end of the fiscal year's row while that is
+ * still possible (until the book has an entry): a button, and a dialog that chooses a month, shows what the
+ * calendar becomes, then changes it. Afterwards the row carries no button and the month is a plain fact. */
+export function YearStartChange(props: YearStartProps): JSX.Element {
+  const reviewing = () => props.stage === "review" || props.stage === "committing";
   return (
-    <section class="rt-settings-block" aria-labelledby="rt-year-start-title">
-      <h2 id="rt-year-start-title">{w.title}</h2>
-      <p>{w.intro(monthName(props.month))}</p>
+    <>
+      <Button
+        variant="secondary"
+        size="sm"
+        label={w.changeShort}
+        aria-label={w.change}
+        disabled={isUncertain(props) || isBusy(props)}
+        onClick={props.onOpen}
+      />
+      <Show when={props.stage !== "closed"}>
+        <Dialog
+          open={true}
+          title={w.change}
+          description={w.untilFirstEntry}
+          onOpenChange={(open) => {
+            if (!open && !isBusy(props)) props.onCancel();
+          }}
+          footer={
+            <>
+              <DialogClose {...buttonAttrs({ variant: "secondary" })} disabled={isBusy(props)}>
+                {w.cancel}
+              </DialogClose>
+              <Show
+                when={reviewing()}
+                fallback={
+                  <Button
+                    variant="primary"
+                    label={w.review}
+                    pending={props.stage === "preparing"}
+                    disabled={isBusy(props) || isUncertain(props) || props.chosen === props.month}
+                    onClick={props.onReview}
+                  />
+                }
+              >
+                <Button
+                  variant="primary"
+                  label={w.commit}
+                  pending={props.stage === "committing"}
+                  disabled={isBusy(props) || isUncertain(props)}
+                  onClick={props.onCommit}
+                />
+              </Show>
+            </>
+          }
+        >
+          <div class="rt-stack">
+            <Show when={props.problem && !isUncertain(props)}>
+              <p role="alert" class="rt-error">
+                {props.problem}
+              </p>
+            </Show>
+            <SelectField
+              label={w.choose}
+              value={String(props.chosen)}
+              items={MONTHS}
+              disabled={props.stage !== "choosing" || isUncertain(props) || isBusy(props)}
+              onChange={(value) => props.onChoose(Number(value))}
+            />
+            <Show when={props.review}>
+              {(review) => (
+                <Notice title={w.reviewTitle(monthName(props.chosen))}>
+                  {w.reviewBody(
+                    formatDate(review().firstDate),
+                    formatDate(review().lastDate),
+                    review().years,
+                  )}
+                </Notice>
+              )}
+            </Show>
+          </div>
+        </Dialog>
+      </Show>
+    </>
+  );
+}
+
+/** What is said under the fiscal year's row: that the month was just changed, or that a change was sent
+ * and not answered (with the way to find out). Nothing is drawn when there is nothing to say. */
+export function YearStartNote(props: YearStartProps): JSX.Element {
+  return (
+    <>
       <Show when={props.changed && props.stage === "closed"}>
         <Notice title={w.done(monthName(props.month))} role="status" />
       </Show>
-      <Show when={isUncertain()}>
+      <Show when={isUncertain(props)}>
         <Notice title={w.uncertainTitle} tone="review" role="status">
           <p>{w.uncertainBody}</p>
           <Show when={props.onResume}>
@@ -69,64 +153,20 @@ export function YearStartBlock(props: {
           </Show>
         </Notice>
       </Show>
-      <Show when={props.problem && !isUncertain()}>
+      <Show when={props.problem && !isUncertain(props) && props.stage === "closed"}>
         <p role="alert" class="rt-error">
           {props.problem}
         </p>
       </Show>
-      <Show
-        when={props.stage !== "closed"}
-        fallback={
-          <Button
-            variant="secondary"
-            label={w.change}
-            disabled={isUncertain() || busy()}
-            onClick={props.onOpen}
-          />
-        }
-      >
-        <div class="rt-stack">
-          <SelectField
-            label={w.choose}
-            value={String(props.chosen)}
-            items={MONTHS}
-            disabled={props.stage !== "choosing" || isUncertain() || busy()}
-            onChange={(value) => props.onChoose(Number(value))}
-          />
-          <Show when={props.review}>
-            {(review) => (
-              <Notice title={w.reviewTitle(monthName(props.chosen))}>
-                {w.reviewBody(
-                  formatDate(review().firstDate),
-                  formatDate(review().lastDate),
-                  review().years,
-                )}
-              </Notice>
-            )}
-          </Show>
-          <div class="rt-year-start-actions">
-            <Show
-              when={props.stage === "review" || props.stage === "committing"}
-              fallback={
-                <Button
-                  variant="primary"
-                  label={w.review}
-                  disabled={busy() || isUncertain() || props.chosen === props.month}
-                  onClick={props.onReview}
-                />
-              }
-            >
-              <Button
-                variant="primary"
-                label={w.commit}
-                disabled={busy() || isUncertain()}
-                onClick={props.onCommit}
-              />
-            </Show>
-            <Button variant="quiet" label={w.cancel} disabled={busy()} onClick={props.onCancel} />
-          </div>
-        </div>
-      </Show>
-    </section>
+    </>
+  );
+}
+
+/** Whether the note has anything to say, so a row is not given an empty line under it. */
+export function yearStartHasNote(props: YearStartProps): boolean {
+  return (
+    Boolean(props.changed && props.stage === "closed") ||
+    isUncertain(props) ||
+    Boolean(props.problem && props.stage === "closed")
   );
 }

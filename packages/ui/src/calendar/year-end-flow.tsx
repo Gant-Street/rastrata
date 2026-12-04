@@ -72,7 +72,16 @@ export function YearEndPlanTable(props: { plan: YearEndPlanView }) {
                     when={stepNotes(step).length > 0}
                     fallback={<span class="rt-cal-note">{words.noNotes}</span>}
                   >
-                    <Popover.Root lazyMount unmountOnExit positioning={{ placement: "bottom-end" }}>
+                    <Popover.Root
+                      lazyMount
+                      unmountOnExit
+                      positioning={{
+                        strategy: "fixed",
+                        placement: "bottom-end",
+                        gutter: 6,
+                        flip: true,
+                      }}
+                    >
                       <Popover.Trigger {...buttonAttrs({ variant: "quiet", size: "sm" })}>
                         <span class="rt-sr-only">{step.label}: </span>
                         {words.noteCount(stepNotes(step).length)}

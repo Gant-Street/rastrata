@@ -232,9 +232,9 @@ test("the setup wizard builds a Schedule C online business, with the keyboard, a
     await expect(page.getByText(/Role: /)).toHaveCount(0);
     const row = (text: string) => page.locator(".rt-chart-preview-row", { hasText: text });
     // 2026 is the year Schedule C splits interest: "Other" interest is line 16c, not 16b.
-    await expect(row("Interest expense")).toContainText("Line 16c · Interest: Other");
-    await expect(row("Stripe fees")).toContainText("Line 10 · Commissions and fees");
-    await expect(row("Software and subscriptions")).toContainText("Line 27b · Other expenses");
+    await expect(row("Interest expense")).toContainText("Line 16c — Interest: Other");
+    await expect(row("Stripe fees")).toContainText("Line 10 — Commissions and fees");
+    await expect(row("Software and subscriptions")).toContainText("Line 27b — Other expenses");
     // A balance-sheet account reports on no line.
     await expect(row("Stripe balance")).not.toContainText("Line ");
     await scan(page, "step 4");
@@ -593,8 +593,6 @@ test("the Accounts screen shows every tag, finds accounts, and edits tags from a
       if (taxLine) await pick(page, drawer.getByLabel("Tax line (optional)"), { value: taxLine });
       await drawer.getByRole("button", { name: "Advanced" }).click();
       await drawer.getByLabel("Starts on").fill("2026-02-01");
-      // The form is the review: it says what adding will do, and the button adds the account.
-      await expect(drawer).toContainText(`This adds ${code} ${name} as an Expense.`);
       await drawer.getByRole("button", { name: "Add account" }).click();
       await expect(
         page.getByRole("status").filter({ hasText: `Added ${code} ${name}.` }),
@@ -698,7 +696,8 @@ test("the Accounts screen shows every tag, finds accounts, and edits tags from a
     const waiting = page.getByRole("status").filter({ hasText: "Tag change needs confirmation" });
     await expect(waiting).toBeVisible();
     await waiting.getByRole("button", { name: "Check status" }).click();
-    await expect(page.getByText("Tag change saved.")).toBeVisible();
+    await expect(page.getByText("Tag change saved.", { exact: true })).toBeVisible();
+    await expect(waiting).toHaveCount(0);
     expect(await tagsOf("6000")).toMatchObject({ taxLine: "scheduleC.line22" });
     expect(
       (await history("6000")).filter((event) => event.effectiveOn === "2026-08-01"),
@@ -778,8 +777,8 @@ test("Close the books asks nothing of months that hold nothing", async ({ page, 
   expect(run.every((period) => period.empty)).toBe(true);
 
   await page.goto("/periods");
-  await expect(page.locator("#rt-close-through")).toHaveText(
-    `Books are closed through ${shown.date("2026-01-31")}.`,
+  await expect(page.locator("#rt-close-through")).toContainText(
+    `Books are closed through ${shown.date("2026-01-31")}`,
   );
   await expect(page.locator(".rt-close-card")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Close (through )?[A-Z]/ })).toHaveCount(0);

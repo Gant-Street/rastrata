@@ -15,9 +15,9 @@
     "@rastrata/ledger": "workspace:*"
   },
   "devDependencies": {
-    "@types/bun": "1.4.4",
+    "@types/bun": "1.4.5",
     "miniflare": "4.20260730.0",
     "typescript": "7.0.2",
-    "wrangler": "4.157.0"
+    "wrangler": "4.170.0"
   }
 }

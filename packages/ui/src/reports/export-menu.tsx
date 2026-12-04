@@ -26,9 +26,10 @@ export function ExportMenu(props: {
 }) {
   return (
     <Menu.Root
-      lazyMount
-      unmountOnExit
-      positioning={{ placement: "bottom-end" }}
+      // Keep the small static menu mounted (hidden when closed) so Zag's highlightFirstItem and
+      // trackInteractOutside resolve in a microtask instead of an animation frame that can race
+      // fast keyboard navigation or an immediate click outside.
+      positioning={{ strategy: "fixed", placement: "bottom-end", gutter: 6, flip: true }}
       defaultOpen={props.defaultOpen ?? false}
       onSelect={(detail) => props.actions.find((action) => action.id === detail.value)?.onSelect()}
     >

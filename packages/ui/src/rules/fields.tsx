@@ -1,6 +1,6 @@
-import { createMemo, Show, type JSX } from "solid-js";
+import { createMemo, type JSX } from "solid-js";
 import { SelectField } from "../select-field";
-import { FieldLabel, FieldMessages, useField } from "../field";
+import { TextField } from "../text-field";
 import type { RuleOption } from "./types";
 
 type Common = {
@@ -14,23 +14,6 @@ type Common = {
    * already say what it is (the "how" of a condition). */
   hideLabel?: boolean | undefined;
 };
-
-function Label(props: Common & { for: string }) {
-  return (
-    <Show
-      when={!props.hideLabel}
-      fallback={
-        <label class="rt-sr-only" for={props.for}>
-          {props.label}
-        </label>
-      }
-    >
-      <FieldLabel for={props.for} required={props.required}>
-        {props.label}
-      </FieldLabel>
-    </Show>
-  );
-}
 
 /** Options without a group first, then each group in the order it first appears. */
 function ordered(options: readonly RuleOption[]): RuleOption[] {
@@ -76,8 +59,8 @@ export function RuleSelect(
   );
 }
 
-/** A labelled text box that can keep its label out of sight (see `hideLabel`). Everything typed is
- * data: it is held as text and never interpreted. */
+/** A labelled text box that delegates to the shared `TextField` and can hide its visual label.
+ * Everything typed is data: it is held as text and never interpreted. */
 export function RuleInput(
   props: Common & {
     value: string;
@@ -93,38 +76,30 @@ export function RuleInput(
     onEnter?: (() => void) | undefined;
   },
 ): JSX.Element {
-  const field = useField(props);
   return (
-    <div class="rt-field rt-rules-field">
-      <Label {...props} for={field.id()} />
-      <input
-        id={field.id()}
-        class="rt-input"
-        type={props.type ?? "text"}
-        value={props.value}
-        disabled={props.disabled ?? false}
-        required={props.required ?? false}
-        autocomplete={props.autocomplete ?? "off"}
-        {...(props.placeholder !== undefined ? { placeholder: props.placeholder } : {})}
-        {...(props.maxLength !== undefined ? { maxlength: props.maxLength } : {})}
-        {...(props.inputMode !== undefined ? { inputmode: props.inputMode } : {})}
-        {...(props.min !== undefined ? { min: props.min } : {})}
-        {...(props.max !== undefined ? { max: props.max } : {})}
-        aria-invalid={field.invalid()}
-        aria-describedby={field.describedBy()}
-        onInput={(event) => props.onInput(event.currentTarget.value)}
-        onKeyDown={(event) => {
-          if (event.key !== "Enter" || !props.onEnter) return;
-          event.preventDefault();
-          props.onEnter();
-        }}
-      />
-      <FieldMessages
-        hintId={field.hintId()}
-        errorId={field.errorId()}
-        hint={props.hint}
-        error={props.error}
-      />
-    </div>
+    <TextField
+      fieldClass="rt-rules-field"
+      label={props.label}
+      hideLabel={props.hideLabel}
+      hint={props.hint}
+      error={props.error}
+      {...(props.id !== undefined ? { id: props.id } : {})}
+      type={props.type ?? "text"}
+      value={props.value}
+      disabled={props.disabled ?? false}
+      required={props.required ?? false}
+      autocomplete={props.autocomplete ?? "off"}
+      {...(props.placeholder !== undefined ? { placeholder: props.placeholder } : {})}
+      {...(props.maxLength !== undefined ? { maxLength: props.maxLength } : {})}
+      {...(props.inputMode !== undefined ? { inputMode: props.inputMode } : {})}
+      {...(props.min !== undefined ? { min: props.min } : {})}
+      {...(props.max !== undefined ? { max: props.max } : {})}
+      onInput={(event) => props.onInput(event.currentTarget.value)}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter" || !props.onEnter) return;
+        event.preventDefault();
+        props.onEnter();
+      }}
+    />
   );
 }

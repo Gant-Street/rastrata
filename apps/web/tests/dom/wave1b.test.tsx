@@ -3,7 +3,8 @@ import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import userEvent from "@testing-library/user-event";
 import {
   BankfeedConnection,
-  BusinessSettingsForm,
+  AccountingSettingsForm,
+  BusinessProfileForm,
   CalendarRetainedWrite,
   ChangeAccountDialog,
   EditAccountDrawer,
@@ -22,7 +23,8 @@ import {
   WatchAccountDialog,
   XeroScreen,
   YearEndFlow,
-  YearStartBlock,
+  YearStartChange,
+  YearStartNote,
   type AccountChoice,
   type RegisterEntry,
   type TaxPackView,
@@ -33,7 +35,7 @@ import {
   ApplicationRequestError,
   type BrowserApplicationClient,
 } from "../../src/application-client";
-import { YearStartPanel } from "../../src/routes/settings/year-start";
+import { createYearStart } from "../../src/routes/settings/year-start";
 import { ExportTab } from "../../src/routes/tax/export-tab";
 import { openApp } from "./support/app";
 
@@ -311,26 +313,30 @@ describe("Wave 1B: TaxExportPanel and ExportTab surface errors even with an earl
   });
 });
 
-describe("Wave 1B: YearStartBlock and YearStartPanel resumable uncertain state", () => {
-  test("YearStartBlock renders Resume button when uncertain (even when closed) and suppresses generic error", () => {
+describe("Wave 1B: the fiscal year's row, its button and its note, resumable uncertain state", () => {
+  test("the note offers Check status when uncertain (even when closed) and suppresses the generic error; the row's button waits", () => {
     let resumed = 0;
+    const row = {
+      month: 1,
+      stage: "closed" as const,
+      chosen: 1,
+      review: null,
+      problem: "Generic error that must not stack",
+      uncertain: true,
+      onOpen: () => undefined,
+      onChoose: () => undefined,
+      onReview: () => undefined,
+      onCommit: () => undefined,
+      onCancel: () => undefined,
+      onResume: () => {
+        resumed += 1;
+      },
+    };
     wrap(() => (
-      <YearStartBlock
-        month={1}
-        stage="closed"
-        chosen={1}
-        review={null}
-        problem="Generic error that must not stack"
-        uncertain
-        onOpen={() => undefined}
-        onChoose={() => undefined}
-        onReview={() => undefined}
-        onCommit={() => undefined}
-        onCancel={() => undefined}
-        onResume={() => {
-          resumed += 1;
-        }}
-      />
+      <>
+        <YearStartChange {...row} />
+        <YearStartNote {...row} />
+      </>
     ));
 
     expect(screen.getByText("Could not confirm your last change")).toBeTruthy();
@@ -338,12 +344,37 @@ describe("Wave 1B: YearStartBlock and YearStartPanel resumable uncertain state",
     const resumeButton = screen.getByRole("button", { name: "Check status" });
     fireEvent.click(resumeButton);
     expect(resumed).toBe(1);
-    expect(
-      screen.getByRole("button", { name: "Change fiscal year" }).hasAttribute("disabled"),
-    ).toBe(true);
+    // The row's button reads "Change" and is named in full for assistive technology.
+    const change = screen.getByRole("button", { name: "Change fiscal year" });
+    expect(change.textContent).toBe("Change");
+    expect(change.hasAttribute("disabled")).toBe(true);
   });
 
-  test("YearStartPanel resumes a retained commit and resolves cleanly", async () => {
+  test("choosing a month happens in a dialog, opened from the row's button, that says how long it can be changed", () => {
+    let reviewed = 0;
+    wrap(() => (
+      <YearStartChange
+        month={1}
+        stage="choosing"
+        chosen={4}
+        review={null}
+        problem=""
+        onOpen={() => undefined}
+        onChoose={() => undefined}
+        onReview={() => {
+          reviewed += 1;
+        }}
+        onCommit={() => undefined}
+        onCancel={() => undefined}
+      />
+    ));
+    const dialog = screen.getByRole("dialog", { name: "Change fiscal year" });
+    expect(dialog.textContent).toContain("You can change it until you post your first entry.");
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+    expect(reviewed).toBe(1);
+  });
+
+  test("the fiscal year's state resumes a retained commit and resolves cleanly", async () => {
     let pending: { name: string; body: string } | null = {
       name: "operations.commit",
       body: "{}",
@@ -363,15 +394,21 @@ describe("Wave 1B: YearStartBlock and YearStartPanel resumable uncertain state",
       },
     } as unknown as BrowserApplicationClient;
 
-    wrap(() => (
-      <YearStartPanel
-        client={client}
-        month={4}
-        onChanged={() => {
+    wrap(() => {
+      const row = createYearStart({
+        client,
+        month: () => 4,
+        onChanged: () => {
           changedCount += 1;
-        }}
-      />
-    ));
+        },
+      });
+      return (
+        <>
+          {row.action}
+          {row.note}
+        </>
+      );
+    });
 
     const resumeButton = screen.getByRole("button", { name: "Check status" });
     fireEvent.click(resumeButton);
@@ -527,62 +564,68 @@ describe("Wave 1B: collapsed Details folds auto-open on validation errors", () =
     await waitFor(() => expect(toggle.getAttribute("aria-expanded")).toBe("true"));
   });
 
-  test("BusinessSettingsForm shows the Legal entity view on an invalid EIN, and keeps what was typed across views", async () => {
-    const user = userEvent.setup();
-    wrap(() => (
-      <BusinessSettingsForm
-        saved={{
-          name: "Harbor Studio",
-          dateFormat: "medium",
-          showAccountNumbers: false,
-          acceptMode: "post",
-        }}
-        onSave={() => undefined}
-      />
-    ));
+  const harbor = {
+    name: "Harbor Studio",
+    dateFormat: "medium",
+    showAccountNumbers: false,
+    acceptMode: "post",
+  } as const;
 
-    const entity = screen.getByRole("tab", { name: "Legal entity" });
-    const general = screen.getByRole("tab", { name: "General" });
-    expect(entity.getAttribute("aria-selected")).toBe("false");
+  test("Business is one card with one Save: it validates the legal details and keeps what was typed", async () => {
+    wrap(() => <BusinessProfileForm saved={harbor} onSave={() => undefined} />);
 
-    await user.click(entity);
-    await waitFor(() => expect(entity.getAttribute("aria-selected")).toBe("true"));
-    fireEvent.input(screen.getByLabelText("EIN"), { target: { value: "123" } });
-    await user.click(general);
-    await waitFor(() => expect(entity.getAttribute("aria-selected")).toBe("false"));
-
+    expect(screen.queryByRole("tab", { name: "Legal details" })).toBeNull();
+    // One way to save on the page, and how the books read is not on it.
+    expect(screen.getAllByRole("button", { name: /^Save/ }).length).toBe(1);
+    expect(screen.queryByLabelText("Date format")).toBeNull();
+    const ein = screen.getByLabelText("EIN") as HTMLInputElement;
+    fireEvent.input(ein, { target: { value: "123" } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    await waitFor(() => expect(entity.getAttribute("aria-selected")).toBe("true"));
-    expect((screen.getByLabelText("EIN") as HTMLInputElement).value).toBe("123");
+    await waitFor(() => expect(ein.getAttribute("aria-invalid")).toBe("true"));
+    expect(ein.value).toBe("123");
   });
 
-  test("BusinessSettingsForm shows the Policies view on an invalid policy typed there", async () => {
-    const user = userEvent.setup();
+  test("Business saves the name and the legal details together, and nothing else of the book", async () => {
+    const sent: unknown[] = [];
     wrap(() => (
-      <BusinessSettingsForm
-        saved={{
-          name: "Harbor Studio",
-          dateFormat: "medium",
-          showAccountNumbers: false,
-          acceptMode: "post",
-        }}
-        onSave={() => undefined}
+      <BusinessProfileForm
+        saved={{ ...harbor, policies: ["Keep it"] }}
+        onSave={(v) => sent.push(v)}
       />
     ));
-
-    const policies = screen.getByRole("tab", { name: "Policies" });
-    expect(policies.getAttribute("aria-selected")).toBe("false");
-
-    await user.click(policies);
-    await waitFor(() => expect(policies.getAttribute("aria-selected")).toBe("true"));
-    fireEvent.input(screen.getByLabelText("Standing conventions (one per line)"), {
-      target: { value: "x".repeat(401) },
+    fireEvent.input(screen.getByLabelText(/^Business name/), {
+      target: { value: "Harbor Studio LLC" },
     });
-    await user.click(screen.getByRole("tab", { name: "General" }));
-    await waitFor(() => expect(policies.getAttribute("aria-selected")).toBe("false"));
-
+    fireEvent.input(screen.getByLabelText("EIN"), { target: { value: "123456789" } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    await waitFor(() => expect(policies.getAttribute("aria-selected")).toBe("true"));
+    await waitFor(() => expect(sent.length).toBe(1));
+    expect(sent[0]).toMatchObject({
+      name: "Harbor Studio LLC",
+      entity: { ein: "12-3456789" },
+      dateFormat: "medium",
+      policies: ["Keep it"],
+    });
+  });
+
+  test("Accounting is one card with one Save: it validates the policies before it saves anything", async () => {
+    const sent: unknown[] = [];
+    wrap(() => <AccountingSettingsForm saved={harbor} onSave={(v) => sent.push(v)} />);
+
+    expect(screen.getAllByRole("button", { name: /^Save/ }).length).toBe(1);
+    expect(screen.queryByLabelText(/^Business name/)).toBeNull();
+    const policies = screen.getByLabelText("Policies, one per line");
+    fireEvent.input(policies, { target: { value: "x".repeat(401) } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(policies.getAttribute("aria-invalid")).toBe("true"));
+    expect(sent.length).toBe(0);
+
+    fireEvent.input(policies, { target: { value: "Expense equipment under $2,500." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(sent.length).toBe(1));
+    expect(sent[0]).toMatchObject({
+      name: "Harbor Studio",
+      policies: ["Expense equipment under $2,500."],
+    });
   });
 });
 
@@ -883,7 +926,7 @@ describe("Wave 1B: HistoryWorkspace loading gate, ReconcileDetailPage !latest.lo
 });
 
 describe("Wave 1B: mutually exclusive uncertain and error banners", () => {
-  test("Account drawers, BusinessSettingsForm, QuickEntryDialog, TaxAdjustmentsImport, BankfeedConnection suppress error when uncertain", () => {
+  test("Account drawers, the two Settings forms, QuickEntryDialog, TaxAdjustmentsImport, BankfeedConnection suppress error when uncertain", () => {
     const v0 = wrap(() => (
       <NewAccountDrawer
         open
@@ -935,22 +978,25 @@ describe("Wave 1B: mutually exclusive uncertain and error banners", () => {
     expect(screen.queryByText("Edit account error hidden")).toBeNull();
     v0b.unmount();
 
-    const view1 = wrap(() => (
-      <BusinessSettingsForm
-        saved={{
-          name: "Harbor Studio",
-          dateFormat: "medium",
-          showAccountNumbers: false,
-          acceptMode: "post",
-        }}
-        error="Must not show when uncertain"
-        uncertain
-        onResume={() => undefined}
-        onSave={() => undefined}
-      />
-    ));
-    expect(screen.queryByText("Must not show when uncertain")).toBeNull();
-    view1.unmount();
+    for (const Form of [BusinessProfileForm, AccountingSettingsForm]) {
+      const view1 = wrap(() => (
+        <Form
+          saved={{
+            name: "Harbor Studio",
+            dateFormat: "medium",
+            showAccountNumbers: false,
+            acceptMode: "post",
+          }}
+          error="Must not show when uncertain"
+          uncertain
+          onResume={() => undefined}
+          onSave={() => undefined}
+        />
+      ));
+      expect(screen.queryByText("Must not show when uncertain")).toBeNull();
+      expect(screen.getByRole("button", { name: "Check status" })).toBeTruthy();
+      view1.unmount();
+    }
 
     const view2 = wrap(() => (
       <QuickEntryDialog

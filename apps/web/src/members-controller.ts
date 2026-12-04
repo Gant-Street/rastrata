@@ -153,7 +153,7 @@ export class MembersController {
     const { account } = this.#options;
     const id = account.scope();
     if (id === null) {
-      this.#set({ step: "problem", message: "No workspace is open." });
+      this.#set({ step: "problem", message: "No business is open." });
       return null;
     }
     const [session, detail] = await Promise.all([
@@ -210,6 +210,13 @@ export class MembersController {
     if (this.#state.step !== "ready") return;
     const { error: _error, notice: _notice, ...rest } = this.#state.view;
     this.#set({ step: "ready", view: { ...rest, ...change } });
+  }
+
+  /** Clear a transient error (e.g. when opening or closing the Invite member dialog). */
+  clearError(): void {
+    if (this.#state.step !== "ready" || !this.#state.view.error) return;
+    const { error: _error, ...rest } = this.#state.view;
+    this.#set({ step: "ready", view: rest });
   }
 
   /** Ask someone in. */

@@ -3,8 +3,14 @@ import { existsSync, rmSync } from "node:fs";
 import { counter, histogram, span } from "@rastrata/telemetry";
 import { applyEntriesInTurns, carriesBaseSnapshot, catchUp } from "./apply.ts";
 import { ChangeCapture } from "./capture.ts";
-import { sha256, payloadOf } from "./entry.ts";
-import { listSealedSegments, readLog, type LogEntry, type SegmentRef } from "./logreader.ts";
+import { EntryError, sha256, payloadOf } from "./entry.ts";
+import {
+  listSealedSegments,
+  readLog,
+  type LogEntry,
+  type ReadLogResult,
+  type SegmentRef,
+} from "./logreader.ts";
 import { knownBucket } from "./metrics.ts";
 import type { BookKeys, ObjectStore } from "./objectstore.ts";
 import {
@@ -293,10 +299,17 @@ async function fromSnapshot(
     segments: found.segments,
     head: found.head,
   });
-  let step = await reader.next();
-  while (!step.done) {
-    entries.push(step.value);
+  let step: IteratorResult<LogEntry, ReadLogResult>;
+  try {
     step = await reader.next();
+    while (!step.done) {
+      entries.push(step.value);
+      step = await reader.next();
+    }
+  } catch (error) {
+    if (seq > 0 && error instanceof EntryError && error.code === "chain")
+      throw new SnapshotRejected("its entry hash does not match the log");
+    throw error;
   }
   const read = step.value;
   const logMs = clock() - loading;

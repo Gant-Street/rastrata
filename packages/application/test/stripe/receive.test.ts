@@ -300,7 +300,7 @@ test("a finished pull lets go of what it was delivered", async () => {
 test("Stripe's refusals are said as a sync says them: a key without a permission, a rate limit", async () => {
   const denied = await keyless();
   denied.stripe.intercept((seen) =>
-    seen.path === "/v1/payouts/" + denied.scenario.labels.P1 || seen.path.startsWith("/v1/checkout")
+    seen.path === `/v1/payouts/${denied.scenario.labels.P1}` || seen.path.startsWith("/v1/checkout")
       ? Response.json(
           {
             error: {

@@ -317,7 +317,7 @@ test("a card that cannot be read says so while it has nothing to show, and keeps
     go: () => {},
   });
   await none.load();
-  expect(none.state).toEqual({ step: "problem", message: "No workspace is open." });
+  expect(none.state).toEqual({ step: "problem", message: "No business is open." });
 });
 
 // ----- the calls, and what the page learns -----

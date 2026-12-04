@@ -1,15 +1,15 @@
 # Connect Stripe
 
 For someone who already runs a book in Rastrata and wants every Stripe charge, fee, refund, dispute
-and payout in it. Read [How Rastrata books Stripe](../explanation/stripe-booking.md) for what ends
+and payout in it. Read [Stripe payouts and fees](../explanation/stripe-booking.md) for what ends
 up in the books: one entry for each payout, with its transactions kept as evidence.
 
 Rastrata only reads from Stripe. It uses a restricted key that cannot move money, and the key is
 never printed, logged, returned or sent anywhere except to Stripe.
 
 <!-- help: skip -->
-This page is for Rastrata running on your own computer. If your books are in a workspace on
-app.rastrata.com, which holds no Stripe key, use [Book Stripe in a hosted workspace](book-stripe-in-a-hosted-workspace.md).
+This page is for Rastrata running on your own computer. If your books are on
+app.rastrata.com, which holds no Stripe key, use [Book Stripe with your own key on app.rastrata.com](book-stripe-in-a-hosted-workspace.md).
 <!-- help: end -->
 
 ## 1. Create a restricted, read-only key
@@ -100,9 +100,10 @@ nothing is ever imported twice.
 
 ## 5. Check it
 
-Open Settings, then Connections, then Stripe in the web app. **Sync now** is the page's button, and under it are
-the payouts: each with its date, its amount, and whether its bank deposit is matched (the way to match one is the
-link in its row). The page speaks of the key only when it is missing or cannot be used, of an account only when a
+Open Settings, then Connections, then Stripe in the web app. **Sync now** is the page's button, and **View
+payouts** opens the payouts (they are under **Accounts**, on the Stripe row): each with its date, its amount, and
+whether its bank deposit is matched (the way to match one is the link in its row). The page speaks of the key only
+when it is missing or cannot be used, of an account only when a
 role has none, and of Stripe's balance only when it differs from what was read. The time zone, sales tax and each
 role's account are under **Options**. A sync needs nothing saved first: a book that was told nothing uses its
 defaults (the day the books begin, the time zone of the Stripe dashboard, sales tax as Stripe reports it). The same

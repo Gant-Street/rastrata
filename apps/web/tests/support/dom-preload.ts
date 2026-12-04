@@ -9,6 +9,23 @@ process.env.TZ = "UTC";
 
 GlobalRegistrator.register({ url: "http://127.0.0.1:4000/", width: 1280, height: 800 });
 
+// A node prints itself in one line. Without this, a check that fails with an element in hand has the test runner
+// print the element as an object, and that walks the document, the window and the style sheet behind it: about ten
+// seconds and some gigabytes for each failed check. The usual case is a wait for something to go
+// (`waitFor(() => expect(queryByRole("dialog")).toBeNull())`), which fails a few times before it passes; one such
+// wait made a file take fifty seconds, and on the founder's runners it ran the pod out of memory on every push for
+// three days (2026-11-29 to 2026-12-02). With this the failure says `Received: <div role="dialog" …>` at once.
+Object.defineProperty(window.Node.prototype, Symbol.for("nodejs.util.inspect.custom"), {
+  configurable: true,
+  value(this: Node) {
+    const text =
+      this instanceof window.Element
+        ? this.outerHTML
+        : `${this.nodeName} ${JSON.stringify(this.textContent ?? "")}`;
+    return text.length > 200 ? `${text.slice(0, 200)}…` : text;
+  },
+});
+
 // The style sheet, so that what CSS hides is hidden and text reads as it is laid out (tooling/dom-css.ts). The
 // browser's own rule for `hidden` comes first, and nothing animates: happy-dom runs no animation, and a dialog that
 // waited for its closing animation would never close.

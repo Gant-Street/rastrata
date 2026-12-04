@@ -26,6 +26,19 @@ export const tileWords = {
 
   connectionAttention: "The connection needs attention",
 
+  // Account type labels for grouping, and per-account Show/hide popover on Home.
+  groups: {
+    bank: "Cash and banks",
+    card: "Credit cards",
+    stripe: "Payments",
+  } as const,
+  showHide: "Show/hide",
+  showHideLabel: "Show or hide accounts",
+  showHideTitle: "Show accounts",
+  hiddenCount: (count: string) => `${count} hidden`,
+  showHideActiveLabel: (count: string) => `Show or hide accounts, ${count} hidden`,
+  showAll: "Show all",
+
   // Whole-band states.
   loading: "Checking your accounts…",
   stale: "These figures may be out of date: the last read did not finish.",

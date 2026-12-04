@@ -1,13 +1,17 @@
-import { Collapsible } from "@ark-ui/solid/collapsible";
-import { For, type JSX, Show } from "solid-js";
-import { isWatchKey } from "../catchall/logic";
-import { catchallWords } from "../catchall/words";
-import { buttonAttrs } from "../button";
-import { formatCount } from "../format";
-import { ChevronRight } from "../icons";
+import { Tabs } from "@ark-ui/solid/tabs";
+import { createMemo, For, type JSX, Show } from "solid-js";
+import { formatCount, isZeroMoney } from "../format";
 import { UiLink } from "../kit/link";
 import { Money } from "../money";
-import { type ChartGroup, type ChartGroupId, normalBalance } from "./chart-logic";
+import {
+  type ChartGroup,
+  type ChartGroupId,
+  type ChartTabId,
+  chartGroupOf,
+  normalBalance,
+  type OrderedChartRow,
+  orderChartRows,
+} from "./chart-logic";
 import type { AccountView } from "./chart-types";
 import { type ChartMessageOverrides, mergeChartMessages } from "./messages";
 
@@ -15,125 +19,235 @@ export interface ChartGroupsProps {
   groups: readonly ChartGroup[];
   /** What a kind adds up to: the sum of its accounts' balances, as the service's decimal text. */
   total: (group: ChartGroup) => string;
-  /** The kinds that are open. */
-  open: readonly ChartGroupId[];
-  onToggle: (id: ChartGroupId, open: boolean) => void;
-  /** The kinds whose quiet accounts (a zero balance, closed) are listed too. */
-  full: readonly ChartGroupId[];
-  onFull: (id: ChartGroupId, full: boolean) => void;
-  /** A search is narrowing the chart: every kind with a match is open and shows every match, and none
-   * is counted away under its kind. */
+  /** Selected account-type tab (`"all"`, a group id, or `"closed"`). Defaults to `"all"`. */
+  tab?: ChartTabId | undefined;
+  onTabChange?: ((tab: ChartTabId) => void) | undefined;
+  /** A search is narrowing the chart: show every match (active and closed) directly under its kind. */
   searching?: boolean | undefined;
   /** Where an account's name leads: the account's own page, where it is renamed, closed and tagged. */
   accountHref: (account: AccountView) => string;
   messages?: ChartMessageOverrides;
 }
 
+interface ChartTabOption {
+  readonly id: ChartTabId;
+  readonly label: string;
+  readonly count: number;
+}
+
 /**
- * The chart of accounts, folded by kind: Assets, Liabilities, Equity, Income, Expenses, each a line with
- * how many accounts it has and what they add up to. An open kind lists the accounts that hold something
- * (a row is the name, which is the link to the account, and its balance: nothing else); the ones with a
- * zero balance and the closed ones are counted under it and shown when asked for. Each fold is a disclosure (Ark's Collapsible), so
- * Tab, Enter and Space do what they do everywhere. Balances are the service's exact decimal strings.
+ * The Chart of accounts, organized by Ark UI type tabs (`All`, `Assets`, `Liabilities`, `Equity`,
+ * `Income`, `Expenses`, plus `Closed` only when closed accounts exist — matching Xero and
+ * Bigcapital). Every active account is listed directly with `$0.00` figures toned to muted ink and
+ * sub-accounts indented cleanly beneath their parent. Search bypasses tabs to show every matching
+ * account (active and closed) at once.
  */
 export function ChartGroups(props: ChartGroupsProps): JSX.Element {
   const m = () => mergeChartMessages(props.messages).accounts;
-  const all = () => props.full;
-  const isOpen = (group: ChartGroup) => props.searching === true || props.open.includes(group.id);
-  const showsAll = (group: ChartGroup) =>
-    props.searching === true || all().includes(group.id) || group.holding.length === 0;
-  const listed = (group: ChartGroup) => (showsAll(group) ? group.accounts : group.holding);
+  const activeGroups = createMemo(() => props.groups.filter((group) => group.active.length > 0));
+  const totalActive = createMemo(() =>
+    activeGroups().reduce((sum, group) => sum + group.active.length, 0),
+  );
+  const closedAccounts = createMemo(() => props.groups.flatMap((group) => group.closed));
+
+  const tabs = createMemo((): readonly ChartTabOption[] => {
+    const items: ChartTabOption[] = [];
+    if (totalActive() > 0) {
+      items.push({ id: "all", label: m().tabAll, count: totalActive() });
+      for (const group of activeGroups()) {
+        items.push({
+          id: group.id,
+          label: m().groups[group.id] ?? group.id,
+          count: group.active.length,
+        });
+      }
+    }
+    if (closedAccounts().length > 0) {
+      items.push({ id: "closed", label: m().tabClosed, count: closedAccounts().length });
+    }
+    return items;
+  });
+
+  const currentTab = createMemo((): ChartTabId => {
+    const requested = props.tab ?? "all";
+    const available = tabs();
+    if (available.some((item) => item.id === requested)) return requested;
+    return available[0]?.id ?? "all";
+  });
+
+  interface VisibleChartGroup {
+    readonly id: ChartGroupId;
+    readonly rows: readonly OrderedChartRow[];
+    readonly total: string;
+  }
+
+  const allActiveVisibleGroups = createMemo((): readonly VisibleChartGroup[] =>
+    activeGroups().map((group) => ({
+      id: group.id,
+      rows: group.active,
+      total: props.total(group),
+    })),
+  );
+
+  const visibleGroups = createMemo((): readonly VisibleChartGroup[] => {
+    if (props.searching === true) {
+      return props.groups.map((group) => ({
+        id: group.id,
+        rows: orderChartRows(group.accounts),
+        total: props.total(group),
+      }));
+    }
+    const active = currentTab();
+    if (active === "closed") return [];
+    const groups = allActiveVisibleGroups();
+    return active === "all" ? groups : groups.filter((group) => group.id === active);
+  });
+
+  const renderRows = (
+    rows: readonly OrderedChartRow[],
+    caption: string,
+    groupFor: (account: AccountView) => ChartGroupId,
+  ) => (
+    <table class="rt-chart-group-table">
+      <caption class="rt-sr-only">{caption}</caption>
+      <thead class="rt-sr-only">
+        <tr>
+          <th scope="col">{m().columnAccount}</th>
+          <th scope="col">{m().columnBalance}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <For each={rows}>
+          {(row) => {
+            const groupId = () => groupFor(row.account);
+            const balance = () => normalBalance(row.account.balance, groupId());
+            return (
+              <tr data-closed={row.account.closedOn ? "" : undefined}>
+                <th
+                  scope="row"
+                  class="rt-chart-group-account"
+                  data-depth={row.depth > 0 ? String(row.depth) : undefined}
+                  style={row.depth > 0 ? { "--rt-chart-depth": row.depth } : undefined}
+                >
+                  <span class="rt-chart-group-account-line">
+                    <Show when={row.account.code}>
+                      <span class="rt-chart-group-code" aria-hidden="true">
+                        {row.account.code}
+                      </span>
+                    </Show>
+                    <UiLink href={props.accountHref(row.account)}>
+                      <bdi>{row.account.name}</bdi>
+                    </UiLink>
+                  </span>
+                  <Show when={row.account.closedOn}>
+                    <small class="rt-chart-note">
+                      {m().closed(row.account.closedOn as string)}
+                    </small>
+                  </Show>
+                </th>
+                <td class="amount" data-zero={isZeroMoney(balance()) ? "" : undefined}>
+                  <Money value={balance()} />
+                </td>
+              </tr>
+            );
+          }}
+        </For>
+      </tbody>
+    </table>
+  );
+
+  const renderClosedPanel = () => (
+    <section class="rt-chart-group" data-group="closed">
+      <div class="rt-chart-group-head">
+        <span class="rt-chart-group-name">
+          <span aria-hidden="true">
+            {m().tabClosed}{" "}
+            <span class="rt-chart-group-count">({formatCount(closedAccounts().length)})</span>
+          </span>
+          <span class="rt-sr-only">
+            {m().tabClosed}
+            {m().groupCount(closedAccounts().length)}
+          </span>
+        </span>
+      </div>
+      {renderRows(
+        closedAccounts().map((account) => ({ account, depth: 0 })),
+        m().tabClosed,
+        (account) => chartGroupOf(account.role),
+      )}
+    </section>
+  );
+
+  const renderGroupList = (groups: readonly VisibleChartGroup[]) => (
+    <For each={groups}>
+      {(group) => (
+        <section class="rt-chart-group" data-group={group.id}>
+          <div class="rt-chart-group-head">
+            <span class="rt-chart-group-name">
+              <span aria-hidden="true">
+                {m().groups[group.id]}{" "}
+                <span class="rt-chart-group-count">({formatCount(group.rows.length)})</span>
+              </span>
+              <span class="rt-sr-only">
+                {m().groups[group.id]}
+                {m().groupCount(group.rows.length)}
+              </span>
+            </span>
+            <span class="rt-chart-group-total">
+              <Money value={normalBalance(group.total, group.id)} />
+            </span>
+          </div>
+          {renderRows(group.rows, m().groups[group.id] ?? group.id, () => group.id)}
+        </section>
+      )}
+    </For>
+  );
+
   return (
     <div class="rt-chart-groups">
-      <For each={props.groups}>
-        {(group) => (
-          <Collapsible.Root
-            class="rt-chart-group"
-            data-group={group.id}
-            lazyMount
-            open={isOpen(group)}
-            onOpenChange={(detail) => props.onToggle(group.id, detail.open)}
-          >
-            <Collapsible.Trigger class="rt-chart-group-head" disabled={props.searching === true}>
-              <ChevronRight aria-hidden="true" class="rt-chart-group-chevron" />
-              <span class="rt-chart-group-name">
-                <span aria-hidden="true">
-                  {m().groups[group.id]}{" "}
-                  <span class="rt-chart-group-count">({formatCount(group.accounts.length)})</span>
-                </span>
-                <span class="rt-sr-only">
-                  {m().groups[group.id]}
-                  {m().groupCount(group.accounts.length)}
-                </span>
-              </span>
-              <span class="rt-chart-group-total">
-                <Money value={normalBalance(props.total(group), group.id)} />
-              </span>
-            </Collapsible.Trigger>
-            <Collapsible.Content class="rt-chart-group-body">
-              <table class="rt-chart-group-table">
-                <caption class="rt-sr-only">{m().groups[group.id]}</caption>
-                <thead class="rt-sr-only">
-                  <tr>
-                    <th scope="col">{m().columnAccount}</th>
-                    <th scope="col">{m().columnBalance}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <For each={listed(group)}>
-                    {(account) => (
-                      <tr data-closed={account.closedOn ? "" : undefined}>
-                        <th scope="row" class="rt-chart-group-account">
-                          <span class="rt-chart-group-account-line">
-                            <Show when={account.code}>
-                              <span class="rt-chart-group-code" aria-hidden="true">
-                                {account.code}
-                              </span>
-                            </Show>
-                            <UiLink href={props.accountHref(account)}>
-                              <bdi>{account.name}</bdi>
-                            </UiLink>
-                          </span>
-                          <Show when={account.closedOn}>
-                            <small class="rt-chart-note">
-                              {m().closed(account.closedOn as string)}
-                            </small>
-                          </Show>
-                          <Show when={isWatchKey(account.tags.roleKey)}>
-                            <small class="rt-chart-note">{catchallWords.watch.note}</small>
-                          </Show>
-                        </th>
-                        <td class="amount">
-                          <Money value={normalBalance(account.balance, group.id)} />
-                        </td>
-                      </tr>
-                    )}
-                  </For>
-                </tbody>
-              </table>
-              <Show
-                when={props.searching !== true && group.holding.length > 0 && group.rest.length > 0}
-              >
-                <p class="rt-chart-group-rest">
-                  <Show when={!all().includes(group.id)}>
-                    <span>{m().restCount(group.rest.length)}</span>
-                  </Show>
-                  <button
-                    type="button"
-                    {...buttonAttrs({ variant: "quiet", size: "sm" })}
-                    aria-expanded={all().includes(group.id)}
-                    onClick={() => props.onFull(group.id, !all().includes(group.id))}
-                  >
-                    {all().includes(group.id)
-                      ? m().restHide(group.rest.length)
-                      : m().restShow(group.rest.length)}
-                  </button>
-                </p>
-              </Show>
-            </Collapsible.Content>
-          </Collapsible.Root>
-        )}
-      </For>
+      <Show
+        when={props.searching !== true && tabs().length > 1}
+        fallback={renderGroupList(visibleGroups())}
+      >
+        <Tabs.Root
+          class="rt-chart-tabs-root"
+          lazyMount
+          unmountOnExit
+          value={currentTab()}
+          onValueChange={(detail) => props.onTabChange?.(detail.value as ChartTabId)}
+        >
+          <Tabs.List class="rt-chart-tabs" aria-label={m().tabsLabel}>
+            <For each={tabs()}>
+              {(item) => (
+                <Tabs.Trigger class="rt-chart-tab" value={item.id}>
+                  <span>{item.label}</span>
+                  <span class="rt-chart-tab-count" aria-hidden="true">
+                    {formatCount(item.count)}
+                  </span>
+                  <span class="rt-sr-only">{m().groupCount(item.count)}</span>
+                </Tabs.Trigger>
+              )}
+            </For>
+            <Tabs.Indicator class="rt-chart-tab-indicator" />
+          </Tabs.List>
+          <For each={tabs()}>
+            {(item) => (
+              <Tabs.Content class="rt-chart-tab-panel" value={item.id}>
+                <Show
+                  when={item.id === "closed"}
+                  fallback={renderGroupList(
+                    item.id === "all"
+                      ? allActiveVisibleGroups()
+                      : allActiveVisibleGroups().filter((group) => group.id === item.id),
+                  )}
+                >
+                  {renderClosedPanel()}
+                </Show>
+              </Tabs.Content>
+            )}
+          </For>
+        </Tabs.Root>
+      </Show>
     </div>
   );
 }

@@ -60,7 +60,10 @@ test.describe("TanStack register with Ark controls", () => {
     await expect(next).toBeDisabled();
     await expect(rows).toHaveCount(2);
     await page.getByRole("button", { name: "Date", exact: true }).click();
-    await expect(page.getByText("Page 1 of 2", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Page 1 of 2", exact: true })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
     await expect(previous).toBeDisabled();
     await expect(rows.first()).toContainText("Opening balance adjustment");
     await expect(rows).toHaveCount(4);
@@ -68,7 +71,10 @@ test.describe("TanStack register with Ark controls", () => {
     await next.click();
     const search = page.getByRole("searchbox", { name: "Search transactions" });
     await search.fill("OPENING");
-    await expect(page.getByText("Page 1 of 1", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Page 1 of 1", exact: true })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText("Opening balance adjustment");
     await expect(previous).toBeDisabled();
@@ -76,7 +82,10 @@ test.describe("TanStack register with Ark controls", () => {
     await search.fill("no matching entry");
     await page.getByRole("button", { name: "Clear search" }).click();
     await expect(search).toHaveValue("");
-    await expect(page.getByText("Page 1 of 2", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Page 1 of 2", exact: true })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
     await expect(rows).toHaveCount(4);
   });
 

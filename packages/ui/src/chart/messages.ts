@@ -161,10 +161,9 @@ export const chartMessages = {
     } as Record<string, string>,
     /** How many accounts a kind has, said after its name to a screen reader ("Expenses, 24 accounts"). */
     groupCount: (count: number) => `, ${count} ${count === 1 ? "account" : "accounts"}`,
-    /** The accounts of a kind that are not listed at rest: a zero balance, or closed. */
-    restCount: (count: number) => `${count} more with nothing in ${count === 1 ? "it" : "them"}.`,
-    restShow: (count: number) => (count === 1 ? "Show it" : "Show them"),
-    restHide: (count: number) => (count === 1 ? "Hide the empty one" : "Hide the empty ones"),
+    tabsLabel: "Account types",
+    tabAll: "All",
+    tabClosed: "Closed",
     search: "Search accounts",
     searchHint: "Code, name, type or tax line. Press / to search from anywhere.",
     emptyTitle: "No accounts match",

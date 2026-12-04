@@ -127,6 +127,7 @@ export type AccountChangeInput = {
   readonly close: boolean;
   readonly effectiveOn: string;
 };
+export type AccountReopenInput = { readonly accountId: string; readonly effectiveOn: string };
 export type ReverseInput = {
   readonly journalId: string;
   readonly accountingDate: string;
@@ -178,6 +179,12 @@ export type AccountList = {
   readonly tagsAsOf?: string;
   readonly tagsRevision?: string;
   readonly tagsHash?: string;
+};
+export type AccountExport = {
+  readonly filename: string;
+  readonly mediaType: string;
+  readonly content: string;
+  readonly count: number;
 };
 export type DraftPage = {
   readonly count: number;
@@ -918,6 +925,7 @@ export type ChangeRecord = {
     | "account.added"
     | "account.changed"
     | "account.closed"
+    | "account.reopened"
     | "account.tagged"
     | "rule.created"
     | "rule.changed"
@@ -969,6 +977,7 @@ export type ChangeListInput = {
     | "account.added"
     | "account.changed"
     | "account.closed"
+    | "account.reopened"
     | "account.tagged"
     | "rule.created"
     | "rule.changed"
@@ -5774,8 +5783,10 @@ export interface ApplicationInputs {
   readonly "book.configure": BookSetup;
   readonly "capabilities.get": Empty;
   readonly "accounts.list": Empty;
+  readonly "accounts.export": Empty;
   readonly "accounts.prepareCreate": AccountCreateInput;
   readonly "accounts.prepareChange": AccountChangeInput;
+  readonly "accounts.prepareReopen": AccountReopenInput;
   readonly "sources.get": SourceGetInput;
   readonly "sources.list": SourceListInput;
   readonly "drafts.list": PageInput;
@@ -5971,8 +5982,10 @@ export interface ApplicationOutputs {
   readonly "book.configure": SetupResult;
   readonly "capabilities.get": Capabilities;
   readonly "accounts.list": AccountList;
+  readonly "accounts.export": AccountExport;
   readonly "accounts.prepareCreate": PreparedOperation;
   readonly "accounts.prepareChange": PreparedOperation;
+  readonly "accounts.prepareReopen": PreparedOperation;
   readonly "sources.get": SourceRecord;
   readonly "sources.list": SourcePage;
   readonly "drafts.list": DraftPage;
@@ -6167,6 +6180,7 @@ export const WRITE_OPERATIONS = [
   "book.configure",
   "accounts.prepareCreate",
   "accounts.prepareChange",
+  "accounts.prepareReopen",
   "drafts.create",
   "drafts.save",
   "drafts.recover",

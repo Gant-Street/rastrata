@@ -50,6 +50,7 @@ const LISTED: Readonly<Record<string, OperationClass>> = {
   // Previews of kernel commands.
   "accounts.prepareCreate": "prepare",
   "accounts.prepareChange": "prepare",
+  "accounts.prepareReopen": "prepare",
   "journal.prepare": "prepare",
   "journal.prepareReverse": "prepare",
   "periods.prepare": "prepare",

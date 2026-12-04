@@ -1,6 +1,12 @@
 import { createSignal } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { BusinessSettingsForm, type BusinessValues, formatDate, UiProvider } from "../../src";
+import {
+  AccountingSettingsForm,
+  BusinessProfileForm,
+  type BusinessValues,
+  formatDate,
+  UiProvider,
+} from "../../src";
 
 /** What each choice of date format looks like, written by the formatter every screen uses. */
 const examples = {
@@ -15,8 +21,8 @@ const saved: BusinessValues = {
   acceptMode: "post",
 };
 
-/** The form as Settings shows it. Saving is the parent's: it sends only what changed and passes back what the
- * book now holds. */
+/** The two forms as Settings shows them, Business over Accounting (each is a page of its own in the app).
+ * Saving is the parent's: it sends only what changed and passes back what the book now holds. */
 function Harness(props: {
   saved?: BusinessValues;
   pending?: boolean;
@@ -30,12 +36,21 @@ function Harness(props: {
   return (
     <UiProvider locale="en-US">
       <div class="rt-theme" dir={props.dir}>
-        <BusinessSettingsForm
+        <BusinessProfileForm
           saved={now()}
           pending={props.pending}
           message={message()}
           error={props.error}
           uncertain={props.uncertain}
+          onSave={(values) => {
+            setNow(values);
+            setMessage("Saved.");
+          }}
+        />
+        <AccountingSettingsForm
+          saved={now()}
+          pending={props.pending}
+          message={message()}
           dateExamples={examples}
           onSave={(values) => {
             setNow(values);

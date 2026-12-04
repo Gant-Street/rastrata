@@ -65,7 +65,7 @@ export const words = {
   action: "Action",
   open: "Open",
   closed: "Closed",
-  superseded: "Closed, close superseded",
+  superseded: "Needs re-closing",
   ended: "Ended",
   notEnded: "Not ended",
   beforeBooks: "Before the books began",

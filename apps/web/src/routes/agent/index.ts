@@ -12,8 +12,8 @@ export const ui: LaneUi = {
       nav: {
         section: "settings",
         label: "Agents",
-        group: "Connections",
-        order: 50,
+        group: "Access",
+        order: 35,
         needs: "agents",
         keywords: ["agent access", "tokens", "api", "claude", "codex", "connect"],
       },

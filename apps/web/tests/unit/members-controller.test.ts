@@ -226,7 +226,7 @@ test("nothing is shown for a failed first read, with the control plane's reason,
 
   const none = setUp({ scope: null });
   await none.controller.load();
-  expect(none.controller.state).toEqual({ step: "problem", message: "No workspace is open." });
+  expect(none.controller.state).toEqual({ step: "problem", message: "No business is open." });
   expect(none.asked).toEqual([]);
 
   const out = setUp({ me: null });

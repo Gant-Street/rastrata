@@ -1,7 +1,7 @@
-import { Switch } from "@ark-ui/solid/switch";
 import { For, Show } from "solid-js";
 import { Button } from "../button";
 import { Notice } from "../notice";
+import { SwitchField } from "../switch-field";
 import type { ClassifierConfigView, ClassifierView, RulesLoadState } from "./types";
 import { words } from "./words";
 
@@ -55,23 +55,15 @@ export function ClassifierCard(props: {
         <Show when={props.state === "ready" && props.view}>
           {(view) => (
             <div class="rt-rules-classifier-bar">
-              <Switch.Root
-                class="rt-rules-switch rt-rules-classifier-switch"
+              <SwitchField
+                class="rt-rules-classifier-switch"
+                labelClass="rt-rules-classifier-label"
                 checked={view().config.enabled}
                 disabled={props.saving ?? false}
-                onCheckedChange={(detail) =>
-                  props.onSave({ ...view().config, enabled: detail.checked })
-                }
-              >
-                <Switch.Control class="rt-rules-switch-control">
-                  <Switch.Thumb class="rt-rules-switch-thumb" />
-                </Switch.Control>
-                <Switch.Label class="rt-rules-classifier-label">
-                  {words.classifierEnabled}
-                </Switch.Label>
-                <Switch.HiddenInput role="switch" />
-              </Switch.Root>
-              <p class="rt-rules-classifier-status">
+                onCheckedChange={(enabled) => props.onSave({ ...view().config, enabled })}
+                label={words.classifierEnabled}
+              />
+              <p class="rt-rules-classifier-status" data-facts="">
                 <span>{status(view())}</span>
                 <Show when={view().trainedAt}>
                   {(when) => (
@@ -93,7 +85,11 @@ export function ClassifierCard(props: {
                 />
               </Show>
               <For each={view().notes}>
-                {(note) => <p class="rt-hint rt-rules-classifier-note">{note}</p>}
+                {(note) => (
+                  <p class="rt-hint rt-rules-classifier-note" data-facts="">
+                    {note}
+                  </p>
+                )}
               </For>
               <Show when={props.message}>
                 {(message) => (

@@ -1,7 +1,7 @@
 import { Popover } from "@ark-ui/solid/popover";
 import { Show, type JSX } from "solid-js";
 import { buttonAttrs } from "./button";
-import { Info } from "./icons";
+import { Info, X } from "./icons";
 import { useUi } from "./locale";
 import { FloatingPortal } from "./portal";
 
@@ -19,7 +19,11 @@ export function HelpTip(props: {
 }) {
   const ui = useUi();
   return (
-    <Popover.Root lazyMount unmountOnExit positioning={{ placement: "bottom-start" }}>
+    <Popover.Root
+      lazyMount
+      unmountOnExit
+      positioning={{ strategy: "fixed", placement: "bottom-start", gutter: 6, flip: true }}
+    >
       <Show
         when={props.label}
         fallback={
@@ -36,9 +40,18 @@ export function HelpTip(props: {
       <FloatingPortal>
         <Popover.Positioner>
           <Popover.Content class="rt-popup rt-help rt-theme">
-            <Show when={props.title}>
-              <Popover.Title class="rt-help-title">{props.title}</Popover.Title>
-            </Show>
+            <div class="rt-help-head">
+              <Show when={props.title} fallback={<span />}>
+                <Popover.Title class="rt-help-title">{props.title}</Popover.Title>
+              </Show>
+              <Popover.CloseTrigger
+                {...buttonAttrs({ variant: "quiet", size: "sm", iconOnly: true })}
+                class="rt-btn rt-btn-quiet rt-btn-sm rt-btn-icon rt-help-close"
+                aria-label={ui.messages.field.closeHelp}
+              >
+                <X aria-hidden="true" />
+              </Popover.CloseTrigger>
+            </div>
             <Popover.Description class="rt-help-body">{props.children}</Popover.Description>
           </Popover.Content>
         </Popover.Positioner>

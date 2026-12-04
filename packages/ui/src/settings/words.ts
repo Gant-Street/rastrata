@@ -1,19 +1,16 @@
-/** The words of the Settings screens the shell owns: Business, Connections, Bring in your books and Move
- * from Xero. (Backups and export, Agents, Start date and opening balances and the two connection pages are
- * their own lanes'.) */
+/** The words of the Settings screens the shell owns: Business, Accounting, Connections, Bring in your books
+ * and Move from Xero. (Backups and export, Agents, Start date and opening balances and the two connection
+ * pages are their own lanes'.) */
 export const settingsWords = {
   business: {
     title: "Business",
-    facts: "About this book",
-    factsHint: "Set when the books were created.",
     name: "Business name",
-    fiscalYear: "Fiscal year starts",
-    booksBegan: "Books began",
     yearStart: {
-      title: "Fiscal year",
-      intro: (month: string) =>
-        `Your fiscal year starts in ${month}. You can change it until you post your first entry.`,
+      /** The button at the end of the fiscal year's row; its full name is `change`. */
+      changeShort: "Change",
       change: "Change fiscal year",
+      /** Said in the dialog, where the person acts: the one permanent thing about this change. */
+      untilFirstEntry: "You can change it until you post your first entry.",
       choose: "Fiscal year starts in",
       review: "Review",
       reviewTitle: (month: string) => `Fiscal years will start in ${month}`,
@@ -29,22 +26,31 @@ export const settingsWords = {
       resume: "Check status",
       resuming: "Checking…",
     },
-    method: "Accounting method",
-    currency: "Currency",
-    periods: "Periods",
-    cash: "Cash basis",
-    accrual: "Accrual basis",
-    monthly: "Monthly",
-    quarterly: "Quarterly",
     readOnly: "Only an owner or an administrator changes these",
-    readOnlyBody:
-      "You can see how this business is set up. To change its name or how things are shown, ask an owner or an administrator of the workspace.",
+    readOnlyBody: "To change the name or the legal details, ask an owner or an administrator.",
+    readOnlyUnpaid: "These books are read-only. Subscribe to change business settings.",
     loading: "Reading the book…",
     none: "No book yet",
     noneBody: "Set up your books first.",
     failed: "The book could not be read",
     retry: "Try again",
-    workspace: "Export or delete this workspace",
+  },
+  accounting: {
+    title: "Accounting",
+    facts: "Books",
+    factsHint: "Set when the books were created.",
+    fiscalYear: "Fiscal year starts",
+    method: "Accounting method",
+    currency: "Currency",
+    booksBegan: "Books began",
+    periods: "Periods",
+    cash: "Cash basis",
+    accrual: "Accrual basis",
+    quarterly: "Quarterly",
+    closing: "Closing",
+    closedThrough: (date: string) => `Books are closed through ${date}.`,
+    notClosed: "No month is closed yet.",
+    close: "Close the books",
   },
   bringIn: {
     title: "Bring in your books",

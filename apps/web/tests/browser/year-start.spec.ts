@@ -50,18 +50,21 @@ test("the fiscal year is changed in Settings, reviewed first, and is fixed once 
       }
     }).observe(document, { subtree: true, childList: true, characterData: true });
   });
-  await page.goto("/settings");
-  await expect(page.getByRole("heading", { name: "Fiscal year", level: 2 })).toBeVisible();
+  await page.goto("/settings/accounting");
+  await expect(page.getByRole("heading", { name: "Accounting", level: 1 })).toBeVisible();
   await expect(page.locator(".app-book-name")).toHaveText("October Studio");
   expect(
     await page.evaluate(() => (window as unknown as { lateInHeader: string[] }).lateInHeader),
   ).toEqual([]);
+  // The month is a fact with its button at the end of its row; the change happens in a dialog, which says
+  // how long it can be made.
+  const row = page.locator(".rt-fact", { hasText: "Fiscal year starts" });
+  await expect(row).toContainText("January");
+  await row.getByRole("button", { name: "Change fiscal year" }).click();
+  const dialog = page.getByRole("dialog", { name: "Change fiscal year" });
   await expect(
-    page.getByText(
-      "Your fiscal year starts in January. You can change it until you post your first entry.",
-    ),
+    dialog.getByText("You can change it until you post your first entry."),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Change fiscal year" }).click();
   // Nothing is chosen yet, so nothing can be reviewed.
   await expect(page.getByRole("button", { name: "Review" })).toBeDisabled();
   await pick(page, page.getByLabel("Fiscal year starts in"), { value: "10" });
@@ -72,7 +75,8 @@ test("the fiscal year is changed in Settings, reviewed first, and is fixed once 
       "The calendar will run from Oct 1, 2000 to Sep 30, 2027, 27 fiscal years. Nothing you have recorded changes.",
     ),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Change fiscal year" }).click();
+  await dialog.getByRole("button", { name: "Change fiscal year" }).click();
+  await expect(dialog).toHaveCount(0);
   await expect(page.getByText("Your fiscal year now starts in October.")).toBeVisible();
   // The facts of the book say it too, and the Periods screen has the new calendar.
   await expect(page.locator(".rt-fact", { hasText: "Fiscal year starts" })).toContainText(
@@ -104,10 +108,9 @@ test("the fiscal year is changed in Settings, reviewed first, and is fixed once 
   const plan = await call("journal.prepare", { draftId: draft.id, expectedVersion: draft.version });
   const posted = await call("operations.commit", { planId: plan.planId, planHash: plan.planHash });
   expect(posted.disposition).toBe("committed");
-  await page.goto("/settings");
+  await page.goto("/settings/accounting");
   await expect(page.locator(".rt-fact", { hasText: "Fiscal year starts" })).toContainText(
     "October",
   );
   await expect(page.getByRole("button", { name: "Change fiscal year" })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Fiscal year", level: 2 })).toHaveCount(0);
 });

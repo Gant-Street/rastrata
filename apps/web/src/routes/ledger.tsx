@@ -17,9 +17,11 @@ import {
   formatMoney,
   formatTaxLineId,
   isUsableRange,
+  isWatchKey,
   isZeroMoney,
   kindOfAccount,
   listAccountLabel,
+  localToday,
   normalBalance,
   Notice,
   PageHeader,
@@ -51,6 +53,7 @@ import { Failure } from "./reports/failure";
 
 const RECONCILE_ID = "account-reconcile";
 const EDIT_ID = "account-edit";
+const REOPEN_ID = "account-reopen";
 const MORE_ID = "account-more";
 
 /** The page's own words: the names of its three views, and the menu of what changes the account. */
@@ -139,7 +142,7 @@ export function LedgerPage() {
     return list
       ? {
           years: list.calendar.fiscalYears.map(({ startsOn, endsOn }) => ({ startsOn, endsOn })),
-          today: list.calendar.today,
+          today: localToday(),
         }
       : undefined;
   };
@@ -304,9 +307,11 @@ export function LedgerPage() {
   });
   const tile = () =>
     banking.tiles().find((item) => item.kind !== "stripe" && item.accountId === accountId);
-  /** The line under a bank or card account's name: what the books hold, what the bank says when that is
-   * another figure, and how many transactions wait. Any other account's page has no line: what it is, is
-   * under Account details. */
+  /** Transactions waiting to be reviewed for this bank or card account. */
+  const waiting = () => tile()?.toReview ?? 0;
+  /** The line under a bank or card account's name: what the books hold and what the bank says when that is
+   * another figure. When an open account has transactions waiting, the header carries the action button to
+   * review them directly rather than repeating a passive count here. */
   const description = (): JSX.Element | undefined => {
     const found = account();
     if (pinned || !found || !isMoney()) return undefined;
@@ -318,7 +323,7 @@ export function LedgerPage() {
     const saidDisplay =
       saidRaw !== undefined && saidRaw !== found.balance ? shown(saidRaw) : undefined;
     const when = tile()?.statementAsOf;
-    const waiting = tile()?.toReview ?? 0;
+    const pending = waiting();
     return (
       <span class="rt-bank-row-line">
         <span>
@@ -327,8 +332,8 @@ export function LedgerPage() {
         <Show when={saidDisplay}>
           {(said) => <span>{w.bankSays(formatMoney(said()), when ? formatDate(when) : null)}</span>}
         </Show>
-        <Show when={waiting > 0}>
-          <span class="rt-bank-row-waiting">{w.toReview(formatCount(waiting))}</span>
+        <Show when={pending > 0 && Boolean(found.closedOn)}>
+          <span class="rt-bank-row-waiting">{w.toReview(formatCount(pending))}</span>
         </Show>
       </span>
     );
@@ -405,6 +410,9 @@ export function LedgerPage() {
         value: formatDate(openedForDisplay(found.openedOn, calendar.value()?.calendar.booksBegan)),
       },
       ...(found.closedOn ? [{ label: w.detailClosed, value: formatDate(found.closedOn) }] : []),
+      ...(isWatchKey(found.tags?.roleKey)
+        ? [{ label: w.detailMonthEnd, value: catchallWords.watch.note }]
+        : []),
     ];
   };
 
@@ -603,7 +611,17 @@ export function LedgerPage() {
             <Show when={view()}>
               {(current) => (
                 <>
-                  <Show when={!current().closedOn}>
+                  <Show
+                    when={!current().closedOn}
+                    fallback={
+                      <Button
+                        id={REOPEN_ID}
+                        variant="secondary"
+                        label={chartWords.actions.reopen}
+                        onClick={() => editing.reopenAccount(current(), REOPEN_ID)}
+                      />
+                    }
+                  >
                     <Button
                       id={EDIT_ID}
                       variant="secondary"
@@ -622,7 +640,20 @@ export function LedgerPage() {
               >
                 {w.importStatement}
               </AppLink>
-              <Button id={RECONCILE_ID} label={w.reconcile} onClick={() => setReconciling(true)} />
+              <Button
+                id={RECONCILE_ID}
+                variant={waiting() > 0 ? "secondary" : "primary"}
+                label={w.reconcile}
+                onClick={() => setReconciling(true)}
+              />
+              <Show when={waiting() > 0}>
+                <AppLink
+                  {...buttonAttrs({ variant: "primary" })}
+                  href={`/inbox?account=${encodeURIComponent(accountId)}`}
+                >
+                  {w.reviewPending(waiting(), formatCount(waiting()))}
+                </AppLink>
+              </Show>
             </Show>
           </Show>
         }

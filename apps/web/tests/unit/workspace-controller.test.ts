@@ -208,19 +208,19 @@ test("nothing is sent until what was typed is the name, and a refusal is shown i
   expect(f.asked).toEqual([]);
   expect(f.controller.state).toEqual({
     step: "failed",
-    message: "Type the name of the workspace to delete it.",
+    message: "Type the name of the business to delete it.",
   });
   const refused = deleting(async () => ({
     ok: false,
     status: 403,
     code: "forbidden",
-    message: "Only an owner can delete a workspace.",
+    message: "Only an owner can delete a business.",
     retryAfter: null,
   }));
   await refused.controller.run("Acme Books");
   expect(refused.controller.state).toEqual({
     step: "failed",
-    message: "Only an owner can delete a workspace.",
+    message: "Only an owner can delete a business.",
   });
   expect(refused.forgot).toEqual([]);
   expect(refused.went).toEqual([]);

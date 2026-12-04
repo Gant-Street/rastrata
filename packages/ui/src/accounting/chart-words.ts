@@ -9,6 +9,8 @@ export const chartWords = {
   chart: "Chart of accounts",
   connectBank: "Connect a bank",
   newAccount: "New account",
+  exportCsv: "Export CSV",
+  exportedCsv: (file: string) => `Downloaded ${file}.`,
   loading: "Reading your accounts…",
   noBookTitle: "No book connected",
   noBookBody: "Set up a book first.",
@@ -23,6 +25,7 @@ export const chartWords = {
   /** What changes an account, on its own page under Account details. */
   actions: {
     edit: "Edit account",
+    reopen: "Reopen account",
     tags: "Edit tags",
   },
   added: (name: string) => `Added ${name}.`,
@@ -31,6 +34,7 @@ export const chartWords = {
   changed: (name: string) => `Saved ${name}.`,
   savedPlain: "Account change saved.",
   closedToast: (name: string) => `Closed ${name}.`,
+  reopenedToast: (name: string) => `Reopened ${name}.`,
   tagsSaved: "Tag change saved.",
   tagsUnchanged: "Nothing changed: the tags were already as asked.",
   tagsWaitingTitle: "Tag change needs confirmation",
@@ -133,6 +137,23 @@ export const chartWords = {
     confirm: "Save anyway",
   },
 
+  /** The dialog that reopens a closed account so it accepts new transactions again. */
+  reopen: {
+    title: "Reopen account",
+    description: "Allow new transactions to post to this account again.",
+    close: "Close the reopen account dialog",
+    summary: (name: string, date: string) => `Reopen ${name} starting ${date}.`,
+    advanced: "Advanced",
+    effective: "Takes effect on",
+    effectiveRequired: "Enter a date.",
+    submit: "Reopen account",
+    working: "Reopening…",
+    cancel: "Cancel",
+    checkTitle: "Check before you reopen",
+    problemTitle: "This account cannot be reopened",
+    confirm: "Reopen anyway",
+  },
+
   /** An account's register: its transactions with a running balance. */
   register: {
     back: "Accounts",
@@ -165,6 +186,8 @@ export const chartWords = {
     bankSays: (balance: string, date: string | null) =>
       date === null ? `Bank says ${balance}` : `Bank says ${balance} as of ${date}`,
     toReview: (count: string) => `${count} to review`,
+    reviewPending: (count: number, formatted: string) =>
+      count === 1 ? "Review 1 transaction" : `Review ${formatted} transactions`,
     importStatement: "Import a statement",
     reconcile: "Reconcile",
     /** The two folds under the transactions. */
@@ -179,6 +202,7 @@ export const chartWords = {
     detailCashFlow: "Cash flow",
     detailOpened: "Opened",
     detailClosed: "Closed",
+    detailMonthEnd: "Month end",
     export: "Export",
     exporting: "Exporting…",
     exported: (file: string) => `Exported ${file}.`,

@@ -1,11 +1,14 @@
 import type { PreparedOperation } from "@rastrata/application/client-contracts";
 import {
   settingsWords,
-  YearStartBlock,
+  YearStartChange,
+  YearStartNote,
+  type YearStartProps,
   type YearStartReview,
   type YearStartStage,
+  yearStartHasNote,
 } from "@rastrata/ui";
-import { createSignal } from "solid-js";
+import { createSignal, type JSX } from "solid-js";
 import { ApplicationRequestError, type BrowserApplicationClient } from "../../application-client";
 import { CHANGE_WORKFLOW } from "../calendar/change";
 
@@ -24,17 +27,28 @@ export function reviewOf(plan: PreparedOperation): YearStartReview | null {
   };
 }
 
-/** Settings, Business: the month fiscal years start in, changeable until the book has an entry. The
+/** What the fiscal year's row on Settings, Accounting is given while the month can still be changed. */
+export interface YearStartRow {
+  /** The button at the end of the row, with the dialog it opens. */
+  readonly action: JSX.Element;
+  /** What is said under the row (the month was changed; a change was not answered). */
+  readonly note: JSX.Element;
+  /** Whether there is anything to say under the row now. */
+  readonly hasNote: () => boolean;
+}
+
+/** Settings, Accounting: the month fiscal years start in, changeable until the book has an entry. The
  * change draws the calendar again, so it is reviewed first and committed as exactly the plan that was
  * reviewed. It shares the retained write of the Periods screen (`CHANGE_WORKFLOW`), so a reply lost here
- * is resumed there and the two cannot run over each other. */
-export function YearStartPanel(props: {
+ * is resumed there and the two cannot run over each other. Called once, as the page is made: it holds the
+ * state of the change, and what it returns is drawn in the fiscal year's row. */
+export function createYearStart(props: {
   client: BrowserApplicationClient;
-  month: number;
+  month: () => number;
   onChanged: () => void;
-}) {
+}): YearStartRow {
   const [stage, setStage] = createSignal<YearStartStage>("closed");
-  const [chosen, setChosen] = createSignal(props.month);
+  const [chosen, setChosen] = createSignal(props.month());
   const [plan, setPlan] = createSignal<PreparedOperation | null>(null);
   const [problem, setProblem] = createSignal("");
   const [changed, setChanged] = createSignal(false);
@@ -61,7 +75,7 @@ export function YearStartPanel(props: {
   }
 
   async function review() {
-    if (stage() === "preparing" || resuming() || uncertain() || chosen() === props.month) return;
+    if (stage() === "preparing" || resuming() || uncertain() || chosen() === props.month()) return;
     setProblem("");
     setChanged(false);
     setStage("preparing");
@@ -156,41 +170,62 @@ export function YearStartPanel(props: {
     }
   }
 
-  return (
-    <YearStartBlock
-      month={props.month}
-      stage={stage()}
-      chosen={chosen()}
-      review={
-        stage() === "review" || stage() === "committing"
-          ? plan() && reviewOf(plan() as PreparedOperation)
-          : null
-      }
-      problem={problem()}
-      blocked={uncertain()}
-      uncertain={uncertain()}
-      resuming={resuming()}
-      changed={changed()}
-      onOpen={() => {
-        setChosen(props.month);
-        setProblem("");
-        setChanged(false);
-        setStage("choosing");
-      }}
-      onChoose={(month) => {
-        setChosen(month);
-        setPlan(null);
-        setProblem("");
-        if (stage() === "review") setStage("choosing");
-      }}
-      onReview={() => void review()}
-      onCommit={() => void commit()}
-      onCancel={() => {
-        setPlan(null);
-        setProblem("");
-        setStage("closed");
-      }}
-      onResume={() => void resume()}
-    />
-  );
+  // One set of facts for both parts, read as they are drawn so each follows the change as it moves.
+  const view: YearStartProps = {
+    get month() {
+      return props.month();
+    },
+    get stage() {
+      return stage();
+    },
+    get chosen() {
+      return chosen();
+    },
+    get review() {
+      const current = plan();
+      return (stage() === "review" || stage() === "committing") && current
+        ? reviewOf(current)
+        : null;
+    },
+    get problem() {
+      return problem();
+    },
+    get blocked() {
+      return uncertain();
+    },
+    get uncertain() {
+      return uncertain();
+    },
+    get resuming() {
+      return resuming();
+    },
+    get changed() {
+      return changed();
+    },
+    onOpen: () => {
+      setChosen(props.month());
+      setProblem("");
+      setChanged(false);
+      setStage("choosing");
+    },
+    onChoose: (month) => {
+      setChosen(month);
+      setPlan(null);
+      setProblem("");
+      if (stage() === "review") setStage("choosing");
+    },
+    onReview: () => void review(),
+    onCommit: () => void commit(),
+    onCancel: () => {
+      setPlan(null);
+      setProblem("");
+      setStage("closed");
+    },
+    onResume: () => void resume(),
+  };
+  return {
+    action: <YearStartChange {...view} />,
+    note: <YearStartNote {...view} />,
+    hasNote: () => yearStartHasNote(view),
+  };
 }

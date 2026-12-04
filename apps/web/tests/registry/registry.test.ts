@@ -93,8 +93,10 @@ describe("every route has a place in the navigation", () => {
       .map((route) => `${route.nav.label} ${route.path} under ${route.nav.parent}`)
       .sort();
     expect(named).toEqual([
+      "Activity /changes under /reports",
       "All transactions /journal under /inbox",
       "Bring in history /settings/history under /settings/bring-in",
+      "Close the books /periods under /settings/accounting",
       "Compare with Xero /tie-out under /settings/bring-in",
       "Import from Xero /xero under /settings/bring-in",
       "Money by payee /reports/payees under /reports",
@@ -102,9 +104,9 @@ describe("every route has a place in the navigation", () => {
       "Reconcile /reconcile under /accounts",
       "Rules /rules under /inbox",
       "Start date and opening balances /opening under /settings/bring-in",
+      "Stripe payouts /accounts/stripe under /accounts",
       "Taxes /tax under /reports",
       "Things to check /gaps under /settings/bring-in",
-      "Workspace /settings/workspace under /settings",
     ]);
   });
 
@@ -400,13 +402,12 @@ describe("the map is the plan's map", () => {
       tabRoutes(installed, "settings").map((route) => `${route.nav.label} ${route.path}`),
     ).toEqual([
       "Business /settings",
+      "Accounting /settings/accounting",
+      "Backups and export /settings/backups",
+      "Import /settings/bring-in",
       "Agents /settings/agent",
       "Connections /settings/connections",
       "Plugins /settings/plugins",
-      "Backups and export /settings/backups",
-      "Bring in your books /settings/bring-in",
-      "Close the books /periods",
-      "Activity /changes",
     ]);
     // A hosted service with accounts and many books: the people are listed, and no connection and no agent is offered.
     const hosted = availableRoutes(navRoutes, {
@@ -419,15 +420,14 @@ describe("the map is the plan's map", () => {
       agents: false,
       backups: false,
     });
-    expect(tabRoutes(hosted, "settings").map((route) => route.nav.label)).toEqual([
-      "Business",
-      "Members",
-      "Bring in your books",
-      "Close the books",
-      "Activity",
-    ]);
-    // The service as it runs for customers: Workspace (Business, Members, Billing), Connections
-    // (Bank accounts, Stripe, Agents), Books (Bring in your books, Close the books, Activity).
+    const listed = (routes: typeof navRoutes) =>
+      tabRoutes(routes, "settings").map(
+        (route) => `${route.nav.group ? `${route.nav.group}: ` : ""}${route.nav.label}`,
+      );
+    expect(listed(hosted)).toEqual(["Business", "Accounting", "Import", "Access: Members"]);
+    // The service as it runs for customers (docs/reference/program/settings.md): the business itself under
+    // no heading, then who may work in the books, then where transactions come from. What is not set once
+    // and left is not in the list: Close the books is opened from Accounting, and Activity is a report.
     const production = availableRoutes(navRoutes, {
       accounts: true,
       connections: false,
@@ -438,18 +438,19 @@ describe("the map is the plan's map", () => {
       agents: true,
       backups: false,
     });
-    expect(tabRoutes(production, "settings").map((route) => route.nav.label)).toEqual([
+    expect(listed(production)).toEqual([
       "Business",
-      "Members",
+      "Accounting",
       "Billing",
-      "Bank accounts",
-      "Stripe",
-      "Ramp",
-      "Agents",
-      "Bring in your books",
-      "Close the books",
-      "Activity",
+      "Import",
+      "Access: Members",
+      "Access: Agents",
+      "Connections: Bank accounts",
+      "Connections: Stripe",
+      "Connections: Ramp",
     ]);
+    expect(navRoutes.find((route) => route.path === "/periods")?.nav.section).toBe("settings");
+    expect(navRoutes.find((route) => route.path === "/changes")?.nav.section).toBe("reports");
     const under = (parent: string) =>
       allRoutes
         .filter((route) => route.nav.parent === parent)
@@ -457,6 +458,7 @@ describe("the map is the plan's map", () => {
         .sort();
     expect(under("/settings/connections")).toEqual(["/settings/bankfeed", "/settings/stripe"]);
     expect(under("/settings")).toEqual(["/settings/workspace"]);
+    expect(under("/settings/accounting")).toEqual(["/periods"]);
     expect(under("/settings/bring-in")).toEqual([
       "/gaps",
       "/opening",

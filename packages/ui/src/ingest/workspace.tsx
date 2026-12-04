@@ -19,6 +19,7 @@ import { browserKeeps, UiLink } from "../kit/link";
 import { Notice } from "../notice";
 import { Pager } from "../pager";
 import { PageHeader } from "../page-header";
+import { ShortcutsDialog } from "../shortcuts-dialog";
 import type { AccountChoiceItem } from "./bank-tile-types";
 import {
   AcceptBar,
@@ -469,10 +470,10 @@ export function InboxWorkspace(props: {
     const overlayOpen = Boolean(document.querySelector('[role="dialog"], [role="menu"]'));
     const free = !typing && !dialogue() && !shortcutsOpen() && !overlayOpen;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.key === "/" && free) {
+    if (event.key === "/" && free && !event.defaultPrevented) {
       event.preventDefault();
       searchInput?.focus();
-    } else if (event.key === "?" && free) {
+    } else if (event.key === "?" && free && !event.defaultPrevented) {
       event.preventDefault();
       setShortcutsOpen(true);
     } else if (
@@ -748,27 +749,8 @@ export function InboxWorkspace(props: {
         </Show>
       </div>
 
-      {/* The keyboard shortcuts, for whoever asks for them with "?": they are not on the page. */}
-      <Dialog
-        open={shortcutsOpen()}
-        onOpenChange={setShortcutsOpen}
-        title={words.shortcuts}
-        closeLabel={words.close}
-        class="rt-inbox-shortcuts"
-      >
-        <dl class="rt-inbox-shortcut-list">
-          <For each={words.shortcutList}>
-            {([keys, what]) => (
-              <div>
-                <dt>
-                  <kbd>{keys}</kbd>
-                </dt>
-                <dd>{what}</dd>
-              </div>
-            )}
-          </For>
-        </dl>
-      </Dialog>
+      {/* Standalone fallback for stories/tests without the app shell; the app shell owns global `?`. */}
+      <ShortcutsDialog open={shortcutsOpen()} onOpenChange={setShortcutsOpen} />
 
       <ReasonDialog
         open={dialogue()?.kind === "exclude"}

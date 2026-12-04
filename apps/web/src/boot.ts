@@ -9,15 +9,20 @@ import { installAuthorizer } from "./ambient.ts";
 import { learnCapabilities } from "./capabilities.ts";
 import { clear as forgetHeld, expectCopy, forgetCopy, giveUpCopy, unlockCopy } from "./held.ts";
 import { beginOpening } from "./opening.ts";
+import type { ObservabilityConfig } from "./observability-hook.ts";
 import { readService } from "./service-state.ts";
 
 /** The address of the page that signs people in and lets them choose a workspace: always the sign-in page, whoever asks. */
 export const START_PATH = "/start";
 
 let account: Account | null = null;
+let observability: ObservabilityConfig | null = null;
 
 /** The account layer of this page, or null on a service without accounts. */
 export const currentAccount = (): Account | null => account;
+
+/** Public hosted observability config returned by `GET /auth/config`, or null on local/self-hosted builds. */
+export const hostedObservability = (): ObservabilityConfig | null => observability;
 
 export interface Boot {
   /** The page is on its way to `/start` and must not draw the application. */
@@ -60,6 +65,7 @@ export async function bootAccounts(options: BootOptions = {}): Promise<Boot> {
   const readBook = () => begin("book", () => options.readBook?.() ?? Promise.resolve(undefined));
   if (!service.accounts) {
     account = null;
+    observability = null;
     readBook();
     return { redirecting: false, account: null };
   }
@@ -147,7 +153,8 @@ export async function bootAccounts(options: BootOptions = {}): Promise<Boot> {
     return answer.ok ? answer.value.workspace : null;
   });
   const config = await asked;
-  if (config.ok)
+  if (config.ok) {
+    observability = config.value.observability ?? null;
     learnCapabilities({
       ...learned,
       banks: config.value.banks === true,
@@ -155,5 +162,8 @@ export async function bootAccounts(options: BootOptions = {}): Promise<Boot> {
       stripeApp: config.value.stripeApp === true,
       rampApp: config.value.rampApp === true,
     });
+  } else {
+    observability = null;
+  }
   return { redirecting: false, account: made };
 }

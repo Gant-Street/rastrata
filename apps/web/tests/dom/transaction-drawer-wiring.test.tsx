@@ -276,6 +276,23 @@ test("Activity opens a change's entry in the sheet over the list", async ({ page
   await expect(figma.getByRole("button", { name: "Open entry" })).toBeFocused();
 });
 
+test("General ledger opens a posting's entry in the sheet in place and restores focus on close", async ({
+  page,
+}) => {
+  await page.goto("/reports?tab=general-ledger&from=2026-03-01&to=2026-03-31");
+  const row = page
+    .locator(".rt-ledger-lines")
+    .getByRole("button", { name: "Figma annual plan" })
+    .first();
+  await expect(row).toBeVisible();
+  await row.click();
+  await expect(sheet(page).getByRole("heading", { name: "Figma annual plan" })).toBeVisible();
+  await expect(page).toHaveURL(/\/reports\?.*tab=general-ledger/);
+  await sheet(page).getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(row).toBeFocused();
+});
+
 test("a rule, and a retired rule that can no longer be saved, both have the way back to Rules in their head", async ({
   page,
   request,

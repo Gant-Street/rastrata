@@ -1,6 +1,7 @@
 import {
   closeSync,
   existsSync,
+  fsyncSync,
   linkSync,
   mkdirSync,
   openSync,
@@ -62,6 +63,7 @@ export class FileObjectStore implements ObjectStore {
       writeSync(fd, prefix);
       writeSync(fd, header);
       writeSync(fd, body);
+      fsyncSync(fd);
     } finally {
       closeSync(fd);
     }
@@ -123,11 +125,14 @@ export class FileObjectStore implements ObjectStore {
     const keys: string[] = [];
     const directory = prefix.includes("/") ? prefix.slice(0, prefix.lastIndexOf("/")) : "";
     const start = directory ? join(this.#root, ...directory.split("/")) : this.#root;
-    const walk = (path: string, relative: string) => {
-      if (!existsSync(path)) return;
-      for (const entry of readdirSync(path, { withFileTypes: true })) {
-        const key = relative ? `${relative}/${entry.name}` : entry.name;
-        if (entry.isDirectory()) walk(join(path, entry.name), key);
+    const stack: { path: string; relative: string }[] = [{ path: start, relative: directory }];
+    while (stack.length > 0) {
+      const current = stack.pop() as { path: string; relative: string };
+      if (!existsSync(current.path)) continue;
+      for (const entry of readdirSync(current.path, { withFileTypes: true })) {
+        const key = current.relative ? `${current.relative}/${entry.name}` : entry.name;
+        if (entry.isDirectory())
+          stack.push({ path: join(current.path, entry.name), relative: key });
         else if (
           !entry.name.endsWith(".tmp") &&
           key.startsWith(prefix) &&
@@ -135,8 +140,7 @@ export class FileObjectStore implements ObjectStore {
         )
           keys.push(key);
       }
-    };
-    walk(start, directory);
+    }
     keys.sort();
     const page = keys.slice(0, bound);
     return {

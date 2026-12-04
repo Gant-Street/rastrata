@@ -27,7 +27,7 @@ import { Sealer, type SealOutcome } from "./sealer.ts";
 import { reportTail } from "./tail-gauges.ts";
 import { TailUnavailableError } from "./tier-guard.ts";
 import { compressSnapshot, uploadSnapshot, type SnapshotManifest } from "./snapshot.ts";
-import { GENESIS_HASH, type LogTier } from "./tier.ts";
+import { GENESIS_HASH, type LogTier, type TierHead } from "./tier.ts";
 
 export class CommitConflictError extends Error {
   constructor(
@@ -356,6 +356,7 @@ export class BookRuntime {
   /** A request was rolled back and the host has not yet been told: its in-memory state may be ahead of the database. */
   #undone = false;
   #closed = false;
+  #closing: Promise<void> | null = null;
   /** Following the log without the lease: see `openStandby`. */
   #standby = false;
   /** Writes are refused while the lease is held, ahead of letting go of it: see `drain`. */
@@ -556,8 +557,11 @@ export class BookRuntime {
     return this.#gate.exclusive(async () => {
       this.#assertOpen();
       const head = await this.#tier.head(this.bookId);
-      if (head.seq < this.#head.seq) {
-        // The log is behind the cache: the cache is on a history that is not the log's. Start again.
+      if (
+        head.seq < this.#head.seq ||
+        (head.seq === this.#head.seq && head.hash !== this.#head.hash)
+      ) {
+        // The log is behind or diverged from the cache: rebuild cleanly from the log.
         await this.#rebuild();
         return { applied: 0, seq: this.#head.seq };
       }
@@ -581,10 +585,21 @@ export class BookRuntime {
       const result = await this.#keeper.acquire();
       if (!result.ok) throw new LeaseHeldElsewhereError(result.heldBy, result.expiresInMs);
       this.#keeper.start();
-      const head = result.lease.head;
-      if (head.seq < this.#head.seq) await this.#rebuild();
-      else if (head.seq !== this.#head.seq || head.hash !== this.#head.hash) await this.#catchUp();
-      this.#standby = false;
+      try {
+        const head = result.lease.head;
+        if (
+          head.seq < this.#head.seq ||
+          (head.seq === this.#head.seq && head.hash !== this.#head.hash)
+        )
+          await this.#rebuild();
+        else if (head.seq !== this.#head.seq || head.hash !== this.#head.hash)
+          await this.#catchUp();
+        this.#standby = false;
+      } catch (error) {
+        // Never leak a live renewing lease if promotion fails while staying standby.
+        await this.#keeper.stop();
+        throw error;
+      }
     });
     await this.#observeTail();
     this.#touch();
@@ -803,7 +818,14 @@ export class BookRuntime {
         const peeked = performance.now();
         this.stats.ms.peek += peeked - worked;
         if (!pending) {
-          this.#db.exec("COMMIT");
+          try {
+            this.#db.exec("COMMIT");
+          } catch (error) {
+            this.#rollback();
+            this.#needsRebuild = true;
+            this.#markStale();
+            throw error;
+          }
           this.stats.emptyWrites += 1;
           if (failure) throw failure.error;
           return value as T;
@@ -835,6 +857,7 @@ export class BookRuntime {
         const appended = performance.now();
         this.stats.ms.append += appended - encoded;
         if (outcome === "committed") {
+          let localCommitted = false;
           try {
             this.#capture.settle(pending);
             this.#capture.setHead({
@@ -843,15 +866,19 @@ export class BookRuntime {
               hash: entry.header.hash,
             });
             this.#db.exec("COMMIT");
+            localCommitted = true;
           } catch (error) {
-            // The entry is durable but the cache could not take it: the answer stands, the cache
-            // is rebuilt from the log before it is used again.
+            // The entry is durable in the log, but local SQLite could not commit it: roll back
+            // the open transaction cleanly, invalidate capture, and force a full rebuild before
+            // the next call so the connection never wedges with an open transaction.
+            this.#rollback();
+            this.#needsRebuild = true;
             this.#markStale();
             void error;
           }
           const committed = performance.now();
           this.stats.ms.commit += committed - appended;
-          this.#head = { seq: entry.header.seq, hash: entry.header.hash };
+          if (localCommitted) this.#head = { seq: entry.header.seq, hash: entry.header.hash };
           this.stats.commits += 1;
           this.#appended(
             entry.header.seq,
@@ -957,6 +984,7 @@ export class BookRuntime {
         let sent = false;
         for (let attempt = 1; attempt <= tries; attempt += 1) {
           let refusal: string | null = null;
+          let refusedHead: TierHead | null = null;
           let lost = false;
           try {
             const result = await this.#tier.append(this.bookId, {
@@ -971,6 +999,7 @@ export class BookRuntime {
               break;
             }
             refusal = result.reason;
+            refusedHead = result.head;
           } catch (error) {
             if (error instanceof TailUnavailableError) {
               // The tail is not being called, and trying again here would only wait. If nothing of this
@@ -984,6 +1013,17 @@ export class BookRuntime {
             lost = true;
             sent = true;
             s.addEvent("uncertain");
+          }
+          // Fast-path resolution from the refusal's own head before spending another round trip.
+          if (
+            refusedHead &&
+            refusedHead.seq === entry.header.seq &&
+            refusedHead.hash === entry.header.hash
+          ) {
+            this.stats.resolvedOurs += 1;
+            counter("commit.uncertain").add(1, { size_bucket: bucket, resolution: "ours" });
+            outcome = "committed";
+            break;
           }
           if (refusal === "prev") {
             outcome = "conflict";
@@ -1010,12 +1050,27 @@ export class BookRuntime {
             outcome = "conflict";
             break;
           }
+          if (landed === "unknown") {
+            // Could not check the log (transient tail/bulk uncertainty): NEVER misclassify as a
+            // conflict! If an earlier attempt was sent and we are now fenced, we cannot retry with
+            // this fence and must report uncertain so we never double-apply.
+            if (refusal === "fence") {
+              if (!sent && refusedHead && refusedHead.seq < entry.header.seq) {
+                outcome = "conflict";
+              } else {
+                outcome = "uncertain";
+              }
+              break;
+            }
+            if (attempt < tries) await this.#clock.sleep(backoff * 2 ** Math.min(attempt - 1, 5));
+            continue;
+          }
           if (refusal === "fence" || refusal === "seq") {
             outcome = "conflict";
             break;
           }
           // The append did not land: send it again.
-          if (attempt < tries) await this.#clock.sleep(backoff * 2 ** (attempt - 1));
+          if (attempt < tries) await this.#clock.sleep(backoff * 2 ** Math.min(attempt - 1, 5));
         }
         if (outcome === "conflict") counter("commit.conflicts").add(1, { size_bucket: bucket });
         if (outcome === "uncertain") {
@@ -1027,6 +1082,7 @@ export class BookRuntime {
           const seconds = (performance.now() - started) / 1000;
           histogram("commit.duration").record(seconds, { size_bucket: bucket });
           histogram("entry.bytes").record(entry.bytes.byteLength, { object_kind: "log" });
+          if (this.stats.commitSeconds.length >= 1024) this.stats.commitSeconds.shift();
           this.stats.commitSeconds.push(seconds);
           this.stats.entriesWritten += 1;
           this.stats.bytesWritten += entry.bytes.byteLength;
@@ -1036,17 +1092,22 @@ export class BookRuntime {
     );
   }
 
-  /** Whether the entry at this sequence is this very entry, a different one, or not there yet. */
-  async #landed(entry: BuiltEntry): Promise<"ours" | "theirs" | "absent"> {
+  /** Whether the entry at this sequence is this very entry, a different one, absent, or unknown
+   * because the tail/bulk store could not be read. Never collapses uncertainty into `absent`. */
+  async #landed(entry: BuiltEntry): Promise<"ours" | "theirs" | "absent" | "unknown"> {
     try {
       const head = await this.#tier.head(this.bookId);
       if (head.seq < entry.header.seq) return "absent";
+      if (head.seq === entry.header.seq) {
+        return head.hash === entry.header.hash ? "ours" : "theirs";
+      }
       const reader = readLog({
         tier: this.#tier,
         bulk: this.#bulk,
         keys: this.#keys,
         schema: this.#options.schema,
         after: { seq: entry.header.seq - 1, hash: entry.header.prev },
+        head,
       });
       try {
         const first = await reader.next();
@@ -1065,7 +1126,7 @@ export class BookRuntime {
       // A chain that does not lead to our entry means the entry at that place is someone else's.
       if (error instanceof EntryError && (error.code === "chain" || error.code === "sequence"))
         return "theirs";
-      if (error instanceof ObjectStoreUncertain) return "absent";
+      if (error instanceof ObjectStoreUncertain) return "unknown";
       throw error;
     }
   }
@@ -1082,7 +1143,10 @@ export class BookRuntime {
       if (!result.ok) throw new LeaseHeldElsewhereError(result.heldBy, result.expiresInMs);
       this.#leased();
       const head = result.lease.head;
-      if (head.seq < this.#head.seq) {
+      if (
+        head.seq < this.#head.seq ||
+        (head.seq === this.#head.seq && head.hash !== this.#head.hash)
+      ) {
         await this.#rebuild();
         return;
       }
@@ -1090,7 +1154,8 @@ export class BookRuntime {
       return;
     }
     const head = await this.#tier.head(this.bookId);
-    if (head.seq < this.#head.seq) await this.#rebuild();
+    if (head.seq < this.#head.seq || (head.seq === this.#head.seq && head.hash !== this.#head.hash))
+      await this.#rebuild();
     else if (head.seq !== this.#head.seq || head.hash !== this.#head.hash) await this.#catchUp();
   }
 
@@ -1226,13 +1291,16 @@ export class BookRuntime {
           ).catch((): SealOutcome => ({ status: "deferred", reason: "error" }));
           if (outcome.status === "deferred") {
             waits += 1;
-            await this.#clock.sleep(delay * Math.min(8, 2 ** waits));
+            await this.#clock.sleep(delay * Math.min(8, 2 ** Math.min(waits, 3)));
             continue;
           }
           waits = 0;
           const head = await this.#tier.head(this.bookId).catch(() => null);
           if (head) this.#sealed(head.sealedThrough);
-          if (!head) break;
+          if (!head) {
+            await this.#clock.sleep(delay);
+            continue;
+          }
           if (outcome.status === "nothing" && head.seq > head.sealedThrough) {
             // Someone else's seal or an empty read: look again after a window rather than spin.
             await this.#clock.sleep(delay);
@@ -1264,13 +1332,15 @@ export class BookRuntime {
           );
           if (outcome.status === "deferred") {
             waits += 1;
-            await this.#clock.sleep(delay * Math.min(8, 2 ** waits));
+            await this.#clock.sleep(delay * Math.min(8, 2 ** Math.min(waits, 3)));
             continue;
           }
           waits = 0;
           const head = await this.#tier.head(this.bookId).catch(() => null);
           if (head) this.#sealed(head.sealedThrough);
-          if (!head) break;
+          if (!head || outcome.status === "nothing") {
+            await this.#clock.sleep(delay);
+          }
         }
       } finally {
         this.#routineLoop = false;
@@ -1289,9 +1359,17 @@ export class BookRuntime {
   #sealOnce(reason: "window" | "age" | "close" | "handover" | "manual"): Promise<SealOutcome> {
     if (this.#sealInFlight) return this.#sealInFlight;
     const run: Promise<SealOutcome> = (async () => {
+      let journals: number | null = null;
+      if (!this.#closed && !this.#needsRebuild) {
+        try {
+          journals = this.#options.journals?.(this.#db) ?? null;
+        } catch {
+          journals = null;
+        }
+      }
       const outcome = await this.#sealer.sealOnce({
         reason,
-        sizeBucket: knownBucket(this.#options.journals?.(this.#db) ?? null, this.#head.seq),
+        sizeBucket: knownBucket(journals, this.#head.seq),
       });
       if (outcome.status === "sealed") {
         this.stats.seals[reason] += 1;
@@ -1389,13 +1467,15 @@ export class BookRuntime {
   /** Take a snapshot of the cache as it is now, put it in the bulk store, and announce it in the log. */
   async snapshotNow(): Promise<SnapshotManifest> {
     this.#assertOpen();
-    await this.flushDeferred();
+    if (this.#snapshotting) throw new Error("A snapshot is already in progress");
     this.#snapshotting = true;
     try {
+      await this.flushDeferred();
       const taken = await this.#gate.exclusive(async () => {
         // Asked while the book was being stopped: the stop came first.
         this.#assertOpen();
         await this.#ensureCurrent();
+        if (this.#head.seq < 1) throw new Error("Cannot snapshot an empty book (seq 0)");
         if (this.#capture.hasUnsent()) throw new Error("There are changes not yet in the log");
         return {
           head: { ...this.#head },
@@ -1423,6 +1503,7 @@ export class BookRuntime {
           at: new Date(this.#clock.now()).toISOString(),
         },
         gz,
+        { clock: this.#clock },
       );
       histogram("entry.bytes").record(gz.byteLength, { object_kind: "snapshot" });
       await this.#announce(manifest);
@@ -1450,14 +1531,23 @@ export class BookRuntime {
         );
         const outcome = await this.#append(entry, fence);
         if (outcome === "committed") {
-          this.#db.exec("BEGIN IMMEDIATE");
-          this.#capture.setHead({
-            bookId: this.bookId,
-            seq: entry.header.seq,
-            hash: entry.header.hash,
-          });
-          this.#db.exec("COMMIT");
-          this.#head = { seq: entry.header.seq, hash: entry.header.hash };
+          let localCommitted = false;
+          try {
+            this.#db.exec("BEGIN IMMEDIATE");
+            this.#capture.setHead({
+              bookId: this.bookId,
+              seq: entry.header.seq,
+              hash: entry.header.hash,
+            });
+            this.#db.exec("COMMIT");
+            localCommitted = true;
+          } catch (error) {
+            this.#rollback();
+            this.#needsRebuild = true;
+            this.#markStale();
+            void error;
+          }
+          if (localCommitted) this.#head = { seq: entry.header.seq, hash: entry.header.hash };
           // A snapshot's announcement carries no book state: it waits like a read's effects.
           this.#appended(entry.header.seq, entry.bytes.byteLength, this.#urgent("read"));
           this.#scheduleSeal();
@@ -1510,8 +1600,9 @@ export class BookRuntime {
           await this.flushDeferred().catch(() => {});
           const released = await this.#gate.exclusive(async () => {
             if (this.#closed || this.#standby) return true;
-            // A request came in while this waited for its turn.
+            // A request came in while this waited for its turn, or deferred read changes failed to flush.
             if (this.#clock.now() - this.#lastRequestAt < idle) return false;
+            if (!this.#needsRebuild && this.#capture.hasUnsent()) return false;
             // Stop renewing and let go; if the tail cannot be told, the lease lapses by itself.
             await this.#keeper.stop();
             this.#idleReleased = true;
@@ -1522,6 +1613,9 @@ export class BookRuntime {
             return true;
           });
           if (released) return;
+          if (!this.#closed && !this.#standby && !this.#needsRebuild && this.#capture.hasUnsent()) {
+            await this.#clock.sleep(Math.max(50, Math.min(idle, 1000)));
+          }
         }
       } catch {
         // Nothing to undo: the next request that takes the lease starts the watch again.
@@ -1541,31 +1635,37 @@ export class BookRuntime {
   async close(
     options: { readonly release?: boolean; readonly seal?: boolean } = {},
   ): Promise<void> {
+    if (this.#closing) return this.#closing;
     if (this.#closed) return;
-    await this.flushDeferred().catch(() => {});
-    await this.#gate.exclusive(async () => {
-      this.#closed = true;
-      if (options.seal !== false) {
-        try {
-          // A seal that was already running when the process was asked to stop may not have taken the
-          // last entries: seal again until the tail has nothing of ours.
-          for (let round = 0; round < 3; round += 1) {
-            await this.#sealOnce("close");
-            const head = await this.#tier.head(this.bookId).catch(() => null);
-            if (!head || head.seq <= head.sealedThrough) break;
+    const work = (async () => {
+      await this.flushDeferred().catch(() => {});
+      await this.#gate.exclusive(async () => {
+        if (this.#closed) return;
+        this.#closed = true;
+        if (options.seal !== false) {
+          try {
+            // A seal that was already running when the process was asked to stop may not have taken the
+            // last entries: seal again until the tail has nothing of ours.
+            for (let round = 0; round < 3; round += 1) {
+              await this.#sealOnce("close");
+              const head = await this.#tier.head(this.bookId).catch(() => null);
+              if (!head || head.seq <= head.sealedThrough) break;
+            }
+          } catch {
+            // the next holder seals
           }
-        } catch {
-          // the next holder seals
         }
-      }
-      await this.#keeper.stop(options.release === false ? { release: false } : {});
-      try {
-        this.#db.close();
-      } catch {
-        // already closed by a rebuild that did not finish
-      }
-      reportTail(this.bookId, null);
-    });
+        await this.#keeper.stop(options.release === false ? { release: false } : {});
+        try {
+          this.#db.close();
+        } catch {
+          // already closed by a rebuild that did not finish
+        }
+        reportTail(this.bookId, null);
+      });
+    })();
+    this.#closing = work;
+    return work;
   }
 
   /** Stop without touching the tail or the file's contents: what a killed process does. For tests. */

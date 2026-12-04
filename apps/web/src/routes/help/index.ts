@@ -2,6 +2,7 @@ import { matchScore } from "../../search/builtin.ts";
 import type { LaneUi } from "../registry.ts";
 import { screen } from "../screen.ts";
 import { helpAudience } from "./audience.ts";
+import { helpTopicHref } from "./pages.ts";
 import { helpTopics, topicFor } from "./topics.ts";
 
 const HelpPage = screen(() => import("./page.tsx"), "HelpPage");
@@ -53,7 +54,7 @@ export const ui: LaneUi = {
               .map(({ topic }) => ({
                 id: `help:${topic.id}`,
                 label: topic.title,
-                href: `/help/${topic.id}`,
+                href: helpTopicHref(topic.id, helpAudience()),
                 kind: "page" as const,
               })),
     },

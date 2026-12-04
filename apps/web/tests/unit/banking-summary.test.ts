@@ -514,13 +514,13 @@ test("a Stripe tile with no Stripe account in the chart has no books' balance, a
 
 // ---- Links ----------------------------------------------------------------------------------------
 
-test("a tile opens the account: its own transactions, and Stripe its own page", () => {
+test("a tile opens the account: its own transactions, and Stripe its payouts; connecting Stripe is in Settings", () => {
   const tile = buildBanking(demo()).tiles[0];
   if (!tile) throw new Error("no tile");
   expect(bankTileLinks.open(tile)).toBe("/ledger?accountId=a1");
   const stripeTile = buildBanking({ ...withStripeAccount(), stripe: stripe({}) }).tiles.at(-1);
   if (!stripeTile) throw new Error("no stripe tile");
-  expect(bankTileLinks.open(stripeTile)).toBe("/settings/stripe");
+  expect(bankTileLinks.open(stripeTile)).toBe("/accounts/stripe");
   expect(bankTileLinks.connect(stripeTile)).toBe("/settings/stripe");
 });
 
@@ -530,4 +530,25 @@ test("an account id with characters that matter in an address is encoded", () =>
   expect(bankTileLinks.open({ ...tile, accountId: "a b&c=d" })).toBe(
     "/ledger?accountId=a%20b%26c%3Dd",
   );
+});
+
+test("closed bank accounts drop off active bank tiles while open zero-balance accounts stay", () => {
+  const { tiles } = buildBanking(
+    reads({
+      accounts: chart(
+        account("a1", "1000", "Business checking", "asset", "500.00"),
+        account("a2", "1010", "Empty savings", "asset", "0.00"),
+        { ...account("a3", "1020", "Closed checking", "asset", "0.00"), closedOn: "2026-03-01" },
+      ),
+      status: {
+        bookRevision: "1",
+        accounts: [
+          tracked("a1", "1000", "Business checking", "debit", { bookBalance: "500.00" }),
+          tracked("a2", "1010", "Empty savings", "debit", { bookBalance: "0.00" }),
+          tracked("a3", "1020", "Closed checking", "debit", { bookBalance: "0.00" }),
+        ],
+      },
+    }),
+  );
+  expect(tiles.map((tile) => tile.name)).toEqual(["Business checking", "Empty savings"]);
 });

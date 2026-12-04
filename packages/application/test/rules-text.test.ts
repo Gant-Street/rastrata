@@ -320,7 +320,7 @@ test("the lane's own files hold no hidden or bidirectional characters", () => {
     join(import.meta.dir, "../src/rules"),
     join(import.meta.dir, "../src/slices/rules"),
     join(import.meta.dir, "fixtures"),
-    join(import.meta.dir, "../../../apps/mcp/src/tool-metadata"),
+    join(import.meta.dir, "../../../packages/mcp-tools/src/tool-metadata"),
   ];
   const own = [
     ...roots.flatMap((root) => sources(root)),

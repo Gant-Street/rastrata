@@ -2,11 +2,14 @@ import { createSignal, type JSX } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import {
   AGENT_CHOICES,
+  AgentCliDialog,
   AgentConnect,
   AgentConnectedList,
   AgentDisconnectDialog,
+  AgentMcpCard,
   type AgentChoiceId,
   type AgentConnectedRow,
+  Button,
   choicesFor,
   connectCommand,
   localConnectCommand,
@@ -34,7 +37,54 @@ type Story = StoryObj<typeof meta>;
 
 const COMMAND = connectCommand("R7K2-9QDM-4XHT");
 
-/** The page as a new owner finds it: what the agent may do, the one main button, what to say to it, and
+/** Hosted Settings -> Agents layout (Stripe / GitHub / Midday / Linear convention): Connected table,
+ * MCP server card, and Connect CLI primary button opening the one-time command dialog. */
+export const HostedPage: Story = {
+  render: () => {
+    const [open, setOpen] = createSignal(false);
+    const [choice, setChoice] = createSignal<AgentChoiceId>("auto");
+    const [command, setCommand] = createSignal<string | null>(null);
+    return (
+      <Frame>
+        <PageHeader
+          title={agentWords.title}
+          description={agentWords.intro}
+          actions={
+            <Button
+              type="button"
+              variant="primary"
+              label={agentWords.connectCli}
+              onClick={() => setOpen(true)}
+            />
+          }
+        />
+        <AgentConnectedList
+          rows={connected}
+          onDisconnect={() => {}}
+          changesHref="/changes?who=agent"
+          now={now}
+        />
+        <AgentMcpCard url="https://app.rastrata.com/mcp" />
+        <AgentCliDialog
+          open={open()}
+          onOpenChange={setOpen}
+          choices={AGENT_CHOICES}
+          choice={choice()}
+          onChoice={(next) => {
+            setChoice(next);
+            setCommand(null);
+          }}
+          command={command()}
+          onGetCommand={() => setCommand(COMMAND)}
+          once
+          installHref="https://rastrata.com/install/#command-line"
+        />
+      </Frame>
+    );
+  },
+};
+
+/** The page as a new owner finds it: what the agent may do, the one main button, and
  * nothing connected. The choice is made first, since the command carries it. */
 export const Page: Story = {
   render: () => {

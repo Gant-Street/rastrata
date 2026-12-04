@@ -498,7 +498,7 @@ test.describe("AccountPicker", () => {
   test("a chosen account that no longer exists is still said in a dense row", async ({ page }) => {
     await page.goto(story("lanes-uxkit-accountpicker--compact-unavailable"));
     const input = picker(page, "Account for line 3");
-    await expect(input).toHaveAccessibleDescription(/removed-account-7100.*unavailable/);
+    await expect(input).toHaveAccessibleDescription(/Unavailable account.*replacement/);
     await expect(page.locator(".rt-account-picker[data-compact] > p.rt-hint")).toHaveCount(1);
   });
 

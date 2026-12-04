@@ -160,6 +160,11 @@ type AccountChangeInput struct {
 	EffectiveOn string `json:"effectiveOn"`
 }
 
+type AccountReopenInput struct {
+	AccountID   string `json:"accountId"`
+	EffectiveOn string `json:"effectiveOn"`
+}
+
 type ReverseInput struct {
 	JournalID      string `json:"journalId"`
 	AccountingDate string `json:"accountingDate"`
@@ -216,6 +221,13 @@ type AccountList struct {
 	TagsAsOf              *string      `json:"tagsAsOf,omitempty"`
 	TagsRevision          *string      `json:"tagsRevision,omitempty"`
 	TagsHash              *string      `json:"tagsHash,omitempty"`
+}
+
+type AccountExport struct {
+	Filename  string `json:"filename"`
+	MediaType string `json:"mediaType"`
+	Content   string `json:"content"`
+	Count     int    `json:"count"`
 }
 
 type DraftPage struct {
@@ -6414,12 +6426,20 @@ func (c *Client) AccountsList(ctx context.Context, input Empty, operationID stri
 	return typedCall[AccountList](ctx, c, "accounts.list", input, operationID)
 }
 
+func (c *Client) AccountsExport(ctx context.Context, input Empty, operationID string) (AccountExport, error) {
+	return typedCall[AccountExport](ctx, c, "accounts.export", input, operationID)
+}
+
 func (c *Client) AccountsPrepareCreate(ctx context.Context, input AccountCreateInput, operationID string) (PreparedOperation, error) {
 	return typedCall[PreparedOperation](ctx, c, "accounts.prepareCreate", input, operationID)
 }
 
 func (c *Client) AccountsPrepareChange(ctx context.Context, input AccountChangeInput, operationID string) (PreparedOperation, error) {
 	return typedCall[PreparedOperation](ctx, c, "accounts.prepareChange", input, operationID)
+}
+
+func (c *Client) AccountsPrepareReopen(ctx context.Context, input AccountReopenInput, operationID string) (PreparedOperation, error) {
+	return typedCall[PreparedOperation](ctx, c, "accounts.prepareReopen", input, operationID)
 }
 
 func (c *Client) SourcesGet(ctx context.Context, input SourceGetInput, operationID string) (SourceRecord, error) {

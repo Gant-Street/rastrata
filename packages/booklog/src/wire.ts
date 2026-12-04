@@ -160,6 +160,7 @@ export class Wire<Op extends string> {
     if (fault === "failAfter") {
       this.faultsSeen.failAfter += 1;
       await this.clock.sleep(this.#timeoutMs);
+      if (this.#dead.has(client)) return never();
       throw new ObjectStoreUncertain(
         `${op} ${key}: no response within ${this.#timeoutMs} ms`,
         undefined,

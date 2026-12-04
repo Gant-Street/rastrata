@@ -14,6 +14,7 @@ export type ChangeKindId =
   | "account.added"
   | "account.changed"
   | "account.closed"
+  | "account.reopened"
   | "account.tagged"
   | "rule.created"
   | "rule.changed"

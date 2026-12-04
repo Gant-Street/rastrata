@@ -11,6 +11,7 @@ export type {
   ReportHrefs,
   ScopeData,
 } from "./data";
+export { CompareMenu } from "./compare-menu";
 export { ExportMenu, type ExportAction } from "./export-menu";
 export { monthlyCsv, type MonthlyCsv } from "./monthly-csv";
 export {
@@ -21,19 +22,22 @@ export {
 } from "./ledger-table";
 export {
   MAX_MONTH_COLUMNS,
+  MAX_QUARTER_COLUMNS,
   describeDate,
   describeRange,
   monthWindows,
   olderPeriod,
+  quarterWindows,
   yearContaining,
   type CompareChoice,
   type DateRange,
   type FiscalYearSpan,
   type MonthWindow,
+  type QuarterWindow,
 } from "./period";
 export { ReportContext } from "./report-context";
 export { ReportControls } from "./report-controls";
-export { type ViewChoice, ViewMenu } from "./view-menu";
+export { type ViewChoice, type ViewRadioGroup, ViewMenu } from "./view-menu";
 export { ReportHero } from "./report-hero";
 export { ReportBusy, ReportState, ReportWarnings } from "./report-state";
 export { ReportTabs, type ReportTabItem } from "./report-tabs";

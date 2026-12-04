@@ -1,6 +1,6 @@
-import { Switch } from "@ark-ui/solid/switch";
 import { createEffect, createMemo, createSignal, createUniqueId, For, on, Show } from "solid-js";
 import { PageSkeleton } from "../skeleton";
+import { SwitchField } from "../switch-field";
 import { Button, buttonAttrs } from "../button";
 import { ArrowDown, ArrowUp } from "../icons";
 import { EmptyState } from "../kit";
@@ -35,7 +35,8 @@ export function RuleList(props: {
   /** Whether the counts beside each rule are measured, being measured, or could not be. */
   usage?: "ready" | "loading" | "unavailable" | undefined;
   days: number;
-  newHref: string;
+  /** Optional link for the empty state when shown without a page header action. */
+  newHref?: string | undefined;
   /** A change to the order is being saved: the moves wait for it. */
   saving?: boolean | undefined;
   /** The rule being switched on or off. */
@@ -108,9 +109,11 @@ export function RuleList(props: {
               mark="rules-sort"
               title={words.listEmptyTitle}
               action={
-                <UiLink {...buttonAttrs({ variant: "primary", size: "md" })} href={props.newHref}>
-                  {words.newRule}
-                </UiLink>
+                props.newHref ? (
+                  <UiLink {...buttonAttrs({ variant: "primary", size: "md" })} href={props.newHref}>
+                    {words.newRule}
+                  </UiLink>
+                ) : undefined
               }
             >
               {words.listEmptyBody}
@@ -272,8 +275,7 @@ export function RuleList(props: {
                             </Show>
                           </td>
                           <td class="rt-rules-state">
-                            <Switch.Root
-                              class="rt-rules-switch"
+                            <SwitchField
                               checked={row().enabled}
                               // The other rows wait while one is saved; the one just used stays enabled so it
                               // keeps focus (a disabled control hands focus back to the page).
@@ -282,22 +284,19 @@ export function RuleList(props: {
                                 props.busyId !== undefined &&
                                 props.busyId !== id
                               }
-                              onCheckedChange={(detail) => {
+                              onCheckedChange={(checked) => {
                                 if (props.busyId !== null && props.busyId !== undefined) return;
-                                props.onToggle(id, detail.checked);
+                                props.onToggle(id, checked);
                               }}
-                            >
-                              <Switch.Control class="rt-rules-switch-control">
-                                <Switch.Thumb class="rt-rules-switch-thumb" />
-                              </Switch.Control>
-                              <Switch.Label class="rt-rules-switch-label">
-                                <span aria-hidden="true">
-                                  {row().enabled ? words.stateOn : words.stateOff}
-                                </span>
-                                <span class="rt-sr-only">{words.switchName(row().name)}</span>
-                              </Switch.Label>
-                              <Switch.HiddenInput role="switch" />
-                            </Switch.Root>
+                              label={
+                                <>
+                                  <span aria-hidden="true">
+                                    {row().enabled ? words.stateOn : words.stateOff}
+                                  </span>
+                                  <span class="rt-sr-only">{words.switchName(row().name)}</span>
+                                </>
+                              }
+                            />
                           </td>
                         </tr>
                       )}

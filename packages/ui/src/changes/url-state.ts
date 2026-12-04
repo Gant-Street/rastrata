@@ -28,7 +28,13 @@ export type WhatGroup = (typeof WHAT_GROUPS)[number];
 export const GROUP_KINDS: Readonly<Record<WhatGroup, readonly ChangeKindId[]>> = {
   entries: ["entry.posted", "entry.reversed"],
   periods: ["period.closed", "period.reopened", "calendar.extended"],
-  accounts: ["account.added", "account.changed", "account.closed", "account.tagged"],
+  accounts: [
+    "account.added",
+    "account.changed",
+    "account.closed",
+    "account.reopened",
+    "account.tagged",
+  ],
   rules: ["rule.created", "rule.changed"],
   reconciliations: ["reconciliation.completed", "reconciliation.voided"],
   access: ["access.granted", "access.revoked"],

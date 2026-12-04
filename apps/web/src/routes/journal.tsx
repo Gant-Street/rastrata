@@ -207,7 +207,7 @@ export function JournalPage() {
         startsOn,
         endsOn,
       })),
-      today: list?.calendar.today ?? localToday(),
+      today: localToday(),
     };
   };
 

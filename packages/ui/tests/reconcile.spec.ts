@@ -189,8 +189,8 @@ test("the small form opens on the date for an account's row, and on the account 
 test("a start whose reply was lost is resumed, and starting another waits", async ({ page }) => {
   await page.goto(parts("start-dialog-with-a-lost-reply"));
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText("An original request is retained")).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Resume original request" })).toBeEnabled();
+  await expect(dialog.getByText("Previous reconciliation needs confirmation")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Check status" })).toBeEnabled();
   await expect(dialog.getByRole("button", { name: "Start reconciling" })).toBeDisabled();
 });
 
@@ -199,7 +199,7 @@ test("the accounts come first, each with one button, and a book with none says w
 }) => {
   await page.goto(parts("status-table"));
   const table = page.getByRole("table", { name: "Accounts" });
-  await expect(table.getByRole("columnheader", { name: "Not yet on a statement" })).toBeVisible();
+  await expect(table.getByRole("columnheader", { name: "Unreconciled" })).toBeVisible();
   const checking = table.getByRole("row", { name: /^Checking/ });
   await expect(checking).toContainText(shown.date("2026-01-31"));
   await expect(checking).toContainText("3 transactions");
@@ -208,10 +208,8 @@ test("the accounts come first, each with one button, and a book with none says w
   await expect(
     table.getByRole("row", { name: /^Card/ }).getByRole("link", { name: /Continue/ }),
   ).toHaveAttribute("href", "/reconcile/d-1");
-  // Nothing on a statement is a fact, said once, with a check mark.
-  await expect(table.getByRole("row", { name: /^Savings/ })).toContainText(
-    "Everything is on a statement.",
-  );
+  // Zero unreconciled transactions on a reconciled account shows "All reconciled" with a check mark.
+  await expect(table.getByRole("row", { name: /^Savings/ })).toContainText("All reconciled");
 
   await page.goto(parts("status-table-empty"));
   await expect(page.getByText("No accounts to reconcile yet")).toBeVisible();
@@ -237,14 +235,14 @@ test("the figures stay in view while the transactions scroll under them", async 
 
 test("an unsaved or uncertain change freezes the controls and says why", async ({ page }) => {
   await page.goto(story("save-uncertain"));
-  await expect(page.getByText("The last change may not have been saved")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Resume original request" })).toBeVisible();
+  await expect(page.getByText("Could not confirm your last change")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Check status" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Select all transactions" })).toBeDisabled();
   await expect(page.getByRole("checkbox", { name: /Owner contribution/ })).toBeDisabled();
   await expect(page.getByText("All changes saved.")).toHaveCount(0);
 });
 
-// The report on a finished reconciliation: what was not yet on the statement, and the button that saves it.
+// The report on a finished reconciliation: uncleared transactions and the button that saves it.
 const record = (id: string) => `/iframe.html?id=lanes-reconcile-report--${id}&viewMode=story`;
 
 test("the report is downloaded from the keyboard alone, one press is one file, and the page says what became of it", async ({
@@ -253,10 +251,8 @@ test("the report is downloaded from the keyboard alone, one press is one file, a
 }) => {
   await page.goto(record("downloading-the-report"));
   const button = page.getByRole("button", { name: "Download report" });
-  // The next stop after the way back to the list is the button. Nothing else is in the way. (Safari on a Mac
-  // does not Tab to buttons and links unless asked to; Option-Tab is its way through everything.)
+  await expect(button).toBeVisible();
   const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
-  await page.getByRole("link", { name: /Back to Reconcile/ }).focus();
   await page.keyboard.press(tab);
   await expect(button).toBeFocused();
   await page.keyboard.press("Enter");
@@ -294,13 +290,13 @@ test("a file that could not be made says why, says nothing in the books changed,
   await expect(page.locator(".rt-recon-report-saved")).toHaveCount(0);
 });
 
-test("what was not yet on the statement has a sum above it, a table under it, and says so when there is nothing", async ({
+test("uncleared transactions have a tie-out summary above, a table under it, and say so when there are none", async ({
   page,
 }) => {
   await page.goto(record("finished-with-one-not-yet-on-the-statement"));
-  const section = page.getByRole("region", { name: "Not yet on the statement" });
+  const section = page.getByRole("region", { name: "Uncleared transactions" });
   await expect(section.getByText("Statement balance", { exact: true })).toBeVisible();
-  await expect(section.getByText("Plus 1 transaction not yet on it")).toBeVisible();
+  await expect(section.getByText("Uncleared transactions (1 transaction)")).toBeVisible();
   await expect(section.getByText(`Your books on ${shown.date("2026-01-31")}`)).toBeVisible();
   await expect(section.getByRole("row", { name: /Software subscription/ })).toContainText("19.90");
   await expect(section.getByRole("link", { name: /View entry/ })).toHaveAttribute(
@@ -309,24 +305,22 @@ test("what was not yet on the statement has a sum above it, a table under it, an
   );
 
   await page.goto(record("nothing-outstanding"));
-  const none = page.getByRole("region", { name: "Not yet on the statement" });
+  const none = page.getByRole("region", { name: "Uncleared transactions" });
   await expect(
-    none.getByText(
-      `Nothing was outstanding: every transaction in your books on or before ${shown.date("2026-01-31")} is on this statement.`,
-    ),
+    none.getByText(`No uncleared transactions on or before ${shown.date("2026-01-31")}.`),
   ).toBeVisible();
   await expect(none.getByRole("table")).toHaveCount(0);
 
   await page.goto(record("working-it-out"));
   await expect(
-    page.getByRole("status").filter({ hasText: "Working out what was not yet on the statement…" }),
+    page.getByRole("status").filter({ hasText: "Loading uncleared transactions…" }),
   ).toBeVisible();
   // The record above it is already there to read.
   await expect(page.getByRole("region", { name: "Reconciliation figures" })).toBeVisible();
 
   await page.goto(record("could-not-be-worked-out"));
   const alert = page.getByRole("alert").filter({
-    hasText: "What was not yet on the statement could not be worked out",
+    hasText: "Uncleared transactions could not be loaded",
   });
   await expect(alert).toContainText("is not in the books as they stood at revision 19");
   await expect(alert.getByRole("button", { name: "Try again" })).toBeVisible();
@@ -337,7 +331,7 @@ test("many transactions scroll inside their own box, awkward text stays text, an
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(record("many-transactions"));
-  const section = page.getByRole("region", { name: "Not yet on the statement" });
+  const section = page.getByRole("region", { name: "Uncleared transactions" });
   await expect(section.getByRole("row")).toHaveCount(401);
   const box = section.locator(".rt-recon-scroll");
   expect(await box.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
@@ -346,7 +340,7 @@ test("many transactions scroll inside their own box, awkward text stays text, an
   );
 
   await page.goto(record("long-and-awkward-text"));
-  const rows = page.getByRole("region", { name: "Not yet on the statement" }).getByRole("row");
+  const rows = page.getByRole("region", { name: "Uncleared transactions" }).getByRole("row");
   await expect(rows.filter({ hasText: "=HYPERLINK" })).toHaveCount(1);
   await expect(rows.filter({ hasText: "<b>Bold</b>" })).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(

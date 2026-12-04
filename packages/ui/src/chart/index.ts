@@ -4,6 +4,8 @@ export { ChartPreview, type ChartPreviewProps } from "./chart-preview";
 export { ChartGroups, type ChartGroupsProps } from "./chart-groups";
 export { NewAccountDrawer, type NewAccountDrawerProps } from "./new-account-drawer";
 export { EditAccountDrawer, type EditAccountDrawerProps } from "./edit-account-drawer";
+export { ReopenAccountDialog, type ReopenAccountDialogProps } from "./reopen-account-dialog";
+export { chartCsv, type ChartCsvFile, type ChartCsvRow } from "./chart-csv";
 export {
   ACCOUNT_KINDS,
   kindFacts,
@@ -44,7 +46,7 @@ export {
   newKey,
   nextSlotCode,
   normalBalance,
-  openAtRest,
+  orderChartRows,
   reachedPeriods,
   ROLE_KEY_MAX,
   ROLE_KEY_PATTERN,
@@ -54,6 +56,8 @@ export {
   validateChart,
   type ChartGroup,
   type ChartGroupId,
+  type ChartTabId,
+  type OrderedChartRow,
 } from "./chart-logic";
 export {
   chartMessages,

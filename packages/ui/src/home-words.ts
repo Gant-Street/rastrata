@@ -17,7 +17,7 @@ export const homeWords = {
     retry: "Try again",
     /** A person who may not set the books up (an accountant, a member) comes to a workspace whose books are not set up yet. */
     notSetUp: "The books are not set up yet",
-    notSetUpBody: "An owner of this workspace sets them up first. Once they have, they are here.",
+    notSetUpBody: "An owner of this business sets them up first. Once they have, they are here.",
   },
 
   /** A new book, with nothing in it yet: the one thing to do, and two quiet lines under it. */

@@ -18,6 +18,7 @@ export const kindWords: Readonly<Record<ChangeKindId, string>> = {
   "account.added": "Account",
   "account.changed": "Account",
   "account.closed": "Account",
+  "account.reopened": "Account",
   "account.tagged": "Account",
   "rule.created": "Rule",
   "rule.changed": "Rule",

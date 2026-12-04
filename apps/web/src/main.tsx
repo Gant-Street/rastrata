@@ -5,9 +5,10 @@ import { fontsFor } from "@rastrata/ui/fonts-ready";
 import { render } from "solid-js/web";
 import { BrowserApplicationClient } from "./application-client";
 import { readBookSettings } from "./book-settings";
-import { bootAccounts, currentAccount } from "./boot";
+import { bootAccounts, currentAccount, hostedObservability } from "./boot";
 import { noteDrawn, reportLoad } from "./load-timing";
 import { openWorkspace, setupPending } from "./new-book";
+import { scheduleHostedObservability } from "./observability-hook";
 import { OPENING_WAIT_MS, openedText, openingRead } from "./opening";
 import { preloadScreensWhenIdle } from "./preload";
 import { router } from "./router";
@@ -46,9 +47,20 @@ if (!boot.redirecting) {
     root,
   );
   // How long the page took to open is reported by a page that has a person signed in, once, with numbers only (load-timing.ts).
-  if (currentAccount() !== null) {
+  const activeAccount = currentAccount();
+  if (activeAccount !== null) {
     noteDrawn();
     reportLoad();
+    const obsConfig = hostedObservability();
+    if (obsConfig) {
+      scheduleHostedObservability({
+        getConfig: async () => obsConfig,
+        getUserId: async () => {
+          const s = await activeAccount.session();
+          return s.ok ? (s.value?.id ?? null) : null;
+        },
+      });
+    }
   }
   // Every other screen is a file of its own (routes/screen.ts): they are fetched one at a time when the browser is idle after the first draw, the places first, so that a click finds its screen here.
   void preloadScreensWhenIdle();

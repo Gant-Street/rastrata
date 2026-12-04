@@ -1,5 +1,5 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.6.4/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
   "vcs": {
     "enabled": true,
     "clientKind": "git",
@@ -17,6 +17,7 @@
       "!!packages/ledger/test/data/posting-reference-collision-legacy.json",
       "!!packages/ledger/test/data/owned-inventory-preparation-baseline.json",
       "!!bun.lock",
+      "!!apps/marketing/src/content/charts.json",
       "!!**/.astro",
       "!!packages/application/schema/application-v1.json",
       "!!packages/application/schema/contract-v1.golden.json",
@@ -39,6 +40,9 @@
       },
       "performance": {
         "useDomNodeTextContent": "off"
+      },
+      "style": {
+        "noDescendingSpecificity": "off"
       }
     }
   },

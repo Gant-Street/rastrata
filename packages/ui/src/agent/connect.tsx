@@ -3,14 +3,12 @@ import { createUniqueId, For, type JSX, Show } from "solid-js";
 import { Button, buttonAttrs } from "../button";
 import { FieldError } from "../field";
 import { CopyButton } from "./copy";
-import { askFor } from "./text";
 import type { AgentChoice, AgentChoiceId } from "./types";
 import { words } from "./words";
 
 /**
- * Connecting an agent, in one calm ledger block: pick the access level, then copy or generate the one
- * command to run in the agent's folder. Hairline-separated choices follow the ledger language ("no box
- * around a list"), with a quiet prompt suggestion underneath.
+ * Connecting a CLI agent: choose an access level, then copy or generate the one-time connect
+ * command. Used standalone on self-hosted workspaces and bare inside `AgentCliDialog` on hosted.
  */
 export function AgentConnect(props: {
   choices: readonly AgentChoice[];
@@ -18,7 +16,7 @@ export function AgentConnect(props: {
   onChoice: (choice: AgentChoiceId) => void;
   /** The command to run, when there is one to show. It holds a code that works once, never a credential. */
   command: string | null;
-  /** Asks for the command. Absent where the command is always there. */
+  /** Asks for the command. Absent where the command is always there (self-hosted). */
   onGetCommand?: (() => void) | undefined;
   pending?: boolean | undefined;
   /** Why the command could not be made, in words. */
@@ -31,12 +29,17 @@ export function AgentConnect(props: {
   connected?: string | undefined;
   /** Where the command line is installed from, where that page is published. */
   installHref?: string | undefined;
+  /** Render without the outer ledger sheet border/rule (when nested inside a Dialog). */
+  bare?: boolean | undefined;
   /** Anything the page must say before the command can be asked for (a sign-in that is too old). */
   children?: JSX.Element;
 }): JSX.Element {
   const problemId = createUniqueId();
   return (
-    <section class="rt-agent-block" aria-label={words.choiceTitle}>
+    <section
+      class={props.bare ? "rt-agent-connect-bare" : "rt-agent-block"}
+      aria-label={words.choiceTitle}
+    >
       <RadioGroup.Root
         class="rt-agent-choices"
         value={props.choice}
@@ -66,7 +69,6 @@ export function AgentConnect(props: {
       </RadioGroup.Root>
 
       <div class="rt-agent-connect-band">
-        <h2 class="rt-agent-label">{words.commandTitle}</h2>
         {props.children}
         <Show
           when={props.command}
@@ -150,7 +152,6 @@ export function AgentConnect(props: {
             </>
           )}
         </Show>
-        <p class="rt-agent-ask">{words.askHint(askFor(props.choice))}</p>
       </div>
     </section>
   );

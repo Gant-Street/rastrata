@@ -8,6 +8,7 @@ import {
   SearchSession,
   type SourceResult,
 } from "../../src/search/engine";
+import { accountsSource, payeesSource, reviewSource } from "../../src/search/sources";
 import type { NewAction, SearchHit, SearchSource } from "../../src/routes/registry-types";
 
 const routes: readonly NavRoute[] = [
@@ -410,5 +411,136 @@ describe("a search session", () => {
     });
     session.ask("   ");
     expect(asked.map((entry) => entry.query)).toEqual([""]);
+  });
+});
+
+describe("book search sources", () => {
+  test("payeesSource searches payees.list and links straight to the payee on Money by payee", async () => {
+    const calls: { op: string; input: unknown; opts: unknown }[] = [];
+    const mockClient = {
+      read: async (op: string, input: unknown, opts?: unknown) => {
+        calls.push({ op, input, opts });
+        return {
+          payees: [
+            {
+              id: "payee-linear",
+              name: "Linear",
+              words: ["linear", "linear orbit"],
+              hasTaxDetails: false,
+            },
+            {
+              id: "payee-acme",
+              name: "Acme Design LLC",
+              words: ["acme design llc"],
+              hasTaxDetails: true,
+            },
+            {
+              id: "payee-stripe",
+              name: "Stripe",
+              words: ["stripe"],
+              hasTaxDetails: false,
+            },
+          ],
+        };
+      },
+    } as unknown as BrowserApplicationClient;
+    const signal = new AbortController().signal;
+    expect(await payeesSource.search("   ", mockClient, signal)).toEqual([]);
+    const hits = await payeesSource.search("lin", mockClient, signal);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({
+      op: "payees.list",
+      input: { text: "lin", page: 1, pageSize: 5 },
+    });
+    expect(hits).toEqual([
+      {
+        id: "payee-linear",
+        label: "Linear",
+        detail: "linear orbit",
+        href: "/reports/payees?payee=payee-linear",
+        kind: "payee",
+      },
+      {
+        id: "payee-acme",
+        label: "Acme Design LLC",
+        detail: "1099 vendor",
+        href: "/reports/payees?payee=payee-acme",
+        kind: "payee",
+      },
+      {
+        id: "payee-stripe",
+        label: "Stripe",
+        href: "/reports/payees?payee=payee-stripe",
+        kind: "payee",
+      },
+    ]);
+  });
+
+  test("reviewSource filters out covered lines and routes drafted items to the Ready to post tab", async () => {
+    const calls: { op: string; input: unknown }[] = [];
+    const mockClient = {
+      read: async (op: string, input: unknown) => {
+        calls.push({ op, input });
+        return {
+          items: [
+            {
+              id: "item-1",
+              status: "proposed",
+              line: {
+                date: "2026-03-20",
+                description: "Stripe payout po_1UhISQ2M2jcbH2QT8fWWIpmq (1 transaction)",
+                amount: "14.26",
+              },
+            },
+            {
+              id: "item-2",
+              status: "drafted",
+              line: { date: "2026-03-21", description: "FIGMA INC", amount: "-45.00" },
+            },
+          ],
+        };
+      },
+    } as unknown as BrowserApplicationClient;
+    const signal = new AbortController().signal;
+    const hits = await reviewSource.search("inc", mockClient, signal);
+    expect(calls[0]).toEqual({
+      op: "inbox.list",
+      input: {
+        filter: { text: "inc", status: ["new", "proposed", "drafted"], covered: false },
+        page: 1,
+        pageSize: 5,
+      },
+    });
+    expect(hits.map((entry) => [entry.id, entry.label, entry.href])).toEqual([
+      ["item-1", "Stripe payout (1 transaction)", "/inbox?item=item-1"],
+      ["item-2", "FIGMA INC", "/inbox?tab=ready&item=item-2"],
+    ]);
+  });
+
+  test("accountsSource reads through held memory without forcing a network refresh", async () => {
+    const optsSeen: unknown[] = [];
+    const mockClient = {
+      read: async (_op: string, _input: unknown, opts?: unknown) => {
+        optsSeen.push(opts);
+        return {
+          accounts: [
+            { id: "acct-1000", code: "1000", name: "Checking" },
+            { id: "acct-6200", code: "6200", name: "Software" },
+          ],
+        };
+      },
+    } as unknown as BrowserApplicationClient;
+    const signal = new AbortController().signal;
+    const hits = await accountsSource.search("check", mockClient, signal);
+    expect(optsSeen[0]).toEqual({ signal });
+    expect(hits).toEqual([
+      {
+        id: "acct-1000",
+        label: "Checking",
+        detail: "1000",
+        href: "/accounts?account=acct-1000",
+        kind: "account",
+      },
+    ]);
   });
 });

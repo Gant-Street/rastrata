@@ -247,6 +247,15 @@ describe("the vocabulary can fail: each rule recognises what it forbids and lets
       bad: ["Code 1000 · Bank", "USD · US dollar"],
       good: ["Code 1000, Bank", "USD — US dollar"],
     },
+    workspace: {
+      bad: ["Create your workspace", "Switch workspace", "This workspace is read-only"],
+      good: [
+        "Add your business",
+        "These books are read-only",
+        "Ask with ?workspace=<id>.",
+        'Send {"workspace": "<id>"}.',
+      ],
+    },
   };
 
   test("every rule has samples, and the samples behave", () => {

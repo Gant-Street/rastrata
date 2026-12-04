@@ -1,65 +1,48 @@
-# Record money you spent, received or moved
+# Record manual transactions
 
-For a payment that is not on a bank statement yet (a cash purchase, a check you handed over, a payment someone made
-to you outside your bank), and for money you move between your own accounts. Each one becomes an ordinary entry in
-your books, made without writing a debit or a credit.
+Record cash purchases, paper checks, owner draws or contributions, and internal transfers that have not cleared through a connected bank feed or imported statement. Rastrata generates the balanced double-entry journal automatically.
 
-If the transaction is on a bank statement or in a feed, do not record it here: it arrives in **For review**, and you
-accept it there. Recording it in both places counts the payment twice (when the bank line arrives, For review
-notices an entry for the same amount and offers to match it, which books nothing new).
+Do not record transactions here if they will arrive through a bank feed or statement import; review and accept those in **Transactions → For review** instead. If you do record a transaction ahead of time, **For review** detects the matching amount and offers to match it rather than double-booking.
 
 ## Spend money
 
-1. Choose **+ New**, then **Transaction**. The form opens on **Spend money**; **Receive money** and **Transfer**
-   are the other two choices at its top. (From the keyboard: Ctrl+K or Cmd+K, type "spend", Enter.)
-2. Fill in:
-   - **Date**. It starts at today.
-   - **Paid from**: the bank, card or cash account the money came out of. With one bank account it is already chosen.
-   - **Category**: what it was for. Type to search; expenses come first.
-   - **Amount**: dollars and cents. "25" is 25.00. A minus sign is refused: money out is what Spend money means.
-   - **Paid to** and **Description** are optional. They are what the Transactions list shows.
-3. Read the line **This will record**. For $25 of software paid from checking it says "Software and subscriptions
-   +25.00, Business checking -25.00": each account's balance, going up or down. It is the entry, in plain words.
-4. **Post** records it. **Save draft** keeps it without changing your books; it waits in Transactions, where you can
-   open it and post it later. **Cancel** closes the dialog and records nothing.
+1. Click **+ New → Transaction** (or press `Cmd+K` / `Ctrl+K` and type `spend`).
+2. Select **Spend money** and enter:
+   - **Date** (defaults to today)
+   - **Paid from** (bank, credit card, or cash account)
+   - **Category** (expense, asset, or equity account)
+   - **Amount** (positive dollar amount)
+   - **Paid to** and **Description** (optional)
+3. Check the **This will record** preview line showing the exact balance impact on both accounts.
+4. Click **Post** to record immediately, or **Save draft** to review and post later.
 
 ## Receive money
 
-The same, with **Deposit to** (the bank account the money went into) and **Category** (where it came from: income
-comes first). **Received from** is optional.
+Select **Receive money**, then enter **Deposit to** (bank or cash account), **Category** (income or equity account), **Amount**, and optional **Received from**.
 
-## Transfer
+## Transfer between accounts
 
-**From** and **To** are two accounts of your own: checking to savings, or checking to a credit card to pay it. There
-is no category, because nothing was earned or spent.
+Select **Transfer**, then pick **From** and **To** accounts (for example, checking to savings or checking to pay off a credit card balance). Transfers require no income or expense category.
 
-## Two common cases for an owner
+## Owner draws and contributions
 
-If you are a sole proprietor, two choices are one click:
+For sole proprietors and single-member LLCs, two shortcuts are available directly in the form:
 
-- **Owner took money out** (in Spend money) records it against your owner's draw account. It is not an expense, so it
-  does not lower your profit.
-- **Owner put money in** (in Receive money) records it against your owner's investment account. It is not income.
+- **Owner took money out** (under **Spend money**) records an equity draw rather than a business expense.
+- **Owner put money in** (under **Receive money**) records an owner contribution rather than business income.
 
-Rastrata finds the account by its name (a draw, a distribution, an investment, a contribution). If your chart has none
-it says so and you choose the account yourself.
+## Validation rules
 
-## When the books say no
+- **Closed periods:** Posting to a locked month is rejected. Reopen the period under **Settings → Accounting → Close the books**, post the entry, and close it again.
+- **Date range:** Dates before your book's start date are rejected. Future dates automatically extend your fiscal calendar and log an event in **Activity**.
+- **Duplicate protection:** Retrying after a dropped connection will not create a duplicate journal entry.
 
-- A date in a month you have **closed** is refused, with the month named. Reopen it on Close the books, post, and close
-  it again.
-- A date after the end of your calendar posts as usual: the calendar grows to hold it, and Changes says so. A
-  date before the day your books began cannot be posted; the message names the earliest day.
-- If the connection drops while you post, the dialog says the request may not have finished and offers **Resume
-  original request**. Nothing is recorded twice, even if you reload the page first.
+## Reverse a posted transaction
 
-## Take it back
+> **Note:** Posted entries are immutable and can never be edited or deleted.
 
-An entry made here is an ordinary entry. To take it back, reverse it from Transactions: the original and its reversal
-both stay in your books. Transactions that came from a bank statement or a feed have **Undo** in For review (see
-[Work through For review](work-through-the-inbox.md#undo)).
+To correct a manual entry, open it in **Transactions** and click **Reverse** to post a linked reversing entry. For transactions imported from a bank feed or statement, use **Undo** in **For review** ([Review and categorize transactions](work-through-the-inbox.md#undo)).
 
-## From the terminal or an agent
+## From the command line
 
-An entry is the same two-line draft, prepared and committed: `rastrata drafts create`, `journal prepare`, then
-`operations commit` (see [Set up your books](set-up-your-books.md)). There is no separate command for Spend money.
+Create, prepare, and commit a two-line journal entry with `rastrata drafts create`, `rastrata journal prepare`, and `rastrata operations commit` ([Set up your books](set-up-your-books.md)).

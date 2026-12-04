@@ -26,7 +26,7 @@ import {
 } from "@rastrata/ui/format";
 import type { StripeSyncResult } from "@rastrata/application/client-contracts";
 import { createMemo, createSignal, onMount, Show } from "solid-js";
-import { AppLink } from "../../app-link";
+import { AppLink, useGoTo } from "../../app-link";
 import {
   ApplicationRequestError,
   BrowserApplicationClient,
@@ -56,13 +56,33 @@ import {
 const BUDGET_SECONDS = 4;
 const MAX_CALLS = 400;
 
+/** Settings, Stripe: the connection. The way to connect it, and once it is connected the account, when it was
+ * read, what needs the person, and the way to its payouts. Connecting is set once and left, so it is a page of
+ * Settings (docs/reference/program/settings.md). */
+export function StripePage() {
+  return <StripeScreen show="connection" />;
+}
+
+/** Accounts, Stripe payouts: the account and its payouts, each with where it stands and the way to match its
+ * deposit. Reading and matching payouts is work, so it is with the accounts (where QuickBooks and Xero show
+ * Stripe's money), and Home's row about payouts and the Stripe row on Accounts open it. */
+export function StripePayoutsPage() {
+  return <StripeScreen show="payouts" />;
+}
+
 /** Stripe: the way to connect it, and once it is connected the account and its payouts as one block, with the
  * options folded under it (docs/reference/design-language.md; the block is Bank accounts' block). The page says what
  * needs the person and nothing about what works: when Stripe was read and what that booked, a balance that agrees and
  * a payout that is in the books are the normal state. Where the service is given a Stripe key (one a person runs
  * themselves) the same block has a Sync button, and the key is spoken of only when it is missing or cannot be used.
- * A write whose reply is lost is "uncertain; resume", never a silent retry or a pretend success. */
-export function StripePage() {
+ * A write whose reply is lost is "uncertain; resume", never a silent retry or a pretend success.
+ *
+ * It is one screen drawn two ways, so the two pages cannot disagree about what Stripe says: `connection` is the
+ * account without its list (and the options, the start date and disconnecting); `payouts` is the account with its
+ * list. */
+function StripeScreen(props: { readonly show: "connection" | "payouts" }) {
+  const payoutsShown = props.show === "payouts";
+  const goTo = useGoTo();
   const client = new BrowserApplicationClient(window.localStorage);
   // Where the service keeps no Stripe credential (a hosted one), Stripe is connected with the button and Rastrata reads it itself; there is no key and no sync to run from here.
   const connectedByButton = !capabilities().connections;
@@ -278,6 +298,8 @@ export function StripePage() {
       });
     if (syncState() === "failed") list.push({ text: failure() ?? words.syncFailed });
     const off = current?.payouts.mismatched ?? 0;
+    // What is said of the payouts themselves is said where they are listed.
+    if (!payoutsShown) return list;
     if (off > 0)
       list.push({
         text: words.offPayouts(off),
@@ -350,6 +372,16 @@ export function StripePage() {
 
   const overflowActions = () => {
     const list: { id: string; label: string; onSelect: () => void }[] = [];
+    // Beside the payouts the menu holds one thing: the way to the connection, where its options are.
+    if (payoutsShown) {
+      if (hasAccount())
+        list.push({
+          id: "connection",
+          label: words.connection,
+          onSelect: () => goTo("/settings/stripe"),
+        });
+      return list;
+    }
     const current = view();
     const busy = app?.ready()?.busy ?? null;
     if (connectedByButton) {
@@ -422,7 +454,11 @@ export function StripePage() {
         );
       }
       return (
-        <Show when={hasAccount() && current?.stage !== "connected" && current?.canConnect}>
+        <Show
+          when={
+            !payoutsShown && hasAccount() && current?.stage !== "connected" && current?.canConnect
+          }
+        >
           {connectButton()}
         </Show>
       );
@@ -433,7 +469,7 @@ export function StripePage() {
         when={keyWorks()}
         fallback={
           // No key that works yet: the page's one button asks the service again, once the key is where the steps say.
-          <Show when={keyInfo()}>
+          <Show when={!payoutsShown && keyInfo()}>
             <Button label={words.checkAgain} onClick={() => void status.reload()} />
           </Show>
         }
@@ -464,8 +500,12 @@ export function StripePage() {
         titleRef={(element) => {
           heading = element;
         }}
-        title={words.title}
-        description={connectedByButton && view()?.stage === "connected" ? words.lead : undefined}
+        title={payoutsShown ? words.payoutsPage : words.title}
+        description={
+          !payoutsShown && connectedByButton && view()?.stage === "connected"
+            ? words.lead
+            : undefined
+        }
         actions={headerAction()}
       />
       <Show
@@ -504,7 +544,16 @@ export function StripePage() {
           when={!connectedByButton || appState()?.step !== "loading"}
           fallback={<PageSkeleton shape="statement" label={words.checking} />}
         >
-          <Show when={!hasAccount()}>
+          <Show when={!hasAccount() && payoutsShown}>
+            {/* Nothing of Stripe is here yet: the one thing to do is to connect it, which is done in Settings. */}
+            <div class="rt-stripe-empty">
+              <p class="rt-stripe-empty-lead">{words.empty}</p>
+              <AppLink {...buttonAttrs({})} href="/settings/stripe">
+                {words.appConnect}
+              </AppLink>
+            </div>
+          </Show>
+          <Show when={!hasAccount() && !payoutsShown}>
             <Show
               when={connectedByButton}
               fallback={
@@ -531,7 +580,7 @@ export function StripePage() {
             </Show>
           </Show>
           <Show when={hasAccount()}>
-            <Show when={!connectedByButton && keyInfo() && !keyWorks()}>
+            <Show when={!payoutsShown && !connectedByButton && keyInfo() && !keyWorks()}>
               <StripeConnection keyInfo={keyInfo() as NonNullable<ReturnType<typeof keyInfo>>} />
             </Show>
             <StripeAccount
@@ -554,6 +603,7 @@ export function StripePage() {
                   ? words.syncProgress(progress() ?? 0)
                   : null
               }
+              payoutsHref={payoutsShown ? undefined : "/accounts/stripe"}
               rows={(payouts.value()?.payouts ?? []).map(payoutView)}
               count={payouts.value()?.count ?? 0}
               page={page()}
@@ -577,6 +627,7 @@ export function StripePage() {
           {/* Account mapping is resolved automatically from the chart's role keys; only ask the owner if a required account is missing. */}
           <Show
             when={
+              !payoutsShown &&
               unsettled().length > 0 &&
               (connectedByButton ? hasAccount() && view()?.stage !== "stopped" : true)
             }

@@ -3,8 +3,8 @@ import { pick } from "./support/pick";
 import { shown } from "./support/shown";
 
 /** Accounts (Lanes/UXAccounting/Chart of accounts): the bank and card accounts as rows, then the chart
- * folded by kind (step 4 of Simpler Rastrata). "New account" and "Edit account" are drawers whose footer
- * says what saving will do. */
+ * with type tabs (All, Assets, Liabilities, Equity, Income, Expenses, and Closed when present). "New account"
+ * and "Edit account" are drawers whose footer says what saving will do. */
 const story = (name: string) =>
   `/iframe.html?id=lanes-uxaccounting-chart-of-accounts--${name}&viewMode=story`;
 
@@ -23,7 +23,7 @@ async function setChecked(
 }
 
 const group = (page: Page, id: string) => page.locator(`.rt-chart-group[data-group="${id}"]`);
-const head = (page: Page, name: RegExp) => page.getByRole("button", { name });
+const tab = (page: Page, name: string | RegExp) => page.getByRole("tab", { name });
 const fits = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
@@ -32,8 +32,15 @@ test("a bank or card account is a row: its name, what the bank says, its balance
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(story("default"));
-  const rows = page.getByRole("region", { name: "Bank and cards" }).getByRole("listitem");
+  const bankSection = page.getByRole("region", { name: "Bank and cards" });
+  const rows = bankSection.getByRole("listitem");
   await expect(rows).toHaveCount(3);
+  await expect(bankSection.locator(".rt-bank-group-label")).toHaveText([
+    /^Cash and banks \(1\)$/,
+    /^Credit cards \(1\)$/,
+    /^Payments \(1\)$/,
+  ]);
+  await expect(bankSection.locator(".rt-bank-group-total")).toHaveText(["20,729.65", "1,250.00"]);
   const checking = rows.nth(0);
   await expect(checking.getByRole("link", { name: "Business checking" })).toHaveAttribute(
     "href",
@@ -42,6 +49,13 @@ test("a bank or card account is a row: its name, what the bank says, its balance
   await expect(checking.locator(".rt-bank-row-line")).toHaveText(
     /^Bank says 21,004\.15 as of Mar 20, 2026,\s*8 to review$/,
   );
+  // "to review" sits cleanly on its own line below "Bank says ...".
+  const saidBox = await checking.locator(".rt-bank-row-said").boundingBox();
+  const waitBox = await checking.locator(".rt-bank-row-waiting").boundingBox();
+  expect(waitBox?.y).toBeGreaterThanOrEqual((saidBox?.y ?? 0) + (saidBox?.height ?? 0) - 1);
+  await expect(checking.locator(".rt-acct-mark")).toHaveAttribute("data-mark-variant", "cash");
+  await expect(rows.nth(1).locator(".rt-acct-mark")).toHaveAttribute("data-mark-variant", "card");
+  await expect(rows.nth(2).locator(".rt-acct-mark")).toHaveAttribute("data-mark-variant", "stripe");
   await expect(checking.locator(".rt-bank-row-balance")).toHaveText("20,729.65");
   // The one thing to do is a button on the row, named for its account.
   await checking.getByRole("button", { name: "Reconcile Business checking" }).click();
@@ -60,11 +74,36 @@ test("a bank or card account is a row: its name, what the bank says, its balance
   await expect(rows.nth(2).getByRole("button")).toHaveCount(0);
 });
 
-test("the chart is five lines, one a kind, with how many accounts it has and what they add up to", async ({
+test("Accounts always lists every open bank account including zero-balance ones, with no hide menu", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(story("with-zero-balance"));
+  const bankSection = page.getByRole("region", { name: "Bank and cards" });
+  const rows = bankSection.getByRole("listitem");
+  await expect(rows).toHaveCount(4);
+  await expect(bankSection.getByText(/zero balance/i)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "View" })).toHaveCount(0);
+  const reserve = rows.filter({ hasText: "Reserve Account 0960" });
+  await expect(reserve.locator(".rt-bank-row-balance")).toHaveAttribute("data-zero", "");
+});
+
+test("the chart uses type tabs, shows all active accounts directly, and puts closed accounts in Closed", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(story("default"));
+  await expect(page.getByRole("tablist", { name: "Account types" })).toBeVisible();
+  await expect(tab(page, "All")).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab")).toHaveText([
+    /^All/,
+    /^Assets/,
+    /^Liabilities/,
+    /^Equity/,
+    /^Income/,
+    /^Expenses/,
+    /^Closed/,
+  ]);
   await expect(page.locator(".rt-chart-group-head")).toHaveCount(5);
   await expect(page.locator(".rt-chart-group-name")).toHaveText([
     /^Assets \(4\)/,
@@ -74,47 +113,47 @@ test("the chart is five lines, one a kind, with how many accounts it has and wha
     /^Expenses \(3\)/,
   ]);
   await expect(group(page, "asset").locator(".rt-chart-group-total")).toHaveText("20,120.50");
-  // A screen reader hears the count as words.
-  await expect(head(page, /^Assets\s*, 4 accounts/)).toHaveAttribute("aria-expanded", "false");
-  // Income and expenses hold something, so they are open; what is owned and owed opens when asked.
-  await expect(head(page, /^Expenses/)).toHaveAttribute("aria-expanded", "true");
-  await expect(head(page, /^Income/)).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByRole("link", { name: "Business savings" })).toHaveCount(0);
-  await head(page, /^Assets/).focus();
-  await page.keyboard.press("Enter");
-  await expect(head(page, /^Assets/)).toHaveAttribute("aria-expanded", "true");
+  // All active accounts — including zero-balance ones — are immediately visible with no hidden footer.
   await expect(page.getByRole("link", { name: "Business savings" })).toBeVisible();
-  await page.keyboard.press("Space");
-  await expect(head(page, /^Assets/)).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("link", { name: "Other expenses" })).toBeVisible();
+  await expect(page.locator(".rt-chart-group-rest")).toHaveCount(0);
+  await expect(page.getByText(/more with nothing in them/i)).toHaveCount(0);
+  // Closed accounts are kept out of active tabs until Closed is picked.
+  await expect(page.getByRole("link", { name: "Old account" })).toHaveCount(0);
+  // Zero-balance active rows mute their $0.00 figure.
+  const zeroRow = group(page, "expense").getByRole("row").filter({ hasText: "Other expenses" });
+  await expect(zeroRow.locator("td.amount")).toHaveAttribute("data-zero", "");
+  // Clicking a type tab filters to that kind only.
+  await tab(page, "Expenses").click();
+  await expect(tab(page, "Expenses")).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".rt-chart-group-head")).toHaveCount(1);
+  await expect(group(page, "expense").getByRole("row")).toHaveCount(4);
+  // Clicking Closed shows closed accounts with a Closed label.
+  await tab(page, "Closed").click();
+  await expect(page.getByRole("link", { name: "Old account" })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "Old account" })).toContainText("Closed");
   // No code, type or tax line column, and no switch for more columns.
   await expect(page.getByRole("columnheader", { name: /Code|Type|Tax line/ })).toHaveCount(0);
   await expect(page.getByRole("checkbox")).toHaveCount(0);
 });
 
-test("an open kind lists what holds something; the rest are counted under it and shown when asked", async ({
+test("sub-accounts appear directly under their parent and are indented, even in a new book", async ({
   page,
 }) => {
   await page.goto(story("default"));
   const expenses = group(page, "expense");
-  await expect(expenses.getByRole("row")).toHaveCount(2);
-  await expect(expenses.getByRole("link", { name: "Software and subscriptions" })).toBeVisible();
-  await expect(expenses.locator(".rt-chart-group-rest")).toHaveText(
-    /^2 more with nothing in them\.\s*Show them$/,
-  );
-  await expenses.getByRole("button", { name: "Show them" }).click();
-  await expect(expenses.getByRole("row")).toHaveCount(4);
-  // A closed account says it is closed.
-  await expect(expenses.getByRole("row").filter({ hasText: "Old account" })).toContainText(
-    "Closed",
-  );
-  await expenses.getByRole("button", { name: "Hide the empty ones" }).click();
-  await expect(expenses.getByRole("row")).toHaveCount(2);
-  // A kind in which nothing holds anything lists all of its accounts, with no line under them.
+  const linksInOrder = expenses.getByRole("link");
+  await expect(linksInOrder).toHaveText([
+    "Software and subscriptions",
+    "Cloud hosting",
+    "Other expenses",
+  ]);
+  const child = expenses.locator(".rt-chart-group-account").filter({ hasText: "Cloud hosting" });
+  await expect(child).toHaveAttribute("data-depth", "1");
+  // A new book still shows all active accounts directly with zero balances muted.
   await page.goto(story("new-book"));
-  await expect(page.locator('.rt-chart-group-head[aria-expanded="true"]')).toHaveCount(0);
-  await head(page, /^Equity/).click();
   await expect(group(page, "equity").getByRole("row")).toHaveCount(3);
-  await expect(group(page, "equity").locator(".rt-chart-group-rest")).toHaveCount(0);
+  await expect(page.locator(".rt-chart-group-rest")).toHaveCount(0);
 });
 
 test("a row is a name and a balance: the name opens the account, and nothing else is on the row", async ({
@@ -135,15 +174,17 @@ test("a row is a name and a balance: the name opens the account, and nothing els
   await expect(row.getByRole("cell")).toHaveText(["19.00"]);
 });
 
-test("a search opens every kind with a match, shows every match, and leaves the others out", async ({
+test("a search finds matches across every type including closed accounts, and clearing restores the tab", async ({
   page,
 }) => {
   await page.goto(story("default"));
+  await tab(page, "Assets").click();
+  await expect(page.locator(".rt-chart-group-head")).toHaveCount(1);
   await page.getByRole("searchbox", { name: "Search accounts" }).fill("old");
-  // A closed account with nothing in it is found: a search hides nothing under a kind.
+  // Search bypasses the active tab and finds closed accounts too.
+  await expect(page.getByRole("tablist")).toHaveCount(0);
   await expect(page.locator(".rt-chart-group-head")).toHaveCount(1);
   await expect(page.getByRole("link", { name: "Old account" })).toBeVisible();
-  await expect(page.locator(".rt-chart-group-rest")).toHaveCount(0);
   // By its code, and by the words of its tax line.
   await page.getByRole("searchbox", { name: "Search accounts" }).fill("1010");
   await expect(page.getByRole("link", { name: "Business savings" })).toBeVisible();
@@ -151,10 +192,10 @@ test("a search opens every kind with a match, shows every match, and leaves the 
   await expect(page.locator(".rt-chart-groups").getByRole("link")).toHaveText(["Sales"]);
   await page.getByRole("searchbox", { name: "Search accounts" }).fill("zzz");
   await expect(page.getByRole("status").filter({ hasText: "No accounts match" })).toBeVisible();
-  // Clearing the search puts the chart back as it was.
+  // Clearing the search returns to the previously chosen tab.
   await page.getByRole("searchbox", { name: "Search accounts" }).fill("");
-  await expect(page.locator(".rt-chart-group-head")).toHaveCount(5);
-  await expect(head(page, /^Assets/)).toHaveAttribute("aria-expanded", "false");
+  await expect(tab(page, "Assets")).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".rt-chart-group-head")).toHaveCount(1);
 });
 
 test("the new account drawer asks a name, a type and a code, offers the code, and says what it will do", async ({
@@ -230,13 +271,10 @@ test("a warning is read before the account is added, and a refusal cannot be pas
 test("the edit drawer renames or closes, and says which", async ({ page }) => {
   await page.goto(story("edit-account-drawer-open"));
   const dialog = page.getByRole("dialog", { name: "Edit account" });
-  await expect(dialog).toContainText("Change the name, or close the account.");
+  await expect(dialog).toContainText("Rename an account, or close it. Its history stays.");
   await dialog.getByRole("textbox", { name: /^Name/ }).fill("Software and apps");
-  await expect(dialog).toContainText(
-    "This renames Software and subscriptions to Software and apps, starting Mar 21, 2026.",
-  );
+  await expect(dialog.getByRole("button", { name: "Save changes" })).toBeVisible();
   await setChecked(dialog, "Close this account", true);
-  await expect(dialog).toContainText("and closes it on Mar 21, 2026.");
   await expect(dialog.getByRole("button", { name: "Close account" })).toBeVisible();
 });
 

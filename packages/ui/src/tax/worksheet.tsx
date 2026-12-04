@@ -215,7 +215,7 @@ export function TaxWorksheetTable(props: {
           type="button"
           class="rt-tax-toggle"
           aria-expanded={open().has(line.key)}
-          aria-controls={idFor(line.key)}
+          aria-controls={open().has(line.key) ? idFor(line.key) : undefined}
           onClick={() => toggle(line.key)}
         >
           {words.accountsCount(line.accounts.length)}

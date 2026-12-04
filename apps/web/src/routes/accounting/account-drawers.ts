@@ -40,7 +40,7 @@ export function createAccountDrawers(options: {
 }) {
   const w = chartWords;
   const toast = useToast();
-  const [mode, setMode] = createSignal<"" | "create" | "edit">("");
+  const [mode, setMode] = createSignal<"" | "create" | "edit" | "reopen">("");
   const blank = (): NewAccountValues => ({
     name: "",
     kind: "expense",
@@ -59,6 +59,8 @@ export function createAccountDrawers(options: {
     close: false,
     effectiveOn: "",
   });
+  const [reopening, setReopening] = createSignal<AccountView | null>(null);
+  const [reopenDate, setReopenDate] = createSignal("");
   const [phase, setPhase] = createSignal<"idle" | "working">("idle");
   // The tags typed for the account being added, kept until its commit so they can be applied.
   const [pendingTags, setPendingTags] = createSignal<{
@@ -76,6 +78,8 @@ export function createAccountDrawers(options: {
   const finish = () => {
     setMode("");
     setEditing(null);
+    setReopening(null);
+    setReopenDate("");
     setValues(blank());
     setCodeTyped(false);
     setPendingTags(null);
@@ -109,6 +113,9 @@ export function createAccountDrawers(options: {
         const target = editing();
         const label = target ? `${target.code} ${edits().name.trim() || target.name}` : "";
         toast.show({ message: edits().close ? w.closedToast(label) : w.changed(label) });
+      } else if (mode() === "reopen") {
+        const target = reopening();
+        toast.show({ message: target ? w.reopenedToast(target.name) : w.savedPlain });
       } else {
         // A commit resumed after a reload: nothing remembers which account it was for.
         toast.show({ message: w.savedPlain });
@@ -139,6 +146,13 @@ export function createAccountDrawers(options: {
           close: request.input.close,
           effectiveOn: request.input.effectiveOn,
         });
+      } else if (request.name === "accounts.prepareReopen") {
+        setMode("reopen");
+        const account = rows().find((row) => row.id === request.input.accountId);
+        if (account) {
+          setReopening(viewOf(account, options.periods?.()?.calendar.booksBegan));
+        }
+        setReopenDate(request.input.effectiveOn);
       }
     },
     { chain: true },
@@ -226,6 +240,30 @@ export function createAccountDrawers(options: {
     }
   }
 
+  /** Open the dialog that reopens a closed account; `from` is the id of the control that opened it. */
+  function openReopen(account: AccountView, from: string) {
+    if (workflow.blocked() && mode() === "") return;
+    workflow.discard();
+    setOpener(from);
+    setReopening(account);
+    setReopenDate(today());
+    setMode("reopen");
+  }
+
+  async function submitReopen() {
+    const target = reopening();
+    if (!target || phase() === "working" || workflow.blocked()) return;
+    setPhase("working");
+    try {
+      await workflow.prepare("accounts.prepareReopen", {
+        accountId: target.id,
+        effectiveOn: reopenDate(),
+      });
+    } finally {
+      setPhase("idle");
+    }
+  }
+
   /** Commit a plan whose warnings the person has read. */
   async function confirm() {
     if (phase() === "working") return;
@@ -251,6 +289,9 @@ export function createAccountDrawers(options: {
     edits,
     setEdits: (patch: Partial<EditAccountValues>) =>
       setEdits((previous) => ({ ...previous, ...patch })),
+    reopening,
+    reopenDate,
+    setReopenDate,
     stage,
     warnings,
     problems,
@@ -259,8 +300,10 @@ export function createAccountDrawers(options: {
       taxLineOptions(options.taxForms(), role).map(({ value, label }) => ({ value, label })),
     openNew,
     openEdit,
+    openReopen,
     submitNew,
     submitEdit,
+    submitReopen,
     confirm,
     cancel,
     opener,

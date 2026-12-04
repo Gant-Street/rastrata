@@ -23,7 +23,8 @@ export interface RouteNav {
   readonly label?: string;
   /** Sorts the tabs of a section: lower comes first. The first tab is where the section's link goes. */
   readonly order?: number;
-  /** Optional group heading in the vertical Settings rail ("Workspace", "Connections", "Books"). */
+  /** The heading an entry of the Settings list stands under ("Access", "Connections"). The first entries have none:
+   * they are the business itself, which is what Settings opens on. */
   readonly group?: string;
   /** The page this one sits under (`/journal` for an entry; `/settings/bring-in` for Move from Xero). */
   readonly parent?: string;
@@ -85,7 +86,7 @@ export interface SearchHit {
   readonly detail?: string;
   readonly href?: string;
   readonly dialog?: string;
-  readonly kind: "transaction" | "review" | "account" | "page" | "action";
+  readonly kind: "transaction" | "review" | "payee" | "account" | "page" | "action";
 }
 
 /** Something Search can ask. The shell debounces the question, asks every source at once, and shows each

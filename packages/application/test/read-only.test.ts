@@ -330,3 +330,30 @@ test("a read-only book can still be exported, and the zip is fetched", async () 
   const refused = await call("inbox.post", {}, owner, operationId());
   expect(refused.body.error.code).toBe("workspace_read_only");
 });
+
+test("operations.commit in a read-only book checks the prepared action's own permission, not static post", async () => {
+  const world = await fixture();
+  // Prepare a `configure` plan while the book is still open.
+  const prep = await world.send(
+    "accounts.prepareCreate",
+    { code: "5100", name: "Software", role: "expense", effectiveOn: "2026-10-15" },
+    world.access(1),
+  );
+  expect(prep.status).toBe(200);
+  const { planId, planHash } = prep.body.data as { planId: string; planHash: string };
+  await world.readOnly(true);
+
+  // Accountant holds `post` (not `configure`) -> committing a `configure` plan is `permission_denied`, NOT `workspace_read_only`.
+  const accountantCommit = await world.send(
+    "operations.commit",
+    { planId, planHash },
+    world.access(3),
+  );
+  expect(accountantCommit.status).toBe(403);
+  expect(accountantCommit.body.error.code).toBe("permission_denied");
+
+  // Owner holds `configure` -> committing a `configure` plan is `workspace_read_only`.
+  const ownerCommit = await world.send("operations.commit", { planId, planHash }, world.access(1));
+  expect(ownerCommit.status).toBe(403);
+  expect(ownerCommit.body.error.code).toBe("workspace_read_only");
+});

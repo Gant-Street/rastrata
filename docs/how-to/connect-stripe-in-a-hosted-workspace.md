@@ -1,56 +1,63 @@
-# Connect Stripe in a hosted workspace
+# Connect Stripe on app.rastrata.com
 
-For an owner of a workspace on app.rastrata.com whose sales go through Stripe. You press a button, choose your Stripe account and approve read-only access in Stripe. There is no key to make or copy.
-Rastrata then reads your payouts every day and queues one entry in For review for each, with every charge, fee, refund and dispute it paid out kept as evidence. It never posts anything and never changes anything in Stripe.
-[How Rastrata books Stripe](../explanation/stripe-booking.md) says what ends up in your books.
+Connect your Stripe account through the [Rastrata app on the Stripe App Marketplace](https://marketplace.stripe.com/apps/rastrata) using read-only OAuth to sync payouts, gross sales, processing fees, refunds, disputes, and reported sales tax into Rastrata Cloud. Rastrata never modifies your Stripe account and queues payouts in **For review** before anything posts to your books.
 
-If you would rather keep a key of your own and read Stripe from your computer, use [Book Stripe in a hosted workspace](book-stripe-in-a-hosted-workspace.md) instead.
+See [Stripe payouts and fees](../explanation/stripe-booking.md) for how each payout is split into journal lines. To sync from your local machine using a restricted API key instead, see [Connect Stripe with an API key](book-stripe-in-a-hosted-workspace.md).
 <!-- help: skip -->
-If you run Rastrata on your own computer, use [Connect Stripe](connect-stripe.md).
+If you self-host Rastrata, see [Connect Stripe](connect-stripe.md).
 <!-- help: end -->
 
-## 1. Connect
+## Prerequisites
 
-Open **Accounts** and press **Connect Stripe** on the Stripe row (it opens Stripe's page; Search finds **Stripe** by name too), then press **Connect Stripe** there. Stripe asks which of your accounts, and shows what the Rastrata app asks for: to read your balance, payouts, charges, refunds, disputes and the sales tax Stripe reports.
-All of it is reading; the app cannot move money or change anything. Approve, and Stripe sends you back to Rastrata, which starts reading at once. Nothing else is asked.
+- **Rastrata role:** Owner.
+- **Stripe role:** Administrator on the Stripe account you want to connect.
 
-Only an owner connects. You need to be an administrator of your Stripe account to install an app there.
+## Connect Stripe
 
-## 2. If an account is missing
+1. Go to **Accounts** and click **Connect Stripe** on the Stripe row.
+2. Select your Stripe account and approve read-only access for balances, payouts, charges, refunds, disputes, and reported sales tax.
+3. Stripe redirects you back to Rastrata and starts the initial sync automatically.
 
-Each payout is booked to accounts in your chart: Sales, Stripe fees, Refunds and the rest. If your chart came from the online business template, they are found already and there is nothing to do. If one is not, the Stripe
-page says *Choose an account for* and names it, and its **Options** are open on that account: choose it and press **Save**. The reading carries on by itself.
+## Configure account mapping
 
-The other options have their defaults and are folded under **Options**: the time zone that decides the day a payout falls on (the one your Stripe dashboard reports in), and whether sales tax is taken from Stripe.
+Rastrata maps each payout to accounts in your chart (Sales, Stripe fees, Refunds, Chargebacks, Sales tax payable, and Payouts in transit).
 
-## 3. Check and post
+- If you started with the online business template, these accounts are already mapped.
+- If a required account is missing, the Stripe settings page prompts you to select one under **Options**. Select the account and click **Save** to resume syncing.
 
-The first reading of a year of a small business takes a few minutes: the Stripe page says *Reading now*, and each payout appears in For review as it is read. Open **For review**: each payout is one entry, with its transactions as
-evidence, and a payout whose transactions do not add up to it to the cent is shown with the difference and never booked. Stripe's own balance is compared with what Rastrata has read at every reading; the Stripe page speaks of it only when the two differ.
-Accept and post what you have checked, as in [Work through For review](work-through-the-inbox.md).
+Under **Options**, you can also configure the reporting time zone (matching your Stripe Dashboard) and whether to separate Stripe-reported sales tax.
 
-After that Rastrata reads the account every day. **Read now**, in the menu on the Stripe page, reads it at once.
+## Review and post payouts
 
-## Real sales and practice data
+Payouts are listed under **Accounts** on the Stripe row (**View payouts** on **Settings → Stripe** opens the same list), showing each payout's date, amount, and whether its bank deposit is matched. **Settings → Stripe** manages the connection itself (account, sync status, **Sync now**, start date, and **Disconnect**).
 
-A workspace reads one kind of Stripe data for good, the first it takes: real sales (live mode) or practice data (test mode, which a Stripe sandbox has). It will not take the other kind, so that practice payouts are never in
-your real books. If you try, the page says so; use a workspace of its own for practice data. A workspace reads one Stripe account for good, too: connect the account the books were started with.
+The initial sync for a year of activity takes a few minutes while the status shows **Reading now**.
 
-## Disconnecting
+1. Open **Transactions → For review**. Each payout appears as a single balanced entry with its underlying charges, fees, refunds, and disputes attached as evidence.
+2. Verify any payout that does not reconcile to the cent (Rastrata flags the exact difference and holds it instead of guessing).
+3. Accept and post reviewed entries. See [Review and categorize transactions](work-through-the-inbox.md).
 
-**Disconnect** (an owner, in the menu on the Stripe page) stops the reading. What is already in your books stays. To take the Rastrata app out of Stripe too, open the Stripe dashboard, then Settings and Installed apps. If you
-remove the app there, Rastrata stops reading, and the page says so; **Connect Stripe** starts it again.
+After the initial sync, Rastrata syncs daily. Click **Read now** on the Stripe settings page to trigger an immediate sync.
 
-## If it does not work
+## Live mode vs. test mode
 
-| The page says | What to do |
+> **Caution:** Each business binds permanently to the first Stripe account and mode (live mode or test mode) it syncs. Add a separate business if you want to test with a Stripe sandbox so test payouts never mix with production books.
+
+## Disconnect Stripe
+
+Open the menu on the Stripe settings page and click **Disconnect** (Owner only). Previously imported transactions remain in your books.
+
+To revoke the app inside Stripe as well, open the Stripe Dashboard and remove Rastrata under **Settings → Installed apps**. You can reconnect later by clicking **Connect Stripe**.
+
+## Troubleshooting
+
+| Message | Resolution |
 | --- | --- |
-| Stripe could not be connected. Nothing was changed. | Try again. If it keeps happening, tell Rastrata. |
-| The connection timed out | Press Connect Stripe to start again; the link is good for fifteen minutes. |
-| These books read a different Stripe account | Connect the account the books were started with, or use a new workspace for the other one. |
-| These books hold the other kind of Stripe data | Use a workspace of its own for it. |
-| Choose an account for ... | An account Stripe needs is not in your chart: see step 2. |
-| This workspace is read-only until it is subscribed | An owner subscribes in Settings, Billing; Stripe is read again after that. |
-| The Rastrata app was removed in Stripe | Press Connect Stripe to install it again. |
-| Stripe refused access to this account | The app may have been removed in Stripe: press Connect Stripe again. |
-| Stripe could not be read. Rastrata is trying again. | Nothing to do: it is tried again by itself. **Read now** tries at once. |
+| `Stripe could not be connected. Nothing was changed.` | Retry the connection. Contact support if the issue persists. |
+| `The connection timed out` | Click **Connect Stripe** to restart. Authorization links expire after 15 minutes. |
+| `These books read a different Stripe account` | Reconnect the original Stripe account, or add a new business for the second account. |
+| `These books hold the other kind of Stripe data` | Add a separate business for live mode and test mode data. |
+| `Choose an account for ...` | Map the missing account under **Options** and save. |
+| `These books are read-only until a subscription starts` | Subscribe under **Settings → Billing** to resume syncing. |
+| `The Rastrata app was removed in Stripe` / `Stripe refused access` | Click **Connect Stripe** to reauthorize the app in Stripe. |
+| `Stripe could not be read. Rastrata is trying again.` | Temporary API or network error. Rastrata retries automatically, or click **Read now**. |

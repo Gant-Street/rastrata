@@ -1187,6 +1187,17 @@ a.rt-inbox-menu-link:visited {
   .rt-inbox-account-name {
     display: none;
   }
+
+  /* On phones keep the paperclip mark beside the date without crowding the merchant name; screen
+     readers still read "Receipt" / "N receipts". */
+  .rt-inbox-receipt-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 .rt-inbox-receipt-list {

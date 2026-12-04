@@ -53,6 +53,17 @@ export const rules: readonly Rule[] = [
     ],
   },
   {
+    // The founder, 2026-12-02: what a person opens, switches, adds and deletes is their business, and the
+    // accounting is their books. "Workspace" is the service's own word (its addresses, `--workspace`, its
+    // tables), and no accounting product says it to a person.
+    id: "workspace",
+    say: "business (what a person opens); books (what is read, exported, closed or read-only)",
+    was: "Create your workspace, Switch workspace, This workspace is read-only",
+    banned: [/\bworkspaces?\b/i],
+    // The names a program reads are the service's: an address, a query, a field of a request.
+    unless: [/\?workspace=|"workspace":|\/workspaces?\b|--workspace\b/],
+  },
+  {
     id: "middle-dot",
     say: "clean spacing, comma, or em-dash instead of a middle dot",
     was: "Code 1000 · Bank, USD · US dollar",

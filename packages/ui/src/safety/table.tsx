@@ -23,7 +23,11 @@ function CheckCell(props: { backup: BackupView; clock: SafetyClock }) {
     >
       <Show when={verification()} fallback={<span>{words.checkLine.never}</span>}>
         {(found) => (
-          <Popover.Root lazyMount unmountOnExit positioning={{ placement: "bottom-start" }}>
+          <Popover.Root
+            lazyMount
+            unmountOnExit
+            positioning={{ strategy: "fixed", placement: "bottom-start", gutter: 6, flip: true }}
+          >
             <Popover.Trigger
               {...buttonAttrs({ variant: "quiet", size: "sm" })}
               class="rt-button rt-safe-check-trigger"

@@ -215,12 +215,9 @@ export function RulesPage() {
         title={words.title}
         description={words.pageLine}
         actions={
-          // With no rules the empty state holds the one way to start, so it is not said twice.
-          <Show when={(list.value()?.rules.length ?? 0) > 0}>
-            <AppLink {...buttonAttrs({ variant: "primary", size: "md" })} href="/rules/new">
-              {words.newRule}
-            </AppLink>
-          </Show>
+          <AppLink {...buttonAttrs({ variant: "primary", size: "md" })} href="/rules/new">
+            {words.newRule}
+          </AppLink>
         }
       />
       <Show when={savedName()}>
@@ -254,7 +251,6 @@ export function RulesPage() {
         state={list.error() ? "error" : !list.value() ? "loading" : "ready"}
         usage={usageState()}
         days={DAYS}
-        newHref="/rules/new"
         saving={saving()}
         busyId={busyId()}
         onMove={(id, direction) => void move(id, direction)}

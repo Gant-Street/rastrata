@@ -32,8 +32,8 @@ export const shellWords = {
   back: { to: (label: string) => `Back to ${label}` },
   search: {
     title: "Search",
-    label: "Search transactions, accounts, pages and actions",
-    placeholder: "Search transactions, accounts, pages and actions",
+    label: "Search transactions, payees, accounts, pages and actions",
+    placeholder: "Search transactions, payees, accounts, pages and actions",
     results: "Search results",
     close: "Close search",
     searching: "Searching…",
@@ -47,12 +47,12 @@ export const shellWords = {
   },
   settingsNav: { label: "Settings" },
   workspace: {
-    heading: "Workspaces",
-    switchLabel: (name: string) => `Switch workspace, current workspace ${name}`,
-    loading: "Loading workspaces…",
+    heading: "Businesses",
+    switchLabel: (name: string) => `Switch business, current business ${name}`,
+    loading: "Loading businesses…",
     readOnly: "Read-only",
-    create: "New workspace",
-    manage: "All workspaces",
+    create: "New business",
+    manage: "All businesses",
   },
 } as const;
 

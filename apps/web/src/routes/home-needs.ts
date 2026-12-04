@@ -209,7 +209,8 @@ function stripeRow(facts: HomeFacts): Candidate | null {
     tone,
     text,
     verb,
-    href: "/settings/stripe",
+    // The payouts are under Accounts; a reading that failed is said there too, with the way to the connection.
+    href: "/accounts/stripe",
   });
   if (summary.lastSync?.ok === false) return row("problem", words.syncFailed, words.syncFailedVerb);
   if (summary.mismatched > 0)

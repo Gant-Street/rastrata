@@ -15,6 +15,7 @@ import {
   Logo,
   Notice,
   SectionTabs,
+  ShortcutsDialog,
   useToast,
   WorkspaceSwitcher,
   type WorkspaceOption,
@@ -163,7 +164,7 @@ function Shell() {
     if (!account) return null;
     return {
       id: "workspaces",
-      label: "Workspaces",
+      label: "Businesses",
       order: 15,
       instant: true,
       search: async (query) => {
@@ -186,10 +187,10 @@ function Shell() {
           .map(({ item }) => ({
             id: `workspace:${item.id}`,
             label: item.name,
-            detail: item.billing?.readOnly ? "Switch workspace (read-only)" : "Switch workspace",
+            detail: item.billing?.readOnly ? "Switch business (read-only)" : "Switch business",
             kind: "action" as const,
           }));
-        const createScore = matchScore(query, "New workspace", [
+        const createScore = matchScore(query, "New business", [
           "create",
           "business",
           "llc",
@@ -198,7 +199,7 @@ function Shell() {
         if (createScore > 0) {
           hits.push({
             id: "workspace:create",
-            label: "New workspace",
+            label: "New business",
             detail: "Create another business",
             kind: "action" as const,
           });
@@ -208,7 +209,30 @@ function Shell() {
     };
   };
   const sources = (() => {
-    const base = searchSourcesFor(routes);
+    const base = searchSourcesFor(routes).map((source) =>
+      source.id !== "actions"
+        ? source
+        : {
+            ...source,
+            search: async (query: string, c: BrowserApplicationClient, signal: AbortSignal) => {
+              const found = await source.search(query, c, signal);
+              const score =
+                query.trim() === "?"
+                  ? 4
+                  : matchScore(query, "Keyboard shortcuts", ["keys", "hotkeys", "help"]);
+              if (score <= 0) return found;
+              return [
+                ...found,
+                {
+                  id: "app:shortcuts",
+                  label: "Keyboard shortcuts",
+                  detail: "?",
+                  kind: "action" as const,
+                },
+              ];
+            },
+          },
+    );
     const extra = workspaceSearchSource();
     return extra ? [...base, extra] : base;
   })();
@@ -314,8 +338,9 @@ function Shell() {
     ),
   );
 
-  // Search opens from the keyboard anywhere (Cmd-K or Ctrl-K) and from the button.
+  // Search opens from the keyboard anywhere (Cmd-K or Ctrl-K) and from the button; `?` opens shortcuts.
   const [searching, setSearching] = createSignal(false);
+  const [shortcutsOpen, setShortcutsOpen] = createSignal(false);
   const [dialog, setDialog] = createSignal<string | null>(null);
   // Every page reads what it shows once, when it opens. A dialog that writes (Spend money posts an entry)
   // leaves the page behind it showing what was true before, so when a dialog that wrote closes, the page is
@@ -329,7 +354,31 @@ function Shell() {
       if (firstRun() || dialog() !== null || signedOut()) return;
       if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "k") {
         event.preventDefault();
+        setShortcutsOpen(false);
         setSearching(true);
+        return;
+      }
+      if (event.key === "?" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        const element = event.target as HTMLElement | null;
+        const takesText =
+          element instanceof HTMLInputElement
+            ? ![
+                "checkbox",
+                "radio",
+                "button",
+                "submit",
+                "reset",
+                "range",
+                "color",
+                "file",
+              ].includes(element.type)
+            : element instanceof HTMLTextAreaElement;
+        const typing =
+          takesText || element instanceof HTMLSelectElement || element?.isContentEditable === true;
+        if (typing || searching() || shortcutsOpen()) return;
+        if (document.querySelector('[role="dialog"], [role="menu"]')) return;
+        event.preventDefault();
+        setShortcutsOpen(true);
       }
     };
     // The setup wizard creates the book from Home, and the business can be renamed in Settings: the
@@ -482,7 +531,7 @@ function Shell() {
           book={
             account ? (
               <WorkspaceSwitcher
-                currentName={bookName() ?? currentWorkspaceName() ?? "Workspace"}
+                currentName={bookName() ?? currentWorkspaceName() ?? "Business"}
                 currentId={account.scope()}
                 workspaces={workspaceOptions()}
                 loading={workspacesLoading()}
@@ -593,12 +642,18 @@ function Shell() {
             sources={sources}
             client={client}
             onChoose={(hit) => {
-              if (hit.id === "workspace:create") setCreatingWorkspace(true);
+              if (hit.id === "app:shortcuts") setShortcutsOpen(true);
+              else if (hit.id === "workspace:create") setCreatingWorkspace(true);
               else if (hit.id.startsWith("workspace:"))
                 switchWorkspace(hit.id.slice("workspace:".length));
               else if (hit.dialog) showDialog(hit.dialog, "elsewhere");
               else if (hit.href) goTo(router, hit.href);
             }}
+          />
+          <ShortcutsDialog
+            open={shortcutsOpen()}
+            onOpenChange={setShortcutsOpen}
+            mod={searchShortcut().startsWith("⌘") ? "⌘" : "Ctrl+"}
           />
         </Show>
         <Show when={account && creatingWorkspace()}>

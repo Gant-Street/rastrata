@@ -183,7 +183,7 @@ export function ImportReview(props: {
         </Show>
       </Show>
 
-      <Show when={p().hints.length > 0}>
+      <Show when={p().hints.length > 0 && !detailsShown()}>
         <Notice title={words.hints} tone="review">
           <ul class="rt-imp-hints" data-facts>
             <For each={p().hints}>
@@ -261,6 +261,15 @@ export function ImportReview(props: {
         finalFocusEl={() => optionsButton ?? null}
       >
         <div class="rt-imp-details">
+          <Show when={p().hints.length > 0}>
+            <Notice title={words.hints} tone="review">
+              <ul class="rt-imp-hints" data-facts>
+                <For each={p().hints}>
+                  {(hint) => <li>{formatFiguresInText(transactionsIn(hint))}</li>}
+                </For>
+              </ul>
+            </Notice>
+          </Show>
           <section aria-labelledby={`${uid}-read`}>
             <h3 id={`${uid}-read`}>{words.readAs}</h3>
             <p class="rt-imp-read" data-facts>
