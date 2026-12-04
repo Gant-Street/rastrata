@@ -32,35 +32,29 @@ jobs:
         with:
           persist-credentials: false
           submodules: false
-      - id: meta
+      - name: Log in to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GHCR_TOKEN" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+      - name: Build and push architecture image
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
             VERSION="$(jq -r .version package.json)"
           fi
-          {
-            echo "version=${VERSION}"
-            echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          } >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: Dockerfile
-          platforms: linux/${{ matrix.arch }}
-          push: true
-          tags: ghcr.io/gant-street/rastrata:build-${{ github.sha }}-${{ matrix.arch }}
-          build-args: |
-            VERSION=${{ steps.meta.outputs.version }}
-            REVISION=${{ github.sha }}
-            CREATED=${{ steps.meta.outputs.created }}
-          provenance: mode=max
-          sbom: true
+          CREATED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          docker buildx create --use --driver docker-container
+          docker buildx build \
+            --file Dockerfile \
+            --platform "linux/${{ matrix.arch }}" \
+            --push \
+            --provenance=mode=max \
+            --sbom=true \
+            --build-arg "VERSION=${VERSION}" \
+            --build-arg "REVISION=${GITHUB_SHA}" \
+            --build-arg "CREATED=${CREATED}" \
+            --tag "ghcr.io/gant-street/rastrata:build-${GITHUB_SHA}-${{ matrix.arch }}" \
+            .
 
   app-manifest:
     needs: app-arch
@@ -74,12 +68,10 @@ jobs:
         with:
           persist-credentials: false
           submodules: false
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Log in to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GHCR_TOKEN" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
       - name: Publish multi-arch GHCR manifest
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
@@ -103,34 +95,27 @@ jobs:
         with:
           persist-credentials: false
           submodules: false
-      - id: meta
+      - name: Log in to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GHCR_TOKEN" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+      - name: Build and push multi-arch MCP image
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
             VERSION="$(jq -r .version package.json)"
           fi
-          {
-            echo "version=${VERSION}"
-            echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          } >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: Dockerfile.mcp
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: |
-            ghcr.io/gant-street/rastrata-mcp:${{ steps.meta.outputs.version }}
-            ghcr.io/gant-street/rastrata-mcp:latest
-          build-args: |
-            VERSION=${{ steps.meta.outputs.version }}
-            REVISION=${{ github.sha }}
-            CREATED=${{ steps.meta.outputs.created }}
-          provenance: mode=max
-          sbom: true
+          CREATED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          docker buildx create --use --driver docker-container
+          docker buildx build \
+            --file Dockerfile.mcp \
+            --platform linux/amd64,linux/arm64 \
+            --push \
+            --provenance=mode=max \
+            --sbom=true \
+            --build-arg "VERSION=${VERSION}" \
+            --build-arg "REVISION=${GITHUB_SHA}" \
+            --build-arg "CREATED=${CREATED}" \
+            --tag "ghcr.io/gant-street/rastrata-mcp:${VERSION}" \
+            --tag "ghcr.io/gant-street/rastrata-mcp:latest" \
+            .
