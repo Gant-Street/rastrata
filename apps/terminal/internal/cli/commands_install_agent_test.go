@@ -49,8 +49,8 @@ func TestAgentInitNamesTheRightCommandToStartTheService(t *testing.T) {
 	dir := t.TempDir()
 
 	run := runAgent(t, down, "agent", "init", "--agent", "claude", "--dir", dir, "--mcp=false")
-	if !strings.Contains(run.out, "bun run dev:api") {
-		t.Fatalf("a development build names the development service: %s", run.out)
+	if !strings.Contains(run.out, "rastrata start") || strings.Contains(run.out, "bun run dev:api") {
+		t.Fatalf("unreachable note should name rastrata start without dev commands: %s", run.out)
 	}
 	buildinfo.Channel = "installed"
 	t.Cleanup(func() { buildinfo.Channel = "development" })

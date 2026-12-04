@@ -85,16 +85,43 @@ func agentKeyID(credential string) string {
 	return parts[1]
 }
 
-func (c *Client) tokenCachePath() string {
-	if c.TokenCacheDir == "" || !c.usesKey() {
+func tokenCacheFile(cacheDir, endpoint, credential string) string {
+	if cacheDir == "" || !IsAgentKey(credential) {
 		return ""
 	}
-	keyID := agentKeyID(c.Credential)
+	keyID := agentKeyID(credential)
 	if keyID == "" {
 		return ""
 	}
-	sum := sha256.Sum256([]byte(c.Endpoint + "\x00" + keyID))
-	return filepath.Join(c.TokenCacheDir, hex.EncodeToString(sum[:16])+".json")
+	sum := sha256.Sum256([]byte(endpoint + "\x00" + keyID))
+	return filepath.Join(cacheDir, hex.EncodeToString(sum[:16])+".json")
+}
+
+// ClearCachedToken removes any cached short-lived JWT file for the given endpoint and agent key.
+func ClearCachedToken(cacheDir, endpoint, credential string) {
+	if path := tokenCacheFile(cacheDir, endpoint, credential); path != "" {
+		_ = os.Remove(path)
+	}
+}
+
+// ClearAllCachedTokens removes all cached short-lived JWT files in cacheDir.
+func ClearAllCachedTokens(cacheDir string) {
+	if cacheDir == "" {
+		return
+	}
+	entries, err := os.ReadDir(cacheDir)
+	if err != nil {
+		return
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".json") {
+			_ = os.Remove(filepath.Join(cacheDir, entry.Name()))
+		}
+	}
+}
+
+func (c *Client) tokenCachePath() string {
+	return tokenCacheFile(c.TokenCacheDir, c.Endpoint, c.Credential)
 }
 
 func (c *Client) readCachedToken() (string, time.Time, bool) {
@@ -103,7 +130,7 @@ func (c *Client) readCachedToken() (string, time.Time, bool) {
 		return "", time.Time{}, false
 	}
 	info, err := os.Stat(path)
-	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0o077 != 0 {
+	if err != nil || !info.Mode().IsRegular() || !isPrivateFile(info) {
 		return "", time.Time{}, false
 	}
 	raw, err := os.ReadFile(path)
@@ -166,7 +193,7 @@ func (c *Client) bearer(ctx context.Context, fresh bool) (string, error) {
 	}
 	if !c.usesKey() {
 		if c.remote() {
-			return "", c.Failure("credential_not_for_this_service", "An owner key or an agent token made on this computer is not sent to a service on the internet. Use a token made in the workspace's agent settings.", "", false)
+			return "", c.Failure("credential_not_for_this_service", "An owner key or an agent token made on this computer is not sent to a service on the internet. Use a token made in the business's agent settings.", "", false)
 		}
 		return c.Credential, nil
 	}
@@ -233,7 +260,7 @@ func (c *Client) askForToken(ctx context.Context) (string, time.Time, time.Durat
 		return "", time.Time{}, 0, err
 	}
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("User-Agent", "rastrata-terminal/0.1")
+	request.Header.Set("User-Agent", userAgent())
 	response, err := c.HTTP.Do(request)
 	if err != nil {
 		return "", time.Time{}, 0, c.Failure("connection_failed", ServiceUnavailable, "", true)
@@ -270,8 +297,8 @@ func (c *Client) askForToken(ctx context.Context) (string, time.Time, time.Durat
 		message = "The service did not accept the key."
 	}
 	if response.StatusCode == http.StatusNotFound {
-		// A service on this computer, or any that has no door for a hosted workspace's key: the key is for another address.
-		return "", time.Time{}, 0, c.Failure("exchange_unavailable", "This address does not take the key of a hosted workspace's agent. Set RASTRATA_API_URL to the workspace's address, https://app.rastrata.com, or use a token made by this computer's own service.", "", false)
+		// A service on this computer, or any that has no door for a hosted business's key: the key is for another address.
+		return "", time.Time{}, 0, c.Failure("exchange_unavailable", "This address does not take the key of a hosted business's agent. Set RASTRATA_API_URL to the business's address, https://app.rastrata.com, or use a token made by this computer's own service.", "", false)
 	}
 	retryable := response.StatusCode == http.StatusTooManyRequests || response.StatusCode >= 500 || response.StatusCode == http.StatusConflict
 	var wait time.Duration

@@ -71,7 +71,7 @@ func CredentialFromEnvironment(getenv func(string) string) (string, error) {
 	if token := strings.TrimSpace(getenv(TokenVariable)); token != "" {
 		// An agent token of the installed service, or the key of an agent of a hosted workspace (which is exchanged for a token before it is used, see exchange.go).
 		if !tokenPattern.MatchString(token) && !agentKeyPattern.MatchString(token) {
-			return "", fmt.Errorf("%s is set but is not an agent token (it looks like rst_ or rsa_ followed by 16 hex characters, an underscore and 43 more characters); create one with rastrata tokens create, or in a hosted workspace's agent settings", TokenVariable)
+			return "", fmt.Errorf("%s is set but is not an agent token (it looks like rst_ or rsa_ followed by 16 hex characters, an underscore and 43 more characters); create one with rastrata tokens create, or in a hosted business's agent settings", TokenVariable)
 		}
 		return token, nil
 	}
@@ -94,8 +94,8 @@ func ReadOwnerKey(path string) (string, error) {
 	if !info.Mode().IsRegular() {
 		return "", fmt.Errorf("%s must name a regular file", OwnerKeyFileVariable)
 	}
-	if info.Mode().Perm()&0o077 != 0 {
-		return "", fmt.Errorf("the owner key file %s must be private to you (chmod 600)", path)
+	if err := checkPrivateFile(path, info, "owner key file"); err != nil {
+		return "", err
 	}
 	raw, err := os.ReadFile(path)
 	if err != nil {

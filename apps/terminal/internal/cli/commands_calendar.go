@@ -104,8 +104,8 @@ type plannedChange struct {
 }
 
 // retained announces the identity a write is retained under, as every other command does.
-func (r Runner) retained(operationID, operation string) {
-	fmt.Fprintf(r.Diagnostics, "Retaining %s for %s; use operations requests or operations resume after interruption.\n", operationID, operation)
+func (r Runner) retained(o Options, operationID, operation string) {
+	r.announceRetained(o, operationID, operation)
 }
 
 // prepareThenMaybeCommit sends the prepare operation, prints its plan, or, with --commit, commits the
@@ -117,7 +117,7 @@ func (r Runner) prepareThenMaybeCommit(ctx context.Context, o Options, c *api.Cl
 	if operationID == "" {
 		operationID = api.NewOperationID()
 	}
-	r.retained(operationID, operation)
+	r.retained(o, operationID, operation)
 	response, err := c.Call(ctx, operation, input, operationID)
 	if err != nil || !commit {
 		return r.result(o, response, err, "")
@@ -140,7 +140,7 @@ func (r Runner) prepareThenMaybeCommit(ctx context.Context, o Options, c *api.Cl
 	commitID := ""
 	if commitOperation != "operations.commit" {
 		commitID = derivedOperationID(operationID, "commit")
-		r.retained(commitID, commitOperation)
+		r.retained(o, commitID, commitOperation)
 	}
 	receipt, err := c.Call(ctx, commitOperation, commitInput, commitID)
 	return r.result(o, receipt, err, "")

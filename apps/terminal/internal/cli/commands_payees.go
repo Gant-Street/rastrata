@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"fmt"
 	"strconv"
 	"strings"
 
@@ -27,7 +26,7 @@ import (
 func init() {
 	Register(Command{
 		Name:    "payees",
-		Summary: "The payees: payees [--text TEXT] [--include-retired]; payees totals|show|test|save (see rastrata help payees)",
+		Summary: "List payees: payees [--text TEXT] [--include-retired] [--page N]",
 		Run:     runPayees,
 	})
 	Register(Command{
@@ -353,7 +352,7 @@ func runPayeesSave(r Runner, ctx context.Context, o Options, c *api.Client) int 
 	if operationID == "" {
 		operationID = api.NewOperationID()
 	}
-	fmt.Fprintf(r.Diagnostics, "Retaining %s for payees.save; use operations requests or operations resume after interruption.\n", operationID)
+	r.announceRetained(o, operationID, "payees.save")
 	response, err := c.Call(ctx, "payees.save", input, operationID)
 	return r.result(o, response, err, "")
 }

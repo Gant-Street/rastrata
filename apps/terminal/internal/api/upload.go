@@ -67,7 +67,7 @@ func (c *Client) upload(ctx context.Context, data []byte, mediaType, name, purpo
 			// The name is a label for people; the service cleans it again, so only a percent-encoded form travels.
 			request.Header.Set("X-Upload-Name", url.PathEscape(name))
 		}
-		request.Header.Set("User-Agent", "rastrata-terminal/0.1")
+		request.Header.Set("User-Agent", userAgent())
 		return request, nil
 	})
 	if err != nil {

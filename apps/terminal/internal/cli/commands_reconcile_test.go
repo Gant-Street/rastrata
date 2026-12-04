@@ -311,7 +311,7 @@ func TestReconcileReadsAndListsSendOnlyWhatWasAsked(t *testing.T) {
 func TestReconcileCommandsAreListedInHelp(t *testing.T) {
 	var out, diagnostics bytes.Buffer
 	runner := Runner{Input: strings.NewReader(""), Output: &out, Diagnostics: &diagnostics}
-	runner.Run(context.Background(), []string{"help"})
+	runner.Run(context.Background(), []string{"help", "all"})
 	for _, name := range []string{"reconcile start", "reconcile status", "reconcile complete", "reconcile void", "reconcile report"} {
 		if !strings.Contains(out.String(), name) {
 			t.Fatalf("help does not list %q", name)

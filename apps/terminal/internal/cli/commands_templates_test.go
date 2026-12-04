@@ -95,8 +95,8 @@ func TestTemplatesShowSetupPrintsOneBookSetupInputWithoutNotes(t *testing.T) {
 	if plain := accounts[3].(map[string]any); plain["tags"] != nil {
 		t.Fatalf("an untagged account must send no tags: %v", plain)
 	}
-	if !strings.Contains(diagnostics, "not tax advice") {
-		t.Fatalf("the notice belongs on stderr: %q", diagnostics)
+	if strings.Contains(diagnostics, "not tax advice") {
+		t.Fatalf("defensive disclaimers must not be printed on stderr: %q", diagnostics)
 	}
 	var input map[string]any
 	_ = json.Unmarshal(sent[0].Input, &input)

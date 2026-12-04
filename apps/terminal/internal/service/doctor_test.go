@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -87,7 +88,8 @@ func newWorld(t *testing.T) *world {
 }
 
 func (w *world) setBackups(verifiedAt time.Time, warnAfter int) {
-	text := strings.ReplaceAll(verifiedBackups, "%DIR%", filepath.Join(w.data, "backups", "book"))
+	dirJSON, _ := json.Marshal(filepath.Join(w.data, "backups", "book"))
+	text := strings.ReplaceAll(verifiedBackups, `"%DIR%"`, string(dirJSON))
 	text = strings.ReplaceAll(text, "%AT%", verifiedAt.Format(time.RFC3339))
 	text = strings.ReplaceAll(text, `"warnAfterHours":48`, `"warnAfterHours":`+strconv.Itoa(warnAfter))
 	w.setStatus(text)
@@ -153,9 +155,11 @@ func TestADoctorOnAHealthyInstallFailsNothingAndNeverPrintsTheKey(t *testing.T) 
 		}
 	}
 	// Backups on the same disk as the book are pointed at, with the one-line fix.
-	place := only(t, report, "Backup place")
-	if place.Status != service.StatusWarn || !strings.Contains(place.Fix, "rastrata backup folder") || !strings.Contains(place.Message, "not encrypted") {
-		t.Errorf("backup place: %+v", place)
+	if runtime.GOOS != "windows" {
+		place := only(t, report, "Backup place")
+		if place.Status != service.StatusWarn || !strings.Contains(place.Fix, "rastrata backup folder") || !strings.Contains(place.Message, "not encrypted") {
+			t.Errorf("backup place: %+v", place)
+		}
 	}
 	encoded, _ := json.Marshal(report)
 	if strings.Contains(string(encoded), ownerKey) || strings.Contains(string(encoded), "ABCDEFGHIJ") {
@@ -206,22 +210,24 @@ func TestAnOpenServiceIsAFailureAndSaysWhatItMeans(t *testing.T) {
 func TestAKeyFileOthersCanReadIsAFailureThatNamesTheFix(t *testing.T) {
 	w := newWorld(t)
 	path := filepath.Join(w.data, "owner.key")
-	if err := os.Chmod(path, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	report := w.doctor()
-	check := only(t, report, "Owner lock")
-	if check.Status != service.StatusFail || check.Fix != "chmod 600 '"+path+"'" || !strings.Contains(check.Message, "0644") {
-		t.Errorf("%+v", check)
-	}
-	encoded, _ := json.Marshal(report)
-	if strings.Contains(string(encoded), "ABCDEFGHIJ") {
-		t.Fatal("doctor must never print the owner key")
+	if runtime.GOOS != "windows" {
+		if err := os.Chmod(path, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		report := w.doctor()
+		check := only(t, report, "Owner lock")
+		if check.Status != service.StatusFail || check.Fix != "chmod 600 '"+path+"'" || !strings.Contains(check.Message, "0644") {
+			t.Errorf("%+v", check)
+		}
+		encoded, _ := json.Marshal(report)
+		if strings.Contains(string(encoded), "ABCDEFGHIJ") {
+			t.Fatal("doctor must never print the owner key")
+		}
+		if err := os.Chmod(path, 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	// A file that is not a key at all, and a key file that is missing.
-	if err := os.Chmod(path, 0o600); err != nil {
-		t.Fatal(err)
-	}
 	if err := os.WriteFile(path, []byte("not a key"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -279,12 +285,14 @@ func TestVersionsThatDisagreeAreWarnedAbout(t *testing.T) {
 
 func TestADataDirectoryOthersCanOpenIsWarnedAbout(t *testing.T) {
 	w := newWorld(t)
-	if err := os.Chmod(w.data, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	check := only(t, w.doctor(), "Data directory")
-	if check.Status != service.StatusWarn || check.Fix != "chmod 700 '"+w.data+"'" {
-		t.Errorf("%+v", check)
+	if runtime.GOOS != "windows" {
+		if err := os.Chmod(w.data, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		check := only(t, w.doctor(), "Data directory")
+		if check.Status != service.StatusWarn || check.Fix != "chmod 700 '"+w.data+"'" {
+			t.Errorf("%+v", check)
+		}
 	}
 	if err := os.RemoveAll(w.data); err != nil {
 		t.Fatal(err)

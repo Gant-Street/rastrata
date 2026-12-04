@@ -4,15 +4,16 @@ import { mkdirSync } from "node:fs";
 const directory = resolve(import.meta.dir, "..");
 const mode = process.argv[2];
 const executable = process.env.GO_BIN ?? "go";
-const run = async (args: string[]) => {
-  const process = Bun.spawn([executable, ...args], {
+const nullSink = process.platform === "win32" ? "NUL" : "/dev/null";
+const run = async (args: string[], extraEnv?: Record<string, string>) => {
+  const child = Bun.spawn([executable, ...args], {
     cwd: directory,
     stdin: "inherit",
     stdout: "inherit",
     stderr: "inherit",
-    env: { ...Bun.env, GOTOOLCHAIN: "local" },
+    env: { ...Bun.env, GOTOOLCHAIN: "local", ...extraEnv },
   });
-  const status = await process.exited;
+  const status = await child.exited;
   if (status !== 0) throw new Error(`go ${args[0]} failed (${status}); use Go from .go-version`);
 };
 if (!Bun.which(executable))
@@ -20,10 +21,12 @@ if (!Bun.which(executable))
     "Go is required. Install the version in .go-version or set GO_BIN to its executable.",
   );
 switch (mode) {
-  case "build":
+  case "build": {
     mkdirSync(resolve(directory, "dist"), { recursive: true });
-    await run(["build", "-trimpath", "-o", "dist/rastrata", "./cmd/rastrata"]);
+    const output = process.platform === "win32" ? "dist/rastrata.exe" : "dist/rastrata";
+    await run(["build", "-trimpath", "-o", output, "./cmd/rastrata"]);
     break;
+  }
   case "check": {
     const format = Bun.spawnSync([process.env.GOFMT_BIN ?? "gofmt", "-l", "cmd", "internal"], {
       cwd: directory,
@@ -33,6 +36,12 @@ switch (mode) {
     if (format.exitCode !== 0 || format.stdout.byteLength > 0)
       throw new Error(`Go formatting failed: ${new TextDecoder().decode(format.stdout)}`);
     await run(["vet", "./..."]);
+    await run(["vet", "./..."], { GOOS: "windows", GOARCH: "amd64", CGO_ENABLED: "0" });
+    await run(["build", "-o", nullSink, "./cmd/rastrata"], {
+      GOOS: "windows",
+      GOARCH: "arm64",
+      CGO_ENABLED: "0",
+    });
     break;
   }
   case "test":

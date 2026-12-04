@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"fmt"
 	"strconv"
 	"strings"
 
@@ -218,7 +217,7 @@ func runTaxVendorSave(r Runner, ctx context.Context, o Options, c *api.Client) i
 	if operationID == "" {
 		operationID = api.NewOperationID()
 	}
-	fmt.Fprintf(r.Diagnostics, "Retaining %s for taxVendors.save; use operations requests or operations resume after interruption.\n", operationID)
+	r.announceRetained(o, operationID, "taxVendors.save")
 	response, err := c.Call(ctx, "taxVendors.save", input, operationID)
 	return r.result(o, response, err, "")
 }
@@ -239,7 +238,7 @@ func runTaxAccounts(r Runner, ctx context.Context, o Options, c *api.Client) int
 	if operationID == "" {
 		operationID = api.NewOperationID()
 	}
-	fmt.Fprintf(r.Diagnostics, "Retaining %s for taxVendors.setAccounts; use operations requests or operations resume after interruption.\n", operationID)
+	r.announceRetained(o, operationID, "taxVendors.setAccounts")
 	response, err := c.Call(ctx, "taxVendors.setAccounts", map[string]any{field: ids}, operationID)
 	return r.result(o, response, err, "")
 }

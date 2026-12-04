@@ -59,7 +59,7 @@ func init() {
 }
 
 func runInboxUndo(r Runner, ctx context.Context, o Options, c *api.Client) int {
-	const usage = "inbox undo ITEM_ID... [--reason=TEXT]; each call takes back a bounded number of lines and reports how many remain: call it again with the same ids until remaining is 0. The entry of each posted line is reversed (the original stays in the books) and the line returns to review. An entry in a closed month is refused with the ledger's code fiscal_period_admission"
+	const usage = "inbox undo ITEM_ID... [--reason=TEXT]"
 	allowed := []string{"reason"}
 	if problem := inboxFlagProblem(o, allowed, inboxValued(allowed)); problem != "" {
 		return inboxUsage(r, o, problem, usage)
@@ -91,7 +91,7 @@ func inboxBare(o Options, name string) (bool, error) {
 }
 
 func runInboxRecategorize(r Runner, ctx context.Context, o Options, c *api.Client) int {
-	const usage = "inbox recategorize (ITEM_ID... | --journal=ID,ID | filter options | --all) --account=ID [--from-account=ID] [--reason=TEXT] [--dry-run] [--expect=N] [--limit=N] [--after=ID]; start with --dry-run, which changes nothing and lists every transaction with the account it is on and the account it would go to, and why any cannot move. Name transactions by their item ids, by the entries they made (--journal, as journal list and payees get give them) or by a filter with the count you saw (--expect). A call moves a bounded number and reports how many remain (and --after for a filter): call again. Send the same --operation-id again to carry on a call that was cut short. Only a transaction booked to one account from a bank line is moved; a split, a transfer, a payout, an entry made by hand and anything in a closed month are skipped with the reason"
+	const usage = "inbox recategorize (ITEM_ID... | --journal=ID,ID | filter | --all) --account=ID [--from-account=ID] [--reason=TEXT] [--dry-run] [--expect=N] [--limit=N] [--after=ID]"
 	allowed := inboxActionFlags("journal", "account", "from-account", "reason", "dry-run", "after")
 	if problem := inboxFlagProblem(o, allowed, inboxValued(allowed)); problem != "" {
 		return inboxUsage(r, o, problem, usage)
@@ -345,7 +345,7 @@ func parseBusinessPctFlag(raw string) (int, error) {
 }
 
 func runEntriesAnnotate(r Runner, ctx context.Context, o Options, c *api.Client) int {
-	const usage = "entries annotate JOURNAL_ID [--workpaper=TEXT | --workpaper-file=FILE|-] [--external-ref=TEXT] [--payee=ID] [--tax-tag=de_minimis_safe_harbor|mixed_use|owner_draw|owner_contribution|reportable_1099|non_deductible] [--business-pct=0..100] [--attach=FILE] [--attach-kind=receipt|invoice|check_image|contract|other] [--attach-summary=TEXT] [--clear=workpaper,external-ref,payee,tax-tag,business-pct]"
+	const usage = "entries annotate JOURNAL_ID [--workpaper=TEXT] [--external-ref=TEXT] [--payee=ID] [--tax-tag=TAG] [--business-pct=0..100] [--attach=FILE] [--clear=FIELDS]"
 	allowed := []string{"workpaper", "workpaper-file", "external-ref", "payee", "tax-tag", "business-pct", "attach", "attach-kind", "attach-summary", "clear"}
 	if problem := inboxFlagProblem(o, allowed, allowed); problem != "" {
 		return inboxUsage(r, o, problem, usage)

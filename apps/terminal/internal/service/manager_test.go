@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -195,7 +196,7 @@ func TestLaunchdInstallStartStopUninstall(t *testing.T) {
 		t.Fatal(err)
 	}
 	info, err := os.Stat(want)
-	if err != nil || info.Mode().Perm() != 0o644 {
+	if err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o644) {
 		t.Fatalf("the plist: %v %v", info, err)
 	}
 	if got := strings.Join(fake.Calls, "\n"); got != "launchctl bootout gui/501/com.rastrata.service\nlaunchctl bootstrap gui/501 "+want {

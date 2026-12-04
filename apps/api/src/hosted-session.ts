@@ -28,6 +28,9 @@ import { isIP } from "node:net";
 /** The name of the session cookie. `__Host-` makes a browser accept it only from a secure connection,
  * for this host alone (no Domain), for the whole site (Path=/). */
 export const SESSION_COOKIE = "__Host-rastrata_session";
+/** Fallback cookie name used only when a self-hosted operator explicitly configures a non-loopback
+ * plain-HTTP `RASTRATA_PUBLIC_ORIGIN` (for example on a private LAN). */
+export const INSECURE_SESSION_COOKIE = "rastrata_session";
 
 export const SESSION_IDLE_MS = 12 * 60 * 60 * 1000;
 export const SESSION_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
@@ -49,6 +52,12 @@ export interface SessionOptions {
   readonly now?: () => number;
   /** Told what happened, in words and without a key (a sign-in, a refusal, a sign-out). */
   readonly log?: (line: string) => void;
+  /** Alternative sign-in secret (for example `RASTRATA_PASSWORD` in self-hosted container mode).
+   * When omitted, the owner signs in with `ownerKey` itself. */
+  readonly signInSecret?: string;
+  /** Whether the session cookie carries `__Host-` and `Secure` (default `true`). Only set `false`
+   * when an operator explicitly serves a self-hosted instance over plain LAN HTTP. */
+  readonly secureCookie?: boolean;
 }
 
 /** The step from a request to the credential the application is to see. */
@@ -266,9 +275,16 @@ export function ownerSessions(ownerKey: string, options: SessionOptions = {}): O
   const sessions = new SessionStore(options);
   const limiter = new SignInLimiter(options);
   const log = options.log ?? (() => {});
+  const secret = options.signInSecret ?? ownerKey;
+  const secure = options.secureCookie !== false;
+  const cookieName = secure ? SESSION_COOKIE : INSECURE_SESSION_COOKIE;
+  const cookieAttrs = secure ? COOKIE_ATTRIBUTES : "Path=/; HttpOnly; SameSite=Strict";
+  const setCookie = (id: string, maxAgeSeconds: number): string =>
+    `${cookieName}=${id}; ${cookieAttrs}; Max-Age=${maxAgeSeconds}`;
+  const clearCookie = (): string => `${cookieName}=; ${cookieAttrs}; Max-Age=0`;
   /** The live session of a request, by its cookie. */
   const sessionOf = (request: Request): string | null => {
-    const id = cookiesOf(request.headers.get("cookie")).get(SESSION_COOKIE);
+    const id = cookiesOf(request.headers.get("cookie")).get(cookieName);
     return id !== undefined && sessions.valid(id) ? id : null;
   };
   // Clients already told once in this process that they are being limited: one line each, not a flood.
@@ -278,7 +294,7 @@ export function ownerSessions(ownerKey: string, options: SessionOptions = {}): O
     credential: (request) => (sessionOf(request) ? `Bearer ${ownerKey}` : null),
 
     refuses: (request) =>
-      cookiesOf(request.headers.get("cookie")).has(SESSION_COOKIE) && !madeByOwnPage(request),
+      cookiesOf(request.headers.get("cookie")).has(cookieName) && !madeByOwnPage(request),
 
     async handle(request, url, client) {
       const path = url.pathname;
@@ -295,10 +311,10 @@ export function ownerSessions(ownerKey: string, options: SessionOptions = {}): O
               "origin_denied",
               "Signing out has to come from the service's own page.",
             );
-          const id = cookiesOf(request.headers.get("cookie")).get(SESSION_COOKIE);
+          const id = cookiesOf(request.headers.get("cookie")).get(cookieName);
           if (id !== undefined) sessions.end(id);
           log("session: signed out");
-          return json({ ok: true, signedIn: false }, 200, { "set-cookie": clearedCookie() });
+          return json({ ok: true, signedIn: false }, 200, { "set-cookie": clearCookie() });
         }
         return refusal(405, "method_not_allowed", "Use DELETE.", { allow: "DELETE" });
       }
@@ -349,17 +365,17 @@ export function ownerSessions(ownerKey: string, options: SessionOptions = {}): O
       }
       if (typeof key !== "string" || key.length === 0 || key.length > 256)
         return refusal(400, "bad_request", 'Send {"key": "..."}.');
-      if (!sameSecret(key, ownerKey)) {
+      if (!sameSecret(key, secret)) {
         log(`session: sign-in refused for ${client}`);
         return refusal(401, "invalid_key", "That key was not accepted.");
       }
       // A fresh session each time, and the one this browser had is gone.
-      const previous = cookiesOf(request.headers.get("cookie")).get(SESSION_COOKIE);
+      const previous = cookiesOf(request.headers.get("cookie")).get(cookieName);
       if (previous !== undefined) sessions.end(previous);
       const id = sessions.begin();
       log(`session: signed in from ${client}`);
       return json({ ok: true, signedIn: true }, 200, {
-        "set-cookie": sessionCookie(id, sessions.maxAgeSeconds),
+        "set-cookie": setCookie(id, sessions.maxAgeSeconds),
       });
     },
   };

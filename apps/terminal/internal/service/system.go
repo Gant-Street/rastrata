@@ -146,7 +146,7 @@ func (s System) ServiceExecutable() (string, error) {
 	}
 	candidate := filepath.Join(filepath.Dir(self), "rastrata-service")
 	info, err := os.Stat(candidate)
-	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0o111 == 0 {
+	if err != nil || !info.Mode().IsRegular() || (runtime.GOOS != "windows" && info.Mode().Perm()&0o111 == 0) {
 		return "", fmt.Errorf("cannot find rastrata-service beside this program (looked for %s). Install the package again", candidate)
 	}
 	return candidate, nil
@@ -178,7 +178,7 @@ func PrepareDataDirectory(paths Paths) (warnings []string, err error) {
 		if !info.IsDir() {
 			return warnings, fmt.Errorf("%s is not a directory. Move it aside, or choose another place with RASTRATA_DATA_DIR", folder)
 		}
-		if info.Mode().Perm()&0o077 != 0 {
+		if runtime.GOOS != "windows" && info.Mode().Perm()&0o077 != 0 {
 			warnings = append(warnings, fmt.Sprintf("%s can be read by other users (mode %04o). Your books are in it; make it private with: chmod 700 '%s'", folder, info.Mode().Perm(), folder))
 		}
 	}

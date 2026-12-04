@@ -74,13 +74,14 @@ def report():
 
 
 try:
-    wait_for("Create your local book")
+    wait_for("Set up your book")
     paste("PTY Co")
     send(b"\t\t")
     send(b"\x15")  # Ctrl+u clears the default fiscal year.
     paste("2026")
     send(b"\t\r")  # Last setup field submits the reviewed starting chart.
-    wait_for("CHART OF ACCOUNTS")
+    wait_for("PTY Co")
+    wait_for("1 Home")
     send(b"2n")
     wait_for("Journal draft")
     send(b"\x15")
@@ -109,7 +110,9 @@ try:
     send(b"\x07")  # Ctrl+g inspects the immutable source event.
     wait_for("Source event")
     wait_for("owner-contribution-pty")
-    wait_for("Status: unposted")
+    wait_for("Status:")
+    wait_for("unposted")
+    assert re.search(r"Status:\s+unposted", plain()), f"unexpected source status:\n{plain()[-2000:]}"
     send(b"\x1b")  # Return to the saved editor.
     send(b"\r")  # Last editor field prepares the exact posting.
     wait_for("REVIEW / postDraft")
@@ -121,13 +124,13 @@ try:
     assert result["trialBalance"]["debit"] == "1000.00"
     assert result["trialBalance"]["credit"] == "1000.00"
     send(b"4")
-    wait_for("TRIAL BALANCE")
+    wait_for("PROFIT & LOSS")
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 20, 40, 0, 0))
     child.send_signal(signal.SIGWINCH)
     time.sleep(0.2)
     read_available()
     send(b"t")
-    wait_for("PROFIT & LOSS")
+    wait_for("BALANCE SHEET")
     send(b"q")
     child.wait(timeout=5)
     assert child.returncode == 0, f"terminal exit code {child.returncode}"

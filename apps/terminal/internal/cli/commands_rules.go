@@ -116,7 +116,7 @@ func rulesSend(r Runner, ctx context.Context, o Options, c *api.Client, operatio
 		if operationID == "" {
 			operationID = api.NewOperationID()
 		}
-		fmt.Fprintf(r.Diagnostics, "Retaining %s for %s; use operations requests or operations resume after interruption.\n", operationID, operation)
+		r.announceRetained(o, operationID, operation)
 	}
 	return c.Call(ctx, operation, input, operationID)
 }

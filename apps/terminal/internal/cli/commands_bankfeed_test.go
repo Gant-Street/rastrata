@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -179,14 +180,16 @@ func TestBankfeedConnectReadsTheTokenFromAFileAndWarnsAboutOpenPermissions(t *te
 	if input["setupToken"] != fixtureSetupToken || strings.Contains(run.diagnostics, "Warning") {
 		t.Fatalf("a private file is read quietly: %v %q", input, run.diagnostics)
 	}
-	open := filepath.Join(t.TempDir(), "open.txt")
-	if err := os.WriteFile(open, []byte(fixtureSetupToken), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	other := &bankfeedFake{}
-	run = other.run(t, "", "connect", "--token-file", open)
-	if run.exit != 0 || !strings.Contains(run.diagnostics, "can be read by other users") || strings.Contains(run.diagnostics, fixtureSetupToken) {
-		t.Fatalf("an open file must be warned about without repeating it: %d %q", run.exit, run.diagnostics)
+	if runtime.GOOS != "windows" {
+		open := filepath.Join(t.TempDir(), "open.txt")
+		if err := os.WriteFile(open, []byte(fixtureSetupToken), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		other := &bankfeedFake{}
+		run = other.run(t, "", "connect", "--token-file", open)
+		if run.exit != 0 || !strings.Contains(run.diagnostics, "can be read by other users") || strings.Contains(run.diagnostics, fixtureSetupToken) {
+			t.Fatalf("an open file must be warned about without repeating it: %d %q", run.exit, run.diagnostics)
+		}
 	}
 }
 
@@ -417,8 +420,8 @@ func TestBankfeedTextIsSafeToPrintAndSaysFeedBalanceIsNotAStatementBalance(t *te
 func TestBankfeedHelpListsEveryCommandAndTheTokenRule(t *testing.T) {
 	var out, diagnostics bytes.Buffer
 	runner := Runner{Input: strings.NewReader(""), Output: &out, Diagnostics: &diagnostics}
-	if exit := runner.Run(context.Background(), []string{"help"}); exit != 0 {
-		t.Fatalf("help failed: %d", exit)
+	if exit := runner.Run(context.Background(), []string{"help", "all"}); exit != 0 {
+		t.Fatalf("help all failed: %d", exit)
 	}
 	for _, want := range []string{"bankfeed connect", "bankfeed accounts", "bankfeed link", "bankfeed unlink", "bankfeed sync", "bankfeed status", "bankfeed settings", "bankfeed disconnect", "never an argument"} {
 		if !strings.Contains(out.String(), want) {

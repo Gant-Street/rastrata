@@ -126,6 +126,22 @@ test("a hosted service is told from the `hosted` section of its health (a strang
     agents: false,
     backups: false,
   });
+  expect(
+    await readService(
+      answer({
+        ok: true,
+        hosted: { accounts: false, password: true, connections: true, agents: true, backups: true },
+      }),
+    ),
+  ).toEqual({
+    warmup: notReading,
+    hosted: true,
+    accounts: false,
+    password: true,
+    connections: true,
+    agents: true,
+    backups: true,
+  });
   for (const ask of [
     answer({ error: "no" }, { status: 404 }),
     (async () =>

@@ -518,8 +518,8 @@ func TestClassifierCommandsSendTheThresholdsGivenAndNothingElse(t *testing.T) {
 func TestRulesCommandsAreListedInHelp(t *testing.T) {
 	var out, diagnostics bytes.Buffer
 	runner := Runner{Input: strings.NewReader(""), Output: &out, Diagnostics: &diagnostics}
-	if exit := runner.Run(context.Background(), []string{"help"}); exit != 0 {
-		t.Fatalf("help failed: %d", exit)
+	if exit := runner.Run(context.Background(), []string{"help", "all"}); exit != 0 {
+		t.Fatalf("help all failed: %d", exit)
 	}
 	for _, name := range []string{"rules list", "rules create", "rules test", "rules suggest", "rules move", "classifier status", "classifier train", "classifier evaluate"} {
 		if !strings.Contains(out.String(), name) {

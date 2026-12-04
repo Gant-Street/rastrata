@@ -34,6 +34,13 @@ type Command struct {
 
 var commands = map[string]Command{}
 
+// Alias maps a multi-word command name to a direct application operation.
+type Alias struct {
+	Operation string
+	// Local marks aliases whose operation only exists on a local self-hosted service.
+	Local bool
+}
+
 // Register adds a subcommand. A duplicate name is a programming error and panics at start-up.
 func Register(c Command) {
 	if c.Name == "" || c.Run == nil {
@@ -50,13 +57,26 @@ func RegisterAlias(words, operation string) {
 	if _, exists := aliases[words]; exists {
 		panic(fmt.Sprintf("cli: duplicate alias %q", words))
 	}
-	aliases[words] = operation
+	aliases[words] = Alias{Operation: operation}
 }
 
-// lookupCommand finds the command named by the leading words of args. A two-word name such as
-// "accounts tag" wins over a one-word name, so a lane can add a verb to a noun the application
-// operations already use ("accounts list" stays an alias for accounts.list).
+// RegisterLocalAlias registers an alias that is only available on a local service (hidden on Edition=cli).
+func RegisterLocalAlias(words, operation string) {
+	if _, exists := aliases[words]; exists {
+		panic(fmt.Sprintf("cli: duplicate alias %q", words))
+	}
+	aliases[words] = Alias{Operation: operation, Local: true}
+}
+
+// lookupCommand finds the command named by the leading words of args. Longer names win
+// (three-word, then two-word, then one-word), so "xero mapping set" and "accounts tag"
+// match before any shorter prefix.
 func lookupCommand(args []string) (Command, bool) {
+	if len(args) >= 3 {
+		if command, exists := commands[args[0]+" "+args[1]+" "+args[2]]; exists {
+			return command, true
+		}
+	}
 	if len(args) >= 2 {
 		if command, exists := commands[args[0]+" "+args[1]]; exists {
 			return command, true

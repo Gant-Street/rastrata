@@ -220,7 +220,7 @@ func (r Runner) runAdjustmentsFile(ctx context.Context, o Options, c *api.Client
 	if operationID == "" {
 		operationID = api.NewOperationID()
 	}
-	fmt.Fprintf(r.Diagnostics, "Retaining %s for taxAdjustments.import; use operations requests or operations resume after interruption.\n", operationID)
+	r.announceRetained(o, operationID, "taxAdjustments.import")
 	done, err := c.Call(ctx, "taxAdjustments.import", input, operationID)
 	if err != nil {
 		return r.result(o, done, err, "")

@@ -10,7 +10,8 @@
  * which are the safe ones: the owner lock is ON (the key is made on first run), automatic backups
  * are ON, and nothing listens beyond this computer. */
 import { loadOrCreateOwnerKey } from "@rastrata/application/agent/local";
-import { chmodSync, statSync } from "node:fs";
+import { chmodSync, readFileSync, statSync } from "node:fs";
+import { isAbsolute } from "node:path";
 import {
   type DataPaths,
   DataDirectoryError,
@@ -20,10 +21,118 @@ import {
   resolvePort,
   type ResolveOptions,
 } from "./data-directory.ts";
+import { LOOPBACK_NAMES, Serving } from "./hosted-serving.ts";
 import { createLogger, type Logger } from "./log.ts";
-import { startLocalApplicationServer } from "./server.ts";
+import { startLocalApplicationServer, type LocalNetworkOptions } from "./server.ts";
 import { VERSION } from "./version.ts";
 import { loadWebApp } from "./web.ts";
+
+export const MIN_PASSWORD_LENGTH = 12;
+
+const isLoopbackBind = (bind: string): boolean =>
+  bind === "localhost" || bind === "::1" || /^127\./.test(bind);
+
+function readPassword(env: Environment): string | undefined {
+  const direct = env.RASTRATA_PASSWORD;
+  const file = env.RASTRATA_PASSWORD_FILE?.trim();
+  const hasDirect = direct !== undefined && direct.length > 0;
+  const hasFile = file !== undefined && file.length > 0;
+  if (hasDirect && hasFile)
+    throw new DataDirectoryError(
+      "Set either RASTRATA_PASSWORD or RASTRATA_PASSWORD_FILE, not both.",
+    );
+  let secret: string | undefined;
+  if (hasFile) {
+    if (!isAbsolute(file))
+      throw new DataDirectoryError(
+        `RASTRATA_PASSWORD_FILE must be an absolute path, and "${file}" is not.`,
+      );
+    try {
+      secret = readFileSync(file, "utf8").replace(/\r?\n$/, "");
+    } catch (error) {
+      throw new DataDirectoryError(
+        `Cannot read RASTRATA_PASSWORD_FILE (${file}): ${(error as NodeJS.ErrnoException).code ?? "read error"}.`,
+      );
+    }
+  } else if (hasDirect) {
+    secret = direct.replace(/\r?\n$/, "");
+  }
+  if (secret !== undefined && secret.length < MIN_PASSWORD_LENGTH)
+    throw new DataDirectoryError(
+      `RASTRATA_PASSWORD must be at least ${MIN_PASSWORD_LENGTH} characters. Generate one with: openssl rand -base64 18`,
+    );
+  return secret;
+}
+
+export interface ResolvedNetwork {
+  readonly bind: string;
+  readonly options: LocalNetworkOptions | null;
+  readonly insecureHttpWarning?: string;
+}
+
+/** Resolve container / network serving configuration from environment variables. Default loopback
+ * installs (`127.0.0.1` with no password) return `options: null` and keep exact loopback behavior. */
+export function resolveInstalledNetwork(
+  env: Environment,
+  log?: (line: string) => void,
+): ResolvedNetwork {
+  const bind = env.RASTRATA_BIND?.trim() || "127.0.0.1";
+  const loopback = isLoopbackBind(bind);
+  const password = readPassword(env);
+  if (!loopback && password === undefined)
+    throw new DataDirectoryError(
+      `RASTRATA_PASSWORD (or RASTRATA_PASSWORD_FILE) is required when RASTRATA_BIND listens beyond this computer (${bind}). Generate one with: openssl rand -base64 18`,
+    );
+  if (loopback && password === undefined) return { bind, options: null };
+
+  const publicOriginRaw =
+    env.RASTRATA_PUBLIC_ORIGIN?.trim() ||
+    (env.RAILWAY_PUBLIC_DOMAIN?.trim() ? `https://${env.RAILWAY_PUBLIC_DOMAIN.trim()}` : undefined);
+  const hosts = (env.RASTRATA_ALLOWED_HOSTS ?? "")
+    .split(",")
+    .map((host) => host.trim())
+    .filter(Boolean);
+  if (publicOriginRaw) {
+    try {
+      const parsed = new URL(publicOriginRaw);
+      const named = parsed.hostname.toLowerCase();
+      if (named && !hosts.some((h) => h.toLowerCase() === named)) hosts.push(named);
+    } catch {
+      // Let Serving report the exact RASTRATA_PUBLIC_ORIGIN validation message below.
+    }
+  }
+  if (!loopback && hosts.length === 0) hosts.push(...LOOPBACK_NAMES);
+
+  let serving: Serving;
+  try {
+    serving = new Serving({
+      bind,
+      ...(hosts.length > 0 ? { allowedHosts: hosts } : {}),
+      ...(publicOriginRaw ? { publicOrigin: publicOriginRaw } : {}),
+    });
+  } catch (error) {
+    throw new DataDirectoryError(error instanceof Error ? error.message : String(error));
+  }
+
+  const nonLoopbackHttp =
+    serving.publicOrigin?.protocol === "http:" &&
+    !LOOPBACK_NAMES.includes(serving.publicOrigin.hostname.toLowerCase());
+  const secureCookie = !nonLoopbackHttp;
+  const insecureHttpWarning = nonLoopbackHttp
+    ? `RASTRATA_PUBLIC_ORIGIN (${serving.publicOrigin?.origin}) uses plain HTTP on a non-loopback host; session cookies will be sent without Secure. Put Rastrata behind HTTPS whenever possible.`
+    : undefined;
+
+  return {
+    bind: serving.bind,
+    options: {
+      serving,
+      password: password as string,
+      secureCookie,
+      ...(log ? { log } : {}),
+    },
+    ...(insecureHttpWarning ? { insecureHttpWarning } : {}),
+  };
+}
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
@@ -66,10 +175,10 @@ function ownerKeyFor(path: string): string {
 /** Refuse before touching the book if something already listens on the port: a second copy of the
  * service, or another program. Opening the database of a service that is running would be the
  * worse way to find out. */
-async function requireFreePort(port: number): Promise<void> {
+async function requireFreePort(port: number, hostname = "127.0.0.1"): Promise<void> {
   if (port === 0) return;
   try {
-    Bun.listen({ hostname: "127.0.0.1", port, socket: { data() {} } }).stop(true);
+    Bun.listen({ hostname, port, socket: { data() {} } }).stop(true);
   } catch {
     throw new DataDirectoryError(
       `Port ${port} is already in use: another copy of Rastrata or another program is listening there. Run 'rastrata status' to see whether Rastrata is already running, or choose another port with 'rastrata install --port N' (or RASTRATA_API_PORT).`,
@@ -120,12 +229,18 @@ async function begin(options: InstalledOptions, restore: () => void): Promise<In
   for (const warning of prepared.warnings) log.warn(warning);
 
   const ownerKey = ownerKeyFor(paths.ownerKey);
+  const network = resolveInstalledNetwork(env, (line) => log.info(line));
+  if (network.insecureHttpWarning) log.warn(network.insecureHttpWarning);
   const port = resolvePort(env, settings);
-  await requireFreePort(port);
+  await requireFreePort(port, network.bind);
   const web = await loadWebApp(options.webDirectory);
   if (!web)
     log.warn(
       `There is no web app in ${options.webDirectory}: only the API is served. Build it with: bun run --cwd apps/web build`,
+    );
+  if (network.options && web && !web.signIn)
+    throw new DataDirectoryError(
+      `The web app in ${options.webDirectory} is missing signin.html and cannot be served in password-protected network mode.`,
     );
   const backups = env.RASTRATA_BACKUPS !== "off";
   if (!backups) log.warn("Automatic backups are turned off by RASTRATA_BACKUPS=off.");
@@ -142,9 +257,17 @@ async function begin(options: InstalledOptions, restore: () => void): Promise<In
     safety: { backupDirectory: paths.backups, exportDirectory: paths.exports },
     // The first read of a big book takes a while: do it now, while nobody is waiting (see warmup.ts).
     warmUp: { logger: log },
+    ...(network.options ? { network: network.options } : {}),
   });
-  const url = `http://127.0.0.1:${application.server.port}/`;
-  log.info(`Listening on ${url} (this computer only)`);
+  const url = network.options
+    ? (network.options.serving.publicOrigin?.href ??
+      `http://${network.options.serving.bind}:${application.server.port}/`)
+    : `http://127.0.0.1:${application.server.port}/`;
+  log.info(
+    network.options
+      ? `Listening on http://${network.options.serving.bind}:${application.server.port}/ (network mode; password sign-in required)`
+      : `Listening on ${url} (this computer only)`,
+  );
   log.info(`Data directory ${paths.directory}; the book is ${paths.database}`);
   log.info(`Owner lock: on. The owner key is in ${paths.ownerKey}`);
   log.info(

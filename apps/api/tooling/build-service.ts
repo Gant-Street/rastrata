@@ -107,10 +107,12 @@ if (import.meta.main) {
   const outfile = value("--out") ?? join(root, "dist", "rastrata-service");
   const target = value("--target");
   const web = value("--web");
+  const version = value("--version");
   await buildService({
     outfile,
     ...(target ? { target } : {}),
     ...(web ? { webDirectory: resolve(web) } : {}),
+    ...(version ? { version } : {}),
     ...(args.includes("--with-telemetry") ? { telemetry: true } : {}),
   });
   console.info(`Built ${outfile}`);

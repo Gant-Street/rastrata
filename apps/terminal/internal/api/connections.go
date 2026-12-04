@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	stdpath "path"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 )
@@ -112,8 +114,8 @@ func LoadConnections(getenv func(string) string) ([]Connection, error) {
 	if !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("the connections file %s must be a regular file", path)
 	}
-	if info.Mode().Perm()&0o077 != 0 {
-		return nil, fmt.Errorf("the connections file %s must be private to you (chmod 600)", path)
+	if err := checkPrivateFile(path, info, "connections file"); err != nil {
+		return nil, err
 	}
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -187,7 +189,7 @@ func PutConnection(connections []Connection, added Connection) []Connection {
 			if connection.Endpoint == added.Endpoint && connection.WorkspaceID == added.WorkspaceID {
 				continue
 			}
-		} else if connection.Directory == added.Directory && connection.Endpoint == added.Endpoint && connection.WorkspaceID == added.WorkspaceID {
+		} else if SameDirectory(connection.Directory, added.Directory) && connection.Endpoint == added.Endpoint && connection.WorkspaceID == added.WorkspaceID {
 			continue
 		}
 		if added.Alias != "" && connection.Endpoint == added.Endpoint && strings.EqualFold(connection.Alias, added.Alias) {
@@ -247,7 +249,7 @@ func ResolveConnection(connections []Connection, folder, endpoint, selector stri
 	}
 	if len(candidates) == 0 {
 		if selector != "" {
-			return nil, fmt.Errorf("no connected workspace matches %q; run rastrata workspaces to see connected workspaces", selector)
+			return nil, fmt.Errorf("no connected business matches %q; run rastrata workspaces to see connected businesses", selector)
 		}
 		return nil, nil
 	}
@@ -260,12 +262,12 @@ func ResolveConnection(connections []Connection, folder, endpoint, selector stri
 		}
 		switch len(matched) {
 		case 0:
-			return nil, fmt.Errorf("no connected workspace matches %q (connected: %s)", selector, formatAvailableWorkspaces(candidates))
+			return nil, fmt.Errorf("no connected business matches %q (connected: %s)", selector, formatAvailableWorkspaces(candidates))
 		case 1:
 			chosen := matched[0]
 			return &chosen, nil
 		default:
-			return nil, fmt.Errorf("multiple connected workspaces match %q (%s); pass the workspace ID or set an --alias with rastrata connect", selector, formatAvailableWorkspaces(matched))
+			return nil, fmt.Errorf("multiple connected businesses match %q (%s); pass the business ID or set an --alias with rastrata login or rastrata connect", selector, formatAvailableWorkspaces(matched))
 		}
 	}
 
@@ -276,10 +278,11 @@ func ResolveConnection(connections []Connection, folder, endpoint, selector stri
 		if !within(folder, candidate.Directory) {
 			continue
 		}
-		if len(candidate.Directory) > bestLen {
-			bestLen = len(candidate.Directory)
+		dirLen := len(cleanDirForOS(candidate.Directory, runtime.GOOS))
+		if dirLen > bestLen {
+			bestLen = dirLen
 			inFolder = []Connection{candidate}
-		} else if len(candidate.Directory) == bestLen {
+		} else if dirLen == bestLen {
 			inFolder = append(inFolder, candidate)
 		}
 	}
@@ -288,7 +291,7 @@ func ResolveConnection(connections []Connection, folder, endpoint, selector stri
 		return &chosen, nil
 	}
 	if len(inFolder) > 1 {
-		return nil, fmt.Errorf("multiple workspaces are connected in this folder (%s); pass --workspace <slug> or set RASTRATA_WORKSPACE", formatAvailableWorkspaces(inFolder))
+		return nil, fmt.Errorf("multiple businesses are connected in this folder (%s); pass --workspace <slug> or set RASTRATA_WORKSPACE", formatAvailableWorkspaces(inFolder))
 	}
 	if !anywhere {
 		return nil, nil
@@ -297,14 +300,14 @@ func ResolveConnection(connections []Connection, folder, endpoint, selector stri
 		chosen := candidates[0]
 		return &chosen, nil
 	}
-	return nil, fmt.Errorf("multiple workspaces are connected (%s); pass --workspace <slug> or set RASTRATA_WORKSPACE", formatAvailableWorkspaces(candidates))
+	return nil, fmt.Errorf("multiple businesses are connected (%s); pass --workspace <slug> or set RASTRATA_WORKSPACE", formatAvailableWorkspaces(candidates))
 }
 
 // RemoveConnection removes matching connections (by selector, or exact WorkspaceID+Endpoint+Directory).
 func RemoveConnection(connections []Connection, target Connection) []Connection {
 	kept := make([]Connection, 0, len(connections))
 	for _, c := range connections {
-		if c.Endpoint == target.Endpoint && c.Directory == target.Directory && c.WorkspaceID == target.WorkspaceID && c.KeyID == target.KeyID {
+		if c.Endpoint == target.Endpoint && SameDirectory(c.Directory, target.Directory) && c.WorkspaceID == target.WorkspaceID && c.KeyID == target.KeyID {
 			continue
 		}
 		kept = append(kept, c)
@@ -312,16 +315,70 @@ func RemoveConnection(connections []Connection, target Connection) []Connection 
 	return kept
 }
 
-// within says whether a folder is another or is under it.
-func within(folder, ancestor string) bool {
-	if folder == ancestor {
+func cleanDirForOS(dir, goos string) string {
+	if dir == "" {
+		return ""
+	}
+	if goos == "windows" {
+		unc := strings.HasPrefix(dir, `\\`) || strings.HasPrefix(dir, "//")
+		cleaned := stdpath.Clean(strings.ReplaceAll(dir, `\`, "/"))
+		cleaned = strings.ReplaceAll(cleaned, "/", `\`)
+		if unc && strings.HasPrefix(cleaned, `\`) && !strings.HasPrefix(cleaned, `\\`) {
+			cleaned = `\` + cleaned
+		}
+		if len(cleaned) == 2 && cleaned[1] == ':' {
+			return cleaned + `\`
+		}
+		return cleaned
+	}
+	return stdpath.Clean(dir)
+}
+
+func sameDirectoryOS(a, b, goos string) bool {
+	if a == "" || b == "" {
+		return a == b
+	}
+	ca, cb := cleanDirForOS(a, goos), cleanDirForOS(b, goos)
+	if goos == "windows" {
+		return strings.EqualFold(ca, cb)
+	}
+	return ca == cb
+}
+
+// SameDirectory reports whether two folder paths name the same directory after filepath.Clean.
+// On Windows, comparisons are case-insensitive.
+func SameDirectory(a, b string) bool {
+	return sameDirectoryOS(a, b, runtime.GOOS)
+}
+
+func withinOS(folder, ancestor, goos string) bool {
+	if folder == "" || ancestor == "" {
+		return false
+	}
+	f, a := cleanDirForOS(folder, goos), cleanDirForOS(ancestor, goos)
+	if goos == "windows" {
+		if strings.EqualFold(f, a) {
+			return true
+		}
+		prefix := a
+		if !strings.HasSuffix(prefix, `\`) {
+			prefix += `\`
+		}
+		return len(f) >= len(prefix) && strings.EqualFold(f[:len(prefix)], prefix)
+	}
+	if f == a {
 		return true
 	}
-	prefix := ancestor
-	if !strings.HasSuffix(prefix, string(filepath.Separator)) {
-		prefix += string(filepath.Separator)
+	prefix := a
+	if !strings.HasSuffix(prefix, "/") {
+		prefix += "/"
 	}
-	return strings.HasPrefix(folder, prefix)
+	return strings.HasPrefix(f, prefix)
+}
+
+// within says whether a folder is another or is under it.
+func within(folder, ancestor string) bool {
+	return withinOS(folder, ancestor, runtime.GOOS)
 }
 
 // FindConnection chooses the connection for a command run in `folder`: the one made in that folder or in the nearest folder above it. `endpoint`, when not empty, is the
@@ -336,13 +393,16 @@ func FindConnection(connections []Connection, folder, endpoint string, anywhere 
 		}
 	}
 	var best *Connection
+	bestLen := -1
 	for index := range candidates {
 		candidate := &candidates[index]
 		if !within(folder, candidate.Directory) {
 			continue
 		}
-		if best == nil || len(candidate.Directory) > len(best.Directory) || (len(candidate.Directory) == len(best.Directory) && candidate.ConnectedAt > best.ConnectedAt) {
+		candLen := len(cleanDirForOS(candidate.Directory, runtime.GOOS))
+		if best == nil || candLen > bestLen || (candLen == bestLen && candidate.ConnectedAt > best.ConnectedAt) {
 			best = candidate
+			bestLen = candLen
 		}
 	}
 	if best != nil || !anywhere || len(candidates) == 0 {

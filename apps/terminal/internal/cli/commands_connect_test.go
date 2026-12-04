@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -143,7 +144,7 @@ func TestConnectExchangesTheCodeKeepsTheKeyPrivateChecksItAndWritesTheInstructio
 	// It is kept in a file only the person can read, in a folder only they can open, outside the project.
 	path := filepath.Join(config, "connections.json")
 	info, err := os.Stat(path)
-	if err != nil || info.Mode().Perm() != 0o600 {
+	if err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o600) {
 		t.Fatalf("the connections file: %v %v", info, err)
 	}
 	kept, _ := os.ReadFile(path)
@@ -294,21 +295,23 @@ func TestConnectFindsOutThatTheKeyCannotBeKeptBeforeTheCodeIsUsed(t *testing.T) 
 	endpoint := workspace.start(t)
 	// A connections file that others can read is refused, as the owner key file is.
 	path := filepath.Join(config, "connections.json")
-	if err := os.WriteFile(path, []byte(`{"version":1,"connections":[]}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	run := runAgent(t, endpoint, "connect", connectTestCode)
-	if run.exit != 4 || !strings.Contains(run.diagnostics, "must be private to you (chmod 600)") {
-		t.Fatalf("a readable connections file: %d %s", run.exit, run.diagnostics)
+	if runtime.GOOS != "windows" {
+		if err := os.WriteFile(path, []byte(`{"version":1,"connections":[]}`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		run := runAgent(t, endpoint, "connect", connectTestCode)
+		if run.exit != 4 || !strings.Contains(run.diagnostics, "must be private to you (chmod 600)") {
+			t.Fatalf("a readable connections file: %d %s", run.exit, run.diagnostics)
+		}
+		if err := os.Chmod(path, 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	// A file that is not ours is not overwritten.
-	if err := os.Chmod(path, 0o600); err != nil {
-		t.Fatal(err)
-	}
 	if err := os.WriteFile(path, []byte(`not json`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	run = runAgent(t, endpoint, "connect", connectTestCode)
+	run := runAgent(t, endpoint, "connect", connectTestCode)
 	if run.exit != 4 || !strings.Contains(run.diagnostics, "is not one this version of rastrata wrote") {
 		t.Fatalf("a foreign connections file: %d %s", run.exit, run.diagnostics)
 	}
@@ -414,7 +417,7 @@ func TestConnectWithNoCodeMakesATokenOfTheServiceOnThisComputerAndTheCommandLine
 	// The command line on its own has no service here: it asks for the code.
 	commandLineOnly(t)
 	alone := runAgent(t, server.URL, "connect")
-	if alone.exit != 2 || !strings.Contains(alone.diagnostics, "give the code from your workspace's agent settings") {
+	if alone.exit != 2 || !strings.Contains(alone.diagnostics, "give the code from your business's agent settings") {
 		t.Fatalf("the command line on its own with no code: %d %s", alone.exit, alone.diagnostics)
 	}
 }

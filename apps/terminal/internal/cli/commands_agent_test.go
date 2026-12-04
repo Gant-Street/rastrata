@@ -232,12 +232,25 @@ func TestAgentInitRefusesBadOptionsBeforeWritingAnything(t *testing.T) {
 }
 
 func TestAgentGuidePrintsMarkdownByDefaultAndAnEnvelopeOnRequest(t *testing.T) {
-	run := runAgent(t, "http://127.0.0.1:1", "agent", "guide")
+	// Text mode (--format text or TTY) prints raw Markdown; piped/default non-TTY prints the JSON envelope.
+	run := runAgent(t, "http://127.0.0.1:1", "agent", "guide", "--format", "text")
 	if run.exit != 0 || !strings.HasPrefix(run.out, "> This guide is shared") || !strings.Contains(run.out, "## Tools and operations") || json.Valid([]byte(run.out)) {
 		t.Fatalf("exit %d: %.160s", run.exit, run.out)
 	}
 	if run.out != agentkit.Guide() {
 		t.Fatal("the guide should print exactly as embedded")
+	}
+	piped := runAgent(t, "http://127.0.0.1:1", "agent", "guide")
+	var pipedEnvelope struct {
+		OK   bool `json:"ok"`
+		Data struct {
+			URI    string `json:"uri"`
+			Digest string `json:"digest"`
+			Text   string `json:"text"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(piped.out), &pipedEnvelope); err != nil || !pipedEnvelope.OK || pipedEnvelope.Data.Digest != agentkit.GuideDigest() || pipedEnvelope.Data.Text != agentkit.Guide() {
+		t.Fatalf("piped envelope: %v %.200s", err, piped.out)
 	}
 	enveloped := runAgent(t, "http://127.0.0.1:1", "agent", "guide", "--format", "json")
 	var envelope struct {
@@ -254,7 +267,7 @@ func TestAgentGuidePrintsMarkdownByDefaultAndAnEnvelopeOnRequest(t *testing.T) {
 	if runAgent(t, "http://127.0.0.1:1", "agent", "guide", "extra").exit != 2 {
 		t.Fatal("guide takes no arguments")
 	}
-	topics := runAgent(t, "http://127.0.0.1:1", "agent", "guide", "--topics")
+	topics := runAgent(t, "http://127.0.0.1:1", "agent", "guide", "--topics", "--format", "text")
 	if topics.exit != 0 || !strings.Contains(topics.out, "stripe") || !strings.Contains(topics.out, "reconcile") {
 		t.Fatalf("topics: exit %d %.200s", topics.exit, topics.out)
 	}
@@ -268,7 +281,7 @@ func TestAgentGuidePrintsMarkdownByDefaultAndAnEnvelopeOnRequest(t *testing.T) {
 	if err := json.Unmarshal([]byte(topicsJSON.out), &topicEnvelope); err != nil || !topicEnvelope.OK || len(topicEnvelope.Data.Topics) < 15 {
 		t.Fatalf("topics json: %v %.200s", err, topicsJSON.out)
 	}
-	one := runAgent(t, "http://127.0.0.1:1", "agent", "guide", "--topic", "stripe")
+	one := runAgent(t, "http://127.0.0.1:1", "agent", "guide", "--topic", "stripe", "--format", "text")
 	if one.exit != 0 || !strings.HasPrefix(one.out, "## Stripe:") || len(one.out) >= len(agentkit.Guide())/2 {
 		t.Fatalf("one topic: exit %d len %d", one.exit, len(one.out))
 	}

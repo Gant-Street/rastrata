@@ -329,3 +329,40 @@ func TestPluginSearchAndInstallFromLocalRegistry(t *testing.T) {
 		t.Fatalf("expected plugins.install for stripe, got op=%q id=%q", gotOp, gotManifestID)
 	}
 }
+
+func TestStrippedBaseEnvPreservesWindowsSystemVarsAndExcludesSecrets(t *testing.T) {
+	values := map[string]string{
+		"PATH":              `C:\Windows\System32`,
+		"SystemRoot":        `C:\Windows`,
+		"WINDIR":            `C:\Windows`,
+		"COMSPEC":           `C:\Windows\System32\cmd.exe`,
+		"USERPROFILE":       `C:\Users\Ada`,
+		"TEMP":              `C:\Temp`,
+		"TMP":               `C:\Temp`,
+		"APPDATA":           `C:\Users\Ada\AppData\Roaming`,
+		"LOCALAPPDATA":      `C:\Users\Ada\AppData\Local`,
+		"PATHEXT":           `.COM;.EXE;.BAT`,
+		"SystemDrive":       `C:`,
+		"RASTRATA_TOKEN":    "rsa_0123456789abcdef_SECRET",
+		"RASTRATA_API_URL":  "https://app.rastrata.com",
+		"AWS_SECRET_ACCESS": "top-secret",
+	}
+	getenv := func(k string) string { return values[k] }
+
+	winEnv := strings.Join(strippedBaseEnvForOS("windows", getenv), "\n")
+	for _, want := range []string{"SystemRoot=", "WINDIR=", "COMSPEC=", "USERPROFILE=", "TEMP=", "TMP=", "APPDATA=", "LOCALAPPDATA=", "PATHEXT=", "SystemDrive="} {
+		if !strings.Contains(winEnv, want) {
+			t.Errorf("windows strippedBaseEnv missing %q:\n%s", want, winEnv)
+		}
+	}
+	for _, forbid := range []string{"RASTRATA_TOKEN", "RASTRATA_API_URL", "AWS_SECRET_ACCESS"} {
+		if strings.Contains(winEnv, forbid) {
+			t.Errorf("windows strippedBaseEnv leaked %q:\n%s", forbid, winEnv)
+		}
+	}
+
+	unixEnv := strings.Join(strippedBaseEnvForOS("darwin", getenv), "\n")
+	if strings.Contains(unixEnv, "SystemRoot=") || strings.Contains(unixEnv, "RASTRATA_TOKEN") {
+		t.Errorf("unix strippedBaseEnv unexpected vars:\n%s", unixEnv)
+	}
+}

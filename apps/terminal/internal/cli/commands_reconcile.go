@@ -88,7 +88,7 @@ func reconcileCall(r Runner, ctx context.Context, o Options, c *api.Client, oper
 		if operationID == "" {
 			operationID = api.NewOperationID()
 		}
-		fmt.Fprintf(r.Diagnostics, "Retaining %s for %s; use operations requests or operations resume after interruption.\n", operationID, operation)
+		r.announceRetained(o, operationID, operation)
 	}
 	response, err := c.Call(ctx, operation, input, operationID)
 	return r.result(o, response, err, "")
@@ -398,7 +398,7 @@ func runReconcileReport(r Runner, ctx context.Context, o Options, c *api.Client)
 	if err != nil {
 		return r.result(o, response, err, "")
 	}
-	if o.Format != "text" && o.Format != "csv" {
+	if !r.wantsText(o) && o.Format != "csv" {
 		return r.result(o, response, nil, "")
 	}
 	var report reconcileReportView

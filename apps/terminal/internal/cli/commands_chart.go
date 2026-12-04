@@ -95,7 +95,7 @@ func runAccountsTag(r Runner, ctx context.Context, o Options, c *api.Client) int
 	if operationID == "" {
 		operationID = api.NewOperationID()
 	}
-	fmt.Fprintf(r.Diagnostics, "Retaining %s for accounts.setTags; use operations requests or operations resume after interruption.\n", operationID)
+	r.announceRetained(o, operationID, "accounts.setTags")
 	input := map[string]any{"accountId": accountID, "effectiveOn": effectiveOn, "tags": tags}
 	response, err := c.Call(ctx, "accounts.setTags", input, operationID)
 	if err == nil {

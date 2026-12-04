@@ -26,7 +26,7 @@ import (
 //	                          [--sales-tax stripe|none] [--overlap-days N] [--match-window-days N]
 func init() {
 	Register(Command{Name: "stripe status", Summary: "Stripe: key present or missing (never shown), the account each role uses, last sync, Stripe's balance against what is not yet paid out [--books false]", Run: runStripeStatus})
-	Register(Command{Name: "stripe sync", Summary: "Stripe: pull new balance transactions and queue one Inbox entry per payout until caught up [--once] [--budget-seconds N]", Run: runStripeSync})
+	Register(Command{Name: "stripe sync", Local: true, Summary: "Stripe: pull new balance transactions and queue one Inbox entry per payout until caught up [--once] [--budget-seconds N]", Run: runStripeSync})
 	Register(Command{Name: "stripe payouts", Summary: "Stripe: payouts, how each is booked and whether its transactions add up to the cent [--filter all|waiting|mismatch|held|unmatched] [--page N]", Run: runStripePayouts})
 	Register(Command{Name: "stripe configure", Summary: "Stripe: choose the accounts (a role left unchosen uses the account carrying its role key), first day, time zone and sales tax handling [--map ROLE=ACCOUNT,...|none] [--sync-from D] [--time-zone Z] [--sales-tax stripe|none]", Run: runStripeConfigure})
 }
@@ -70,7 +70,7 @@ func stripeCall(r Runner, ctx context.Context, o Options, c *api.Client, operati
 		if operationID == "" {
 			operationID = api.NewOperationID()
 		}
-		fmt.Fprintf(r.Diagnostics, "Retaining %s for %s; use operations requests or operations resume after interruption.\n", operationID, operation)
+		r.announceRetained(o, operationID, operation)
 	}
 	response, err := c.Call(ctx, operation, input, operationID)
 	return r.result(o, response, err, "")
@@ -159,7 +159,7 @@ func runStripeSync(r Runner, ctx context.Context, o Options, c *api.Client) int 
 	var last api.Response
 	for call := 1; call <= maxStripeCalls; call++ {
 		operationID := api.NewOperationID()
-		fmt.Fprintf(r.Diagnostics, "Retaining %s for stripe.sync; use operations requests or operations resume after interruption.\n", operationID)
+		r.announceRetained(o, operationID, "stripe.sync")
 		response, err := c.Call(ctx, "stripe.sync", input, operationID)
 		if err != nil {
 			return r.result(o, response, err, "")

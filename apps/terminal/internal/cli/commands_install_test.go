@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -37,6 +38,9 @@ type installWorld struct {
 func newInstallWorld(t *testing.T) *installWorld {
 	t.Helper()
 	home := t.TempDir()
+	if resolved, err := filepath.EvalSymlinks(home); err == nil {
+		home = resolved
+	}
 	w := &installWorld{t: t, home: home, bin: filepath.Join(home, ".local", "bin")}
 	w.data = filepath.Join(home, "Library", "Application Support", "Rastrata")
 	if err := os.MkdirAll(w.bin, 0o755); err != nil {
@@ -127,7 +131,7 @@ func TestInstallMakesTheDataDirectoryTheLoginItemAndTheSettingsAndWaitsForTheSer
 	}
 	// The data directory and its log folder are private to the user.
 	for _, folder := range []string{w.data, filepath.Join(w.data, "logs")} {
-		if info, err := os.Stat(folder); err != nil || info.Mode().Perm() != 0o700 {
+		if info, err := os.Stat(folder); err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o700) {
 			t.Errorf("%s: %v %v", folder, info, err)
 		}
 	}
@@ -136,8 +140,8 @@ func TestInstallMakesTheDataDirectoryTheLoginItemAndTheSettingsAndWaitsForTheSer
 	if !strings.Contains(string(config), `"port": `+port) {
 		t.Errorf("config.json: %s", config)
 	}
-	if info, _ := os.Stat(filepath.Join(w.data, "config.json")); info.Mode().Perm() != 0o600 {
-		t.Errorf("config.json mode %v", info.Mode())
+	if info, err := os.Stat(filepath.Join(w.data, "config.json")); err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o600) {
+		t.Errorf("config.json mode %v %v", info, err)
 	}
 	// The unit is the one for this machine, pointing at the programs beside the command.
 	plist, err := os.ReadFile(filepath.Join(w.home, "Library", "LaunchAgents", "com.rastrata.service.plist"))
@@ -166,7 +170,7 @@ func TestInstallKeepsACustomDataDirectoryInTheUnitAndTheCommandLineFindsItAgain(
 	if exit != 0 {
 		t.Fatalf("exit %d: %s %s", exit, out, diagnostics)
 	}
-	if info, err := os.Stat(custom); err != nil || info.Mode().Perm() != 0o700 {
+	if info, err := os.Stat(custom); err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o700) {
 		t.Fatalf("the custom directory: %v %v", info, err)
 	}
 	plist, _ := os.ReadFile(filepath.Join(w.home, "Library", "LaunchAgents", "com.rastrata.service.plist"))
@@ -491,7 +495,8 @@ func TestBackupFolderMovesTheBackupsAndRestartsTheService(t *testing.T) {
 		t.Fatalf("%s", out)
 	}
 	exit, out, _ := w.run("backup", "folder", "--format", "text")
-	if exit != 0 || !strings.Contains(out, "Backups are kept in "+filepath.Join(w.data, "backups", "book")) || !strings.Contains(out, "rastrata backup folder /Volumes/Backup/rastrata") || !strings.Contains(out, "not encrypted") {
+	if exit != 0 || !strings.Contains(out, "Backups are kept in "+filepath.Join(w.data, "backups", "book")) ||
+		(runtime.GOOS != "windows" && (!strings.Contains(out, "rastrata backup folder /Volumes/Backup/rastrata") || !strings.Contains(out, "not encrypted"))) {
 		t.Fatalf("showing the default: %d %s", exit, out)
 	}
 	target := filepath.Join(w.home, "Backup drive", "rastrata")
@@ -501,14 +506,15 @@ func TestBackupFolderMovesTheBackupsAndRestartsTheService(t *testing.T) {
 	if exit != 0 || data["restarted"] != true || data["folder"] != target || !strings.Contains(diagnostics, "Restarting the service") {
 		t.Fatalf("exit %d: %s %s", exit, out, diagnostics)
 	}
-	if info, err := os.Stat(target); err != nil || info.Mode().Perm() != 0o700 {
+	if info, err := os.Stat(target); err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o700) {
 		t.Fatalf("the folder is made private: %v %v", info, err)
 	}
 	if !w.fake.Called("bootout") || !w.fake.Running {
 		t.Fatalf("it must stop and start the service: %v", w.fake.Calls)
 	}
 	config, _ := os.ReadFile(filepath.Join(w.data, "config.json"))
-	if !strings.Contains(string(config), `"backupDir": "`+target+`"`) || !strings.Contains(string(config), `"port"`) {
+	var parsedConfig map[string]any
+	if err := json.Unmarshal(config, &parsedConfig); err != nil || parsedConfig["backupDir"] != target || parsedConfig["port"] == nil {
 		t.Fatalf("the setting is kept beside the port: %s", config)
 	}
 	if exit, out, _ = w.run("backup", "folder", "--format", "text"); !strings.Contains(out, "Backups are kept in "+target) {
@@ -594,11 +600,13 @@ func TestTheInstalledCommandLineFindsTheServiceAndTheOwnerKeyByItself(t *testing
 		t.Fatalf("a token must win over the key file: %q", credential)
 	}
 	// A key file other users can read is refused, not used.
-	if err := os.Chmod(filepath.Join(w.data, "owner.key"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := api.CredentialFromEnvironment(none); err == nil || !strings.Contains(err.Error(), "chmod 600") || strings.Contains(err.Error(), installKey) {
-		t.Fatalf("an open key file: %v", err)
+	if runtime.GOOS != "windows" {
+		if err := os.Chmod(filepath.Join(w.data, "owner.key"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := api.CredentialFromEnvironment(none); err == nil || !strings.Contains(err.Error(), "chmod 600") || strings.Contains(err.Error(), installKey) {
+			t.Fatalf("an open key file: %v", err)
+		}
 	}
 	// A development build never reads it.
 	buildinfo.Channel = "development"
@@ -616,9 +624,9 @@ func TestVersionAndHelpSayWhichBuildThisIs(t *testing.T) {
 	if strings.TrimSpace(out) != "rastrata "+buildinfo.Version+" ("+api.Version+")" {
 		t.Fatalf("%q", out)
 	}
-	_, help, _ := w.run("help")
-	if !strings.Contains(help, "Start the Bun service separately") {
-		t.Error("a development build tells a developer how to start the service")
+	_, help, _ := w.run("help", "all")
+	if strings.Contains(help, "bun run dev:api") {
+		t.Error("help all must not expose repo-internal bun run dev:api")
 	}
 	for _, name := range []string{"install", "start", "stop", "status", "logs", "open", "doctor", "update", "uninstall", "backup folder"} {
 		if !strings.Contains(help, "  "+name+" ") {
@@ -627,7 +635,7 @@ func TestVersionAndHelpSayWhichBuildThisIs(t *testing.T) {
 	}
 	buildinfo.Channel = "installed"
 	t.Cleanup(func() { buildinfo.Channel = "development" })
-	_, help, _ = w.run("help")
+	_, help, _ = w.run("help", "all")
 	if strings.Contains(help, "bun run dev:api") || !strings.Contains(help, "login service") {
 		t.Errorf("the installed build says it is a login service: %s", help)
 	}

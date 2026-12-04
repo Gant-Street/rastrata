@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -27,6 +29,9 @@ func recordingTool(t *testing.T, directory string) (script, record string) {
 }
 
 func TestInstalledRestoreKnowsWhereTheBookAndItsBackupsAre(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX shell script test helper requires Unix")
+	}
 	w := newInstallWorld(t)
 	script, record := recordingTool(t, w.home)
 	t.Setenv("RASTRATA_TOOL", script)
@@ -63,7 +68,11 @@ func TestInstalledRestoreKnowsWhereTheBookAndItsBackupsAre(t *testing.T) {
 
 	// A backup folder moved with the settings file is the one it looks in.
 	elsewhere := filepath.Join(w.home, "another drive")
-	if err := os.WriteFile(filepath.Join(w.data, "config.json"), []byte(`{"port": `+portOf(w)+`, "backupDir": "`+elsewhere+`"}`), 0o600); err != nil {
+	cfgBytes, err := json.Marshal(map[string]any{"port": w.server.Port(), "backupDir": elsewhere})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(w.data, "config.json"), cfgBytes, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if exit, _, _ := w.run("restore", "latest", "--replace"); exit != 0 {
@@ -87,6 +96,9 @@ func TestInstalledRestoreKnowsWhereTheBookAndItsBackupsAre(t *testing.T) {
 }
 
 func TestDevelopmentRestoreStillNeedsToBeToldWhere(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX shell script test helper requires Unix")
+	}
 	w := newInstallWorld(t)
 	script, _ := recordingTool(t, w.home)
 	t.Setenv("RASTRATA_TOOL", script)
@@ -117,10 +129,12 @@ func TestTheInstalledRestoreRunsTheToolInsideTheServiceExecutable(t *testing.T) 
 		t.Fatalf("%v %v", command, err)
 	}
 	// A file that is not executable is not the service.
-	if err := os.Chmod(beside, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if command, err := toolCommand(); err == nil && len(command) > 0 && command[0] == beside {
-		t.Fatalf("a file that cannot run was chosen: %v", command)
+	if runtime.GOOS != "windows" {
+		if err := os.Chmod(beside, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if command, err := toolCommand(); err == nil && len(command) > 0 && command[0] == beside {
+			t.Fatalf("a file that cannot run was chosen: %v", command)
+		}
 	}
 }

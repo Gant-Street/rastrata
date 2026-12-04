@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -57,23 +58,26 @@ func TestCredentialProblemsAreExplainedWithoutEchoingTheValue(t *testing.T) {
 		t.Fatalf("bad token message: %v", err)
 	}
 	// A token in the owner-key file, a key in the token variable, and loose permissions are all refused.
-	for name, setup := range map[string]func() map[string]string{
+	cases := map[string]func() map[string]string{
 		"a token where the owner key belongs": func() map[string]string {
 			return map[string]string{OwnerKeyFileVariable: writeKey(t, testToken, 0o600)}
 		},
 		"a key where the token belongs": func() map[string]string { return map[string]string{TokenVariable: testOwnerKey} },
-		"a group-readable owner key file": func() map[string]string {
-			return map[string]string{OwnerKeyFileVariable: writeKey(t, testOwnerKey, 0o640)}
-		},
-		"a world-readable owner key file": func() map[string]string {
-			return map[string]string{OwnerKeyFileVariable: writeKey(t, testOwnerKey, 0o644)}
-		},
 		"a missing owner key file": func() map[string]string {
 			return map[string]string{OwnerKeyFileVariable: filepath.Join(t.TempDir(), "missing")}
 		},
 		"a directory instead of the key file": func() map[string]string { return map[string]string{OwnerKeyFileVariable: t.TempDir()} },
 		"an empty owner key file":             func() map[string]string { return map[string]string{OwnerKeyFileVariable: writeKey(t, "\n", 0o600)} },
-	} {
+	}
+	if runtime.GOOS != "windows" {
+		cases["a group-readable owner key file"] = func() map[string]string {
+			return map[string]string{OwnerKeyFileVariable: writeKey(t, testOwnerKey, 0o640)}
+		}
+		cases["a world-readable owner key file"] = func() map[string]string {
+			return map[string]string{OwnerKeyFileVariable: writeKey(t, testOwnerKey, 0o644)}
+		}
+	}
+	for name, setup := range cases {
 		got, err := CredentialFromEnvironment(environment(setup()))
 		if err == nil || got != "" {
 			t.Errorf("%s: accepted (%q)", name, got)

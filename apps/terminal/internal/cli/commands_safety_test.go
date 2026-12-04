@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -142,7 +143,7 @@ func TestRestoreRejectsMisuseBeforeRunningAnything(t *testing.T) {
 		{"restore", "latest"},
 		{"restore", "latest", "--to"},
 		{"restore", "latest", "--to", "x.sqlite", "--bogus"},
-		{"restore", "--replace", "latest", "--to", "x.sqlite"},
+		{"restore", "--replace=maybe", "latest", "--to", "x.sqlite"},
 		{"restore", "latest", "--to", "x.sqlite", "--quick=maybe"},
 		{"import-export", "dir"},
 		{"export", "verify"},
@@ -167,6 +168,9 @@ func fakeTool(t *testing.T, code string) string {
 }
 
 func TestRestoreRunsTheToolWithItsArgumentsAndPassesItsExitCodeThrough(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX shell script test helper requires Unix")
+	}
 	for _, code := range []string{"0", "3", "4"} {
 		t.Setenv("RASTRATA_TOOL", fakeTool(t, code))
 		var out, diagnostics bytes.Buffer
@@ -193,6 +197,9 @@ func strconvAtoi(value string) int {
 }
 
 func TestImportExportAndExportVerifyRunTheTool(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX shell script test helper requires Unix")
+	}
 	t.Setenv("RASTRATA_TOOL", fakeTool(t, "0"))
 	var out bytes.Buffer
 	exit := Runner{Output: &out, Diagnostics: &bytes.Buffer{}}.Run(context.Background(), []string{"import-export", "/exports/x", "--to", "/data/new.sqlite"})

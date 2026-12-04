@@ -10,6 +10,7 @@ import (
 	"math"
 	"net/http"
 	"os"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -257,7 +258,7 @@ func (d Doctor) dataCheck(location Location) []Check {
 		status, fix = StatusFail, "Move your books to a directory you own and set RASTRATA_DATA_DIR to it."
 		problems = append(problems, "it belongs to another user")
 	}
-	if mode := info.Mode().Perm(); mode&0o077 != 0 {
+	if mode := info.Mode().Perm(); runtime.GOOS != "windows" && mode&0o077 != 0 {
 		if status == StatusOK {
 			status, fix = StatusWarn, fmt.Sprintf("chmod 700 '%s'", paths.Directory)
 		}
@@ -319,7 +320,7 @@ func (d Doctor) lockChecks(ctx context.Context, location Location, answering boo
 	if err != nil {
 		return []Check{fail("Owner lock", fmt.Sprintf("There is no owner key at %s. The service makes one the first time it starts.", path), "Run rastrata start.")}, ""
 	}
-	if mode := info.Mode().Perm(); mode&0o077 != 0 {
+	if mode := info.Mode().Perm(); runtime.GOOS != "windows" && mode&0o077 != 0 {
 		return []Check{fail("Owner lock", fmt.Sprintf("The owner key file %s can be read by other users (mode %04o), so the lock protects nothing.", path, mode),
 			fmt.Sprintf("chmod 600 '%s'", path))}, ""
 	}

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -46,6 +47,9 @@ func environment(values map[string]string) Environment {
 }
 
 func TestVectorsAgreeWithTheServiceTwin(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX path vectors are for macOS and Linux local services")
+	}
 	for _, item := range loadVectors(t) {
 		t.Run(item.Name, func(t *testing.T) {
 			home := item.Home
@@ -85,6 +89,9 @@ func TestVectorsAgreeWithTheServiceTwin(t *testing.T) {
 }
 
 func TestHomeComesFromTheEnvironmentWhenNotGiven(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX home path resolution is for macOS and Linux local services")
+	}
 	paths, err := Resolve(environment(map[string]string{"HOME": "/Users/ada"}), "darwin", nil, nil)
 	if err != nil || paths.Directory != "/Users/ada/Library/Application Support/Rastrata" {
 		t.Fatalf("got %q, %v", paths.Directory, err)
@@ -96,6 +103,9 @@ func TestHomeComesFromTheEnvironmentWhenNotGiven(t *testing.T) {
 }
 
 func TestSettingsFileRoundTrip(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX absolute path settings vectors require Unix filepath semantics")
+	}
 	good := map[string]Settings{
 		`{}`:                                      {},
 		`{"port": 7300, "future": true}`:          {Port: 7300},
@@ -143,7 +153,11 @@ func TestLoadSettingsReadsTheFileOfTheDataDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	backup := filepath.Join(home, "elsewhere")
-	if err := os.WriteFile(paths.Config, []byte(`{"port": 7301, "backupDir": "`+backup+`"}`), 0o600); err != nil {
+	rawConfig, err := json.Marshal(map[string]any{"port": 7301, "backupDir": backup})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(paths.Config, rawConfig, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	paths, settings, err = LoadSettings(env, "linux", &home)

@@ -84,14 +84,6 @@ func (j *Journal) Retain(record Record) error {
 	}
 	return syncDirectory(j.Directory)
 }
-func syncDirectory(path string) error {
-	directory, err := os.Open(path)
-	if err != nil {
-		return err
-	}
-	defer directory.Close()
-	return directory.Sync()
-}
 func (j *Journal) SaveResponse(id, name string, raw []byte) error {
 	path, err := j.path(id, name)
 	if err != nil {

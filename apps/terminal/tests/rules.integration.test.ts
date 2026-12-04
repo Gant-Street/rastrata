@@ -253,7 +253,7 @@ test("an agent can find, test, create and manage a rule, and train the classifie
   expect(configured.json.data.config.minExamples).toBe(2);
 
   // Everything above is reachable by name in help, and unknown input is a usage error, not a guess.
-  const help = await cli(["help"]);
+  const help = await cli(["help", "all"]);
   expect(help.out).toContain("rules suggest");
   const bad = await cli(["rules", "create", "--name", "X", "--regex", ".*"]);
   expect(bad.exit).toBe(2);

@@ -6,9 +6,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/charmbracelet/x/term"
 
 	"github.com/Gant-Street/rastrata/apps/terminal/internal/api"
 )
@@ -33,14 +36,14 @@ import (
 //	rastrata bankfeed settings [--daily true|false] [--at HH:MM]
 //	rastrata bankfeed disconnect --yes
 func init() {
-	Register(Command{Name: "bankfeed connect", Summary: "Bank feed: connect the SimpleFIN Bridge. The one-time setup token is read from standard input or --token-file, never an argument, so it is not in `ps` or your shell history [--token-file FILE]", Run: runBankfeedConnect})
-	Register(Command{Name: "bankfeed accounts", Summary: "Bank feed: ask the Bridge which accounts it lists (one request of its ~24 a day) and whether each is linked", Run: runBankfeedAccounts})
-	Register(Command{Name: "bankfeed link", Summary: "Bank feed: link a Bridge account to a chart account, with the first day to read (default: the cutover date) --account ID --to ACCOUNT [--from DATE]", Run: runBankfeedLink})
-	Register(Command{Name: "bankfeed unlink", Summary: "Bank feed: stop reading a Bridge account; its imported lines stay --account ID", Run: runBankfeedUnlink})
-	Register(Command{Name: "bankfeed sync", Summary: "Bank feed: read new posted transactions of the linked accounts into the Inbox until caught up; stops when the day's request budget is spent [--once] [--budget-seconds N] [--account ID]", Run: runBankfeedSync})
-	Register(Command{Name: "bankfeed status", Summary: "Bank feed: connected or not (never the access URL), accounts and links, the last syncs, what needs you, requests used against the limit, feed balances [--books false]", Run: runBankfeedStatus})
-	Register(Command{Name: "bankfeed settings", Summary: "Bank feed: the optional daily sync inside the installed service (off by default) [--daily true|false] [--at HH:MM]", Run: runBankfeedSettings})
-	Register(Command{Name: "bankfeed disconnect", Summary: "Bank feed: delete the access URL file (imported lines, links and cursors are kept) --yes", Run: runBankfeedDisconnect})
+	Register(Command{Name: "bankfeed connect", Local: true, Summary: "Bank feed: connect SimpleFIN Bridge (read token from stdin or --token-file, never an argument) [--token-file FILE]", Run: runBankfeedConnect})
+	Register(Command{Name: "bankfeed accounts", Local: true, Summary: "Bank feed: ask the Bridge which accounts it lists (one request of its ~24 a day) and whether each is linked", Run: runBankfeedAccounts})
+	Register(Command{Name: "bankfeed link", Local: true, Summary: "Bank feed: link a Bridge account to a chart account, with the first day to read (default: the cutover date) --account ID --to ACCOUNT [--from DATE]", Run: runBankfeedLink})
+	Register(Command{Name: "bankfeed unlink", Local: true, Summary: "Bank feed: stop reading a Bridge account; its imported lines stay --account ID", Run: runBankfeedUnlink})
+	Register(Command{Name: "bankfeed sync", Local: true, Summary: "Bank feed: read new posted transactions of the linked accounts into the Inbox until caught up; stops when the day's request budget is spent [--once] [--budget-seconds N] [--account ID]", Run: runBankfeedSync})
+	Register(Command{Name: "bankfeed status", Local: true, Summary: "Bank feed: connected or not (never the access URL), accounts and links, the last syncs, what needs you, requests used against the limit, feed balances [--books false]", Run: runBankfeedStatus})
+	Register(Command{Name: "bankfeed settings", Local: true, Summary: "Bank feed: the optional daily sync inside the installed service (off by default) [--daily true|false] [--at HH:MM]", Run: runBankfeedSettings})
+	Register(Command{Name: "bankfeed disconnect", Local: true, Summary: "Bank feed: delete the access URL file (imported lines, links and cursors are kept) --yes", Run: runBankfeedDisconnect})
 }
 
 // maxBankfeedCalls bounds a catch-up so a stuck service cannot loop forever.
@@ -84,7 +87,7 @@ func bankfeedCall(r Runner, ctx context.Context, o Options, c *api.Client, opera
 		}
 		// The setup token's request is never kept, so there is nothing to resume.
 		if operation != "bankfeed.connect" {
-			fmt.Fprintf(r.Diagnostics, "Retaining %s for %s; use operations requests or operations resume after interruption.\n", operationID, operation)
+			r.announceRetained(o, operationID, operation)
 		}
 	}
 	return c.Call(ctx, operation, input, operationID)
@@ -121,15 +124,17 @@ func readSetupToken(r Runner, o Options) (string, int) {
 			if !info.Mode().IsRegular() {
 				return "", r.localError(o, "input_unavailable", "The token file is not a regular file.", 2)
 			}
-			if info.Mode().Perm()&0o077 != 0 {
+			if !api.IsPrivateFile(info) {
 				fmt.Fprintln(r.Diagnostics, "Warning: the token file can be read by other users. The setup token works once; delete the file when this is done.")
 			}
 		}
 		reader = file
-	} else if file, ok := r.Input.(*os.File); ok {
-		if info, err := file.Stat(); err == nil && info.Mode()&os.ModeCharDevice != 0 {
-			fmt.Fprintln(r.Diagnostics, "Paste the SimpleFIN setup token, press Enter, then Ctrl-D. It is read from here and not from the command line, so it is not in the process list or your shell history.")
+	} else if file, ok := r.Input.(*os.File); ok && term.IsTerminal(file.Fd()) {
+		eofKey := "Ctrl-D"
+		if runtime.GOOS == "windows" {
+			eofKey = "Ctrl-Z then Enter"
 		}
+		fmt.Fprintf(r.Diagnostics, "Paste the SimpleFIN setup token, press Enter, then %s. It is read from here and not from the command line, so it is not in the process list or your shell history.\n", eofKey)
 	}
 	if reader == nil {
 		return "", r.localError(o, "usage_error", "Give the setup token on standard input (for example `pbpaste | rastrata bankfeed connect`) or with --token-file FILE.", 2)
@@ -165,7 +170,7 @@ func runBankfeedConnect(r Runner, ctx context.Context, o Options, c *api.Client)
 		return failed
 	}
 	response, err := bankfeedCall(r, ctx, o, c, "bankfeed.connect", map[string]any{"setupToken": token})
-	if err == nil && o.Format == "text" {
+	if err == nil && r.wantsText(o) {
 		var result api.BankfeedConnectResult
 		if json.Unmarshal(response.Data, &result) == nil {
 			host := ""
@@ -194,7 +199,7 @@ func runBankfeedAccounts(r Runner, ctx context.Context, o Options, c *api.Client
 		return bankfeedUsage(r, o, problem, usage)
 	}
 	response, err := bankfeedCall(r, ctx, o, c, "bankfeed.accounts", map[string]any{})
-	if err == nil && o.Format == "text" {
+	if err == nil && r.wantsText(o) {
 		var result api.BankfeedAccountsResult
 		if json.Unmarshal(response.Data, &result) == nil {
 			printBankfeedAccounts(r.Output, result.Accounts)
@@ -223,7 +228,7 @@ func runBankfeedLink(r Runner, ctx context.Context, o Options, c *api.Client) in
 		input["startOn"] = from
 	}
 	response, err := bankfeedCall(r, ctx, o, c, "bankfeed.link", input)
-	if err == nil && o.Format == "text" {
+	if err == nil && r.wantsText(o) {
 		var result api.BankfeedLinkResult
 		if json.Unmarshal(response.Data, &result) == nil {
 			printBankfeedAccounts(r.Output, []api.BankfeedAccount{result.Account})
@@ -269,7 +274,7 @@ func runBankfeedStatus(r Runner, ctx context.Context, o Options, c *api.Client) 
 		input["books"] = books
 	}
 	response, err := bankfeedCall(r, ctx, o, c, "bankfeed.status", input)
-	if err == nil && o.Format == "text" {
+	if err == nil && r.wantsText(o) {
 		var status api.BankfeedStatus
 		if json.Unmarshal(response.Data, &status) == nil {
 			printBankfeedStatus(r.Output, status)
@@ -365,7 +370,7 @@ func runBankfeedSync(r Runner, ctx context.Context, o Options, c *api.Client) in
 	var last api.Response
 	for call := 1; call <= maxBankfeedCalls; call++ {
 		operationID := api.NewOperationID()
-		fmt.Fprintf(r.Diagnostics, "Retaining %s for bankfeed.sync; use operations requests or operations resume after interruption.\n", operationID)
+		r.announceRetained(o, operationID, "bankfeed.sync")
 		response, err := c.Call(ctx, "bankfeed.sync", input, operationID)
 		if err != nil {
 			return r.result(o, response, err, "")
@@ -390,7 +395,7 @@ func bankfeedSyncResult(r Runner, o Options, response api.Response, err error) i
 	}
 	var outcome api.BankfeedSyncResult
 	decoded := json.Unmarshal(response.Data, &outcome) == nil
-	if decoded && o.Format == "text" {
+	if decoded && r.wantsText(o) {
 		printBankfeedSync(r.Output, outcome)
 	} else if exit := r.result(o, response, nil, ""); exit != 0 {
 		return exit

@@ -46,7 +46,7 @@ func (c *Client) ConnectAgent(ctx context.Context, code, name string) (Connected
 		return ConnectedAgent{}, err
 	}
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("User-Agent", "rastrata-terminal/0.1")
+	request.Header.Set("User-Agent", userAgent())
 	response, err := c.HTTP.Do(request)
 	if err != nil {
 		return ConnectedAgent{}, c.Failure("connection_failed", ServiceUnavailable, "", true)
@@ -57,25 +57,7 @@ func (c *Client) ConnectAgent(ctx context.Context, code, name string) (Connected
 		return ConnectedAgent{}, c.Failure("response_invalid", "The service's answer to the code is incomplete or too large", "", false)
 	}
 	if response.StatusCode == http.StatusCreated {
-		var made struct {
-			Secret string `json:"secret"`
-			Key    struct {
-				ID        string   `json:"id"`
-				Name      string   `json:"name"`
-				Scopes    []string `json:"scopes"`
-				ExpiresAt string   `json:"expiresAt"`
-			} `json:"key"`
-			Workspace struct {
-				ID   string `json:"id"`
-				Name string `json:"name"`
-				Slug string `json:"slug"`
-			} `json:"workspace"`
-		}
-		if err := json.Unmarshal(raw, &made); err != nil || !IsAgentKey(made.Secret) {
-			// The code is used up and the key cannot be kept: say what to do about the key that was made.
-			return ConnectedAgent{}, c.Failure("response_invalid", "The service's answer to the code was not understood. If an agent now shows in your workspace's agent settings, disconnect it there, then get a new code.", "", false)
-		}
-		return ConnectedAgent{Key: made.Secret, KeyID: made.Key.ID, Name: made.Key.Name, Scopes: made.Key.Scopes, ExpiresAt: made.Key.ExpiresAt, WorkspaceID: made.Workspace.ID, WorkspaceName: made.Workspace.Name, WorkspaceSlug: made.Workspace.Slug}, nil
+		return c.decodeConnectedAgent(raw, "The service's answer to the code was not understood. If an agent now shows in your business's agent settings, disconnect it there, then get a new code.")
 	}
 	var refusal struct {
 		Code    string `json:"code"`
@@ -88,11 +70,41 @@ func (c *Client) ConnectAgent(ctx context.Context, code, name string) (Connected
 	}
 	message := refusal.Message
 	if message == "" || len(message) > 300 {
-		message = "The service did not accept the code. Get a new one in your workspace's agent settings."
+		message = "The service did not accept the code. Get a new one in your business's agent settings."
 	}
 	if response.StatusCode == http.StatusNotFound || response.StatusCode == http.StatusMethodNotAllowed {
-		return ConnectedAgent{}, c.Failure("connect_unavailable", "This address does not take a code from a workspace's agent settings. The code is for "+c.Endpoint+" only if that is where your workspace is; a hosted workspace is at https://app.rastrata.com.", "", false)
+		return ConnectedAgent{}, c.Failure("connect_unavailable", "This address does not take a code from a business's agent settings. The code is for "+c.Endpoint+" only if that is where your books are; hosted books are at https://app.rastrata.com.", "", false)
 	}
 	retryable := response.StatusCode == http.StatusTooManyRequests || response.StatusCode >= 500 || response.StatusCode == http.StatusConflict
 	return ConnectedAgent{}, c.Failure(code, message, "", retryable)
+}
+
+func (c *Client) decodeConnectedAgent(raw []byte, invalidMessage string) (ConnectedAgent, error) {
+	var made struct {
+		Secret string `json:"secret"`
+		Key    struct {
+			ID        string   `json:"id"`
+			Name      string   `json:"name"`
+			Scopes    []string `json:"scopes"`
+			ExpiresAt string   `json:"expiresAt"`
+		} `json:"key"`
+		Workspace struct {
+			ID   string `json:"id"`
+			Name string `json:"name"`
+			Slug string `json:"slug"`
+		} `json:"workspace"`
+	}
+	if err := json.Unmarshal(raw, &made); err != nil || !IsAgentKey(made.Secret) {
+		return ConnectedAgent{}, c.Failure("response_invalid", invalidMessage, "", false)
+	}
+	return ConnectedAgent{
+		Key:           made.Secret,
+		KeyID:         made.Key.ID,
+		Name:          made.Key.Name,
+		Scopes:        made.Key.Scopes,
+		ExpiresAt:     made.Key.ExpiresAt,
+		WorkspaceID:   made.Workspace.ID,
+		WorkspaceName: made.Workspace.Name,
+		WorkspaceSlug: made.Workspace.Slug,
+	}, nil
 }

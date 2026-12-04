@@ -14,7 +14,13 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/Gant-Street/rastrata/apps/terminal/internal/buildinfo"
 )
+
+func userAgent() string {
+	return "rastrata-cli/" + buildinfo.Version
+}
 
 type Request struct {
 	Version     string          `json:"version"`
@@ -90,7 +96,7 @@ var retainsNoRequest = map[string]bool{"bankfeed.connect": true}
 
 // ServiceUnavailable is what a connection that failed says to do about it. The installed command
 // line replaces it with the commands that look after the installed service.
-var ServiceUnavailable = "Application service unavailable; start bun run dev:api and check the endpoint"
+var ServiceUnavailable = "Application service unavailable; check that the service is running and verify the endpoint"
 
 func New(endpoint, bookID, journalDirectory string) (*Client, error) {
 	u, err := url.Parse(endpoint)
@@ -189,7 +195,7 @@ func (c *Client) send(ctx context.Context, name string, body []byte, operationID
 		return Response{}, err
 	}
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("User-Agent", "rastrata-terminal/0.1")
+	request.Header.Set("User-Agent", userAgent())
 	response, err := c.do(ctx, func() (*http.Request, error) {
 		again := request.Clone(ctx)
 		again.Body = io.NopCloser(bytes.NewReader(body))
@@ -245,7 +251,7 @@ func (c *Client) Resume(ctx context.Context, id string) (Response, error) {
 		return Response{}, c.Failure("book_scope_mismatch", "Retained request belongs to another endpoint or book", id, false)
 	}
 	if record.WorkspaceID != "" && record.WorkspaceID != c.WorkspaceID {
-		return Response{}, c.Failure("workspace_scope_mismatch", "Retained request belongs to another workspace ("+record.WorkspaceID+"); pass --workspace "+record.WorkspaceID+" to resume it", id, false)
+		return Response{}, c.Failure("workspace_scope_mismatch", "Retained request belongs to another business ("+record.WorkspaceID+"); pass --workspace "+record.WorkspaceID+" to resume it", id, false)
 	}
 	// Always send the retained bytes, never rebuild a command from current state.
 	return c.send(ctx, record.Name, record.Body, record.OperationID, true)
@@ -265,7 +271,7 @@ func (c *Client) DownloadEvidence(ctx context.Context, sha256 string) (data []by
 		if err != nil {
 			return nil, err
 		}
-		request.Header.Set("User-Agent", "rastrata-terminal/0.1")
+		request.Header.Set("User-Agent", userAgent())
 		return request, nil
 	})
 	if err != nil {
@@ -307,7 +313,7 @@ func (c *Client) DownloadExport(ctx context.Context, exportID string) ([]byte, e
 		if err != nil {
 			return nil, err
 		}
-		request.Header.Set("User-Agent", "rastrata-terminal/0.1")
+		request.Header.Set("User-Agent", userAgent())
 		return request, nil
 	})
 	if err != nil {

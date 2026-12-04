@@ -46,7 +46,8 @@ export function brandFiles(): BrandFile[] {
     path: "apps/marketing/public/email/rastrata-wordmark.png",
     content: wordmarkPng(4),
   });
-  // The web application's tab icon.
+  // The web application's tab and touch icons.
   files.push({ path: "apps/web/favicon.svg", content: tileSvg("orange") });
+  files.push({ path: "apps/web/apple-touch-icon.png", content: tilePng("orange", 180) });
   return files;
 }

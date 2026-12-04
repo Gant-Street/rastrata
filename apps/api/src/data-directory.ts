@@ -181,11 +181,14 @@ export function parsePort(value: string, source: string): number {
   return Number(value);
 }
 
-/** The port the service listens on: RASTRATA_API_PORT, else the settings file, else the default. */
+/** The port the service listens on: RASTRATA_API_PORT, else the settings file, else PaaS PORT, else the default. */
 export function resolvePort(env: Environment, settings: ServiceSettings = {}): number {
   const fromEnvironment = env.RASTRATA_API_PORT?.trim();
   if (fromEnvironment) return parsePort(fromEnvironment, "RASTRATA_API_PORT");
-  return settings.port ?? DEFAULT_PORT;
+  if (settings.port !== undefined) return settings.port;
+  const fromPlatform = env.PORT?.trim();
+  if (fromPlatform) return parsePort(fromPlatform, "PORT");
+  return DEFAULT_PORT;
 }
 
 export function parseSettings(text: string, path: string): ServiceSettings {

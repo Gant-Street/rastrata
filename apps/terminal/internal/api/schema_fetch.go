@@ -17,7 +17,7 @@ func (c *Client) Schema(ctx context.Context) (Contract, error) {
 		if err != nil {
 			return nil, err
 		}
-		request.Header.Set("User-Agent", "rastrata-terminal/0.1")
+		request.Header.Set("User-Agent", userAgent())
 		return request, nil
 	})
 	if err != nil {

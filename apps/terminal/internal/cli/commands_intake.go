@@ -203,7 +203,7 @@ func runIntakeScan(r Runner, ctx context.Context, o Options, c *api.Client) int 
 	if o.Flags["record"] != "false" {
 		recordScanFriction(ctx, r, c, walked.Root, merged)
 	}
-	if o.Format == "text" {
+	if r.wantsText(o) {
 		printScanTable(r.Output, merged, skipped, walked.Truncated)
 		return 0
 	}

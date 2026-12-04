@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -39,24 +38,21 @@ func init() {
 	Register(Command{Name: "install", Offline: true, Local: true, Summary: "Install the login service: Rastrata starts when you log in and restarts if it stops [--port N] [--data-dir DIR]", Run: runInstall})
 	Register(Command{Name: "start", Offline: true, Local: true, Summary: "Start the installed service and wait until it answers", Run: runStart})
 	Register(Command{Name: "stop", Offline: true, Local: true, Summary: "Stop the installed service (it takes a last backup first, and starts again at your next login)", Run: runStop})
-	Register(Command{Name: "status", Offline: true, Local: true, Summary: "Is the service running, at which address, which release, and where the data is", Run: runStatus})
+	Register(Command{Name: "status", Offline: true, Summary: "Show active business and connection status (or local service status)", Run: runStatus})
 	Register(Command{Name: "logs", Offline: true, Local: true, Summary: "Show what the service has logged [--lines N] [--follow] [--stdio]", Run: runLogs})
-	Register(Command{Name: "open", Offline: true, Local: true, Summary: "Open Rastrata in your browser, starting the service if needed [--print] [--no-start]", Run: runOpen})
-	Register(Command{Name: "doctor", Offline: true, Local: true, Summary: "Check the install: version, port, data directory, owner lock, backups, and whether the service answers", Run: runDoctor})
-	Register(Command{Name: "update", Offline: true, Local: true, Summary: "Install a newer package over this one, with no network: update --from rastrata-VERSION-OS-ARCH.tar.gz [--allow-downgrade]", Run: runUpdate})
-	Register(Command{Name: "uninstall", Offline: true, Local: true, Summary: "Remove the login item and the programs; your books and backups are kept", Run: runUninstall})
+	Register(Command{Name: "open", Offline: true, Summary: "Open Rastrata in your browser [--print]", Run: runOpen})
+	Register(Command{Name: "doctor", Offline: true, Summary: "Check CLI health, PATH, credentials, and connectivity (or local service health)", Run: runDoctor})
+	Register(Command{Name: "update", Offline: true, Summary: "Update the rastrata CLI to the latest release [--check] [--force]", Run: runUpdate})
+	Register(Command{Name: "uninstall", Offline: true, Summary: "Remove the rastrata CLI binary [--purge] [--yes|-y] [--dry-run]", Run: runUninstall})
 	Register(Command{Name: "backup folder", Offline: true, Local: true, Summary: "Keep backups on another drive: backup folder PATH (no PATH shows the folder; --reset returns to the default)", Run: runBackupFolder})
 }
 
 // systemFactory is the machine the commands act on; tests replace it.
 var systemFactory = svc.DefaultSystem
 
-// startCommand is how to start the service: the development service is started from the repository.
+// startCommand is how to start the local service.
 func startCommand() string {
-	if buildinfo.Installed() {
-		return "rastrata start"
-	}
-	return "bun run dev:api"
+	return "rastrata start"
 }
 
 func init() { configureForBuild() }
@@ -106,12 +102,12 @@ func defaultEndpoint() string {
 // serviceHelp is the sentence of the help text about starting the service.
 func serviceHelp() string {
 	if buildinfo.CommandLineOnly() {
-		return "This is the command line on its own: your books are in your workspace at " + hostedEndpoint + "/, and nothing runs on this computer.\n"
+		return "Your books live at " + hostedEndpoint + "/; nothing runs on this computer.\n"
 	}
 	if buildinfo.Installed() {
 		return "Rastrata runs as a login service on this computer: rastrata status, doctor, logs, stop and start\nmanage it, and the command line reads the owner key from your data directory by itself.\n"
 	}
-	return "Start the Bun service separately: bun run dev:api. "
+	return "Connect to your local service at http://127.0.0.1:4010 or to " + hostedEndpoint + ".\n"
 }
 
 // endpointHelp is the help text's line for --endpoint.
@@ -125,9 +121,11 @@ func endpointHelp() string {
 // accessHelp is the paragraph of the help text about credentials.
 func accessHelp() string {
 	if buildinfo.CommandLineOnly() {
-		return "To connect an agent, run 'connect CODE' in the folder it works in, with the code from your workspace's agent settings: it keeps the agent's\naccess for that folder and writes its instructions there. RASTRATA_TOKEN, when set, is used instead (a token that starts rsa_).\nRASTRATA_API_URL is the workspace's address, " + hostedEndpoint + " unless you set another.\n"
+		return "Sign in with 'rastrata login' (browser) or 'rastrata connect CODE' (one-time code from agent settings).\n" +
+			"Add agent instructions to a project folder with 'rastrata agent init' or 'rastrata login --agent all'.\n" +
+			"For CI or headless scripts, set RASTRATA_TOKEN (starts with rsa_) and optionally RASTRATA_API_URL.\n"
 	}
-	return "With no credentials the CLI acts as the owner of an open service. An agent should be given only a token: run 'connect' in the folder it\nworks in (with the code from a hosted workspace's agent settings, or with no code for the service on this computer), or set RASTRATA_TOKEN\n(create one with 'tokens create', set up the agent with 'agent init'). RASTRATA_OWNER_KEY_FILE names the\nowner key file of a service started with the same variable; RASTRATA_TOKEN wins when both are set.\n"
+	return "With no credentials the CLI acts as the owner of an open service. An agent should be given only a token: run 'login' or 'connect' in the folder it\nworks in (with the code from a hosted business's agent settings, or with no code for the service on this computer), or set RASTRATA_TOKEN\n(create one with 'tokens create', set up the agent with 'agent init'). RASTRATA_OWNER_KEY_FILE names the\nowner key file of a service started with the same variable; RASTRATA_TOKEN wins when both are set.\n"
 }
 
 // The waits. A service that has to stop takes a last backup first.
@@ -150,6 +148,9 @@ func installFlagProblem(o Options, allowed, valued []string, booleans ...string)
 	sort.Strings(names)
 	for _, name := range names {
 		if !known[name] {
+			if match := closestMatch(name, allowed); match != "" {
+				return fmt.Sprintf("unknown option --%s; did you mean \"--%s\"?", name, match)
+			}
 			return "unknown option --" + name
 		}
 	}
@@ -167,24 +168,6 @@ func installFlagProblem(o Options, allowed, valued []string, booleans ...string)
 	return ""
 }
 
-func isTerminal(w io.Writer) bool {
-	file, ok := w.(*os.File)
-	if !ok {
-		return false
-	}
-	info, err := file.Stat()
-	return err == nil && info.Mode()&os.ModeCharDevice != 0
-}
-
-// wantsText says whether to write for a person: --format text asks for it, --format json refuses
-// it, and with neither the output is text when it goes to a terminal.
-func (r Runner) wantsText(o Options) bool {
-	if o.FormatGiven {
-		return o.Format == "text"
-	}
-	return isTerminal(r.Output)
-}
-
 // installResult prints a finished command: the text for a person, or the JSON envelope.
 func (r Runner) installResult(o Options, data any, text string) {
 	if r.wantsText(o) {
@@ -196,7 +179,11 @@ func (r Runner) installResult(o Options, data any, text string) {
 }
 
 func usageFor(r Runner, o Options, problem, usage string) int {
-	return r.localError(o, "usage_error", problem+". Use "+usage, 2)
+	sep := ". "
+	if strings.HasSuffix(problem, "?") || strings.HasSuffix(problem, ".") {
+		sep = " "
+	}
+	return r.localError(o, "usage_error", problem+sep+"Use "+usage, 2)
 }
 
 // serviceProblem is the exit for an install that cannot do what was asked: not a mistake in the
@@ -447,7 +434,10 @@ type statusReport struct {
 	BookError   string   `json:"bookError,omitempty"`
 }
 
-func runStatus(r Runner, ctx context.Context, o Options, _ *api.Client) int {
+func runStatus(r Runner, ctx context.Context, o Options, c *api.Client) int {
+	if buildinfo.CommandLineOnly() {
+		return runHostedStatus(r, ctx, o, c)
+	}
 	if len(o.Args) != 1 || len(o.Flags) > 0 {
 		return usageFor(r, o, "status takes no arguments or options", "status")
 	}
@@ -562,6 +552,32 @@ func runLogs(r Runner, ctx context.Context, o Options, _ *api.Client) int {
 // ---- open ---------------------------------------------------------------------------------
 
 func runOpen(r Runner, ctx context.Context, o Options, _ *api.Client) int {
+	if buildinfo.CommandLineOnly() {
+		const usage = "open [--print]"
+		if problem := installFlagProblem(o, []string{"print"}, nil, "print"); problem != "" {
+			return usageFor(r, o, problem, usage)
+		}
+		if len(o.Args) != 1 {
+			return usageFor(r, o, "open takes no arguments", usage)
+		}
+		target := hostedEndpoint
+		if o.EndpointGiven {
+			target = strings.TrimRight(o.Endpoint, "/")
+		} else if conn, err := connectionHere(o); err == nil && conn != nil && conn.Endpoint != "" {
+			target = strings.TrimRight(conn.Endpoint, "/")
+		}
+		address := target + "/"
+		if o.Flags["print"] == "true" {
+			r.installResult(o, map[string]any{"address": address}, address)
+			return 0
+		}
+		if err := openBrowser(address); err != nil {
+			r.installResult(o, map[string]any{"address": address, "opened": false}, "Could not start a browser. Open this address yourself: "+address)
+			return 0
+		}
+		r.installResult(o, map[string]any{"address": address, "opened": true}, "Opening "+address)
+		return 0
+	}
 	const usage = "open [--print] [--no-start]"
 	if problem := installFlagProblem(o, []string{"print", "no-start"}, nil, "print", "no-start"); problem != "" {
 		return usageFor(r, o, problem, usage)
@@ -608,6 +624,9 @@ func runOpen(r Runner, ctx context.Context, o Options, _ *api.Client) int {
 // ---- doctor -------------------------------------------------------------------------------
 
 func runDoctor(r Runner, ctx context.Context, o Options, _ *api.Client) int {
+	if buildinfo.CommandLineOnly() {
+		return runHostedDoctor(r, ctx, o)
+	}
 	if len(o.Args) != 1 || len(o.Flags) > 0 {
 		return usageFor(r, o, "doctor takes no arguments or options", "doctor")
 	}
@@ -701,6 +720,9 @@ func backupBeforeUpdate(o Options, location svc.Location) func(context.Context) 
 }
 
 func runUpdate(r Runner, ctx context.Context, o Options, _ *api.Client) int {
+	if buildinfo.CommandLineOnly() {
+		return runHostedUpdate(r, ctx, o)
+	}
 	const usage = "update --from rastrata-VERSION-OS-ARCH.tar.gz [--allow-downgrade]"
 	if problem := installFlagProblem(o, []string{"from", "allow-downgrade"}, []string{"from"}, "allow-downgrade"); problem != "" {
 		return usageFor(r, o, problem, usage)
@@ -737,6 +759,9 @@ func runUpdate(r Runner, ctx context.Context, o Options, _ *api.Client) int {
 // ---- uninstall ----------------------------------------------------------------------------
 
 func runUninstall(r Runner, ctx context.Context, o Options, _ *api.Client) int {
+	if buildinfo.CommandLineOnly() {
+		return runHostedUninstall(r, ctx, o)
+	}
 	if len(o.Args) != 1 || len(o.Flags) > 0 {
 		return usageFor(r, o, "uninstall takes no arguments or options", "uninstall")
 	}

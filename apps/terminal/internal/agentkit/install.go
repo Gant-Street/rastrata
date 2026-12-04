@@ -121,10 +121,10 @@ func Init(options Options) (Result, error) {
 		}
 	}
 	result.Notes = append(result.Notes,
-		"Give the agent its token in the environment variable "+TokenVariable+" (create one with: rastrata tokens create --label NAME --preset draft). Do not put the token in a file in the project.",
+		"Connect this folder with: rastrata login (or set "+TokenVariable+" in the agent's environment). Do not put credentials in a file in the project.",
 		"Check what an agent will be able to do with: rastrata agent status")
 	if options.MCP {
-		result.Notes = append(result.Notes, "The MCP entry points at "+options.MCPURL+", which needs the MCP server running (bun run dev:mcp). The command line works without it.")
+		result.Notes = append(result.Notes, "The MCP entry points at "+options.MCPURL+". The command line works without MCP.")
 	}
 	return result, nil
 }
@@ -177,6 +177,7 @@ func withMarker(content string, frontmatter bool) string {
 // intact reports whether a file is exactly what a run of this command wrote: its marker is there
 // and the rest of the file still hashes to what the marker recorded.
 func intact(content string) bool {
+	content = normalizeLF(content)
 	lines := strings.SplitAfter(content, "\n")
 	for index, line := range lines {
 		if !strings.HasPrefix(line, fileMarker) {
@@ -190,20 +191,21 @@ func intact(content string) bool {
 }
 
 func writeManagedFile(options Options, agent Agent, relative, content string, frontmatter bool) File {
-	wanted := withMarker(content, frontmatter)
+	wanted := withMarker(normalizeLF(content), frontmatter)
 	full := filepath.Join(options.Dir, filepath.FromSlash(relative))
 	existing, exists, err := readIfExists(full)
 	if err != nil {
 		return record(options, agent, relative, "skipped", "could not read it: "+err.Error())
 	}
-	if exists && existing == wanted {
+	normalizedExisting := normalizeLF(existing)
+	if exists && normalizedExisting == wanted {
 		return record(options, agent, relative, "unchanged", "")
 	}
 	if exists && !options.Force {
-		if !strings.Contains(existing, fileMarker) {
+		if !strings.Contains(normalizedExisting, fileMarker) {
 			return record(options, agent, relative, "skipped", "a file already exists here that this command did not write; use --force to replace it")
 		}
-		if !intact(existing) {
+		if !intact(normalizedExisting) {
 			return record(options, agent, relative, "skipped", "it was edited after this command wrote it; use --force to replace it")
 		}
 	}
@@ -218,7 +220,7 @@ func writeManagedFile(options Options, agent Agent, relative, content string, fr
 
 // writeSection puts the runbook between markers in AGENTS.md, leaving everything else as it is.
 func writeSection(options Options, agent Agent, relative string) File {
-	body := AgentsSection()
+	body := normalizeLF(AgentsSection())
 	section := fmt.Sprintf("%s kit=%s sha256=%s -->\n%s%s\n", sectionBegin, KitDigest(), sum(body), body, sectionEnd)
 	full := filepath.Join(options.Dir, relative)
 	existing, exists, err := readIfExists(full)
@@ -234,11 +236,12 @@ func writeSection(options Options, agent Agent, relative string) File {
 	start := strings.Index(existing, sectionBegin)
 	if start < 0 {
 		// A blank line between the person's text and ours, without touching what they wrote.
+		normalized := normalizeLF(existing)
 		separator := ""
 		switch {
-		case !strings.HasSuffix(existing, "\n"):
+		case !strings.HasSuffix(normalized, "\n"):
 			separator = "\n\n"
-		case !strings.HasSuffix(existing, "\n\n"):
+		case !strings.HasSuffix(normalized, "\n\n"):
 			separator = "\n"
 		}
 		if err := write(options, relative, existing+separator+section); err != nil {
@@ -251,10 +254,10 @@ func writeSection(options Options, agent Agent, relative string) File {
 		return record(options, agent, relative, "skipped", "the Rastrata section has a start marker but no end marker; fix the file or remove the section, then run this again")
 	}
 	endAt += start + len(sectionEnd)
-	if existing[start:endAt] == strings.TrimSuffix(section, "\n") {
+	current := existing[start:endAt]
+	if normalizeLF(current) == strings.TrimSuffix(section, "\n") {
 		return record(options, agent, relative, "unchanged", "")
 	}
-	current := existing[start:endAt]
 	if !options.Force && !sectionIntact(current) {
 		return record(options, agent, relative, "skipped", "the Rastrata section was edited after this command wrote it; use --force to replace it")
 	}
@@ -266,6 +269,7 @@ func writeSection(options Options, agent Agent, relative string) File {
 }
 
 func sectionIntact(section string) bool {
+	section = normalizeLF(section)
 	firstLine, rest, found := strings.Cut(section, "\n")
 	if !found || !strings.HasPrefix(firstLine, sectionBegin) {
 		return false

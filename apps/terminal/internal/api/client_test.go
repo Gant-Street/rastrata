@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -80,7 +81,7 @@ func TestClientPersistsBeforeDispatchAndResumesExactBytes(t *testing.T) {
 		t.Fatal("conflicting request reached server")
 	}
 	info, err := os.Stat(client.Journal.Directory)
-	if err != nil || info.Mode().Perm() != 0700 {
+	if err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0700) {
 		t.Fatal("request journal must be private")
 	}
 }

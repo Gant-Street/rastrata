@@ -77,7 +77,7 @@ func runHistoryStatus(r Runner, ctx context.Context, o Options, c *api.Client) i
 		var status api.HistoryStatus
 		if json.Unmarshal(response.Data, &status) == nil {
 			w := r.Diagnostics
-			if o.Format == "text" {
+			if r.wantsText(o) {
 				w = r.Output
 			}
 			if !status.Configured {
@@ -112,7 +112,7 @@ func runHistoryStatus(r Runner, ctx context.Context, o Options, c *api.Client) i
 					}
 				}
 			}
-			if o.Format == "text" {
+			if r.wantsText(o) {
 				return 0
 			}
 		}

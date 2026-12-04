@@ -235,7 +235,7 @@ func (r Runner) writePack(ctx context.Context, o Options, c *api.Client, operati
 		"written": destination, "files": len(pack.Files), "manifestSha256": pack.ManifestSHA256, "checksToLookAt": attention,
 		"booksClosed": pack.Close.State,
 	})
-	fmt.Fprintf(r.Diagnostics, "Wrote %d files to %s. Rastrata books and reports; this %s is not tax advice and files nothing.\n", len(pack.Files), destination, what)
+	fmt.Fprintf(r.Diagnostics, "Wrote %d files to %s.\n", len(pack.Files), destination)
 	if pack.Close.Statement != "" {
 		fmt.Fprintf(r.Diagnostics, "%s\n", pack.Close.Statement)
 	}
@@ -352,7 +352,30 @@ func runTaxVerifyPack(r Runner, ctx context.Context, o Options, _ *api.Client) i
 	}
 	result, _ := json.Marshal(map[string]any{"checked": len(m.Files), "ok": len(problems) == 0, "problems": problems})
 	response := api.Response{Version: api.Version, BookID: o.BookID, OK: true, Data: result}
-	_ = json.NewEncoder(r.Output).Encode(response)
+	if r.wantsText(o) {
+		theme := newLedgerTheme(r.Output, o)
+		rule := theme.topRule()
+		state := fmt.Sprintf("Verified (%d files match manifest)", len(m.Files))
+		if len(problems) > 0 {
+			rule = theme.errorRule()
+			state = theme.errorCell(fmt.Sprintf("%d file problem(s)", len(problems)))
+		}
+		var b strings.Builder
+		b.WriteString(theme.renderKV("PACK VERIFICATION", cleanText(o.Args[2]), rule, [][2]string{
+			{"Status", state},
+			{"Files", fmt.Sprintf("%d", len(m.Files))},
+		}))
+		if len(problems) > 0 {
+			rows := make([][]string, 0, len(problems))
+			for _, p := range problems {
+				rows = append(rows, []string{cleanText(p.Path), cleanText(p.Reason)})
+			}
+			b.WriteString("\n\n" + theme.renderTable([]string{"FILE", "PROBLEM"}, rows, nil, nil))
+		}
+		writeStyled(r.Output, theme, b.String())
+	} else {
+		_ = json.NewEncoder(r.Output).Encode(response)
+	}
 	if len(problems) > 0 {
 		fmt.Fprintln(r.Diagnostics, errors.New("the pack does not match its manifest"))
 		return 3

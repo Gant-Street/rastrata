@@ -67,7 +67,7 @@ func TestTaxAccountantWritesAFolderThatVerifies(t *testing.T) {
 	if err != nil || string(data) != "Entry,Date,Narration,Account,Debit,Credit\r\n" {
 		t.Fatalf("the template was changed on the way to disk: %q %v", data, err)
 	}
-	if !strings.Contains(out, `"files":4`) || !strings.Contains(diagnostics, "accountant pack is not tax advice") {
+	if !strings.Contains(out, `"files":4`) || !strings.Contains(diagnostics, "Wrote 4 files") || strings.Contains(diagnostics, "not tax advice") {
 		t.Fatalf("summary or notice wrong: %s %q", out, diagnostics)
 	}
 	var input map[string]any

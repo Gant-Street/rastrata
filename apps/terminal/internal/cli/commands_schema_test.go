@@ -124,9 +124,9 @@ func TestSchemaOfAnOperationSaysWhetherItIsStable(t *testing.T) {
 }
 
 func TestHelpMarksEachOperationStableOrPreview(t *testing.T) {
-	_, out, _ := runSchema(t, "help")
+	_, out, _ := runSchema(t, "help", "all")
 	if !strings.Contains(out, "stable") || !strings.Contains(out, "preview") || !strings.Contains(out, "previews may change") {
-		t.Fatal("help should say which operations are stable")
+		t.Fatal("help all should say which operations are stable")
 	}
 }
 
@@ -169,8 +169,8 @@ func TestLiveCheckFindsAServiceThatBrokeTheFrozenContract(t *testing.T) {
 	if !strings.Contains(text, "drafts.create  was removed") || !strings.Contains(text, "journal.prepare permission changed from post to draft") {
 		t.Fatalf("findings: %s", text)
 	}
-	if !strings.Contains(diagnostics, "contract-policy.md") {
-		t.Fatalf("diagnostics should point to the policy: %s", diagnostics)
+	if strings.Contains(diagnostics, "docs/reference/") || !strings.Contains(diagnostics, "drafts.create") {
+		t.Fatalf("diagnostics should report the breaking finding without repo-internal paths: %s", diagnostics)
 	}
 }
 

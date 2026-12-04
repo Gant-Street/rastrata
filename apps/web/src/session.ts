@@ -95,14 +95,18 @@ export type SignInResult =
 const failed = (reason: "refused" | "limited" | "unsupported" | "unavailable", message: string) =>
   ({ ok: false, reason, message }) as const;
 
-/** Send the key. The answer is one of the results above; the key is in no message and is not kept. */
-export async function signIn(key: string, ask: Ask = fetch): Promise<SignInResult> {
+/** Send the key or self-hosted password. The answer is one of the results above; the secret is in no message and is not kept. */
+export async function signIn(
+  key: string,
+  ask: Ask = fetch,
+  mode: "owner-key" | "password" = "owner-key",
+): Promise<SignInResult> {
   let response: Response;
   try {
     response = await ask("/session/owner", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ key: key.trim() }),
+      body: JSON.stringify({ key: mode === "password" ? key : key.trim() }),
       cache: "no-store",
       signal: AbortSignal.timeout(15_000),
     });
@@ -111,7 +115,12 @@ export async function signIn(key: string, ask: Ask = fetch): Promise<SignInResul
   }
   if (response.ok) return { ok: true };
   if (response.status === 401)
-    return failed("refused", "That key was not accepted. Check it and try again.");
+    return failed(
+      "refused",
+      mode === "password"
+        ? "That password was not accepted. Check it and try again."
+        : "That key was not accepted. Check it and try again.",
+    );
   if (response.status === 429)
     return failed("limited", "Too many tries. Wait a minute and try again.");
   if (response.status === 404)

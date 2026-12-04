@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "bun src/main.ts",
+    "stdio": "bun src/stdio.ts",
     "build": "bun build --target=bun --outdir=dist src/main.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "bun test test",

@@ -24,11 +24,14 @@ export function SignInScreen(props: {
   readonly onSignedIn: () => void;
   /** Said above the key field: the service took the key and the browser did not keep the session. */
   readonly notice?: string | undefined;
+  /** Whether the service asks for a self-hosted password or a hosted owner key. */
+  readonly mode?: "owner-key" | "password" | undefined;
   readonly ask?: typeof fetch;
 }) {
   const [pending, setPending] = createSignal(false);
   const [problem, setProblem] = createSignal("");
   let form: HTMLFormElement | undefined;
+  const isPassword = () => props.mode === "password";
 
   const field = (within: HTMLFormElement) =>
     within.querySelector<HTMLInputElement>('input[name="key"]');
@@ -39,13 +42,13 @@ export function SignInScreen(props: {
     const sent = event.currentTarget as HTMLFormElement;
     const key = String(new FormData(sent).get("key") ?? "");
     if (key.trim() === "") {
-      setProblem("Enter the owner key.");
+      setProblem(isPassword() ? "Enter your password." : "Enter the owner key.");
       field(sent)?.focus();
       return;
     }
     setPending(true);
     setProblem("");
-    const result = await signIn(key, props.ask);
+    const result = await signIn(key, props.ask, isPassword() ? "password" : "owner-key");
     setPending(false);
     if (result.ok) {
       sent.reset();
@@ -66,7 +69,11 @@ export function SignInScreen(props: {
       closeOnInteractOutside={false}
       lead={<span aria-hidden="true">Rastrata</span>}
       title="Sign in"
-      description="Enter the owner key to open this book."
+      description={
+        isPassword()
+          ? "Enter your password to open this book."
+          : "Enter the owner key to open this book."
+      }
       initialFocusEl={() => (form ? field(form) : null)}
     >
       <form
@@ -83,7 +90,11 @@ export function SignInScreen(props: {
         <Show when={!problem() && props.notice}>
           <Notice tone="attention" role="status" title={props.notice ?? ""} />
         </Show>
-        <PasswordField label="Owner key" name="key" autocomplete="current-password" />
+        <PasswordField
+          label={isPassword() ? "Password" : "Owner key"}
+          name="key"
+          autocomplete="current-password"
+        />
         <Button type="submit" label="Sign in" pending={pending()} pendingLabel="Signing in…" />
       </form>
     </Dialog>

@@ -93,8 +93,8 @@ func TestTaxPackWritesAFolderAndSummarises(t *testing.T) {
 	if !strings.Contains(out, `"booksClosed":"open"`) || !strings.Contains(diagnostics, "No period in this range is closed") {
 		t.Fatalf("how final the pack is must be said: %s %q", out, diagnostics)
 	}
-	if !strings.Contains(diagnostics, "not tax advice") || !strings.Contains(diagnostics, "1 checks need a look") {
-		t.Fatalf("the notice and the checks must be said: %q", diagnostics)
+	if !strings.Contains(diagnostics, "Wrote 4 files") || !strings.Contains(diagnostics, "1 checks need a look") || strings.Contains(diagnostics, "not tax advice") {
+		t.Fatalf("the summary and checks must be said without defensive disclaimers: %q", diagnostics)
 	}
 	var input map[string]any
 	_ = json.Unmarshal(sent[0].Input, &input)

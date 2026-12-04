@@ -22,48 +22,52 @@ Your browser opens Rastrata. Sign in if asked, pick the business (if you belong 
 
 The connection appears under **Settings → Agents → Connected** under the application's name (**Claude**, **ChatGPT**, or **Claude Code**), expires in 90 days, and can be disconnected there at any time. Each connection is bound to one business; to work in a second business, add another connector and choose that business on the approval screen.
 
-## Connect a coding agent (CLI)
+Rastrata's MCP server is listed in the [Official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=rastrata) (`com.rastrata/rastrata`) and on Glama ([remote connector](https://glama.ai/mcp/connectors/com.rastrata.app/rastrata) and [open-source server](https://glama.ai/mcp/servers/Gant-Street/rastrata)).
+
+## Connect an agent (CLI)
 
 ### 1. Install the `rastrata` CLI
 
-Download the CLI for macOS or Linux from [rastrata.com/install](https://rastrata.com/install/), verify its checksum, and run the installer:
+Run the one-line installer (see [rastrata.com/install](https://rastrata.com/install/) for direct downloads and SHA-256 checksums):
+
+**macOS and Linux:**
 
 ```sh
-shasum -a 256 -c rastrata-cli-VERSION-OS-ARCH.tar.gz.sha256
-tar -xzf rastrata-cli-VERSION-OS-ARCH.tar.gz
-cd rastrata-cli-VERSION-OS-ARCH
-./install.sh
-rastrata version
+curl -fsSL https://rastrata.com/install.sh | sh
 ```
 
-The installer places `rastrata` in `~/.local/bin` and starts no background services.
+**Windows (PowerShell):**
 
-### 2. Choose an access level
+```powershell
+irm https://rastrata.com/install.ps1 | iex
+```
 
-Sign in at [app.rastrata.com](https://app.rastrata.com/), open **Settings → Agents**, select **Connect CLI**, and pick one of three access levels:
+Both installers verify the SHA-256 checksum, install `rastrata` into your user folder (`~/.local/bin` on macOS/Linux, `%LOCALAPPDATA%\Rastrata\bin` on Windows), need no administrator password, and start no background services. To upgrade later, run `rastrata update`. Run `rastrata doctor` any time to check your install, credentials, and connection.
+
+### 2. Sign in and connect your business
+
+Run `rastrata login` inside the folder where your agent works:
+
+```sh
+rastrata login
+```
+
+Your browser opens Rastrata. Sign in if asked, pick a business, and choose one of three access levels:
 
 - **Auto (full access)** *(default for owners and admins)*: sets up, imports, posts, corrects, reconciles, and closes periods. Every change is logged under the agent's name in **Reports → Activity**.
 - **Prepare, for my approval** *(default for members and accountants)*: reads and drafts entries; nothing posts until you accept it.
 - **Read only**: reads balances, transactions, and reports without changing anything.
 
-In every mode, agents can never connect other agents, invite members, change billing, or delete a business.
+In every mode, agents can never connect other agents, invite members, change billing, or delete a business. Once approved, `rastrata` stores a 90-day scoped credential privately on your machine (never in your repo). To add agent instructions for Claude Code, Codex, and opencode inside a project folder, pass `--agent all` or run `rastrata agent init`. Pass `--name "Claude Code on my laptop"` to label the connection.
 
-### 3. Run the connect command
-
-Select **Get command**, copy the one-time code, and run it inside the folder where your agent works:
-
-```sh
-rastrata connect R7K2-9QDM-4XHT
-```
-
-The command exchanges the 10-minute code for a 90-day scoped credential stored privately on your machine (never in your repo) and installs Rastrata's agent instructions for Claude Code, Codex, and opencode. Pass `--name "Claude Code on my laptop"` to label the connection.
+> **Headless or SSH session?** Open **Settings → Agents → Connect CLI**, copy the 10-minute one-time code, and run `rastrata connect R7K2-9QDM-4XHT`.
 
 ## Working across multiple businesses
 
 > **Tip:** Connect each business with `--alias` so one terminal and agent session can run bookkeeping across every business you own.
 
 ```sh
-rastrata connect CODE --alias acme-llc
+rastrata login --alias acme-llc
 rastrata workspaces
 rastrata --workspace acme-llc reports profit-loss
 rastrata disconnect acme-llc

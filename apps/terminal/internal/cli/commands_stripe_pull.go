@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/Gant-Street/rastrata/apps/terminal/internal/api"
+	"github.com/Gant-Street/rastrata/apps/terminal/internal/buildinfo"
 )
 
 // rastrata stripe pull: Stripe, for a workspace that holds no Stripe key.
@@ -42,7 +43,7 @@ import (
 func init() {
 	Register(Command{
 		Name:    "stripe pull",
-		Summary: "Stripe, for a workspace that holds no key: read Stripe from this computer with the read-only key in RASTRATA_STRIPE_KEY and book it, one Inbox entry per payout [--test-mode=true] [--concurrency N]",
+		Summary: "Stripe, for a business that holds no key: read Stripe from this computer with the read-only key in RASTRATA_STRIPE_KEY and book it, one Inbox entry per payout [--test-mode=true] [--concurrency N]",
 		Run:     runStripePull,
 	})
 }
@@ -494,7 +495,7 @@ func (p *stripePull) call(ctx context.Context, bundles [][]*answer) (receiveRepl
 		if errors.As(err, &failure) && failure.Response.Error != nil {
 			switch failure.Response.Error.Code {
 			case "route_not_found", "unknown_operation":
-				return receiveReply{}, p.fail("stripe_pull_unavailable", "This workspace's service is older than this command line and cannot take a Stripe pull yet. Update the service, or use an older command line.", 3), false
+				return receiveReply{}, p.fail("stripe_pull_unavailable", "This business's service is older than this command line and cannot take a Stripe pull yet. Update the service, or use an older command line.", 3), false
 			}
 		}
 		return receiveReply{}, p.runner.result(p.options, response, err, ""), false
@@ -617,7 +618,7 @@ func (p *stripePull) get(ctx context.Context, request string) (int, []byte, erro
 		call.Header.Set("Authorization", "Bearer "+p.key)
 		call.Header.Set("Stripe-Version", p.version)
 		call.Header.Set("Accept", "application/json")
-		call.Header.Set("User-Agent", "rastrata-terminal/0.1")
+		call.Header.Set("User-Agent", "rastrata-cli/"+buildinfo.Version)
 		response, err := p.stripe.Do(call)
 		if err != nil {
 			if ctx.Err() != nil {

@@ -73,7 +73,7 @@ func shadowCall(r Runner, ctx context.Context, o Options, c *api.Client, operati
 		if operationID == "" {
 			operationID = api.NewOperationID()
 		}
-		fmt.Fprintf(r.Diagnostics, "Retaining %s for %s; use operations requests or operations resume after interruption.\n", operationID, operation)
+		r.announceRetained(o, operationID, operation)
 	}
 	return c.Call(ctx, operation, input, operationID)
 }
@@ -154,7 +154,7 @@ func runOpeningReview(r Runner, ctx context.Context, o Options, c *api.Client) i
 		return failed
 	}
 	response, err := shadowCall(r, ctx, o, c, "opening.review", input)
-	if err == nil && o.Format == "text" {
+	if err == nil && r.wantsText(o) {
 		var review api.OpeningReview
 		if json.Unmarshal(response.Data, &review) == nil {
 			printOpeningReview(r.Output, review)
@@ -179,7 +179,7 @@ func runOpeningPlan(r Runner, ctx context.Context, o Options, c *api.Client) int
 	var plan api.OpeningPlan
 	if json.Unmarshal(response.Data, &plan) == nil {
 		fmt.Fprintf(r.Diagnostics, "Prepared, not posted. Review the entry, then: rastrata operations commit %s %s\n", plan.Plan.PlanID, plan.Plan.PlanHash)
-		if o.Format == "text" {
+		if r.wantsText(o) {
 			printOpeningReview(r.Output, plan.Review)
 			fmt.Fprintf(r.Output, "\nPlan %s\nHash %s\nCommit it with: rastrata operations commit %s %s\n", plan.Plan.PlanID, plan.Plan.PlanHash, plan.Plan.PlanID, plan.Plan.PlanHash)
 			if !plan.Plan.Valid {
@@ -226,7 +226,7 @@ func runCutoverShow(r Runner, ctx context.Context, o Options, c *api.Client) int
 		return failed
 	}
 	response, err := shadowCall(r, ctx, o, c, "cutover.get", input)
-	if err == nil && o.Format == "text" {
+	if err == nil && r.wantsText(o) {
 		var state api.CutoverState
 		if json.Unmarshal(response.Data, &state) == nil {
 			printCutoverState(r.Output, state)
@@ -242,7 +242,7 @@ func runCutoverSet(r Runner, ctx context.Context, o Options, c *api.Client) int 
 		return failed
 	}
 	response, err := shadowCall(r, ctx, o, c, "cutover.set", input)
-	if err == nil && o.Format == "text" {
+	if err == nil && r.wantsText(o) {
 		var result api.CutoverSetResult
 		if json.Unmarshal(response.Data, &result) == nil {
 			fmt.Fprintf(r.Output, "Cutover date recorded. %d statement sources start on it; %d queued lines were set aside, %d brought back.\n\n", result.SourcesSet, result.Excluded, result.Restored)
@@ -281,7 +281,7 @@ func runCutoverChecklist(r Runner, ctx context.Context, o Options, c *api.Client
 	}
 	var checklist api.CutoverChecklist
 	decoded := json.Unmarshal(response.Data, &checklist) == nil
-	if o.Format == "text" && decoded {
+	if r.wantsText(o) && decoded {
 		printCutoverChecklist(r.Output, checklist)
 	} else if exit := r.result(o, response, nil, ""); exit != 0 {
 		return exit

@@ -139,7 +139,7 @@ func runIntakePlan(r Runner, ctx context.Context, o Options, c *api.Client) int 
 	if o.Flags["record"] != "false" {
 		recordPlanFriction(ctx, r, c, input, plan)
 	}
-	if o.Format == "text" {
+	if r.wantsText(o) {
 		printPlanText(r.Output, plan)
 	} else {
 		_ = json.NewEncoder(r.Output).Encode(response)
@@ -346,7 +346,7 @@ func runIntakeFriction(r Runner, ctx context.Context, o Options, c *api.Client) 
 		if o.OperationID == "" {
 			o.OperationID = api.NewOperationID()
 		}
-		fmt.Fprintf(r.Diagnostics, "Retaining %s for intake.friction; use operations requests or operations resume after interruption.\n", o.OperationID)
+		r.announceRetained(o, o.OperationID, "intake.friction")
 		response, err := c.Call(ctx, "intake.friction", map[string]any{"events": []frictionEvent{event}}, o.OperationID)
 		return r.result(o, response, err, "")
 	case "resolve":
@@ -427,7 +427,7 @@ func runIntakeStatus(r Runner, ctx context.Context, o Options, c *api.Client) in
 	if err != nil {
 		return r.result(o, response, err, "")
 	}
-	if o.Format == "text" {
+	if r.wantsText(o) {
 		var status struct {
 			StartedAt                    *string `json:"startedAt"`
 			FirstImportAt                *string `json:"firstImportAt"`

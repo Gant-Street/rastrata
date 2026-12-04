@@ -27,9 +27,9 @@ import (
 // text that the MCP server also serves. It never writes a secret: a token is named by its
 // environment variable, RASTRATA_TOKEN, and nothing here reads it except to ask the service who it is.
 func init() {
-	Register(Command{Name: "agent init", Offline: true, Summary: "Set up an agent in this project: writes the runbook and guide, never a secret --agent claude|codex|opencode|all [--dir PATH] [--mcp=false] [--mcp-url URL] [--force] [--dry-run]", Run: runAgentInit})
-	Register(Command{Name: "agent guide", Offline: true, Summary: "Print the bookkeeping guide (or one topic) for this version of Rastrata [--topics] [--topic NAME] [--format json]", Run: runAgentGuide})
-	Register(Command{Name: "agent status", Offline: true, Summary: "Who you are to the service: principal, permissions, token expiry, and whether the service is open to any program on this computer", Run: runAgentStatus})
+	Register(Command{Name: "agent init", Offline: true, Summary: "Write agent instructions and bookkeeping guide into this folder: agent init --agent claude|codex|opencode|all [--dir PATH] [--mcp=false] [--force] [--dry-run]", Run: runAgentInit})
+	Register(Command{Name: "agent guide", Offline: true, Summary: "Read the bookkeeping guide or one topic: agent guide [--topics] [--topic NAME] [--format text|json]", Run: runAgentGuide})
+	Register(Command{Name: "agent status", Offline: true, Summary: "Show signed-in identity, permissions, token expiry, and service connection status", Run: runAgentStatus})
 }
 
 // probeTimeout bounds the look at the service so setup never hangs on a service that is not there.
@@ -69,6 +69,9 @@ func lookAtService(ctx context.Context, o Options) serviceStatus {
 		return status
 	}
 	client.Credential = credential
+	client.WorkspaceID = o.WorkspaceID
+	// Leave TokenCacheDir unset here so status/doctor probes always verify key validity live
+	// against the control plane instead of reusing a cached 5-minute JWT after key revocation.
 	look, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
 	book, err := client.BookGet(look, api.Empty{}, "")
@@ -85,16 +88,21 @@ func lookAtService(ctx context.Context, o Options) serviceStatus {
 			switch status.ErrorCode {
 			case "authentication_required":
 				status.OwnerAccess = "key"
-				status.Notes = append(status.Notes, "The service requires credentials and none were given. Run rastrata connect CODE in this folder with a code from your workspace's agent settings, or set "+api.TokenVariable+" to an agent token, or "+api.OwnerKeyFileVariable+" if you are the owner.")
+				if buildinfo.CommandLineOnly() {
+					status.Notes = append(status.Notes, "Not signed in. Run rastrata login (or rastrata connect CODE with a one-time code from agent settings), or set "+api.TokenVariable+".")
+				} else {
+					status.Notes = append(status.Notes, "The service requires credentials and none were given. Run rastrata login (or rastrata connect CODE with a code from your business's agent settings), or set "+api.TokenVariable+" to an agent token, or "+api.OwnerKeyFileVariable+" if you are the owner.")
+				}
 			case "token_revoked", "token_expired", "token_invalid":
-				status.Notes = append(status.Notes, "The service refused this token ("+status.ErrorCode+"). Ask the owner to connect the agent again: rastrata connect CODE, with a new code from the workspace's agent settings.")
+				api.ClearCachedToken(tokenCacheDirFor(o.Directory), o.Endpoint, credential)
+				status.Notes = append(status.Notes, "The service refused this token ("+status.ErrorCode+"). Ask the owner to connect the agent again: rastrata login or rastrata connect CODE from the business's agent settings.")
 			default:
 				status.Notes = append(status.Notes, err.Error())
 			}
 			return status
 		}
 		if buildinfo.CommandLineOnly() {
-			status.Notes = append(status.Notes, "The workspace at "+o.Endpoint+" did not answer. Check this computer's connection to the internet and the address in RASTRATA_API_URL ("+hostedEndpoint+" unless you set another).")
+			status.Notes = append(status.Notes, "Your books at "+o.Endpoint+" did not answer. Check this computer's connection to the internet and the address in RASTRATA_API_URL ("+hostedEndpoint+" unless you set another).")
 			return status
 		}
 		status.Notes = append(status.Notes, "The service at "+o.Endpoint+" is not reachable. That is fine for writing files; start it with "+startCommand()+" before the agent works.")
@@ -185,7 +193,7 @@ func runAgentGuide(r Runner, _ context.Context, o Options, _ *api.Client) int {
 	}
 	if listTopics {
 		topics := agentkit.GuideTopics()
-		if !o.FormatGiven {
+		if r.wantsText(o) {
 			for _, topic := range topics {
 				fmt.Fprintf(r.Output, "%-18s %6d B  %s\n", topic.Slug, topic.Bytes, topic.Title)
 			}
@@ -214,7 +222,7 @@ func runAgentGuide(r Runner, _ context.Context, o Options, _ *api.Client) int {
 			}
 			return agentUsage(r, o, msg, usage)
 		}
-		if !o.FormatGiven {
+		if r.wantsText(o) {
 			fmt.Fprint(r.Output, text)
 			return 0
 		}
@@ -226,7 +234,7 @@ func runAgentGuide(r Runner, _ context.Context, o Options, _ *api.Client) int {
 			"text":   text,
 		})
 	}
-	if !o.FormatGiven {
+	if r.wantsText(o) {
 		fmt.Fprint(r.Output, agentkit.Guide())
 		return 0
 	}

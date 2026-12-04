@@ -22,10 +22,10 @@ import (
 //	rastrata tokens revoke TOKEN_ID [--reason TEXT]
 //	rastrata tokens activity [--token TOKEN_ID] [--page N]
 func init() {
-	Register(Command{Name: "tokens create", Summary: "Agent access: create a scoped token for an agent, shown once --label TEXT [--preset read-only|draft|auto | --permissions read,draft,...] [--expires-in-days N]. Use --preset auto for full bookkeeping access (still never provision)", Run: runTokensCreate})
-	Register(Command{Name: "tokens list", Summary: "Agent access: tokens with their access, expiry, last use and status, and whether the service requires the owner key [--active]", Run: runTokensList})
-	Register(Command{Name: "tokens revoke", Summary: "Agent access: revoke a token now; it cannot be restored TOKEN_ID [--reason TEXT]", Run: runTokensRevoke})
-	Register(Command{Name: "tokens activity", Summary: "Agent access: what agents did with their tokens, newest first [--token TOKEN_ID] [--page N]", Run: runTokensActivity})
+	Register(Command{Name: "tokens create", Local: true, Summary: "Agent access: create a scoped token for an agent, shown once --label TEXT [--preset read-only|draft|auto | --permissions read,draft,...] [--expires-in-days N]. Use --preset auto for full bookkeeping access (still never provision)", Run: runTokensCreate})
+	Register(Command{Name: "tokens list", Local: true, Summary: "Agent access: tokens with their access, expiry, last use and status, and whether the service requires the owner key [--active]", Run: runTokensList})
+	Register(Command{Name: "tokens revoke", Local: true, Summary: "Agent access: revoke a token now; it cannot be restored TOKEN_ID [--reason TEXT]", Run: runTokensRevoke})
+	Register(Command{Name: "tokens activity", Local: true, Summary: "Agent access: what agents did with their tokens, newest first [--token TOKEN_ID] [--page N]", Run: runTokensActivity})
 }
 
 // agentFlagProblem names the first flag that is not allowed, or a valued flag given without a value.
@@ -41,6 +41,9 @@ func agentFlagProblem(o Options, allowed, valued []string) string {
 	sort.Strings(names)
 	for _, name := range names {
 		if !known[name] {
+			if match := closestMatch(name, allowed); match != "" {
+				return fmt.Sprintf("unknown option --%s; did you mean \"--%s\"?", name, match)
+			}
 			return "unknown option --" + name
 		}
 	}
@@ -53,7 +56,11 @@ func agentFlagProblem(o Options, allowed, valued []string) string {
 }
 
 func agentUsage(r Runner, o Options, problem, usage string) int {
-	return r.localError(o, "usage_error", problem+". Use "+usage, 2)
+	sep := ". "
+	if strings.HasSuffix(problem, "?") || strings.HasSuffix(problem, ".") {
+		sep = " "
+	}
+	return r.localError(o, "usage_error", problem+sep+"Use "+usage, 2)
 }
 
 func agentCall(r Runner, ctx context.Context, o Options, c *api.Client, operation string, input map[string]any) int {
@@ -64,7 +71,7 @@ func agentCall(r Runner, ctx context.Context, o Options, c *api.Client, operatio
 		if operationID == "" {
 			operationID = api.NewOperationID()
 		}
-		fmt.Fprintf(r.Diagnostics, "Retaining %s for %s; use operations requests or operations resume after interruption.\n", operationID, operation)
+		r.announceRetained(o, operationID, operation)
 	}
 	response, err := c.Call(ctx, operation, input, operationID)
 	return r.result(o, response, err, "")

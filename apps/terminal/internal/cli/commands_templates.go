@@ -102,7 +102,7 @@ func runSetup(r Runner, ctx context.Context, o Options, c *api.Client) int {
 	if opID == "" {
 		opID = api.NewOperationID()
 	}
-	fmt.Fprintf(r.Diagnostics, "Retaining %s for book.configure; use operations status or resume after interruption.\n", opID)
+	r.announceRetained(o, opID, "book.configure")
 	resp, err := c.Call(ctx, "book.configure", document, opID)
 	if err == nil {
 		fmt.Fprintf(r.Diagnostics, "Set up %s (%s, %s basis, books start %s, %d accounts).\n", plain(name), currency, detail.Basis, booksStartOn, len(detail.Accounts))
@@ -189,9 +189,6 @@ func runTemplatesShow(r Runner, ctx context.Context, o Options, c *api.Client) i
 			return r.localError(o, "usage_error", "--start-month must be 1 to 12. "+usage, 2)
 		}
 		document["fiscalYearStartMonth"] = n
-	}
-	if detail.Disclaimer != "" {
-		fmt.Fprintln(r.Diagnostics, detail.Disclaimer)
 	}
 	if err := json.NewEncoder(r.Output).Encode(document); err != nil {
 		return r.localError(o, "client_error", err.Error(), 4)

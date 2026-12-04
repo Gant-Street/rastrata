@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -41,9 +42,9 @@ func init() {
 	Register(Command{Name: "plugin install", Summary: "Plugins: inspect manifest domains/roles and install or upgrade a plugin <slug-or-dir-or-manifest.json> [--registry URL-OR-FILE] [--map R=A,...] [--account K=A[@D],...] [--config K=V,...] [--disabled]", Run: runPluginInstall})
 	Register(Command{Name: "plugin configure", Summary: "Plugins: update role mappings, bank account cutovers, config fields, or enabled state <id> [--map R=A,...|none] [--account K=A[@D],...|none] [--config K=V,...|none] [--enabled true|false]", Run: runPluginConfigure})
 	Register(Command{Name: "plugin remove", Summary: "Plugins: remove an installed plugin and revoke its rsp_ tokens (ledger history stays intact) <id>", Run: runPluginRemove})
-	Register(Command{Name: "plugin token-create", Summary: "Plugins: create a least-privilege rsp_ token bound strictly to one plugin (shown once) <id> --label TEXT [--expires-in-days N]", Run: runPluginTokenCreate})
-	Register(Command{Name: "plugin token-list", Summary: "Plugins: list plugin rsp_ tokens and their status without revealing secrets [<id>]", Run: runPluginTokenList})
-	Register(Command{Name: "plugin token-revoke", Summary: "Plugins: revoke a plugin rsp_ token immediately <token-id> [--reason TEXT]", Run: runPluginTokenRevoke})
+	Register(Command{Name: "plugin token-create", Local: true, Summary: "Plugins: create a least-privilege rsp_ token bound strictly to one plugin (shown once) <id> --label TEXT [--expires-in-days N]", Run: runPluginTokenCreate})
+	Register(Command{Name: "plugin token-list", Local: true, Summary: "Plugins: list plugin rsp_ tokens and their status without revealing secrets [<id>]", Run: runPluginTokenList})
+	Register(Command{Name: "plugin token-revoke", Local: true, Summary: "Plugins: revoke a plugin rsp_ token immediately <token-id> [--reason TEXT]", Run: runPluginTokenRevoke})
 	Register(Command{Name: "plugin sync", Summary: "Plugins: run a plugin out-of-process with stripped env, preview with --dry-run, or push to Rastrata <dir> [--dry-run] [--file PATH] [--token-env VAR] [--book-currency USD] [--time-zone UTC] [--cursor C] [--config K=V,...]", Run: runPluginSync})
 }
 
@@ -114,7 +115,7 @@ func pluginCall(r Runner, ctx context.Context, o Options, c *api.Client, operati
 		if operationID == "" {
 			operationID = api.NewOperationID()
 		}
-		fmt.Fprintf(r.Diagnostics, "Retaining %s for %s; use operations requests or operations resume after interruption.\n", operationID, operation)
+		r.announceRetained(o, operationID, operation)
 	}
 	response, err := c.Call(ctx, operation, input, operationID)
 	return r.result(o, response, err, "")
@@ -223,9 +224,21 @@ func parseConfigEntriesFlag(raw string) ([]map[string]any, error) {
 }
 
 func strippedBaseEnv() []string {
-	env := []string{}
-	for _, key := range []string{"PATH", "HOME", "TMPDIR", "USER", "TERM"} {
-		if value := os.Getenv(key); value != "" {
+	return strippedBaseEnvForOS(runtime.GOOS, os.Getenv)
+}
+
+func strippedBaseEnvForOS(goos string, getenv func(string) string) []string {
+	keys := []string{"PATH", "HOME", "TMPDIR", "USER", "TERM"}
+	if goos == "windows" {
+		keys = append(keys,
+			"SystemRoot", "WINDIR", "COMSPEC", "USERPROFILE",
+			"TEMP", "TMP", "APPDATA", "LOCALAPPDATA",
+			"PATHEXT", "SystemDrive",
+		)
+	}
+	env := make([]string, 0, len(keys))
+	for _, key := range keys {
+		if value := getenv(key); value != "" {
 			env = append(env, key+"="+value)
 		}
 	}
@@ -272,7 +285,7 @@ func runPluginInstall(r Runner, ctx context.Context, o Options, c *api.Client) i
 	}
 	domains := strings.Join(manifest.Domains, ", ")
 	if domains == "" {
-		domains = "(none — offline/file only)"
+		domains = "(none, offline/file only)"
 	}
 	fmt.Fprintf(r.Diagnostics, "Installing %s (%s v%s) from %s\n", manifest.Name, manifest.ID, manifest.Version, manifestPath)
 	fmt.Fprintf(r.Diagnostics, "  Allowed outbound domains: %s\n", domains)
@@ -484,9 +497,9 @@ func runPluginTest(r Runner, ctx context.Context, o Options, _ *api.Client) int 
 		if stdout.Len() > 0 {
 			_, _ = r.Diagnostics.Write(stdout.Bytes())
 		}
-		return r.localError(o, "plugin_test_failed", "Plugin test suite failed: "+err.Error(), 1)
+		return r.localError(o, "plugin_test_failed", "Plugin test suite failed: "+err.Error(), 3)
 	}
-	if o.Format == "text" {
+	if r.wantsText(o) {
 		_, _ = r.Output.Write(stdout.Bytes())
 		return 0
 	}
@@ -725,7 +738,7 @@ func runPluginSync(r Runner, ctx context.Context, o Options, c *api.Client) int 
 		if pluginToken != "" {
 			msg = strings.ReplaceAll(msg, pluginToken, "[redacted]")
 		}
-		return r.localError(o, "plugin_sync_failed", msg, 1)
+		return r.localError(o, "plugin_sync_failed", msg, 4)
 	}
 
 	var result struct {
@@ -742,7 +755,7 @@ func runPluginSync(r Runner, ctx context.Context, o Options, c *api.Client) int 
 		} `json:"error"`
 	}
 	if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {
-		return r.localError(o, "plugin_sync_failed", "Plugin runner returned invalid JSON: "+err.Error(), 1)
+		return r.localError(o, "plugin_sync_failed", "Plugin runner returned invalid JSON: "+err.Error(), 4)
 	}
 	if !result.OK {
 		code := "plugin_sync_failed"
@@ -762,13 +775,13 @@ func runPluginSync(r Runner, ctx context.Context, o Options, c *api.Client) int 
 		if pluginToken != "" {
 			msg = strings.ReplaceAll(msg, pluginToken, "[redacted]")
 		}
-		return r.localError(o, code, msg, 1)
+		return r.localError(o, code, msg, 3)
 	}
 
-	if dryRun && result.Preview != "" {
+	if dryRun && result.Preview != "" && !r.wantsText(o) {
 		fmt.Fprintln(r.Diagnostics, result.Preview)
 	}
-	if o.Format == "text" {
+	if r.wantsText(o) {
 		fmt.Fprintln(r.Output, result.Preview)
 		return 0
 	}
@@ -821,10 +834,10 @@ func runPluginInit(r Runner, _ context.Context, o Options, _ *api.Client) int {
 	for rel, content := range files {
 		full := filepath.Join(targetDir, rel)
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
-			return r.localError(o, "io_error", err.Error(), 1)
+			return r.localError(o, "io_error", err.Error(), 4)
 		}
 		if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
-			return r.localError(o, "io_error", err.Error(), 1)
+			return r.localError(o, "io_error", err.Error(), 4)
 		}
 		created = append(created, rel)
 	}
@@ -918,7 +931,7 @@ SOFTWARE.
 	if kind == "file" {
 		fileReadme := fmt.Sprintf(`# %s Rastrata File Plugin (MIT)
 
-Offline CSV normalizer — zero network calls, zero API keys.
+Offline CSV normalizer with zero network calls and zero API keys.
 
 ## Quick start
 

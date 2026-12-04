@@ -97,7 +97,7 @@ func render(name string, data unitData) (string, error) {
 	if err := parsed.Execute(&out, data); err != nil {
 		return "", fmt.Errorf("render %s: %w", name, err)
 	}
-	return out.String(), nil
+	return strings.ReplaceAll(out.String(), "\r\n", "\n"), nil
 }
 
 // RenderLaunchd is the launchd agent's property list for spec.

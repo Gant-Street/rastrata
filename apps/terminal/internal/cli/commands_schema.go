@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -106,6 +105,8 @@ func (r Runner) schemaCheck(ctx context.Context, o Options, live bool) int {
 			return r.localError(o, "usage_error", err.Error(), 2)
 		}
 		client.Credential = credential
+		client.WorkspaceID = o.WorkspaceID
+		client.TokenCacheDir = tokenCacheDirFor(o.Directory)
 		served, err := client.Schema(ctx)
 		if err != nil {
 			var failure *api.Error
@@ -146,15 +147,39 @@ func (r Runner) schemaCheck(ctx context.Context, o Options, live bool) int {
 	}
 	data, _ := json.Marshal(result)
 	envelope := api.Response{Version: api.Version, BookID: o.BookID, OK: true, Data: data}
-	if o.Format == "text" {
-		var formatted bytes.Buffer
-		_ = json.Indent(&formatted, data, "", "  ")
-		fmt.Fprintln(r.Output, formatted.String())
+	if r.wantsText(o) {
+		theme := newLedgerTheme(r.Output, o)
+		rule := theme.topRule()
+		verdict := "Compatible"
+		if !result.Compatible {
+			rule = theme.errorRule()
+			verdict = theme.errorCell("Incompatible")
+		}
+		pairs := [][2]string{
+			{"Contract", result.Contract},
+			{"Status", verdict},
+			{"Frozen ops", fmt.Sprintf("%d (frozen %s)", result.FrozenOperations, result.FrozenOn)},
+			{"Preview ops", fmt.Sprintf("%d", result.PreviewOperations)},
+		}
+		if result.Service != nil {
+			pairs = append(pairs,
+				[2]string{"Service", theme.link(result.Service.Endpoint)},
+				[2]string{"Service API", result.Service.Contract},
+			)
+		}
+		var b strings.Builder
+		b.WriteString(theme.renderKV("CONTRACT CHECK", "", rule, pairs))
+		if !result.Compatible {
+			for _, line := range summaries(result) {
+				b.WriteString("\n" + theme.errorCell(cleanText(line)))
+			}
+		}
+		writeStyled(r.Output, theme, b.String())
 	} else {
 		_ = json.NewEncoder(r.Output).Encode(envelope)
 	}
 	if !result.Compatible {
-		fmt.Fprintln(r.Diagnostics, "The contract is not honoured: "+strings.Join(summaries(result), "; ")+". See docs/reference/contract-policy.md.")
+		fmt.Fprintln(r.Diagnostics, "The contract is not honoured: "+strings.Join(summaries(result), "; ")+".")
 		return 3
 	}
 	return 0

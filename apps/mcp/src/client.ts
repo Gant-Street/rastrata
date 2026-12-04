@@ -56,20 +56,44 @@ export function localApiUrl(value: string): URL {
   return url;
 }
 
+const LOCAL_OR_BRIDGE_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]", "host.docker.internal"]);
+
+/** Origin validator for the stdio MCP adapter: allows HTTPS for Rastrata Cloud or self-hosted
+ * servers, and plain HTTP strictly for loopback or Docker host-bridge addresses. */
+export function mcpApiUrl(value: string): URL {
+  const url = new URL(value);
+  const localHttp = url.protocol === "http:" && LOCAL_OR_BRIDGE_HOSTS.has(url.hostname);
+  if (
+    (url.protocol !== "https:" && !localHttp) ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    url.pathname !== "/"
+  )
+    throw new Error(
+      "RASTRATA_API_URL must be an HTTPS origin (or HTTP loopback / host.docker.internal) without credentials or path",
+    );
+  return url;
+}
+
 /** The MCP process is a client. It never opens the book or receives ledger keys. */
 export class ApplicationClient {
   readonly url: URL;
   readonly permissions: readonly BusinessPermission[];
+  private readonly allowRemote: boolean;
 
   /** `credential` is an Authorization header value ("Bearer ..."). It is sent only to the fixed
-   * loopback API, never logged, and never included in a result. */
+   * API origin, never logged, and never included in a result. */
   constructor(
     url: string,
     readonly bookId: string,
     permissions: readonly BusinessPermission[],
     private readonly credential?: string,
+    options?: { readonly allowRemote?: boolean },
   ) {
-    this.url = localApiUrl(url);
+    this.allowRemote = options?.allowRemote === true;
+    this.url = this.allowRemote ? mcpApiUrl(url) : localApiUrl(url);
     if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(bookId)) throw new Error("Invalid book scope");
     this.permissions = [...new Set(permissions)];
     if (
@@ -117,7 +141,9 @@ export class ApplicationClient {
         readonly message: string;
       }
   > {
-    const probe = new ApplicationClient(this.url.origin, this.bookId, ["read"], authorization);
+    const probe = new ApplicationClient(this.url.origin, this.bookId, ["read"], authorization, {
+      allowRemote: this.allowRemote,
+    });
     const capabilities = operationCatalog.find((item) => item.name === "capabilities.get");
     if (!capabilities) throw new Error("Missing capabilities contract");
     const result = await probe.call(capabilities, {}, undefined, true);
@@ -148,7 +174,9 @@ export class ApplicationClient {
       };
     return {
       ok: true,
-      client: new ApplicationClient(this.url.origin, this.bookId, granted, authorization),
+      client: new ApplicationClient(this.url.origin, this.bookId, granted, authorization, {
+        allowRemote: this.allowRemote,
+      }),
     };
   }
 

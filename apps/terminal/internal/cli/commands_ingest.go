@@ -180,7 +180,7 @@ func inboxCall(r Runner, ctx context.Context, o Options, c *api.Client, operatio
 		if operationID == "" {
 			operationID = api.NewOperationID()
 		}
-		fmt.Fprintf(r.Diagnostics, "Retaining %s for %s; use operations requests or operations resume after interruption.\n", operationID, operation)
+		r.announceRetained(o, operationID, operation)
 	}
 	response, err := c.Call(ctx, operation, input, operationID)
 	return r.result(o, response, err, "")
@@ -261,7 +261,7 @@ func runInboxShow(r Runner, ctx context.Context, o Options, c *api.Client) int {
 }
 
 func runInboxCategorize(r Runner, ctx context.Context, o Options, c *api.Client) int {
-	const usage = "inbox categorize (ITEM_ID... | filter options | --all) (--account=ID | --split=ID=AMOUNT,ID=AMOUNT) [--narration=TEXT] [--workpaper=TEXT] [--external-ref=TEXT] [--payee=ID] [--tax-tag=TAG] [--business-pct=0..100] [--attach=FILE] [--attach-kind=KIND] [--attach-summary=TEXT] [--allow-duplicate] [--expect=N] [--limit=N]"
+	const usage = "inbox categorize (ITEM_ID... | filter | --all) (--account=ID | --split=ID=AMOUNT,...) [--narration=TEXT] [--allow-duplicate] [--expect=N] [--limit=N]"
 	allowed := inboxActionFlags("account", "split", "narration", "workpaper", "external-ref", "payee", "tax-tag", "business-pct", "attach", "attach-kind", "attach-summary", "allow-duplicate")
 	if problem := inboxFlagProblem(o, allowed, inboxValued(allowed)); problem != "" {
 		return inboxUsage(r, o, problem, usage)
@@ -379,7 +379,7 @@ func runInboxRestore(r Runner, ctx context.Context, o Options, c *api.Client) in
 }
 
 func runInboxPost(r Runner, ctx context.Context, o Options, c *api.Client) int {
-	const usage = "inbox post (ITEM_ID... | filter options | --all) [--dry-run] [--limit=N]; each call posts a bounded number of lines and reports how many remain: call it again until remaining is 0. Pass --dry-run to validate and see per-account balance deltas without committing. A call by filter leaves alone the lines the ledger refused before, until the calendar, a month or the chart changes (skipped, code refused_earlier, with the reason); name one by its ITEM_ID to try it now"
+	const usage = "inbox post (ITEM_ID... | filter | --all) [--dry-run] [--limit=N]"
 	allowed := inboxActionFlags("dry-run")
 	if problem := inboxFlagProblem(o, allowed, inboxValued(allowed)); problem != "" {
 		return inboxUsage(r, o, problem, usage)

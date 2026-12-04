@@ -174,7 +174,7 @@ func runChanges(r Runner, ctx context.Context, o Options, c *api.Client) int {
 		input["asOf"] = value
 	}
 	response, err := c.Call(ctx, "changes.list", input, "")
-	if err == nil && o.Format == "text" {
+	if err == nil && r.wantsText(o) {
 		return r.printChangesText(o, response)
 	}
 	return r.result(o, response, err, "")
@@ -284,7 +284,7 @@ func runChangesReview(r Runner, ctx context.Context, o Options, c *api.Client) i
 	if operationID == "" {
 		operationID = api.NewOperationID()
 	}
-	fmt.Fprintf(r.Diagnostics, "Retaining %s for changes.review; use operations requests or operations resume after interruption.\n", operationID)
+	r.announceRetained(o, operationID, "changes.review")
 	response, err := c.Call(ctx, "changes.review", input, operationID)
 	return r.result(o, response, err, "")
 }

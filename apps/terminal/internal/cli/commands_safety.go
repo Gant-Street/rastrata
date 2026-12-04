@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -34,13 +35,13 @@ import (
 // service; they run the same code the service does, through the tool in apps/api (set
 // RASTRATA_TOOL to a command that starts it).
 func init() {
-	RegisterAlias("backup status", "backup.status")
-	RegisterAlias("backup list", "backup.list")
-	RegisterAlias("backup configure", "backup.configure")
+	RegisterLocalAlias("backup status", "backup.status")
+	RegisterLocalAlias("backup list", "backup.list")
+	RegisterLocalAlias("backup configure", "backup.configure")
 	RegisterAlias("export list", "export.list")
-	Register(Command{Name: "backup create", Summary: "Take a snapshot of the whole book now and wait for it [--operation-id UUID]", Run: runBackupCreate})
-	Register(Command{Name: "backup verify", Summary: "Verify the newest backup (or BACKUP_ID) on a copy: hash, integrity, a full replay; shows progress and takes longer for a bigger book", Run: runBackupVerify})
-	Register(Command{Name: "backup drill", Summary: "Restore the newest backup (or BACKUP_ID) to a temporary directory and compare it with the live book; the book is not changed", Run: runBackupDrill})
+	Register(Command{Name: "backup create", Local: true, Summary: "Take a snapshot of the whole book now and wait for it [--operation-id UUID]", Run: runBackupCreate})
+	Register(Command{Name: "backup verify", Local: true, Summary: "Verify the newest backup (or BACKUP_ID) on a copy: hash, integrity, a full replay; shows progress and takes longer for a bigger book", Run: runBackupVerify})
+	Register(Command{Name: "backup drill", Local: true, Summary: "Restore the newest backup (or BACKUP_ID) to a temporary directory and compare it with the live book; the book is not changed", Run: runBackupDrill})
 	Register(Command{Name: "export create", Summary: "Write the open export (rastrata-export-v1) of the whole book and wait for it", Run: runExportCreate})
 	Register(Command{Name: "export download", Summary: "Download a completed open export archive (.zip): export download EXPORT_ID --out PATH.zip", Run: runExportDownload})
 	Register(Command{Name: "export verify", Summary: "Check an export folder against its manifest and hashes, offline: export verify DIR", Offline: true, Local: true, Run: runExportVerify})
@@ -112,7 +113,9 @@ func runJob(r Runner, ctx context.Context, o Options, c *api.Client, operation s
 	if operationID == "" {
 		operationID = api.NewOperationID()
 	}
-	fmt.Fprintf(r.Diagnostics, "Retaining %s for %s; ask again with --operation-id %s to resume it.\n", operationID, operation, operationID)
+	if !o.Quiet && (!r.wantsText(o) || o.Verbose) {
+		fmt.Fprintf(r.Diagnostics, "Retaining %s for %s; ask again with --operation-id %s to resume it.\n", operationID, operation, operationID)
+	}
 	last := ""
 	for {
 		response, err := c.Call(ctx, operation, input, operationID)
@@ -242,7 +245,7 @@ func toolCommand() ([]string, error) {
 			executable = resolved
 		}
 		beside := filepath.Join(filepath.Dir(executable), "rastrata-service")
-		if info, err := os.Stat(beside); err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0o111 != 0 {
+		if info, err := os.Stat(beside); err == nil && info.Mode().IsRegular() && (runtime.GOOS == "windows" || info.Mode().Perm()&0o111 != 0) {
 			return []string{beside, "tool"}, nil
 		}
 	}

@@ -6,8 +6,8 @@
 #
 #   ./install.sh                    install, or install again over an older copy
 #
-# To use it on a hosted workspace, make a token on the workspace's Agents page and give it to the command in the
-# environment (the guide on that page says how). To remove it later: delete ~/.local/bin/rastrata.
+# To connect to a hosted workspace, run `rastrata login` in your agent's folder (or `rastrata connect <CODE>` over
+# SSH or on a headless machine). To remove it later: delete ~/.local/bin/rastrata.
 set -eu
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -66,12 +66,9 @@ fi
 
 say "Installed rastrata $(cat "$here/VERSION") in $bin."
 say ""
-say "To work on a hosted workspace, make a token on its Agents page (Settings, Agents), then in the terminal"
-say "the agent will run from:"
-say "  export RASTRATA_API_URL=https://app.rastrata.com"
-say "  read -rs RASTRATA_TOKEN; export RASTRATA_TOKEN     # paste the token, press Enter"
-say "  rastrata agent status                               # says who the token is and what it may do"
-say "  rastrata agent init --agent claude                  # or codex, opencode: writes the instructions into the project"
+say "Next, in the folder where your agent works:"
+say "  rastrata login                  # sign in through your browser"
+say "  rastrata connect <CODE>         # or use a one-time code from Settings, Agents (SSH or headless)"
 case ":${PATH:-}:" in
   *":$bin:"*) ;;
   *)

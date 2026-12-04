@@ -1,0 +1,62 @@
+# syntax=docker/dockerfile:1
+#
+# MIT-licensed stdio Model Context Protocol (MCP) server for Rastrata.
+# Designed for Docker Desktop MCP Toolkit, Docker MCP Registry, Glama, Claude Desktop, and Cursor.
+#
+# Environment variables:
+#   RASTRATA_API_URL          Rastrata Cloud or self-hosted URL (default: https://app.rastrata.com)
+#   RASTRATA_TOKEN            Agent token (rst_...) or owner key (rso_...)
+#   RASTRATA_TOKEN_FILE       Absolute path to a mounted secret file holding RASTRATA_TOKEN
+#   RASTRATA_BOOK_ID          Target book id (default: local-book)
+
+ARG BUN_IMAGE=docker.io/oven/bun:1.4.4
+ARG RUNTIME_IMAGE=docker.io/oven/bun:1.4.4-distroless
+
+FROM --platform=$BUILDPLATFORM ${BUN_IMAGE} AS builder
+WORKDIR /repo
+COPY . .
+RUN bun install --frozen-lockfile --production --filter '@rastrata/mcp'
+RUN set -eux; \
+    mkdir -p /out/app/plugins/rastrata/skills/bookkeeping; \
+    cp plugins/rastrata/skills/bookkeeping/SKILL.md /out/app/plugins/rastrata/skills/bookkeeping/SKILL.md; \
+    for dir in \
+      apps/mcp \
+      packages/application \
+      packages/booklog \
+      packages/kernel \
+      packages/ledger \
+      packages/mcp-tools \
+      packages/plugin-ramp \
+      packages/plugin-sdk \
+      packages/plugin-stripe \
+      packages/telemetry; do \
+      if [ -d "$dir" ]; then \
+        mkdir -p "/out/app/$dir"; \
+        cp -a "$dir/package.json" "$dir/src" "/out/app/$dir/"; \
+        if [ -d "$dir/node_modules" ]; then cp -a "$dir/node_modules" "/out/app/$dir/node_modules"; fi; \
+      fi; \
+    done; \
+    cp -a node_modules /out/app/node_modules; \
+    cp package.json bunfig.toml /out/app/
+
+FROM ${RUNTIME_IMAGE}
+ARG VERSION=0.0.0
+ARG REVISION=unknown
+ARG CREATED=
+
+LABEL org.opencontainers.image.title="Rastrata MCP Server" \
+      org.opencontainers.image.description="MIT-licensed stdio MCP server connecting AI agents to Rastrata accounting books." \
+      org.opencontainers.image.url="https://rastrata.com/agents/" \
+      org.opencontainers.image.documentation="https://rastrata.com/help/connect-your-agent/" \
+      org.opencontainers.image.source="https://github.com/Gant-Street/rastrata" \
+      org.opencontainers.image.vendor="Gant Street LLC" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${REVISION}" \
+      org.opencontainers.image.created="${CREATED}"
+
+COPY --from=builder /out/app /app
+USER nonroot
+WORKDIR /app
+
+ENTRYPOINT ["/usr/local/bin/bun", "/app/apps/mcp/src/stdio.ts"]

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"testing"
@@ -131,12 +132,12 @@ func TestAGoodPackageIsExtractedAndItsProgramsCanRun(t *testing.T) {
 	}
 	for _, name := range []string{"rastrata", "rastrata-service"} {
 		info, err := os.Stat(pkg.Bin(name))
-		if err != nil || info.Mode().Perm() != 0o755 {
+		if err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o755) {
 			t.Errorf("%s: %v %v", name, info, err)
 		}
 	}
-	if info, _ := os.Stat(filepath.Join(pkg.Root, "VERSION")); info.Mode().Perm() != 0o644 {
-		t.Errorf("a data file must not be executable: %v", info.Mode())
+	if info, err := os.Stat(filepath.Join(pkg.Root, "VERSION")); err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o644) {
+		t.Errorf("a data file must not be executable: %v %v", info, err)
 	}
 }
 

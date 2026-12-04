@@ -211,7 +211,7 @@ func runRecipeTest(r Runner, ctx context.Context, o Options, c *api.Client, reci
 	if json.Unmarshal(response.Data, &report) == nil && o.Flags["record"] != "false" {
 		recordRecipeFriction(ctx, r, c, sha, report)
 	}
-	if o.Format == "text" && json.Unmarshal(response.Data, &report) == nil {
+	if r.wantsText(o) && json.Unmarshal(response.Data, &report) == nil {
 		printRecipeText(r.Output, report)
 		if !report.Valid {
 			return 3
@@ -249,7 +249,7 @@ func runRecipeSave(r Runner, ctx context.Context, o Options, c *api.Client) int 
 	if o.OperationID == "" {
 		o.OperationID = api.NewOperationID()
 	}
-	fmt.Fprintf(r.Diagnostics, "Retaining %s for intake.recipeSave; use operations requests or operations resume after interruption.\n", o.OperationID)
+	r.announceRetained(o, o.OperationID, "intake.recipeSave")
 	response, err := c.Call(ctx, "intake.recipeSave", input, o.OperationID)
 	if err == nil && o.Flags["record"] != "false" {
 		// The layout has a recipe now: the file's need for one is met.

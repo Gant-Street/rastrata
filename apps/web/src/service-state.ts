@@ -83,6 +83,17 @@ export function backupsOf(body: unknown): boolean {
   );
 }
 
+/** Whether the sign-in screen asks for a self-hosted password rather than an owner key. */
+export function passwordOf(body: unknown): boolean {
+  if (typeof body !== "object" || body === null) return false;
+  const hosted = (body as { hosted?: unknown }).hosted;
+  return (
+    typeof hosted === "object" &&
+    hosted !== null &&
+    (hosted as { password?: unknown }).password === true
+  );
+}
+
 /** What the service says about itself in GET /health: whether it is reading its book, whether it is a
  * hosted service, whether it has accounts, whether it can keep a connection's credential, whether it
  * takes an agent's token and whether it makes backups. The page asks once and learns all six. */
@@ -90,6 +101,7 @@ export interface ServiceState {
   readonly warmup: Warmup;
   readonly hosted: boolean;
   readonly accounts: boolean;
+  readonly password?: boolean;
   readonly connections: boolean;
   readonly agents: boolean;
   readonly backups: boolean;
@@ -121,6 +133,7 @@ export async function readService(ask?: typeof fetch): Promise<ServiceState> {
       warmup: warmupOf(body),
       hosted: hostedOf(body),
       accounts: accountsOf(body),
+      ...(passwordOf(body) ? { password: true } : {}),
       connections: connectionsOf(body),
       agents: agentsOf(body),
       backups: backupsOf(body),

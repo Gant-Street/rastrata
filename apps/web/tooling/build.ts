@@ -36,6 +36,11 @@ export async function buildWeb(outdir = resolve(root, "dist")) {
   const empty = result.outputs.filter((output) => output.size === 0);
   for (const output of empty) await rm(output.path, { force: true });
   const outputs = result.outputs.filter((output) => output.size > 0);
+  await Bun.write(resolve(outdir, "favicon.svg"), Bun.file(resolve(root, "favicon.svg")));
+  await Bun.write(
+    resolve(outdir, "apple-touch-icon.png"),
+    Bun.file(resolve(root, "apple-touch-icon.png")),
+  );
   await Bun.write(
     resolve(outdir, "licenses/inter.txt"),
     Bun.file(new URL(import.meta.resolve("@rastrata/ui/inter-license"))),

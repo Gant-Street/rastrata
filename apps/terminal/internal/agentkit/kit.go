@@ -19,23 +19,28 @@ var runbook string
 //go:embed kit/guide.md
 var guide string
 
+// normalizeLF converts CRLF line endings (e.g. from Windows Git core.autocrlf=true) to LF.
+func normalizeLF(text string) string {
+	return strings.ReplaceAll(text, "\r\n", "\n")
+}
+
 // Runbook is the weekly routine and the rules an agent follows, as markdown.
-func Runbook() string { return runbook }
+func Runbook() string { return normalizeLF(runbook) }
 
 // Guide is the full bookkeeping guide for this version of Rastrata, as markdown, including the
 // table that pairs every MCP tool with its operation.
-func Guide() string { return guide }
+func Guide() string { return normalizeLF(guide) }
 
 // GuideDigest names the guide text exactly as `rastrata agent guide` prints it.
 func GuideDigest() string {
-	sum := sha256.Sum256([]byte(guide))
+	sum := sha256.Sum256([]byte(normalizeLF(guide)))
 	return "sha256:" + hex.EncodeToString(sum[:])
 }
 
 // KitDigest is a short name for this version of the kit, written into the files it creates so a
 // later run can tell what it is replacing.
 func KitDigest() string {
-	sum := sha256.Sum256([]byte(runbook + "\x00" + guide))
+	sum := sha256.Sum256([]byte(normalizeLF(runbook) + "\x00" + normalizeLF(guide)))
 	return hex.EncodeToString(sum[:])[:12]
 }
 
@@ -82,14 +87,14 @@ func connection() string {
 // ClaudeSkill is .claude/skills/rastrata/SKILL.md: frontmatter, then the runbook.
 func ClaudeSkill() string {
 	return "---\nname: rastrata\ndescription: " + `"` + skillDescription + `"` + "\n---\n\n" +
-		runbook + "\n" + connection() +
+		Runbook() + "\n" + connection() +
 		"\nThe full guide is in `guide.md` next to this file.\n"
 }
 
 // ClaudeGuide is .claude/skills/rastrata/guide.md.
-func ClaudeGuide() string { return guide }
+func ClaudeGuide() string { return Guide() }
 
 // AgentsSection is the text between the markers in AGENTS.md (Codex and opencode).
 func AgentsSection() string {
-	return runbook + "\n" + connection() + "\nLook up one topic with `rastrata agent guide --topic NAME` (`--topics` lists them; no flags prints the full guide).\n"
+	return Runbook() + "\n" + connection() + "\nLook up one topic with `rastrata agent guide --topic NAME` (`--topics` lists them; no flags prints the full guide).\n"
 }

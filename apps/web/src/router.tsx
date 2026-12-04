@@ -674,6 +674,7 @@ function Shell() {
         </Show>
         <Show when={signedOut()}>
           <SignInScreen
+            mode={service.value()?.password ? "password" : "owner-key"}
             notice={notKept() ? SESSION_NOT_KEPT_MESSAGE : undefined}
             onSignedIn={() => {
               signedInAt = Date.now();

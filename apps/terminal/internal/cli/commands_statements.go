@@ -366,7 +366,7 @@ func runImport(r Runner, ctx context.Context, o Options, c *api.Client) int {
 	if o.OperationID == "" {
 		o.OperationID = api.NewOperationID()
 	}
-	fmt.Fprintf(r.Diagnostics, "Retaining %s for import.commit; use operations requests or operations resume after interruption.\n", o.OperationID)
+	r.announceRetained(o, o.OperationID, "import.commit")
 	response, err := c.Call(ctx, "import.commit", input, o.OperationID)
 	if err == nil {
 		var done struct {

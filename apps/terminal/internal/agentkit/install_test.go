@@ -458,3 +458,45 @@ func TestJSONMembersKeepTheirOrderAndRefuseWhatIsNotPlainJSON(t *testing.T) {
 		}
 	}
 }
+
+func TestCRLFLineEndingsStayIdempotentAndIntact(t *testing.T) {
+	dir := t.TempDir()
+	first, err := Init(Options{Dir: dir, Agents: Agents, MCP: false})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(first.Files) == 0 {
+		t.Fatal("expected files to be written")
+	}
+	// Simulate Windows Git core.autocrlf=true rewriting every generated file to CRLF.
+	for _, f := range first.Files {
+		full := filepath.Join(dir, filepath.FromSlash(f.Path))
+		raw, err := os.ReadFile(full)
+		if err != nil {
+			t.Fatal(err)
+		}
+		crlf := strings.ReplaceAll(string(raw), "\n", "\r\n")
+		if err := os.WriteFile(full, []byte(crlf), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	second, err := Init(Options{Dir: dir, Agents: Agents, MCP: false})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range second.Files {
+		if f.Action != "unchanged" {
+			t.Errorf("%s: want unchanged after CRLF conversion, got %q (%s)", f.Path, f.Action, f.Note)
+		}
+	}
+	// An older generated file/section with CRLF line endings is still recognized as intact and updated.
+	oldSkill := withMarker("---\nname: rastrata\n---\n\nold body\n", true)
+	if !intact(strings.ReplaceAll(oldSkill, "\n", "\r\n")) {
+		t.Fatal("intact must tolerate CRLF line endings")
+	}
+	oldBody := "old runbook line\n"
+	oldSection := sectionBegin + " kit=old sha256=" + sum(oldBody) + " -->\r\nold runbook line\r\n" + sectionEnd
+	if !sectionIntact(oldSection) {
+		t.Fatal("sectionIntact must tolerate CRLF line endings")
+	}
+}

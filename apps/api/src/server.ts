@@ -14,13 +14,48 @@ import { sizeOf } from "@rastrata/application/telemetry";
 import { configureTelemetry, shutdownTelemetry, telemetryEnabled } from "@rastrata/telemetry";
 import { BEACON_PATH } from "@rastrata/telemetry/web";
 import { bookCapacity } from "./capacity.ts";
+import { LOOPBACK_NAMES, type Serving } from "./hosted-serving.ts";
+import { clientAddress, ownerSessions, type OwnerSessions } from "./hosted-session.ts";
 import { beaconHandler } from "./rum.ts";
 import { asksForDocument, healthTelemetry, observeHttp } from "./telemetry.ts";
 import { Warmup, type WarmupOptions } from "./warmup.ts";
 import { actingForOwner, hardened, type WebApp } from "./web.ts";
 
-/** The names that mean this computer. The Host header must be one of them with the server's own port. */
-const LOOPBACK_NAMES = ["127.0.0.1", "localhost", "[::1]"];
+/** Container / network mode: listens beyond loopback (or with an explicit browser password), turns
+ * off same-origin auto-elevation, gates the browser behind `POST /session/owner` + `signin.html`,
+ * enforces `Serving` Host/Origin rules, and answers `/live` and `/ready` probes on any Host. */
+export interface LocalNetworkOptions {
+  readonly serving: Serving;
+  readonly password: string;
+  readonly secureCookie?: boolean;
+  readonly log?: (line: string) => void;
+}
+
+const readsPage = (request: Request, path: string): boolean =>
+  (request.method === "GET" || request.method === "HEAD") &&
+  !path.startsWith("/v1/") &&
+  !path.startsWith("/api/") &&
+  path !== "/session" &&
+  !path.startsWith("/session/") &&
+  path !== "/health";
+
+const isReservedPath = (path: string): boolean =>
+  path === "/session" ||
+  path.startsWith("/session/") ||
+  path === "/health" ||
+  path === "/live" ||
+  path === "/ready";
+
+function withHsts(response: Response): Response {
+  if (response.headers.has("strict-transport-security")) return response;
+  const headers = new Headers(response.headers);
+  headers.set("strict-transport-security", "max-age=31536000; includeSubDomains");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
 
 /** `ownerKey` locks the owner: requests must then present it (or an agent token). Left out, a
  * request with no credentials is the owner, the loopback development mode. `backups` starts the
@@ -56,7 +91,9 @@ export async function startLocalApplicationServer(options: {
   safety?: LocalSafetyOptions;
   warmUp?: boolean | WarmupOptions;
   telemetry?: false | { readonly env?: Readonly<Record<string, string | undefined>> };
+  network?: LocalNetworkOptions;
 }) {
+  if (options.network && !options.ownerKey) throw new Error("Network mode requires an owner key.");
   const environment = (options.telemetry || undefined)?.env ?? process.env;
   const ownsTelemetry =
     options.telemetry !== false &&
@@ -76,8 +113,19 @@ export async function startLocalApplicationServer(options: {
   );
   const legacy = createLegacyBookHandler(service);
   const beacon = rumOn ? beaconHandler({ application, size: () => sizeOf(service) }) : null;
+  const network = options.network ?? null;
+  const sessions: OwnerSessions | null =
+    network && options.ownerKey
+      ? ownerSessions(options.ownerKey, {
+          signInSecret: network.password,
+          ...(network.secureCookie !== undefined ? { secureCookie: network.secureCookie } : {}),
+          ...(network.log ? { log: network.log } : {}),
+        })
+      : null;
   let scheduler: Awaited<ReturnType<typeof startBackupScheduler>> = null;
   let feedScheduler: BankfeedScheduler | null = null;
+  let ready = false;
+  let stopping = false;
   try {
     if (options.backups)
       scheduler = await startBackupScheduler(
@@ -89,18 +137,85 @@ export async function startLocalApplicationServer(options: {
         service,
         options.bankfeed === true ? {} : options.bankfeed,
       );
+    // Container / orchestrator probes answered on any Host header in network mode.
+    const probe = (request: Request): Response | null => {
+      if (!network || (request.method !== "GET" && request.method !== "HEAD")) return null;
+      let pathname: string;
+      try {
+        pathname = new URL(request.url).pathname;
+      } catch {
+        return null;
+      }
+      if (pathname !== "/live" && pathname !== "/ready") return null;
+      const up = pathname === "/live" || (ready && !stopping);
+      const body = up
+        ? { ok: true }
+        : { ok: false, ready: false, reason: stopping ? "shutting_down" : "starting" };
+      return new Response(request.method === "HEAD" ? null : JSON.stringify(body), {
+        status: up ? 200 : 503,
+        headers: { "content-type": "application/json", "cache-control": "no-store" },
+      });
+    };
+
+    const withNetworkCredential = (incoming: Request, url: URL): Request => {
+      if (!network || !sessions) return incoming;
+      const headers = new Headers(incoming.headers);
+      if (!headers.has("authorization")) {
+        if (sessions.refuses(incoming)) {
+          headers.delete("cookie");
+        } else {
+          const auth = sessions.credential(incoming);
+          if (auth) {
+            headers.set("authorization", auth);
+            headers.delete("cookie");
+          }
+        }
+      }
+      const targetUrl = network.serving.publicUrl(url);
+      if (
+        targetUrl === url &&
+        headers.get("authorization") === incoming.headers.get("authorization") &&
+        headers.get("cookie") === incoming.headers.get("cookie")
+      )
+        return incoming;
+      const hasBody = incoming.method !== "GET" && incoming.method !== "HEAD";
+      return new Request(targetUrl, {
+        method: incoming.method,
+        headers,
+        ...(hasBody && incoming.body ? { body: incoming.body } : {}),
+        signal: incoming.signal,
+      });
+    };
+
     // The Host header must name this machine and this server's port exactly. A page on another
     // site whose name has been pointed at 127.0.0.1 (DNS rebinding) sends its own name, and its
     // requests look same-origin to the browser; refusing it here, before anything else, is what
     // keeps such a page from using a service that acts for its owner.
     let allowedHosts = new Set<string>();
-    const route = async (incoming: Request): Promise<Response> => {
+    const route = async (
+      incoming: Request,
+      socketAddress: string | undefined,
+    ): Promise<Response> => {
+      const probed = probe(incoming);
+      if (probed) return probed;
+      const host = incoming.headers.get("host") ?? "";
       // The Host is checked before the URL is read: a hostile one can make the URL unreadable.
-      if (!allowedHosts.has((incoming.headers.get("host") ?? "").toLowerCase()))
+      if (network) {
+        if (!network.serving.hostAllowed(host))
+          return Response.json(
+            {
+              error:
+                "Host not allowed: set RASTRATA_PUBLIC_ORIGIN or RASTRATA_ALLOWED_HOSTS for this address",
+              code: "host_denied",
+            },
+            { status: 421 },
+          );
+      } else if (!allowedHosts.has(host.toLowerCase())) {
         return Response.json(
           { error: "Host not allowed: use the address the service printed", code: "host_denied" },
           { status: 421 },
         );
+      }
       let url: URL;
       try {
         url = new URL(incoming.url);
@@ -108,10 +223,32 @@ export async function startLocalApplicationServer(options: {
         return Response.json({ error: "Bad request" }, { status: 400 });
       }
       const origin = incoming.headers.get("origin");
-      if (!LOOPBACK_NAMES.includes(url.hostname) || (origin && origin !== url.origin))
+      if (network) {
+        if (
+          origin &&
+          !readsPage(incoming, url.pathname) &&
+          !network.serving.originAllowed(origin, host, url)
+        )
+          return Response.json(
+            { error: "Application origin denied", code: "origin_denied" },
+            { status: 403 },
+          );
+      } else if (!LOOPBACK_NAMES.includes(url.hostname) || (origin && origin !== url.origin)) {
         return Response.json({ error: "Local application origin denied" }, { status: 403 });
-      const request =
-        options.web && options.ownerKey ? actingForOwner(incoming, options.ownerKey) : incoming;
+      }
+      if (sessions && (url.pathname === "/session" || url.pathname.startsWith("/session/"))) {
+        const answered = await sessions.handle(
+          incoming,
+          url,
+          clientAddress(incoming, socketAddress),
+        );
+        if (answered) return answered;
+      }
+      const request = network
+        ? withNetworkCredential(incoming, url)
+        : options.web && options.ownerKey
+          ? actingForOwner(incoming, options.ownerKey)
+          : incoming;
       // The browser's report of how pages felt. Not registered unless telemetry and RASTRATA_RUM are
       // on, and then it authenticates before it reads a byte.
       if (beacon && url.pathname === BEACON_PATH) return beacon(request);
@@ -138,18 +275,39 @@ export async function startLocalApplicationServer(options: {
       }
       if (url.pathname === "/health" && request.method === "GET")
         return Response.json(
-          {
-            ok: true,
-            ...options.health,
-            ...healthTelemetry(),
-            // Tells the page it may report, and how often (the share of page views that do).
-            ...(beacon ? { rum: { sample: rumSample } } : {}),
-            ...warmup?.status(),
-          },
+          network
+            ? {
+                ok: true,
+                ...options.health,
+                hosted: {
+                  accounts: false,
+                  password: true,
+                  connections: true,
+                  agents: true,
+                  backups: Boolean(options.backups),
+                },
+                ...warmup?.status(),
+              }
+            : {
+                ok: true,
+                ...options.health,
+                ...healthTelemetry(),
+                // Tells the page it may report, and how often (the share of page views that do).
+                ...(beacon ? { rum: { sample: rumSample } } : {}),
+                ...warmup?.status(),
+              },
           { headers: { "cache-control": "no-store" } },
         );
+      if (network && isReservedPath(url.pathname))
+        return new Response("Not found", {
+          status: 404,
+          headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
+        });
       return (
-        options.web?.serve(request) ??
+        options.web?.serve(
+          incoming,
+          sessions ? { signedIn: sessions.credential(incoming) !== null } : undefined,
+        ) ??
         new Response("Not found", {
           status: 404,
           // Never kept (see hosted.ts): a file that is missing now may be there after the next release.
@@ -158,7 +316,7 @@ export async function startLocalApplicationServer(options: {
       );
     };
     const server = Bun.serve({
-      hostname: "127.0.0.1",
+      hostname: network ? network.serving.bind : "127.0.0.1",
       port: options.port,
       // Only POST /v1/uploads takes a large raw body (a statement file). The server limit has to
       // admit it, so every other route enforces the 128 KiB limit itself.
@@ -170,9 +328,11 @@ export async function startLocalApplicationServer(options: {
       // seconds unless told otherwise; 255 is its longest. See "The scale limit" in
       // docs/reference/program/main.md.
       idleTimeout: 255,
-      async fetch(request) {
-        const response = await observeHttp(request, () => route(request));
-        const answered = options.web ? hardened(response) : response;
+      async fetch(request, srv) {
+        const socketAddress = srv.requestIP(request)?.address;
+        const response = await observeHttp(request, () => route(request, socketAddress));
+        let answered = options.web ? hardened(response) : response;
+        if (network?.serving.https) answered = withHsts(answered);
         // The page learns that it is asked to report how it felt from its own document's headers,
         // so a service that does not ask is never even sent the code that reports.
         if (beacon && asksForDocument(request)) {
@@ -185,7 +345,12 @@ export async function startLocalApplicationServer(options: {
         return answered;
       },
     });
-    allowedHosts = new Set(LOOPBACK_NAMES.map((name) => `${name}:${server.port}`));
+    if (network) {
+      network.serving.listening(server.port as number);
+    } else {
+      allowedHosts = new Set(LOOPBACK_NAMES.map((name) => `${name}:${server.port}`));
+    }
+    ready = true;
     // Listening first: /health answers while the book is read, which is what lets a person (or the
     // command line) see that the service is up and reading rather than stuck.
     warmup?.start(service, options.path);
@@ -196,6 +361,7 @@ export async function startLocalApplicationServer(options: {
       feedScheduler,
       warmup,
       async stop() {
+        stopping = true;
         feedScheduler?.stop();
         // Requests waiting for the book to be read would hold a graceful stop until the whole read
         // was over, which can be minutes: they are dropped instead, as the service is going anyway.

@@ -96,7 +96,7 @@ func runIntakeTrialBalance(r Runner, ctx context.Context, o Options, c *api.Clie
 		fmt.Fprintln(r.Diagnostics, "These are the old system's balances. Put the statement's balance in place of each bank, card and Stripe account, and leave income and expense out.")
 		return 0
 	}
-	if o.Format == "text" {
+	if r.wantsText(o) {
 		printTrialBalanceText(r.Output, view)
 		return 0
 	}

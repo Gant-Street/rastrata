@@ -3,6 +3,7 @@ package service_test
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/Gant-Street/rastrata/apps/terminal/internal/service"
@@ -18,6 +19,9 @@ var awkwardDirectories = []string{
 }
 
 func TestTheDataDirectoryIsReadBackFromTheUnitInBothFormats(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("launchd and systemd units use POSIX absolute paths")
+	}
 	for _, goos := range []string{"darwin", "linux"} {
 		for _, directory := range awkwardDirectories {
 			home := t.TempDir()

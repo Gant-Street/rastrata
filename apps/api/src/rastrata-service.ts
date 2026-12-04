@@ -10,7 +10,12 @@
 // run from source it uses the build in apps/web/dist.
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import { DataDirectoryError, resolveDataPaths } from "./data-directory.ts";
+import {
+  DataDirectoryError,
+  readSettings,
+  resolveDataPaths,
+  resolvePort,
+} from "./data-directory.ts";
 import { startInstalledService } from "./installed.ts";
 import { createLogger } from "./log.ts";
 import { runTool } from "./tool.ts";
@@ -24,7 +29,8 @@ const USAGE = `rastrata-service ${VERSION}: the Rastrata service, for one person
   rastrata-service tool ...    offline tool: restore, import-export, check-export
 
 Normally you do not run this yourself: 'rastrata start', 'rastrata stop' and 'rastrata status'
-manage it. Settings: RASTRATA_DATA_DIR (where your data is kept), RASTRATA_API_PORT.`;
+manage it. Settings: RASTRATA_DATA_DIR, RASTRATA_API_PORT (or PORT), RASTRATA_BIND,
+RASTRATA_PASSWORD (or RASTRATA_PASSWORD_FILE), RASTRATA_PUBLIC_ORIGIN, RASTRATA_ALLOWED_HOSTS.`;
 
 /** The EX_CONFIG exit status: the setup is wrong and running again will not fix it by itself. */
 const CONFIGURATION_ERROR = 78;
@@ -96,6 +102,20 @@ switch (command) {
   case "tool":
     await runTool(rest);
     break;
+  case "healthcheck": {
+    let port: number;
+    try {
+      const paths = resolveDataPaths();
+      port = resolvePort(process.env, readSettings(paths.config));
+    } catch {
+      process.exit(1);
+    }
+    const probe = await fetch(`http://127.0.0.1:${port}/ready`, {
+      signal: AbortSignal.timeout(4000),
+    }).catch(() => null);
+    process.exit(probe?.ok ? 0 : 1);
+    break;
+  }
   case "help":
   case "--help":
   case "-h":

@@ -141,7 +141,7 @@ func runXeroStatus(r Runner, ctx context.Context, o Options, c *api.Client) int 
 		return shadowUsage(r, o, problem, usage)
 	}
 	response, err := shadowCall(r, ctx, o, c, "xero.status", map[string]any{})
-	if err == nil && o.Format == "text" {
+	if err == nil && r.wantsText(o) {
 		var status api.XeroStatus
 		if json.Unmarshal(response.Data, &status) == nil {
 			printXeroStatus(r.Output, status)
@@ -241,7 +241,7 @@ func runXeroChart(r Runner, ctx context.Context, o Options, c *api.Client) int {
 		return shadowUsage(r, o, "--accept is for --import", usage)
 	}
 	response, err := shadowCall(r, ctx, o, c, operation, input)
-	if err != nil || o.Format != "text" {
+	if err != nil || !r.wantsText(o) {
 		return r.result(o, response, err, "")
 	}
 	if operation == "xero.chart.import" {
@@ -423,7 +423,7 @@ func runXeroMappingSet(r Runner, ctx context.Context, o Options, c *api.Client) 
 		return shadowUsage(r, o, "give something to change: --map, --skip or --clear", usage)
 	}
 	response, err := shadowCall(r, ctx, o, c, "xero.mapping.set", input)
-	if err == nil && o.Format == "text" {
+	if err == nil && r.wantsText(o) {
 		var result api.XeroMappingResult
 		if json.Unmarshal(response.Data, &result) == nil {
 			fmt.Fprintf(r.Output, "Saved %d, cleared %d. %d of %d Xero accounts are mapped, %d left out, %d not mapped.\n", result.Saved, result.Cleared, result.Counts.Mapped, result.Counts.Accounts, result.Counts.Skipped, result.Counts.Unmapped)
@@ -511,7 +511,7 @@ func runXeroTrialBalance(r Runner, ctx context.Context, o Options, c *api.Client
 		fmt.Fprintln(r.Output, list)
 		return 0
 	}
-	if o.Format != "text" {
+	if !r.wantsText(o) {
 		return r.result(o, response, nil, "")
 	}
 	printXeroTrialBalance(r.Output, preview)
@@ -650,7 +650,7 @@ func runXeroTransactions(r Runner, ctx context.Context, o Options, c *api.Client
 		}
 	}
 	response, err := shadowCall(r, ctx, o, c, operation, input)
-	if err != nil || o.Format != "text" {
+	if err != nil || !r.wantsText(o) {
 		return r.result(o, response, err, "")
 	}
 	var preview api.XeroAtPreview
@@ -737,7 +737,7 @@ func runXeroReconciled(r Runner, ctx context.Context, o Options, c *api.Client) 
 	if len(choices) == 0 && len(clear) == 0 {
 		// No change asked: show where it stands.
 		response, err = shadowCall(r, ctx, o, c, "xero.status", map[string]any{})
-		if err == nil && o.Format == "text" {
+		if err == nil && r.wantsText(o) {
 			var status api.XeroStatus
 			if json.Unmarshal(response.Data, &status) == nil {
 				printXeroReconciled(r.Output, status.Reconciled)
@@ -747,7 +747,7 @@ func runXeroReconciled(r Runner, ctx context.Context, o Options, c *api.Client) 
 		return r.result(o, response, err, "")
 	}
 	response, err = shadowCall(r, ctx, o, c, "xero.reconciled.set", map[string]any{"choices": choices, "clear": clear})
-	if err == nil && o.Format == "text" {
+	if err == nil && r.wantsText(o) {
 		var state api.XeroReconciled
 		if json.Unmarshal(response.Data, &state) == nil {
 			printXeroReconciled(r.Output, state.Entries)
@@ -811,7 +811,7 @@ func runXeroTieOut(r Runner, ctx context.Context, o Options, c *api.Client) int 
 	}
 	if xeroFlag(o, "record") {
 		response, err := shadowCall(r, ctx, o, c, "tieout.record", input)
-		if err == nil && o.Format == "text" {
+		if err == nil && r.wantsText(o) {
 			var result api.TieoutRecordResult
 			if json.Unmarshal(response.Data, &result) == nil {
 				fmt.Fprintf(r.Output, "Added %d to the gap log (%d were already there).\n\n", result.Added, result.Existing)
@@ -824,7 +824,7 @@ func runXeroTieOut(r Runner, ctx context.Context, o Options, c *api.Client) int 
 		return r.result(o, response, err, "")
 	}
 	response, err := shadowCall(r, ctx, o, c, "tieout.report", input)
-	if err == nil && o.Format == "text" {
+	if err == nil && r.wantsText(o) {
 		var report api.TieoutReport
 		if json.Unmarshal(response.Data, &report) == nil {
 			printTieOut(r.Output, report)
@@ -949,7 +949,7 @@ func runGapsList(r Runner, ctx context.Context, o Options, c *api.Client) int {
 		input["status"] = status
 	}
 	response, err := shadowCall(r, ctx, o, c, "gaps.list", input)
-	if err == nil && o.Format == "text" {
+	if err == nil && r.wantsText(o) {
 		var list api.GapList
 		if json.Unmarshal(response.Data, &list) == nil {
 			printGaps(r.Output, list.Gaps)
@@ -981,7 +981,7 @@ func runGapsAdd(r Runner, ctx context.Context, o Options, c *api.Client) int {
 		input["kind"] = kind
 	}
 	response, err := shadowCall(r, ctx, o, c, "gaps.add", input)
-	if err == nil && o.Format == "text" {
+	if err == nil && r.wantsText(o) {
 		var gap api.Gap
 		if json.Unmarshal(response.Data, &gap) == nil {
 			printGaps(r.Output, []api.Gap{gap})
@@ -1006,7 +1006,7 @@ func gapUpdate(r Runner, ctx context.Context, o Options, c *api.Client, usage, s
 		return shadowUsage(r, o, "--resolution is required: say what was found", usage)
 	}
 	response, callErr := shadowCall(r, ctx, o, c, "gaps.update", input)
-	if callErr == nil && o.Format == "text" {
+	if callErr == nil && r.wantsText(o) {
 		var gap api.Gap
 		if json.Unmarshal(response.Data, &gap) == nil {
 			printGaps(r.Output, []api.Gap{gap})

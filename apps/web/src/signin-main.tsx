@@ -71,6 +71,7 @@ if (service.accounts) {
     () => (
       <UiProvider locale="en-US">
         <SignInScreen
+          mode={service.password ? "password" : "owner-key"}
           notice={notKept ? SESSION_NOT_KEPT_MESSAGE : undefined}
           onSignedIn={() => {
             rememberSignIn();

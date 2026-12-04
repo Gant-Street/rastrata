@@ -217,7 +217,7 @@ func runPluginSearch(r Runner, ctx context.Context, o Options, _ *api.Client) in
 		return matches[i].ID < matches[j].ID
 	})
 
-	if o.Format == "text" {
+	if r.wantsText(o) {
 		if len(matches) == 0 {
 			fmt.Fprintf(r.Output, "No plugins matched %q in %s.\n", query, source)
 			return 0
