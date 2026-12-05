@@ -28,6 +28,7 @@ import {
 const RAMP_API = "https://api.ramp.com/developer/v1";
 const RAMP_HOST = "api.ramp.com";
 const CURSOR_OVERLAP_MS = 3 * 86_400_000;
+const MAX_PAGES = 500;
 const ALLOWED_RECEIPT_TYPES = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp"]);
 
 interface RampTokenResponse {
@@ -171,18 +172,53 @@ async function resolveAccessToken(credential: string, http: GuardedHttp): Promis
     grant_type: "client_credentials",
     scope: "transactions:read receipts:read business:read",
   });
-  const response = await http.fetch(`${RAMP_API}/token`, {
-    method: "POST",
-    headers: {
-      authorization: `Basic ${encoded}`,
-      "content-type": "application/x-www-form-urlencoded",
-      accept: "application/json",
-    },
-    body: body.toString(),
-  });
+  let response: Response | null = null;
+  let lastError: unknown = null;
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      const res = await http.fetch(`${RAMP_API}/token`, {
+        method: "POST",
+        headers: {
+          authorization: `Basic ${encoded}`,
+          "content-type": "application/x-www-form-urlencoded",
+          accept: "application/json",
+        },
+        body: body.toString(),
+      });
+      if ((res.status === 429 || res.status >= 500) && attempt < 3) {
+        const retryAfter = Number(res.headers.get("retry-after"));
+        const waitMs =
+          Number.isFinite(retryAfter) && retryAfter > 0
+            ? Math.min(retryAfter * 1000, 10_000)
+            : 250 * 2 ** (attempt - 1);
+        void res.body?.cancel().catch(() => {});
+        await new Promise<void>((done) => setTimeout(done, waitMs));
+        continue;
+      }
+      response = res;
+      break;
+    } catch (error) {
+      lastError = error;
+      if (attempt < 3) {
+        await new Promise<void>((done) => setTimeout(done, 250 * 2 ** (attempt - 1)));
+        continue;
+      }
+      throw error;
+    }
+  }
+  if (!response) {
+    throw new PluginError({
+      code: "provider_error",
+      message: `Ramp OAuth token exchange failed: ${lastError instanceof Error ? lastError.message : String(lastError)}`,
+      hint: "Check network connectivity and retry.",
+    });
+  }
   if (!response.ok) {
     throw new PluginError({
-      code: "auth_error",
+      code:
+        response.status === 401 || response.status === 403 || response.status === 400
+          ? "auth_error"
+          : "provider_error",
       message: `Ramp OAuth token exchange failed (${response.status}).`,
       hint: "Verify your Ramp client_id, client_secret, and read scopes (transactions:read, receipts:read).",
     });
@@ -347,7 +383,7 @@ export const rampPlugin = definePlugin({
       if (fromIso) params.set("from_date", fromIso);
       return `${RAMP_API}/transactions?${params.toString()}`;
     })();
-    while (nextUrl) {
+    for (let pages = 0; nextUrl && pages < MAX_PAGES; pages += 1) {
       const currentUrl: string = nextUrl;
       const page = await ctx.http.getJson<RampPage<RampTransaction>>(currentUrl, {
         headers,
@@ -358,7 +394,7 @@ export const rampPlugin = definePlugin({
         if (tx.state === "CLEARED") transactions.push(tx);
       }
       const next: string | null = page.data.page?.next ?? null;
-      nextUrl = next && isSameRampOrigin(next) ? next : null;
+      nextUrl = next && next !== currentUrl && isSameRampOrigin(next) ? next : null;
     }
 
     // 1b. Fetch currently pending Ramp authorizations (shown read-only above For review until cleared).
@@ -366,7 +402,7 @@ export const rampPlugin = definePlugin({
     let pendingFetched = false;
     try {
       let pendingUrl: string | null = `${RAMP_API}/transactions?state=PENDING&page_size=100`;
-      while (pendingUrl) {
+      for (let pages = 0; pendingUrl && pages < MAX_PAGES; pages += 1) {
         const currentUrl: string = pendingUrl;
         const page = await ctx.http.getJson<RampPage<RampTransaction>>(currentUrl, {
           headers,
@@ -378,7 +414,7 @@ export const rampPlugin = definePlugin({
           if (tx.state === "PENDING") pendingTxs.push(tx);
         }
         const next: string | null = page.data.page?.next ?? null;
-        pendingUrl = next && isSameRampOrigin(next) ? next : null;
+        pendingUrl = next && next !== currentUrl && isSameRampOrigin(next) ? next : null;
       }
     } catch (error) {
       if (!isForbidden(error) && !isNotFound(error)) throw error;
@@ -395,7 +431,7 @@ export const rampPlugin = definePlugin({
           if (fromIso) params.set("created_after", fromIso);
           return `${RAMP_API}/receipts?${params.toString()}`;
         })();
-        while (receiptUrl) {
+        for (let pages = 0; receiptUrl && pages < MAX_PAGES; pages += 1) {
           const currentUrl: string = receiptUrl;
           const page = await ctx.http.getJson<RampPage<RampReceipt>>(currentUrl, { headers });
           for (const receipt of page.data.data) {
@@ -405,7 +441,7 @@ export const rampPlugin = definePlugin({
             else receiptsByTx.set(receipt.transaction_id, [receipt]);
           }
           const next: string | null = page.data.page?.next ?? null;
-          receiptUrl = next && isSameRampOrigin(next) ? next : null;
+          receiptUrl = next && next !== currentUrl && isSameRampOrigin(next) ? next : null;
         }
       } catch (error) {
         if (!isForbidden(error)) throw error;
@@ -579,15 +615,18 @@ export const rampPlugin = definePlugin({
       );
     }
 
+    // Emit empty batch when pending authorizations were fetched so `replacePending: true` clears
+    // any previously stored authorizations that settled or expired.
     if (lines.length === 0 && pendingLines.length === 0 && !pendingFetched) return;
-    if (lines.length === 0 && pendingLines.length === 0) return;
 
     const rawBytes =
-      rawPages.length === 1 && rawPages[0]
-        ? rawPages[0]
-        : new TextEncoder().encode(
-            rawPages.map((page) => new TextDecoder().decode(page)).join("\n"),
-          );
+      rawPages.length === 0
+        ? new TextEncoder().encode('{"data":[]}')
+        : rawPages.length === 1 && rawPages[0]
+          ? rawPages[0]
+          : new TextEncoder().encode(
+              rawPages.map((page) => new TextDecoder().decode(page)).join("\n"),
+            );
 
     yield {
       sourceKey: `ramp:${businessId}:card`,

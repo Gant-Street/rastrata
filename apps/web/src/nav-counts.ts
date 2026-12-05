@@ -1,6 +1,6 @@
 import { type Accessor, createEffect, createSignal, on, onCleanup, onMount } from "solid-js";
 import { type BrowserApplicationClient, WRITE_EVENT } from "./application-client";
-import { onChanged } from "./held";
+import { beginRun, onChanged } from "./held";
 import type { NavRoute } from "./nav";
 
 /** The live numbers beside tabs (what is waiting for review), by the path of the tab. A route offers one
@@ -21,6 +21,7 @@ export function createNavCounts(options: {
   let controller: AbortController | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let asked = false;
+  let lastKeys: ReadonlySet<string> = new Set();
 
   const read = () => {
     if (counted.length === 0) return;
@@ -28,16 +29,26 @@ export function createNavCounts(options: {
     controller?.abort();
     const mine = new AbortController();
     controller = mine;
+    const run = beginRun();
+    const pending: Promise<unknown>[] = [];
     for (const route of counted) {
-      void route.nav.count?.(options.client, mine.signal).then(
-        (number) => {
-          if (!mine.signal.aborted) setCounts((known) => ({ ...known, [route.path]: number }));
-        },
-        () => {
-          // Keep the last number: a figure that could not be read is not zero.
-        },
+      const task = route.nav.count?.(options.client, mine.signal);
+      if (!task) continue;
+      pending.push(
+        task.then(
+          (number) => {
+            if (!mine.signal.aborted) setCounts((known) => ({ ...known, [route.path]: number }));
+          },
+          () => {
+            // Keep the last number: a figure that could not be read is not zero.
+          },
+        ),
       );
     }
+    void Promise.allSettled(pending).finally(() => {
+      run.end();
+      if (run.keys.size > 0) lastKeys = run.keys;
+    });
   };
   const soon = () => {
     clearTimeout(timer);
@@ -55,8 +66,10 @@ export function createNavCounts(options: {
     const again = () => {
       if (options.ready()) soon();
     };
-    const stopHeld = onChanged(() => {
-      if (options.ready()) read();
+    const stopHeld = onChanged((changedKey) => {
+      if (!options.ready()) return;
+      if (changedKey !== undefined && lastKeys.size > 0 && !lastKeys.has(changedKey)) return;
+      read();
     });
     window.addEventListener(WRITE_EVENT, again);
     window.addEventListener("focus", again);

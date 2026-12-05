@@ -376,8 +376,8 @@ export interface IngestRuntime {
   readonly store: ApplicationStore;
   /** The pipeline's clock, an ISO instant. Replaceable so tests are deterministic. */
   now: () => string;
-  /** The proposing run in progress, so concurrent readers wait for one run instead of starting many. */
-  refreshing: Promise<unknown> | null;
+  /** The proposing run in progress, so concurrent readers share one run instead of starting many. */
+  refreshing: { readonly promise: Promise<unknown>; readonly prepared: boolean } | null;
   /** How long one `inbox.post` call works before it stops and reports what remains. */
   postBudgetMs: number;
   /** The end of the line of postings waiting to prepare and commit: one at a time per book, so

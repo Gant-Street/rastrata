@@ -386,12 +386,26 @@ export async function runHostedServer(env: Environment = process.env): Promise<v
   };
   for (const signal of ["SIGTERM", "SIGINT"] as const) process.on(signal, () => end(signal));
   // Anything unexpected ends the process, so that it is started again: a process that holds a book and
-  // is in an unknown state is worse than one that lets go of it.
+  // is in an unknown state is worse than one that lets go of it. Attempt a short bounded cleanup so
+  // open books release their leases cleanly before exiting.
   const fatal = (error: unknown) => {
     console.error(
       `Rastrata hosted server: unexpected failure: ${error instanceof Error ? error.message : String(error)}`,
     );
-    process.exit(1);
+    if (ending) {
+      process.exit(1);
+    }
+    ending = true;
+    setTimeout(() => process.exit(1), 8_000).unref();
+    try {
+      hosted.announceStop();
+      void hosted
+        .stop({ graceMs: 2_000, closeMs: 5_000 })
+        .catch(() => {})
+        .finally(() => process.exit(1));
+    } catch {
+      process.exit(1);
+    }
   };
   process.on("uncaughtException", fatal);
   process.on("unhandledRejection", fatal);

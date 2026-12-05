@@ -20,9 +20,10 @@ type OutcomePage = Awaited<ReturnType<ApplicationService["outcomePage"]>>;
 async function* outcomesThrough(
   service: ApplicationService,
   through: LedgerHead,
+  gatedRead: <T>(work: () => Promise<T> | T) => Promise<T>,
 ): AsyncGenerator<OutcomeLine> {
   const last = BigInt(through.sequence);
-  let page: OutcomePage = await service.outcomePage();
+  let page: OutcomePage = await gatedRead(() => service.outcomePage());
   for (;;) {
     for (const outcome of page.outcomes) {
       if (BigInt(outcome.head.sequence) > last) return;
@@ -40,7 +41,7 @@ async function* outcomesThrough(
     if (BigInt(page.through.sequence) >= last) return;
     if (page.outcomes.length === 0)
       throw new ApplicationError("export_failed", "The ledger has a gap in its history.", 500);
-    page = await service.outcomePage(page.through);
+    page = await gatedRead(() => service.outcomePage(page.through));
   }
 }
 
@@ -131,19 +132,27 @@ const firstDay = (periods: readonly { readonly startsOn: unknown }[]): string =>
 export async function exportBook(
   service: ApplicationService,
   progress: Progress,
-  read: ReadOperation = readAsOwner(service),
+  read?: ReadOperation,
+  isDetached?: () => boolean,
 ): Promise<JobResult> {
+  const gatedRead = <T>(work: () => Promise<T> | T): Promise<T> =>
+    isDetached?.() ? service.runBackgroundRead(work) : Promise.resolve(work());
+  const baseRead = read ?? readAsOwner(service);
+  const safeRead: ReadOperation = ((name, input) =>
+    gatedRead(() => baseRead(name, input))) as ReadOperation;
   const host = exportHost(service);
   const runtime = safetyRuntime(service);
-  const setup = service.setupState();
+  const setup = await gatedRead(() => service.setupState());
   if (!setup)
     throw new ApplicationError("book_not_configured", "Set up the book before exporting it.", 409);
   progress({ stage: "Reading the book", done: null, total: null });
-  const { aggregate, head } = await service.readAggregate();
-  const genesis = (await service.outcomePage()).genesis;
+  const { aggregate, head } = await gatedRead(() => service.readAggregate());
+  const genesis = (await gatedRead(() => service.outcomePage())).genesis;
   const now = runtime.now();
   const id = backupIdFor(now.toISOString(), head);
-  const entity = readBookSettings(service).entity;
+  const entity = (await gatedRead(() => readBookSettings(service))).entity;
+  const sources = await gatedRead(() => sourceLines(service));
+  const refs = await gatedRead(() => references(service));
   const sink = await host.beginExport(id);
   try {
     const manifest = await writeOpenExport(
@@ -159,10 +168,10 @@ export async function exportBook(
         setup,
         ledger: { head, genesis },
         state: aggregate.state,
-        outcomes: outcomesThrough(service, head),
-        sources: sourceLines(service),
-        references: references(service),
-        records: recordFiles(read, firstDay(aggregate.state.periods)),
+        outcomes: outcomesThrough(service, head, gatedRead),
+        sources,
+        references: refs,
+        records: recordFiles(safeRead, firstDay(aggregate.state.periods)),
       },
       sink,
       progress,

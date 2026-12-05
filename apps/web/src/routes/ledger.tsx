@@ -347,7 +347,10 @@ export function LedgerPage() {
   const [reconciling, setReconciling] = createSignal(false);
   const [historyPage, setHistoryPage] = createSignal(1);
   const reconciliations = createKeyedLoader(
-    () => (accountId && !pinned && balanceSheet() ? historyPage() : undefined),
+    () =>
+      accountId && !pinned && balanceSheet() && tab() === "reconciliations"
+        ? historyPage()
+        : undefined,
     (current) => client.read("reconcile.list", { accountId, page: current }),
     { peek: (current) => client.peek("reconcile.list", { accountId, page: current }) },
   );
@@ -364,9 +367,12 @@ export function LedgerPage() {
     })),
   );
 
-  const taxLines = createLoader(
-    async () => (accountId && !pinned ? loadTaxLines(client) : undefined),
-    { peek: () => (accountId && !pinned ? peekTaxLines(client) : undefined) },
+  const [wantTaxLines, setWantTaxLines] = createSignal(false);
+  const taxLines = createKeyedLoader(
+    () =>
+      accountId && !pinned && (tab() === "details" || wantTaxLines()) ? "taxLines" : undefined,
+    () => loadTaxLines(client),
+    { peek: () => peekTaxLines(client) },
   );
   // Renaming or closing the account, watching it and editing its tags are done here, on its own page.
   const editing = createAccountEditing({
@@ -432,7 +438,10 @@ export function LedgerPage() {
             {
               id: "tags",
               label: chartWords.actions.tags,
-              onSelect: () => editing.editTags(current, MORE_ID),
+              onSelect: () => {
+                setWantTaxLines(true);
+                editing.editTags(current, MORE_ID);
+              },
             },
           ]
         : []),

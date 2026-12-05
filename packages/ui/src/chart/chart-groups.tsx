@@ -43,7 +43,7 @@ interface ChartTabOption {
  * account (active and closed) at once.
  */
 export function ChartGroups(props: ChartGroupsProps): JSX.Element {
-  const m = () => mergeChartMessages(props.messages).accounts;
+  const m = createMemo(() => mergeChartMessages(props.messages).accounts);
   const activeGroups = createMemo(() => props.groups.filter((group) => group.active.length > 0));
   const totalActive = createMemo(() =>
     activeGroups().reduce((sum, group) => sum + group.active.length, 0),

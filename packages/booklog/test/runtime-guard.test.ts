@@ -115,3 +115,43 @@ test("the failure that is told to people carries when to try again, in whole sec
   });
   expect(hostedFailure(new TailUnavailableError(0))?.retryAfterSeconds).toBe(1);
 });
+
+test("oversized deferred read side-effects never brick subsequent user writes", async () => {
+  const w = worlds.make();
+  const pod = await BookRuntime.open({
+    ...w.runtimeOptions("pod-a#1"),
+    commit: { maxStoredEntryBytes: 4096 },
+    readEffects: { mode: "defer", deferMs: 10_000 },
+  });
+  await pod.write((db) => note(db, "initial", "ok"), { opId: "initial" });
+  // A read leaves > 4096 bytes of incompressible deferred CDC changes in the local cache.
+  await pod.read((db) => note(db, "huge-read-cache", randomBytes(6000).toString("hex")));
+  // Flushing deferred fails with EntryTooLargeError and marks the cache for rebuild instead of bricking.
+  const flushErr = await pod.flushDeferred().then(
+    () => null,
+    (error: unknown) => error,
+  );
+  expect(flushErr).toBeInstanceOf(EntryTooLargeError);
+  // A subsequent normal write rebuilds cleanly from the log and succeeds.
+  await pod.write((db) => note(db, "after-huge-read", "still writable"), {
+    opId: "after-huge-read",
+  });
+  expect(count(pod.db)).toBe(2);
+  await pod.close();
+});
+
+test("a write arriving before an oversized deferred read flushes still succeeds cleanly", async () => {
+  const w = worlds.make();
+  const pod = await BookRuntime.open({
+    ...w.runtimeOptions("pod-a#1"),
+    commit: { maxStoredEntryBytes: 4096 },
+    readEffects: { mode: "defer", deferMs: 60_000 },
+  });
+  await pod.write((db) => note(db, "initial", "ok"), { opId: "initial" });
+  await pod.read((db) => note(db, "huge-read-cache", randomBytes(6000).toString("hex")));
+  // Without calling flushDeferred first, a normal user write discards the oversized deferred read
+  // side-effects via rebuild and succeeds on retry.
+  await pod.write((db) => note(db, "user-write", "saved"), { opId: "user-write" });
+  expect(count(pod.db)).toBe(2);
+  await pod.close();
+});

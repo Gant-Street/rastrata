@@ -104,12 +104,38 @@ export function lanePathOf(
 
 type Held = { current: Pull | null };
 const heldPull = (service: ApplicationService): Held =>
-  sliceState(service, "stripe.delivered", () => ({ current: null }) as Held);
+  sliceState(service, "stripe.delivered", () => {
+    const held: Held = { current: null };
+    // Release buffered Stripe answers immediately when the book is closed or evicted so aborted
+    // pulls never retain up to 48 MiB outside BookRegistry's memory budget.
+    service.onClose(() => {
+      if (held.current) {
+        release(held.current);
+        held.current = null;
+      }
+    });
+    return held;
+  });
 
 /** Every pull in progress in this process, and what they hold together. A pull nobody finishes is let go
  * when it is old, so that it cannot keep memory for good. */
 const live = new Set<Pull>();
 let heldAll = 0;
+const SWEEP_INTERVAL_MS = 10 * 60 * 1000;
+let sweepTimer: ReturnType<typeof setInterval> | null = null;
+
+function ensureSweeper(): void {
+  if (sweepTimer !== null || live.size === 0) return;
+  sweepTimer = setInterval(() => {
+    const now = Date.now();
+    for (const pull of live) if (now - pull.touched >= FORGET_AFTER_MS) release(pull);
+    if (live.size === 0 && sweepTimer !== null) {
+      clearInterval(sweepTimer);
+      sweepTimer = null;
+    }
+  }, SWEEP_INTERVAL_MS);
+  sweepTimer.unref?.();
+}
 
 function release(pull: Pull): void {
   heldAll -= pull.held;
@@ -117,6 +143,10 @@ function release(pull: Pull): void {
   pull.answers.clear();
   pull.unpacked.clear();
   live.delete(pull);
+  if (live.size === 0 && sweepTimer !== null) {
+    clearInterval(sweepTimer);
+    sweepTimer = null;
+  }
 }
 
 function pullOf(service: ApplicationService, asOf: string, now: number): Pull {
@@ -133,6 +163,7 @@ function pullOf(service: ApplicationService, asOf: string, now: number): Pull {
   const next: Pull = { asOf, answers: new Map(), unpacked: new Set(), held: 0, touched: now };
   held.current = next;
   live.add(next);
+  ensureSweeper();
   return next;
 }
 

@@ -64,13 +64,23 @@ test("the production build emits static assets, no dev runtime or private enviro
     };
     expect(report.assets.some((asset) => asset.file.endsWith(".js"))).toBe(true);
     expect(report.assets.some((asset) => asset.file.endsWith(".css"))).toBe(true);
-    // The style sheet is what the first paint waits for: it holds the Latin face of each typeface and no other font, and the faces of the other scripts are files the page registers
-    // (packages/ui/tooling/fonts.ts), each in the build under the address the page asks for.
-    const sheet = report.assets.find((asset) => asset.file.endsWith(".css"));
-    expect(sheet?.gzipBytes ?? Number.POSITIVE_INFINITY).toBeLessThan(200_000);
-    const styles = await Bun.file(join(directory, sheet?.file ?? "missing")).text();
-    expect(styles.match(/url\(data:font\/woff2/g)?.length ?? 0).toBe(2);
-    expect(styles).not.toContain("/assets/fonts/");
+    // The style sheets are what the first paint waits for: each holds the Latin face of each typeface and no other font, and the faces of the other scripts are files the page registers
+    // (packages/ui/tooling/fonts.ts), each in the build under the address the page asks for. The sign-in page ships its own lean sheet without the application's lane styles.
+    const sheets = report.assets.filter((asset) => asset.file.endsWith(".css"));
+    expect(sheets.length).toBeGreaterThanOrEqual(2);
+    for (const sheet of sheets) {
+      expect(sheet.gzipBytes, sheet.file).toBeLessThan(200_000);
+      const styles = await Bun.file(join(directory, sheet.file)).text();
+      expect(styles.match(/url\(data:font\/woff2/g)?.length ?? 0, sheet.file).toBe(2);
+      expect(styles, sheet.file).not.toContain("/assets/fonts/");
+    }
+    const indexSheet = sheets.find((asset) => /^assets\/index-.*\.css$/.test(asset.file));
+    const signinSheet = sheets.find((asset) => /^assets\/signin-.*\.css$/.test(asset.file));
+    expect(indexSheet).toBeDefined();
+    expect(signinSheet).toBeDefined();
+    expect(signinSheet?.bytes ?? Number.POSITIVE_INFINITY).toBeLessThan(
+      (indexSheet?.bytes ?? 0) / 2,
+    );
     const faces = report.assets.filter((asset) => asset.file.startsWith("assets/fonts/"));
     expect(faces).toHaveLength(11);
     for (const face of faces)
@@ -133,21 +143,25 @@ test("the production build emits static assets, no dev runtime or private enviro
     for (const reference of signin.matchAll(/(?:src|href)="([^"#]+)"/g))
       expect(await Bun.file(join(directory, reference[1] ?? "missing")).exists()).toBe(true);
     const page = await waitedFor("signin.html");
-    // 275 kB since Ark's pin input (the code's boxes) joined it, about 10 kB; 282 kB since the gate learned to approve
-    // a connector (the step in its controller, about 4 kB). The consent screen itself, about 59 kB, is not in it: it
-    // is fetched at `/oauth/authorize` and nowhere else (gate.tsx).
-    expect(page.bytes).toBeLessThan(282_000);
+    // Hosted sign-in drops HelpTip (popover/floating-ui) and splits both the OAuth consent screen and the local/self-hosted owner-key dialog into on-demand chunks.
+    expect(page.bytes).toBeLessThan(260_000);
     const consent = report.assets.filter(
       (asset) => asset.file.endsWith(".js") && asset.file.includes("oauth-consent"),
     );
     expect(consent.length, "the consent screen is a file of its own").toBe(1);
-    // 101 kB compressed since the same day (it was 100): that step is about 1.3 kB compressed. Splitting the step out of
-    // the sign-in page would give the kilobyte back.
-    expect(page.gzipBytes).toBeLessThan(101_000);
+    const ownerKeyChunks = await Promise.all(
+      report.assets
+        .filter((asset) => asset.file.endsWith(".js") && !page.files.includes(asset.file))
+        .map((asset) => Bun.file(join(directory, asset.file)).text()),
+    );
+    expect(
+      ownerKeyChunks.some((text) => text.includes("Owner key")),
+      "the local owner-key dialog is split out of hosted sign-in",
+    ).toBe(true);
+    expect(page.gzipBytes).toBeLessThan(95_000);
     expect(page.bytes).toBeLessThan(everything / 4);
     for (const mark of ["Opening your book", "Page not found", "journal.list", "book.get"])
       expect(page.text, mark).not.toContain(mark);
-    expect(page.text).toContain("Owner key");
     for (const asset of report.assets) {
       const code = await Bun.file(join(directory, asset.file)).text();
       expect(code).not.toContain("private-canary-must-not-ship-769db");

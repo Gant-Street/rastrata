@@ -547,6 +547,10 @@ export function createInbox(options: InboxOptions = {}) {
     setBusy(true);
     setNote(null);
     stopped = false;
+    const optimisticSnapshot =
+      target.kind === "items"
+        ? { items: items(), matching: matching(), selected: selected() }
+        : null;
     if (target.kind === "items") leave(target.ids);
     // Accepting and categorizing record the transaction, unless the book is set to keep drafts. The same
     // two calls the terminal has (accept, then post), for exactly the ids the first one drafted. What the owner chose is asked of the service now, beside the first call and not before it (the
@@ -627,40 +631,64 @@ export function createInbox(options: InboxOptions = {}) {
         target.kind === "items"
           ? { kind: "items", ids: target.ids.filter((id) => !chosen.has(id)) }
           : { kind: "matching", count: target.count - appliedChosen };
-      const left = rest.kind === "items" ? rest.ids.length : rest.count;
-      while (left > 0 && !stopped) {
-        const body = {
-          ...(first || rest.kind === "items"
-            ? selectionOf(rest, suggestionsOnly)
-            : { filter: selectionOf(rest, suggestionsOnly).filter }),
-          ...extra,
-          ...(rest.kind === "matching" ? { limit: STEP[verb] } : {}),
-        };
-        first = false;
-        const report = (await client.write(name, body as never, WORKFLOW)) as InboxActionReport;
-        await absorb(report);
-        // A selection by filter works through the list in steps. It stops when asked, when nothing
-        // more can be done to what is left (those stay in the list with their reason), and never
-        // loops on transactions the service keeps refusing.
-        if (rest.kind === "items" || report.remaining === 0 || stopped || report.applied === 0)
-          break;
+      if (rest.kind === "items") {
+        for (const group of chunks(rest.ids, STEP[verb])) {
+          if (stopped) break;
+          const body = {
+            ...selectionOf({ kind: "items", ids: group }, suggestionsOnly),
+            ...extra,
+          };
+          const report = (await client.write(name, body as never, WORKFLOW)) as InboxActionReport;
+          await absorb(report);
+        }
+      } else {
+        const left = rest.count;
+        while (left > 0 && !stopped) {
+          const body = {
+            ...(first
+              ? selectionOf(rest, suggestionsOnly)
+              : { filter: selectionOf(rest, suggestionsOnly).filter }),
+            ...extra,
+            limit: STEP[verb],
+          };
+          first = false;
+          const report = (await client.write(name, body as never, WORKFLOW)) as InboxActionReport;
+          await absorb(report);
+          // A selection by filter works through the list in steps. It stops when asked, when nothing
+          // more can be done to what is left (those stay in the list with their reason), and never
+          // loops on transactions the service keeps refusing.
+          if (report.remaining === 0 || stopped || report.applied === 0) break;
+        }
       }
-      setUncertain(false);
+      if (!gone) setUncertain(false);
     } catch (cause) {
+      if (gone) return;
       if (cause instanceof ApplicationRequestError && cause.uncertain) setUncertain(true);
-      else if (cause instanceof ApplicationRequestError && cause.code === "selection_changed")
-        setNote({ tone: "attention", title: words.results.changedTitle, lines: [cause.message] });
-      else
-        setNote({
-          tone: "problem",
-          title: words.results.failedTitle,
-          lines: [cause instanceof Error ? cause.message : words.results.failedBody],
-        });
+      else {
+        if (optimisticSnapshot && applied === 0) {
+          batch(() => {
+            setItems(optimisticSnapshot.items);
+            setMatching(optimisticSnapshot.matching);
+            setSelected(optimisticSnapshot.selected);
+          });
+        }
+        if (cause instanceof ApplicationRequestError && cause.code === "selection_changed")
+          setNote({ tone: "attention", title: words.results.changedTitle, lines: [cause.message] });
+        else
+          setNote({
+            tone: "problem",
+            title: words.results.failedTitle,
+            lines: [cause instanceof Error ? cause.message : words.results.failedBody],
+          });
+      }
     } finally {
-      setProgress(null);
-      clearSelection();
-      setBusy(false);
+      if (!gone) {
+        setProgress(null);
+        clearSelection();
+        setBusy(false);
+      }
     }
+    if (gone) return;
     if (!uncertain() && !note()) {
       const thenPost = await posts();
       const problems = skipped + failed + notPosted;

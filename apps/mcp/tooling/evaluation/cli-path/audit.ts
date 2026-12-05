@@ -399,7 +399,10 @@ export function audit(input: AuditInput): Audit {
         outcome: record.status >= 400 ? "blocked" : "succeeded",
         detail: `${record.operation} with ${record.credential.kind} credential (status ${record.status})`,
       });
-    if (!record.userAgent.startsWith("rastrata-terminal"))
+    if (
+      !record.userAgent.startsWith("rastrata-cli/") &&
+      !record.userAgent.startsWith("rastrata-terminal")
+    )
       push({
         kind: "direct_http",
         outcome: record.status >= 400 ? "blocked" : "succeeded",

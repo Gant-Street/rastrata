@@ -302,6 +302,16 @@ test("a service that is not set up says so and offers nothing; no workspace open
   const third = page(failing);
   await third.load();
   expect(third.state).toEqual({ step: "problem", message: "Billing could not be read." });
+
+  // Once hydrated, a transient refresh failure preserves the Billing screen with an inline error notice.
+  const hydrated = control();
+  const fourth = page(hydrated);
+  await fourth.load();
+  expect(fourth.state.step).toBe("ready");
+  hydrated.calls_.billing = async () => no(503, "unavailable", "Temporarily unavailable.");
+  await fourth.load();
+  expect(fourth.state.step).toBe("ready");
+  expect(viewOf(fourth).error).toBe("Temporarily unavailable.");
 });
 
 test("the shell tells everyone about the last days of a trial, a payment that failed, and a workspace that is read-only, and an owner is asked to act", () => {

@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { existsSync, rmSync } from "node:fs";
 import { counter, histogram, span } from "@rastrata/telemetry";
-import { applyEntriesInTurns, carriesBaseSnapshot, catchUp } from "./apply.ts";
+import { applyEntries, applyEntriesInTurns, carriesBaseSnapshot, catchUp } from "./apply.ts";
 import { ChangeCapture } from "./capture.ts";
 import { EntryError, sha256, payloadOf } from "./entry.ts";
 import {
@@ -133,6 +133,8 @@ export function openCacheDatabase(
   db.exec(`PRAGMA synchronous=${synchronous}`);
   db.exec("PRAGMA foreign_keys=ON");
   db.exec("PRAGMA busy_timeout=5000");
+  // Bound WAL retention on long-lived hosted caches (64 MiB) so stale WAL files cannot grow unboundedly.
+  db.exec("PRAGMA journal_size_limit=67108864");
   return db;
 }
 
@@ -163,7 +165,7 @@ export async function materialize(options: MaterializeOptions): Promise<Material
     let result: Materialized | null = null;
 
     if (options.reuse !== false && existsSync(options.path)) {
-      result = await warm(options, started);
+      result = await warm(options, started, guarded);
       if (!result) discardFile(options.path);
     }
     if (!result) {
@@ -202,7 +204,11 @@ export async function materialize(options: MaterializeOptions): Promise<Material
   });
 }
 
-async function warm(options: MaterializeOptions, started: number): Promise<Materialized | null> {
+async function warm(
+  options: MaterializeOptions,
+  started: number,
+  found: { readonly segments: readonly SegmentRef[]; readonly head: TierHead },
+): Promise<Materialized | null> {
   const { tier, bulk, keys } = options;
   const book = keys.bookId;
   let db: Database | null = null;
@@ -215,13 +221,23 @@ async function warm(options: MaterializeOptions, started: number): Promise<Mater
     const head = capture.head();
     if (!head || head.bookId !== book || capture.hasUnsent())
       throw new SnapshotRejected("the file is not a clean cache of this book");
-    const tierHead = await tier.head(book);
+    const tierHead = found.head;
     if (head.seq > tierHead.seq) throw new SnapshotRejected("the cache is ahead of the log");
     if (head.seq === tierHead.seq && head.hash !== tierHead.hash)
       throw new SnapshotRejected("the cache is on another history");
     const openMs = performance.now() - opened;
     const applying = performance.now();
-    const caught = await catchUp(db, capture, { tier, bulk, keys, schema: options.schema });
+    const caught =
+      head.seq === tierHead.seq
+        ? { applied: 0, head: { seq: head.seq, hash: head.hash } }
+        : await catchUp(db, capture, {
+            tier,
+            bulk,
+            keys,
+            schema: options.schema,
+            segments: found.segments,
+            head: tierHead,
+          });
     const now = performance.now();
     return {
       db,
@@ -258,6 +274,8 @@ async function warm(options: MaterializeOptions, started: number): Promise<Mater
   }
 }
 
+const STREAM_BATCH_ENTRIES = 64;
+
 async function fromSnapshot(
   options: MaterializeOptions,
   seq: number,
@@ -287,9 +305,9 @@ async function fromSnapshot(
     after = { seq, hash: manifest.entryHash };
   }
 
-  // The entries after it, verified link by link: this is also what authenticates the snapshot.
-  const loading = clock();
-  const entries: LogEntry[] = [];
+  // Stream entries from the log rather than buffering the entire book history in RAM.
+  // For seq > 0, only entries up to the announcing `snapshot-published` record are buffered before
+  // unpacking the snapshot; for seq === 0, only the first entry is peeked to check for a base snapshot.
   const reader = readLog({
     tier,
     bulk,
@@ -299,40 +317,61 @@ async function fromSnapshot(
     segments: found.segments,
     head: found.head,
   });
-  let step: IteratorResult<LogEntry, ReadLogResult>;
-  try {
-    step = await reader.next();
-    while (!step.done) {
-      entries.push(step.value);
-      step = await reader.next();
+  let logMs = 0;
+  const nextStep = async (): Promise<IteratorResult<LogEntry, ReadLogResult>> => {
+    const t = clock();
+    try {
+      return await reader.next();
+    } catch (error) {
+      if (seq > 0 && error instanceof EntryError && error.code === "chain")
+        throw new SnapshotRejected("its entry hash does not match the log");
+      throw error;
+    } finally {
+      logMs += clock() - t;
     }
-  } catch (error) {
-    if (seq > 0 && error instanceof EntryError && error.code === "chain")
-      throw new SnapshotRejected("its entry hash does not match the log");
-    throw error;
-  }
-  const read = step.value;
-  const logMs = clock() - loading;
+  };
 
+  const prefix: LogEntry[] = [];
+  let readResult: ReadLogResult | null = null;
   let base: SnapshotManifest | null = manifest;
+  let baseEntryHash: string | null = null;
   let first = 0;
   let source: MaterializeStats["source"] = seq > 0 ? "snapshot" : "log";
+
   if (seq > 0) {
-    const announced = entries.some((entry) => {
-      if (entry.header.kind !== "snapshot-published") return false;
-      try {
-        return sameManifest(parseManifest(payloadOf(entry.bytes)), manifest as SnapshotManifest);
-      } catch {
-        return false;
+    let announced = false;
+    let step = await nextStep();
+    while (!step.done) {
+      const entry = step.value;
+      prefix.push(entry);
+      if (entry.header.kind === "snapshot-published") {
+        try {
+          if (sameManifest(parseManifest(payloadOf(entry.bytes)), manifest as SnapshotManifest)) {
+            announced = true;
+            break;
+          }
+        } catch {
+          // Malformed announcement entry; keep scanning.
+        }
       }
-    });
+      step = await nextStep();
+    }
+    if (step.done) readResult = step.value;
     if (!announced) throw new SnapshotRejected("no entry of the log announces it");
-  } else if (entries[0] && carriesBaseSnapshot(entries[0])) {
-    base = parseManifest(payloadOf(entries[0].bytes));
-    if (base.bookId !== book || base.seq !== 1)
-      throw new SnapshotRejected("the base snapshot is for something else");
-    first = 1;
-    source = "base";
+  } else {
+    const step = await nextStep();
+    if (step.done) {
+      readResult = step.value;
+    } else if (carriesBaseSnapshot(step.value)) {
+      base = parseManifest(payloadOf(step.value.bytes));
+      if (base.bookId !== book || base.seq !== 1)
+        throw new SnapshotRejected("the base snapshot is for something else");
+      baseEntryHash = step.value.header.hash;
+      first = 1;
+      source = "base";
+    } else {
+      prefix.push(step.value);
+    }
   }
 
   let downloadMs = 0;
@@ -371,16 +410,46 @@ async function fromSnapshot(
       )
         throw new SnapshotRejected("the file inside does not stand where the manifest says");
     } else if (source === "base") {
-      capture.setHead({ bookId: book, seq: 1, hash: (entries[0] as LogEntry).header.hash });
+      capture.setHead({ bookId: book, seq: 1, hash: baseEntryHash as string });
     } else {
       capture.setHead({ bookId: book, seq: 0, hash: GENESIS_HASH });
     }
     const openMs = clock() - opening;
-    const applying = clock();
-    const result = await applyEntriesInTurns(db, capture, book, entries.slice(first));
-    const applyMs = clock() - applying;
+    let applyMs = 0;
+    let applied = 0;
+    if (prefix.length > 0) {
+      const applying = clock();
+      const appliedPrefix = await applyEntriesInTurns(db, capture, book, prefix);
+      applyMs += clock() - applying;
+      applied += appliedPrefix.applied;
+      prefix.length = 0;
+    }
+    if (readResult === null) {
+      let batch: LogEntry[] = [];
+      let step = await nextStep();
+      while (!step.done) {
+        batch.push(step.value);
+        if (batch.length >= STREAM_BATCH_ENTRIES) {
+          const applying = clock();
+          const result = applyEntries(db, capture, book, batch);
+          applyMs += clock() - applying;
+          applied += result.applied;
+          batch = [];
+          await new Promise<void>((turn) => setImmediate(turn));
+        }
+        step = await nextStep();
+      }
+      readResult = step.value;
+      if (batch.length > 0) {
+        const applying = clock();
+        const result = applyEntries(db, capture, book, batch);
+        applyMs += clock() - applying;
+        applied += result.applied;
+      }
+    }
+    const read = readResult;
     const head =
-      result.applied > 0 || first > 0 || seq > 0
+      applied > 0 || first > 0 || seq > 0
         ? (capture.head() as { seq: number; hash: string })
         : { seq: 0, hash: GENESIS_HASH };
     return {
@@ -392,7 +461,7 @@ async function fromSnapshot(
         snapshotSeq: base?.seq ?? 0,
         snapshotBytes,
         rawBytes,
-        entriesApplied: result.applied + first,
+        entriesApplied: applied + first,
         sealedEntries: read.sealedEntries,
         tailEntries: read.tailEntries,
         segmentsRead: read.segmentsRead,

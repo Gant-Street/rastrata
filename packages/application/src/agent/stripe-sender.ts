@@ -184,11 +184,16 @@ export async function pullStripe(deps: SenderDeps, options: PullOptions): Promis
     return answer;
   };
 
+  const budgetLeft = (): boolean =>
+    (options.deadline === undefined || deps.now() < options.deadline) &&
+    (options.maxStripeRequests === undefined || made < options.maxStripeRequests);
+
   /** One request and, for a list that says there is more, the pages after it, the way the book would ask for them. */
   const answerFor = async (first: string): Promise<StripeAnswer[]> => {
     const chain: StripeAnswer[] = [];
     let request = first;
     for (let page = 0; page < 10_000; page += 1) {
+      if (page > 0 && !budgetLeft()) return chain;
       chain.push(await fetchOne(request));
       const more = pages.get(request);
       if (more === undefined) return chain;
@@ -212,6 +217,10 @@ export async function pullStripe(deps: SenderDeps, options: PullOptions): Promis
         const index = next;
         next += 1;
         if (index >= requests.length) return;
+        if (!budgetLeft()) {
+          results[index] = [];
+          continue;
+        }
         results[index] = await answerFor(requests[index] as string);
       }
     };
@@ -354,8 +363,15 @@ export function stripeGetter(options: StripeGetOptions): SenderDeps["get"] {
         `${request.slice(0, 80)} is not a request this sender makes.`,
       );
     let last = "Stripe could not be reached.";
+    let nextWaitMs = 0;
     for (let attempt = 1; attempt <= attempts; attempt += 1) {
-      if (attempt > 1) await sleep(backoff * 2 ** (attempt - 2));
+      if (attempt > 1) await sleep(nextWaitMs);
+      const baseBackoff = backoff * 2 ** (attempt - 1);
+      // Apply ±25% jitter when using the real wall-clock timer so concurrent workers do not hammer Stripe in lockstep.
+      nextWaitMs =
+        sleep === sleepFor
+          ? Math.max(50, Math.round(baseBackoff * (0.75 + Math.random() * 0.5)))
+          : baseBackoff;
       let response: Response;
       try {
         response = await send(`${STRIPE_WIRE.origin}${request}`, {
@@ -392,7 +408,9 @@ export function stripeGetter(options: StripeGetOptions): SenderDeps["get"] {
       if (response.status === 429 || response.status >= 500) {
         last = "Stripe is limiting requests or had a fault.";
         const seconds = Number(response.headers.get("retry-after"));
-        if (Number.isInteger(seconds) && seconds > 0 && seconds <= 10) await sleep(seconds * 1000);
+        if (Number.isFinite(seconds) && seconds > 0) {
+          nextWaitMs = Math.min(Math.round(seconds * 1000), 30_000);
+        }
         continue;
       }
       return { status: response.status, body };

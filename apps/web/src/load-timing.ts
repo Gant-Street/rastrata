@@ -104,10 +104,12 @@ export function reportLoad(
   const measured = options.measured ?? performance;
   let largest: number | undefined;
   let sent = false;
+  let observer: PerformanceObserver | undefined;
   try {
-    new PerformanceObserver((list) => {
+    observer = new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) largest = entry.startTime;
-    }).observe({ type: "largest-contentful-paint", buffered: true });
+    });
+    observer.observe({ type: "largest-contentful-paint", buffered: true });
   } catch {
     // Not every browser says what its largest paint was.
   }
@@ -118,21 +120,34 @@ export function reportLoad(
       if (!navigator.sendBeacon(REPORT_PATH, blob))
         void fetch(REPORT_PATH, { method: "POST", body: blob, keepalive: true }).catch(() => {});
     });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const onVisibility = () => {
+    if (document.visibilityState === "hidden") once();
+  };
+  const cleanup = () => {
+    observer?.disconnect();
+    observer = undefined;
+    document.removeEventListener("visibilitychange", onVisibility);
+    window.removeEventListener("pagehide", once);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      timer = undefined;
+    }
+  };
   const once = () => {
     if (sent) return;
     const message = loadMessage(measured, largest === undefined ? {} : { largest });
     // Not drawn yet: nothing to say, and nothing is said if it never is.
     if (message === null) return;
     sent = true;
+    cleanup();
     try {
       send(JSON.stringify(message));
     } catch {
       // A report that cannot be sent is not the page's problem.
     }
   };
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") once();
-  });
+  document.addEventListener("visibilitychange", onVisibility);
   window.addEventListener("pagehide", once);
-  setTimeout(once, options.after ?? REPORT_AFTER_MS);
+  timer = setTimeout(once, options.after ?? REPORT_AFTER_MS);
 }

@@ -5,6 +5,7 @@ import {
   BookAuthorizer,
   BOOK_ACCESS_TOKEN_TYPE,
   type BookApplicationService,
+  type BookCredential,
   type CompleteBookScope,
   type SqliteStorage,
 } from "@rastrata/ledger";
@@ -33,8 +34,8 @@ export interface OutcomePageObserved {
 export interface LocalLedger {
   readonly store: ApplicationStore;
   readonly ledger: BookApplicationService;
-  /** A bearer credential for this ledger, signed for `actor` (the local operator by default). */
-  readonly credential: (actor?: string) => Promise<string>;
+  /** A verified credential for this ledger, issued for `actor` (the local operator by default). */
+  readonly credential: (actor?: string) => Promise<BookCredential>;
 }
 
 class ObservedLedger implements BookApplicationService {
@@ -69,6 +70,8 @@ export function configureLocalDatabase(db: Database): void {
   db.exec("PRAGMA journal_mode=WAL");
   db.exec("PRAGMA synchronous=FULL");
   db.exec("PRAGMA foreign_keys=ON");
+  db.exec("PRAGMA busy_timeout=5000");
+  db.exec("PRAGMA journal_size_limit=67108864");
 }
 
 export async function openLocalLedger(
@@ -127,12 +130,20 @@ export async function openLocalLedger(
     () => ({ fence: "0", pending: false }),
     authorizer,
   );
+  // Cache verified `BookAuthorization` per actor (re-minted and verified every 240s out of the
+  // 300s TTL) so reading a 10,000-journal book executes 1 ECDSA P-256 sign+verify instead of 1,250.
+  const cachedAuth = new Map<
+    string,
+    { readonly auth: Awaited<ReturnType<BookAuthorizer["verify"]>>; readonly refreshAtSec: number }
+  >();
   return {
     store,
     ledger: observe ? new ObservedLedger(native, observe) : native,
     credential: async (actor: string = LOCAL_ACTOR) => {
       const seconds = Math.floor(Date.now() / 1000);
-      return `Bearer ${await new SignJWT({
+      const existing = cachedAuth.get(actor);
+      if (existing && seconds < existing.refreshAtSec) return existing.auth;
+      const jwt = `Bearer ${await new SignJWT({
         scope: LOCAL_BOOK_SCOPE,
         authorizationRevision: "0",
         writerFence: "0",
@@ -146,6 +157,9 @@ export async function openLocalLedger(
       })
         .setProtectedHeader({ alg: "ES256", typ: BOOK_ACCESS_TOKEN_TYPE, kid: "local" })
         .sign(key.privateKey)}`;
+      const verified = await authorizer.verify(jwt);
+      cachedAuth.set(actor, { auth: verified, refreshAtSec: seconds + 240 });
+      return verified;
     },
   };
 }

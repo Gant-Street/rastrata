@@ -1,0 +1,284 @@
+@import "@rastrata/ui/signin.css";
+
+/* ==========================================================================
+   Rastrata sign-in & OAuth consent stylesheet (signin.html)
+   Lean subset of styles.css: base paper/ink defaults, wait rule, local sign-in
+   dialog, and hosted gate/account/OAuth cards — without app lane stylesheets.
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+:root {
+  color: var(--rt-text);
+  background: var(--rt-workspace);
+  font-family: var(--rt-font);
+}
+html {
+  background: var(--rt-workspace);
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--rt-workspace);
+  font: var(--rt-font-size) / 1.55 var(--rt-font);
+  font-optical-sizing: auto;
+  font-feature-settings: "cv11", "ss03";
+  -webkit-font-smoothing: antialiased;
+}
+:focus-visible {
+  outline: 2px solid var(--rt-accent);
+  outline-offset: 3px;
+}
+a {
+  color: var(--rt-accent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.22em;
+}
+a:hover {
+  color: var(--rt-accent-hover);
+}
+p {
+  margin: 0 0 1rem;
+  line-height: 1.55;
+}
+h1,
+h2,
+h3 {
+  margin: 0;
+  color: var(--rt-ink);
+}
+h1 {
+  margin-bottom: 0.75rem;
+  max-width: 24ch;
+  font-size: var(--rt-title-size);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+@media (max-width: 40rem) {
+  h1 {
+    font-size: var(--rt-title-size-phone);
+  }
+}
+h2 {
+  font-size: clamp(1.375rem, 2.4vw, 1.875rem);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+}
+ul,
+ol {
+  margin: 0;
+}
+
+@media (scripting: enabled) {
+  #root:empty::after {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 2px;
+    background: var(--rt-ink);
+    transform: scaleX(0);
+    transform-origin: left center;
+    animation: rt-wait-rule 14s linear 1s forwards;
+  }
+}
+@keyframes rt-wait-rule {
+  0% {
+    transform: scaleX(0);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.1, 0.55, 0.25, 1);
+  }
+  85% {
+    transform: scaleX(0.9);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(0.9);
+    opacity: 0;
+  }
+}
+@media (scripting: enabled) and (prefers-reduced-motion: reduce) {
+  #root:empty::after {
+    transform: none;
+    opacity: 0;
+    animation: rt-wait-still 14s linear 1s forwards;
+  }
+}
+@keyframes rt-wait-still {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  1%,
+  99% {
+    opacity: 0.3;
+  }
+}
+
+.rt-dialog.signin {
+  width: min(26rem, 100%);
+}
+.signin-form {
+  display: grid;
+  gap: 1rem;
+}
+.signin-form > * {
+  margin: 0;
+}
+
+.gate {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 2rem 1rem;
+  background: var(--rt-workspace, Canvas);
+  color: var(--rt-text);
+  font: var(--rt-font-size) / 1.5 var(--rt-font);
+}
+.gate-card {
+  width: min(28rem, 100%);
+  padding: 1.75rem;
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
+  display: grid;
+  gap: 1rem;
+}
+.gate-card > * {
+  margin: 0;
+}
+.gate-card.oauth-card {
+  width: min(30rem, 100%);
+}
+@media (max-width: 26rem) {
+  .gate {
+    padding-inline: 0.75rem;
+  }
+  .gate-card.oauth-card {
+    padding: 1.25rem;
+  }
+}
+.gate-form {
+  display: grid;
+  gap: 1rem;
+}
+.gate-form > * {
+  margin: 0;
+}
+.gate .gate-form h1,
+.gate .gate-form h2 {
+  max-width: none;
+  margin: 0;
+}
+.gate .gate-form h1:focus-visible {
+  outline: 3px solid var(--rt-accent);
+  outline-offset: 4px;
+}
+.gate-actions {
+  display: grid;
+  gap: 0.75rem;
+}
+.gate-address {
+  overflow-wrap: anywhere;
+  color: var(--rt-ink);
+}
+.gate-captcha {
+  min-height: 65px;
+  line-height: 0;
+}
+.gate-captcha iframe {
+  display: block;
+}
+.gate-list {
+  display: grid;
+  gap: 0.5rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.gate-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--rt-border, currentColor);
+  border-radius: var(--rt-radius);
+}
+.gate-choice {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+.gate-choice-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.gate-choice-role {
+  color: var(--rt-muted);
+}
+.gate-link {
+  justify-self: start;
+}
+.gate-fine {
+  margin-block-start: 1.5rem;
+  text-wrap: balance;
+  text-align: start;
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+}
+.gate-deleting {
+  display: grid;
+  gap: 0.4rem;
+  justify-items: end;
+  max-width: 15rem;
+  text-align: end;
+  font-size: 0.875rem;
+}
+.gate-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  margin-block-start: 0.5rem;
+  padding-block-start: 1rem;
+  border-top: 1px solid var(--rt-divider);
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+}
+.gate-foot-who {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.gate-foot-links {
+  display: flex;
+  gap: 0.25rem;
+}
+.gate-section {
+  display: grid;
+  gap: 0.75rem;
+  padding-block-start: 1rem;
+  border-top: 1px solid var(--rt-divider);
+}
+.gate-section > * {
+  margin: 0;
+}
+.gate .gate-section > h2 {
+  font-size: 1rem;
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+.gate-logo {
+  display: block;
+  margin-block-end: 0.75rem;
+}

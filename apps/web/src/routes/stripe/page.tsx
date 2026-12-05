@@ -102,7 +102,10 @@ function StripeScreen(props: { readonly show: "connection" | "payouts" }) {
   const [onlyOff, setOnlyOff] = createSignal(false);
   const [page, setPage] = createSignal(1);
   const payouts = createKeyedLoader(
-    () => ({ filter: onlyOff() ? ("mismatch" as const) : ("all" as const), page: page() }),
+    () =>
+      payoutsShown
+        ? { filter: onlyOff() ? ("mismatch" as const) : ("all" as const), page: page() }
+        : undefined,
     (query) => client.read("stripe.payouts", query),
   );
   const [errors, setErrors] = createSignal<StripeSettingsErrors>({});

@@ -329,7 +329,20 @@ export class BrowserApplicationClient {
           performance.now() - began + wait > READ_AGAIN_WITHIN_MS
         )
           throw error;
-        await new Promise<void>((done) => setTimeout(done, wait));
+        // Add +0..25% upward jitter (on waits >= 50ms) so simultaneous retries spread across the window
+        // without shortening below the floor, and abort immediately when the caller cancels.
+        const jittered = wait >= 50 ? Math.round(wait * (1 + Math.random() * 0.25)) : wait;
+        await new Promise<void>((done) => {
+          const timer = setTimeout(() => {
+            signal?.removeEventListener("abort", onAbort);
+            done();
+          }, jittered);
+          const onAbort = () => {
+            clearTimeout(timer);
+            done();
+          };
+          signal?.addEventListener("abort", onAbort, { once: true });
+        });
         if (signal?.aborted) throw error;
       }
     }
@@ -527,11 +540,13 @@ export class BrowserApplicationClient {
       )
         throw new Error("Invalid application response");
     } catch {
-      reportHostedApiError({
-        operation: pending.name,
-        status: 0,
-        code: workflow ? "operation_unresolved" : "service_unavailable",
-      });
+      if (!abandon?.aborted) {
+        reportHostedApiError({
+          operation: pending.name,
+          status: 0,
+          code: workflow ? "operation_unresolved" : "service_unavailable",
+        });
+      }
       throw new ApplicationRequestError(
         workflow
           ? "We could not confirm whether your last change saved. Check its status before making another change."

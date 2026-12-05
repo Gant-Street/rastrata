@@ -60,18 +60,25 @@ export type AccountFlow = {
 
 const hasAmount = (value: string | null): boolean => value !== null && value !== "";
 
+export type AccountLookup = readonly AccountChoice[] | ReadonlyMap<string, AccountChoice>;
+
+const findAccount = (accounts: AccountLookup, id: string): AccountChoice | undefined =>
+  accounts instanceof Map
+    ? accounts.get(id)
+    : (accounts as readonly AccountChoice[]).find((account) => account.value === id);
+
 /** The name an account is listed by: its own name when it has one (with its number before it when the
  * owner asked for numbers in lists), otherwise what it is called in a picker (a code and a name),
  * otherwise its identifier. */
-export function accountName(accounts: readonly AccountChoice[], id: string): string {
-  const choice = accounts.find((account) => account.value === id);
+export function accountName(accounts: AccountLookup, id: string): string {
+  const choice = findAccount(accounts, id);
   if (choice?.name) return listAccountLabel(choice.name, choice.code);
   return choice?.label ?? id;
 }
 
 export function accountFlow(
   entry: Pick<RegisterEntry, "lines">,
-  accounts: readonly AccountChoice[],
+  accounts: AccountLookup,
 ): AccountFlow {
   const from: string[] = [];
   const to: string[] = [];
@@ -96,16 +103,14 @@ export function accountFlow(
  * give the All transactions register clear directional sign without altering underlying amounts. */
 export function entryDirection(
   entry: Pick<RegisterEntry, "lines">,
-  accounts: readonly AccountChoice[],
+  accounts: AccountLookup,
 ): "in" | "out" | "neutral" {
   let hasIncomeCredit = false;
   let hasIncomeDebit = false;
   let hasExpenseDebit = false;
   let hasExpenseCredit = false;
   for (const line of entry.lines) {
-    const group = accounts
-      .find((account) => account.value === line.accountId)
-      ?.group?.toLowerCase();
+    const group = findAccount(accounts, line.accountId)?.group?.toLowerCase();
     if (!group) continue;
     if (group === "income" || group === "revenue" || group === "gain") {
       if (hasAmount(line.credit)) hasIncomeCredit = true;

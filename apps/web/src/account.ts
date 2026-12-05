@@ -212,6 +212,20 @@ export interface Person {
   readonly id: string;
   readonly email: string;
 }
+export interface PublicConfig {
+  readonly captcha: CaptchaConfig | null;
+  readonly banks?: boolean;
+  readonly billing?: boolean;
+  readonly stripeApp?: boolean;
+  readonly rampApp?: boolean;
+  readonly observability?: ObservabilityConfig | null;
+}
+/** Boot metadata optionally bundled into `POST /auth/workspace-token` so the app opens without 3 extra control-plane round trips. */
+export interface BootBundle {
+  readonly person?: Person;
+  readonly config?: PublicConfig;
+  readonly workspace?: WorkspaceSummary;
+}
 
 export type Result<T> =
   | { readonly ok: true; readonly value: T }
@@ -320,6 +334,13 @@ export class Account implements Authorizer {
   readonly #bookChanged: () => void;
   #token: { value: string; workspace: string; expiresAt: number } | null = null;
   #fetching: { workspace: string; promise: Promise<string> } | null = null;
+  #firstBundle: { workspace: string; promise: Promise<BootBundle | null> } | null = null;
+  #lastConfig: PublicConfig | undefined = undefined;
+  #lastPerson: Person | null | undefined = undefined;
+  #lastWorkspaces = new Map<string, WorkspaceSummary>();
+  #inFlightConfig: Promise<Result<PublicConfig>> | null = null;
+  #inFlightSession: Promise<Result<Person | null>> | null = null;
+  #inFlightWorkspaces: Promise<Result<readonly WorkspaceSummary[]>> | null = null;
 
   constructor(options: AccountOptions = {}) {
     this.#ask = options.ask ?? ((input, init) => fetch(input, init));
@@ -427,36 +448,71 @@ export class Account implements Authorizer {
     }
   }
 
+  /** Last public config learned on this page (from `/auth/workspace-token` or `/auth/config`), without starting a request. */
+  knownConfig(): PublicConfig | undefined {
+    return this.#lastConfig;
+  }
+
+  /** Last signed-in person learned on this page (from `/auth/workspace-token` or `/auth/get-session`), without starting a request. */
+  knownPerson(): Person | null | undefined {
+    return this.#lastPerson;
+  }
+
+  /** Last workspace summary learned on this page for `id` (from `/auth/workspace-token`, `/auth/workspaces`, or `/auth/workspaces/:id`), without starting a request. */
+  knownWorkspace(id: string): WorkspaceSummary | undefined {
+    return this.#lastWorkspaces.get(id);
+  }
+
+  /** Resolves once the first attempt of `POST /auth/workspace-token` for the open workspace settles (never waiting on 409/5xx retry sleeps). */
+  firstTokenBundle(): Promise<BootBundle | null> {
+    const workspace = this.scope();
+    if (workspace === null) return Promise.resolve(null);
+    if (this.#firstBundle?.workspace === workspace) return this.#firstBundle.promise;
+    return Promise.resolve(null);
+  }
+
   /** What the sign-in page needs before anyone is signed in: whether to show the bot check, and with which key. */
-  async config(): Promise<
-    Result<{
-      captcha: CaptchaConfig | null;
-      banks?: boolean;
-      billing?: boolean;
-      stripeApp?: boolean;
-      rampApp?: boolean;
-      observability?: ObservabilityConfig | null;
-    }>
-  > {
-    const early = await this.#takeEarly(takeEarlyConfig());
-    return this.#call("GET", "/auth/config", early === undefined ? {} : { early });
+  config(): Promise<Result<PublicConfig>> {
+    if (this.#inFlightConfig) return this.#inFlightConfig;
+    const run = (async () => {
+      const early = await this.#takeEarly(takeEarlyConfig());
+      const answer = await this.#call<PublicConfig>(
+        "GET",
+        "/auth/config",
+        early === undefined ? {} : { early },
+      );
+      if (answer.ok) this.#lastConfig = answer.value;
+      return answer;
+    })().finally(() => {
+      if (this.#inFlightConfig === run) this.#inFlightConfig = null;
+    });
+    this.#inFlightConfig = run;
+    return run;
   }
 
   /** Who is signed in, or null. A failure to reach the control plane is a failure, not a null: a person is not signed out because a request did not come back. */
-  async session(): Promise<Result<Person | null>> {
-    const early = await this.#takeEarly(takeEarlySession());
-    const answer = await this.#call<{ user?: { id?: unknown; email?: unknown } } | null>(
-      "GET",
-      "/auth/get-session",
-      early === undefined ? {} : { early },
-    );
-    if (!answer.ok) return answer;
-    const user = answer.value?.user;
-    return ok(
-      typeof user?.id === "string" && typeof user.email === "string"
-        ? { id: user.id, email: user.email }
-        : null,
-    );
+  session(): Promise<Result<Person | null>> {
+    if (this.#inFlightSession) return this.#inFlightSession;
+    const run = (async () => {
+      const early = await this.#takeEarly(takeEarlySession());
+      const answer = await this.#call<{ user?: { id?: unknown; email?: unknown } } | null>(
+        "GET",
+        "/auth/get-session",
+        early === undefined ? {} : { early },
+      );
+      if (!answer.ok) return answer;
+      const user = answer.value?.user;
+      const person =
+        typeof user?.id === "string" && typeof user.email === "string"
+          ? { id: user.id, email: user.email }
+          : null;
+      this.#lastPerson = person;
+      return ok(person);
+    })().finally(() => {
+      if (this.#inFlightSession === run) this.#inFlightSession = null;
+    });
+    this.#inFlightSession = run;
+    return run;
   }
 
   /** Ask for a sign-in code. `captcha` is the bot check's token, when the control plane has one. */
@@ -482,6 +538,9 @@ export class Account implements Authorizer {
   async signOut(): Promise<boolean> {
     this.#token = null;
     this.#fetching = null;
+    this.#firstBundle = null;
+    this.#lastPerson = null;
+    this.#lastWorkspaces.clear();
     // Nothing of the book stays on a device the person has signed out of (held.ts).
     await this.#forgetCopy();
     // The library will not hear a request without a JSON body, even one with nothing to say (it answers 415 and the session goes on).
@@ -493,6 +552,9 @@ export class Account implements Authorizer {
   async signOutEverywhere(): Promise<boolean> {
     this.#token = null;
     this.#fetching = null;
+    this.#firstBundle = null;
+    this.#lastPerson = null;
+    this.#lastWorkspaces.clear();
     await this.#forgetCopy();
     const answer = await this.#call("POST", "/auth/account/sign-out-everywhere", { body: {} });
     return answer.ok || answer.status === 401;
@@ -546,9 +608,21 @@ export class Account implements Authorizer {
     return this.#call("POST", "/auth/passkey/delete-passkey", { body: { id } });
   }
 
-  async workspaces(): Promise<Result<readonly WorkspaceSummary[]>> {
-    const answer = await this.#call<{ workspaces: WorkspaceSummary[] }>("GET", "/auth/workspaces");
-    return answer.ok ? ok(answer.value.workspaces) : answer;
+  workspaces(): Promise<Result<readonly WorkspaceSummary[]>> {
+    if (this.#inFlightWorkspaces) return this.#inFlightWorkspaces;
+    const run = (async () => {
+      const answer = await this.#call<{ workspaces: WorkspaceSummary[] }>(
+        "GET",
+        "/auth/workspaces",
+      );
+      if (!answer.ok) return answer;
+      for (const item of answer.value.workspaces) this.#lastWorkspaces.set(item.id, item);
+      return ok(answer.value.workspaces);
+    })().finally(() => {
+      if (this.#inFlightWorkspaces === run) this.#inFlightWorkspaces = null;
+    });
+    this.#inFlightWorkspaces = run;
+    return run;
   }
 
   /** `requestId` is made once for a form and sent again if the answer is not heard: the same key is the same workspace. */
@@ -568,8 +642,15 @@ export class Account implements Authorizer {
     return answer.ok ? ok(answer.value.workspace) : answer;
   }
 
-  workspace(id: string): Promise<Result<WorkspaceDetail>> {
-    return this.#call("GET", `/auth/workspaces/${encodeURIComponent(id)}`);
+  async workspace(id: string): Promise<Result<WorkspaceDetail>> {
+    const answer = await this.#call<WorkspaceDetail>(
+      "GET",
+      `/auth/workspaces/${encodeURIComponent(id)}`,
+    );
+    if (answer.ok && answer.value?.workspace?.id) {
+      this.#lastWorkspaces.set(answer.value.workspace.id, answer.value.workspace);
+    }
+    return answer;
   }
 
   async invite(
@@ -658,6 +739,9 @@ export class Account implements Authorizer {
     if (answer.ok) {
       this.#token = null;
       this.#fetching = null;
+      this.#firstBundle = null;
+      this.#lastPerson = null;
+      this.#lastWorkspaces.clear();
       // The person is gone from every device: nothing of their books stays on this one.
       await this.#forgetCopy();
     }
@@ -889,10 +973,15 @@ export class Account implements Authorizer {
     }
     this.#token = null;
     this.#fetching = null;
+    this.#firstBundle = null;
   }
 
   ended(): void {
     this.#token = null;
+    this.#fetching = null;
+    this.#firstBundle = null;
+    this.#lastPerson = null;
+    this.#lastWorkspaces.clear();
     this.#onEnded("session_ended");
   }
 
@@ -943,45 +1032,100 @@ export class Account implements Authorizer {
   }
 
   async #fetchToken(workspace: string): Promise<string> {
+    let settleFirst: ((bundle: BootBundle | null) => void) | null = null;
+    if (this.#firstBundle?.workspace !== workspace) {
+      const promise = new Promise<BootBundle | null>((resolve) => {
+        settleFirst = resolve;
+      });
+      this.#firstBundle = { workspace, promise };
+    }
+    const resolveFirst = (bundle: BootBundle | null) => {
+      if (settleFirst) {
+        const done = settleFirst;
+        settleFirst = null;
+        done(bundle);
+      }
+    };
     // The page's first lines may have asked already (early.ts): their answer is the first attempt.
     let early = takeEarlyToken(workspace);
-    for (let attempt = 0; attempt < 6; attempt += 1) {
-      const first = early;
-      early = null;
-      const answer = await this.#call<{ token: string; expiresIn: number; copyKey?: string }>(
-        "POST",
-        "/auth/workspace-token",
-        {
+    try {
+      for (let attempt = 0; attempt < 6; attempt += 1) {
+        const first = early;
+        early = null;
+        const answer = await this.#call<{
+          token: string;
+          expiresIn: number;
+          copyKey?: string;
+          person?: Person;
+          config?: PublicConfig;
+          workspace?: WorkspaceSummary;
+        }>("POST", "/auth/workspace-token", {
           body: { workspace },
           ...(first === null ? {} : { early: first }),
-        },
-      );
-      if (answer.ok) {
-        this.#token = {
-          value: answer.value.token,
-          workspace,
-          expiresAt: this.#now() + answer.value.expiresIn * 1000,
-        };
-        // The key that locks what the page keeps on the device comes with the token: read back what was kept (held.ts).
-        if (typeof answer.value.copyKey === "string")
-          this.#copy.unlock(answer.value.copyKey, workspace);
-        else this.#copy.giveUp();
-        return answer.value.token;
-      }
-      if (answer.status === 401) throw new AccountError("session_ended");
-      if (answer.status === 404) throw new AccountError("workspace_gone");
-      // A workspace that is being deleted is closed to everyone: waiting would not change that, so it is the same as one the person is not in.
-      if (answer.status === 409 && answer.code === "workspace_deleting")
-        throw new AccountError("workspace_gone");
-      // The first lines asked and nothing came back (the connection, a server that was starting): ask again now, as the code would have, and do not wait first.
-      if (first !== null && (answer.status === 0 || answer.status >= 500)) continue;
-      // 409: the workspace, or the person in it, is still being prepared. Wait as long as it says (two seconds by default), a few times.
-      if (answer.status === 409 || answer.status === 0 || answer.status >= 500) {
-        await this.#sleep(Math.min(10, answer.retryAfter ?? 2) * 1000);
-        continue;
+        });
+        if (answer.ok) {
+          // If the person signed out or switched workspaces while the token request was in flight,
+          // never populate token state or re-unlock the local encrypted copy for the stale workspace.
+          if (this.scope() !== workspace) {
+            resolveFirst(null);
+            throw new AccountError("unavailable");
+          }
+          this.#token = {
+            value: answer.value.token,
+            workspace,
+            expiresAt: this.#now() + answer.value.expiresIn * 1000,
+          };
+          const person =
+            answer.value.person &&
+            typeof answer.value.person.id === "string" &&
+            typeof answer.value.person.email === "string"
+              ? answer.value.person
+              : undefined;
+          const config =
+            answer.value.config && typeof answer.value.config === "object"
+              ? answer.value.config
+              : undefined;
+          const summary =
+            answer.value.workspace && typeof answer.value.workspace.id === "string"
+              ? answer.value.workspace
+              : undefined;
+          if (person) this.#lastPerson = person;
+          if (config) this.#lastConfig = config;
+          if (summary) this.#lastWorkspaces.set(summary.id, summary);
+          resolveFirst(
+            person || config || summary
+              ? {
+                  ...(person ? { person } : {}),
+                  ...(config ? { config } : {}),
+                  ...(summary ? { workspace: summary } : {}),
+                }
+              : null,
+          );
+          // The key that locks what the page keeps on the device comes with the token: read back what was kept (held.ts).
+          if (typeof answer.value.copyKey === "string")
+            this.#copy.unlock(answer.value.copyKey, workspace);
+          else this.#copy.giveUp();
+          return answer.value.token;
+        }
+        // Release boot fallback immediately if attempt 0 did not produce a bundled answer (never stall on 409/5xx retry sleeps).
+        resolveFirst(null);
+        if (answer.status === 401) throw new AccountError("session_ended");
+        if (answer.status === 404) throw new AccountError("workspace_gone");
+        // A workspace that is being deleted is closed to everyone: waiting would not change that, so it is the same as one the person is not in.
+        if (answer.status === 409 && answer.code === "workspace_deleting")
+          throw new AccountError("workspace_gone");
+        // The first lines asked and nothing came back (the connection, a server that was starting): ask again now, as the code would have, and do not wait first.
+        if (first !== null && (answer.status === 0 || answer.status >= 500)) continue;
+        // 409: the workspace, or the person in it, is still being prepared. Wait as long as it says (two seconds by default), a few times.
+        if (answer.status === 409 || answer.status === 0 || answer.status >= 500) {
+          await this.#sleep(Math.min(10, answer.retryAfter ?? 2) * 1000);
+          continue;
+        }
+        throw new AccountError("unavailable");
       }
       throw new AccountError("unavailable");
+    } finally {
+      resolveFirst(null);
     }
-    throw new AccountError("unavailable");
   }
 }

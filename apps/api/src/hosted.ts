@@ -73,6 +73,7 @@ import {
   agentReadsLogFirst,
   changesBook,
   createExportGate,
+  isMultiChunkUpload,
   openHostedService,
   type CarriedState,
   type HostedService,
@@ -794,10 +795,11 @@ export async function startHostedApplicationServer(options: HostedServerOptions)
       ...(config.snapshotEvery > 0 ? { snapshots: { everyEntries: config.snapshotEvery } } : {}),
       readEffects: { mode: "defer", deferMs: 2000 },
       effects: agentReadsLogFirst,
-      open: async (db, _reason, carried) =>
+      open: async (db, _reason, carried, gate) =>
         reviewedWhenUnsound(
           await openHostedService(db, bookCache, {
             ...(carried ? { carry: carried as CarriedState } : {}),
+            ...(gate ? { backgroundGate: gate } : {}),
             // A pod set to `full` re-executes every outcome of a book at every cold open: now behind the first answer, with a write waiting for it, and not in front of it.
             ...(options.replay !== "trusted" ? { verifyBehind: true } : {}),
             ...(options.ownerKey ? { ownerKey: options.ownerKey } : {}),
@@ -819,6 +821,7 @@ export async function startHostedApplicationServer(options: HostedServerOptions)
           log,
         ),
       changesBook,
+      multiCommit: isMultiChunkUpload,
       warm: warmApplication,
     };
   };
@@ -858,6 +861,7 @@ export async function startHostedApplicationServer(options: HostedServerOptions)
   const home = new BookSlot({
     id: config.bookId,
     cachePath,
+    exportPath: join(config.cache, EXPORTS_FOLDER, basename(cachePath, ".sqlite")),
     ...(options.standby ? { standby: true } : {}),
     ...(options.promote ? { promote: options.promote } : {}),
     ...(options.followMs !== undefined ? { followMs: options.followMs } : {}),
@@ -886,6 +890,7 @@ export async function startHostedApplicationServer(options: HostedServerOptions)
             return new BookSlot({
               id,
               cachePath: bookCache,
+              exportPath: join(config.cache, EXPORTS_FOLDER, basename(bookCache, ".sqlite")),
               bookOptions: () => {
                 // A book held before is gated for what it took then, not for what the length of its log suggests.
                 const known = sizeHint();
@@ -1107,12 +1112,13 @@ export async function startHostedApplicationServer(options: HostedServerOptions)
   /** A book this pod was asked for and handed to the pod that holds it is opened here too, without being taken (`BookSlot.prewarm`): the lease is let go after a quiet minute, and the next request
    * may reach this pod, which then takes the book with a round trip. Before, it read the book from its snapshot and its log while the person waited, with the book open in the memory of the pod
    * beside it (the second pod, ten minutes after the founder's visit of 2026-11-22). Through the registry, so that the memory budget holds, and never by closing another book for the room. */
-  const openBehind = (slot: BookSlot): void => {
-    if (!registry || slot === home || slot.open || stopping || behind.has(slot.id)) return;
-    behind.add(slot.id);
+  const openBehindId = (id: string): void => {
+    if (!registry || id === config.bookId || stopping || behind.has(id)) return;
+    if (registry.slotOf(id)?.open) return;
+    behind.add(id);
     void (async () => {
       try {
-        const lease = await registry.acquire(slot.id, "service", { evict: false });
+        const lease = await registry.acquire(id, "service", { evict: false });
         try {
           await lease.slot.prewarm();
         } finally {
@@ -1121,9 +1127,13 @@ export async function startHostedApplicationServer(options: HostedServerOptions)
       } catch {
         // Not now (the pod is full, or busy): the book is opened by the request that needs it.
       } finally {
-        behind.delete(slot.id);
+        behind.delete(id);
       }
     })();
+  };
+  const openBehind = (slot: BookSlot): void => {
+    if (slot === home || slot.open) return;
+    openBehindId(slot.id);
   };
   /** Serve one request on the book, opening it if need be. `bytes` is its body, read already. A request
    * that reaches a book in the moment it is being stopped (an eviction) was not started, so it goes once
@@ -1231,6 +1241,13 @@ export async function startHostedApplicationServer(options: HostedServerOptions)
         tell?.();
       };
       try {
+        // When we are the leader resolving lease ownership for `finding`, acquire the lease first
+        // (~20 ms) and immediately wake waiting requests BEFORE executing the full HTTP response.
+        if (learned !== null) {
+          await served.runtime.ensureLease();
+          peers?.forget(slot.id);
+          known();
+        }
         const response = await served.fetch(copy());
         peers?.forget(slot.id);
         return response;
@@ -1375,10 +1392,14 @@ export async function startHostedApplicationServer(options: HostedServerOptions)
         readonly agent?: AgentClaims;
       }
     | { readonly kind: "service" };
+  const verifierStop = new AbortController();
   const verifier =
     options.ownerKey !== undefined && options.memberTokens
       ? (options.memberTokens.verifier ??
-        memberTokenVerifier({ origin: options.memberTokens.origin }))
+        memberTokenVerifier({
+          origin: options.memberTokens.origin,
+          stop: verifierStop.signal,
+        }))
       : null;
   const serviceKeyDigests = options.ownerKey !== undefined ? [...(options.serviceKeys ?? [])] : [];
   const bearerAtTheDoor = async (header: string | null): Promise<Door> => {
@@ -1469,7 +1490,114 @@ export async function startHostedApplicationServer(options: HostedServerOptions)
     const upload = url.pathname === "/v1/uploads";
     // A book the server keeps besides the first is taken from the registry before the body is read: a request that comes too fast, or when the pod
     // is full, is turned away at the cost of the small request it is.
+    // However, if we already know another peer holds this book (and we do not hold a valid lease),
+    // forward directly to that peer BEFORE reserving/evicting local books in the registry.
     const choice = chooseBook(door, incoming.headers.get(BOOK_HEADER), known);
+    const knownPeerHolder =
+      choice.kind === "registry" &&
+      registry &&
+      peers &&
+      !incoming.headers.has(FORWARDED_HEADER) &&
+      !registry.slotOf(choice.bookId)?.book?.runtime.lease.valid()
+        ? peers.holderOf(choice.bookId)
+        : null;
+    if (knownPeerHolder !== null && choice.kind === "registry" && registry) {
+      const body = await readBody(
+        incoming,
+        upload && known ? MAX_UPLOAD_BYTES + 4096 : MAX_BODY_BYTES,
+      );
+      if (unlocked && !known) {
+        const failure = !bearer
+          ? SIGN_IN_REQUIRED
+          : door.kind === "token"
+            ? TOKENS_NOT_ACCEPTED
+            : door.kind === "other_book"
+              ? WRONG_BOOK
+              : door.kind === "unavailable"
+                ? KEYS_UNAVAILABLE
+                : NOT_ACCEPTED;
+        const answer = refusedWith(failure, incoming, body === "too large" ? null : body);
+        return body === "too large" ? unread(answer) : answer;
+      }
+      if (body === "too large") {
+        if (!url.pathname.startsWith("/v1/"))
+          return unread(Response.json({ error: "Request too large" }, { status: 413 }));
+        return unread(
+          refusedWith(
+            {
+              code: "request_too_large",
+              message: upload ? "Request exceeds 16 MiB" : "Request exceeds 128 KiB",
+              retryable: false,
+              status: 413,
+            },
+            incoming,
+            null,
+          ),
+        );
+      }
+      try {
+        const forwarded = await peers?.forward(incoming, body, knownPeerHolder);
+        if (forwarded !== null && forwarded !== undefined) {
+          openBehindId(choice.bookId);
+          return forwarded;
+        }
+      } catch (failure) {
+        if (failure instanceof PeerLost)
+          return notOpened(new LeaseHeldElsewhereError(knownPeerHolder.key, 0), {
+            request: incoming,
+            body,
+          });
+        throw failure;
+      }
+      // Peer became unreachable before delivery: fall through and open locally.
+      let localLease: Lease<BookSlot>;
+      try {
+        localLease = await registry.acquire(choice.bookId, choice.caller);
+      } catch (error) {
+        if (error instanceof BooksRefused) {
+          if (error.failure.code === "rate_limited" || error.failure.code === "server_busy")
+            sayRare(`refused: ${error.failure.code} ${asked(incoming)}`);
+          return refusedWith(error.failure, incoming, body);
+        }
+        return notOpened(error, { request: incoming, body });
+      }
+      try {
+        const headers = new Headers(incoming.headers);
+        headers.delete("cookie");
+        headers.delete(PRINCIPAL_HEADER);
+        headers.delete(BOOK_HEADER);
+        if (credential) headers.set("authorization", credential);
+        if (door.kind === "member" || door.kind === "service") {
+          headers.delete("authorization");
+          headers.set(
+            PRINCIPAL_HEADER,
+            vouch(
+              principalSecret,
+              door.kind === "service"
+                ? { kind: "service", name: "control" }
+                : door.agent
+                  ? {
+                      kind: "agent",
+                      userId: door.userId,
+                      keyId: door.agent.keyId,
+                      scopes: door.agent.scopes,
+                      name: door.agent.name,
+                      expires: Math.floor(Date.parse(door.agent.expiresAt) / 1000),
+                    }
+                  : { kind: "member", userId: door.userId },
+            ),
+          );
+        }
+        const localRequest = new Request(serving.publicUrl(url), {
+          method: incoming.method,
+          headers,
+          signal: incoming.signal,
+        });
+        return await serve(localLease.slot, localRequest, body, incoming);
+      } finally {
+        localLease.release();
+      }
+    }
     let slot = home;
     let lease: Lease<BookSlot> | null = null;
     let turnedAway: Parameters<typeof unavailableAnswer>[0] | null =
@@ -1729,7 +1857,11 @@ export async function startHostedApplicationServer(options: HostedServerOptions)
       // The first read of a large book replays its ledger, and a request that waits for it sends nothing meanwhile.
       idleTimeout: 255,
       fetch: (request, bound) => {
-        const probed = probe(request) ?? peers?.ping(request) ?? null;
+        // Reject peer pings with 503 while leaving so peers stop forwarding traffic during quiet shutdown.
+        const peerPing = peers?.ping(request) ?? null;
+        if (peerPing)
+          return closing(leaving ? Response.json({ ok: false }, { status: 503 }) : peerPing);
+        const probed = probe(request);
         if (probed) return closing(probed);
         return observeHttp(request, () => route(request, bound.requestIP(request)?.address))
           .then(finish)
@@ -1804,6 +1936,7 @@ export async function startHostedApplicationServer(options: HostedServerOptions)
           void server.stop(true).catch(() => {});
         }
         const closeAll = (async () => {
+          verifierStop.abort();
           if (hotTimer) clearInterval(hotTimer);
           stopWarm();
           await within(tellHot(true), 2_000);
@@ -1829,6 +1962,8 @@ async function within<T>(
   work: Promise<T>,
   ms: number,
 ): Promise<{ readonly done: true; readonly value: T } | { readonly done: false }> {
+  // Attach a fallback rejection handler so a late rejection after timeout never triggers unhandledRejection.
+  work.catch(() => {});
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<{ readonly done: false }>((resolve) => {
     timer = setTimeout(() => resolve({ done: false }), ms);

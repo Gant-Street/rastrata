@@ -19,13 +19,15 @@ import {
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { readText } from "./body.ts";
-import { ApplicationClient, type Envelope } from "./client.ts";
+import { ApplicationClient, type Envelope, type StatementUploadInput } from "./client.ts";
 import { loadBookkeepingSkill, SKILL_URI, type BookkeepingSkill } from "./skill.ts";
 import {
   availableTools,
   BOOKKEEPING_GUIDE_TOOL,
   mappedTools,
   NEW_OPERATION_TOOL,
+  UPLOAD_STATEMENT_INPUT_SCHEMA,
+  UPLOAD_STATEMENT_TOOL,
 } from "./tools.ts";
 
 export const SERVER_INSTRUCTIONS =
@@ -53,6 +55,9 @@ function requireFirstPage(cursor: string | undefined) {
   if (cursor) throw new McpError(ErrorCode.InvalidParams, "This catalog has one page; omit cursor");
 }
 
+const CACHED_MAPPED_TOOLS = mappedTools();
+const MAPPED_TOOL_BY_NAME = new Map(CACHED_MAPPED_TOOLS.map((item) => [item.tool.name, item]));
+
 /** The low-level SDK API preserves our canonical JSON schemas and supports the
  * skills discovery extension without introducing a second validation model. */
 export function createBookkeepingMcp(client: ApplicationClient, skill: BookkeepingSkill) {
@@ -68,10 +73,9 @@ export function createBookkeepingMcp(client: ApplicationClient, skill: Bookkeepi
       },
     },
   );
-  const mapped = mappedTools();
   server.setRequestHandler(ListToolsRequestSchema, (request) => {
     requireFirstPage(request.params?.cursor);
-    return { tools: availableTools(client, mapped) };
+    return { tools: availableTools(client, CACHED_MAPPED_TOOLS) };
   });
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const args = request.params.arguments ?? {};
@@ -91,7 +95,16 @@ export function createBookkeepingMcp(client: ApplicationClient, skill: Bookkeepi
         return toolResult(client.failure(error));
       }
     }
-    const mappedTool = mapped.find((item) => item.tool.name === request.params.name);
+    if (request.params.name === UPLOAD_STATEMENT_TOOL.name) {
+      try {
+        validateSchema(args, UPLOAD_STATEMENT_INPUT_SCHEMA);
+        return toolResult(await client.uploadStatement(args as unknown as StatementUploadInput));
+      } catch (error) {
+        if (!(error instanceof ApplicationError)) throw error;
+        return toolResult(client.failure(error));
+      }
+    }
+    const mappedTool = MAPPED_TOOL_BY_NAME.get(request.params.name);
     if (!mappedTool) throw new McpError(ErrorCode.InvalidParams, "Unknown Rastrata tool");
     try {
       validateSchema(args, mappedTool.input);

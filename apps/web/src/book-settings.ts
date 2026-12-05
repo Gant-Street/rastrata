@@ -60,9 +60,10 @@ export function readBookSettings(
   if (options.client) client = options.client;
   if (!listening) {
     listening = true;
-    onChanged(() => {
-      if (reading)
-        void readBookSettings({ again: true, held: true, ...(client ? { client } : {}) });
+    onChanged((changedKey) => {
+      if (!reading) return;
+      if (changedKey !== undefined && !changedKey.includes("\nbook.get\n")) return;
+      void readBookSettings({ again: true, held: true, ...(client ? { client } : {}) });
     });
   }
   const mine = ++asked;

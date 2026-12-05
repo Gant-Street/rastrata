@@ -96,6 +96,8 @@ async function readBody(
   let bytes = 0,
     text = "";
   const stopped = Promise.withResolvers<never>();
+  // Prevent unhandledRejection if signal aborts before `Promise.race` attaches.
+  stopped.promise.catch(() => {});
   const abort = () => stopped.reject(new LedgerError("ledger_request_aborted"));
   request.signal.addEventListener("abort", abort, { once: true });
   const timer = setTimeout(

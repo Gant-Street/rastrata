@@ -213,6 +213,24 @@ const addsOf = (input: HistoryInput): Record<string, NewRole> =>
 const READ_FILES = 2;
 const reads = new WeakMap<ApplicationService, Map<string, ParsedHistory>>();
 
+interface CachedImportPlan {
+  readonly key: string;
+  readonly configRevision: bigint;
+  readonly calendarStart: string;
+  readonly plan: HistoryPlan;
+  bookRevision: bigint;
+  readonly have: Set<string>;
+}
+const importPlans = new WeakMap<ApplicationService, CachedImportPlan>();
+
+function importPlanKey(input: HistoryInput): string {
+  return JSON.stringify({
+    file: input.file,
+    dateOrder: input.dateOrder ?? "auto",
+    map: input.map ?? [],
+  });
+}
+
 function parsedFile(service: ApplicationService, input: HistoryInput): ParsedHistory {
   let own = reads.get(service);
   if (!own) {
@@ -316,56 +334,91 @@ export async function importHistory(
   input: HistoryInput,
   committer: Committer,
 ): Promise<HistoryProgress> {
-  let { plan: result, calendarStart } = await plan(service, input);
-  if (!result.ready || result.firstDate === null)
-    throw new ApplicationError("history_not_ready", whyNot(result), 409, [
-      { path: "file", message: whyNot(result) },
-    ]);
-  // The accounts the file has and the book lacks are added first, in one change dated when the calendar begins
-  // (or, for a later part of a history, on the part's first day), so that every entry of the file can be posted
-  // to them. Once they are in the book the file's
-  // accounts resolve to them by name or code, so a call that is sent again adds nothing twice.
-  if (result.newAccounts.length > 0) {
-    const effectiveOn = result.addAccountsOn ?? calendarStart;
-    const actionId = accountsActionId(input.file, result.newAccounts, effectiveOn);
-    const xeroBanks = xeroFacts(service).banks ?? new Set<string>();
-    await service.createAccounts(
-      {
-        actionId,
-        accounts: result.newAccounts.map(({ code, name, role }) => ({ code, name, role })),
-        effectiveOn,
-      },
-      committer,
-    );
-    tagAddedBankAndCardAccounts(
-      service,
-      result.newAccounts,
-      xeroBanks,
-      effectiveOn,
-      actionId,
-      committer,
-    );
+  // Reuse the planned entries & posted-sourceId set across consecutive 20-entry chunks of the same
+  // upload so a 5,000-entry history import runs in O(N) instead of O(N^2) re-planning every chunk.
+  const planKey = importPlanKey(input);
+  const { aggregate: opening } = await service.readAggregate();
+  const cached = importPlans.get(service);
+  let result: HistoryPlan;
+  let calendarStart: string;
+  let have: Set<string>;
+  if (
+    cached &&
+    cached.key === planKey &&
+    cached.configRevision === opening.state.configurationRevision &&
+    cached.bookRevision === opening.state.bookRevision &&
+    cached.plan.ready &&
+    cached.plan.newAccounts.length === 0
+  ) {
+    result = cached.plan;
+    calendarStart = cached.calendarStart;
+    have = cached.have;
+  } else {
     ({ plan: result, calendarStart } = await plan(service, input));
-    if (!result.ready || result.firstDate === null || result.newAccounts.length > 0)
+    if (!result.ready || result.firstDate === null)
       throw new ApplicationError("history_not_ready", whyNot(result), 409, [
         { path: "file", message: whyNot(result) },
       ]);
+    // The accounts the file has and the book lacks are added first, in one change dated when the calendar begins
+    // (or, for a later part of a history, on the part's first day), so that every entry of the file can be posted
+    // to them. Once they are in the book the file's
+    // accounts resolve to them by name or code, so a call that is sent again adds nothing twice.
+    if (result.newAccounts.length > 0) {
+      const effectiveOn = result.addAccountsOn ?? calendarStart;
+      const actionId = accountsActionId(input.file, result.newAccounts, effectiveOn);
+      const xeroBanks = xeroFacts(service).banks ?? new Set<string>();
+      await service.createAccounts(
+        {
+          actionId,
+          accounts: result.newAccounts.map(({ code, name, role }) => ({ code, name, role })),
+          effectiveOn,
+        },
+        committer,
+      );
+      tagAddedBankAndCardAccounts(
+        service,
+        result.newAccounts,
+        xeroBanks,
+        effectiveOn,
+        actionId,
+        committer,
+      );
+      ({ plan: result, calendarStart } = await plan(service, input));
+      if (!result.ready || result.firstDate === null || result.newAccounts.length > 0)
+        throw new ApplicationError("history_not_ready", whyNot(result), 409, [
+          { path: "file", message: whyNot(result) },
+        ]);
+    }
+    const { aggregate: afterAccounts } = await service.readAggregate();
+    have = new Set<string>();
+    for (const booked of afterAccounts.state.journals)
+      for (const derivation of booked.derivations)
+        for (const evidence of derivation.evidence) have.add(evidence.sourceRecordId);
+    importPlans.set(service, {
+      key: planKey,
+      configRevision: afterAccounts.state.configurationRevision,
+      calendarStart,
+      plan: result,
+      bookRevision: afterAccounts.state.bookRevision,
+      have,
+    });
   }
   // The books begin on the first day of the history.
   const before = booksBeganOn(service);
-  if (before !== null && result.firstDate < before) service.moveBooksStartBack(result.firstDate);
-  const have = new Set(
-    (await service.readAggregate()).aggregate.state.journals.flatMap((booked) =>
-      booked.derivations.flatMap((derivation) =>
-        derivation.evidence.map((evidence) => evidence.sourceRecordId),
-      ),
-    ),
-  );
+  if (before !== null && result.firstDate !== null && result.firstDate < before)
+    service.moveBooksStartBack(result.firstDate);
   const todo = result.entries.filter((entry) => !have.has(entry.sourceId));
   const limit = Math.min(MAX_CHUNK, Math.max(1, input.limit ?? DEFAULT_CHUNK));
   const chunk = todo.slice(0, limit);
   const posted = await service.postSourced(chunk.map(sourced(input.file)), committer);
-  if (posted.posted > 0) service.markHistoryImported();
+  if (posted.posted > 0) {
+    service.markHistoryImported();
+    const active = importPlans.get(service);
+    if (active && active.key === planKey) {
+      for (const entry of chunk.slice(0, posted.posted + posted.skipped)) have.add(entry.sourceId);
+      active.bookRevision += BigInt(posted.posted);
+    }
+  }
   // Remember explicit source->target account mappings so later years and post-reload trial balance
   // tie-outs resolve them automatically without re-prompting.
   const explicit = (input.map ?? [])

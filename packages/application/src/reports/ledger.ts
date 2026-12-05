@@ -254,6 +254,25 @@ export class LedgerView {
     return this.superseded.size > 0;
   }
 
+  /** The earliest accounting date of any journal, or null for an empty book. */
+  get earliestJournalDate(): string | null {
+    return this.sorted[0]?.journal.accountingDate ?? null;
+  }
+
+  /** Whether any non-superseded journal exists on or before `cutoff`, without copying `included(cutoff).journals`. */
+  hasJournalsThrough(cutoff: string): boolean {
+    const earliest = this.earliestJournalDate;
+    if (earliest === null || earliest > cutoff) return false;
+    if (this.superseded.size === 0) return true;
+    const low = upperJournal(this.sorted, cutoff);
+    for (let i = 0; i < low; i += 1) {
+      const booked = this.sorted[i] as BookedJournal;
+      const from = this.superseded.get(booked.journal.id)?.from;
+      if (from === undefined || from > cutoff) return true;
+    }
+    return false;
+  }
+
   /** The latest accounting date of any journal, or null for an empty book. */
   get latestJournalDate(): string | null {
     return this.sorted.at(-1)?.journal.accountingDate ?? null;

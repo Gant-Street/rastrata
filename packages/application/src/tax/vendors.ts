@@ -25,7 +25,8 @@ import type { AccountTagMap } from "../account-tags.ts";
 import { type ChartAccount, compareCodes, isProfitLossRole } from "../reports/chart.ts";
 import { reportContext, resolveRange } from "../reports/columns.ts";
 import { postingCents } from "../reports/ledger.ts";
-import { groupKey, matchVendor, payeeKey, payeeText } from "./payees.ts";
+import { compileMatcher } from "../payees/match.ts";
+import { groupKey, payeeKey, payeeText } from "./payees.ts";
 
 export const VENDOR_REPORTING = ["yes", "no", "undecided"] as const;
 export type VendorReporting = (typeof VENDOR_REPORTING)[number];
@@ -227,7 +228,9 @@ export function compileVendorTotals(input: VendorInputs): VendorTotals {
     .filter((account) => input.reportable.has(account.id) && isProfitLossRole(account.role))
     .sort((a, b) => compareCodes(a.code, b.code));
   const markedIds = new Set(marked.map((account) => account.id));
-  const keyed = input.vendors.map((vendor) => ({ id: vendor.id, keys: vendor.payeeKeys }));
+  const matcher = compileMatcher(
+    input.vendors.map((vendor) => ({ id: vendor.id, keys: vendor.payeeKeys })),
+  );
   const byId = new Map(input.vendors.map((vendor) => [vendor.id, vendor]));
   const payments: Payment[] = [];
   const used: [string, string][] = [];
@@ -274,10 +277,7 @@ export function compileVendorTotals(input: VendorInputs): VendorTotals {
     const overrideVendor = overrideId !== undefined ? byId.get(overrideId) : undefined;
     const found = overrideVendor
       ? ({ kind: "vendor", vendorId: overrideVendor.id, key: "" } as const)
-      : matchVendor(
-          candidates.map((candidate) => candidate.text),
-          keyed,
-        );
+      : matcher.match(candidates.map((candidate) => candidate.text));
     const shown = candidates[0] as (typeof candidates)[number];
     const vendor = found.kind === "vendor" ? byId.get(found.vendorId) : undefined;
     let reason: PaymentReason;

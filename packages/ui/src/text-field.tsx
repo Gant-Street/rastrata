@@ -1,6 +1,37 @@
-import { Show, splitProps, type JSX } from "solid-js";
+import { createEffect, createSignal, Show, splitProps, type JSX } from "solid-js";
 import { FieldLabel, FieldMessages, useField } from "./field";
-import { HelpTip } from "./help-tip";
+
+/** Load `HelpTip` (Ark Popover + `@floating-ui/dom`) only when a field actually renders a `help` prop,
+ * keeping popover positioning code out of lightweight entrypoints such as the sign-in page. */
+type HelpTipComponent = typeof import("./help-tip").HelpTip;
+const [helpTipComponent, setHelpTipComponent] = createSignal<HelpTipComponent>();
+let loadingHelpTip: Promise<void> | undefined;
+
+function loadHelpTip(): void {
+  if (helpTipComponent() || loadingHelpTip) return;
+  const request = import("./help-tip")
+    .then((mod) => {
+      setHelpTipComponent(() => mod.HelpTip);
+    })
+    .finally(() => {
+      if (loadingHelpTip === request) loadingHelpTip = undefined;
+    });
+  loadingHelpTip = request;
+}
+
+function LazyHelpTip(props: { readonly topic: string; readonly children: JSX.Element }) {
+  createEffect(() => {
+    if (!helpTipComponent()) loadHelpTip();
+  });
+  return (
+    <Show when={helpTipComponent()}>
+      {(HelpTip) => {
+        const Tip = HelpTip();
+        return <Tip topic={props.topic}>{props.children}</Tip>;
+      }}
+    </Show>
+  );
+}
 
 type FieldExtras = {
   label: string;
@@ -47,7 +78,9 @@ export function TextField(props: TextFieldProps) {
         <FieldLabel
           for={field.id()}
           required={props.required}
-          help={local.help ? <HelpTip topic={local.label}>{local.help}</HelpTip> : undefined}
+          help={
+            local.help ? <LazyHelpTip topic={local.label}>{local.help}</LazyHelpTip> : undefined
+          }
         >
           {local.label}
         </FieldLabel>
@@ -92,7 +125,7 @@ export function TextArea(props: TextAreaProps) {
       <FieldLabel
         for={field.id()}
         required={props.required}
-        help={local.help ? <HelpTip topic={local.label}>{local.help}</HelpTip> : undefined}
+        help={local.help ? <LazyHelpTip topic={local.label}>{local.help}</LazyHelpTip> : undefined}
       >
         {local.label}
       </FieldLabel>

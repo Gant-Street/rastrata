@@ -191,6 +191,8 @@ interface Entry<S extends ServedSlot> {
   measuredAt: number;
   /** Being closed: not a candidate for closing again. */
   evicting: boolean;
+  /** Coalesces concurrent cold-open `#reserve()` calls for the same book so `#counted`/`#bytes` never drift. */
+  reserving: Promise<void> | null;
 }
 
 export interface Lease<S extends ServedSlot> {
@@ -326,6 +328,7 @@ export class BookRegistry<S extends ServedSlot> {
         bytes: 0,
         measuredAt: 0,
         evicting: false,
+        reserving: null,
       };
       this.#entries.set(id, entry);
     }
@@ -342,7 +345,12 @@ export class BookRegistry<S extends ServedSlot> {
     entry.inflight += 1;
     entry.lastUsed = now;
     try {
-      if (!entry.counted) await this.#reserve(entry, options.evict !== false);
+      if (!entry.counted) {
+        entry.reserving ??= this.#reserve(entry, options.evict !== false).finally(() => {
+          entry.reserving = null;
+        });
+        await entry.reserving;
+      }
     } catch (error) {
       entry.inflight -= 1;
       throw error;
@@ -389,11 +397,18 @@ export class BookRegistry<S extends ServedSlot> {
       }
       await this.#evict(victim, "room");
     }
+    // Re-check after awaiting any evictions: another caller may have counted this entry meanwhile.
+    if (entry.counted) return;
     // Nothing awaits between the check above and this, so two requests cannot both take the last place.
     entry.counted = true;
     entry.bytes = expected;
     this.#counted += 1;
     this.#bytes += expected;
+  }
+
+  /** Return the existing slot for `id`, if any, without acquiring or reserving room for it. */
+  slotOf(id: string): S | null {
+    return this.#entries.get(id)?.slot ?? null;
   }
 
   /** The book is open: count it for what it is, and close others if it has taken the pod past its budget. */
@@ -516,14 +531,27 @@ export class BookRegistry<S extends ServedSlot> {
       resident.set(count, { size_bucket: bucket as keyof typeof counts });
   }
 
-  /** Stop: no request is let through, and every book is closed, sealed and its lease given back. */
+  /** Stop: no request is let through, and every book is closed, sealed and its lease given back.
+   * Bounded concurrency prevents a 256-book shutdown fan-out from overwhelming Tail/R2 or starving
+   * lease releases inside the pod shutdown deadline. */
   async stop(): Promise<void> {
     this.#stopped = true;
     if (this.#timer !== null) clearInterval(this.#timer);
     this.#timer = null;
-    await Promise.all(
-      [...this.#entries.values()].map((entry) => entry.slot.stop().catch(() => {})),
-    );
+    const entries = [...this.#entries.values()];
+    if (entries.length > 0) {
+      let next = 0;
+      const workers = Math.min(8, entries.length);
+      await Promise.all(
+        Array.from({ length: workers }, async () => {
+          for (;;) {
+            const entry = entries[next++];
+            if (!entry) return;
+            await entry.slot.stop().catch(() => {});
+          }
+        }),
+      );
+    }
     this.#entries.clear();
     this.#counted = 0;
     this.#bytes = 0;

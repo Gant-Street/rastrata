@@ -25,7 +25,16 @@ export function createDraft(id: string, initial?: Reconciliation) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let running: Promise<void> | null = null;
   let lastProgress: { difference: string; selectedCount: number } | null = null;
-  onCleanup(() => clearTimeout(timer));
+  let gone = false;
+  onCleanup(() => {
+    gone = true;
+    // Never silently drop unsaved ticks made within the 150 ms debounce window before navigation.
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      timer = undefined;
+      void flush();
+    }
+  });
 
   const cents = createMemo(() => centsOf(draft()?.lines ?? []));
   const figures = createMemo(() => {
@@ -113,22 +122,24 @@ export function createDraft(id: string, initial?: Reconciliation) {
             confirmed = next;
           }
         }
-        setSaveState("saved");
-        // The screen's difference and the service's must agree to the cent.
-        const progress = lastProgress;
-        const mine = figures();
-        if (
-          progress &&
-          mine &&
-          (progress.difference !== mine.difference || progress.selectedCount !== selected().size)
-        ) {
-          setNotice(
-            `The service reports a difference of ${progress.difference} and this screen ${mine.difference}. The reconciliation was reloaded from the service.`,
-          );
-          await load();
+        if (!gone) {
+          setSaveState("saved");
+          // The screen's difference and the service's must agree to the cent.
+          const progress = lastProgress;
+          const mine = figures();
+          if (
+            progress &&
+            mine &&
+            (progress.difference !== mine.difference || progress.selectedCount !== selected().size)
+          ) {
+            setNotice(
+              `The service reports a difference of ${progress.difference} and this screen ${mine.difference}. The reconciliation was reloaded from the service.`,
+            );
+            await load();
+          }
         }
       } catch (cause) {
-        await failed(cause);
+        if (!gone) await failed(cause);
       } finally {
         running = null;
       }
@@ -139,11 +150,15 @@ export function createDraft(id: string, initial?: Reconciliation) {
   function queueFlush() {
     setSaveState((state) => (state === "uncertain" ? state : "saving"));
     clearTimeout(timer);
-    timer = setTimeout(() => void flush(), 150);
+    timer = setTimeout(() => {
+      timer = undefined;
+      void flush();
+    }, 150);
   }
 
   async function settle() {
     clearTimeout(timer);
+    timer = undefined;
     await flush();
   }
 

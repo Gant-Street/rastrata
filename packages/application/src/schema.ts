@@ -817,9 +817,23 @@ export const applicationSchema = {
   preparedPermissions: PREPARED_OPERATION_PERMISSIONS,
 };
 
+const compiledPatterns = new Map<string, RegExp>();
+function cachedPattern(pattern: string): RegExp {
+  let re = compiledPatterns.get(pattern);
+  if (!re) {
+    re = new RegExp(pattern);
+    compiledPatterns.set(pattern, re);
+  }
+  return re;
+}
+
 export function validateSchema(value: unknown, schema: Schema, path = "input"): void {
   if (schema.anyOf) {
+    // Fast-path `nullable(s)` (`anyOf: [s, { type: "null" }]`) without throwing and catching an
+    // `ApplicationError` on every single `null` output field across large packets and lists.
+    if (value === null && schema.anyOf.some((variant) => variant.type === "null")) return;
     for (const variant of schema.anyOf) {
+      if (value !== null && variant.type === "null") continue;
       try {
         validateSchema(value, variant, path);
         return;
@@ -877,7 +891,7 @@ export function validateSchema(value: unknown, schema: Schema, path = "input"): 
       data.length > (schema.maxLength ?? Number.MAX_SAFE_INTEGER)
     )
       fail("String length is outside the supported range");
-    if (schema.pattern && !new RegExp(schema.pattern).test(data))
+    if (schema.pattern && !cachedPattern(schema.pattern).test(data))
       fail("Value has an unsupported format");
   } else if (schema.type === "integer") {
     if (

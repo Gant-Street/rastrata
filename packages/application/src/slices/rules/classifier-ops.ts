@@ -292,7 +292,7 @@ export async function train(
 /** The most example rows a learning on the classifier's own account writes at once. A longer
  * history is learned from when someone trains it: a hosted book's request is one log entry of
  * bounded size, and the Inbox's own read must never be refused for a learning it did on the side. */
-export const autoLearn = { maxRows: 5000 };
+export const autoLearn = { maxRows: 1500 };
 
 /** Learn again on the service's own account when there is something new to learn from. The Inbox
  * calls this at the start of a run begun by a reader of For review, so the suggestions the reader is

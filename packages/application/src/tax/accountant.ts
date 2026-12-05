@@ -188,14 +188,16 @@ function journalCsv(
         (booked.journal.accountingDate as string) >= request.from &&
         (booked.journal.accountingDate as string) <= request.to,
     )
-    .sort(
-      (left, right) =>
-        (left.journal.accountingDate as string).localeCompare(
-          right.journal.accountingDate as string,
-        ) ||
-        Number(left.postingSequence - right.postingSequence) ||
-        (left.journal.id as string).localeCompare(right.journal.id as string),
-    );
+    .sort((left, right) => {
+      const ld = left.journal.accountingDate as string;
+      const rd = right.journal.accountingDate as string;
+      if (ld !== rd) return ld < rd ? -1 : 1;
+      if (left.postingSequence !== right.postingSequence)
+        return left.postingSequence < right.postingSequence ? -1 : 1;
+      const li = left.journal.id as string;
+      const ri = right.journal.id as string;
+      return li < ri ? -1 : li > ri ? 1 : 0;
+    });
   const rows: string[][] = [JOURNAL_HEAD.map(text)];
   let lines = 0;
   for (const booked of journals) {

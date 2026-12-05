@@ -766,6 +766,80 @@ test("where the workspace stands is asked for beside the service's config and no
   resetOpening();
 });
 
+test("when POST /auth/workspace-token bundles person, config and workspace, boot skips /auth/get-session, /auth/config and /auth/workspaces/:id", async () => {
+  resetOpening();
+  const notes = storage();
+  notes.setItem(WORKSPACE_KEY, "wsp_aaaa");
+  const seen: string[] = [];
+  const ask = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = String(input);
+    seen.push(`${init?.method ?? "GET"} ${path}`);
+    if (path === "/health")
+      return Response.json({ service: "rastrata", hosted: { book: "b", accounts: true } });
+    if (path === "/auth/workspace-token")
+      return Response.json({
+        token: "tok_bundled",
+        expiresIn: 600,
+        person: { id: "user_1", email: "ann@example.com" },
+        config: {
+          captcha: null,
+          banks: true,
+          billing: true,
+          stripeApp: true,
+          rampApp: true,
+          observability: null,
+        },
+        workspace: {
+          id: "wsp_aaaa",
+          name: "Acme LLC",
+          slug: "acme",
+          role: "owner",
+          state: "ready",
+          billingOwner: true,
+          billing: {
+            state: "active",
+            trialEndsAt: null,
+            daysLeft: null,
+            readOnly: false,
+            plan: "month",
+            periodEnd: "2026-12-31T00:00:00.000Z",
+            cancelAtPeriodEnd: false,
+          },
+        },
+      });
+    return Response.json({ message: "Unexpected call", code: "unexpected" }, { status: 500 });
+  }) as unknown as typeof fetch;
+
+  const booted = await bootAccounts({
+    ask,
+    go: () => {},
+    storage: notes,
+    readBook: async () => ({}),
+  });
+  await openingRead();
+  expect(booted.redirecting).toBe(false);
+  expect(capabilities()).toMatchObject({
+    accounts: true,
+    banks: true,
+    billing: true,
+    stripeApp: true,
+    rampApp: true,
+  });
+  expect(fromOpening<unknown>("person", async () => null).initial).toEqual({
+    id: "user_1",
+    email: "ann@example.com",
+  });
+  expect(fromOpening<unknown>("standing", async () => null).initial).toMatchObject({
+    id: "wsp_aaaa",
+    name: "Acme LLC",
+    role: "owner",
+  });
+  expect(seen).toEqual(["GET /health", "POST /auth/workspace-token"]);
+  expect(booted.account?.knownPerson()).toEqual({ id: "user_1", email: "ann@example.com" });
+  expect(booted.account?.knownWorkspace("wsp_aaaa")?.role).toBe("owner");
+  resetOpening();
+});
+
 test("a session that ends while the page is open signs out properly and goes to /start; a workspace the person is removed from is forgotten and goes to /start", async () => {
   const seen: string[] = [];
   const asks = (status: number) =>
@@ -822,7 +896,7 @@ test("signing out of every browser sends an empty body and is over when the cont
         body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
       });
       return answers.shift() as Response;
-    }) as typeof fetch,
+    }) as unknown as typeof fetch,
     storage: null,
   });
   expect(await account.signOutEverywhere()).toBe(true);
@@ -1050,4 +1124,57 @@ test("what the page keeps on the device is deleted when a session ends, by signi
     },
   });
   expect(await failing.signOut()).toBe(true);
+});
+
+test("switching workspaces while /auth/workspace-token is in flight does not unlock or adopt the stale workspace token", async () => {
+  const notes = storage();
+  notes.setItem(WORKSPACE_KEY, "wsp_a");
+  let release: () => void = () => {};
+  const unlocked: string[] = [];
+  const account = new Account({
+    ask: (async () => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return Response.json({ token: "tok_stale", expiresIn: 600, copyKey: "key_a" });
+    }) as unknown as typeof fetch,
+    storage: notes,
+    copy: {
+      unlock: (_k, ws) => void unlocked.push(ws),
+      giveUp: () => {},
+      forget: async () => {},
+    },
+  });
+  const pending = account.authorization();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  account.select("wsp_b");
+  release();
+  expect(await pending).toBeNull();
+  expect(unlocked).toEqual([]);
+});
+
+test("ambientFetch fails transiently without hitting /v1 or triggering sign-out when authorization() returns null", async () => {
+  const original = globalThis.fetch;
+  let called = 0;
+  globalThis.fetch = (async () => {
+    called += 1;
+    return new Response("{}", { status: 401 });
+  }) as unknown as typeof fetch;
+  try {
+    let ended = 0;
+    installAuthorizer({
+      authorization: async () => null,
+      scope: () => "wsp_a",
+      ended: () => {
+        ended += 1;
+      },
+    });
+    await expect(ambientFetch("/v1/book.get", { method: "POST", body: "{}" })).rejects.toThrow(
+      "Authorization unavailable",
+    );
+    expect(called).toBe(0);
+    expect(ended).toBe(0);
+  } finally {
+    globalThis.fetch = original;
+  }
 });

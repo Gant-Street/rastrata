@@ -66,7 +66,13 @@ export async function ambientFetch(
 ): Promise<Response> {
   const authorizer = installed;
   if (authorizer === null) return fetch(input, init);
-  const first = await fetch(input, withToken(init, await authorizer.authorization()));
+  const initialToken = await authorizer.authorization();
+  if (initialToken === null) {
+    // Control plane could not supply a token (transient outage or an already-handled sign-out):
+    // fail transiently instead of sending an unauthenticated request that triggers false 401 sign-out.
+    throw new Error("Authorization unavailable");
+  }
+  const first = await fetch(input, withToken(init, initialToken));
   if (!(await refused(first)) || !resendable(init?.body)) return first;
   // A new token is asked for. If the control plane says the session is over or the person is out of the workspace, the authorizer has told the page by now; if it could not
   // be reached, nothing has ended and the refusal is the answer.

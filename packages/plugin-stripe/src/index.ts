@@ -25,6 +25,7 @@ import {
 const STRIPE_API = "https://api.stripe.com/v1";
 const STRIPE_VERSION = "2025-03-31.basil";
 const CURSOR_OVERLAP_SECONDS = 3 * 86_400;
+const MAX_PAGES = 500;
 
 const ROLE_ORDER = [
   "payouts.in-transit",
@@ -466,7 +467,7 @@ export const stripePlugin = definePlugin({
 
     const payouts: StripePayout[] = [];
     let startingAfter: string | undefined;
-    for (;;) {
+    for (let pages = 0; pages < MAX_PAGES; pages += 1) {
       const params = new URLSearchParams({ status: "paid", limit: "100" });
       if (minArrivalUnix !== undefined) params.set("arrival_date[gte]", String(minArrivalUnix));
       if (startingAfter) params.set("starting_after", startingAfter);
@@ -476,8 +477,10 @@ export const stripePlugin = definePlugin({
         { headers },
       );
       payouts.push(...page.data.data);
-      if (!page.data.has_more || page.data.data.length === 0) break;
-      startingAfter = page.data.data.at(-1)?.id;
+      const lastId = page.data.data.at(-1)?.id;
+      if (!page.data.has_more || page.data.data.length === 0 || !lastId || lastId === startingAfter)
+        break;
+      startingAfter = lastId;
     }
 
     // Oldest-first deterministic order.
@@ -493,8 +496,10 @@ export const stripePlugin = definePlugin({
 
     const asOfDate = ctx.now().slice(0, 10);
     let balanceCheck: BalanceCheck | undefined;
+    let balanceRawBytes: Uint8Array | undefined;
     try {
       const balRes = await ctx.http.getJson<StripeBalance>(`${STRIPE_API}/balance`, { headers });
+      balanceRawBytes = balRes.raw.bytes;
       const avail = (balRes.data.available ?? [])
         .filter((b) => b.currency.toUpperCase() === bookCurrency)
         .reduce((sum, b) => sum + BigInt(b.amount), 0n);
@@ -513,6 +518,14 @@ export const stripePlugin = definePlugin({
     const taxMode = ctx.config.salesTax;
     const taxCache = new Map<string, bigint>();
     let blockedByInProgress = false;
+    // Attach `balanceCheck` to the last payout that will actually be yielded (not skipped as `in_progress`).
+    let lastYieldableIdx = -1;
+    for (let i = payouts.length - 1; i >= 0; i -= 1) {
+      if (payouts[i]?.reconciliation_status !== "in_progress") {
+        lastYieldableIdx = i;
+        break;
+      }
+    }
 
     for (let pIdx = 0; pIdx < payouts.length; pIdx += 1) {
       const payout = payouts[pIdx];
@@ -524,7 +537,7 @@ export const stripePlugin = definePlugin({
       }
       const arrivalOn = unixToUtcDate(payout.arrival_date);
       const payoutCurrency = payout.currency.toUpperCase();
-      const isLastPayout = pIdx === payouts.length - 1;
+      const isLastPayout = pIdx === lastYieldableIdx;
       const nextCursor = blockedByInProgress ? undefined : String(payout.arrival_date);
 
       // Hold foreign-currency or manual payouts as plain BankLines; never silently convert.
@@ -569,7 +582,7 @@ export const stripePlugin = definePlugin({
       const members: StripeBalanceTransaction[] = [];
       const rawPages: Uint8Array[] = [];
       let txAfter: string | undefined;
-      for (;;) {
+      for (let pages = 0; pages < MAX_PAGES; pages += 1) {
         const params = new URLSearchParams({ payout: payout.id, limit: "100" });
         if (taxMode === "stripe") params.append("expand[]", "data.source");
         if (txAfter) params.set("starting_after", txAfter);
@@ -581,8 +594,10 @@ export const stripePlugin = definePlugin({
         for (const tx of page.data.data) {
           if (tx.reporting_category !== "payout") members.push(tx);
         }
-        if (!page.data.has_more || page.data.data.length === 0) break;
-        txAfter = page.data.data.at(-1)?.id;
+        const lastId = page.data.data.at(-1)?.id;
+        if (!page.data.has_more || page.data.data.length === 0 || !lastId || lastId === txAfter)
+          break;
+        txAfter = lastId;
       }
 
       members.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -715,6 +730,21 @@ export const stripePlugin = definePlugin({
         lines: [payoutEvent, ...memberLines],
         ...(isLastPayout && balanceCheck ? { balances: [balanceCheck] } : {}),
         ...(nextCursor !== undefined ? { cursor: nextCursor } : {}),
+      };
+    }
+
+    // If no payouts were yielded (empty window or all in_progress) but balance was fetched, emit a
+    // balance-check batch so the reported Stripe balance is never silently dropped.
+    if (lastYieldableIdx === -1 && balanceCheck && balanceRawBytes) {
+      yield {
+        sourceKey: accountKey,
+        raw: {
+          bytes: balanceRawBytes,
+          mediaType: "application/json",
+          name: `stripe-balance-${asOfDate}.json`,
+        },
+        lines: [],
+        balances: [balanceCheck],
       };
     }
   },

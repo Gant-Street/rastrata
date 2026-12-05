@@ -57,24 +57,38 @@ export function ReconcileWorkspace(props: ReconcileWorkspaceProps) {
   const findId = `${uid}-find`;
   const hintId = `${uid}-finish-hint`;
   const [query, setQuery] = createSignal("");
+  const [appliedQuery, setAppliedQuery] = createSignal("");
   const [announcement, setAnnouncement] = createSignal("");
   let root: HTMLDivElement | undefined;
+  let findTimer: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => clearTimeout(findTimer));
+
+  const updateQuery = (next: string, immediate = false) => {
+    setQuery(next);
+    clearTimeout(findTimer);
+    if (immediate || props.lines.length <= 200 || next === "") {
+      setAppliedQuery(next);
+    } else {
+      findTimer = setTimeout(() => setAppliedQuery(next), 80);
+    }
+  };
 
   const outAll = createMemo(() => props.lines.filter((line) => isNegativeMoney(line.amount)));
   const inAll = createMemo(() => props.lines.filter((line) => !isNegativeMoney(line.amount)));
-  const outShown = createMemo(() => outAll().filter((line) => lineMatches(line, query())));
-  const inShown = createMemo(() => inAll().filter((line) => lineMatches(line, query())));
+  const outShown = createMemo(() => outAll().filter((line) => lineMatches(line, appliedQuery())));
+  const inShown = createMemo(() => inAll().filter((line) => lineMatches(line, appliedQuery())));
   const kind = () => props.account.kind;
   const frozen = () => props.disabled === true || props.saveState === "uncertain";
 
   const onFindKey = (event: KeyboardEvent) => {
     if (event.key === "Escape" && query()) {
       event.preventDefault();
-      setQuery("");
+      updateQuery("", true);
       return;
     }
     if (event.key !== "Enter") return;
     event.preventDefault();
+    if (appliedQuery() !== query()) updateQuery(query(), true);
     const shown = [...outShown(), ...inShown()];
     if (shown.length === 0) {
       setAnnouncement(words.findNone);
@@ -86,7 +100,7 @@ export function ReconcileWorkspace(props: ReconcileWorkspaceProps) {
       props.onToggle([line.id], on);
       const what = `${formatMoneyAbsolute(line.amount)} ${line.description}`;
       setAnnouncement((on ? words.findTicked : words.findUnticked)(what));
-      setQuery("");
+      updateQuery("", true);
       return;
     }
     root?.querySelector<HTMLInputElement>('tbody input[data-index="0"]')?.focus();
@@ -153,7 +167,7 @@ export function ReconcileWorkspace(props: ReconcileWorkspaceProps) {
           hint={words.findHint}
           value={query()}
           disabled={props.state === "loading" || props.state === "error"}
-          onInput={(event) => setQuery(event.currentTarget.value)}
+          onInput={(event) => updateQuery(event.currentTarget.value)}
           onKeyDown={onFindKey}
         />
         <div class="rt-recon-toolbar-actions">

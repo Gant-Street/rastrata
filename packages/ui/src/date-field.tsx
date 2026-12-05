@@ -1,5 +1,5 @@
 import { DatePicker, parseDate as calendarDay } from "@ark-ui/solid/date-picker";
-import { createUniqueId, For, type JSX, onMount, Show } from "solid-js";
+import { createUniqueId, For, type JSX, onCleanup, onMount, Show } from "solid-js";
 import { buttonAttrs } from "./button";
 import { readTypedDate } from "./date-typed";
 import { FieldError, FieldHint } from "./field";
@@ -211,7 +211,10 @@ export function DateField(props: {
       <DatePicker.Control
         class="rt-control rt-date-control"
         // Before Ark hears the key: Ark would choose the day its calendar stands on and stop the key there.
-        ref={(control: HTMLElement) => control.addEventListener("keydown", onEnter, true)}
+        ref={(control: HTMLElement) => {
+          control.addEventListener("keydown", onEnter, true);
+          onCleanup(() => control.removeEventListener("keydown", onEnter, true));
+        }}
       >
         <DatePicker.Input
           class="rt-input"

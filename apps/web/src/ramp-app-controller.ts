@@ -5,6 +5,7 @@ import type { RampAppConnections, Result, Role, WorkspaceSummary } from "./accou
 
 export interface RampAppControl {
   scope(): string | null;
+  knownWorkspace?(id: string): WorkspaceSummary | undefined;
   workspace(id: string): Promise<Result<{ workspace: WorkspaceSummary }>>;
   rampAppConnection(workspace: string): Promise<Result<RampAppConnections>>;
   rampAppStart(workspace: string): Promise<Result<{ url: string }>>;
@@ -188,13 +189,19 @@ export class RampAppController {
       this.#set({ step: "problem", message: "No business is open." });
       return;
     }
-    const detail = await control.workspace(id);
+    const knownRole = control.knownWorkspace?.(id)?.role;
+    const detailPromise = control.workspace(id);
+    const speculativeStanding =
+      knownRole && MAY_READ.has(knownRole) ? control.rampAppConnection(id) : null;
+    const detail = await detailPromise;
     if (!detail.ok) {
       this.#fail(detail.message);
       return;
     }
     const role = detail.value.workspace.role;
-    const standing = MAY_READ.has(role) ? await control.rampAppConnection(id) : null;
+    const standing = MAY_READ.has(role)
+      ? await (speculativeStanding ?? control.rampAppConnection(id))
+      : null;
     const known = standing?.ok ? standing.value : null;
     if (standing !== null && !standing.ok && this.#ready() === null) {
       this.#fail(standing.message);

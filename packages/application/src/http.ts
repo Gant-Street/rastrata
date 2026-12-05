@@ -7,7 +7,8 @@ import {
 import { ROLE_PERMISSIONS } from "./agent/member.ts";
 import { isOwnerKey } from "./agent/token.ts";
 import { ApplicationError } from "./errors.ts";
-import type { ApplicationService } from "./service.ts";
+import { BACKGROUND_GATE_ERROR, type ApplicationService } from "./service.ts";
+import { BLOB_CHUNK_BYTES } from "./slices/ingest/blobs.ts";
 import {
   APPLICATION_API_VERSION,
   PREPARED_OPERATION_PERMISSIONS,
@@ -139,6 +140,8 @@ async function bodyText(request: Request): Promise<string> {
   const reader = request.body.getReader();
   const decoder = new TextDecoder("utf-8", { fatal: true });
   const deadline = Promise.withResolvers<never>();
+  // Prevent unhandledRejection if signal aborts before `Promise.race` attaches.
+  deadline.promise.catch(() => {});
   const abort = () =>
     deadline.reject(
       new ApplicationError("request_aborted", "Request was interrupted", 408, [], true),
@@ -418,18 +421,26 @@ export class ApplicationHttp {
     const response = await observeRequest(this.service, trace, () =>
       this.handle(request, trace, authenticated),
     );
+    const multiUpload =
+      this.service.supportsMultiCommit &&
+      request.method === "POST" &&
+      new URL(request.url).pathname === "/v1/uploads" &&
+      Number(request.headers.get("content-length") ?? "0") > BLOB_CHUNK_BYTES;
     // Every request made with a token leaves a line the owner can read. Nothing else is
     // recorded, and a failure to record never changes the answer.
     if (trace.tokenId)
       try {
-        agentState(this.service).recordActivity({
-          tokenId: trace.tokenId,
-          operation: trace.operation ?? "(unrouted)",
-          operationId: trace.operationId ?? null,
-          outcome: response.status < 400 ? "ok" : response.status < 500 ? "denied" : "failed",
-          code: trace.code ?? null,
-          status: response.status,
-        });
+        const record = () =>
+          agentState(this.service).recordActivity({
+            tokenId: trace.tokenId as string,
+            operation: trace.operation ?? "(unrouted)",
+            operationId: trace.operationId ?? null,
+            outcome: response.status < 400 ? "ok" : response.status < 500 ? "denied" : "failed",
+            code: trace.code ?? null,
+            status: response.status,
+          });
+        if (multiUpload) await this.service.runBackgroundWrite(record, "uploads.audit");
+        else record();
       } catch (error) {
         console.error("Could not record agent activity", error instanceof Error ? error.name : "");
       }
@@ -456,7 +467,15 @@ export class ApplicationHttp {
       // what it tried. The path is the caller's text: only a plain operation name is recorded.
       const asked = /^\/v1\/([A-Za-z0-9._-]{1,100})$/.exec(url.pathname)?.[1];
       if (asked) trace.operation = asked;
-      const access = await this.who(request, trace, authenticated);
+      const multiUpload =
+        this.service.supportsMultiCommit &&
+        request.method === "POST" &&
+        url.pathname === "/v1/uploads" &&
+        Number(request.headers.get("content-length") ?? "0") > BLOB_CHUNK_BYTES;
+      const access =
+        multiUpload && !authenticated
+          ? await this.service.runBackgroundRead(() => this.who(request, trace, authenticated))
+          : await this.who(request, trace, authenticated);
       trace.principal = access.principal as AccessPrincipal;
       if (url.pathname === "/v1/schema" && request.method === "GET") {
         trace.operation = "schema";
@@ -599,6 +618,12 @@ export class ApplicationHttp {
       }
       return this.response({ ok: true, ...(operationId ? { operationId } : {}), data });
     } catch (error) {
+      if (
+        error &&
+        typeof error === "object" &&
+        (error as Record<symbol, unknown>)[BACKGROUND_GATE_ERROR] === true
+      )
+        throw error;
       let failure: ApplicationError;
       if (error instanceof ApplicationError) failure = error;
       else if (error instanceof Error && /^Draft changed/.test(error.message))

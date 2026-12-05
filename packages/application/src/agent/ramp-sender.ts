@@ -320,55 +320,135 @@ function buildMemo(tx: RampTransaction, ocrSummaries: readonly string[]): string
   return combined || undefined;
 }
 
+const RAMP_HTTP_TIMEOUT_MS = 15_000;
+const RAMP_MAX_JSON_BYTES = 16 * 1024 * 1024;
+const RAMP_JSON_ATTEMPTS = 3;
+
+const sleepMs = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
+/** Stream-read a response body with a strict byte ceiling so oversized payloads never OOM a Worker isolate. */
+async function readBoundedBytes(response: Response, maxBytes: number): Promise<Uint8Array | null> {
+  const declared = Number(response.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    await response.body?.cancel().catch(() => {});
+    return null;
+  }
+  if (!response.body) {
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    return bytes.byteLength <= maxBytes ? bytes : null;
+  }
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return merged;
+}
+
 async function rampJsonGet<T>(
   url: string,
   env: RampEnv,
   accessToken: string,
   fetcher: typeof fetch,
+  deadlineMs?: number,
+  now?: () => number,
 ): Promise<{ readonly data: T; readonly rawBytes: Uint8Array }> {
   if (!isRampApiUrl(url, env)) {
     throw new RampPullError("bad_response", "Refused non-Ramp API URL.");
   }
-  let response: Response;
-  try {
-    response = await fetcher(url, {
-      method: "GET",
-      headers: {
-        authorization: `Bearer ${accessToken}`,
-        accept: "application/json",
-      },
-      redirect: "manual",
-    });
-  } catch {
-    throw new RampPullError("ramp_unreachable", "Could not reach Ramp.");
+  const clock = now ?? (() => Date.now());
+  for (let attempt = 1; attempt <= RAMP_JSON_ATTEMPTS; attempt += 1) {
+    let response: Response;
+    try {
+      response = await fetcher(url, {
+        method: "GET",
+        headers: {
+          authorization: `Bearer ${accessToken}`,
+          accept: "application/json",
+        },
+        redirect: "manual",
+        signal: AbortSignal.timeout(RAMP_HTTP_TIMEOUT_MS),
+      });
+    } catch {
+      if (
+        attempt < RAMP_JSON_ATTEMPTS &&
+        (deadlineMs === undefined || clock() + 1_000 < deadlineMs)
+      ) {
+        await sleepMs(250 * 2 ** (attempt - 1));
+        continue;
+      }
+      throw new RampPullError("ramp_unreachable", "Could not reach Ramp.");
+    }
+    if (response.status >= 300 && response.status < 400) {
+      throw new RampPullError("bad_response", "Ramp returned an unexpected redirect.");
+    }
+    if (response.status === 401) {
+      throw new RampPullError("unauthorized", "Ramp access token was rejected (401).");
+    }
+    if (response.status === 403) {
+      throw new RampPullError("forbidden", "Ramp refused access to this resource (403).");
+    }
+    if (response.status === 429) {
+      const retry = Number(response.headers.get("retry-after"));
+      const retryAfterSeconds = Number.isFinite(retry) && retry > 0 ? Math.min(retry, 300) : 60;
+      const waitMs = Math.min(retryAfterSeconds * 1000, 5_000);
+      if (
+        attempt < RAMP_JSON_ATTEMPTS &&
+        retryAfterSeconds <= 10 &&
+        (deadlineMs === undefined || clock() + waitMs + 500 < deadlineMs)
+      ) {
+        await sleepMs(waitMs);
+        continue;
+      }
+      throw new RampPullError("rate_limited", "Ramp rate limit reached (429).", retryAfterSeconds);
+    }
+    if (response.status >= 500) {
+      const waitMs = 300 * 2 ** (attempt - 1);
+      if (
+        attempt < RAMP_JSON_ATTEMPTS &&
+        (deadlineMs === undefined || clock() + waitMs + 500 < deadlineMs)
+      ) {
+        await sleepMs(waitMs);
+        continue;
+      }
+      throw new RampPullError("ramp_unreachable", `Ramp API returned HTTP ${response.status}.`);
+    }
+    if (!response.ok) {
+      throw new RampPullError("ramp_unreachable", `Ramp API returned HTTP ${response.status}.`);
+    }
+    const rawBytes = await readBoundedBytes(response, RAMP_MAX_JSON_BYTES);
+    if (rawBytes === null) {
+      throw new RampPullError("bad_response", "Ramp API response exceeded size limit.");
+    }
+    try {
+      const data = JSON.parse(new TextDecoder().decode(rawBytes)) as T;
+      return { data, rawBytes };
+    } catch {
+      throw new RampPullError("bad_response", "Ramp API returned invalid JSON.");
+    }
   }
-  if (response.status >= 300 && response.status < 400) {
-    throw new RampPullError("bad_response", "Ramp returned an unexpected redirect.");
-  }
-  if (response.status === 401) {
-    throw new RampPullError("unauthorized", "Ramp access token was rejected (401).");
-  }
-  if (response.status === 403) {
-    throw new RampPullError("forbidden", "Ramp refused access to this resource (403).");
-  }
-  if (response.status === 429) {
-    const retry = Number(response.headers.get("retry-after"));
-    throw new RampPullError(
-      "rate_limited",
-      "Ramp rate limit reached (429).",
-      Number.isFinite(retry) && retry > 0 ? Math.min(retry, 300) : 60,
-    );
-  }
-  if (!response.ok) {
-    throw new RampPullError("ramp_unreachable", `Ramp API returned HTTP ${response.status}.`);
-  }
-  const rawBytes = new Uint8Array(await response.arrayBuffer());
-  try {
-    const data = JSON.parse(new TextDecoder().decode(rawBytes)) as T;
-    return { data, rawBytes };
-  } catch {
-    throw new RampPullError("bad_response", "Ramp API returned invalid JSON.");
-  }
+  throw new RampPullError("ramp_unreachable", "Could not reach Ramp.");
 }
 
 /** Read the connected Ramp business identity (`GET /developer/v1/business`). */
@@ -426,11 +506,17 @@ export async function pullRamp(
   const rawPages: Uint8Array[] = [];
   let finished = true;
   let nextUrl: string | null = (() => {
-    const params = new URLSearchParams({ state: "CLEARED", page_size: "100" });
+    const params = new URLSearchParams({
+      state: "CLEARED",
+      page_size: "100",
+      order_by_date_asc: "true",
+    });
     if (fromIso) params.set("from_date", fromIso);
     return `${apiBase}/transactions?${params.toString()}`;
   })();
 
+  let pagesAscending = true;
+  let prevFirstTime: string | null = null;
   while (nextUrl) {
     if (requests >= maxRequests || deps.now() >= deadline) {
       finished = false;
@@ -443,12 +529,20 @@ export async function pullRamp(
       options.env,
       options.accessToken,
       deps.fetch,
+      deadline,
+      deps.now,
     );
     rawPages.push(page.rawBytes);
+    let pageFirstTime: string | null = null;
     for (const tx of page.data.data ?? []) {
       if (tx && tx.state === "CLEARED" && typeof tx.id === "string") {
+        if (pageFirstTime === null) pageFirstTime = tx.user_transaction_time;
         transactions.push(tx);
       }
+    }
+    if (pageFirstTime !== null) {
+      if (prevFirstTime !== null && pageFirstTime < prevFirstTime) pagesAscending = false;
+      prevFirstTime = pageFirstTime;
     }
     const next: string | null = page.data.page?.next ?? null;
     nextUrl = typeof next === "string" && isRampApiUrl(next, options.env) ? next : null;
@@ -476,6 +570,8 @@ export async function pullRamp(
       options.env,
       options.accessToken,
       deps.fetch,
+      deadline,
+      deps.now,
     );
     pendingRawPages.push(page.rawBytes);
     for (const tx of page.data.data ?? []) {
@@ -515,6 +611,8 @@ export async function pullRamp(
           options.env,
           options.accessToken,
           deps.fetch,
+          deadline,
+          deps.now,
         );
         for (const receipt of page.data.data ?? []) {
           if (!receipt?.transaction_id) continue;
@@ -592,6 +690,7 @@ export async function pullRamp(
 
   const lines: RampBankLinePush[] = [];
   let receiptsArchived = 0;
+  let receiptBudgetHit = false;
   let latestCursor = options.cursor;
 
   for (let index = 0; index < ordered.length; index += 1) {
@@ -624,48 +723,57 @@ export async function pullRamp(
       if (summary) ocrSummaries.push(summary);
 
       let archived: (typeof attachments)[number] | null = null;
-      if (receipt.receipt_url && requests < maxRequests && deps.now() < deadline) {
+      if (receipt.receipt_url) {
         const check = isSafeRampReceiptUrl(receipt.receipt_url, options.env);
         if (check.ok) {
-          requests += 1;
-          try {
-            // IMPORTANT: Pre-signed S3 receipt URLs reject Authorization headers (signature mismatch);
-            // only send Bearer auth on same-origin Ramp API URLs.
-            const res = await deps.fetch(receipt.receipt_url, {
-              method: "GET",
-              headers: check.sameOrigin ? { authorization: `Bearer ${options.accessToken}` } : {},
-              redirect: "manual",
-            });
-            if (res.ok) {
-              const rawType =
-                (res.headers.get("content-type") ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
-              if (RAMP_ALLOWED_RECEIPT_TYPES.has(rawType)) {
-                const bytes = new Uint8Array(await res.arrayBuffer());
-                if (bytes.byteLength > 0 && bytes.byteLength <= RAMP_WIRE.maxReceiptBytes) {
-                  const filename = rampReceiptFilename(
-                    postedOn,
-                    tx.merchant_name || tx.merchant_descriptor,
-                    extForMediaType(rawType),
-                    receiptIdx,
-                  );
-                  const sha256 = await deps.upload({
-                    bytes,
-                    mediaType: rawType,
-                    name: filename,
-                    purpose: "evidence",
-                  });
-                  archived = {
-                    sha256,
-                    kind: "receipt",
-                    filename,
-                    ...(summary ? { summary } : {}),
-                  };
-                  receiptsArchived += 1;
+          if (requests >= maxRequests || deps.now() >= deadline) {
+            receiptBudgetHit = true;
+          } else {
+            requests += 1;
+            try {
+              // IMPORTANT: Pre-signed S3 receipt URLs reject Authorization headers (signature mismatch);
+              // only send Bearer auth on same-origin Ramp API URLs.
+              const res = await deps.fetch(receipt.receipt_url, {
+                method: "GET",
+                headers: check.sameOrigin ? { authorization: `Bearer ${options.accessToken}` } : {},
+                redirect: "manual",
+                signal: AbortSignal.timeout(RAMP_HTTP_TIMEOUT_MS),
+              });
+              if (res.ok) {
+                const rawType =
+                  (res.headers.get("content-type") ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
+                if (RAMP_ALLOWED_RECEIPT_TYPES.has(rawType)) {
+                  const bytes = await readBoundedBytes(res, RAMP_WIRE.maxReceiptBytes);
+                  if (bytes !== null && bytes.byteLength > 0) {
+                    const filename = rampReceiptFilename(
+                      postedOn,
+                      tx.merchant_name || tx.merchant_descriptor,
+                      extForMediaType(rawType),
+                      receiptIdx,
+                    );
+                    const sha256 = await deps.upload({
+                      bytes,
+                      mediaType: rawType,
+                      name: filename,
+                      purpose: "evidence",
+                    });
+                    archived = {
+                      sha256,
+                      kind: "receipt",
+                      filename,
+                      ...(summary ? { summary } : {}),
+                    };
+                    receiptsArchived += 1;
+                  }
+                } else {
+                  await res.body?.cancel().catch(() => {});
                 }
+              } else {
+                await res.body?.cancel().catch(() => {});
               }
+            } catch {
+              // Fall through to structured OCR receipt archive when binary download fails transiently.
             }
-          } catch {
-            // Fall through to structured OCR receipt archive when binary download fails transiently.
           }
         }
       }
@@ -777,6 +885,15 @@ export async function pullRamp(
   let newCount = 0;
   let duplicateCount = 0;
 
+  const fullyFinished = finished && receiptsComplete && !receiptBudgetHit;
+  // Advance cursor when finished OR when ascending partial pagination completed all receipts for this slice,
+  // preventing an infinite re-scan loop on histories larger than one cron attempt budget.
+  const canAdvanceCursor =
+    latestCursor !== null &&
+    (fullyFinished ||
+      (pagesAscending && receiptsComplete && !receiptBudgetHit && lines.length > 0));
+  const nextCursor = canAdvanceCursor ? latestCursor : options.cursor;
+
   for (let offset = 0; offset < lines.length; offset += RAMP_WIRE.linesPerPush) {
     const chunk = lines.slice(offset, offset + RAMP_WIRE.linesPerPush);
     const isLast = offset + RAMP_WIRE.linesPerPush >= lines.length;
@@ -790,7 +907,7 @@ export async function pullRamp(
         : isLast && pendingLines.length > 0
           ? { pendingLines }
           : {}),
-      ...(isLast && finished && latestCursor ? { cursor: latestCursor } : {}),
+      ...(isLast && canAdvanceCursor && latestCursor ? { cursor: latestCursor } : {}),
       fetchedAt,
     });
     newCount += result.newCount;
@@ -798,13 +915,13 @@ export async function pullRamp(
   }
 
   return {
-    finished,
+    finished: fullyFinished,
     transactions: lines.length,
     receipts: receiptsArchived,
     newCount,
     duplicateCount,
-    cursor: finished ? latestCursor : options.cursor,
+    cursor: nextCursor,
     accountKey: defaultAccountKey,
-    windowDigest: finished ? windowDigest : null,
+    windowDigest: fullyFinished ? windowDigest : null,
   };
 }

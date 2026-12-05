@@ -306,3 +306,39 @@ test("restoration is offered only if the tail underneath offers it", () => {
   };
   expect(new GuardedLogTier(bare).adopt).toBeUndefined();
 });
+
+test("single-book 5xx or timeout failures isolate that book without poisoning other co-hosted books", async () => {
+  const { flaky, guard } = guarded();
+  const realHead = flaky.inner.head.bind(flaky.inner);
+  flaky.head = (book: string) => {
+    flaky.calls += 1;
+    if (book === "sick") return Promise.reject(new ObjectStoreUncertain("HTTP 503", 503));
+    return realHead(book);
+  };
+  await fails(guard.head("sick"));
+  await fails(guard.head("sick"));
+  const third = await fails(guard.head("sick"));
+  expect(third).toBeInstanceOf(TailUnavailableError);
+  expect(guard.statusFor("sick").state).toBe("open");
+  // Healthy tenant on the same pod is completely unaffected.
+  expect(guard.statusFor("healthy").state).toBe("closed");
+  const ok = await guard.head("healthy");
+  expect(ok.seq).toBe(0);
+  // Sick book is still short-circuited without hitting the tail.
+  const callsBefore = flaky.calls;
+  expect(await fails(guard.head("sick"))).toBeInstanceOf(TailUnavailableError);
+  expect(flaky.calls).toBe(callsBefore);
+});
+
+test("simultaneous failures across multiple distinct books escalate to the global breaker", async () => {
+  const { flaky, guard } = guarded({ threshold: 3 });
+  flaky.failWith = () => new ObjectStoreUncertain("HTTP 503", 503);
+  await fails(guard.head("book-a"));
+  await fails(guard.head("book-b"));
+  await fails(guard.head("book-b"));
+  await fails(guard.head("book-c"));
+  // Global breaker is now open: even an untouched fourth book is short-circuited.
+  const callsBefore = flaky.calls;
+  expect(await fails(guard.head("book-d"))).toBeInstanceOf(TailUnavailableError);
+  expect(flaky.calls).toBe(callsBefore);
+});

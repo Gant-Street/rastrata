@@ -420,13 +420,24 @@ export async function ensureProposals(
   options: { readonly prepare?: boolean } = {},
 ): Promise<RefreshReport> {
   const runtime = ingestRuntime(service);
-  while (runtime.refreshing) await runtime.refreshing.catch(() => undefined);
+  const prepare = options.prepare ?? false;
+  while (runtime.refreshing) {
+    // Coalesce concurrent readers onto the active proposing pass instead of queuing N serial runs.
+    if (!prepare || runtime.refreshing.prepared)
+      return runtime.refreshing.promise as Promise<RefreshReport>;
+    await runtime.refreshing.promise.catch(() => undefined);
+  }
+  const active = {
+    prepared: prepare,
+    promise: undefined as unknown as Promise<RefreshReport>,
+  };
   const run: Promise<RefreshReport> = observeIngest("propose", undefined, () =>
-    refreshNow(service, options.prepare ?? false),
+    refreshNow(service, prepare),
   ).finally(() => {
-    if (runtime.refreshing === run) runtime.refreshing = null;
+    if (runtime.refreshing === active) runtime.refreshing = null;
   });
-  runtime.refreshing = run;
+  active.promise = run;
+  runtime.refreshing = active;
   return run;
 }
 
@@ -771,6 +782,11 @@ async function refreshNow(service: ApplicationService, prepare: boolean): Promis
     proposed += results.filter((result) => result.proposals.length > 0).length;
     problemItems += results.filter((result) => result.problems.length > 0).length;
     rows = stale();
+    if (rows.length > 0)
+      await new Promise<void>((turn) => {
+        if (typeof setImmediate === "function") setImmediate(turn);
+        else setTimeout(turn, 0);
+      });
   }
   return { examined, proposed, problems: problemItems };
 }

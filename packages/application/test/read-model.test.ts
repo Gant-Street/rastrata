@@ -215,16 +215,20 @@ test("a book too large to snapshot is still read, and never fails a read for it"
 test("a long replay hands the thread back often, so other requests are not kept waiting", async () => {
   const service = await open(join(directory(), "book.sqlite"), true);
   await postBulk(service, 300);
-  // A watcher takes a turn of the event loop whenever the replay lets it; a replay that held the
-  // thread for a whole page of the ledger (16 outcomes) would give it about twenty turns.
+  // A watcher takes a turn of the event loop whenever the replay lets it. Replay yields once a
+  // slice reaches REPLAY_SLICE_MS (20 ms), so the average gap between turns stays small even as
+  // per-page reads get faster (caching local credentials removes spurious crypto turns).
   let turns = 0;
   let running = true;
+  const started = performance.now();
   const watch = () => {
     turns += 1;
     if (running) setImmediate(watch);
   };
   setImmediate(watch);
   await service.readAggregate(undefined, { verify: "full" });
+  const elapsed = performance.now() - started;
   running = false;
-  expect(turns).toBeGreaterThan(40);
+  expect(turns).toBeGreaterThanOrEqual(Math.max(4, Math.floor(elapsed / 60)));
+  expect(elapsed / turns).toBeLessThan(80);
 }, 180_000);

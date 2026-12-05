@@ -11,7 +11,7 @@ import type { AccountTagMap } from "../../account-tags.ts";
 import { describePrincipal } from "../../agent/principal.ts";
 import { knownTaxLine } from "../../chart/tax-lines.ts";
 import type {
-  InboxPage,
+  InboxTexts,
   TaxNote,
   TaxPaymentRow,
   TaxPayeeRow,
@@ -108,25 +108,22 @@ export async function inboxPayees(
 ): Promise<{ readonly payees: Map<string, PayeeSource>; readonly read: boolean }> {
   const payees = new Map<string, PayeeSource>();
   try {
-    for (let page = 1; ; page++) {
-      const result = await callOperation<InboxPage>(context, "inbox.list", {
-        filter: {
-          status: ["posted"],
-          kind: "bankLine",
-          from: addDays(from, -31),
-          to: addDays(to, 31),
-        },
-        sort: "date_asc",
-        page,
-        pageSize: 200,
+    // Keyset-paginated `inbox.texts` (2,000 rows/page) avoids O(N^2) SQL OFFSET scans over `inbox.list`.
+    for (let after: string | undefined; ; ) {
+      const result = await callOperation<InboxTexts>(context, "inbox.texts", {
+        from: addDays(from, -31),
+        to: addDays(to, 31),
+        pageSize: 2000,
+        ...(after !== undefined ? { after } : {}),
       });
       for (const item of result.items)
-        if (item.journalId)
+        if (item.kind === "bankLine")
           payees.set(item.journalId, {
-            counterparty: item.line.counterparty ?? "",
-            description: item.line.description,
+            counterparty: item.counterparty,
+            description: item.description,
           });
-      if (result.items.length === 0 || page * result.pageSize >= result.count) break;
+      if (result.next === null) break;
+      after = result.next;
     }
     return { payees, read: true };
   } catch (error) {

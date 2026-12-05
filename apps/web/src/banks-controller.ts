@@ -36,6 +36,7 @@ export interface BookCalls {
 /** The control plane's side. */
 export interface ControlCalls {
   scope(): string | null;
+  knownWorkspace?(id: string): WorkspaceSummary | undefined;
   workspace(id: string): Promise<Result<{ workspace: WorkspaceSummary }>>;
   bankConnections(workspace: string): Promise<Result<BankConnections>>;
   bankLinkPath(workspace: string): string;
@@ -276,25 +277,36 @@ export class BanksController {
       this.#set({ step: "problem", message: "No business is open." });
       return null;
     }
-    const detail = await control.workspace(id);
+    // Start book reads and (when role is already known from boot) bank connections in parallel with workspace detail.
+    const knownRole = control.knownWorkspace?.(id)?.role;
+    const detailPromise = control.workspace(id);
+    const statusPromise = book.status(fresh).then(
+      (value) => ({ ok: true as const, value }),
+      (cause: unknown) => ({ ok: false as const, cause }),
+    );
+    const chartPromise = book.chart().catch(() => [] as readonly AccountRow[]);
+    const speculativeStanding =
+      knownRole && MAY_SEE_CONNECTIONS.has(knownRole) ? control.bankConnections(id) : null;
+
+    const detail = await detailPromise;
     if (!detail.ok) {
       this.#fail(detail.message);
       return null;
     }
     const workspace = detail.value.workspace;
     const role = workspace.role;
-    let status: BanksStatus;
-    let chart: readonly AccountRow[];
-    try {
-      [status, chart] = await Promise.all([book.status(fresh), book.chart().catch(() => [])]);
-    } catch (cause) {
-      this.#fail(messageOf(cause, "Your bank accounts could not be read."));
+    const [statusResult, chart, standing] = await Promise.all([
+      statusPromise,
+      chartPromise,
+      MAY_SEE_CONNECTIONS.has(role)
+        ? (speculativeStanding ?? control.bankConnections(workspace.id))
+        : Promise.resolve(null),
+    ]);
+    if (!statusResult.ok) {
+      this.#fail(messageOf(statusResult.cause, "Your bank accounts could not be read."));
       return null;
     }
-    // How the connections stand is for an owner or an admin; a failure to learn it is not a failure to show the accounts.
-    const standing = MAY_SEE_CONNECTIONS.has(role)
-      ? await control.bankConnections(workspace.id)
-      : null;
+    const status = statusResult.value;
     const connections = standing?.ok ? standing.value : null;
     const byId = new Map((connections?.accounts ?? []).map((item) => [item.id, item]));
     const taken = new Set(

@@ -456,8 +456,8 @@ test("plugin discovery exposes annotated tools and imports the full skill with v
       "io.modelcontextprotocol/skills": {},
     });
     const { tools } = await client.listTools();
-    // One tool per operation that has one, plus the new-operation helper and the bookkeeping guide.
-    expect(tools).toHaveLength(operationCatalog.length - hiddenOperations.size + 2);
+    // One tool per operation that has one, plus statement upload (for draft), new-operation helper, and bookkeeping guide.
+    expect(tools).toHaveLength(operationCatalog.length - hiddenOperations.size + 3);
     // Token management is never a tool, even for a connection that holds every permission.
     for (const name of ["tokens.activity", "tokens.create", "tokens.list", "tokens.revoke"])
       expect(hiddenOperations.has(name), name).toBe(true);

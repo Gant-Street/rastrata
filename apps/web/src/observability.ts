@@ -139,6 +139,11 @@ export function startHostedObservability(
       if (posthogActive) posthog.identify(userId);
       if (sentryActive) Sentry.setUser({ id: userId });
     },
+    onRenderError(error) {
+      if (sentryActive) {
+        Sentry.captureException(error instanceof Error ? error : new Error(String(error)));
+      }
+    },
     onApiError(signal) {
       if (posthogActive) {
         posthog.capture("api_error", {

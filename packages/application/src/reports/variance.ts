@@ -228,7 +228,7 @@ export function compileVariance(
       code: "comparison_before_books_start",
       message: `The books begin on ${deps.booksStartOn}, so there is no earlier period before ${range.from} to compare with.`,
     });
-  } else if (comparison !== null && context.view.included(comparison.asOf).journals.length === 0) {
+  } else if (comparison !== null && !context.view.hasJournalsThrough(comparison.asOf)) {
     previous = undefined;
     comparison = null;
     warnings.push({

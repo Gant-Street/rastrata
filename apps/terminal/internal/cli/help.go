@@ -601,10 +601,18 @@ var builtinHelpSpecs = map[string]builtinHelpSpec{
 		},
 	},
 	"activity": {
-		Usage:   "rastrata activity --input scope.json",
-		Summary: "Read posted activity for a single account over a date range.",
+		Usage:   "rastrata activity [ACCOUNT_ID] [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--as-of YYYY-MM-DD] [--page N]",
+		Summary: "Read posted activity and running balances for a single account.",
+		Options: [][2]string{
+			{"--account ID", "Account ID (or pass as the first positional argument)"},
+			{"--from DATE", "Start date (YYYY-MM-DD, default Jan 1 of --to year)"},
+			{"--to DATE", "End date (YYYY-MM-DD, default today)"},
+			{"--as-of DATE", "Cutoff date (YYYY-MM-DD, default --to)"},
+			{"--page N", "Page number for long ledgers"},
+		},
 		Examples: []string{
-			"rastrata schema activity.get",
+			"rastrata activity 1000",
+			"rastrata activity 2020 --from 2026-11-20 --to 2026-12-04",
 		},
 	},
 }

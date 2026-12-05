@@ -402,7 +402,7 @@ test("a transaction dated after the fiscal calendar posts, and the calendar grow
   await rows(page).first().locator("input[type=checkbox]").check();
   await page.getByRole("button", { name: "Post 1 transaction" }).first().click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Post 1 transaction" }).click();
-  await expect(toast(page)).toContainText("Posted 1 transaction.");
+  await expect(toast(page).last()).toContainText("Posted 1 transaction.");
   await expect.poll(() => postedEntries(request)).toBe(before + 2);
   await expect(page.getByText("That date is outside your calendar")).toHaveCount(0);
   expect(errors).toEqual([]);

@@ -43,27 +43,61 @@ export function isZeroMoney(value: string): boolean {
   return parts !== null && parts.whole === "0" && parts.cents === "00";
 }
 
+const MAX_INTL_CACHE = 64;
+function cached<K, V>(cache: Map<K, V>, key: K, make: () => V): V {
+  let found = cache.get(key);
+  if (found === undefined && !cache.has(key)) {
+    if (cache.size >= MAX_INTL_CACHE) cache.clear();
+    found = make();
+    cache.set(key, found);
+  }
+  return found as V;
+}
+
+const usableLocales = new Map<string, string>();
 /** A locale tag the runtime accepts, or US English for one it does not (a malformed tag throws). */
 function usableLocale(locale: string): string {
-  try {
-    new Intl.NumberFormat(locale);
-    return locale;
-  } catch {
-    return "en-US";
-  }
+  return cached(usableLocales, locale, () => {
+    try {
+      new Intl.NumberFormat(locale);
+      return locale;
+    } catch {
+      return "en-US";
+    }
+  });
 }
 
 const decimalSeparators = new Map<string, string>();
 function decimalSeparator(locale: string): string {
-  let known = decimalSeparators.get(locale);
-  if (known === undefined) {
-    known =
+  return cached(
+    decimalSeparators,
+    locale,
+    () =>
       new Intl.NumberFormat(locale).formatToParts(1.1).find((part) => part.type === "decimal")
-        ?.value ?? ".";
-    decimalSeparators.set(locale, known);
-  }
-  return known;
+        ?.value ?? ".",
+  );
 }
+
+const wholeFormatters = new Map<string, Intl.NumberFormat>();
+const centsFormatters = new Map<string, Intl.NumberFormat>();
+const plainNoGroupFormatters = new Map<string, Intl.NumberFormat>();
+const countFormatters = new Map<string, Intl.NumberFormat>();
+const percentFormatters = new Map<string, Intl.NumberFormat>();
+const bytesFormatter = new Intl.NumberFormat("en-US", {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+
+const wholeFormatter = (tag: string) =>
+  cached(wholeFormatters, tag, () => new Intl.NumberFormat(tag, { useGrouping: true }));
+const centsFormatter = (tag: string) =>
+  cached(
+    centsFormatters,
+    tag,
+    () => new Intl.NumberFormat(tag, { minimumIntegerDigits: 2, useGrouping: false }),
+  );
+const plainNoGroupFormatter = (tag: string) =>
+  cached(plainNoGroupFormatters, tag, () => new Intl.NumberFormat(tag, { useGrouping: false }));
 
 /** A wire amount as a person reads it: digits grouped the way the locale groups them, two decimals,
  * and a negative figure with a real minus sign ("−1,150.00"). Text that is not a wire amount is
@@ -73,10 +107,8 @@ export function formatMoney(value: string, locale = "en-US"): string {
   if (!parts) return value;
   const tag = usableLocale(locale);
   // BigInt keeps every digit exact; a Number would round figures past fifteen digits.
-  const whole = new Intl.NumberFormat(tag, { useGrouping: true }).format(BigInt(parts.whole));
-  const cents = new Intl.NumberFormat(tag, { minimumIntegerDigits: 2, useGrouping: false }).format(
-    BigInt(parts.cents),
-  );
+  const whole = wholeFormatter(tag).format(BigInt(parts.whole));
+  const cents = centsFormatter(tag).format(BigInt(parts.cents));
   const text = `${whole}${decimalSeparator(tag)}${cents}`;
   return parts.negative ? `${MINUS_SIGN}${text}` : text;
 }
@@ -119,9 +151,9 @@ export function formatShare(value: string, locale = "en-US"): string {
   const parts = parseShare(value);
   if (!parts) return value;
   const tag = usableLocale(locale);
-  const whole = new Intl.NumberFormat(tag, { useGrouping: true }).format(BigInt(parts.whole));
+  const whole = wholeFormatter(tag).format(BigInt(parts.whole));
   // The digit after the point is written in the locale's digits too, as the cents of an amount are.
-  const tenth = new Intl.NumberFormat(tag, { useGrouping: false }).format(BigInt(parts.tenth));
+  const tenth = plainNoGroupFormatter(tag).format(BigInt(parts.tenth));
   const text = `${whole}${decimalSeparator(tag)}${tenth}%`;
   return parts.negative ? `${MINUS_SIGN}${text}` : text;
 }
@@ -267,25 +299,23 @@ export function moneySum(values: readonly string[]): string {
 
 /** A whole number with thousands separators: "12,345". Not for money. */
 export function formatCount(value: number, locale = "en-US"): string {
-  return new Intl.NumberFormat(usableLocale(locale)).format(value);
+  const tag = usableLocale(locale);
+  return cached(countFormatters, tag, () => new Intl.NumberFormat(tag)).format(value);
 }
 
 /** A whole percentage: 20 is "20%". Not rounded here; the caller decides how much precision it can
  * honestly claim. */
 export function formatPercent(value: number, locale = "en-US"): string {
-  return `${new Intl.NumberFormat(usableLocale(locale), { maximumFractionDigits: 1 }).format(value)}%`;
+  const tag = usableLocale(locale);
+  return `${cached(percentFormatters, tag, () => new Intl.NumberFormat(tag, { maximumFractionDigits: 1 })).format(value)}%`;
 }
 
 /** The size of a file in the units a person reads: "820 bytes", "14.2 KB", "3.1 MB". */
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} ${bytes === 1 ? "byte" : "bytes"}`;
-  const one = (value: number) =>
-    new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(
-      value,
-    );
-  if (bytes < 1024 * 1024) return `${one(bytes / 1024)} KB`;
-  if (bytes < 1024 * 1024 * 1024) return `${one(bytes / (1024 * 1024))} MB`;
-  return `${one(bytes / (1024 * 1024 * 1024))} GB`;
+  if (bytes < 1024 * 1024) return `${bytesFormatter.format(bytes / 1024)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${bytesFormatter.format(bytes / (1024 * 1024))} MB`;
+  return `${bytesFormatter.format(bytes / (1024 * 1024 * 1024))} GB`;
 }
 
 /** How long something took: "380 ms", "41 s", "2 min 5 s", "1 h 3 min". */
@@ -433,22 +463,32 @@ export interface DateOptions {
   readonly format?: DateFormat | undefined;
 }
 
+const clockFormatters = new Map<string, Intl.DateTimeFormat | null>();
+
 /** The calendar day and clock time of an instant as it is lived in a zone. */
 function clockIn(
   moment: Date,
   timeZone?: string,
 ): DateParts & { readonly hour: number; readonly minute: number } {
   if (timeZone !== undefined) {
-    try {
-      const parts = new Intl.DateTimeFormat("en-US", {
-        timeZone,
-        hourCycle: "h23",
-        year: "numeric",
-        month: "numeric",
-        day: "numeric",
-        hour: "numeric",
-        minute: "numeric",
-      }).formatToParts(moment);
+    const formatter = cached(clockFormatters, timeZone, () => {
+      try {
+        return new Intl.DateTimeFormat("en-US", {
+          timeZone,
+          hourCycle: "h23",
+          year: "numeric",
+          month: "numeric",
+          day: "numeric",
+          hour: "numeric",
+          minute: "numeric",
+        });
+      } catch {
+        // A zone the runtime does not know is read as the viewer's own.
+        return null;
+      }
+    });
+    if (formatter !== null) {
+      const parts = formatter.formatToParts(moment);
       const read = (type: string): number =>
         Number(parts.find((part) => part.type === type)?.value);
       return {
@@ -458,8 +498,6 @@ function clockIn(
         hour: read("hour") % 24,
         minute: read("minute"),
       };
-    } catch {
-      // A zone the runtime does not know is read as the viewer's own.
     }
   }
   return {
@@ -558,11 +596,18 @@ export function daysBetween(from: string, to: string): number {
   return Math.round(read(to) - read(from));
 }
 
+const longMonthFormatters = new Map<string, Intl.DateTimeFormat>();
+const shortMonthFormatters = new Map<string, Intl.DateTimeFormat>();
+const dateInputOrders = new Map<string, string>();
+
 /** The name of a month, "September": a month on its own is a name, not a date. */
 export function monthName(month: number, locale = "en-US"): string {
-  return new Intl.DateTimeFormat(usableLocale(locale), { month: "long", timeZone: "UTC" }).format(
-    new Date(Date.UTC(2000, month - 1, 1)),
-  );
+  const tag = usableLocale(locale);
+  return cached(
+    longMonthFormatters,
+    tag,
+    () => new Intl.DateTimeFormat(tag, { month: "long", timeZone: "UTC" }),
+  ).format(new Date(Date.UTC(2000, month - 1, 1)));
 }
 
 /** A whole month, "September 2026", from "2026-09" or any date in it. A month on its own is a name
@@ -581,10 +626,12 @@ export function formatMonthShort(value: string, locale = "en-US"): string {
   if (!match) return value;
   const month = Number(match[2]);
   if (month < 1 || month > 12) return value;
-  const name = new Intl.DateTimeFormat(usableLocale(locale), {
-    month: "short",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(2000, month - 1, 1)));
+  const tag = usableLocale(locale);
+  const name = cached(
+    shortMonthFormatters,
+    tag,
+    () => new Intl.DateTimeFormat(tag, { month: "short", timeZone: "UTC" }),
+  ).format(new Date(Date.UTC(2000, month - 1, 1)));
   return `${name} ${match[1]}`;
 }
 
@@ -603,21 +650,23 @@ export function firstOfMonth(date: string): string {
 /** "Month/day/year" in the order the locale writes a date in a date field, for the hint under one.
  * The field itself is the browser's; this only says what order to expect. */
 export function dateInputOrder(locale: string): string {
-  try {
-    const parts = new Intl.DateTimeFormat(usableLocale(locale), {
-      year: "numeric",
-      month: "numeric",
-      day: "numeric",
-    }).formatToParts(new Date(Date.UTC(2026, 8, 23)));
-    const names: Record<string, string> = { month: "month", day: "day", year: "year" };
-    const separator = parts.find((part) => part.type === "literal")?.value.trim() || "/";
-    const order = parts.flatMap((part) => (names[part.type] ? [names[part.type] as string] : []));
-    if (order.length === 3) {
-      const text = order.join(separator);
-      return text.charAt(0).toUpperCase() + text.slice(1);
+  return cached(dateInputOrders, locale, () => {
+    try {
+      const parts = new Intl.DateTimeFormat(usableLocale(locale), {
+        year: "numeric",
+        month: "numeric",
+        day: "numeric",
+      }).formatToParts(new Date(Date.UTC(2026, 8, 23)));
+      const names: Record<string, string> = { month: "month", day: "day", year: "year" };
+      const separator = parts.find((part) => part.type === "literal")?.value.trim() || "/";
+      const order = parts.flatMap((part) => (names[part.type] ? [names[part.type] as string] : []));
+      if (order.length === 3) {
+        const text = order.join(separator);
+        return text.charAt(0).toUpperCase() + text.slice(1);
+      }
+    } catch {
+      // Fall through to the unambiguous default.
     }
-  } catch {
-    // Fall through to the unambiguous default.
-  }
-  return "Month/day/year";
+    return "Month/day/year";
+  });
 }

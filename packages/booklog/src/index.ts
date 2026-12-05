@@ -58,6 +58,7 @@ export {
   type HostedApplication,
   type HostedBookOptions,
   type HostedFailure,
+  type HostedGate,
   type HostedReason,
 } from "./hosted.ts";
 export { ImportError, importBookFile, type ImportOptions, type ImportResult } from "./import.ts";

@@ -10,7 +10,7 @@ import {
   readAgain,
   type ApplicationFetch,
 } from "../../src/application-client";
-import { FRESH_MS, MAX_AGE_MS, reset, same, settled } from "../../src/held";
+import { FRESH_MS, MAX_AGE_MS, keyOf, reset, same, settled } from "../../src/held";
 import { bookSettings, readBookSettings, resetBookSettings } from "../../src/book-settings";
 import { createLoader } from "../../src/loader";
 
@@ -519,6 +519,50 @@ test("a screen whose reads were under way when the asking again behind one of th
     await settled();
     await turns(10);
     expect(screen.value()).toEqual({ version: 2 });
+    dispose();
+  });
+});
+
+test("non-book opening loaders ({ held: false }) and key-pinned loaders ({ keys }) do not revalidate on unrelated held updates", async () => {
+  let periodsVersion = 1;
+  let bookVersion = 1;
+  let controlCalls = 0;
+  const world = service((name) =>
+    name === "book.get" ? { version: bookVersion } : { version: periodsVersion },
+  );
+  const client = world.client();
+  await client.read("periods.list", {});
+  await client.read("book.get", {});
+  clock += FRESH_MS + 1;
+  periodsVersion = 2;
+  await createRoot(async (dispose) => {
+    const control = createLoader(
+      async () => {
+        controlCalls += 1;
+        return { ok: true };
+      },
+      { ok: true },
+      { held: false },
+    );
+    const book = createLoader(
+      () => client.read("book.get", {}),
+      { version: 1 },
+      { keys: [keyOf("local-book", "book.get", {})] },
+    );
+    // Trigger an unrelated held update (`periods.list` changed from 1 -> 2).
+    await client.read("periods.list", {});
+    await settled();
+    await turns(5);
+    expect(controlCalls).toBe(0);
+    expect(control.value()).toEqual({ ok: true });
+    expect(world.asked.filter((name) => name === "book.get")).toHaveLength(1);
+    // Now trigger a `book.get` held update (1 -> 2): ONLY the book loader re-confirms.
+    bookVersion = 2;
+    await client.read("book.get", {});
+    await settled();
+    await turns(5);
+    expect(controlCalls).toBe(0);
+    expect(book.value()).toEqual({ version: 2 });
     dispose();
   });
 });

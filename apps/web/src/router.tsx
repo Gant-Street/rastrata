@@ -11,6 +11,7 @@ import {
   AccountMenu,
   AppHeader,
   AppNav,
+  Button,
   LinkProvider,
   Logo,
   Notice,
@@ -40,7 +41,9 @@ import { BillingBanner } from "./billing-banner";
 import { bannerFor } from "./billing-controller";
 import { currentAccount } from "./boot";
 import { capabilities } from "./capabilities";
-import { announceChanged, clear as forgetHeld } from "./held";
+import { announceChanged, clearMemory, keyOf } from "./held";
+import { reportHostedRenderError } from "./observability-hook";
+import { safeLocalStorage } from "./storage";
 import { createLoader } from "./loader";
 import { endOpening, fromOpening } from "./opening";
 import { availableRoutes, buildHeader, buildNewActions, pageNameOf, sectionLabel } from "./nav";
@@ -88,11 +91,13 @@ const searchShortcut = (): string =>
 function Shell() {
   const location = useLocation();
   const router = useRouter();
-  const client = new BrowserApplicationClient(window.localStorage);
+  const client = new BrowserApplicationClient(safeLocalStorage());
   const toast = useToast();
   // What the page read before it drew itself (opening.ts) is what each of these starts from, so the header is whole in the first draw.
   const bookOpening = fromOpening("book", () => client.read("book.get", {}));
-  const book = createLoader(bookOpening.fetcher, bookOpening.initial);
+  const book = createLoader(bookOpening.fetcher, bookOpening.initial, {
+    keys: [keyOf("local-book", "book.get", {})],
+  });
   // A service with accounts has people who sign in with their own addresses: the owner's key is not how anyone gets in, so the dialog that asks for it is never shown,
   // and signing out ends the account's session. What the service can back is also known from the start: the navigation and Search leave out the pages it cannot.
   const account = currentAccount();
@@ -105,7 +110,7 @@ function Shell() {
     const answer = await account.workspace(id);
     return answer.ok ? answer.value.workspace : null;
   });
-  const standing = createLoader(standingOpening.fetcher, standingOpening.initial);
+  const standing = createLoader(standingOpening.fetcher, standingOpening.initial, { held: false });
   createEffect(() => {
     setWorkspaceReadOnly(standing.value()?.billing?.readOnly === true);
   });
@@ -125,7 +130,8 @@ function Shell() {
   const switchWorkspace = (workspaceId: string) => {
     if (!account || workspaceId === account.scope()) return;
     account.select(workspaceId);
-    forgetHeld();
+    // Clear only in-memory caches so the previous business's encrypted device copy stays intact.
+    clearMemory();
     window.location.assign("/");
   };
   const workspaceOptions = createMemo<readonly WorkspaceOption[]>(() => {
@@ -266,7 +272,7 @@ function Shell() {
   // and asks again every two seconds so that the time counts down and the banner goes when it is done. The
   // same answer says whether this is a hosted service, which is what lets the owner sign out of it.
   const serviceOpening = fromOpening("service", () => readService());
-  const service = createLoader(serviceOpening.fetcher, serviceOpening.initial);
+  const service = createLoader(serviceOpening.fetcher, serviceOpening.initial, { held: false });
   const warmup = () => service.value()?.warmup;
   createEffect(() => {
     if (!warmup()?.reading) return;
@@ -282,7 +288,7 @@ function Shell() {
     const session = await account.session();
     return session.ok ? session.value : null;
   });
-  const person = createLoader(personOpening.fetcher, personOpening.initial);
+  const person = createLoader(personOpening.fetcher, personOpening.initial, { held: false });
   const who = (): Who | undefined => {
     const email = person.value()?.email;
     return email ? { email, role: book.value()?.member?.role } : undefined;
@@ -690,6 +696,32 @@ function Shell() {
   );
 }
 
+function RouteErrorView(props: { readonly reset?: () => void }) {
+  return (
+    <section role="alert">
+      <h1>Unable to open this page</h1>
+      <p>Try again or return to Home.</p>
+      <div style={{ display: "flex", gap: "0.75rem", "flex-wrap": "wrap", "margin-top": "1rem" }}>
+        <Button
+          label="Try again"
+          onClick={() => {
+            if (props.reset) props.reset();
+            else window.location.reload();
+          }}
+        />
+        <Button
+          variant="secondary"
+          label="Go home"
+          onClick={() => {
+            if (window.location.pathname === "/") window.location.reload();
+            else window.location.assign("/");
+          }}
+        />
+      </div>
+    </section>
+  );
+}
+
 const rootRoute = createRootRoute({
   component: Shell,
   notFoundComponent: () => (
@@ -699,13 +731,7 @@ const rootRoute = createRootRoute({
       <Link to="/">Go home</Link>
     </section>
   ),
-  errorComponent: () => (
-    <section role="alert">
-      <h1>Unable to open this page</h1>
-      <p>Reload the page to try again.</p>
-      <AppLink href="/">Go home</AppLink>
-    </section>
-  ),
+  errorComponent: ({ reset }) => <RouteErrorView reset={reset} />,
 });
 // The application's own screens are written out one by one, so the router knows their paths and
 // parameters and a `navigate({ to: "/journal" })` or a `useParams` on one is checked. Where each of them
@@ -773,6 +799,10 @@ export const router = createRouter({
     periodsRoute,
     ...laneRoutes,
   ]),
+  defaultErrorComponent: ({ reset }) => <RouteErrorView reset={reset} />,
+  defaultOnCatch: (error) => {
+    reportHostedRenderError(error);
+  },
 });
 // The screens read their query from the page's address when they open, and the router's history writes a new address into the browser a moment after it tells
 // the router (in a microtask), while the router changes what the page shows at once. Written at once instead, before the router hears of it (this listener is the

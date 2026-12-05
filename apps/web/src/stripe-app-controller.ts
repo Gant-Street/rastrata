@@ -11,6 +11,7 @@ import type { Result, Role, StripeAppConnections, WorkspaceSummary } from "./acc
 /** The control plane's side. */
 export interface StripeAppControl {
   scope(): string | null;
+  knownWorkspace?(id: string): WorkspaceSummary | undefined;
   workspace(id: string): Promise<Result<{ workspace: WorkspaceSummary }>>;
   stripeAppConnection(workspace: string): Promise<Result<StripeAppConnections>>;
   stripeAppStart(
@@ -158,14 +159,20 @@ export class StripeAppController {
       this.#set({ step: "problem", message: "No business is open." });
       return;
     }
-    const detail = await control.workspace(id);
+    const knownRole = control.knownWorkspace?.(id)?.role;
+    const detailPromise = control.workspace(id);
+    const speculativeStanding =
+      knownRole && MAY_READ.has(knownRole) ? control.stripeAppConnection(id) : null;
+    const detail = await detailPromise;
     if (!detail.ok) {
       this.#fail(detail.message);
       return;
     }
     const role = detail.value.workspace.role;
     // How the connection stands is for an owner or an admin; a failure to learn it is not a failure to draw the card.
-    const standing = MAY_READ.has(role) ? await control.stripeAppConnection(id) : null;
+    const standing = MAY_READ.has(role)
+      ? await (speculativeStanding ?? control.stripeAppConnection(id))
+      : null;
     const known = standing?.ok ? standing.value : null;
     if (standing !== null && !standing.ok && this.#ready() === null) {
       this.#fail(standing.message);

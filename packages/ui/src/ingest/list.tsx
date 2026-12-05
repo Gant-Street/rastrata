@@ -456,7 +456,7 @@ export function InboxList(props: {
                 </For>
                 <For each={props.items}>
                   {(item, index) => {
-                    const inputId = `${uid}-${index()}`;
+                    const inputId = `${uid}-${item.id}`;
                     const out = () => isNegativeMoney(item.line.amount);
                     const rowTab = () => (index() === current() ? 0 : -1);
                     const about = () => shortened(item.line.description, 60);

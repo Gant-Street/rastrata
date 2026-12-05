@@ -132,6 +132,7 @@ async function readBoundedBytes(
   if (declared !== null) {
     const size = Number(declared);
     if (Number.isFinite(size) && size > maxBytes) {
+      void response.body?.cancel().catch(() => {});
       throw new PluginError({
         code: "payload_too_large",
         message: `Response from ${url} is ${size} bytes (max ${maxBytes}).`,
@@ -139,15 +140,37 @@ async function readBoundedBytes(
       });
     }
   }
-  const buffer = await response.arrayBuffer();
-  if (buffer.byteLength > maxBytes) {
-    throw new PluginError({
-      code: "payload_too_large",
-      message: `Response from ${url} is ${buffer.byteLength} bytes (max ${maxBytes}).`,
-      hint: "Use smaller page sizes so each batch fits within the 16 MiB archive cap.",
-    });
+  if (!response.body) return new Uint8Array(0);
+  // Stream-bound chunks so a chunked/oversized response is aborted immediately without OOM buffering.
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        void reader.cancel().catch(() => {});
+        throw new PluginError({
+          code: "payload_too_large",
+          message: `Response from ${url} is ${total} bytes (max ${maxBytes}).`,
+          hint: "Use smaller page sizes so each batch fits within the 16 MiB archive cap.",
+        });
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
   }
-  return new Uint8Array(buffer);
+  if (chunks.length === 1) return chunks[0] as Uint8Array;
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
 }
 
 export function createGuardedHttp(options: GuardedHttpOptions): GuardedHttp {

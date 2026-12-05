@@ -316,8 +316,23 @@ test("a read of Stripe is tried again when Stripe is limiting requests or has a 
   expect(got.status).toBe(200);
   expect(new TextDecoder().decode(got.body)).toBe('{"ok":1}');
   expect(calls).toBe(3);
-  // Stripe's own Retry-After is honoured.
-  expect(waits).toContain(2000);
+  // Stripe's own Retry-After is honoured exactly once per 429/503 without double-sleeping exponential backoff.
+  expect(waits).toEqual([2000, 2000]);
+
+  const longWaits: number[] = [];
+  let longCalls = 0;
+  const longRetry: typeof fetch = (async () => {
+    longCalls += 1;
+    return longCalls === 1
+      ? answerOf(429, "{}", { "retry-after": "15" })
+      : answerOf(200, '{"ok":1}');
+  }) as unknown as typeof fetch;
+  await stripeGetter({
+    key: KEY,
+    fetch: longRetry,
+    sleep: async (ms) => void longWaits.push(ms),
+  })("/v1/balance", "2026-09-30.endive");
+  expect(longWaits).toEqual([15000]);
 
   const down = (async () => answerOf(500)) as unknown as typeof fetch;
   const error = await stripeGetter({ key: KEY, fetch: down, sleep: async () => {} })(

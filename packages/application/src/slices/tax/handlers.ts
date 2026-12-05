@@ -478,6 +478,12 @@ export const taxHandlers: SliceHandlers = {
     });
     const bookName = context.service.setupState()?.name ?? "";
     const entity = readBookSettings(context.service).entity;
+    const yieldTurn = (): Promise<void> =>
+      new Promise((resolve) => {
+        if (typeof setImmediate === "function") setImmediate(resolve);
+        else setTimeout(resolve, 0);
+      });
+    await yieldTurn();
     const accounting = buildAccountantSupplement(
       state,
       {
@@ -493,6 +499,7 @@ export const taxHandlers: SliceHandlers = {
       },
       bookName,
     );
+    await yieldTurn();
     const built = buildPack({
       state,
       request,

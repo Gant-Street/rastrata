@@ -16,6 +16,11 @@ export function currentRole(): Promise<Role | null> {
   const account = currentAccount();
   const workspace = openWorkspace();
   if (!capabilities().accounts || !account || !workspace) return Promise.resolve("owner");
+  const known = account.knownWorkspace(workspace)?.role;
+  if (known) {
+    settled = { workspace, role: known };
+    return Promise.resolve(known);
+  }
   if (cached?.workspace !== workspace) {
     const role = account.workspaces().then(
       (list) => (list.ok ? (list.value.find((item) => item.id === workspace)?.role ?? null) : null),
@@ -35,6 +40,8 @@ export function peekRole(fallback?: Role | null): Role | null {
   const account = currentAccount();
   const workspace = openWorkspace();
   if (!capabilities().accounts || !account || !workspace) return "owner";
+  const known = account.knownWorkspace(workspace)?.role;
+  if (known) return known;
   if (settled?.workspace === workspace) return settled.role;
   return fallback ?? null;
 }

@@ -34,6 +34,13 @@ export interface KeyedLoaderOptions<K, T> {
   readonly peek?: (key: K) => T | undefined;
 }
 
+export interface LoaderControl {
+  /** Set to false for non-book/control-plane loaders (e.g. `/health`, `/auth/get-session`, `/auth/workspaces`) so book `held` cache diffs never trigger revalidation. */
+  readonly held?: boolean;
+  /** Known `held` keys backing an `initial` value (e.g. `book.get`) so unrelated held changes do not re-fetch this loader. */
+  readonly keys?: readonly string[];
+}
+
 const isLoaderOptions = <T>(value: T | LoaderOptions<T> | undefined): value is LoaderOptions<T> =>
   value !== undefined &&
   value !== null &&
@@ -41,27 +48,30 @@ const isLoaderOptions = <T>(value: T | LoaderOptions<T> | undefined): value is L
   "peek" in value &&
   typeof (value as LoaderOptions<T>).peek === "function";
 
-function createState<T>(loadingAtFirst: boolean, shownHeld = false) {
+function createState<T>(loadingAtFirst: boolean, shownHeld = false, control?: LoaderControl) {
   const [value, setValue] = createSignal<T | undefined>(undefined);
   const [loading, setLoading] = createSignal(loadingAtFirst);
   const [error, setError] = createSignal<unknown>(undefined);
+  const trackHeld = control?.held !== false;
   let latest = 0;
   let gone = false;
   // Whether what is shown was given from what the page holds of the service (held.ts), and what to read again if that turns out to be different.
-  let held = shownHeld;
+  let held = trackHeld && shownHeld;
   let reading: (() => Promise<T>) | null = null;
   /** What the last read of this loader (and whatever else was being read with it) read of what the page holds. */
-  let lastKeys: ReadonlySet<string> = new Set();
+  let lastKeys: ReadonlySet<string> = new Set(control?.keys ?? []);
   let confirming = false;
   let again = false;
-  const stopListening = onChanged((changedKey) => {
-    if (gone) return;
-    if (changedKey === undefined) {
-      if (held || lastKeys.size > 0) void confirm();
-      return;
-    }
-    if ((held && lastKeys.size === 0) || lastKeys.has(changedKey)) void confirm();
-  });
+  const stopListening = trackHeld
+    ? onChanged((changedKey) => {
+        if (gone) return;
+        if (changedKey === undefined) {
+          if (held || lastKeys.size > 0) void confirm();
+          return;
+        }
+        if ((held && lastKeys.size === 0) || lastKeys.has(changedKey)) void confirm();
+      })
+    : () => {};
   onCleanup(() => {
     gone = true;
     stopListening();
@@ -83,6 +93,7 @@ function createState<T>(loadingAtFirst: boolean, shownHeld = false) {
         await settled();
         const fetcher = reading;
         if (!wanted(mine) || fetcher === null) return;
+        const run = beginRun();
         try {
           const next = await fetcher();
           if (wanted(mine) && !same(next, value()))
@@ -92,6 +103,9 @@ function createState<T>(loadingAtFirst: boolean, shownHeld = false) {
             });
         } catch (cause) {
           if (wanted(mine)) setError(() => cause);
+        } finally {
+          run.end();
+          if (run.keys.size > 0) lastKeys = run.keys;
         }
       } while (again && !gone);
     } finally {
@@ -113,7 +127,7 @@ function createState<T>(loadingAtFirst: boolean, shownHeld = false) {
       try {
         const next = await fetcher();
         if (wanted(mine)) {
-          held = heldGiven() !== before || held;
+          held = trackHeld && (heldGiven() !== before || held);
           batch(() => {
             if (!silent || !same(next, value())) setValue(() => next);
             setError(() => undefined);
@@ -130,7 +144,7 @@ function createState<T>(loadingAtFirst: boolean, shownHeld = false) {
           });
       } finally {
         run.end();
-        lastKeys = run.keys;
+        if (trackHeld) lastKeys = run.keys;
       }
     },
     /** Seed a synchronously peeked value from `held` before confirming quietly behind it. */
@@ -177,12 +191,13 @@ function createState<T>(loadingAtFirst: boolean, shownHeld = false) {
 export function createLoader<T>(
   fetcher: () => Promise<T>,
   initialOrOptions?: T | LoaderOptions<T>,
+  control?: LoaderControl,
 ): Loader<T> {
   const peeked = isLoaderOptions(initialOrOptions) ? initialOrOptions.peek?.() : undefined;
   const initial = isLoaderOptions(initialOrOptions) ? undefined : initialOrOptions;
   const seeded = initial !== undefined ? initial : peeked;
   // A value the page read before it drew itself (opening.ts) or peeked from held memory may be confirmed behind it.
-  const state = createState<T>(seeded === undefined, seeded !== undefined);
+  const state = createState<T>(seeded === undefined, seeded !== undefined, control);
   const reload = () => state.run(fetcher);
   const refresh = () => {
     state.forget();

@@ -9,7 +9,6 @@ import { identifyHostedUser, scheduleHostedObservability } from "./observability
 import { takeReturnPath } from "./return-after-sign-in";
 import { readService } from "./service-state";
 import { rememberSignIn, SESSION_NOT_KEPT_MESSAGE, signInJustTaken } from "./session";
-import { SignInScreen } from "./signin";
 
 /** The page a hosted service sends to a browser that has no session (the service decides: see `WebApp.serve`
  * in apps/api/src/web.ts). It is the sign-in and nothing else: the application's code is not sent to someone
@@ -28,57 +27,80 @@ if (!root) throw new Error("Sign-in root is missing");
 registerFonts();
 // Someone approving a connector gets its screen's code while the page finds out who they are (gate.tsx).
 if (window.location.pathname === "/oauth/authorize") fetchConsentScreen();
-const service = await readService();
-if (service.accounts) {
-  const account = new Account({ copy: { unlock: () => {}, giveUp: () => {}, forget: wipeDevice } });
-  const controller = new GateController({
-    // This page keeps nothing of a book, and signing out or deleting the account from it deletes what the application kept on the device.
-    account,
-    // A page that sent the person here to sign in again (Settings, Agents) is where they go back to; anyone else goes where the gate says.
-    go: (path) => window.location.assign(path === "/" ? (takeReturnPath() ?? path) : path),
-    path: window.location.pathname,
-    search: window.location.search,
-    choose: new URLSearchParams(window.location.search).has("choose"),
-  });
-  controller.subscribe((state) => {
-    if (state.step === "workspaces" || state.step === "oauth") {
-      const personId = state.step === "workspaces" ? state.person.id : undefined;
-      if (personId) identifyHostedUser(personId);
-    }
-  });
+try {
+  const service = await readService();
+  if (service.accounts) {
+    const account = new Account({
+      copy: { unlock: () => {}, giveUp: () => {}, forget: wipeDevice },
+    });
+    const controller = new GateController({
+      // This page keeps nothing of a book, and signing out or deleting the account from it deletes what the application kept on the device.
+      account,
+      // A page that sent the person here to sign in again (Settings, Agents) is where they go back to; anyone else goes where the gate says.
+      go: (path) => window.location.assign(path === "/" ? (takeReturnPath() ?? path) : path),
+      path: window.location.pathname,
+      search: window.location.search,
+      choose: new URLSearchParams(window.location.search).has("choose"),
+    });
+    controller.subscribe((state) => {
+      if (state.step === "workspaces" || state.step === "oauth") {
+        const personId = state.step === "workspaces" ? state.person.id : undefined;
+        if (personId) identifyHostedUser(personId);
+      }
+    });
+    render(
+      () => (
+        <UiProvider locale="en-US">
+          <GateScreen controller={controller} />
+        </UiProvider>
+      ),
+      root,
+    );
+    // Idle-loaded hosted observability (never runs on local/self-hosted installs and never delays initial paint).
+    scheduleHostedObservability({
+      getConfig: async () => {
+        const known = account.knownConfig();
+        if (known !== undefined) return known.observability ?? null;
+        const cfg = await account.config();
+        return cfg.ok ? (cfg.value.observability ?? null) : null;
+      },
+      getUserId: async () => {
+        const known = account.knownPerson();
+        if (known !== undefined) return known?.id ?? null;
+        const s = await account.session();
+        return s.ok ? (s.value?.id ?? null) : null;
+      },
+    });
+  } else {
+    const [{ SignInScreen }, notKept] = await Promise.all([
+      import("./signin"),
+      Promise.resolve(signInJustTaken()),
+    ]);
+    render(
+      () => (
+        <UiProvider locale="en-US">
+          <SignInScreen
+            mode={service.password ? "password" : "owner-key"}
+            notice={notKept ? SESSION_NOT_KEPT_MESSAGE : undefined}
+            onSignedIn={() => {
+              rememberSignIn();
+              window.location.reload();
+            }}
+          />
+        </UiProvider>
+      ),
+      root,
+    );
+  }
+} catch {
   render(
     () => (
-      <UiProvider locale="en-US">
-        <GateScreen controller={controller} />
-      </UiProvider>
-    ),
-    root,
-  );
-  // Idle-loaded hosted observability (never runs on local/self-hosted installs and never delays initial paint).
-  scheduleHostedObservability({
-    getConfig: async () => {
-      const cfg = await account.config();
-      return cfg.ok ? (cfg.value.observability ?? null) : null;
-    },
-    getUserId: async () => {
-      const s = await account.session();
-      return s.ok ? (s.value?.id ?? null) : null;
-    },
-  });
-} else {
-  const notKept = signInJustTaken();
-  render(
-    () => (
-      <UiProvider locale="en-US">
-        <SignInScreen
-          mode={service.password ? "password" : "owner-key"}
-          notice={notKept ? SESSION_NOT_KEPT_MESSAGE : undefined}
-          onSignedIn={() => {
-            rememberSignIn();
-            window.location.reload();
-          }}
-        />
-      </UiProvider>
+      <main class="gate rt-theme">
+        <div class="gate-card" role="alert">
+          <h1>Unable to open sign in</h1>
+          <p>Reload the page to try again.</p>
+        </div>
+      </main>
     ),
     root,
   );

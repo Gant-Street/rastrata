@@ -20,19 +20,24 @@ export interface ApiErrorSignal {
 
 type ApiErrorSink = (signal: ApiErrorSignal) => void;
 type IdentifySink = (userId: string) => void;
+type RenderErrorSink = (error: unknown) => void;
 
 let apiErrorSink: ApiErrorSink | null = null;
 let identifySink: IdentifySink | null = null;
+let renderErrorSink: RenderErrorSink | null = null;
 let pendingUserId: string | null = null;
 let scheduled = false;
 const bufferedErrors: ApiErrorSignal[] = [];
+const bufferedRenderErrors: unknown[] = [];
 
 export function installObservabilitySinks(sinks: {
   readonly onApiError: ApiErrorSink;
   readonly onIdentify: IdentifySink;
+  readonly onRenderError?: RenderErrorSink;
 }): void {
   apiErrorSink = sinks.onApiError;
   identifySink = sinks.onIdentify;
+  renderErrorSink = sinks.onRenderError ?? null;
   if (pendingUserId) {
     identifySink(pendingUserId);
     pendingUserId = null;
@@ -41,6 +46,9 @@ export function installObservabilitySinks(sinks: {
     const next = bufferedErrors.shift();
     if (next) apiErrorSink(next);
   }
+  while (renderErrorSink && bufferedRenderErrors.length > 0) {
+    renderErrorSink(bufferedRenderErrors.shift());
+  }
 }
 
 export function reportHostedApiError(signal: ApiErrorSignal): void {
@@ -48,6 +56,14 @@ export function reportHostedApiError(signal: ApiErrorSignal): void {
     apiErrorSink(signal);
   } else if (bufferedErrors.length < 20) {
     bufferedErrors.push(signal);
+  }
+}
+
+export function reportHostedRenderError(error: unknown): void {
+  if (renderErrorSink) {
+    renderErrorSink(error);
+  } else if (bufferedRenderErrors.length < 10) {
+    bufferedRenderErrors.push(error);
   }
 }
 

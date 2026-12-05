@@ -129,29 +129,6 @@ export function createXeroController(
   const [chartKeeping, setChartKeeping] = createSignal(false);
   const [chartMessage, setChartMessage] = createSignal("");
   const [chartError, setChartError] = createSignal("");
-  // A preview is asked for a file, never for a choice: what the person decides is applied on the
-  // screen at once and sent when they keep the mapping, and a row does not move while it is decided.
-  const chartAsk = createMemo(
-    () => ({ text: chartFile.file()?.text, name: chartFile.file()?.name }),
-    undefined,
-    { equals: (a, b) => a.text === b.text && a.name === b.name },
-  );
-  const chartPreview = createKeyedLoader(chartAsk, async (ask): Promise<ChartPreview | null> => {
-    try {
-      return await client.read("xero.chart.preview", {
-        ...(ask.text !== undefined ? { text: ask.text, name: ask.name } : {}),
-      } as ApplicationInputs["xero.chart.preview"]);
-    } catch (cause) {
-      // No chart has been imported and no file chosen: there is nothing to show yet.
-      if (
-        ask.text === undefined &&
-        cause instanceof ApplicationRequestError &&
-        cause.code === "xero_chart_missing"
-      )
-        return null;
-      throw cause;
-    }
-  });
   // The chart as stored, apart from any file being looked at: where Xero was reconciled is asked
   // for the bank accounts the service already knows.
   const stored = createLoader(async (): Promise<ChartPreview | null> => {
@@ -163,6 +140,30 @@ export function createXeroController(
       throw cause;
     }
   });
+  // A preview is asked for a file, never for a choice: what the person decides is applied on the
+  // screen at once and sent when they keep the mapping, and a row does not move while it is decided.
+  // When no file is chosen yet, reuse `stored` instead of firing a duplicate `xero.chart.preview({})`.
+  const chartAsk = createMemo(
+    () => {
+      const f = chartFile.file();
+      return f ? { text: f.text, name: f.name } : undefined;
+    },
+    undefined,
+    { equals: (a, b) => a?.text === b?.text && a?.name === b?.name },
+  );
+  const uploadedPreview = createKeyedLoader(chartAsk, async (ask): Promise<ChartPreview | null> => {
+    return client.read("xero.chart.preview", {
+      text: ask.text,
+      name: ask.name,
+    } as ApplicationInputs["xero.chart.preview"]);
+  });
+  const chartPreview = {
+    value: () => (chartAsk() !== undefined ? uploadedPreview.value() : stored.value()),
+    loading: () => (chartAsk() !== undefined ? uploadedPreview.loading() : stored.loading()),
+    error: () => (chartAsk() !== undefined ? uploadedPreview.error() : stored.error()),
+    reload: () => (chartAsk() !== undefined ? uploadedPreview.reload() : stored.reload()),
+    refresh: () => (chartAsk() !== undefined ? uploadedPreview.refresh() : stored.refresh()),
+  };
   // Decisions were made about one file's accounts: a different file starts again.
   createEffect(
     on(

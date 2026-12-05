@@ -22,12 +22,13 @@ import {
   useToast,
 } from "@rastrata/ui";
 import { useRouter } from "@tanstack/solid-router";
-import { createMemo, createSignal, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup, onMount, Show } from "solid-js";
 import { AppLink } from "../app-link";
 import { ApplicationRequestError, BrowserApplicationClient } from "../application-client";
 import { capabilities } from "../capabilities";
 import { saveCsvFile } from "../download";
 import { createLoader } from "../loader";
+import { safeLocalStorage } from "../storage";
 import { createAccountEditing } from "./accounting/account-editing";
 import { loadTaxLines, peekTaxLines } from "./accounting/tax-lines";
 import { bankingSummary, bankTileLinks, connectBankPath } from "./ingest/summary";
@@ -66,7 +67,7 @@ function writeTab(tab: ChartTabId): void {
   }
 }
 
-const client = new BrowserApplicationClient(window.localStorage);
+const client = new BrowserApplicationClient(safeLocalStorage());
 
 /** The chart, or null when no book has been set up yet. */
 async function loadAccounts(): Promise<AccountList | null> {
@@ -96,6 +97,19 @@ export function AccountsPage() {
     peek: () => client.peek("periods.list", {}),
   });
   const [query, setQuery] = createSignal("");
+  const [appliedQuery, setAppliedQuery] = createSignal("");
+  let searchTimer: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => clearTimeout(searchTimer));
+  const onQueryInput = (value: string) => {
+    setQuery(value);
+    clearTimeout(searchTimer);
+    // Keep small charts instant while debouncing very large charts (> 200 accounts) so typing stays smooth.
+    if (views().length <= 200 || value === "") {
+      setAppliedQuery(value);
+    } else {
+      searchTimer = setTimeout(() => setAppliedQuery(value), 80);
+    }
+  };
   let searchBox: HTMLInputElement | undefined;
   // The bank, card and Stripe accounts come from the summary the whole application shares.
   const banking = bankingSummary();
@@ -139,8 +153,10 @@ export function AccountsPage() {
     },
   });
   const { views, taxLineText, drawers } = editing;
-  const searching = () => query().trim() !== "";
-  const groups = createMemo(() => groupAccounts(searchAccounts(views(), query(), taxLineText)));
+  const searching = () => appliedQuery().trim() !== "";
+  const groups = createMemo(() =>
+    groupAccounts(searchAccounts(views(), appliedQuery(), taxLineText)),
+  );
   const [tab, setTab] = createSignal<ChartTabId>(readTab());
   const selectTab = (next: ChartTabId) => {
     setTab(next);
@@ -186,20 +202,26 @@ export function AccountsPage() {
 
   // The addresses "+ New" and Search send people to: `?new=1` opens the new-account drawer, `?account=<id>`
   // opens that account's transactions. The query is taken out of the address as it is used.
+  const [wantNew, setWantNew] = createSignal(false);
   onMount(() => {
     const query = new URLSearchParams(window.location.search);
     if (query.get("new") === "1") {
       const url = new URL(window.location.href);
       url.searchParams.delete("new");
       window.history.replaceState(window.history.state, "", url);
-      const open = () => {
-        if (chart.value()) drawers.openNew(NEW_BUTTON_ID);
-        else setTimeout(open, 50);
-      };
-      open();
+      setWantNew(true);
     }
     const account = query.get("account");
     if (account) router.history.replace(`/ledger?accountId=${encodeURIComponent(account)}`);
+  });
+  createEffect(() => {
+    if (!wantNew()) return;
+    if (chart.value()) {
+      setWantNew(false);
+      drawers.openNew(NEW_BUTTON_ID);
+    } else if (chart.error() !== undefined || chart.value() === null) {
+      setWantNew(false);
+    }
   });
 
   return (
@@ -289,7 +311,7 @@ export function AccountsPage() {
                     hint={chartMessages.accounts.searchHint}
                     keyshortcuts="/"
                     value={query()}
-                    onInput={setQuery}
+                    onInput={onQueryInput}
                     inputRef={(element) => {
                       searchBox = element;
                     }}

@@ -48,7 +48,11 @@ var inboxFilterFlags = []string{
 }
 
 func inboxUsage(r Runner, o Options, problem, usage string) int {
-	return r.localError(o, "usage_error", problem+". Use "+usage, 2)
+	sep := ". "
+	if strings.HasSuffix(problem, "?") || strings.HasSuffix(problem, ".") {
+		sep = " "
+	}
+	return r.localError(o, "usage_error", problem+sep+"Use "+usage, 2)
 }
 
 // inboxFlagProblem names the first option that is not allowed, and any valued option given bare.
@@ -64,6 +68,9 @@ func inboxFlagProblem(o Options, allowed, valued []string) string {
 	sort.Strings(names)
 	for _, name := range names {
 		if !known[name] {
+			if match := closestMatch(name, allowed); match != "" {
+				return fmt.Sprintf("unknown option --%s; did you mean \"--%s\"?", name, match)
+			}
 			return "unknown option --" + name
 		}
 	}
@@ -220,18 +227,29 @@ func inboxAllowDuplicate(o Options, input map[string]any) error {
 }
 
 func runInboxList(r Runner, ctx context.Context, o Options, c *api.Client) int {
-	const usage = "inbox list [--status=new,proposed] [--text=T] [--from=D] [--to=D] [--min=A] [--max=A] [--direction=in|out] [--source=ACCOUNT_KEY] [--proposer=NAME] [--covered=true|false] [--sort=date_desc|date_asc|amount_desc|amount_asc|confidence_desc] [--page=N] [--page-size=N]"
+	const usage = "inbox list [--status=new,proposed] [--account=ID] [--text=T] [--from=D] [--to=D] [--min=A] [--max=A] [--direction=in|out] [--source=ACCOUNT_KEY] [--proposer=NAME] [--covered=true|false] [--sort=date_desc|date_asc|amount_desc|amount_asc|confidence_desc] [--page=N] [--page-size=N]"
 	if len(o.Args) != 2 {
 		return inboxUsage(r, o, "inbox list takes options only", usage)
 	}
-	allowed := append([]string{"sort", "page", "page-size"}, inboxFilterFlags...)
+	allowed := append([]string{"sort", "page", "page-size", "account"}, inboxFilterFlags...)
 	if problem := inboxFlagProblem(o, allowed, inboxValued(allowed)); problem != "" {
 		return inboxUsage(r, o, problem, usage)
+	}
+	if _, hasAccount := o.Flags["account"]; hasAccount {
+		if _, hasChart := o.Flags["chart-account"]; hasChart {
+			return inboxUsage(r, o, "use either --account or --chart-account, not both", usage)
+		}
 	}
 	input := map[string]any{}
 	filter, err := inboxFilter(o)
 	if err != nil {
 		return inboxUsage(r, o, err.Error(), usage)
+	}
+	if acct, given := o.Flags["account"]; given {
+		if filter == nil {
+			filter = map[string]any{}
+		}
+		filter["ledgerAccountId"] = acct
 	}
 	if filter != nil {
 		input["filter"] = filter

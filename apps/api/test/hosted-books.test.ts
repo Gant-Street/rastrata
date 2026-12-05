@@ -636,3 +636,28 @@ test("a book that was opened ahead of a request was last used when the list it c
   expect(w.registry.hot()[0]?.at).toBe(1_000_000 + 6 * 60_000);
   busy.release();
 });
+
+test("concurrent acquires for the same uncounted book under eviction never double-count #counted or #bytes", async () => {
+  const w = world({ maxBooks: 2, burst: 50, rate: 50 });
+  await w.request("book-aaaa");
+  await w.request("book-bbbb");
+  expect(w.registry.stats().counted).toBe(2);
+  // Make eviction async so multiple concurrent acquires for book-cccc overlap while victim is evicting.
+  const victim = w.slots.get("book-aaaa");
+  if (!victim) throw new Error("expected book-aaaa slot");
+  const origEvict = victim.evict.bind(victim);
+  victim.evict = async () => {
+    await new Promise((done) => setTimeout(done, 15));
+    return origEvict();
+  };
+  const leases = await Promise.all(
+    Array.from({ length: 10 }, () => w.registry.acquire("book-cccc")),
+  );
+  // Only ONE slot should have been evicted and book-cccc should be counted exactly once.
+  expect(w.registry.stats().counted).toBe(2);
+  expect(w.registry.stats().closed.room).toBe(1);
+  for (const lease of leases) lease.release();
+  await w.registry.stop();
+  expect(w.registry.stats().counted).toBe(0);
+  expect(w.registry.stats().expectedBytes).toBe(0);
+});

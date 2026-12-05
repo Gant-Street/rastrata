@@ -26,7 +26,7 @@ import {
 import { Dynamic } from "solid-js/web";
 import { authorizationScope } from "../ambient";
 import { BrowserApplicationClient } from "../application-client";
-import { currentEpoch, peekValue } from "../held";
+import { currentEpoch, keyOf, peekValue } from "../held";
 import { createLoader } from "../loader";
 import { fromOpening } from "../opening";
 import { noteSetupPending, openWorkspace, setupPending } from "../new-book";
@@ -141,7 +141,14 @@ function Today(props: { setup: BookSetup; role?: BookContext["member"]; focusTit
   };
   const peekMoneyView = () => snap.money ?? peekMoney(client, props.setup, today);
   const facts = createLoader(
-    async () => loadHomeFacts(client, props.setup, today, new Date(), await currentRole()),
+    async () =>
+      loadHomeFacts(
+        client,
+        props.setup,
+        today,
+        new Date(),
+        props.role?.role ?? (await currentRole()),
+      ),
     { peek: peekFacts },
   );
   const money = createLoader(() => loadMoney(client, props.setup, today), {
@@ -347,7 +354,9 @@ export function Home() {
   const opening = fromOpening("book", readBook, "home");
   const openingBook = opening.initial?.enabled ? enabledBook(opening.initial) : undefined;
   const book = openingBook
-    ? createLoader(() => opening.fetcher().then(enabledBook), openingBook)
+    ? createLoader(() => opening.fetcher().then(enabledBook), openingBook, {
+        keys: [keyOf("local-book", "book.get", {})],
+      })
     : createLoader(() => opening.fetcher().then(enabledBook), {
         peek: () => {
           const currentSnap = homeSnapshot();

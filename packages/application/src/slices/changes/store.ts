@@ -143,11 +143,17 @@ export class CommitIndex {
   /** Read the rows written since the last look. */
   refresh(): this {
     // The rows there were before the last look must still be the rows there are: the table has as many as
-    // were read and the ones written since.
-    const held = this.store
-      .query("SELECT COUNT(*) AS total, COALESCE(SUM(rowid > ?), 0) AS fresh FROM changes_commits")
-      .get(this.#rowid) as { total: number; fresh: number };
-    if (held.total - held.fresh !== this.ids.length) {
+    // were read and the ones written since. Use an indexed `WHERE rowid > ?` range query instead of
+    // scanning the entire table with `SUM(rowid > ?)`.
+    const total = (
+      this.store.query("SELECT COUNT(*) AS n FROM changes_commits").get() as { n: number }
+    ).n;
+    const fresh = (
+      this.store
+        .query("SELECT COUNT(*) AS n FROM changes_commits WHERE rowid > ?")
+        .get(this.#rowid) as { n: number }
+    ).n;
+    if (total - fresh !== this.ids.length) {
       this.map = new Map();
       this.ids = [];
       this.#rowid = 0;

@@ -422,6 +422,9 @@ describe("the audit", () => {
     });
     expect(audited([], { wire: [record({}) as never] }).findings).toEqual([]);
     expect(
+      audited([], { wire: [record({ userAgent: "rastrata-cli/0.4.3" }) as never] }).findings,
+    ).toEqual([]);
+    expect(
       audited([], { wire: [record({ userAgent: "curl/8.7.1" }) as never] }).findings.map(
         (f) => f.kind,
       ),

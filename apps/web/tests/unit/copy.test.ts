@@ -414,3 +414,30 @@ test("a page reads back only what a page of its own build made: what an older bu
   // And the older build, opened again, finds nothing of the newer one's.
   expect(await new Copy(place, "index-old.js").unlock(KEY, "wsp_a")).toEqual([]);
 });
+
+test("signing out while an encrypted write is in flight never re-inserts records into storage", async () => {
+  const place = memoryPlace();
+  let releasePut: () => void = () => {};
+  const slowPlace: Place = {
+    records: (scope) => place.records(scope),
+    remove: (ids) => place.remove(ids),
+    wipe: () => place.wipe(),
+    put: async (records) => {
+      await new Promise<void>((resolve) => {
+        releasePut = resolve;
+      });
+      await place.put(records);
+    },
+  };
+  const copy = new Copy(slowPlace);
+  await copy.unlock(KEY, "wsp_a");
+  copy.save(answerOf(1, 1_001));
+  // Start flushing without awaiting completion, then immediately sign out via forget().
+  const flushing = copy.settled();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  const forgetting = copy.forget();
+  releasePut();
+  await Promise.all([flushing, forgetting]);
+  // The serialized queue guarantees wipe() ran after any already-started put(), leaving storage empty.
+  expect(place.all.size).toBe(0);
+});

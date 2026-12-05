@@ -4,7 +4,7 @@
  *
  * A page that is started without a workspace open, or that finds its session or its place in the workspace gone, does not draw the application: it goes to
  * `/start`, the page that signs people in and lets them choose or make a workspace (the sign-in page, see signin-main.tsx), and is read again from there. */
-import { Account } from "./account.ts";
+import { Account, FORGET_WAIT_MS } from "./account.ts";
 import { installAuthorizer } from "./ambient.ts";
 import { learnCapabilities } from "./capabilities.ts";
 import { clear as forgetHeld, expectCopy, forgetCopy, giveUpCopy, unlockCopy } from "./held.ts";
@@ -90,9 +90,11 @@ export async function bootAccounts(options: BootOptions = {}): Promise<Boot> {
       if (why === "session_ended") void made.signOut().finally(() => go(START_PATH));
       else {
         made.select(null);
-        // The person is no longer in the workspace: nothing of its book stays on this device.
-        void forgetCopy();
-        go(START_PATH);
+        // The person is no longer in the workspace: wait briefly for the local copy wipe before leaving so IndexedDB clear completes cleanly.
+        void Promise.race([
+          forgetCopy().catch(() => {}),
+          new Promise<void>((done) => setTimeout(done, FORGET_WAIT_MS)),
+        ]).finally(() => go(START_PATH));
       }
     },
   });
@@ -135,20 +137,34 @@ export async function bootAccounts(options: BootOptions = {}): Promise<Boot> {
   expectCopy();
   void made.authorization();
   readBook();
-  begin("person", async () => {
-    const session = await made.session();
-    return session.ok ? session.value : null;
-  });
-  // A service that cannot be asked offers no bank connection; the rest of the page does not wait on it for long.
-  const asked = made.config();
-  // Where the workspace stands with its subscription, for the banner under the header: only on a service that charges for workspaces, which the config says. The workspace is asked
-  // for beside the config and not after it: each is a round trip to the control plane and the first draw waits for both, so one after the other cost the page the first one's whole
-  // time (a third of a second of a blank page on the live service). On a service that does not charge, the answer is not used.
+  // `POST /auth/workspace-token` (already fired at T=0 in index.html) bundles `{ person, config, workspace }` from the same D1 read so boot skips 3 control-plane round trips.
+  const bundled = await made.firstTokenBundle();
+  if (leaving) return { redirecting: true, account: made };
   const id = made.scope();
-  const detail = id === null ? null : made.workspace(id);
+  if (bundled?.person) {
+    const person = bundled.person;
+    begin("person", async () => person);
+  } else {
+    begin("person", async () => {
+      const session = await made.session();
+      return session.ok ? session.value : null;
+    });
+  }
+  const asked = bundled?.config
+    ? Promise.resolve({ ok: true as const, value: bundled.config })
+    : made.config();
+  // Where the workspace stands with its subscription, for the banner under the header: only on a service that charges for workspaces, which the config says.
+  // When bundled on `/auth/workspace-token`, no extra request is needed; otherwise ask beside `/auth/config` so the two never serialize.
+  const needsWorkspaceDetail =
+    bundled?.workspace === undefined &&
+    id !== null &&
+    (bundled?.config === undefined || bundled.config.billing === true);
+  const detail = needsWorkspaceDetail ? made.workspace(id) : null;
   begin("standing", async () => {
     const config = await asked;
-    if (!config.ok || config.value.billing !== true || detail === null) return null;
+    if (!config.ok || config.value.billing !== true) return null;
+    if (bundled?.workspace !== undefined) return bundled.workspace;
+    if (detail === null) return null;
     const answer = await detail;
     return answer.ok ? answer.value.workspace : null;
   });

@@ -315,4 +315,81 @@ describe("@rastrata/plugin-stripe", () => {
       ]);
     }
   });
+
+  test("preserves balanceCheck when trailing payout is in_progress or when no payouts are yielded", async () => {
+    const ARRIVAL_2 = ARRIVAL + 86_400;
+    const trailingInProgress = await testPlugin(stripePlugin, {
+      now: () => "2026-10-15T12:00:00.000Z",
+      routes: {
+        "GET https://api.stripe.com/v1/account": {
+          body: { id: "acct_1Trail", default_currency: "usd" },
+        },
+        "GET https://api.stripe.com/v1/balance": {
+          body: {
+            available: [{ amount: 4200, currency: "usd" }],
+            pending: [{ amount: 800, currency: "usd" }],
+          },
+        },
+        "GET https://api.stripe.com/v1/payouts?status=paid&limit=100": {
+          body: {
+            has_more: false,
+            data: [
+              {
+                id: "po_done",
+                amount: 1000,
+                currency: "usd",
+                arrival_date: ARRIVAL,
+                created: TX_TIME,
+                status: "paid",
+                automatic: false,
+                reconciliation_status: "completed",
+              },
+              {
+                id: "po_trailing_inprog",
+                amount: 2000,
+                currency: "usd",
+                arrival_date: ARRIVAL_2,
+                created: TX_TIME,
+                status: "paid",
+                automatic: true,
+                reconciliation_status: "in_progress",
+              },
+            ],
+          },
+        },
+      },
+    });
+
+    expect(trailingInProgress.ok).toBe(true);
+    expect(trailingInProgress.summary.balanceCheckCount).toBe(1);
+    expect(trailingInProgress.batches[0]?.balances).toEqual([
+      { accountKey: "stripe:acct_1Trail:usd", asOf: "2026-10-15", balance: "50.00" },
+    ]);
+
+    const emptyPayouts = await testPlugin(stripePlugin, {
+      now: () => "2026-10-15T12:00:00.000Z",
+      routes: {
+        "GET https://api.stripe.com/v1/account": {
+          body: { id: "acct_1Empty", default_currency: "usd" },
+        },
+        "GET https://api.stripe.com/v1/balance": {
+          body: {
+            available: [{ amount: 1234, currency: "usd" }],
+            pending: [],
+          },
+        },
+        "GET https://api.stripe.com/v1/payouts?status=paid&limit=100": {
+          body: { has_more: false, data: [] },
+        },
+      },
+    });
+
+    expect(emptyPayouts.ok).toBe(true);
+    expect(emptyPayouts.summary.balanceCheckCount).toBe(1);
+    expect(emptyPayouts.batches).toHaveLength(1);
+    expect(emptyPayouts.batches[0]?.lines).toEqual([]);
+    expect(emptyPayouts.batches[0]?.balances).toEqual([
+      { accountKey: "stripe:acct_1Empty:usd", asOf: "2026-10-15", balance: "12.34" },
+    ]);
+  });
 });

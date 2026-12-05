@@ -186,6 +186,11 @@ export class BillingController {
   }
 
   #fail(message: string): void {
+    // Preserve an already-hydrated Billing view with an inline error notice rather than wiping the screen on a transient refresh failure.
+    if (this.#state.step === "ready") {
+      this.#set({ step: "ready", view: { ...this.#state.view, error: message } });
+      return;
+    }
     this.#set({ step: "problem", message });
   }
 

@@ -709,7 +709,6 @@ var aliases = map[string]Alias{
 	"journal list":            {Operation: "journal.list"},
 	"journal prepare":         {Operation: "journal.prepare"},
 	"journal prepare-reverse": {Operation: "journal.prepareReverse"},
-	"activity":                {Operation: "activity.get"},
 	"periods list":            {Operation: "periods.list"},
 	"periods prepare":         {Operation: "periods.prepare"},
 	"operations commit":       {Operation: "operations.commit"},

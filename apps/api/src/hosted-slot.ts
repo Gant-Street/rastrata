@@ -24,6 +24,8 @@ export interface BookSlotOptions {
   readonly id: string;
   /** Where the book's cache file is. It is deleted, with its journal files, when the book is evicted. */
   readonly cachePath: string;
+  /** Optional export scratch directory for this book; removed alongside cache files on eviction. */
+  readonly exportPath?: string;
   /** Start as a standby: follow the book without serving it (see `startFollowing`). */
   readonly standby?: boolean;
   /** A standby takes the book by itself as soon as its lease is free (the default), or only when told to. */
@@ -176,14 +178,19 @@ export class BookSlot {
       try {
         const given = this.#options.bookOptions();
         let opened: HostedBook | null = null;
+        let unsoundDuringOpen: unknown = null;
         const options: HostedBookOptions = {
           ...given,
-          unsound: (error: unknown) => void this.#unsound(opened, error),
+          unsound: (error: unknown) => {
+            if (opened === null) unsoundDuringOpen = error;
+            else void this.#unsound(opened, error);
+          },
         };
         // A book opened without being held is taken (the lease, and what the log has gained since); any other is opened.
         const warm = this.#warm;
         const book = warm ? await this.#take(warm) : await HostedBook.open(options);
         opened = book;
+        if (unsoundDuringOpen !== null) void this.#unsound(book, unsoundDuringOpen);
         // The first open this process has made of the book has answered: its log is read from the first entry now, behind the first answer.
         if (first) this.#options.wholeRead?.opened();
         return book;
@@ -235,10 +242,21 @@ export class BookSlot {
       // does not take the processor from the page that is being drawn. A book whose log is damaged is found, read twice, and stopped before anyone has been served from it.
       const first = this.#options.wholeRead?.first() ?? false;
       let warm: HostedBook | null = null;
+      let unsoundDuringWarm: unknown = null;
       warm = await HostedBook.openStandby({
         ...this.#options.bookOptions(),
-        unsound: (error: unknown) => void this.#unsound(warm, error),
+        unsound: (error: unknown) => {
+          if (warm === null) unsoundDuringWarm = error;
+          else void this.#unsound(warm, error);
+        },
       });
+      if (unsoundDuringWarm !== null) {
+        await warm.close({ seal: false, release: false }).catch(() => {});
+        for (const suffix of ["", "-wal", "-shm"])
+          rmSync(`${this.cachePath}${suffix}`, { force: true });
+        void this.#unsound(null, unsoundDuringWarm);
+        return false;
+      }
       if (busy()) {
         await warm.close({ seal: false, release: false }).catch(() => {});
         return false;
@@ -305,8 +323,15 @@ export class BookSlot {
   }
 
   /** Stop the book this process holds, cleanly: the request in flight finishes, what the tail holds is
-   * sealed, the lease is given back. */
-  async closeBook(): Promise<void> {
+   * sealed, the lease is given back. Serialized through `#transition` so a concurrent `current()`
+   * cannot open a second `HostedBook` on the same SQLite file while the previous one is still closing. */
+  closeBook(): Promise<void> {
+    const run = this.#transition.then(() => this.#closeBookLocked());
+    this.#transition = run.catch(() => {});
+    return run;
+  }
+
+  async #closeBookLocked(): Promise<void> {
     const held = this.#book ?? (this.#opening ? await this.#opening.catch(() => null) : null);
     this.#book = null;
     if (this.#role === "active" || this.#role === "draining") this.#role = "idle";
@@ -319,7 +344,7 @@ export class BookSlot {
   evict(): Promise<void> {
     const run = this.#transition.then(async () => {
       await this.#warming?.catch(() => {});
-      await this.closeBook();
+      await this.#closeBookLocked();
       if (this.#following) {
         const dropped = this.#following;
         this.#following = null;
@@ -327,6 +352,8 @@ export class BookSlot {
       }
       for (const suffix of ["", "-wal", "-shm"])
         rmSync(`${this.cachePath}${suffix}`, { force: true });
+      if (this.#options.exportPath)
+        rmSync(this.#options.exportPath, { recursive: true, force: true });
     });
     this.#transition = run.catch(() => {});
     return run;
@@ -399,7 +426,6 @@ export class BookSlot {
   async stop(): Promise<void> {
     await this.#followLoop?.catch(() => {});
     await this.#warming?.catch(() => {});
-    await this.#transition;
     await this.closeBook();
     if (this.#following)
       await this.#following.close({ seal: false, release: false }).catch(() => {});

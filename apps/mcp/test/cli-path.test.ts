@@ -289,7 +289,8 @@ describe("a run's evidence", () => {
         wire.every(
           (record) =>
             record.credential.kind === "token" &&
-            String(record.userAgent).startsWith("rastrata-terminal"),
+            (String(record.userAgent).startsWith("rastrata-cli/") ||
+              String(record.userAgent).startsWith("rastrata-terminal")),
         ),
       ).toBe(true);
       expect(wire.filter((record) => record.write).length).toBe(result.grade.efficiency.wireWrites);

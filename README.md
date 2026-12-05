@@ -98,14 +98,15 @@ irm https://rastrata.com/install.ps1 | iex
 rastrata login
 ```
 
-Connect Claude or ChatGPT to Rastrata Cloud over remote MCP at `https://app.rastrata.com/mcp`, or run the MIT stdio MCP container with Claude Desktop, Cursor, or Docker Desktop:
+Connect Claude or ChatGPT to Rastrata Cloud over remote MCP at `https://app.rastrata.com/mcp`, or start a zero-auth local SQLite book over stdio MCP in Claude Desktop, Cursor, or Docker Desktop:
 
 ```sh
 docker run --rm -i \
-  -e RASTRATA_API_URL="https://app.rastrata.com" \
-  -e RASTRATA_TOKEN="rst_..." \
+  -v rastrata-data:/data \
   ghcr.io/gant-street/rastrata-mcp:latest
 ```
+
+Pass `-e RASTRATA_TOKEN="rst_..."` to connect the same container to Rastrata Cloud (`https://app.rastrata.com`) or a self-hosted server (`-e RASTRATA_API_URL="https://books.example.com"`).
 
 ### 3. Self-hosted vs. Rastrata Cloud
 

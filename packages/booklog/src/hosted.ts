@@ -16,6 +16,17 @@ import {
 import { BookDeletedError } from "./tier.ts";
 import { TailUnavailableError } from "./tier-guard.ts";
 
+/** Gate passed to the application so background reads (ledger verification, long-running exports)
+ * and detached writes never overlap an active `BEGIN IMMEDIATE` transaction on the shared SQLite
+ * handle, and large multi-chunk uploads can commit across bounded log entries. */
+export interface HostedGate {
+  read<T>(work: () => Promise<T> | T): Promise<T>;
+  write<T>(work: () => Promise<T> | T, label: string): Promise<T>;
+  /** True when the host configured `multiCommit`, allowing large writes (e.g. > 512 KiB uploads)
+   * to commit across multiple bounded `write()` entries outside an outer transaction. */
+  readonly multiCommit?: boolean;
+}
+
 /** What a host builds on the book's database: something that answers requests. The database is the
  * runtime's own connection and the application must not close it. */
 export interface HostedApplication {
@@ -68,11 +79,17 @@ export interface HostedBookOptions extends Omit<BookRuntimeOptions, "onReset"> {
     reason: HostedReason,
     /** From the application this one replaces, for a catch-up only (see `HostedApplication.carry`). */
     carried?: unknown,
+    /** Gate onto the runtime's lock for background reads/writes and multi-entry commits. */
+    gate?: HostedGate,
   ) => Promise<HostedApplication>;
   /** Whether the request may change the book. A request that does not is served from the cache with
    * no round trip while the lease is good; one that changes something anyway is logged before it is
    * answered, the same as a write. */
   readonly changesBook: (request: Request) => boolean;
+  /** Optional predicate for write requests that commit their own work across multiple bounded
+   * `HostedGate.write()` calls (for example multi-chunk binary uploads > 512 KiB) instead of
+   * wrapping the entire request in a single tail entry. */
+  readonly multiCommit?: (request: Request, body: Uint8Array | null) => boolean;
   /** The identity the client gave a write, recorded in the entry. */
   readonly operationId?: (request: Request, body: Uint8Array | null) => string | null;
   /** For a read that has to be logged: before it is answered, or soon after. Undefined for "no
@@ -104,6 +121,46 @@ interface Captured {
   readonly statusText: string;
   readonly headers: [string, string][];
   readonly body: Uint8Array;
+  readonly stream?: ReadableStream<Uint8Array> | null;
+}
+
+const MAX_HOSTED_JSON_BYTES = 131_072 + 4096;
+const MAX_HOSTED_UPLOAD_BYTES = 16 * 1024 * 1024 + 4096;
+
+async function readBoundedRequestBody(
+  request: Request,
+  limit: number,
+): Promise<Uint8Array | "too_large"> {
+  if (!Number.isFinite(limit)) return new Uint8Array(await request.arrayBuffer());
+  const declared = request.headers.get("content-length");
+  if (declared !== null) {
+    const n = Number(declared);
+    if (!/^[0-9]+$/.test(declared) || n > limit) return "too_large";
+  }
+  if (!request.body) return new Uint8Array(0);
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > limit) return "too_large";
+      chunks.push(value);
+    }
+  } finally {
+    void reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+  if (chunks.length === 1) return chunks[0] as Uint8Array;
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
 }
 
 const decoder = new TextDecoder();
@@ -283,6 +340,7 @@ export class HostedBook {
     const {
       open: _open,
       changesBook: _changes,
+      multiCommit: _multi,
       operationId: _id,
       unavailable: _un,
       label: _label,
@@ -320,6 +378,7 @@ export class HostedBook {
     const {
       open: _open,
       changesBook: _changes,
+      multiCommit: _multi,
       operationId: _id,
       unavailable: _un,
       label: _label,
@@ -359,7 +418,11 @@ export class HostedBook {
     const at = this.resets;
     const app = this.#app;
     // Not while the cache is being moved, or the book taken.
-    await this.runtime.withCache(() => ask(app));
+    try {
+      await this.runtime.withCache(() => ask(app));
+    } finally {
+      this.#watchVerification();
+    }
     this.#warmedAt = at;
   }
 
@@ -391,10 +454,16 @@ export class HostedBook {
     // Entries caught up from the log leave what the application derived from the ledger true as far as it went, and the ledger vouches for where the new entries continue from it. A rollback or a
     // rebuilt file does not: the application starts again.
     const carried = reason === "caught-up" ? this.#app?.carry?.() : undefined;
+    const gate: HostedGate = {
+      read: (work) => runtime.withCache(async () => await work()),
+      write: (work, label) => runtime.write(() => work(), { label }),
+      multiCommit: this.#options.multiCommit !== undefined,
+    };
     const app = await this.#options.open(
       runtime.db,
       reason,
-      ...(carried === undefined || carried === null ? [] : [carried]),
+      carried === undefined || carried === null ? undefined : carried,
+      gate,
     );
     const old = this.#app;
     this.#app = app;
@@ -444,18 +513,65 @@ export class HostedBook {
 
   async #answer(request: Request): Promise<Response> {
     const writes = this.#options.changesBook(request);
+    const pathname = new URL(request.url).pathname;
     const hasBody = request.body !== null && request.method !== "GET" && request.method !== "HEAD";
-    const body = hasBody ? new Uint8Array(await request.arrayBuffer()) : null;
+    let body: Uint8Array | null = null;
+    if (hasBody) {
+      const limit =
+        pathname === "/v1/uploads"
+          ? MAX_HOSTED_UPLOAD_BYTES
+          : pathname.startsWith("/v1/")
+            ? MAX_HOSTED_JSON_BYTES
+            : Number.POSITIVE_INFINITY;
+      const read = await readBoundedRequestBody(request, limit);
+      if (read === "too_large") {
+        return Response.json(
+          {
+            ok: false,
+            error: {
+              code: "request_too_large",
+              message:
+                pathname === "/v1/uploads" ? "Request exceeds 16 MiB" : "Request exceeds 128 KiB",
+              retryable: false,
+            },
+          },
+          { status: 413, headers: { "cache-control": "no-store" } },
+        );
+      }
+      body = read;
+    }
     const operationId = (this.#options.operationId ?? jsonOperationId)(request, body);
     const label = (this.#options.label ?? pathLabel)(request);
-    const run = async (): Promise<Captured> => {
-      const again = new Request(request.url, {
+    const multi = writes && this.#options.multiCommit?.(request, body) === true;
+    const makeRequest = (): Request => {
+      const headers = new Headers(request.headers);
+      if (body !== null) headers.set("content-length", String(body.byteLength));
+      return new Request(request.url, {
         method: request.method,
-        headers: new Headers(request.headers),
+        headers,
         ...(body ? { body: body as BodyInit } : {}),
         signal: request.signal,
       });
-      const response = await this.application.fetch(again);
+    };
+    let pendingStream: ReadableStream<Uint8Array> | null = null;
+    const run = async (): Promise<Captured> => {
+      const response = await this.application.fetch(makeRequest());
+      // Stream completed ZIP exports from disk outside the read lock without buffering the entire archive in RAM.
+      if (
+        !writes &&
+        response.status === 200 &&
+        response.headers.get("content-type") === "application/zip" &&
+        response.body !== null
+      ) {
+        pendingStream = response.body;
+        return {
+          status: response.status,
+          statusText: response.statusText,
+          headers: [...response.headers],
+          body: new Uint8Array(0),
+          stream: response.body,
+        };
+      }
       return {
         status: response.status,
         statusText: response.statusText,
@@ -468,10 +584,24 @@ export class HostedBook {
       // The application may need something to be true before a command is run on the book (that the ledger has been checked, behind the answers it began with). It is waited for here, before the
       // write is let in, so that the requests that only read are answered meanwhile.
       if (writes) await this.application.beforeWrite?.();
-      done = writes
-        ? await this.runtime.write(run, { label, ...(operationId ? { opId: operationId } : {}) })
-        : await this.runtime.read(run, { label, ...this.#effects(request) });
+      if (multi) {
+        // Multi-chunk write (e.g. > 512 KiB upload): the application commits each bounded chunk
+        // through `HostedGate.write()`, keeping every log entry well under the 1 MiB DO limit.
+        const response = await this.application.fetch(makeRequest());
+        done = {
+          status: response.status,
+          statusText: response.statusText,
+          headers: [...response.headers],
+          body: new Uint8Array(await response.arrayBuffer()),
+        };
+      } else {
+        done = writes
+          ? await this.runtime.write(run, { label, ...(operationId ? { opId: operationId } : {}) })
+          : await this.runtime.read(run, { label, ...this.#effects(request) });
+      }
     } catch (error) {
+      if (pendingStream)
+        void (pendingStream as ReadableStream<Uint8Array>).cancel().catch(() => {});
       if (error instanceof LeaseHeldElsewhereError && this.#options.heldElsewhere === "throw")
         throw error;
       const failure = hostedFailure(error);
@@ -480,11 +610,14 @@ export class HostedBook {
         ? this.#options.unavailable(failure, { request, body })
         : hostedUnavailable(failure);
     }
-    return new Response(done.body.byteLength > 0 ? (done.body as BodyInit) : null, {
-      status: done.status,
-      statusText: done.statusText,
-      headers: done.headers,
-    });
+    return new Response(
+      done.stream ?? (done.body.byteLength > 0 ? (done.body as BodyInit) : null),
+      {
+        status: done.status,
+        statusText: done.statusText,
+        headers: done.headers,
+      },
+    );
   }
 
   /** Stop serving: finish the request in flight, seal what the tail holds, give the lease back. */

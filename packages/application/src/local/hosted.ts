@@ -10,7 +10,8 @@ import { AGENT_KEY_ID, constantTimeEqual, parseAuthorization } from "../agent/to
 import { ApplicationHttp } from "../http.ts";
 import { createLegacyBookHandler } from "../legacy-http.ts";
 import { APPLICATION_API_VERSION, BUSINESS_PERMISSIONS, operationCatalog } from "../schema.ts";
-import type { VerifiedView } from "../service.ts";
+import type { BackgroundGate, VerifiedView } from "../service.ts";
+import { BLOB_CHUNK_BYTES } from "../slices/ingest/blobs.ts";
 import { LocalBookService, type LocalOpenOptions } from "./open.ts";
 
 export { createExportGate, type ExportGate } from "./hosted-exports.ts";
@@ -100,6 +101,14 @@ export function changesBook(request: Request): boolean {
   return !READS.has(operation);
 }
 
+/** Whether a request is a multi-chunk binary upload (> 512 KiB) that commits each chunk in its own
+ * bounded tail entry so uploads up to 16 MiB never trip the 1 MiB Durable Object entry limit. */
+export function isMultiChunkUpload(request: Request, body: Uint8Array | null): boolean {
+  if (request.method !== "POST" || body === null || body.byteLength <= BLOB_CHUNK_BYTES)
+    return false;
+  return new URL(request.url).pathname === "/v1/uploads";
+}
+
 export interface HostedServiceOptions {
   /** Passed to the service; `database`, `snapshots` and `prepareSlices` are set below, and `safety`
    * is off unless named. */
@@ -124,6 +133,8 @@ export interface HostedServiceOptions {
   /** Answer from the stored revisions and check the whole ledger behind the first answer, a write waiting for the check (`HostedService.beforeWrite`): a book is read in a fifth of the time and nothing
    * is any less checked than when every read waited for the check. A pod sets it for `RASTRATA_REPLAY=full`. */
   readonly verifyBehind?: boolean;
+  /** Host lock gate for background reads (ledger verification, detached exports) and multi-chunk uploads. */
+  readonly backgroundGate?: BackgroundGate;
 }
 
 /** What a service hands to the one that replaces it when the log is caught up: its verified view, and the check of the ledger that may still be going on behind it. */
@@ -170,6 +181,7 @@ export async function openHostedService(
     ...(options.carry?.view ? { view: options.carry.view } : {}),
     ...(options.carry?.verifying ? { verifying: options.carry.verifying } : {}),
     ...(options.verifyBehind ? { verifyBehind: true } : {}),
+    ...(options.backgroundGate ? { backgroundGate: options.backgroundGate } : {}),
   });
   try {
     await options.wire?.(service);
@@ -234,12 +246,23 @@ export async function openHostedService(
         const headers = new Headers(request.headers);
         headers.delete(PRINCIPAL_HEADER);
         call = new Request(request, { headers });
-        const found = vouched(claim);
+        const multiUpload =
+          service.supportsMultiCommit &&
+          request.method === "POST" &&
+          new URL(call.url).pathname === "/v1/uploads" &&
+          Number(request.headers.get("content-length") ?? "0") > BLOB_CHUNK_BYTES;
+        const resolved = multiUpload
+          ? await service.runBackgroundRead(() => ({
+              found: vouched(claim),
+              retired: http.retired(),
+            }))
+          : { found: vouched(claim), retired: false };
+        const found = resolved.found;
         if (found === undefined)
           return refusal(401, "token_invalid", "The credentials were not accepted");
         if (found === null)
           // A book that is being deleted lets nobody in, and says that and not that the person is not a member.
-          return http.retired()
+          return (multiUpload ? resolved.retired : http.retired())
             ? refusal(410, "book_retired", "This workspace is being deleted")
             : refusal(403, "not_a_member", "You are not a member of this workspace");
         access = found;
@@ -252,7 +275,7 @@ export async function openHostedService(
     },
     carry: () => {
       const view = service.verifiedView();
-      const verifying = service.verification();
+      const verifying = service.handOffVerification();
       return view === null && verifying === null ? null : { view, verifying };
     },
     verification: () => service.verification(),

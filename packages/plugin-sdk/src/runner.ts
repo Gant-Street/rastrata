@@ -289,6 +289,63 @@ interface Envelope<T> {
   readonly error?: { readonly code: string; readonly message: string };
 }
 
+const RASTRATA_TIMEOUT_MS = 30_000;
+const RASTRATA_MAX_ATTEMPTS = 3;
+
+async function fetchRastrataWithRetry(
+  fetchImpl: typeof fetch,
+  url: string,
+  init: RequestInit,
+  secrets: readonly string[],
+  label: string,
+  sleep: (ms: number) => Promise<void>,
+): Promise<Response> {
+  let lastError: unknown = null;
+  for (let attempt = 1; attempt <= RASTRATA_MAX_ATTEMPTS; attempt += 1) {
+    let response: Response;
+    try {
+      response = await fetchImpl(url, {
+        ...init,
+        signal: AbortSignal.timeout(RASTRATA_TIMEOUT_MS),
+      });
+    } catch (error) {
+      lastError = error;
+      if (attempt < RASTRATA_MAX_ATTEMPTS) {
+        const wait = Math.round(250 * 2 ** (attempt - 1) * (0.75 + Math.random() * 0.5));
+        await sleep(wait);
+        continue;
+      }
+      throw new PluginError({
+        code: "provider_error",
+        message: redact(
+          `Rastrata ${label} request failed: ${error instanceof Error ? error.message : String(error)}`,
+          secrets,
+        ),
+        hint: "Verify the Rastrata endpoint URL and network connectivity, then retry.",
+      });
+    }
+    if ((response.status === 429 || response.status >= 500) && attempt < RASTRATA_MAX_ATTEMPTS) {
+      const retryHeader = Number(response.headers.get("retry-after"));
+      const base =
+        Number.isFinite(retryHeader) && retryHeader > 0
+          ? Math.min(retryHeader * 1000, 10_000)
+          : Math.round(250 * 2 ** (attempt - 1) * (0.75 + Math.random() * 0.5));
+      void response.body?.cancel().catch(() => {});
+      await sleep(base);
+      continue;
+    }
+    return response;
+  }
+  throw new PluginError({
+    code: "provider_error",
+    message: redact(
+      `Rastrata ${label} failed after ${RASTRATA_MAX_ATTEMPTS} attempts: ${lastError instanceof Error ? lastError.message : String(lastError)}`,
+      secrets,
+    ),
+    hint: "Retry sync; previously applied batches will not be duplicated.",
+  });
+}
+
 async function callRastrata<T>(
   fetchImpl: typeof fetch,
   endpoint: string,
@@ -298,21 +355,29 @@ async function callRastrata<T>(
   input: Record<string, unknown>,
   operationId: string | undefined,
   secrets: readonly string[],
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((done) => setTimeout(done, ms)),
 ): Promise<T> {
   const base = endpoint.replace(/\/+$/, "");
-  const response = await fetchImpl(`${base}/v1/${operation}`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      ...(token ? { authorization: `Bearer ${token}` } : {}),
+  const response = await fetchRastrataWithRetry(
+    fetchImpl,
+    `${base}/v1/${operation}`,
+    {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({
+        version: APPLICATION_API_VERSION,
+        bookId,
+        input,
+        ...(operationId ? { operationId } : {}),
+      }),
     },
-    body: JSON.stringify({
-      version: APPLICATION_API_VERSION,
-      bookId,
-      input,
-      ...(operationId ? { operationId } : {}),
-    }),
-  });
+    secrets,
+    operation,
+    sleep,
+  );
   const text = await response.text();
   let parsed: Envelope<T>;
   try {
@@ -349,19 +414,27 @@ async function uploadBlob(
   raw: RawPayload,
   purpose: "plugin" | "evidence",
   secrets: readonly string[],
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((done) => setTimeout(done, ms)),
 ): Promise<string> {
   const base = endpoint.replace(/\/+$/, "");
   const body = new Uint8Array(raw.bytes);
-  const response = await fetchImpl(`${base}/v1/uploads`, {
-    method: "POST",
-    headers: {
-      "content-type": raw.mediaType || "application/octet-stream",
-      "x-upload-for": purpose,
-      ...(raw.name ? { "x-upload-name": encodeURIComponent(raw.name) } : {}),
-      ...(token ? { authorization: `Bearer ${token}` } : {}),
+  const response = await fetchRastrataWithRetry(
+    fetchImpl,
+    `${base}/v1/uploads`,
+    {
+      method: "POST",
+      headers: {
+        "content-type": raw.mediaType || "application/octet-stream",
+        "x-upload-for": purpose,
+        ...(raw.name ? { "x-upload-name": encodeURIComponent(raw.name) } : {}),
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
+      body,
     },
-    body,
-  });
+    secrets,
+    "/v1/uploads",
+    sleep,
+  );
   const text = await response.text();
   let parsed: Envelope<{ readonly sha256: string }>;
   try {

@@ -1,12 +1,20 @@
 # syntax=docker/dockerfile:1
 #
-# MIT-licensed stdio Model Context Protocol (MCP) server for Rastrata.
-# Designed for Docker Desktop MCP Toolkit, Docker MCP Registry, Glama, Claude Desktop, and Cursor.
+# Stdio Model Context Protocol (MCP) server for Rastrata.
+# Designed for Claude Desktop, Cursor, Codex, Claude Code, Docker Desktop, and Glama.
+#
+# Zero-auth local SQLite mode (default when RASTRATA_TOKEN and RASTRATA_API_URL are unset):
+#   docker run --rm -i -v rastrata-data:/data ghcr.io/gant-street/rastrata-mcp:latest
+#
+# Rastrata Cloud or self-hosted mode (set RASTRATA_TOKEN or RASTRATA_TOKEN_FILE):
+#   docker run --rm -i -e RASTRATA_TOKEN="rst_..." ghcr.io/gant-street/rastrata-mcp:latest
 #
 # Environment variables:
-#   RASTRATA_API_URL          Rastrata Cloud or self-hosted URL (default: https://app.rastrata.com)
+#   RASTRATA_API_URL          Rastrata Cloud or self-hosted URL (default in token mode: https://app.rastrata.com)
 #   RASTRATA_TOKEN            Agent token (rst_...) or owner key (rso_...)
 #   RASTRATA_TOKEN_FILE       Absolute path to a mounted secret file holding RASTRATA_TOKEN
+#   RASTRATA_LOCAL_DB         Absolute path to local SQLite book file (default: /data/book.sqlite if writable)
+#   RASTRATA_DATA_DIR         Absolute path to local data folder (default: /data if writable)
 #   RASTRATA_BOOK_ID          Target book id (default: local-book)
 
 ARG BUN_IMAGE=docker.io/oven/bun:1.4.4
@@ -15,11 +23,13 @@ ARG RUNTIME_IMAGE=docker.io/oven/bun:1.4.4-distroless
 FROM --platform=$BUILDPLATFORM ${BUN_IMAGE} AS builder
 WORKDIR /repo
 COPY . .
-RUN bun install --frozen-lockfile --production --filter '@rastrata/mcp'
+RUN bun install --frozen-lockfile --production --filter '@rastrata/mcp' --filter '@rastrata/api'
 RUN set -eux; \
-    mkdir -p /out/app/plugins/rastrata/skills/bookkeeping; \
+    mkdir -p /out/app/plugins/rastrata/skills/bookkeeping /out/data; \
+    chmod 777 /out/data; \
     cp plugins/rastrata/skills/bookkeeping/SKILL.md /out/app/plugins/rastrata/skills/bookkeeping/SKILL.md; \
     for dir in \
+      apps/api \
       apps/mcp \
       packages/application \
       packages/booklog \
@@ -45,18 +55,20 @@ ARG REVISION=unknown
 ARG CREATED=
 
 LABEL org.opencontainers.image.title="Rastrata MCP Server" \
-      org.opencontainers.image.description="MIT-licensed stdio MCP server connecting AI agents to Rastrata accounting books." \
+      org.opencontainers.image.description="Stdio MCP server connecting AI agents to a local SQLite Rastrata book (zero-auth) or Rastrata Cloud." \
       org.opencontainers.image.url="https://rastrata.com/agents/" \
       org.opencontainers.image.documentation="https://rastrata.com/help/connect-your-agent/" \
       org.opencontainers.image.source="https://github.com/Gant-Street/rastrata" \
       org.opencontainers.image.vendor="Gant Street LLC" \
-      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.licenses="AGPL-3.0-only AND MIT" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}" \
       org.opencontainers.image.created="${CREATED}"
 
 COPY --from=builder /out/app /app
+COPY --from=builder --chown=nonroot:nonroot /out/data /data
 USER nonroot
 WORKDIR /app
+VOLUME ["/data"]
 
 ENTRYPOINT ["/usr/local/bin/bun", "/app/apps/mcp/src/stdio.ts"]

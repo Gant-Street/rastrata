@@ -1,8 +1,9 @@
 import type { Database } from "bun:sqlite";
-import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, rmSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { promisify } from "node:util";
-import { gunzip, gzip } from "node:zlib";
+import { gunzip, gunzipSync, gzip } from "node:zlib";
 import { assert, listAll } from "./assert.ts";
 import { systemClock, type Clock } from "./clock.ts";
 import { sha256 } from "./entry.ts";
@@ -75,8 +76,10 @@ export function parseManifest(bytes: Uint8Array | string): SnapshotManifest {
   return m as SnapshotManifest;
 }
 
-/** Databases up to this size are compressed on the calling thread: it takes milliseconds, and it
- * keeps a simulation (which must not wait on anything outside its own clock) deterministic. */
+/** Databases up to this compressed size are decompressed synchronously with an explicit output cap
+ * so tiny simulations remain deterministic; larger payloads run off the event loop. */
+const INLINE_UNPACK_LIMIT = 64 * 1024;
+/** Databases up to this raw size are compressed synchronously; larger ones run off the event loop. */
 const INLINE_LIMIT = 2 * 2 ** 20;
 
 /** Compress a serialized database; a large one off the event loop. */
@@ -98,8 +101,9 @@ export async function packSnapshot(db: Database): Promise<{ gz: Uint8Array; rawB
 async function decompressSnapshotVerified(gz: Uint8Array): Promise<Uint8Array> {
   let raw: Uint8Array;
   try {
-    if (gz.byteLength <= INLINE_LIMIT) {
-      raw = Bun.gunzipSync(gz as Uint8Array<ArrayBuffer>);
+    if (gz.byteLength <= INLINE_UNPACK_LIMIT) {
+      const out = gunzipSync(gz, { maxOutputLength: MAX_SNAPSHOT_RAW_BYTES });
+      raw = new Uint8Array(out.buffer, out.byteOffset, out.byteLength);
     } else {
       const out = await gunzipAsync(gz, { maxOutputLength: MAX_SNAPSHOT_RAW_BYTES });
       raw = new Uint8Array(out.buffer, out.byteOffset, out.byteLength);
@@ -121,7 +125,7 @@ export async function unpackSnapshot(gz: Uint8Array, path: string): Promise<numb
   const raw = await decompressSnapshotVerified(gz);
   mkdirSync(dirname(path), { recursive: true });
   const temporary = `${path}.partial`;
-  writeFileSync(temporary, raw);
+  await writeFile(temporary, raw);
   for (const suffix of ["-wal", "-shm"]) rmSync(`${path}${suffix}`, { force: true });
   renameSync(temporary, path);
   return raw.byteLength;

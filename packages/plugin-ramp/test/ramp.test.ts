@@ -254,4 +254,26 @@ describe("@rastrata/plugin-ramp", () => {
     ]);
     expect(report.preview).toContain("[PENDING] Google One [tx_auth_1]");
   });
+
+  test("emits empty replacePending batch when all pending authorizations have cleared or expired", async () => {
+    const report = await testPlugin(rampPlugin, {
+      config: { includeReceipts: false },
+      routes: {
+        "GET https://api.ramp.com/developer/v1/business": { body: { id: "biz_empty_pending" } },
+        "GET https://api.ramp.com/developer/v1/transactions?state=CLEARED&page_size=100": {
+          body: { page: { next: null }, data: [] },
+        },
+        "GET https://api.ramp.com/developer/v1/transactions?state=PENDING&page_size=100": {
+          body: { page: { next: null }, data: [] },
+        },
+      },
+    });
+
+    expect(report.issues).toEqual([]);
+    expect(report.ok).toBe(true);
+    expect(report.batches).toHaveLength(1);
+    expect(report.batches[0]?.lines).toEqual([]);
+    expect(report.batches[0]?.pendingLines).toEqual([]);
+    expect(report.batches[0]?.replacePending).toBe(true);
+  });
 });

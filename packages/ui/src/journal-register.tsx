@@ -37,11 +37,10 @@ import { CalendarField, CheckField } from "./accounting-controls";
 import { Pager } from "./pager";
 import { EntryInspector } from "./entry-inspector";
 import {
+  type AccountLookup,
   accountFlow,
-  correctionNote,
   entryDirection,
   outsideFilterSelectionCount,
-  plainNarration,
   serverRegisterFilters,
   sideText,
 } from "./accounting-logic";
@@ -182,6 +181,24 @@ export function JournalRegister(props: JournalRegisterProps) {
   const [inspected, setInspected] = createSignal<RegisterEntry>();
   const [inspectorOpen, setInspectorOpen] = createSignal(false);
   const entryButtons = new Map<string, HTMLButtonElement>();
+  onCleanup(() => entryButtons.clear());
+  const accountMap = createMemo(() => {
+    const map = new Map<string, AccountChoice>();
+    for (const account of props.accounts) map.set(account.value, account);
+    return map;
+  });
+  const reversedOriginalIds = createMemo(() => {
+    const ids = new Set<string>();
+    for (const link of props.corrections ?? []) ids.add(link.originalJournalId);
+    return ids;
+  });
+  const reversalByEntryId = createMemo(() => {
+    const map = new Map<string, RegisterCorrection>();
+    for (const link of props.corrections ?? []) {
+      if (!map.has(link.correctionJournalId)) map.set(link.correctionJournalId, link);
+    }
+    return map;
+  });
   let searchInput: HTMLInputElement | undefined;
   // In server mode each supplied page is already filtered and ordered by the backend.
   const table = createTable({
@@ -363,9 +380,7 @@ export function JournalRegister(props: JournalRegisterProps) {
   const filterLabel = (id: string, value: unknown) => {
     if (id === "accounts") {
       const accountId = (value as string[])[0] ?? "";
-      return m().filterAccount(
-        props.accounts.find((account) => account.value === accountId)?.label ?? accountId,
-      );
+      return m().filterAccount(accountMap().get(accountId)?.label ?? accountId);
     }
     if (id === "isoDate") {
       const [from = "", to = ""] = (value as readonly string[]) ?? [];
@@ -430,10 +445,15 @@ export function JournalRegister(props: JournalRegisterProps) {
   /** What a person reads in the Description column: what the entry says, and not the short name they
    * gave it unless that adds something. */
   const spokenOf = (entry: RegisterEntry) => entry.description?.trim() || entry.reference;
-  const descriptionOf = (entry: RegisterEntry) =>
-    formatTransactionDescription(
-      plainNarration(spokenOf(entry), entry.id, props.corrections, m().entryNumber),
-    );
+  const descriptionOf = (entry: RegisterEntry) => {
+    const raw = spokenOf(entry);
+    const link = reversalByEntryId().get(entry.id);
+    const narrated =
+      link?.originalPostingSequence && raw.includes(link.originalJournalId)
+        ? raw.replace(link.originalJournalId, m().entryNumber(link.originalPostingSequence))
+        : raw;
+    return formatTransactionDescription(narrated);
+  };
   /** What the row's link says: the description, or the entry's number when it was given none. */
   const nameOf = (entry: RegisterEntry) => descriptionOf(entry).trim() || labelOf(entry);
   /** The state a row says, and only when it is not simply posted: a draft, or an entry that was reversed
@@ -441,7 +461,7 @@ export function JournalRegister(props: JournalRegisterProps) {
   const stateOf = (entry: RegisterEntry): string | undefined =>
     entry.status !== "Posted"
       ? (ui.messages.status[entry.status] ?? entry.status)
-      : correctionNote(entry.id, props.corrections)?.kind === "reversedBy"
+      : reversedOriginalIds().has(entry.id)
         ? m().reversed
         : undefined;
   const referenceNote = (entry: RegisterEntry) => {
@@ -832,7 +852,14 @@ export function JournalRegister(props: JournalRegisterProps) {
                                 when={props.entryHref?.(row.original)}
                                 fallback={
                                   <button
-                                    ref={(element) => entryButtons.set(row.id, element)}
+                                    ref={(element) => {
+                                      entryButtons.set(row.id, element);
+                                      onCleanup(() => {
+                                        if (entryButtons.get(row.id) === element) {
+                                          entryButtons.delete(row.id);
+                                        }
+                                      });
+                                    }}
                                     type="button"
                                     class="rt-register-entry-button"
                                     onClick={() => {
@@ -880,12 +907,12 @@ export function JournalRegister(props: JournalRegisterProps) {
                           </Show>
                         </th>
                         <td role="cell" class="rt-register-cell-accounts">
-                          <AccountsCell entry={row.original} accounts={props.accounts} />
+                          <AccountsCell entry={row.original} accounts={accountMap()} />
                         </td>
                         <td
                           role="cell"
                           class="rt-number rt-register-cell-amount"
-                          data-direction={entryDirection(row.original, props.accounts)}
+                          data-direction={entryDirection(row.original, accountMap())}
                         >
                           <Money value={row.original.amount} />
                         </td>
@@ -976,7 +1003,7 @@ export function JournalRegister(props: JournalRegisterProps) {
 
 /** The accounts of an entry as money moving, "Business checking → Software": where it came from, then
  * where it went. An entry still being filled in lists its accounts and says nothing about direction. */
-function AccountsCell(props: { entry: RegisterEntry; accounts: readonly AccountChoice[] }) {
+function AccountsCell(props: { entry: RegisterEntry; accounts: AccountLookup }) {
   const ui = useUi();
   const m = () => ui.messages.register;
   const flow = () => accountFlow(props.entry, props.accounts);

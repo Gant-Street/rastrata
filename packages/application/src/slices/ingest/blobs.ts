@@ -13,7 +13,57 @@ import { LIMITS, MAX_RAW_BYTES } from "../../ingest/validate.ts";
 import type { RawRef } from "../../ingest-types.ts";
 import type { ApplicationStore } from "../../storage.ts";
 
-const CHUNK_BYTES = 512 * 1024;
+export const BLOB_CHUNK_BYTES = 512 * 1024;
+const CHUNK_BYTES = BLOB_CHUNK_BYTES;
+
+/** Store one chunk of a multi-chunk blob before its metadata row in `app_blobs` is written.
+ * Because `app_blob_chunks` has no foreign key to `app_blobs`, partial failures before
+ * `putBlobFinish()` leave no visible or corrupt blob row, and retries are idempotent. */
+export function putBlobChunk(
+  store: ApplicationStore,
+  sha256: string,
+  seq: number,
+  body: Uint8Array,
+): void {
+  store
+    .query("INSERT OR IGNORE INTO app_blob_chunks (sha256, seq, body) VALUES (?, ?, ?)")
+    .run(sha256, seq, body);
+}
+
+/** Commit the final chunk together with the `app_blobs` row so the blob becomes atomically visible
+ * only once every chunk is durable in the log. */
+export function putBlobFinish(
+  store: ApplicationStore,
+  now: string,
+  sha256: string,
+  size: number,
+  mediaType: string,
+  name: string | undefined,
+  chunks: number,
+  lastSeq: number,
+  lastBody: Uint8Array,
+): RawRef {
+  const label = name === undefined ? undefined : sanitizeText(name, LIMITS.name) || undefined;
+  store.transaction(() => {
+    store
+      .query("INSERT OR IGNORE INTO app_blob_chunks (sha256, seq, body) VALUES (?, ?, ?)")
+      .run(sha256, lastSeq, lastBody);
+    store
+      .query(
+        "INSERT OR IGNORE INTO app_blobs (sha256, size, media_type, name, chunks, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+      )
+      .run(sha256, size, mediaType, label ?? null, chunks, now);
+  });
+  const stored = store
+    .query("SELECT size, media_type, name FROM app_blobs WHERE sha256=?")
+    .get(sha256) as { size: number; media_type: string; name: string | null };
+  return {
+    sha256,
+    size: stored.size,
+    mediaType: stored.media_type,
+    ...(stored.name ? { name: stored.name } : {}),
+  };
+}
 
 export function putBlob(
   store: ApplicationStore,

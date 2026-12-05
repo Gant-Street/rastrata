@@ -82,6 +82,9 @@ export interface PeersOptions {
   /** How long to wait for a peer to say who it is, in milliseconds (default 3,000: a pod on a busy node answers late, and a late peer is a peer, while a dead one is found
    * through its lapsed lease within the lease time whatever this is; at 1,000 the slow tier on the founder's runners, at a load of 7, saw a live peer as down and refused the book). */
   readonly pingMs?: number;
+  /** Maximum time to wait for a forwarded request to answer from a peer pod (default 45,000 ms),
+   * preventing half-open TCP sockets to a crashed peer from hanging until the 255s server idleTimeout. */
+  readonly forwardMs?: number;
 }
 
 /** What a peer was asked and what came of it, for the owner's `/health`. */
@@ -110,6 +113,7 @@ export class Peers {
   readonly #verifyMs: number;
   readonly #downMs: number;
   readonly #pingMs: number;
+  readonly #forwardMs: number;
   /** When a peer that answered stops being trusted without asking again, by `PeerTarget.key`. */
   readonly #trusted = new Map<string, number>();
   /** Until when a peer that did not answer is left alone. */
@@ -133,6 +137,7 @@ export class Peers {
     this.#verifyMs = options.verifyMs ?? 1000;
     this.#downMs = options.downMs ?? 2000;
     this.#pingMs = options.pingMs ?? 3000;
+    this.#forwardMs = options.forwardMs ?? 45_000;
   }
 
   stats(): PeerStats {
@@ -267,7 +272,7 @@ export class Peers {
         ...(body !== null && original.method !== "GET" && original.method !== "HEAD"
           ? { body: body as BodyInit }
           : {}),
-        signal: original.signal,
+        signal: AbortSignal.any([original.signal, AbortSignal.timeout(this.#forwardMs)]),
         redirect: "manual",
       });
     } catch (error) {

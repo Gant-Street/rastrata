@@ -1,4 +1,12 @@
-import { createEffect, createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSelector,
+  createSignal,
+  createUniqueId,
+  For,
+  Show,
+} from "solid-js";
 import { RowCheck } from "../row-check";
 import { PageSkeleton } from "../skeleton";
 import { words } from "./words";
@@ -9,6 +17,10 @@ import {
   type ReconcileEntryLine,
   type ReconcileOpenEntry,
 } from "./record-lines";
+
+const VIRTUAL_THRESHOLD = 150;
+const ROW_HEIGHT_PX = 44;
+const OVERSCAN_ROWS = 25;
 
 /** One column of lines (money out, or money in) with a checkbox on each. It is a list you drive
  * from the keyboard: one tab stop for the whole column, then j and k or the arrow keys to move,
@@ -35,9 +47,19 @@ export function ReconcileLines(props: {
   const uid = createUniqueId();
   const headingId = `${uid}-heading`;
   const [current, setCurrent] = createSignal(0);
+  const [scrollTop, setScrollTop] = createSignal(0);
+  const [viewportHeight, setViewportHeight] = createSignal(640);
   let anchor = 0;
   let shiftHeld = false;
   let body: HTMLTableSectionElement | undefined;
+  let scroller: HTMLDivElement | undefined;
+
+  // Fine-grained selection selector so ticking 1 row updates O(1) rows instead of re-evaluating all N.
+  const isSelected = createSelector<ReadonlySet<string>, string>(
+    () => props.selected,
+    (lineId, set) => set.has(lineId),
+  );
+  const isCurrent = createSelector(current);
 
   const visibleSelected = createMemo(
     () => props.lines.filter((line) => props.selected.has(line.id)).length,
@@ -48,11 +70,45 @@ export function ReconcileLines(props: {
     if (current() >= props.lines.length) setCurrent(Math.max(0, props.lines.length - 1));
   });
 
+  const virtualized = () => props.lines.length > VIRTUAL_THRESHOLD;
+  const windowRange = createMemo(() => {
+    const total = props.lines.length;
+    if (total <= VIRTUAL_THRESHOLD) return { start: 0, end: total };
+    const top = scrollTop();
+    const height = Math.max(viewportHeight(), 320);
+    const firstVisible = Math.floor(top / ROW_HEIGHT_PX);
+    const visibleCount = Math.ceil(height / ROW_HEIGHT_PX);
+    let start = Math.max(0, firstVisible - OVERSCAN_ROWS);
+    let end = Math.min(total, firstVisible + visibleCount + OVERSCAN_ROWS);
+    // Keep the keyboard-focused row mounted even if scrolled slightly out of range.
+    const focused = current();
+    if (focused < start) start = Math.max(0, focused - 5);
+    if (focused >= end) end = Math.min(total, focused + 6);
+    return { start, end };
+  });
+  const visibleRows = createMemo(() => {
+    const { start, end } = windowRange();
+    return props.lines.slice(start, end).map((line, offset) => ({ line, index: start + offset }));
+  });
+  const topSpacerHeight = () => windowRange().start * ROW_HEIGHT_PX;
+  const bottomSpacerHeight = () =>
+    Math.max(0, (props.lines.length - windowRange().end) * ROW_HEIGHT_PX);
+
   const rowInput = (index: number) =>
     body?.querySelector<HTMLInputElement>(`input[data-index="${index}"]`) ?? null;
   const focusRow = (index: number) => {
     const target = Math.min(Math.max(index, 0), props.lines.length - 1);
     setCurrent(target);
+    if (virtualized() && scroller) {
+      const targetTop = target * ROW_HEIGHT_PX;
+      const viewTop = scroller.scrollTop;
+      const viewBottom = viewTop + scroller.clientHeight;
+      if (targetTop < viewTop || targetTop + ROW_HEIGHT_PX > viewBottom) {
+        const nextTop = Math.max(0, targetTop - Math.floor(scroller.clientHeight / 2));
+        scroller.scrollTop = nextTop;
+        setScrollTop(nextTop);
+      }
+    }
     queueMicrotask(() => rowInput(target)?.focus());
     return target;
   };
@@ -125,7 +181,21 @@ export function ReconcileLines(props: {
             </p>
           }
         >
-          <div class="rt-table-scroll rt-recon-scroll">
+          <div
+            class="rt-table-scroll rt-recon-scroll"
+            ref={(element) => {
+              scroller = element;
+              if (element.clientHeight > 0) setViewportHeight(element.clientHeight);
+            }}
+            onScroll={(event) => {
+              if (!virtualized()) return;
+              const target = event.currentTarget;
+              setScrollTop(target.scrollTop);
+              if (target.clientHeight > 0 && target.clientHeight !== viewportHeight()) {
+                setViewportHeight(target.clientHeight);
+              }
+            }}
+          >
             <table class="rt-table rt-recon-table">
               <caption class="rt-sr-only">
                 {words.tableCaption(props.title, props.lines.length)}
@@ -165,29 +235,41 @@ export function ReconcileLines(props: {
                   if (!Number.isNaN(index)) setCurrent(index);
                 }}
               >
-                <For each={props.lines}>
-                  {(line, index) => {
-                    const inputId = `${uid}-${index()}`;
+                <Show when={topSpacerHeight() > 0}>
+                  <tr class="rt-recon-spacer">
+                    <td
+                      colspan={4}
+                      style={{ height: `${topSpacerHeight()}px`, padding: "0", border: "0" }}
+                    />
+                  </tr>
+                </Show>
+                <For each={visibleRows()}>
+                  {(entry) => {
+                    const line = entry.line;
+                    const idx = () => entry.index;
+                    const inputId = `${uid}-${line.id}`;
+                    const checked = () => isSelected(line.id);
                     return (
-                      <tr classList={{ "rt-recon-selected": props.selected.has(line.id) }}>
+                      <tr classList={{ "rt-recon-selected": checked() }}>
                         <td class="rt-recon-check">
                           <RowCheck
                             id={inputId}
                             label={`${formatDate(line.date)}, ${line.description}, ${formatMoneyAbsolute(line.amount)}`}
-                            checked={props.selected.has(line.id)}
+                            checked={checked()}
                             disabled={props.disabled}
                             input={{
                               class: "rt-recon-checkbox",
-                              "data-index": index(),
-                              tabindex: index() === current() ? 0 : -1,
+                              "data-index": idx(),
+                              tabindex: isCurrent(idx()) ? 0 : -1,
                             }}
                             onPress={(shiftKey) => {
                               shiftHeld = shiftKey;
                             }}
                             onChange={(on) => {
-                              if (shiftHeld && anchor !== index()) toggleRange(anchor, index(), on);
+                              const at = idx();
+                              if (shiftHeld && anchor !== at) toggleRange(anchor, at, on);
                               else props.onToggle([line.id], on);
-                              anchor = index();
+                              anchor = at;
                               shiftHeld = false;
                             }}
                           />
@@ -206,6 +288,14 @@ export function ReconcileLines(props: {
                     );
                   }}
                 </For>
+                <Show when={bottomSpacerHeight() > 0}>
+                  <tr class="rt-recon-spacer">
+                    <td
+                      colspan={4}
+                      style={{ height: `${bottomSpacerHeight()}px`, padding: "0", border: "0" }}
+                    />
+                  </tr>
+                </Show>
               </tbody>
             </table>
           </div>

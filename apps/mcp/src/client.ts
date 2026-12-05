@@ -10,6 +10,7 @@ import {
   type OperationDefinition,
   type Schema,
 } from "@rastrata/application/schema";
+import { UPLOAD_STATEMENT_MAX_BYTES } from "@rastrata/mcp-tools";
 import { readText } from "./body.ts";
 
 export type Envelope = {
@@ -40,6 +41,64 @@ const failureSchema: Schema = {
   required: ["code", "message", "details", "retryable"],
   additionalProperties: false,
 };
+
+const uploadReceiptSchema: Schema = {
+  type: "object",
+  properties: {
+    sha256: { type: "string", pattern: "^[0-9a-f]{64}$" },
+    size: { type: "integer", minimum: 1 },
+    mediaType: { type: "string", minLength: 1 },
+    name: { type: "string", minLength: 1 },
+  },
+  required: ["sha256", "size", "mediaType"],
+  additionalProperties: false,
+};
+
+export interface StatementUploadInput {
+  readonly filename: string;
+  readonly content: string;
+  readonly encoding?: "utf8" | "base64";
+  readonly mediaType?: string;
+}
+
+function inferStatementMediaType(filename: string): string {
+  const lower = filename.trim().toLowerCase();
+  if (lower.endsWith(".tsv")) return "text/tab-separated-values";
+  if (lower.endsWith(".ofx")) return "application/x-ofx";
+  if (lower.endsWith(".qfx")) return "application/vnd.intu.qfx";
+  if (lower.endsWith(".qbo")) return "application/vnd.intu.qbo";
+  if (lower.endsWith(".xlsx"))
+    return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  if (lower.endsWith(".txt")) return "text/plain";
+  return "text/csv";
+}
+
+function decodeStatementBytes(
+  content: string,
+  encoding: "utf8" | "base64" = "utf8",
+): Uint8Array<ArrayBuffer> {
+  let bytes: Uint8Array<ArrayBuffer>;
+  if (encoding === "base64") {
+    const cleaned = content.replace(/\s+/g, "");
+    if (cleaned.length === 0 || cleaned.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(cleaned))
+      throw new ApplicationError("invalid_input", "Statement base64 content is malformed");
+    const decoded = Buffer.from(cleaned, "base64");
+    bytes = new Uint8Array(new ArrayBuffer(decoded.byteLength));
+    bytes.set(decoded);
+  } else {
+    const encoded = new TextEncoder().encode(content);
+    bytes = new Uint8Array(new ArrayBuffer(encoded.byteLength));
+    bytes.set(encoded);
+  }
+  if (bytes.byteLength === 0) throw new ApplicationError("invalid_input", "The file is empty");
+  if (bytes.byteLength > UPLOAD_STATEMENT_MAX_BYTES)
+    throw new ApplicationError(
+      "request_too_large",
+      "Statement upload over MCP exceeds 2 MiB; upload larger files with the CLI or web app.",
+      413,
+    );
+  return bytes;
+}
 
 export function localApiUrl(value: string): URL {
   const url = new URL(value);
@@ -178,6 +237,74 @@ export class ApplicationClient {
         allowRemote: this.allowRemote,
       }),
     };
+  }
+
+  /** Upload a raw bank/card statement file to `POST /v1/uploads` and return its content-addressed
+   * receipt (`sha256`). Requires `draft` permission and never reads files from disk by path. */
+  async uploadStatement(input: StatementUploadInput): Promise<Envelope> {
+    try {
+      if (!this.permissions.includes("draft"))
+        throw new ApplicationError(
+          "permission_denied",
+          "The MCP operator has not granted draft permission",
+          403,
+        );
+      const bytes = decodeStatementBytes(input.content, input.encoding);
+      const mediaType = input.mediaType ?? inferStatementMediaType(input.filename);
+      const signal = AbortSignal.timeout(30000);
+      const response = await fetch(new URL("/v1/uploads", this.url), {
+        method: "POST",
+        redirect: "error",
+        headers: {
+          "content-type": mediaType,
+          "x-upload-name": encodeURIComponent(input.filename),
+          accept: "application/json",
+          ...(this.credential ? { authorization: this.credential } : {}),
+        },
+        body: bytes,
+        signal,
+      });
+      if (!/^application\/json(?:\s*;|$)/i.test(response.headers.get("content-type") ?? ""))
+        throw new Error("Invalid application response media type");
+      const result: unknown = JSON.parse(await readText(response.body, 256 * 1024, signal));
+      if (!result || typeof result !== "object" || Array.isArray(result))
+        throw new Error("Invalid application envelope");
+      const envelope = result as Record<string, unknown>;
+      if (
+        envelope.version !== APPLICATION_API_VERSION ||
+        envelope.bookId !== this.bookId ||
+        typeof envelope.ok !== "boolean" ||
+        envelope.ok !== response.ok ||
+        Object.keys(envelope).some(
+          (key) =>
+            !["version", "bookId", "operationId", "ok", envelope.ok ? "data" : "error"].includes(
+              key,
+            ),
+        )
+      )
+        throw new Error("Application response scope or identity mismatch");
+      validateSchema(
+        envelope.ok ? envelope.data : envelope.error,
+        envelope.ok ? uploadReceiptSchema : failureSchema,
+        "output",
+      );
+      return envelope as Envelope;
+    } catch (error) {
+      if (
+        error instanceof ApplicationError &&
+        error.details.every((detail) => !detail.path.startsWith("output"))
+      )
+        return this.failure(error);
+      return this.failure(
+        new ApplicationError(
+          "service_unavailable",
+          "The accounting API is unavailable or returned an invalid upload response",
+          503,
+          [],
+          true,
+        ),
+      );
+    }
   }
 
   /** `raw` skips the local grant: the answer to book.get and capabilities.get is returned exactly

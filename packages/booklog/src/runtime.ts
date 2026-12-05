@@ -27,7 +27,7 @@ import { Sealer, type SealOutcome } from "./sealer.ts";
 import { reportTail } from "./tail-gauges.ts";
 import { TailUnavailableError } from "./tier-guard.ts";
 import { compressSnapshot, uploadSnapshot, type SnapshotManifest } from "./snapshot.ts";
-import { GENESIS_HASH, type LogTier, type TierHead } from "./tier.ts";
+import { BookDeletedError, GENESIS_HASH, type LogTier, type TierHead } from "./tier.ts";
 
 export class CommitConflictError extends Error {
   constructor(
@@ -378,6 +378,9 @@ export class BookRuntime {
   #idleReleased = false;
   #snapshotting = false;
   #lastSnapshotSeq = 0;
+  #snapshotFailures = 0;
+  #nextSnapshotAfterSeq = 0;
+  #snapshotsDisabled = false;
   /** Entries this process appended that it does not know to be sealed, for the tail gauges. */
   #unsealed: { seq: number; bytes: number; at: number; urgent: boolean }[] = [];
   #sealedThrough = 0;
@@ -643,6 +646,21 @@ export class BookRuntime {
 
   // ---- reading --------------------------------------------------------------------------------------
 
+  /** Ensure this process holds a valid lease (re-acquiring it if it was given up while idle)
+   * without running a request body, so peer-routing callers can unblock concurrent requests as
+   * soon as ownership is resolved rather than waiting for the whole HTTP execution. */
+  async ensureLease(): Promise<void> {
+    this.#assertOpen();
+    if (this.#standby) throw new BookStandbyError(this.bookId);
+    if (this.#fresh() && !this.#undone) return;
+    await this.#gate.exclusive(async () => {
+      this.#assertOpen();
+      if (this.#standby) throw new BookStandbyError(this.bookId);
+      await this.#ensureCurrent();
+      await this.#settleHost();
+    });
+  }
+
   /** Run a read against the cache. With a valid lease this is a local call; without one the process
    * first asks the tail whether anything is newer. Nothing is returned after the lease may have
    * lapsed. */
@@ -757,7 +775,18 @@ export class BookRuntime {
   async flushDeferred(): Promise<void> {
     if (this.#closed || this.#needsRebuild || !this.#capture.hasUnsent()) return;
     this.stats.deferredFlushes += 1;
-    await this.write(() => undefined, { label: "(deferred)", cause: "read" });
+    try {
+      await this.write(() => undefined, { label: "(deferred)", cause: "read" });
+    } catch (error) {
+      if (error instanceof EntryTooLargeError) {
+        // Uncommitted side-effects from reads (e.g. a large derived proposal refresh) exceeded the
+        // tail entry ceiling. Mark the cache for rebuild so subsequent writes succeed cleanly and
+        // `#watchIdle` does not spin forever trying to flush an un-sendable entry.
+        this.#needsRebuild = true;
+        this.#markStale();
+      }
+      throw error;
+    }
   }
 
   // ---- writing --------------------------------------------------------------------------------------
@@ -797,6 +826,9 @@ export class BookRuntime {
         await this.#ensureCurrent();
         await this.#settleHost();
         const fence = this.#keeper.leases ? this.#keeper.assertValid() : 0;
+        // Record whether uncommitted deferred read side-effects were already buffered before this
+        // write started, so an oversized deferred read can never brick an unrelated user write.
+        const hadDeferred = meta.cause !== "read" && this.#capture.hasUnsent();
         const started = performance.now();
         this.#db.exec("BEGIN IMMEDIATE");
         let value: T | undefined;
@@ -839,6 +871,18 @@ export class BookRuntime {
           entry = this.#entryFor(kind, payload, pending.count, fence, meta.opId ?? null);
         } catch (error) {
           this.#rollback();
+          if (error instanceof EntryTooLargeError) {
+            if (meta.cause === "read") {
+              this.#needsRebuild = true;
+              this.#markStale();
+            } else if (hadDeferred && attempt === 1) {
+              // Discard the oversized uncommitted deferred read side-effects and retry this write
+              // once from a clean cache so a read cache refresh cannot brick user writes.
+              this.#needsRebuild = true;
+              this.#markStale();
+              continue;
+            }
+          }
           throw error;
         }
         const encoded = performance.now();
@@ -1236,7 +1280,13 @@ export class BookRuntime {
   #afterCommit(): void {
     this.#scheduleSeal();
     const every = this.#options.snapshots?.everyEntries ?? 0;
-    if (every > 0 && this.#head.seq - this.#lastSnapshotSeq >= every && !this.#snapshotting)
+    if (
+      every > 0 &&
+      !this.#snapshotsDisabled &&
+      !this.#snapshotting &&
+      this.#head.seq >= this.#nextSnapshotAfterSeq &&
+      this.#head.seq - this.#lastSnapshotSeq >= every
+    )
       void this.snapshotNow().catch(() => {});
   }
 
@@ -1286,16 +1336,36 @@ export class BookRuntime {
             await this.#clock.sleep(wait);
             continue;
           }
-          const outcome = await this.#sealOnce(
-            this.#handoverThrough > this.#sealedThrough ? "handover" : "window",
-          ).catch((): SealOutcome => ({ status: "deferred", reason: "error" }));
+          let outcome: SealOutcome;
+          try {
+            outcome = await this.#sealOnce(
+              this.#handoverThrough > this.#sealedThrough ? "handover" : "window",
+            );
+          } catch (error) {
+            if (error instanceof BookDeletedError) {
+              this.#unsealed = [];
+              this.#handoverThrough = 0;
+              break;
+            }
+            outcome = { status: "deferred", reason: "error" };
+          }
           if (outcome.status === "deferred") {
             waits += 1;
             await this.#clock.sleep(delay * Math.min(8, 2 ** Math.min(waits, 3)));
             continue;
           }
           waits = 0;
-          const head = await this.#tier.head(this.bookId).catch(() => null);
+          let head: TierHead | null;
+          try {
+            head = await this.#tier.head(this.bookId);
+          } catch (error) {
+            if (error instanceof BookDeletedError) {
+              this.#unsealed = [];
+              this.#handoverThrough = 0;
+              break;
+            }
+            head = null;
+          }
           if (head) this.#sealed(head.sealedThrough);
           if (!head) {
             await this.#clock.sleep(delay);
@@ -1327,16 +1397,34 @@ export class BookRuntime {
             await this.#clock.sleep(wait);
             continue;
           }
-          const outcome = await this.#sealOnce("age").catch(
-            (): SealOutcome => ({ status: "deferred", reason: "error" }),
-          );
+          let outcome: SealOutcome;
+          try {
+            outcome = await this.#sealOnce("age");
+          } catch (error) {
+            if (error instanceof BookDeletedError) {
+              this.#unsealed = [];
+              this.#handoverThrough = 0;
+              break;
+            }
+            outcome = { status: "deferred", reason: "error" };
+          }
           if (outcome.status === "deferred") {
             waits += 1;
             await this.#clock.sleep(delay * Math.min(8, 2 ** Math.min(waits, 3)));
             continue;
           }
           waits = 0;
-          const head = await this.#tier.head(this.bookId).catch(() => null);
+          let head: TierHead | null;
+          try {
+            head = await this.#tier.head(this.bookId);
+          } catch (error) {
+            if (error instanceof BookDeletedError) {
+              this.#unsealed = [];
+              this.#handoverThrough = 0;
+              break;
+            }
+            head = null;
+          }
           if (head) this.#sealed(head.sealedThrough);
           if (!head || outcome.status === "nothing") {
             await this.#clock.sleep(delay);
@@ -1508,7 +1596,21 @@ export class BookRuntime {
       histogram("entry.bytes").record(gz.byteLength, { object_kind: "snapshot" });
       await this.#announce(manifest);
       this.#lastSnapshotSeq = manifest.seq;
+      this.#snapshotFailures = 0;
+      this.#nextSnapshotAfterSeq = 0;
       return manifest;
+    } catch (error) {
+      if (error instanceof ObjectStoreError && error.status === 413) {
+        // Compressed snapshot exceeds the bulk store's single-object upload limit; stop retrying on
+        // every commit until the book is reopened or trimmed.
+        this.#snapshotsDisabled = true;
+      } else {
+        this.#snapshotFailures += 1;
+        const base = Math.max(this.#options.snapshots?.everyEntries ?? 10, 10);
+        this.#nextSnapshotAfterSeq =
+          this.#head.seq + base * Math.min(32, 2 ** Math.min(this.#snapshotFailures - 1, 5));
+      }
+      throw error;
     } finally {
       this.#snapshotting = false;
     }
@@ -1604,6 +1706,13 @@ export class BookRuntime {
             if (this.#clock.now() - this.#lastRequestAt < idle) return false;
             if (!this.#needsRebuild && this.#capture.hasUnsent()) return false;
             // Stop renewing and let go; if the tail cannot be told, the lease lapses by itself.
+            if (!this.#needsRebuild) {
+              try {
+                this.#db.exec("PRAGMA wal_checkpoint(PASSIVE)");
+              } catch {
+                // Best-effort WAL maintenance while quiet.
+              }
+            }
             await this.#keeper.stop();
             this.#idleReleased = true;
             this.stats.idleReleases += 1;
@@ -1645,9 +1754,12 @@ export class BookRuntime {
         if (options.seal !== false) {
           try {
             // A seal that was already running when the process was asked to stop may not have taken the
-            // last entries: seal again until the tail has nothing of ours.
+            // last entries: seal again only while entries remain unsealed, avoiding redundant tail calls
+            // for clean idle books during graceful shutdown.
             for (let round = 0; round < 3; round += 1) {
-              await this.#sealOnce("close");
+              const outcome = await this.#sealOnce("close");
+              if (outcome.status === "nothing" || outcome.status === "deferred") break;
+              if (outcome.status === "sealed" && outcome.to >= this.#head.seq) break;
               const head = await this.#tier.head(this.bookId).catch(() => null);
               if (!head || head.seq <= head.sealedThrough) break;
             }
@@ -1656,6 +1768,11 @@ export class BookRuntime {
           }
         }
         await this.#keeper.stop(options.release === false ? { release: false } : {});
+        try {
+          if (!this.#needsRebuild) this.#db.exec("PRAGMA wal_checkpoint(PASSIVE)");
+        } catch {
+          // best-effort WAL trim before close
+        }
         try {
           this.#db.close();
         } catch {

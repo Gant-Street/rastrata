@@ -167,7 +167,7 @@ export function RampPage() {
             },
           ],
         },
-        `ramp:configure:${Date.now()}`,
+        "ramp:configure",
       );
       forgetHeld();
       await pluginStatus.reload();

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/x/ansi"
 
@@ -152,10 +153,18 @@ func renderTextResult(t ledgerTheme, o Options, data json.RawMessage, statement 
 		rendered, ok = renderPayeesTotalsText(t, data)
 	case first == "payees" && second == "show":
 		rendered, ok = renderPayeeDetailText(t, data)
+	case first == "activity":
+		rendered, ok = renderActivityText(t, data)
 	case first == "rules" && second == "list":
 		rendered, ok = renderRulesListText(t, data)
 	case first == "rules" && second == "show":
 		rendered, ok = renderRuleDetailText(t, data)
+	case first == "rules" && (second == "create" || second == "update" || second == "enable" || second == "disable" || second == "delete" || second == "move"):
+		rendered, ok = renderRuleRecordText(t, second, data)
+	case first == "rules" && second == "test":
+		rendered, ok = renderRuleTestText(t, data)
+	case first == "rules" && second == "suggest":
+		rendered, ok = renderRuleSuggestText(t, data)
 	case first == "reconcile" && second == "status":
 		rendered, ok = renderReconcileStatusText(t, data)
 	case first == "reconcile" && second == "list":
@@ -255,15 +264,29 @@ func renderBookText(t ledgerTheme, data json.RawMessage) (string, bool) {
 		if book.Setup.Basis != nil && *book.Setup.Basis != "" {
 			basis = *book.Setup.Basis
 		}
+		calendarVal := fmt.Sprintf("%d (%s)", book.Setup.FiscalYear, book.Setup.PeriodModel)
+		if book.Setup.CalendarThrough != nil && *book.Setup.CalendarThrough > book.Setup.FiscalYear {
+			startMonth := "January"
+			if book.Setup.FiscalYearStartMonth != nil && *book.Setup.FiscalYearStartMonth >= 1 && *book.Setup.FiscalYearStartMonth <= 12 {
+				startMonth = time.Month(*book.Setup.FiscalYearStartMonth).String()
+			}
+			calendarVal = fmt.Sprintf("%s start, %s (through %d)", startMonth, book.Setup.PeriodModel, *book.Setup.CalendarThrough)
+		}
+		calLabel := "Fiscal year"
+		if book.Setup.CalendarThrough != nil && *book.Setup.CalendarThrough > book.Setup.FiscalYear {
+			calLabel = "Calendar"
+		}
 		pairs = append(pairs,
 			[2]string{"Currency", book.Setup.Currency},
 			[2]string{"Basis", basis},
-			[2]string{"Fiscal year", fmt.Sprintf("%d (%s)", book.Setup.FiscalYear, book.Setup.PeriodModel)},
+			[2]string{calLabel, calendarVal},
 		)
 		if book.Setup.BooksStartOn != nil && *book.Setup.BooksStartOn != "" {
 			pairs = append(pairs, [2]string{"Books start", *book.Setup.BooksStartOn})
 		}
-		pairs = append(pairs, [2]string{"Accounts", fmt.Sprintf("%d", len(book.Setup.Accounts))})
+		if book.Head == nil {
+			pairs = append(pairs, [2]string{"Accounts", fmt.Sprintf("%d", len(book.Setup.Accounts))})
+		}
 	} else {
 		pairs = append(pairs, [2]string{"Setup", t.attentionCell("Not set up yet")})
 	}
@@ -383,7 +406,9 @@ func renderInboxListText(t ledgerTheme, data json.RawMessage) (string, bool) {
 			amt += " " + cleanText(item.Line.Currency)
 		}
 		state := string(item.Status)
-		if state == "new" || state == "proposed" {
+		if item.CoveredBy != nil {
+			state = "covered"
+		} else if state == "new" || state == "proposed" {
 			attentionRows[i] = true
 			state = "■ " + state
 		}

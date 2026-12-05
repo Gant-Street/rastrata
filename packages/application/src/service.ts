@@ -176,9 +176,7 @@ const CHECK_PAUSE_MAX_MS = 100;
 const CHECK_PAUSE_FACTOR = 4;
 /** A turn of the event loop that comes back within this many milliseconds found nothing else to do. */
 const CHECK_QUIET_MS = 2;
-/** How many writes are waiting for a check to end: while there is one, checks do not give way. */
-let hurrying = 0;
-/** How long a check waits, beyond one turn of the event loop, before its next turn: nothing when the turn came back on time (the process is quiet) or when a write is waiting for the check, and otherwise a few times
+/** How long a check waits, beyond one turn of the event loop, before its next turn: nothing when the turn came back on time (the process is quiet) or when a write is waiting for this check, and otherwise a few times
  * as long as the turn was late (requests were being answered in it), up to a tenth of a second. A page that is being drawn is not slowed by the check behind it, and the check goes on at full speed when the page is
  * drawn. */
 export function checkPause(lateMs: number, writeWaiting: boolean): number {
@@ -187,22 +185,96 @@ export function checkPause(lateMs: number, writeWaiting: boolean): number {
 }
 
 /** The pause a check makes between its turns (`checkPause`): a turn of the event loop that waits for everything that is ready, and then what the turn showed was needed. */
-async function giveWay(): Promise<void> {
+async function giveWay(writeWaiting: () => boolean): Promise<void> {
   const asked = performance.now();
   await new Promise<void>((resolve) => setTimeout(resolve, 0));
   const late = performance.now() - asked;
-  const wait = checkPause(late, hurrying > 0);
+  const wait = checkPause(late, writeWaiting());
   if (wait > 0) await new Promise<void>((resolve) => setTimeout(resolve, wait));
 }
 
-/** The checks that services make behind their answers (`ApplicationService.verification`) run one at a time in a process. Each holds a second copy of its book while it runs (about 60 MB for two thousand
- * journals), and a process that opens many books at once, as after a release, would otherwise hold all of them. */
-let checking: Promise<unknown> = Promise.resolve();
-const oneCheckAtATime = <T>(run: () => Promise<T>): Promise<T> => {
-  const turn = checking.then(run);
-  checking = turn.catch(() => undefined);
-  return turn;
-};
+/** Background ledger checks run with bounded concurrency (`MAX_CONCURRENT_CHECKS = 2`) so a single
+ * 20k-journal book cannot starve smaller tenants waiting to write, while still capping concurrent
+ * replay memory across a multi-tenant pod. Books with a waiting write are promoted to the front,
+ * and closed/evicted books are dequeued immediately without pinning their memory. */
+const MAX_CONCURRENT_CHECKS = 2;
+interface QueuedCheck {
+  run: (() => Promise<void>) | null;
+  urgent: boolean;
+  cancelled: boolean;
+  resolve: () => void;
+  reject: (error: unknown) => void;
+}
+let activeChecks = 0;
+const pendingChecks: QueuedCheck[] = [];
+
+function pumpChecks(): void {
+  while (activeChecks < MAX_CONCURRENT_CHECKS && pendingChecks.length > 0) {
+    const next = pendingChecks.shift() as QueuedCheck;
+    if (next.cancelled || !next.run) {
+      next.run = null;
+      next.reject(new Error("Book verification cancelled"));
+      continue;
+    }
+    const work = next.run;
+    next.run = null;
+    activeChecks += 1;
+    work().then(
+      () => {
+        activeChecks -= 1;
+        next.resolve();
+        pumpChecks();
+      },
+      (error: unknown) => {
+        activeChecks -= 1;
+        next.reject(error);
+        pumpChecks();
+      },
+    );
+  }
+}
+
+interface ScheduledCheck {
+  readonly promise: Promise<void>;
+  prioritize(): void;
+  cancel(): void;
+}
+
+function scheduleCheck(run: () => Promise<void>): ScheduledCheck {
+  let resolve!: () => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<void>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  const entry: QueuedCheck = { run, urgent: false, cancelled: false, resolve, reject };
+  pendingChecks.push(entry);
+  pumpChecks();
+  return {
+    promise,
+    prioritize() {
+      if (entry.urgent || entry.cancelled || entry.run === null) return;
+      entry.urgent = true;
+      const index = pendingChecks.indexOf(entry);
+      if (index > 0) {
+        pendingChecks.splice(index, 1);
+        const firstNormal = pendingChecks.findIndex((item) => !item.urgent);
+        if (firstNormal === -1) pendingChecks.push(entry);
+        else pendingChecks.splice(firstNormal, 0, entry);
+      }
+    },
+    cancel() {
+      if (entry.cancelled) return;
+      entry.cancelled = true;
+      entry.run = null;
+      const index = pendingChecks.indexOf(entry);
+      if (index !== -1) {
+        pendingChecks.splice(index, 1);
+        entry.reject(new Error("Book verification cancelled"));
+      }
+    },
+  };
+}
 const yieldToEventLoop = (): Promise<void> =>
   new Promise((resolve) => {
     if (typeof setImmediate === "function") setImmediate(resolve);
@@ -493,6 +565,19 @@ export interface SourcedEntry {
   }[];
 }
 
+/** Host-provided concurrency gate for background reads (ledger verification, detached exports) and
+ * detached/multi-chunk writes on a shared hosted SQLite connection. */
+export interface BackgroundGate {
+  read<T>(work: () => Promise<T> | T): Promise<T>;
+  write<T>(work: () => Promise<T> | T, label: string): Promise<T>;
+  readonly multiCommit?: boolean;
+}
+
+/** Error wrapper indicating a failure originated from `BackgroundGate` (e.g. booklog lease or
+ * closing error) so `ApplicationHttp` rethrows it for the hosted runtime instead of masking it as
+ * a generic 503. */
+export const BACKGROUND_GATE_ERROR = Symbol("rastrata.backgroundGateError");
+
 /** Runtime-owned identity and durable ledger port. Clients never receive its credential. */
 export interface ApplicationServiceOptions {
   readonly store: ApplicationStore;
@@ -522,6 +607,8 @@ export interface ApplicationServiceOptions {
   /** The verified state of the service this one replaces (`verifiedView()`), so that its first read applies only the outcomes after it. Nothing is trusted that the ledger does not vouch for: if the ledger
    * does not continue from the head of this view the read starts from the first entry, as without it. */
   readonly view?: VerifiedView | null;
+  /** Host lock gate for background reads/writes on a shared hosted SQLite connection. */
+  readonly backgroundGate?: BackgroundGate;
 }
 
 export class ApplicationService {
@@ -541,7 +628,60 @@ export class ApplicationService {
   private readonly verifyBehind: boolean;
   /** The check of the whole ledger that goes on behind the answers of a service that answers from the stored revisions (`ApplicationServiceOptions.verifyBehind`), once it has been started. */
   private verifying: Promise<void> | null;
+  private scheduledCheck: ScheduledCheck | null = null;
+  private writeWaiters = 0;
+  private verificationHandedOff = false;
+  private closed = false;
+  private readonly closeHooks: (() => void)[] = [];
+  private readonly backgroundGate: BackgroundGate | null;
   private readQueue: Promise<unknown> = Promise.resolve();
+
+  get isClosed(): boolean {
+    return this.closed;
+  }
+
+  get hasBackgroundGate(): boolean {
+    return this.backgroundGate !== null;
+  }
+
+  get supportsMultiCommit(): boolean {
+    return this.backgroundGate?.multiCommit === true;
+  }
+
+  /** Register a cleanup hook invoked when this service instance is closed or replaced. */
+  onClose(hook: () => void): void {
+    if (this.closed) {
+      hook();
+      return;
+    }
+    this.closeHooks.push(hook);
+  }
+
+  /** Run a read against SQLite through the host's shared gate when hosted, so background tasks
+   * (ledger verification, detached exports) never read inside an uncommitted `BEGIN IMMEDIATE`. */
+  async runBackgroundRead<T>(work: () => Promise<T> | T): Promise<T> {
+    if (!this.backgroundGate) return await work();
+    try {
+      return await this.backgroundGate.read(work);
+    } catch (error) {
+      if (error && typeof error === "object" && !(error instanceof ApplicationError))
+        (error as Record<symbol, unknown>)[BACKGROUND_GATE_ERROR] = true;
+      throw error;
+    }
+  }
+
+  /** Run a durable write through the host's exclusive gate when hosted, so detached jobs and
+   * multi-chunk uploads commit cleanly in their own tail entries. */
+  async runBackgroundWrite<T>(work: () => Promise<T> | T, label: string): Promise<T> {
+    if (!this.backgroundGate) return await work();
+    try {
+      return await this.backgroundGate.write(work, label);
+    } catch (error) {
+      if (error && typeof error === "object" && !(error instanceof ApplicationError))
+        (error as Record<symbol, unknown>)[BACKGROUND_GATE_ERROR] = true;
+      throw error;
+    }
+  }
 
   /** The newest state this instance has verified, or null before its first read. A host that makes a new service on a database that has since moved on gives it to the new one (`ApplicationServiceOptions.view`). */
   verifiedView(): VerifiedView | null {
@@ -551,6 +691,13 @@ export class ApplicationService {
   /** The check of the whole ledger that goes on behind this service's answers: null when it is not asked for or has not started (it starts when the first read of the book has been answered), then a
    * promise that settles when every outcome has been executed again and agrees with what the ledger stored, or rejects with what it did not agree on. */
   verification(): Promise<void> | null {
+    return this.verifying;
+  }
+
+  /** Mark the in-flight verification as handed off to a replacement service on catch-up so
+   * `close()` does not cancel the carried verification. */
+  handOffVerification(): Promise<void> | null {
+    if (this.verifying !== null) this.verificationHandedOff = true;
     return this.verifying;
   }
 
@@ -564,12 +711,13 @@ export class ApplicationService {
     // A book that was read has its check, unless the one it had failed for a reason that is not the book's (see `watchVerification`): then it is made again, by this write.
     if (this.verifying === null && this.view !== null) this.startVerification();
     if (this.verifying !== null) {
-      // A write is waiting: the check does not give way to the requests that are not.
-      hurrying += 1;
+      // A write is waiting: promote this book's check and stop giving way on this book.
+      this.scheduledCheck?.prioritize();
+      this.writeWaiters += 1;
       try {
         await this.verifying;
       } finally {
-        hurrying -= 1;
+        this.writeWaiters -= 1;
       }
     }
   }
@@ -580,8 +728,11 @@ export class ApplicationService {
    * write is waiting for it. It takes the entries added while it runs as it finds them. It does not rebuild the balances from every revision (`readAggregate(undefined, { verify: "full" })`, the
    * verifier's check, which is a single call of some tens of milliseconds for two thousand journals and would hold every other request up). */
   async verifyLedger(): Promise<void> {
+    if (this.closed && !this.verificationHandedOff) throw new Error("Book verification cancelled");
     // The stored decode, as a read in `full` mode asks for: comparing what was executed with the text byte for byte says as much as the proof that the text is canonical.
-    const page = await this.outcomePage(undefined, undefined, "stored");
+    const page = await this.runBackgroundRead(() =>
+      this.outcomePage(undefined, undefined, "stored"),
+    );
     const initial = decodeDurableBook(page.genesis);
     if (initial.disposition !== "decoded") throw new Error("Book genesis could not be decoded");
     await this.replay(
@@ -598,9 +749,15 @@ export class ApplicationService {
 
   /** The first read of a book that is answered from the stored revisions starts the check behind it, unless that read had to execute the outcomes anyway (a book that cannot be applied from what is stored). */
   private startVerification(): void {
-    if (!this.verifyBehind || this.verifying !== null) return;
-    this.verifying =
-      this.readStats.fallbacks > 0 ? Promise.resolve() : oneCheckAtATime(() => this.verifyLedger());
+    if (!this.verifyBehind || this.verifying !== null || this.closed) return;
+    if (this.readStats.fallbacks > 0) {
+      this.verifying = Promise.resolve();
+      this.scheduledCheck = null;
+    } else {
+      const scheduled = scheduleCheck(() => this.verifyLedger());
+      this.scheduledCheck = scheduled;
+      this.verifying = scheduled.promise;
+    }
     this.watchVerification(this.verifying);
   }
 
@@ -644,6 +801,7 @@ export class ApplicationService {
     this.verifyBehind = options.verifyBehind === true && this.replayMode === "trusted";
     this.view = options.view ?? null;
     this.verifying = options.verifying ?? null;
+    this.backgroundGate = options.backgroundGate ?? null;
     if (this.verifying !== null) this.watchVerification(this.verifying);
     if (this.snapshotsEnabled)
       this.db.exec(
@@ -673,7 +831,13 @@ export class ApplicationService {
       "CREATE INDEX IF NOT EXISTS app_drafts_source ON app_drafts (json_extract(body, '$.source.id'))",
     );
     this.db.exec(
+      "CREATE INDEX IF NOT EXISTS app_drafts_sealed_command ON app_drafts (sealed_command) WHERE sealed_command IS NOT NULL",
+    );
+    this.db.exec(
       "CREATE TABLE IF NOT EXISTS app_actions (id TEXT PRIMARY KEY, kind TEXT NOT NULL, sealed_command TEXT NOT NULL, outcome_sequence TEXT)",
+    );
+    this.db.exec(
+      "CREATE INDEX IF NOT EXISTS app_actions_sealed_command ON app_actions (sealed_command)",
     );
     this.db.exec(
       "CREATE TABLE IF NOT EXISTS app_requests (id TEXT PRIMARY KEY, operation TEXT NOT NULL, input_hash TEXT NOT NULL, response TEXT NOT NULL)",
@@ -693,13 +857,16 @@ export class ApplicationService {
       this.db.exec("ALTER TABLE app_actions ADD COLUMN submitted INTEGER NOT NULL DEFAULT 0");
     // Earlier browser releases retained posting commands on drafts. Register
     // those exact bytes in the operation index; never rebuild or resubmit them.
-    const priorPostings = this.db
-      .query(
-        "SELECT id, version, sealed_command FROM app_drafts d WHERE sealed_command IS NOT NULL AND NOT EXISTS (SELECT 1 FROM app_actions a WHERE a.sealed_command=d.sealed_command)",
-      )
-      .all() as { id: string; version: number; sealed_command: string }[];
-    for (const draft of priorPostings)
-      this.retainDraftCommand(draft.id, draft.version, draft.sealed_command);
+    // On caught-up rebuilds (`options.view` carried over), the book already ran this on open.
+    if (!options.view) {
+      const priorPostings = this.db
+        .query(
+          "SELECT id, version, sealed_command FROM app_drafts d WHERE sealed_command IS NOT NULL AND NOT EXISTS (SELECT 1 FROM app_actions a WHERE a.sealed_command=d.sealed_command)",
+        )
+        .all() as { id: string; version: number; sealed_command: string }[];
+      for (const draft of priorPostings)
+        this.retainDraftCommand(draft.id, draft.version, draft.sealed_command);
+    }
   }
 
   private credential(): Promise<BookCredential> {
@@ -777,6 +944,7 @@ export class ApplicationService {
     operation: string,
     input: unknown,
     work: () => Promise<T>,
+    isDetached?: () => boolean,
   ): Promise<T> {
     const inputHash = hashCanonical({
       operation,
@@ -805,17 +973,29 @@ export class ApplicationService {
     if (row.response) return JSON.parse(row.response) as T;
     try {
       const result = await work();
-      this.db
-        .query(
-          "INSERT INTO app_requests (id, operation, input_hash, response) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET response=excluded.response WHERE app_requests.response=''",
-        )
-        .run(id, operation, inputHash, JSON.stringify(result));
+      const persist = () => {
+        if (this.closed) return;
+        this.db
+          .query(
+            "INSERT INTO app_requests (id, operation, input_hash, response) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET response=excluded.response WHERE app_requests.response=''",
+          )
+          .run(id, operation, inputHash, JSON.stringify(result));
+      };
+      if (isDetached?.()) await this.runBackgroundWrite(persist, `${operation}.finish`);
+      else persist();
       return result;
     } catch (error) {
       // A deterministic 4xx refusal before completing leaves no ghost placeholder row behind, so
       // `operations.get` does not stay stuck as unresolved.
-      if (error instanceof ApplicationError && error.status >= 400 && error.status < 500)
-        this.db.query("DELETE FROM app_requests WHERE id=? AND response=''").run(id);
+      if (error instanceof ApplicationError && error.status >= 400 && error.status < 500) {
+        const clear = () => {
+          if (this.closed) return;
+          this.db.query("DELETE FROM app_requests WHERE id=? AND response=''").run(id);
+        };
+        if (isDetached?.())
+          await this.runBackgroundWrite(clear, `${operation}.abort`).catch(() => {});
+        else clear();
+      }
       throw error;
     }
   }
@@ -1912,7 +2092,9 @@ export class ApplicationService {
           return { aggregate, atTip: outcome.head.sequence === pinned.sequence, track };
         }
         if (performance.now() - sliceStart >= slice) {
-          await (growing ? giveWay() : yieldToEventLoop());
+          await (growing ? giveWay(() => this.writeWaiters > 0) : yieldToEventLoop());
+          if (growing && this.closed && !this.verificationHandedOff)
+            throw new Error("Book verification cancelled");
           sliceStart = performance.now();
         }
       }
@@ -1927,7 +2109,11 @@ export class ApplicationService {
         return { aggregate, atTip: true, track };
       }
       if (page.outcomes.length === 0) throw new Error("Book outcome page gap");
-      page = await this.outcomePage(page.through, undefined, decoding);
+      if (growing && this.closed && !this.verificationHandedOff)
+        throw new Error("Book verification cancelled");
+      page = growing
+        ? await this.runBackgroundRead(() => this.outcomePage(page.through, undefined, decoding))
+        : await this.outcomePage(page.through, undefined, decoding);
     }
   }
 
@@ -2139,6 +2325,9 @@ export class ApplicationService {
       : calendarCoverage(state.periods).startsOn;
     const tagsAsOf = asOf ?? this.today();
     const tags = readAccountTags(this.db);
+    const balancesByAccount = new Map(
+      report.trialBalance.rows.map((row) => [row.accountId, row.signedBalance]),
+    );
     return {
       currency: setup.currency,
       configurationRevision: state.configurationRevision.toString(),
@@ -2155,9 +2344,7 @@ export class ApplicationService {
         parentId: account.parentId ?? null,
         openedOn: account.openedOn,
         closedOn: account.closedOn ?? null,
-        balance:
-          report.trialBalance.rows.find((row) => row.accountId === account.id)?.signedBalance ??
-          "0.00",
+        balance: balancesByAccount.get(account.id) ?? "0.00",
       })),
     };
   }
@@ -2556,7 +2743,7 @@ export class ApplicationService {
     // The original is checked before the calendar grows for the reversal's date: an entry the book does
     // not have is refused before any calendar extension.
     const { aggregate: current } = await this.readAggregate();
-    if (!current.state.journals.some((item) => item.journal.id === input.journalId))
+    if (!bookView(current.state).find(input.journalId))
       throw new ApplicationError("journal_not_found", "Original journal was not found", 404);
     if (!calendarCovers(current.state, input.accountingDate))
       await this.ensureCalendarCovers(
@@ -2570,7 +2757,7 @@ export class ApplicationService {
       "reverseJournal",
       input,
       (state) => {
-        const original = state.journals.find((item) => item.journal.id === input.journalId);
+        const original = bookView(state).find(input.journalId);
         if (!original)
           throw new ApplicationError("journal_not_found", "Original journal was not found", 404);
         this.requirePostingDate(state, input.accountingDate, "input.accountingDate");
@@ -3739,6 +3926,17 @@ export class ApplicationService {
   }
 
   close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    if (!this.verificationHandedOff) {
+      this.scheduledCheck?.cancel();
+      this.scheduledCheck = null;
+    }
+    for (const hook of this.closeHooks.splice(0)) {
+      try {
+        hook();
+      } catch {}
+    }
     // Save what has been verified since the last snapshot, so the next start replays little.
     // Never let a failed save keep the database open.
     try {

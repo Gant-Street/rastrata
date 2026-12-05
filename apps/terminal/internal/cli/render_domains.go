@@ -332,6 +332,196 @@ func renderRuleDetailText(t ledgerTheme, data json.RawMessage) (string, bool) {
 	return t.renderKV(cleanText(r.Name), "rule", t.topRule(), pairs), true
 }
 
+func formatRuleConditionsSummary(conditions []api.RuleCondition) string {
+	if len(conditions) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(conditions))
+	for _, c := range conditions {
+		val := ""
+		if c.Value != nil {
+			val = *c.Value
+		} else if c.Min != nil || c.Max != nil {
+			val = optStr(c.Min, "") + ".." + optStr(c.Max, "")
+		}
+		prefix := ""
+		if c.Negate != nil && *c.Negate {
+			prefix = "not "
+		}
+		parts = append(parts, strings.TrimSpace(fmt.Sprintf("%s %s%s %q", cleanText(c.Field), prefix, cleanText(c.Operator), cleanText(val))))
+	}
+	return strings.Join(parts, "; ")
+}
+
+func renderRuleRecordText(t ledgerTheme, verb string, data json.RawMessage) (string, bool) {
+	var r api.RuleRecord
+	if err := json.Unmarshal(data, &r); err != nil || r.ID == "" {
+		return "", false
+	}
+	state := "Enabled"
+	if r.Status == "deleted" {
+		state = "Deleted"
+	} else if !r.Enabled {
+		state = "Disabled"
+	}
+	action := cleanText(r.Action.Kind)
+	if r.Action.AccountID != nil && *r.Action.AccountID != "" {
+		action += " -> " + cleanText(*r.Action.AccountID)
+	}
+	pairs := [][2]string{
+		{"ID", cleanText(r.ID)},
+		{"Priority", fmt.Sprintf("%d", r.Priority)},
+		{"State", state},
+		{"Action", action},
+	}
+	if conds := formatRuleConditionsSummary(r.Conditions); conds != "" {
+		pairs = append(pairs, [2]string{"When", conds})
+	}
+	if r.Note != nil && *r.Note != "" {
+		pairs = append(pairs, [2]string{"Note", cleanText(*r.Note)})
+	}
+	subtitle := "rule"
+	switch verb {
+	case "create":
+		subtitle = "created"
+	case "update":
+		subtitle = "updated"
+	case "enable":
+		subtitle = "enabled"
+	case "disable":
+		subtitle = "disabled"
+	case "delete":
+		subtitle = "deleted"
+	case "move":
+		subtitle = "reordered"
+	}
+	return t.renderKV(cleanText(r.Name), subtitle, t.topRule(), pairs), true
+}
+
+func renderRuleTestText(t ledgerTheme, data json.RawMessage) (string, bool) {
+	var res api.RuleTestResult
+	if err := json.Unmarshal(data, &res); err != nil || (res.From == "" && res.To == "" && res.Inbox.Considered == 0 && res.History.Considered == 0) {
+		return "", false
+	}
+	rule := t.topRule()
+	if res.Agreement.Differed > 0 || len(res.Problems) > 0 {
+		rule = t.attentionRule()
+	}
+	agreeSummary := fmt.Sprintf("%d agreed, %d differed", res.Agreement.Agreed, res.Agreement.Differed)
+	if res.Agreement.NotComparable > 0 {
+		agreeSummary += fmt.Sprintf(", %d not comparable", res.Agreement.NotComparable)
+	}
+	pairs := [][2]string{
+		{"Window", fmt.Sprintf("%s to %s (%d days)", cleanText(res.From), cleanText(res.To), res.Days)},
+		{"Open inbox", fmt.Sprintf("%d matched of %d (%d apply)", res.Inbox.Matched, res.Inbox.Considered, res.Inbox.Applies)},
+		{"History", fmt.Sprintf("%d matched of %d (%d apply)", res.History.Matched, res.History.Considered, res.History.Applies)},
+		{"Agreement", agreeSummary},
+	}
+	var b strings.Builder
+	b.WriteString(t.renderKV("RULE TEST", "", rule, pairs))
+	for _, p := range res.Problems {
+		b.WriteString("\n" + t.attentionCell(cleanText(p.Message)))
+	}
+	samples := res.History.Samples
+	if len(res.Inbox.Samples) > 0 {
+		samples = res.Inbox.Samples
+	}
+	if len(samples) > 0 {
+		limit := min(8, len(samples))
+		rows := make([][]string, 0, limit)
+		for _, s := range samples[:limit] {
+			booked := cleanText(optStr(s.BookedTo, "-"))
+			if s.Agrees != nil && !*s.Agrees {
+				booked = "■ " + booked
+			}
+			rows = append(rows, []string{
+				cleanText(s.Date),
+				shadowClip(s.Description, 34),
+				formatMoney(s.Amount),
+				shadowClip(booked, 22),
+			})
+		}
+		b.WriteString("\n\n" + t.renderTable([]string{"DATE", "DESCRIPTION", "AMOUNT", "BOOKED TO"}, rows, map[int]bool{2: true}, nil))
+	}
+	return b.String(), true
+}
+
+func renderRuleSuggestText(t ledgerTheme, data json.RawMessage) (string, bool) {
+	var sug api.RuleSuggestion
+	if err := json.Unmarshal(data, &sug); err != nil || sug.Rule == nil {
+		return "", false
+	}
+	r := sug.Rule
+	action := cleanText(r.Action.Kind)
+	if r.Action.AccountID != nil && *r.Action.AccountID != "" {
+		action += " -> " + cleanText(*r.Action.AccountID)
+	}
+	pairs := [][2]string{
+		{"Name", cleanText(r.Name)},
+		{"Action", action},
+	}
+	if r.Conditions != nil {
+		if conds := formatRuleConditionsSummary(*r.Conditions); conds != "" {
+			pairs = append(pairs, [2]string{"When", conds})
+		}
+	}
+	var b strings.Builder
+	b.WriteString(t.renderKV("SUGGESTED RULE", "", t.topRule(), pairs))
+	for _, note := range sug.Notes {
+		if strings.TrimSpace(note) != "" {
+			b.WriteString("\n" + t.muted.Render(cleanText(note)))
+		}
+	}
+	return b.String(), true
+}
+
+// ---- activity -------------------------------------------------------------------------------
+
+func renderActivityText(t ledgerTheme, data json.RawMessage) (string, bool) {
+	var act api.AccountActivity
+	if err := json.Unmarshal(data, &act); err != nil || act.Account.ID == "" {
+		return "", false
+	}
+	var b strings.Builder
+	heading := strings.TrimSpace(cleanText(act.Account.Code) + "  " + cleanText(act.Account.Name))
+	meta := fmt.Sprintf("%s to %s  %s basis  %s", cleanText(act.From), cleanText(act.To), cleanText(string(act.Basis)), cleanText(act.Currency))
+	b.WriteString(t.title.Render(heading) + "  " + t.muted.Render(meta) + "\n")
+	b.WriteString(t.muted.Render(fmt.Sprintf("Opening %s   Closing %s   Net change %s", formatMoney(act.OpeningBalance), formatMoney(act.ClosingBalance), formatMoney(act.NetChange))) + "\n")
+	if len(act.Rows) == 0 {
+		b.WriteString(t.topRule() + "\n" + t.muted.Render("No posted entries in this date range."))
+		return b.String(), true
+	}
+	narrMax := 36
+	if t.width <= 84 {
+		narrMax = 26
+	}
+	headers := []string{"DATE", "NARRATION", "DEBIT", "CREDIT", "BALANCE"}
+	rightCols := map[int]bool{2: true, 3: true, 4: true}
+	rows := make([][]string, 0, len(act.Rows))
+	for _, row := range act.Rows {
+		dr := formatMoney(row.Debit)
+		if row.Debit == "0.00" || row.Debit == "" {
+			dr = ""
+		}
+		cr := formatMoney(row.Credit)
+		if row.Credit == "0.00" || row.Credit == "" {
+			cr = ""
+		}
+		rows = append(rows, []string{
+			cleanText(row.Date),
+			shadowClip(row.Narration, narrMax),
+			dr,
+			cr,
+			formatMoney(row.RunningBalance),
+		})
+	}
+	b.WriteString(t.renderTable(headers, rows, rightCols, nil))
+	if act.Count > len(act.Rows) {
+		b.WriteString("\n" + t.muted.Render(fmt.Sprintf("Page %d  showing %d of %d entries", act.Page, len(act.Rows), act.Count)))
+	}
+	return b.String(), true
+}
+
 // ---- reconcile ------------------------------------------------------------------------------
 
 func renderReconcileStatusText(t ledgerTheme, data json.RawMessage) (string, bool) {
@@ -345,7 +535,13 @@ func renderReconcileStatusText(t ledgerTheme, data json.RawMessage) (string, boo
 		b.WriteString(t.topRule() + "\n" + t.muted.Render("No reconcilable accounts."))
 		return b.String(), true
 	}
-	headers := []string{"ACCOUNT", "LAST RECONCILED", "UNCLEARED", "BOOK BALANCE", "STATE"}
+	acctMax := 26
+	lastHdr := "LAST RECONCILED"
+	if t.width <= 86 {
+		acctMax = 21
+		lastHdr = "RECONCILED"
+	}
+	headers := []string{"ACCOUNT", lastHdr, "UNCLEARED", "BOOK BALANCE", "STATE"}
 	rightCols := map[int]bool{2: true, 3: true}
 	attention := map[int]bool{}
 	rows := make([][]string, 0, len(st.Accounts))
@@ -358,7 +554,7 @@ func renderReconcileStatusText(t ledgerTheme, data json.RawMessage) (string, boo
 			state = fmt.Sprintf("%d uncleared", acc.UnclearedCount)
 		}
 		rows = append(rows, []string{
-			shadowClip(strings.TrimSpace(acc.Account.Code+" "+acc.Account.Name), 28),
+			shadowClip(strings.TrimSpace(acc.Account.Code+" "+acc.Account.Name), acctMax),
 			optStr(acc.LastReconciledDate, "never"),
 			fmt.Sprintf("%d", acc.UnclearedCount),
 			formatMoney(acc.BookBalance),

@@ -50,7 +50,7 @@ export const safetyHandlers: SliceHandlers = {
     return runJobOperation(
       service,
       { operationId, operation: "export.create", input, kind: "export" },
-      (progress) => exportBook(service, progress),
+      (progress, isDetached) => exportBook(service, progress, undefined, isDetached),
     );
   },
   "backup.configure": (input, { service, operationId }) => {

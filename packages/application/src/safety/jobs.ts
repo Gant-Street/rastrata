@@ -235,17 +235,29 @@ export function configureSafety(
 export async function runJobOperation(
   service: ApplicationService,
   call: { operationId: string; operation: string; input: unknown; kind: JobKind },
-  run: (progress: Progress) => Promise<JobResult>,
+  run: (progress: Progress, isDetached: () => boolean) => Promise<JobResult>,
 ): Promise<BackupJob> {
   const runtime = safetyRuntime(service);
+  // On a hosted book, if this job is already running in the background from an earlier request,
+  // return its live status right away so this poll does not hold the exclusive write lock while
+  // the background job needs the shared read gate.
+  if (service.hasBackgroundGate) {
+    const running = runtime.jobs.find(call.operationId);
+    if (running && running.describe().state === "running") return running.describe();
+  }
+  let detached = false;
+  const isDetached = (): boolean => detached;
   const retained = service.retainAsyncRequest<BackupJob>(
     call.operationId,
     call.operation,
     call.input,
     () => {
       const existing = runtime.jobs.find(call.operationId);
-      return (existing ?? runtime.jobs.begin(call.kind, call.operationId, run)).promise;
+      return (
+        existing ?? runtime.jobs.begin(call.kind, call.operationId, (p) => run(p, isDetached))
+      ).promise;
     },
+    isDetached,
   );
   const timer = Promise.withResolvers<null>();
   const handle = setTimeout(() => timer.resolve(null), runtime.waitMs);
@@ -255,7 +267,9 @@ export async function runJobOperation(
   } finally {
     clearTimeout(handle);
   }
-  // Still running. Keep the retained write alive without leaving a rejection nobody reads.
+  // Still running after the synchronous wait: subsequent DB reads/writes run through the host gate.
+  detached = true;
+  // Keep the retained write alive without leaving a rejection nobody reads.
   retained.catch(() => {});
   const job = runtime.jobs.find(call.operationId);
   if (!job)

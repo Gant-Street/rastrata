@@ -1,4 +1,4 @@
-import { createSignal, type JSX, onCleanup, Show } from "solid-js";
+import { createSignal, type JSX, Show } from "solid-js";
 import { formatDate, formatInstant, isDate, isInstant, onDateFormatChange } from "./format";
 
 export interface DateValueProps {
@@ -8,6 +8,11 @@ export interface DateValueProps {
   dateOnly?: boolean;
   class?: string;
 }
+
+/** One shared reactive version counter for the book's date format so rendering 500 table rows
+ * creates 0 per-cell listener subscriptions and updates all dates in one batch on change. */
+const [dateFormatTick, setDateFormatTick] = createSignal(0);
+onDateFormatChange(() => setDateFormatTick((count) => count + 1));
 
 /** One date, or one instant, set the way the whole product sets it: "Mar 20, 2026", or for an instant
  * "Mar 20, 2026, 12:00 PM" on the viewer's own clock. It is a `<time>` that keeps the exact value, the
@@ -20,11 +25,8 @@ export interface DateValueProps {
  * not a date or an instant (an em dash for "no date", a half-typed value) shows as it came, and not as
  * a `<time>`. */
 export function DateValue(props: DateValueProps): JSX.Element {
-  // The book's date format can change while a page is open (the owner saves the Business settings).
-  const [format, setFormat] = createSignal(0);
-  onCleanup(onDateFormatChange(() => setFormat((count) => count + 1)));
   const text = () => {
-    format();
+    dateFormatTick();
     return props.dateOnly ? formatDate(props.value) : formatInstant(props.value);
   };
   return (

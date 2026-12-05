@@ -5,6 +5,7 @@ import { fakeStripe } from "@rastrata/application/testing/fake-stripe";
 import { BUNDLE_UPLOAD, bundleOf } from "@rastrata/application/testing/stripe-bundle";
 import { buildScenario } from "@rastrata/application/testing/stripe-fixtures";
 import { afterEach, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -2093,7 +2094,9 @@ const damaging = (sequence: number) => (service: { readonly ledger: unknown }) =
 test("a book whose ledger does not replay is answered from the stored revisions, the check behind the answer finds it and stops the book, and it is refused from then on", async () => {
   const kept = storage();
   const { owner, keys } = await writtenAndLeft(kept);
-  const second = await kept.start({ reviewCheckMs: 0, wire: damaging(1) });
+  // Open on demand (`prewarm: false`) so the first read starts the background check; with prewarm
+  // enabled, the check finishes before the server is ready and stops the book before any request.
+  const second = await kept.start({ reviewCheckMs: 0, prewarm: false, wire: damaging(1) });
   // Nothing is executed in front of the first answer, and the first read of the ledger starts the check behind it.
   expect((await second.call(owner, "accounts.list")).status).toBe(200);
   await said(second, `${A} is stopped: its ledger does not replay`);
@@ -2112,6 +2115,17 @@ test("a book whose ledger does not replay is answered from the stored revisions,
   await second.server.stop();
   const third = await kept.start({ reviewCheckMs: 0 });
   expect((await third.call(owner, "accounts.list")).status).toBe(423);
+}, 60_000);
+
+test("a book whose ledger does not replay is stopped during prewarm before any request is served from it", async () => {
+  const kept = storage();
+  const { owner, keys } = await writtenAndLeft(kept);
+  const second = await kept.start({ reviewCheckMs: 0, wire: damaging(1) });
+  await said(second, `${A} is stopped: its ledger does not replay`);
+  expect(await reviewCount(kept.store, keys)).toBe(1);
+  const refused = await second.call(owner, "accounts.list");
+  expect(refused.status).toBe(423);
+  expect(refused.body.error).toMatchObject({ code: "book_under_review", retryable: false });
 }, 60_000);
 
 test("a write that is the first request to a book whose ledger does not replay waits for the check and is refused by it, and the book is stopped", async () => {
@@ -2593,4 +2607,67 @@ test("a request that is turned away by a limit is written down with what it aske
   const said = world.lines.filter((line) => line.startsWith("refused:"));
   expect(said[0]).toBe("refused: rate_limited /v1/drafts.list");
   expect(said.length).toBeLessThanOrEqual(20);
+});
+
+test("incompressible > 1 MiB uploads commit across bounded <= 512 KiB log entries without hitting entry_too_large", async () => {
+  const tail = new MemoryLogTier();
+  const world = await many({}, { tail });
+  const owner = await tenant(world, A, USER(1), "Tenant A");
+  // Build a 1.6 MiB incompressible PDF payload (well past the 1 MiB DO entry ceiling).
+  const payload = new Uint8Array(1_600_000);
+  const header = new TextEncoder().encode("%PDF-1.7\n");
+  payload.set(header, 0);
+  for (let offset = header.byteLength; offset < payload.byteLength; offset += 65_536) {
+    crypto.getRandomValues(payload.subarray(offset, Math.min(offset + 65_536, payload.byteLength)));
+  }
+  const uploaded = await fetch(`${world.base}/v1/uploads`, {
+    method: "POST",
+    headers: {
+      host: HOST,
+      authorization: `Bearer ${owner}`,
+      "content-type": "application/pdf",
+      "x-upload-for": "evidence",
+      "x-upload-name": "large-receipt.pdf",
+    },
+    body: payload,
+  });
+  const body = (await uploaded.json()) as {
+    ok: boolean;
+    data?: { sha256: string; size: number; mediaType: string };
+  };
+  expect(uploaded.status, JSON.stringify(body)).toBe(200);
+  expect(body.ok).toBe(true);
+  expect(body.data?.size).toBe(payload.byteLength);
+  expect(body.data?.sha256).toBe(createHash("sha256").update(payload).digest("hex"));
+  // Every entry written to the tail stayed well under the 1 MiB DO entry ceiling!
+  const entries = tail.peek(A).entries;
+  expect(entries.length).toBeGreaterThanOrEqual(4);
+  for (const entry of entries) expect(entry.body.byteLength).toBeLessThan(1024 * 1024);
+  // Uploading the exact same file again returns the identical receipt without extra writes.
+  const beforeCount = entries.length;
+  const again = await fetch(`${world.base}/v1/uploads`, {
+    method: "POST",
+    headers: {
+      host: HOST,
+      authorization: `Bearer ${owner}`,
+      "content-type": "application/pdf",
+      "x-upload-for": "evidence",
+      "x-upload-name": "large-receipt.pdf",
+    },
+    body: payload,
+  });
+  expect(again.status).toBe(200);
+  expect(tail.peek(A).entries.length).toBe(beforeCount);
+});
+
+test("a leaving pod rejects peer pings with 503 during quiet shutdown so peers stop forwarding traffic to it", async () => {
+  const world = await many();
+  const address = new URL(world.base).host;
+  const ping = () =>
+    fetch(`${world.base}/_peer?nonce=abcdef0123456789`, {
+      headers: { host: address },
+    });
+  expect((await ping()).status).toBe(200);
+  world.server.announceStop();
+  expect((await ping()).status).toBe(503);
 });

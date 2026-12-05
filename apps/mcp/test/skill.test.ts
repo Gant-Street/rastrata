@@ -9,6 +9,7 @@ import {
   hiddenOperations,
   mappedTools,
   NEW_OPERATION_TOOL,
+  UPLOAD_STATEMENT_TOOL,
 } from "../src/tools.ts";
 
 const file = readFileSync(
@@ -18,6 +19,7 @@ const file = readFileSync(
 const skill = loadBookkeepingSkill();
 const toolNames = new Set([
   ...mappedTools().map((item) => item.tool.name),
+  UPLOAD_STATEMENT_TOOL.name,
   NEW_OPERATION_TOOL.name,
   BOOKKEEPING_GUIDE_TOOL.name,
 ]);

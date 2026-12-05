@@ -1,5 +1,8 @@
 import { ApplicationError } from "../../errors.ts";
+import { sha256Hex } from "../../ingest/hash.ts";
 import type { ApplicationService } from "../../service.ts";
+import { BLOB_CHUNK_BYTES, blobInfo, putBlobChunk, putBlobFinish } from "../ingest/blobs.ts";
+import { ingestRuntime } from "../ingest/store.ts";
 import { checkedReceipt, ingestFor } from "./ports.ts";
 
 /** The most a statement upload may carry. Operations keep their 128 KiB JSON limit; only this one
@@ -206,6 +209,8 @@ async function readBody(request: Request): Promise<Uint8Array> {
     throw new ApplicationError("invalid_input", "Send the statement file as the request body");
   const reader = request.body.getReader();
   const interrupted = Promise.withResolvers<never>();
+  // Prevent unhandledRejection if signal aborts before `Promise.race` attaches.
+  interrupted.promise.catch(() => {});
   const abort = () =>
     interrupted.reject(
       new ApplicationError(
@@ -276,9 +281,59 @@ export async function receiveUpload(
   const purpose = purposeOf(request.headers.get("x-upload-for"));
   const mediaType = mediaTypeOf(request.headers.get("content-type"), purpose);
   const name = cleanFileName(request.headers.get("x-upload-name"));
-  const port = ingestFor(service);
   const bytes = await readBody(request);
   if (purpose === "evidence") verifyEvidenceBytes(bytes, mediaType);
+  // Multi-chunk hosted uploads (> 512 KiB): commit chunks in separate bounded tail entries so
+  // incompressible PDFs, images, spreadsheets and Stripe bundles up to 16 MiB never exceed the
+  // 1 MiB Durable Object entry cap.
+  if (service.supportsMultiCommit && bytes.byteLength > BLOB_CHUNK_BYTES) {
+    const sha256 = sha256Hex(bytes);
+    const existing = await service.runBackgroundRead(() => {
+      const rt = ingestRuntime(service);
+      return blobInfo(rt.store, sha256);
+    });
+    if (existing) {
+      const checked = checkedReceipt(bytes, existing);
+      return {
+        sha256: checked.sha256,
+        size: checked.size,
+        mediaType: checked.mediaType,
+        ...(checked.name !== undefined ? { name: checked.name } : {}),
+      };
+    }
+    const chunks = Math.ceil(bytes.byteLength / BLOB_CHUNK_BYTES);
+    for (let seq = 0; seq < chunks - 1; seq += 1) {
+      const part = bytes.subarray(seq * BLOB_CHUNK_BYTES, (seq + 1) * BLOB_CHUNK_BYTES);
+      await service.runBackgroundWrite(() => {
+        const rt = ingestRuntime(service);
+        putBlobChunk(rt.store, sha256, seq, part);
+      }, "uploads.chunk");
+    }
+    const lastSeq = chunks - 1;
+    const lastPart = bytes.subarray(lastSeq * BLOB_CHUNK_BYTES);
+    const stored = await service.runBackgroundWrite(() => {
+      const rt = ingestRuntime(service);
+      return putBlobFinish(
+        rt.store,
+        rt.now(),
+        sha256,
+        bytes.byteLength,
+        mediaType,
+        name,
+        chunks,
+        lastSeq,
+        lastPart,
+      );
+    }, "uploads");
+    const receipt = checkedReceipt(bytes, stored);
+    return {
+      sha256: receipt.sha256,
+      size: receipt.size,
+      mediaType: receipt.mediaType,
+      ...(receipt.name !== undefined ? { name: receipt.name } : {}),
+    };
+  }
+  const port = ingestFor(service);
   const receipt = checkedReceipt(bytes, port.archive(bytes, mediaType, name));
   return {
     sha256: receipt.sha256,

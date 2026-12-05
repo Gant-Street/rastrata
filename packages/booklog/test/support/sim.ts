@@ -489,6 +489,8 @@ export class Sim {
         for (const pod of this.pods) {
           this.#trace(`shutting down ${pod.holder}`);
           await pod.shutDown();
+          // Ensure a timed-out opening process cannot acquire or renew a lease during verification.
+          this.kill(pod.holder);
         }
         this.#trace("pods down; waiting for leases to lapse");
         await this.clock.sleep(config.leaseTtlMs * 3);

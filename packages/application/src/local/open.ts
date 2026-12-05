@@ -12,7 +12,12 @@ import { createHostedExportHost, type HostedExportOptions } from "./hosted-expor
 import { createLocalSafetyHost, type LocalSafetyOptions } from "./safety-host.ts";
 import { localCredentialStore, localSimplefinStandIn } from "./simplefin-credential.ts";
 import { localStripeApiUrl, localStripeKeySource } from "./stripe-key.ts";
-import { ApplicationService, type ReplayMode, type VerifiedView } from "../service.ts";
+import {
+  ApplicationService,
+  type BackgroundGate,
+  type ReplayMode,
+  type VerifiedView,
+} from "../service.ts";
 import { prepareSlices } from "../slices/prepare.ts";
 import { observeOpen } from "../telemetry.ts";
 import { configureBankfeedRuntime } from "../slices/bankfeed/runtime.ts";
@@ -55,6 +60,8 @@ export interface LocalOpenOptions {
   readonly verifying?: Promise<void> | null;
   /** Answer from the stored revisions and check the whole ledger behind the first answer (see `ApplicationServiceOptions.verifyBehind`); it sets `replay: "trusted"`. */
   readonly verifyBehind?: boolean;
+  /** Host lock gate for background reads/writes on a shared hosted SQLite connection. */
+  readonly backgroundGate?: BackgroundGate;
   /** Make the tables of every slice now, as part of opening, instead of when each is first used.
    * A host that keeps a log of every change to the book wants the schema to change at one known
    * moment, so that a read is never a schema change. Off by default: a book in a file makes its
@@ -98,6 +105,7 @@ export class LocalBookService extends ApplicationService {
         ...(options.verifyBehind ? { replay: "trusted" as const, verifyBehind: true } : {}),
         ...(options.view ? { view: options.view } : {}),
         ...(options.verifying ? { verifying: options.verifying } : {}),
+        ...(options.backgroundGate ? { backgroundGate: options.backgroundGate } : {}),
         credential: local.credential,
         ...(options.safety === false
           ? options.exports

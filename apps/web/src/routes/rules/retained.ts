@@ -8,7 +8,7 @@ import { type ChartView, chartView } from "./chart.ts";
 
 /** The chart, read once, as the Rules screens use it. */
 export async function loadChart(client: BrowserApplicationClient): Promise<ChartView> {
-  const list = await client.read("accounts.list", {}, { fresh: true });
+  const list = await client.read("accounts.list", {});
   return chartView(list.accounts);
 }
 

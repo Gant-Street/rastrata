@@ -104,12 +104,21 @@ export function AccountPicker(props: AccountPickerProps): JSX.Element {
     });
   });
 
-  const offered = createMemo(() => offeredAccounts(props.accounts, props.allowGroups === true));
-  const current = () => props.accounts.find((item) => item.value === selected());
+  const [open, setOpen] = createSignal(false);
+  const accountByValue = createMemo(() => {
+    const map = new Map<string, AccountOption>();
+    for (const item of props.accounts) map.set(item.value, item);
+    return map;
+  });
+  const current = () => accountByValue().get(selected());
   // Not while the chart is still being read: an account that has not arrived yet is not an account that is gone.
   const unavailable = () => ready() && selected() !== "" && current() === undefined;
   const ready = () => props.state === undefined || props.state === "ready";
-  const matches = createMemo(() => (ready() ? matchAccounts(offered(), query()) : []));
+  // Defer filtering, grouping, and full collection building until the popup is open so 50 closed Inbox rows pay O(1) at rest.
+  const offered = createMemo(() =>
+    open() ? offeredAccounts(props.accounts, props.allowGroups === true) : [],
+  );
+  const matches = createMemo(() => (open() && ready() ? matchAccounts(offered(), query()) : []));
   // "All accounts" heads the list while what is typed could be it (nothing typed, or "all").
   const allEntry = createMemo<Entry | undefined>(() => {
     const label = props.allLabel;
@@ -118,6 +127,12 @@ export function AccountPicker(props: AccountPickerProps): JSX.Element {
     return query() === "" || matchAccounts([entry], query()).length > 0 ? entry : undefined;
   });
   const entries = createMemo<Entry[]>(() => {
+    if (!open()) {
+      const chosen = current();
+      if (chosen) return [chosen];
+      const all = allEntry();
+      return all ? [all] : [];
+    }
     const first = allEntry();
     // The accounts in the order the list shows them (see groupedInOrder), so the arrow keys follow the screen.
     const list: Entry[] = [...(first ? [first] : []), ...groupedInOrder(matches())];
@@ -133,17 +148,33 @@ export function AccountPicker(props: AccountPickerProps): JSX.Element {
       itemToString: (item) => (item.create ? boxText() : item.label),
     }),
   );
-  // Account IDs are data, not identifiers: option ids come from list position so a space or a quote in an
-  // ID can never break the aria-describedby reference.
-  const optionId = (item: Entry) =>
-    `${id}-option-${entries().findIndex((entry) => entry.value === item.value)}`;
-  const headings = () => [...new Set(matches().map((item) => item.group ?? ""))];
+  // Account IDs are data, not identifiers: O(1) position-based option ids stay valid however an
+  // account is named.
+  const entryIndexByValue = createMemo(() => {
+    const map = new Map<string, number>();
+    const list = entries();
+    for (let index = 0; index < list.length; index += 1) {
+      map.set((list[index] as Entry).value, index);
+    }
+    return map;
+  });
+  const optionId = (item: Entry) => `${id}-option-${entryIndexByValue().get(item.value) ?? -1}`;
+  const groupedMatches = createMemo(() => {
+    const map = new Map<string, AccountOption[]>();
+    for (const item of matches()) {
+      const heading = item.group ?? "";
+      const bucket = map.get(heading);
+      if (bucket) bucket.push(item);
+      else map.set(heading, [item]);
+    }
+    return map;
+  });
+  const headings = () => [...groupedMatches().keys()];
   const detail = () => {
     const account = current();
     if (!account) return undefined;
     return [account.code, account.path].filter(Boolean).join(" — ");
   };
-  const [open, setOpen] = createSignal(false);
   // Ark gives the box focus from a frame of its own, when the list opens and when it closes. Focus is settled
   // here instead, when the choice is made, and a late call from Ark is dropped when a person (or a test) has
   // already moved on to the next field: what they type next goes there and not into the box. See
@@ -281,84 +312,86 @@ export function AccountPicker(props: AccountPickerProps): JSX.Element {
       <Show when={props.error}>
         <FieldError id={`${id}-error`}>{props.error}</FieldError>
       </Show>
-      <FloatingPortal>
-        <Combobox.Positioner>
-          {/* The popup's box. What the open list says when it has no accounts to show (reading, failed,
-              none yet, no match) is a status line in the box and not in the listbox, which may hold only
-              options. Pressing in the box keeps focus in the field, as it does in the list. */}
-          <div
-            class="rt-popup rt-account-popup"
-            data-state={open() ? "open" : "closed"}
-            hidden={!open()}
-            onPointerDown={(event) => event.preventDefault()}
-          >
-            <Show when={status()}>
-              <p class="rt-hint" role="status">
-                {status()}
-              </p>
-            </Show>
-            <Combobox.Content class="rt-account-list">
-              <Show when={allEntry()}>
-                {(entry) => (
-                  <Combobox.Item
-                    class="rt-item rt-account-all"
-                    item={entry()}
-                    aria-label={entry().label}
-                  >
-                    <Combobox.ItemText>{entry().label}</Combobox.ItemText>
-                    <Combobox.ItemIndicator>
-                      <Check aria-hidden="true" />
-                    </Combobox.ItemIndicator>
+      <Show when={open()}>
+        <FloatingPortal>
+          <Combobox.Positioner>
+            {/* The popup's box. What the open list says when it has no accounts to show (reading, failed,
+                none yet, no match) is a status line in the box and not in the listbox, which may hold only
+                options. Pressing in the box keeps focus in the field, as it does in the list. */}
+            <div
+              class="rt-popup rt-account-popup"
+              data-state={open() ? "open" : "closed"}
+              hidden={!open()}
+              onPointerDown={(event) => event.preventDefault()}
+            >
+              <Show when={status()}>
+                <p class="rt-hint" role="status">
+                  {status()}
+                </p>
+              </Show>
+              <Combobox.Content class="rt-account-list">
+                <Show when={allEntry()}>
+                  {(entry) => (
+                    <Combobox.Item
+                      class="rt-item rt-account-all"
+                      item={entry()}
+                      aria-label={entry().label}
+                    >
+                      <Combobox.ItemText>{entry().label}</Combobox.ItemText>
+                      <Combobox.ItemIndicator>
+                        <Check aria-hidden="true" />
+                      </Combobox.ItemIndicator>
+                    </Combobox.Item>
+                  )}
+                </Show>
+                <For each={headings()}>
+                  {(heading) => (
+                    <Combobox.ItemGroup>
+                      <Show when={heading !== ""}>
+                        <Combobox.ItemGroupLabel class="rt-account-group">
+                          {heading}
+                        </Combobox.ItemGroupLabel>
+                      </Show>
+                      <For each={groupedMatches().get(heading) ?? []}>
+                        {(item) => (
+                          <Combobox.Item
+                            class="rt-item"
+                            item={item}
+                            aria-label={item.code ? `${item.label}, ${item.code}` : item.label}
+                            aria-describedby={optionId(item)}
+                          >
+                            <div>
+                              <Combobox.ItemText>{item.label}</Combobox.ItemText>
+                              <Show when={item.code}>
+                                <span class="rt-account-code">{item.code}</span>
+                              </Show>
+                              <small id={optionId(item)} class="rt-account-path">
+                                {item.path}
+                                {item.reason ? `${item.path ? ", " : ""}${item.reason}` : ""}
+                              </small>
+                            </div>
+                            <Combobox.ItemIndicator>
+                              <Check aria-hidden="true" />
+                            </Combobox.ItemIndicator>
+                          </Combobox.Item>
+                        )}
+                      </For>
+                    </Combobox.ItemGroup>
+                  )}
+                </For>
+                <Show when={props.onCreate && ready()}>
+                  <Combobox.Item class="rt-item rt-account-create" item={entries().at(-1) as Entry}>
+                    <span>
+                      <Plus aria-hidden="true" />
+                      <Combobox.ItemText>{m().create}</Combobox.ItemText>
+                    </span>
                   </Combobox.Item>
-                )}
-              </Show>
-              <For each={headings()}>
-                {(heading) => (
-                  <Combobox.ItemGroup>
-                    <Show when={heading !== ""}>
-                      <Combobox.ItemGroupLabel class="rt-account-group">
-                        {heading}
-                      </Combobox.ItemGroupLabel>
-                    </Show>
-                    <For each={matches().filter((item) => (item.group ?? "") === heading)}>
-                      {(item) => (
-                        <Combobox.Item
-                          class="rt-item"
-                          item={item}
-                          aria-label={item.code ? `${item.label}, ${item.code}` : item.label}
-                          aria-describedby={optionId(item)}
-                        >
-                          <div>
-                            <Combobox.ItemText>{item.label}</Combobox.ItemText>
-                            <Show when={item.code}>
-                              <span class="rt-account-code">{item.code}</span>
-                            </Show>
-                            <small id={optionId(item)} class="rt-account-path">
-                              {item.path}
-                              {item.reason ? `${item.path ? ", " : ""}${item.reason}` : ""}
-                            </small>
-                          </div>
-                          <Combobox.ItemIndicator>
-                            <Check aria-hidden="true" />
-                          </Combobox.ItemIndicator>
-                        </Combobox.Item>
-                      )}
-                    </For>
-                  </Combobox.ItemGroup>
-                )}
-              </For>
-              <Show when={props.onCreate && ready()}>
-                <Combobox.Item class="rt-item rt-account-create" item={entries().at(-1) as Entry}>
-                  <span>
-                    <Plus aria-hidden="true" />
-                    <Combobox.ItemText>{m().create}</Combobox.ItemText>
-                  </span>
-                </Combobox.Item>
-              </Show>
-            </Combobox.Content>
-          </div>
-        </Combobox.Positioner>
-      </FloatingPortal>
+                </Show>
+              </Combobox.Content>
+            </div>
+          </Combobox.Positioner>
+        </FloatingPortal>
+      </Show>
     </Combobox.Root>
   );
 }

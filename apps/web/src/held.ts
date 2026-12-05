@@ -94,6 +94,10 @@ export function holds(operation: string, input?: unknown): boolean {
     const filter = (input as { filter?: { text?: unknown } }).filter;
     if (filter && typeof filter.text === "string" && filter.text !== "") return false;
   }
+  if (operation === "payees.list" && input !== null && typeof input === "object") {
+    const { text } = input as { text?: unknown };
+    if (typeof text === "string" && text !== "") return false;
+  }
   return true;
 }
 
@@ -165,6 +169,18 @@ export function drop(key: string): void {
   if (!entry) return;
   bytes -= entry.text.length;
   entries.delete(key);
+}
+
+/** Clear in-memory held answers and view caches without erasing the encrypted device copy
+ * (used when switching workspaces so the previous LLC's valid local copy stays warm). */
+export function clearMemory(): void {
+  epoch += 1;
+  entries.clear();
+  flying.clear();
+  checking.clear();
+  bytes = 0;
+  unlockedWith = "";
+  clearViews();
 }
 
 /** The page has changed something: nothing held is true any more, nothing on its way is kept, and the next read of anything asks the service. */
@@ -293,18 +309,19 @@ export async function unlockCopy(rawKey: string, scope: string): Promise<void> {
   const since = epoch;
   try {
     const answers = await mine.unlock(rawKey, scope);
-    if (since === epoch)
+    if (since === epoch && copy === mine) {
       for (const answer of answers)
         if (!entries.has(answer.key) && answer.at <= clock()) {
           entries.set(answer.key, { text: answer.text, at: answer.at, confirmed: false });
           bytes += answer.text.length;
         }
-    while (entries.size > MAX_ENTRIES || bytes > MAX_BYTES) {
-      const oldest = entries.keys().next();
-      if (oldest.done) break;
-      drop(oldest.value);
+      while (entries.size > MAX_ENTRIES || bytes > MAX_BYTES) {
+        const oldest = entries.keys().next();
+        if (oldest.done) break;
+        drop(oldest.value);
+      }
+      unlockedWith = `${scope}\n${rawKey}`;
     }
-    unlockedWith = `${scope}\n${rawKey}`;
   } finally {
     settleWaiting();
   }
@@ -318,6 +335,7 @@ export function giveUpCopy(): void {
 /** The person has signed out or left the workspace: nothing is kept on the device, and nothing is held. */
 export async function forgetCopy(): Promise<void> {
   const mine = copy;
+  copy = null;
   unlockedWith = "";
   clear();
   clearViews();
