@@ -7,6 +7,14 @@ import { shellWords } from "./shell-words";
 
 export type AccountTheme = "light" | "system" | "dark";
 
+export interface AccountBilling {
+  readonly title: string;
+  readonly meta: string;
+  readonly cta: string;
+  readonly attention?: boolean;
+  readonly onOpen: () => void;
+}
+
 /** "EL" for eric.lawson@, eric_lawson@ or eric-lawson@; "E" for eric@; "" when the address gives no letter. */
 export function accountInitials(email: string | undefined): string {
   const local = (email ?? "").split("@")[0] ?? "";
@@ -49,6 +57,8 @@ export function AccountMenu(props: {
   role?: string | undefined;
   /** What to say about who can use this service when there is no address ("Signed in as the owner"). */
   note?: string | undefined;
+  /** Quiet single-line trial or billing status row for the billing owner (primary path on phones). */
+  billing?: AccountBilling | undefined;
   theme: AccountTheme;
   onTheme: (theme: AccountTheme) => void;
   /** With none, there is no Sign out. */
@@ -74,7 +84,8 @@ export function AccountMenu(props: {
       open={open()}
       onOpenChange={(detail) => setOpen(detail.open)}
       onSelect={(detail) => {
-        if (detail.value === "sign-out") props.onSignOut?.();
+        if (detail.value === "billing") props.billing?.onOpen();
+        else if (detail.value === "sign-out") props.onSignOut?.();
       }}
     >
       <ArkMenu.Trigger
@@ -88,7 +99,7 @@ export function AccountMenu(props: {
       </ArkMenu.Trigger>
       <Portal>
         <ArkMenu.Positioner>
-          <ArkMenu.Content class="rt-account-panel">
+          <ArkMenu.Content class="rt-account-panel rt-theme">
             <Show when={props.email || props.note}>
               <div class="rt-account-identity">
                 <Show when={props.email} fallback={<p class="rt-account-note">{props.note}</p>}>
@@ -99,6 +110,25 @@ export function AccountMenu(props: {
                 </Show>
               </div>
               <ArkMenu.Separator class="rt-account-sep" />
+            </Show>
+            <Show when={props.billing}>
+              {(billing) => (
+                <>
+                  <ArkMenu.Item value="billing" class="rt-account-item rt-account-billing-item">
+                    <span class="rt-account-billing-copy">
+                      <span class="rt-account-billing-title">
+                        <Show when={billing().attention}>
+                          <span class="rt-account-billing-cell" aria-hidden="true" />
+                        </Show>
+                        {billing().title}
+                      </span>
+                      <span class="rt-account-billing-meta">{billing().meta}</span>
+                    </span>
+                    <span class="rt-account-billing-cta">{billing().cta}</span>
+                  </ArkMenu.Item>
+                  <ArkMenu.Separator class="rt-account-sep" />
+                </>
+              )}
             </Show>
             {/* Not an item of the menu: choosing a theme changes it at once and the menu stays open. */}
             <div class="rt-account-theme">

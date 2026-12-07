@@ -4,6 +4,7 @@ import {
   blankRuleDraft,
   Button,
   buttonAttrs,
+  formatTransactionDescription,
   Notice,
   PageHeader,
   PageSkeleton,
@@ -102,7 +103,10 @@ async function begin(
       banner: {
         title: words.fromItemTitle,
         tone: "info",
-        paragraphs: [words.fromItemBody(line.description), ...suggestion.notes],
+        paragraphs: [
+          words.fromItemBody(formatTransactionDescription(line.description)),
+          ...suggestion.notes,
+        ],
       },
     };
   } catch {
@@ -146,10 +150,32 @@ function Editor(props: { ruleId?: string }) {
   const itemId = new URLSearchParams(window.location.search).get("item");
   const chart = createLoader(() => loadChart(client), { peek: () => peekChart(client) });
   const start = createLoader(() => begin(client, props.ruleId, itemId), {
-    peek: () =>
-      !props.ruleId && !itemId
-        ? { draft: blankRuleDraft(), revision: null, status: "active" as const, history: [] }
-        : undefined,
+    peek: () => {
+      if (!props.ruleId && !itemId) {
+        return { draft: blankRuleDraft(), revision: null, status: "active" as const, history: [] };
+      }
+      if (props.ruleId) {
+        const cached = client.peek?.("rules.get", { ruleId: props.ruleId });
+        if (cached) {
+          return {
+            draft: draftOf(cached.rule),
+            revision: cached.rule.revision,
+            status: cached.rule.status,
+            history: revisionsOf(cached.history),
+            ...(cached.rule.status === "deleted"
+              ? {
+                  banner: {
+                    title: words.deletedTitle,
+                    tone: "review" as const,
+                    paragraphs: [words.deletedBody],
+                  },
+                }
+              : {}),
+          };
+        }
+      }
+      return undefined;
+    },
   });
   // The page has a title whatever state it is in: while it opens, when it could not be opened, and
   // once the form is there (which has its own).

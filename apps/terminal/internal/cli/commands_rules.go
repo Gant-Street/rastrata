@@ -75,7 +75,7 @@ func rulesFlagProblem(o Options, allowed []string, valued []string) string {
 	sort.Strings(names)
 	for _, name := range names {
 		if !known[name] {
-			return "unknown option --" + name
+			return unknownOptionWithSuggestion(name, allowed)
 		}
 	}
 	for _, name := range valued {
@@ -503,6 +503,19 @@ func runRulesCreate(r Runner, ctx context.Context, o Options, c *api.Client) int
 		}
 		base = rule
 	}
+	if cat := o.Flags["category"]; looksLikeAccountName(cat) {
+		account, found, err := resolveAccountByRef(ctx, c, cat)
+		if err != nil {
+			if strings.Contains(err.Error(), "more than one account matches") {
+				return rulesUsage(r, o, err.Error(), usage)
+			}
+			return r.result(o, api.Response{}, err, "")
+		}
+		if !found {
+			return r.localError(o, "account_not_found", "No account matches "+cat+"; run accounts list to find it", 3)
+		}
+		o.Flags["category"] = account.ID
+	}
 	rule, problem := rulesBuildFromFlags(o, base)
 	if problem != "" {
 		return rulesUsage(r, o, problem, usage)
@@ -540,7 +553,9 @@ func rulesRevision(r Runner, ctx context.Context, o Options, c *api.Client, id s
 		}
 		return record, version, 0, true
 	}
-	fmt.Fprintf(r.Diagnostics, "Using the rule's current revision %d; give --version N to name the revision you reviewed.\n", int(current))
+	if !o.Quiet {
+		fmt.Fprintf(r.Diagnostics, "Using the rule's current revision %d; give --version N to name the revision you reviewed.\n", int(current))
+	}
 	return record, int(current), 0, true
 }
 
@@ -568,6 +583,19 @@ func runRulesUpdate(r Runner, ctx context.Context, o Options, c *api.Client) int
 			return r.localError(o, "invalid_input", "The input has no rule: expected a rule object or {\"rule\": ...}", 2)
 		}
 		base = rule
+	}
+	if cat := o.Flags["category"]; looksLikeAccountName(cat) {
+		account, found, err := resolveAccountByRef(ctx, c, cat)
+		if err != nil {
+			if strings.Contains(err.Error(), "more than one account matches") {
+				return rulesUsage(r, o, err.Error(), usage)
+			}
+			return r.result(o, api.Response{}, err, "")
+		}
+		if !found {
+			return r.localError(o, "account_not_found", "No account matches "+cat+"; run accounts list to find it", 3)
+		}
+		o.Flags["category"] = account.ID
 	}
 	rule, problem := rulesBuildFromFlags(o, base)
 	if problem != "" {

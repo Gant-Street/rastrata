@@ -31,7 +31,7 @@ import {
   DateField,
 } from "@rastrata/ui";
 import { useParams } from "@tanstack/solid-router";
-import { createMemo, createSignal, onMount, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, onMount, Show } from "solid-js";
 import { AppLink, useGoTo } from "../../app-link";
 import { ApplicationRequestError, BrowserApplicationClient } from "../../application-client";
 import { saveFile } from "../../download";
@@ -130,7 +130,9 @@ export function ReconcileDetailPage() {
 function Detail(props: { id: string }) {
   const client = new BrowserApplicationClient(window.localStorage);
   // Held in plain signals (see loader.ts): reading the reconciliation never suspends the page.
-  const loaded = createLoader(() => client.read("reconcile.get", { id: props.id }));
+  const loaded = createLoader(() => client.read("reconcile.get", { id: props.id }), {
+    peek: () => client.peek?.("reconcile.get", { id: props.id }),
+  });
   const [replaced, setReplaced] = createSignal<{ view: Reconciliation; completed: boolean } | null>(
     null,
   );
@@ -256,8 +258,8 @@ function DraftScreen(props: {
               <DateValue value={view().statementDate} />
             </strong>{" "}
             with a balance of{" "}
-            <strong class="rt-recon-amount">{formatMoney(view().statementBalance)}</strong>. Tick
-            the transactions that are on the statement until the difference is 0.00.
+            <strong class="rt-recon-amount">{formatMoney(view().statementBalance)}</strong>. Check
+            off the transactions that are on the statement until the difference is 0.00.
           </>
         }
         actions={<BackToReconcile />}
@@ -375,19 +377,21 @@ function EditStatement(props: {
   const [date, setDate] = createSignal(props.date);
   const [balance, setBalance] = createSignal(props.balance);
   const [problem, setProblem] = createSignal("");
+  createEffect(() => {
+    if (props.open) {
+      setDate(props.date);
+      setBalance(props.balance);
+      setProblem("");
+    }
+  });
   return (
     <Dialog
       open={props.open}
       onOpenChange={(open) => {
-        if (open) {
-          setDate(props.date);
-          setBalance(props.balance);
-          setProblem("");
-        }
         props.onOpenChange(open);
       }}
       title="Edit the statement"
-      description="Correct the date or the ending balance. The transactions you ticked stay ticked when they still belong."
+      description="Correct the date or the ending balance. The transactions you cleared stay cleared when they still belong."
       footer={
         <>
           <DialogClose class="rt-button" data-variant="secondary" data-size="md">
@@ -448,6 +452,7 @@ function RecordScreen(props: {
   const report = createKeyedLoader(
     () => props.record.id,
     (id) => client.read("reconcile.report", { id }),
+    { peek: (id) => client.peek?.("reconcile.report", { id }) },
   );
   const outstanding = createMemo(() => {
     const read = report.value();

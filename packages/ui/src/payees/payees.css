@@ -238,7 +238,8 @@
   background: var(--rt-surface);
 }
 
-.rt-positioner:has(.rt-payees-formsheet) {
+.rt-positioner:has(.rt-payees-formsheet),
+.rt-inspector.rt-payees-formsheet {
   scroll-padding-bottom: 6rem;
 }
 

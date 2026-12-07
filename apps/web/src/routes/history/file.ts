@@ -22,7 +22,7 @@ const NOT_JOURNALS: Readonly<Record<string, string>> = {
 export function refuseJournal(file: Pick<File, "name" | "size">): string | null {
   if (file.size === 0) return "That file is empty.";
   if (file.size > MAX_UPLOAD_BYTES)
-    return "That file is larger than 16 MiB. Export it in parts, oldest first, and bring in each part.";
+    return "That file is larger than 16 MB. Export it in parts, oldest first, and bring in each part.";
   const dot = file.name.lastIndexOf(".");
   const kind = NOT_JOURNALS[dot === -1 ? "" : file.name.slice(dot).toLowerCase()];
   return kind

@@ -175,7 +175,7 @@ export function ImportPage() {
       />
 
       <Show when={workspaceReadOnly()}>
-        <Notice title={words.readOnlyTitle} tone="info">
+        <Notice title={words.readOnlyTitle} tone="calm">
           <p>{words.readOnlyBody}</p>
         </Notice>
       </Show>

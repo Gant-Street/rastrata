@@ -368,6 +368,23 @@ test("a workspace with as many accounts as it may have cannot connect another", 
   });
   await controller.load();
   expect(viewOf(controller.state)).toMatchObject({ atLimit: true, limit: 1, canConnect: true });
+
+  // Subscription-wide cap still marks atLimit even when this business has 0 connected accounts.
+  const other = harness({
+    connections: async () =>
+      ok({
+        available: true,
+        limit: 10,
+        connected: 10,
+        accounts: [],
+      }),
+  });
+  await other.controller.load();
+  expect(viewOf(other.controller.state)).toMatchObject({
+    atLimit: true,
+    limit: 10,
+    canConnect: true,
+  });
 });
 
 test("connecting opens the window that is a page of its own", async () => {

@@ -123,7 +123,7 @@ export function GateScreen(props: {
   // (if the network takes over a second, `#root:empty::after` shows the quiet top rule).
   return (
     <Show when={state().step !== "loading"}>
-      <main class="gate rt-theme" aria-live="polite">
+      <main class="gate rt-theme">
         <div class={state().step === "oauth" ? "gate-card oauth-card" : "gate-card"}>
           <Show when={state().step !== "oauth"}>
             <Logo class="gate-logo" height={17} />
@@ -650,7 +650,7 @@ function WorkspacesStep(props: {
             label="Business name"
             name="name"
             autocomplete="organization"
-            maxlength={80}
+            maxlength={120}
             aria-required="true"
           />
           <Show when={none()}>
@@ -737,6 +737,10 @@ function PasskeysSection(props: { readonly controller: PasskeysController }) {
     const current = state();
     return current.step === "failed" ? current.message : null;
   });
+  const [confirmRemove, setConfirmRemove] = createSignal<{
+    readonly id: string;
+    readonly name: string;
+  } | null>(null);
   return (
     <Show when={props.controller.available}>
       <div class="gate-section">
@@ -788,7 +792,7 @@ function PasskeysSection(props: { readonly controller: PasskeysController }) {
                           label="Remove"
                           aria-label={`Remove passkey ${passkey.name}`}
                           disabled={current().busy !== null}
-                          onClick={() => void props.controller.remove(passkey.id)}
+                          onClick={() => setConfirmRemove({ id: passkey.id, name: passkey.name })}
                         />
                       </li>
                     )}
@@ -803,6 +807,37 @@ function PasskeysSection(props: { readonly controller: PasskeysController }) {
                 disabled={current().busy === "removing"}
                 onClick={() => void props.controller.add()}
               />
+              <Show when={confirmRemove()}>
+                {(target) => (
+                  <Dialog
+                    open
+                    role="alertdialog"
+                    title="Remove passkey"
+                    description={`Remove ${target().name}? You can add it again later.`}
+                    onOpenChange={(open) => {
+                      if (!open) setConfirmRemove(null);
+                    }}
+                    footer={
+                      <>
+                        <DialogClose class="rt-button" data-variant="secondary" data-size="md">
+                          Cancel
+                        </DialogClose>
+                        <Button
+                          variant="danger"
+                          label="Remove passkey"
+                          pending={current().busy === "removing"}
+                          pendingLabel="Removing…"
+                          onClick={async () => {
+                            const id = target().id;
+                            await props.controller.remove(id);
+                            setConfirmRemove(null);
+                          }}
+                        />
+                      </>
+                    }
+                  />
+                )}
+              </Show>
             </>
           )}
         </Show>

@@ -10,7 +10,7 @@ export const historyWords = {
   descriptionReview: (fileName: string, unmapped: number): string | undefined =>
     unmapped > 0
       ? fileName
-        ? `${fileName} — Choose where unrecognized accounts should post.`
+        ? `${fileName}: choose where unrecognized accounts should post.`
         : "Choose where unrecognized accounts should post."
       : fileName || undefined,
   reviewTitle: (year: number | null) => (year !== null ? `Review ${year} import` : "Review import"),
@@ -143,9 +143,9 @@ export const historyWords = {
     done: "Done",
     tied: (date: string) => `Every account agrees with your old books as of ${date}.`,
     compared: (count: number, shown: string) =>
-      `${shown} ${count === 1 ? "account" : "accounts"} matched ($0.00 difference).`,
+      `${shown} ${count === 1 ? "account" : "accounts"} matched (no difference).`,
     otherMatched: (count: number, shown: string) =>
-      `${shown} other ${count === 1 ? "account matches" : "accounts match"} ($0.00 difference).`,
+      `${shown} other ${count === 1 ? "account matches" : "accounts match"} (no difference).`,
     differ: (count: number, shown: string) =>
       `${shown} ${count === 1 ? "account differs" : "accounts differ"} from your old books.`,
     differTable: "Accounts that differ",

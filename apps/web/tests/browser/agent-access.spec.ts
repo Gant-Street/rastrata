@@ -260,7 +260,7 @@ test("disconnecting is keyboard-operable, safe by default, asks nothing else, an
   );
   await expect(dialog.getByRole("textbox")).toHaveCount(0);
   // The safe choice has focus; Escape closes and returns focus to where it was.
-  await expect(dialog.getByRole("button", { name: "Keep it" })).toBeFocused();
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(disconnect).toBeFocused();

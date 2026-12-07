@@ -37,18 +37,19 @@ const probeTimeout = 3 * time.Second
 
 // serviceStatus is what the service says about the caller, or why it could not.
 type serviceStatus struct {
-	Endpoint      string   `json:"endpoint"`
-	Reachable     bool     `json:"reachable"`
-	Authenticated bool     `json:"authenticated"`
-	Credential    string   `json:"credential"`
-	Principal     string   `json:"principal,omitempty"`
-	TokenID       string   `json:"tokenId,omitempty"`
-	Label         string   `json:"label,omitempty"`
-	ExpiresAt     string   `json:"expiresAt,omitempty"`
-	Permissions   []string `json:"permissions,omitempty"`
-	OwnerAccess   string   `json:"ownerAccess,omitempty"`
-	ErrorCode     string   `json:"errorCode,omitempty"`
-	Notes         []string `json:"notes"`
+	Endpoint      string               `json:"endpoint"`
+	Reachable     bool                 `json:"reachable"`
+	Authenticated bool                 `json:"authenticated"`
+	Credential    string               `json:"credential"`
+	Principal     string               `json:"principal,omitempty"`
+	TokenID       string               `json:"tokenId,omitempty"`
+	Label         string               `json:"label,omitempty"`
+	ExpiresAt     string               `json:"expiresAt,omitempty"`
+	Permissions   []string             `json:"permissions,omitempty"`
+	OwnerAccess   string               `json:"ownerAccess,omitempty"`
+	ErrorCode     string               `json:"errorCode,omitempty"`
+	Notes         []string             `json:"notes"`
+	Billing       *api.BillingStanding `json:"-"`
 }
 
 const openNote = "Owner access is OPEN: any program running as you on this computer can use Rastrata without a token. An agent token limits an agent that uses it; it cannot stop a program that ignores it. Start the service with RASTRATA_OWNER_KEY_FILE to require the owner key. Even then, a program running as you can read that file, so on one computer the lock bounds a well-behaved agent configured with a token, not hostile software."
@@ -109,6 +110,7 @@ func lookAtService(ctx context.Context, o Options) serviceStatus {
 		return status
 	}
 	status.Reachable, status.Authenticated = true, true
+	status.Billing = client.BillingStanding()
 	status.Permissions = book.Permissions
 	status.OwnerAccess = "open"
 	if book.OwnerAccess != nil {

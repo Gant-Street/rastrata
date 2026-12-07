@@ -19,11 +19,16 @@ export function Tooltip(props: {
   children: (attrs: TriggerProps) => JSX.Element;
 }) {
   return (
-    <ArkTooltip.Root lazyMount unmountOnExit openDelay={props.openDelay ?? 150}>
+    <ArkTooltip.Root
+      lazyMount
+      unmountOnExit
+      openDelay={props.openDelay ?? 150}
+      positioning={{ strategy: "fixed", gutter: 6, flip: true }}
+    >
       <ArkTooltip.Trigger asChild={(attrs) => props.children(attrs as unknown as TriggerProps)} />
       <FloatingPortal>
         <ArkTooltip.Positioner>
-          <ArkTooltip.Content class="rt-tooltip">{props.content}</ArkTooltip.Content>
+          <ArkTooltip.Content class="rt-tooltip rt-theme">{props.content}</ArkTooltip.Content>
         </ArkTooltip.Positioner>
       </FloatingPortal>
     </ArkTooltip.Root>

@@ -83,6 +83,7 @@ test("transactions ready to post are said too, and when they are all there is th
   const only = rows(homeFacts({ inbox: inbox({ postable: 2, drafted: 2, total: 40 }) }));
   expect(only[0]?.text).toBe("2 transactions are ready to post.");
   expect(only[0]?.verb).toBe("Post");
+  expect(only[0]?.href).toBe("/inbox?tab=ready");
 });
 
 test("what stands in the way of closing the month, and has no row of its own, is one row that opens Close the books", () => {
@@ -781,4 +782,154 @@ test("it comes after what is wrong and before what is coming due, and a new book
   });
   expect(needsYou(fresh).isNew).toBe(true);
   expect(ids(fresh)).toEqual([]);
+});
+
+test("hosted bank connections needing re-auth, booking, or with held items appear in Needs you", () => {
+  const inactive = rows(
+    homeFacts({
+      banks: ok({
+        accounts: [
+          {
+            id: "fca_1",
+            institution: "Chase",
+            name: "Business Checking",
+            last4: "4242",
+            kind: "checking",
+            state: "inactive",
+            attention: "Reconnect to resume syncing.",
+            booking: {
+              ledgerAccountId: "acct-1",
+              ledgerAccount: "1000 Checking",
+              startOn: "2026-01-01",
+              bookedAt: "2026-01-01T00:00:00Z",
+            },
+            lastReceivedAt: null,
+            queuedLines: 0,
+          },
+        ],
+        held: [],
+        heldCount: 0,
+      }),
+    }),
+  );
+  expect(inactive).toEqual([
+    {
+      id: "banks",
+      tone: "problem",
+      text: "Your bank connection needs attention.",
+      verb: "Fix it",
+      href: "/settings/banks",
+    },
+  ]);
+
+  const unbooked = rows(
+    homeFacts({
+      banks: ok({
+        accounts: [
+          {
+            id: "fca_2",
+            institution: "Mercury",
+            name: "Checking",
+            last4: "1234",
+            kind: "checking",
+            state: "active",
+            attention: null,
+            booking: null,
+            lastReceivedAt: null,
+            queuedLines: 0,
+          },
+        ],
+        held: [],
+        heldCount: 0,
+      }),
+    }),
+  );
+  expect(unbooked[0]?.id).toBe("banks");
+  expect(unbooked[0]?.tone).toBe("attention");
+  expect(unbooked[0]?.href).toBe("/settings/banks");
+});
+
+test("Home Needs you carries calm trial progression for the billing owner without duplicating read-only or past-due banners", () => {
+  const standing = (
+    patch: Partial<{
+      role: "owner" | "accountant";
+      billingOwner: boolean;
+      state: "trialing" | "read_only" | "active" | "past_due";
+      daysLeft: number | null;
+      trialEndsAt: string | null;
+    }> = {},
+  ) => ({
+    id: "wsp_0000000001",
+    name: "Willow Lane Studio LLC",
+    role: patch.role ?? ("owner" as const),
+    state: "ready" as const,
+    billingOwner: patch.billingOwner ?? true,
+    billing: {
+      state: patch.state ?? ("trialing" as const),
+      daysLeft: patch.daysLeft === undefined ? 24 : patch.daysLeft,
+      trialEndsAt: patch.trialEndsAt === undefined ? "2027-01-05T12:00:00.000Z" : patch.trialEndsAt,
+      readOnly: patch.state === "read_only",
+      plan: null,
+      periodEnd: null,
+      cancelAtPeriodEnd: false,
+    },
+  });
+
+  const busyFacts = homeFacts({
+    inbox: inbox({ toReview: 6, new: 6, total: 36 }),
+  });
+
+  // Days 11-30: zero billing rows on Home (pure financial workspace).
+  expect(needsYou(busyFacts, standing({ daysLeft: 24 })).rows.map((r) => r.id)).toEqual(["review"]);
+
+  // Days 4-10: calm info row beneath accounting items.
+  const mid = needsYou(busyFacts, standing({ daysLeft: 7 }));
+  expect(mid.rows.map((r) => r.id)).toEqual(["review", "billing-trial"]);
+  expect(mid.rows[1]).toMatchObject({
+    id: "billing-trial",
+    tone: "info",
+    verb: "Subscribe",
+    href: "/settings/billing",
+  });
+  expect(mid.rows[1]?.text).toContain("Your free trial ends on");
+
+  // Days 1-3: top Penguin Orange attention row above accounting items.
+  const urgent = needsYou(busyFacts, standing({ daysLeft: 2 }));
+  expect(urgent.rows.map((r) => r.id)).toEqual(["billing-trial", "review"]);
+  expect(urgent.rows[0]).toEqual({
+    id: "billing-trial",
+    tone: "attention",
+    text: "2 days left in your free trial.",
+    verb: "Subscribe",
+    href: "/settings/billing",
+  });
+  expect(needsYou(busyFacts, standing({ daysLeft: 1 })).rows[0]?.text).toBe(
+    "Your free trial ends tomorrow.",
+  );
+
+  // Empty new book still surfaces the trial row in the final 10 days.
+  const emptyBook = homeFacts({
+    inbox: inbox({ total: 0, posted: 0, excluded: 0 }),
+    closing: checklist({ hasHistory: false }),
+  });
+  expect(needsYou(emptyBook, standing({ daysLeft: 2 })).rows.map((r) => r.id)).toEqual([
+    "billing-trial",
+  ]);
+
+  // Read-only, past-due, active, non-owner, or non-billing-owner: zero duplication on Home.
+  expect(
+    needsYou(busyFacts, standing({ state: "read_only", daysLeft: null })).rows.map((r) => r.id),
+  ).toEqual(["review"]);
+  expect(
+    needsYou(busyFacts, standing({ state: "past_due", daysLeft: null })).rows.map((r) => r.id),
+  ).toEqual(["review"]);
+  expect(
+    needsYou(busyFacts, standing({ state: "active", daysLeft: null })).rows.map((r) => r.id),
+  ).toEqual(["review"]);
+  expect(
+    needsYou(busyFacts, standing({ daysLeft: 2, role: "accountant" })).rows.map((r) => r.id),
+  ).toEqual(["review"]);
+  expect(
+    needsYou(busyFacts, standing({ daysLeft: 2, billingOwner: false })).rows.map((r) => r.id),
+  ).toEqual(["review"]);
 });

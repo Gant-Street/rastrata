@@ -37,12 +37,14 @@ import {
   type LoadEvidence,
 } from "../accounting/evidence-display";
 import { EvidenceViewerDialog, type EvidenceViewerTarget } from "../accounting/evidence-viewer";
+import { FieldError } from "../field";
 import { FileField } from "../file-field";
 import { Ellipsis, FileText, X } from "../icons";
 import { Details } from "../kit";
 import { UiLink } from "../kit/link";
 import { Notice } from "../notice";
 import { FloatingPortal } from "../portal";
+import { PageSkeleton } from "../skeleton";
 import { SelectField } from "../select-field";
 import { TextArea, TextField } from "../text-field";
 import { undoWords } from "../entries/words";
@@ -194,13 +196,18 @@ function Facts(props: {
 
       <Show
         when={
-          !props.open ||
+          (!props.open && props.detail.item.status !== "posted") ||
           Boolean(props.detail.item.coveredBy) ||
           Boolean(props.detail.item.reconciled)
         }
       >
         <div class="rt-inbox-chips">
-          <Show when={!props.open || props.detail.item.coveredBy}>
+          <Show
+            when={
+              (!props.open && props.detail.item.status !== "posted") ||
+              Boolean(props.detail.item.coveredBy)
+            }
+          >
             <StatusChip
               status={props.detail.item.status}
               covered={Boolean(props.detail.item.coveredBy)}
@@ -315,11 +322,12 @@ function Record(props: {
   accounts: readonly AccountOption[];
   heading: string;
 }) {
+  const headingId = createUniqueId();
   const name = (id: string) => nameOfAccount(props.accounts, id);
   const role = (id: string) => props.accounts.find((account) => account.value === id)?.role;
   return (
-    <section class="rt-inbox-record" aria-labelledby="rt-inbox-record">
-      <h3 id="rt-inbox-record" class="rt-inbox-label">
+    <section class="rt-inbox-record" aria-labelledby={headingId}>
+      <h3 id={headingId} class="rt-inbox-label">
         {props.heading}
       </h3>
       <ul class="rt-inbox-effects">
@@ -549,6 +557,9 @@ export function InboxDetail(props: {
   >([]);
   const [uploadingFile, setUploadingFile] = createSignal(false);
   const [uploadError, setUploadError] = createSignal<string | null>(null);
+  const uploadErrorId = createUniqueId();
+  const [businessPctError, setBusinessPctError] = createSignal<string | null>(null);
+  const [enrichmentOpen, setEnrichmentOpen] = createSignal(false);
   const [parts, setParts] = createSignal<readonly SplitPart[]>([
     { accountId: "", amount: "" },
     { accountId: "", amount: "" },
@@ -593,6 +604,8 @@ export function InboxDetail(props: {
         setExternalRef("");
         setTaxTag("");
         setBusinessPct("");
+        setBusinessPctError(null);
+        setEnrichmentOpen(false);
         setStagedFiles([]);
         setUploadError(null);
         setParts([
@@ -668,11 +681,16 @@ export function InboxDetail(props: {
     let parsedPct: number | undefined;
     if (rawPct !== "") {
       const n = Number(rawPct);
-      if (/^\d{1,3}$/.test(rawPct) && n >= 0 && n <= 100) parsedPct = n;
-      else {
-        setUploadError("Business use must be a whole number from 0 to 100.");
+      if (/^\d{1,3}$/.test(rawPct) && n >= 0 && n <= 100) {
+        parsedPct = n;
+        setBusinessPctError(null);
+      } else {
+        setBusinessPctError("Business use must be a whole number from 0 to 100.");
+        setEnrichmentOpen(true);
         return;
       }
+    } else {
+      setBusinessPctError(null);
     }
     const files = stagedFiles();
     const enrichment = {
@@ -759,7 +777,7 @@ export function InboxDetail(props: {
         <p class="rt-inbox-muted">{words.detailNone}</p>
       </Show>
       <Show when={props.state === "loading"}>
-        <p role="status">{words.detailLoading}</p>
+        <PageSkeleton shape="form" label={words.detailLoading} />
       </Show>
       <Show when={props.state === "error"}>
         <div role="alert">
@@ -780,15 +798,14 @@ export function InboxDetail(props: {
                 </span>
               </div>
               <Show when={props.onClose}>
-                <button
-                  type="button"
-                  class="rt-inbox-detail-close"
-                  aria-label={words.closeDetail}
-                  title={words.closeDetail}
+                <Button
+                  variant="quiet"
+                  size="sm"
+                  iconOnly
+                  label={words.closeDetail}
+                  icon={<X aria-hidden="true" />}
                   onClick={() => props.onClose?.()}
-                >
-                  <X aria-hidden="true" />
-                </button>
+                />
               </Show>
             </div>
 
@@ -976,7 +993,12 @@ export function InboxDetail(props: {
                     )}
                   </Show>
                   <div class="rt-inbox-enrichment">
-                    <Details summary={words.noteOrReceipt} plain>
+                    <Details
+                      summary={words.noteOrReceipt}
+                      plain
+                      open={enrichmentOpen()}
+                      onOpenChange={setEnrichmentOpen}
+                    >
                       <div class="rt-inbox-enrichment-fields">
                         <TextArea
                           label={words.narration}
@@ -1008,7 +1030,11 @@ export function InboxDetail(props: {
                           inputMode="numeric"
                           value={businessPct()}
                           placeholder="100"
-                          onInput={(event) => setBusinessPct(event.currentTarget.value)}
+                          error={businessPctError() ?? undefined}
+                          onInput={(event) => {
+                            setBusinessPct(event.currentTarget.value);
+                            if (businessPctError()) setBusinessPctError(null);
+                          }}
                         />
                         <Show when={props.onUploadEvidence}>
                           <FileField
@@ -1045,11 +1071,7 @@ export function InboxDetail(props: {
                           </ul>
                         </Show>
                         <Show when={uploadError()}>
-                          {(msg) => (
-                            <p class="rt-field-error" role="alert">
-                              {msg()}
-                            </p>
-                          )}
+                          {(msg) => <FieldError id={uploadErrorId}>{msg()}</FieldError>}
                         </Show>
                       </div>
                     </Details>

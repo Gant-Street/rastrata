@@ -153,6 +153,13 @@ export const homeWords = {
       verb: "See agents",
     },
 
+    billing: {
+      endingSoon: (date: string): string => `Your free trial ends on ${date}.`,
+      lastDays: (days: number): string =>
+        days === 1 ? "Your free trial ends tomorrow." : `${days} days left in your free trial.`,
+      verb: "Subscribe",
+    },
+
     /** What others changed since you last looked: the makers are named, most first. */
     changes: {
       text: (changes: number, makers: readonly string[]): string =>

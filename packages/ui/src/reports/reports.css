@@ -501,6 +501,20 @@
   box-shadow: 1px 0 0 var(--rt-divider);
 }
 
+.rt-statement[data-wide] tbody tr:hover th {
+  background: var(--rt-hover);
+}
+
+@media (max-width: 40rem) {
+  .rt-statement[data-wide] tbody th[scope="row"],
+  .rt-statement[data-wide] tfoot th[scope="row"],
+  .rt-statement[data-wide] thead th:first-child {
+    min-width: 8.5rem;
+    max-width: 10.5rem;
+    overflow-wrap: anywhere;
+  }
+}
+
 /* The total row is set large for one column of figures; with a column for each month it would make
    every column wider than its figures need. */
 .rt-table.rt-statement[data-wide] tfoot th,
@@ -646,6 +660,7 @@
   }
 
   .rt-statement,
+  .rt-statement[data-wide],
   .rt-ledger {
     min-width: 0;
   }

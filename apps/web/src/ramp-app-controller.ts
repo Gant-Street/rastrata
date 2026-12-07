@@ -49,7 +49,7 @@ export function rampProblemText(code: string | null): string | null {
     case "workspace_read_only":
       return "These books are read-only until a subscription starts.";
     case "plugin_disabled":
-      return "Ramp syncing is paused in plugin settings.";
+      return "Ramp syncing is currently paused.";
     case "ramp_rate_limited":
       return "Ramp asked Rastrata to slow down. It will try again automatically.";
     default:
@@ -62,7 +62,7 @@ export const RAMP_BACK_NOTICES: Readonly<Record<string, RampAppNotice>> = {
   cancelled: { tone: "info", text: "Ramp was not connected." },
   expired: {
     tone: "problem",
-    text: "The Ramp connection timed out. Press Connect Ramp to try again.",
+    text: "The Ramp connection timed out. Try connecting Ramp again.",
   },
   other_account: {
     tone: "problem",
@@ -70,7 +70,7 @@ export const RAMP_BACK_NOTICES: Readonly<Record<string, RampAppNotice>> = {
   },
   other_mode: {
     tone: "problem",
-    text: "These books hold the other Ramp environment (sandbox vs live). Add a separate business.",
+    text: "These books use the other Ramp mode (test vs live). Add a separate business.",
   },
   signin: { tone: "problem", text: "Sign in to connect Ramp." },
   unavailable: { tone: "problem", text: "Connecting Ramp is not available yet." },

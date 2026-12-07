@@ -25,7 +25,7 @@ import {
   type RowAction,
   type TransactionDrawerPreview,
 } from "@rastrata/ui";
-import { For, Show, createEffect, createMemo, createSignal } from "solid-js";
+import { Show, createEffect, createMemo, createSignal } from "solid-js";
 import type { ApplicationInputs, ApplicationOutputs } from "@rastrata/application/client-contracts";
 import { AppLink, useGoTo } from "../app-link";
 import { BrowserApplicationClient } from "../application-client";
@@ -429,39 +429,6 @@ export function JournalPage() {
             >
               {(current) => (
                 <>
-                  <Show when={current().drafts.length > 0}>
-                    <section aria-label={w.draftsLabel} class="saved-drafts">
-                      <h2>{w.draftsTitle}</h2>
-                      <ul>
-                        <For each={current().drafts}>
-                          {(draft) => {
-                            const entry = () =>
-                              current().entries.find((item) => item.id === draft.id);
-                            return (
-                              <li>
-                                <AppLink
-                                  href={`/journal/new?draft=${encodeURIComponent(draft.id)}`}
-                                >
-                                  {formatTransactionDescription(
-                                    entry()?.description?.trim() ||
-                                      entry()?.reference ||
-                                      w.untitledDraft,
-                                  )}
-                                </AppLink>{" "}
-                                <span>
-                                  {draft.status === "posting"
-                                    ? w.draftPosting
-                                    : draft.status === "rejected"
-                                      ? w.draftRejected
-                                      : w.draftUnposted}
-                                </span>
-                              </li>
-                            );
-                          }}
-                        </For>
-                      </ul>
-                    </section>
-                  </Show>
                   <ReverseEntryDialog controller={reverse} client={client} />
                   <Show when={change.open()}>
                     <ChangeAccountDialog

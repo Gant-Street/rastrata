@@ -232,7 +232,7 @@ export function RuleList(props: {
                                       : words.usageUnavailable
                                   }
                                 >
-                                  <span aria-hidden="true">–</span>
+                                  <span aria-hidden="true">—</span>
                                   <span class="rt-sr-only">
                                     {props.usage === "loading"
                                       ? words.usageLoading

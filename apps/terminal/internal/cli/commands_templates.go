@@ -104,7 +104,7 @@ func runSetup(r Runner, ctx context.Context, o Options, c *api.Client) int {
 	}
 	r.announceRetained(o, opID, "book.configure")
 	resp, err := c.Call(ctx, "book.configure", document, opID)
-	if err == nil {
+	if err == nil && !o.Quiet {
 		fmt.Fprintf(r.Diagnostics, "Set up %s (%s, %s basis, books start %s, %d accounts).\n", plain(name), currency, detail.Basis, booksStartOn, len(detail.Accounts))
 	}
 	return r.result(o, resp, err, "")

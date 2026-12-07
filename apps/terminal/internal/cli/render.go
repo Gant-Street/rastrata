@@ -39,24 +39,25 @@ func renderConciseHelp(t ledgerTheme, o Options) string {
 	}
 
 	writeGroup("GETTING STARTED", []item{
-		{"login", "Sign in through your browser and connect this folder"},
-		{"logout", "Sign out and remove a connected business from this computer"},
-		{"status", "Check which business and account are signed in"},
+		{"login", "Sign in through your browser and connect this folder (also: logout)"},
+		{"status", "Check signed-in business and access (also: whoami, workspaces)"},
 		{"connect", "Connect with a one-time code from agent settings"},
-		{"workspaces", "List connected businesses and show the active one"},
+		{"setup", "Initialize a new book from a US chart template"},
 		{"tui", "Open the interactive terminal ledger"},
 	})
 	writeGroup("DAILY BOOKS", []item{
-		{"book", "View or update business setup and preferences"},
+		{"book", "View or update business setup, legal details, and preferences"},
+		{"import", "Import statements (also: banks, stripe, xero, history)"},
 		{"inbox", "Review, categorize, and post imported transactions"},
-		{"accounts", "List, create, or change chart of accounts"},
+		{"accounts", "List, create, change, or tag chart of accounts"},
+		{"journal", "Browse, prepare, post, or reverse entries (also: drafts, periods)"},
 		{"rules", "Automate categorization rules and classifier"},
 		{"reconcile", "Reconcile bank and card accounts to statements"},
 	})
 	writeGroup("REPORTS & TAX", []item{
-		{"reports", "Trial balance, profit & loss, balance sheet, cash flow"},
+		{"reports", "Financial statements, cash flow, variance (also: activity, changes)"},
 		{"payees", "Manage payees and spending totals"},
-		{"tax", "Tax schedules, 1099 vendors, and CPA packets"},
+		{"tax", "Tax schedules, 1099 vendors, sales tax, and CPA packets"},
 	})
 	cliItems := []item{
 		{"agent", "Set up agent instructions, read guide, check status"},
@@ -189,6 +190,10 @@ func renderTextResult(t ledgerTheme, o Options, data json.RawMessage, statement 
 		rendered, ok = renderPluginDetailText(t, data)
 	case first == "export" && second == "list":
 		rendered, ok = renderExportListText(t, data)
+	case first == "banks" && second == "status":
+		rendered, ok = renderBanksStatusText(t, data)
+	case first == "members" && second == "list":
+		rendered, ok = renderMembersListText(t, data)
 	case first == "templates" && second == "list":
 		rendered, ok = renderTemplatesListText(t, data)
 	case first == "workspaces":
@@ -392,8 +397,8 @@ func renderInboxListText(t ledgerTheme, data json.RawMessage) (string, bool) {
 		return b.String(), true
 	}
 
-	headers := []string{"DATE", "DESCRIPTION", "AMOUNT", "STATE"}
-	rightCols := map[int]bool{2: true}
+	headers := []string{"ID", "DATE", "DESCRIPTION", "AMOUNT", "STATE"}
+	rightCols := map[int]bool{3: true}
 	attentionRows := map[int]bool{}
 	rows := make([][]string, 0, len(page.Items))
 	for i, item := range page.Items {
@@ -413,8 +418,9 @@ func renderInboxListText(t ledgerTheme, data json.RawMessage) (string, bool) {
 			state = "■ " + state
 		}
 		rows = append(rows, []string{
+			cleanText(item.ID),
 			cleanText(item.Line.Date),
-			shadowClip(desc, 42),
+			shadowClip(desc, 34),
 			amt,
 			state,
 		})
@@ -1120,6 +1126,10 @@ func renderHostedStatusText(t ledgerTheme, data json.RawMessage) (string, bool) 
 	if err := json.Unmarshal(data, &st); err != nil || st.Endpoint == "" {
 		return "", false
 	}
+	return renderHostedStatusReport(t, st), true
+}
+
+func renderHostedStatusReport(t ledgerTheme, st hostedStatus) string {
 	rule := t.topRule()
 	state := "Connected"
 	switch {
@@ -1160,12 +1170,33 @@ func renderHostedStatusText(t ledgerTheme, data json.RawMessage) (string, bool) 
 	if day := longDay(st.ExpiresAt); day != "" {
 		pairs = append(pairs, [2]string{"Expires", day})
 	}
+	if st.Authenticated && st.Billing != nil {
+		billingURL := st.Billing.BillingURL
+		if billingURL == "" {
+			billingURL = strings.TrimRight(st.Endpoint, "/") + "/settings/billing"
+		}
+		switch st.Billing.State {
+		case "trialing":
+			if st.Billing.DaysLeft != nil && *st.Billing.DaysLeft <= 3 {
+				days := *st.Billing.DaysLeft
+				label := fmt.Sprintf("%d days left", days)
+				if days == 1 {
+					label = "Ends tomorrow"
+				}
+				pairs = append(pairs, [2]string{"Trial", t.attentionCell(label) + "  " + t.link(billingURL)})
+			}
+		case "read_only":
+			pairs = append(pairs, [2]string{"Billing", t.attentionCell("View-only") + "  " + t.link(billingURL)})
+		case "past_due":
+			pairs = append(pairs, [2]string{"Billing", t.attentionCell("Payment failed") + "  " + t.link(billingURL)})
+		}
+	}
 	var b strings.Builder
 	b.WriteString(t.renderKV(heading, subtitle, rule, pairs))
 	if !st.Authenticated {
 		b.WriteString("\n\n" + t.muted.Render("Run rastrata login to sign in."))
 	}
-	return b.String(), true
+	return b.String()
 }
 
 func renderAgentStatusText(t ledgerTheme, data json.RawMessage) (string, bool) {

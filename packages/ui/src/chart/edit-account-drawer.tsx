@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show, type JSX } from "solid-js";
 import { CheckField } from "../accounting-controls";
 import { chartWords } from "../accounting/chart-words";
 import { Button } from "../button";
@@ -40,6 +40,13 @@ export function EditAccountDrawer(props: EditAccountDrawerProps): JSX.Element {
   const problems = createMemo(() => editAccountProblems(v(), props.account));
   const [asked, setAsked] = createSignal(false);
   const [advancedOpen, setAdvancedOpen] = createSignal(false);
+  createEffect(() => {
+    if (!props.open) {
+      setAsked(false);
+      setAdvancedOpen(false);
+    }
+  });
+  const dirty = () => v().name.trim() !== props.account.name || v().close || review();
   let nameInput: HTMLInputElement | undefined;
   const submit = () => {
     const found = problems();
@@ -65,6 +72,7 @@ export function EditAccountDrawer(props: EditAccountDrawerProps): JSX.Element {
     <Dialog
       open={props.open}
       placement="end"
+      closeOnInteractOutside={!dirty() && !working()}
       title={w.title}
       description={w.description}
       closeLabel={w.close}

@@ -16,6 +16,7 @@
     "./password-field": "./src/password-field.tsx",
     "./pin-field": "./src/pin-field.tsx",
     "./dialog": "./src/dialog.tsx",
+    "./icons": "./src/icons.ts",
     "./logo": "./src/brand/logo.tsx",
     "./text-field": "./src/text-field.tsx",
     "./agent/oauth-consent": "./src/agent/oauth-consent.tsx",

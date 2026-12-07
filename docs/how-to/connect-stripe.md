@@ -116,7 +116,7 @@ rastrata stripe payouts
 
 `status` compares Stripe's own balance (available plus pending) with what Rastrata knows is in Stripe
 and not yet paid out, and explains any difference. `payouts` shows each payout, how it is booked,
-whether the transactions Stripe lists for it add up to the payout amount to the cent, and whether a
+whether the transactions Stripe lists for it add up to the exact payout amount, and whether a
 bank deposit has been matched to it (`--filter unmatched` lists the ones still waiting). A payout
 that does not add up is reported and never booked.
 

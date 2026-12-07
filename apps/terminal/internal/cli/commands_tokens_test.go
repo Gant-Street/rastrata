@@ -111,12 +111,12 @@ func TestTokensCreateSendsTheChosenAccessAndShowsTheSecretOnceOnlyOnStdout(t *te
 	}
 }
 
-func TestTokensCreateDefaultsToReadAndDraftAndSaysSo(t *testing.T) {
+func TestTokensCreateDefaultsToAutoAndSaysSo(t *testing.T) {
 	var sent []tokenRequest
 	endpoint := tokensServer(t, &sent, 200, "")
 	exit, _, diagnostics, _ := runTokens(t, endpoint, "tokens", "create", "--label", "Agent")
 	permissions, _ := json.Marshal(sent[0].Input["permissions"])
-	if exit != 0 || string(permissions) != `["read","draft"]` || !strings.Contains(diagnostics, "default for an agent") {
+	if exit != 0 || string(permissions) != `["read","draft","post","configure","correct","close"]` || !strings.Contains(diagnostics, "default for an agent") {
 		t.Fatalf("exit %d permissions %s diagnostics %s", exit, permissions, diagnostics)
 	}
 	if _, has := sent[0].Input["expiresInDays"]; has {

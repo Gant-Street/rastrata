@@ -109,7 +109,7 @@
   min-height: 1.75rem;
   padding: 0.2rem 0.65rem;
   font-size: 0.75rem;
-  border-radius: var(--rt-radius-full);
+  border-radius: var(--rt-radius-control);
   background: var(--rt-surface);
   white-space: normal;
   overflow-wrap: anywhere;
@@ -219,6 +219,10 @@
   color: var(--rt-text);
 }
 
+.rt-register-state {
+  margin-top: 0.2rem;
+}
+
 .rt-register-reference {
   font-variant-numeric: tabular-nums;
 }
@@ -273,6 +277,7 @@
   background: var(--rt-paper);
   border: 1px solid var(--rt-sheet-border);
   border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
 }
 
 .entry-workpaper h2 {
@@ -288,6 +293,7 @@
   background: var(--rt-paper);
   border: 1px solid var(--rt-sheet-border);
   border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
   display: flex;
   flex-direction: column;
   gap: 0.875rem;
@@ -811,11 +817,11 @@
   padding: clamp(1rem, 3vw, 1.75rem);
   border-radius: 0;
   border-top: 0;
-  border-right: 0;
+  border-inline-end: 0;
   border-bottom: 0;
   /* A sheet at the side floats over the page: a pale line at its edge and a soft shadow. */
   border-inline-start: 1px solid var(--rt-border-subtle);
-  box-shadow: -16px 0 48px color-mix(in srgb, #000 16%, transparent);
+  box-shadow: var(--rt-shadow-xl);
   overflow-y: auto;
   overflow-x: hidden;
 }
@@ -1146,16 +1152,9 @@
   }
 }
 
-.rt-inspector:dir(rtl) {
-  box-shadow: 16px 0 48px color-mix(in srgb, #000 16%, transparent);
-}
-
 @media (max-width: 480px) {
   .rt-inspector {
-    border-inline-start-width: 6px;
-    box-shadow: none;
-  }
-  .rt-inspector:dir(rtl) {
+    border-inline-start: 0;
     box-shadow: none;
   }
   .rt-inspector .rt-table th,
@@ -1841,17 +1840,10 @@
   font-weight: 700;
 }
 
-.rt-entry-flag {
-  padding: 0.125rem 0.5rem;
-  border: 1px solid var(--rt-ink);
+.rt-entry-balanced {
   font: 500 0.6875rem / 1.4 var(--rt-mono);
   letter-spacing: var(--rt-label-tracking);
   text-transform: uppercase;
-  color: var(--rt-muted);
-}
-
-.rt-entry-flag[data-balanced] {
-  border-color: var(--rt-muted);
   color: var(--rt-muted);
 }
 

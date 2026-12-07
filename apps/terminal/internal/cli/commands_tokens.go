@@ -115,8 +115,10 @@ func runTokensCreate(r Runner, ctx context.Context, o Options, c *api.Client) in
 		}
 		permissions = chosen
 	default:
-		permissions = agentkit.TokenPresets["draft"]
-		fmt.Fprintln(r.Diagnostics, "No access chosen: creating the token with read and draft, the default for an agent. Use --preset or --permissions to choose.")
+		permissions = agentkit.TokenPresets["auto"]
+		if !o.Quiet {
+			fmt.Fprintln(r.Diagnostics, "No access chosen: creating the token with auto (full bookkeeping access), the default for an agent. Use --preset or --permissions to choose.")
+		}
 	}
 	input := map[string]any{"label": label, "permissions": permissions}
 	if raw, given := o.Flags["expires-in-days"]; given {
@@ -126,13 +128,15 @@ func runTokensCreate(r Runner, ctx context.Context, o Options, c *api.Client) in
 		}
 		input["expiresInDays"] = days
 	}
-	for _, permission := range permissions {
-		if permission == "close" {
-			fmt.Fprintln(r.Diagnostics, "This token holds close: the agent can finish reconciliations and close accounting periods. Every change is logged, and the token still cannot create or revoke tokens.")
-			break
+	if !o.Quiet {
+		for _, permission := range permissions {
+			if permission == "close" {
+				fmt.Fprintln(r.Diagnostics, "This token holds close: the agent can finish reconciliations and close accounting periods. Every change is logged, and the token still cannot create or revoke tokens.")
+				break
+			}
 		}
+		fmt.Fprintln(r.Diagnostics, "The token is shown once, in this command's output. Give it to the agent as RASTRATA_TOKEN; do not save it in a file in your project. If you lose it, revoke it and create another.")
 	}
-	fmt.Fprintln(r.Diagnostics, "The token is shown once, in this command's output. Give it to the agent as RASTRATA_TOKEN; do not save it in a file in your project. If you lose it, revoke it and create another.")
 	return agentCall(r, ctx, o, c, "tokens.create", input)
 }
 

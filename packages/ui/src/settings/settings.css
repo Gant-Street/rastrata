@@ -274,6 +274,7 @@
   margin: 0;
   background: var(--rt-paper);
   border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
   box-shadow: var(--rt-shadow-sheet);
 }
 
@@ -311,6 +312,13 @@
 .rt-theme .rt-settings-more a:hover::after {
   border-color: var(--rt-ink);
   transform: translateX(2px) rotate(45deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rt-theme .rt-settings-more a,
+  .rt-theme .rt-settings-more a::after {
+    transition: none;
+  }
 }
 
 /* ---- Facts ------------------------------------------------------------------------------------------- */
@@ -443,6 +451,13 @@
 
 .rt-connection-head h2 {
   font-size: 1.375rem;
+}
+
+.rt-connection-status {
+  color: var(--rt-muted);
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
 }
 
 .rt-connection p {

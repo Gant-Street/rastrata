@@ -186,7 +186,7 @@
 
 .rt-bankfeed-link {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   gap: var(--rt-space-4) var(--rt-space-6);
   align-items: start;
 }

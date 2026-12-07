@@ -50,7 +50,18 @@ export function Dialog(props: DialogProps) {
       <ArkDialog.Positioner
         class={`rt-positioner${props.placement === "end" ? " rt-inspector-positioner" : ""}`}
       >
-        <ArkDialog.Content class={`rt-dialog rt-theme ${props.class ?? ""}`.trim()}>
+        <ArkDialog.Content
+          class={[
+            "rt-dialog",
+            "rt-theme",
+            props.placement === "end" && !props.class?.includes("rt-inspector")
+              ? "rt-inspector"
+              : "",
+            props.class ?? "",
+          ]
+            .filter(Boolean)
+            .join(" ")}
+        >
           <Show when={props.lead}>
             <div class="rt-dialog-lead">{props.lead}</div>
           </Show>

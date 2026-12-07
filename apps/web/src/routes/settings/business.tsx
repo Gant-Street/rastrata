@@ -50,7 +50,10 @@ export function BusinessPage() {
                 when={context().permissions.includes("configure") && !workspaceReadOnly()}
                 fallback={
                   <>
-                    <Notice title={words.readOnly} tone="info">
+                    <Notice
+                      title={workspaceReadOnly() ? words.readOnlyUnpaidTitle : words.readOnly}
+                      tone={workspaceReadOnly() ? "calm" : "info"}
+                    >
                       <p>{workspaceReadOnly() ? words.readOnlyUnpaid : words.readOnlyBody}</p>
                     </Notice>
                     <BookFacts

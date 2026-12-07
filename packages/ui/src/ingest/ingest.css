@@ -519,6 +519,13 @@
   gap: var(--rt-space-2);
 }
 
+.rt-inbox-status-plain {
+  color: var(--rt-muted);
+  font: 500 0.75rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+}
+
 .rt-inbox-flags {
   display: grid;
   gap: 0.125rem;

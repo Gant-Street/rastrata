@@ -80,8 +80,10 @@ func main() {
 		},
 		TUIWithOptions: func(client *api.Client, opts cli.TUIRunOptions) error {
 			return tui.RunWithOptions(ctx, client, tui.Options{
-				ReloadClient: opts.ReloadClient,
-				BusinessName: opts.BusinessName,
+				ReloadClient:  opts.ReloadClient,
+				BusinessName:  opts.BusinessName,
+				NoColor:       opts.NoColor,
+				NoConnections: opts.NoConnections,
 			})
 		},
 	}

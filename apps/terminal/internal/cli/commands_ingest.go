@@ -294,6 +294,19 @@ func runInboxCategorize(r Runner, ctx context.Context, o Options, c *api.Client)
 		return inboxUsage(r, o, "choose either --account or --split", usage)
 	}
 	if hasAccount {
+		if looksLikeAccountName(account) {
+			resolved, found, err := resolveAccountByRef(ctx, c, account)
+			if err != nil {
+				if strings.Contains(err.Error(), "more than one account matches") {
+					return inboxUsage(r, o, err.Error(), usage)
+				}
+				return r.result(o, api.Response{}, err, "")
+			}
+			if !found {
+				return r.localError(o, "account_not_found", "No account matches "+account+"; run accounts list to find it", 3)
+			}
+			account = resolved.ID
+		}
 		input["accountId"] = account
 	} else {
 		splits := []map[string]any{}

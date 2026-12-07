@@ -35,10 +35,38 @@ const hostedDomain = "rastrata.com"
 // refreshBefore is how long before a token ends the command asks for the next.
 const refreshBefore = 30 * time.Second
 
+// BillingStanding is optional hosted account standing returned alongside an exchanged agent token.
+type BillingStanding struct {
+	State       string `json:"state"`
+	DaysLeft    *int   `json:"daysLeft,omitempty"`
+	TrialEndsAt string `json:"trialEndsAt,omitempty"`
+	ReadOnly    bool   `json:"readOnly"`
+	BillingURL  string `json:"billingUrl,omitempty"`
+}
+
 type exchanged struct {
 	mutex   sync.Mutex
 	token   string
 	expires time.Time
+	billing *BillingStanding
+}
+
+// BillingStanding returns the most recently exchanged hosted billing standing, if any.
+func (c *Client) BillingStanding() *BillingStanding {
+	if c == nil || c.held == nil {
+		return nil
+	}
+	c.held.mutex.Lock()
+	defer c.held.mutex.Unlock()
+	if c.held.billing == nil {
+		return nil
+	}
+	copyVal := *c.held.billing
+	if c.held.billing.DaysLeft != nil {
+		days := *c.held.billing.DaysLeft
+		copyVal.DaysLeft = &days
+	}
+	return &copyVal
 }
 
 // loopback says whether a host is this computer.
@@ -214,23 +242,24 @@ func (c *Client) bearer(ctx context.Context, fresh bool) (string, error) {
 	} else {
 		c.clearCachedToken()
 	}
-	token, expires, err := c.exchange(ctx)
+	token, expires, billing, err := c.exchange(ctx)
 	if err != nil {
 		c.held.token = ""
+		c.held.billing = nil
 		return "", err
 	}
-	c.held.token, c.held.expires = token, expires
+	c.held.token, c.held.expires, c.held.billing = token, expires, billing
 	c.writeCachedToken(token, expires)
 	return token, nil
 }
 
 // exchange shows the key to the service and gets a token for it. A workspace that is still being prepared is waited for a few times.
-func (c *Client) exchange(ctx context.Context) (string, time.Time, error) {
+func (c *Client) exchange(ctx context.Context) (string, time.Time, *BillingStanding, error) {
 	var last error
 	for attempt := 0; attempt < 4; attempt++ {
-		token, expires, wait, err := c.askForToken(ctx)
+		token, expires, billing, wait, err := c.askForToken(ctx)
 		if err == nil {
-			return token, expires, nil
+			return token, expires, billing, nil
 		}
 		last = err
 		if wait == 0 {
@@ -238,11 +267,11 @@ func (c *Client) exchange(ctx context.Context) (string, time.Time, error) {
 		}
 		select {
 		case <-ctx.Done():
-			return "", time.Time{}, c.Failure("connection_failed", ServiceUnavailable, "", true)
+			return "", time.Time{}, nil, c.Failure("connection_failed", ServiceUnavailable, "", true)
 		case <-time.After(wait):
 		}
 	}
-	return "", time.Time{}, last
+	return "", time.Time{}, nil, last
 }
 
 // refusedCodes are the sign-in side's words for a key it will not exchange, in the words the application uses for a token, so that what the command says about one is what it
@@ -253,32 +282,33 @@ var refusedCodes = map[string]string{
 	"key_expired": "token_expired",
 }
 
-func (c *Client) askForToken(ctx context.Context) (string, time.Time, time.Duration, error) {
+func (c *Client) askForToken(ctx context.Context) (string, time.Time, *BillingStanding, time.Duration, error) {
 	body, _ := json.Marshal(map[string]string{"key": c.Credential})
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, c.Endpoint+"/auth/agent-token", bytes.NewReader(body))
 	if err != nil {
-		return "", time.Time{}, 0, err
+		return "", time.Time{}, nil, 0, err
 	}
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("User-Agent", userAgent())
 	response, err := c.HTTP.Do(request)
 	if err != nil {
-		return "", time.Time{}, 0, c.Failure("connection_failed", ServiceUnavailable, "", true)
+		return "", time.Time{}, nil, 0, c.Failure("connection_failed", ServiceUnavailable, "", true)
 	}
 	defer response.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(response.Body, 65537))
 	if err != nil || len(raw) > 65536 {
-		return "", time.Time{}, 0, c.Failure("response_invalid", "The service's answer to the key is incomplete or too large", "", false)
+		return "", time.Time{}, nil, 0, c.Failure("response_invalid", "The service's answer to the key is incomplete or too large", "", false)
 	}
 	if response.StatusCode == http.StatusOK {
 		var made struct {
-			Token     string `json:"token"`
-			ExpiresIn int    `json:"expiresIn"`
+			Token     string           `json:"token"`
+			ExpiresIn int              `json:"expiresIn"`
+			Billing   *BillingStanding `json:"billing,omitempty"`
 		}
 		if err := json.Unmarshal(raw, &made); err != nil || made.Token == "" || made.ExpiresIn < 1 || made.ExpiresIn > 3600 {
-			return "", time.Time{}, 0, c.Failure("response_invalid", "The service's answer to the key is not a token", "", false)
+			return "", time.Time{}, nil, 0, c.Failure("response_invalid", "The service's answer to the key is not a token", "", false)
 		}
-		return made.Token, time.Now().Add(time.Duration(made.ExpiresIn) * time.Second), 0, nil
+		return made.Token, time.Now().Add(time.Duration(made.ExpiresIn) * time.Second), made.Billing, 0, nil
 	}
 	var refusal struct {
 		Code    string `json:"code"`
@@ -298,7 +328,7 @@ func (c *Client) askForToken(ctx context.Context) (string, time.Time, time.Durat
 	}
 	if response.StatusCode == http.StatusNotFound {
 		// A service on this computer, or any that has no door for a hosted business's key: the key is for another address.
-		return "", time.Time{}, 0, c.Failure("exchange_unavailable", "This address does not take the key of a hosted business's agent. Set RASTRATA_API_URL to the business's address, https://app.rastrata.com, or use a token made by this computer's own service.", "", false)
+		return "", time.Time{}, nil, 0, c.Failure("exchange_unavailable", "This address does not take the key of a hosted business's agent. Set RASTRATA_API_URL to the business's address, https://app.rastrata.com, or use a token made by this computer's own service.", "", false)
 	}
 	retryable := response.StatusCode == http.StatusTooManyRequests || response.StatusCode >= 500 || response.StatusCode == http.StatusConflict
 	var wait time.Duration
@@ -310,7 +340,7 @@ func (c *Client) askForToken(ctx context.Context) (string, time.Time, time.Durat
 		}
 		wait = time.Duration(seconds) * time.Second
 	}
-	return "", time.Time{}, wait, c.Failure(code, message, "", retryable)
+	return "", time.Time{}, nil, wait, c.Failure(code, message, "", retryable)
 }
 
 // do sends a request with the credential the endpoint is to have. A request refused as unauthenticated while a token made for an agent key is held is sent once more with a new token:

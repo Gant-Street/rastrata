@@ -507,13 +507,14 @@
   .rt-imp-history .rt-imp-table th:first-child,
   .rt-imp-history .rt-imp-table td:first-child {
     position: sticky;
-    left: 0;
+    inset-inline-start: 0;
     z-index: 1;
     background: var(--rt-paper);
   }
 
   .rt-imp-history .rt-imp-table thead th:first-child {
     z-index: 2;
+    background: var(--rt-well);
   }
 
   .rt-imp-problem-list li {

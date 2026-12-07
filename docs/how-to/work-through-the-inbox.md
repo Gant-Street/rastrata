@@ -28,7 +28,7 @@ Each Stripe payout arrives as one balanced entry covering gross sales, Stripe fe
 
 ## Undo
 
-Posted something to the wrong account? Click **Undo** on the confirmation toast or open the entry to reverse it. Rastrata never deletes posted entries; Undo creates a linked reversal and puts the transaction back in **For review**.
+Posted something to the wrong account? Click **Undo** on the confirmation toast or open the entry to reverse it. Rastrata never deletes posted entries; Undo creates a reversal and puts the transaction back in **For review**.
 
 If the transaction is in a closed month, reopen the month first under **Settings → Accounting → Close the books**, undo it, and close the month again.
 

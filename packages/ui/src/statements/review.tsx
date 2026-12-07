@@ -120,7 +120,6 @@ export function ImportReview(props: {
         : "",
       endsAt: endsAt(),
     });
-  const nothingToDo = () => newCount() === 0 && p().counts.excluded === 0;
   /** What stands in the way, or should be read before importing: never a note. */
   const troubles = () => p().diagnostics.filter((item) => item.severity !== "info");
   const notes = () => p().diagnostics.filter((item) => item.severity === "info");
@@ -211,18 +210,18 @@ export function ImportReview(props: {
           />
         </Show>
         <div class="rt-imp-commit-actions">
-          <Show when={p().counts.lines > 0 && !(p().valid && nothingToDo())}>
+          <Show when={p().counts.lines > 0 && newCount() > 0}>
             <Button
               label={words.importButton(newCount())}
               pending={props.committing === true}
               pendingLabel={words.importing}
-              disabled={!canImport() || nothingToDo()}
+              disabled={!canImport()}
               onClick={props.onCommit}
             />
           </Show>
           <Button
             label={words.startOver}
-            variant={p().counts.lines === 0 || (p().valid && nothingToDo()) ? "secondary" : "quiet"}
+            variant={p().counts.lines === 0 || newCount() === 0 ? "secondary" : "quiet"}
             disabled={props.committing === true}
             onClick={props.onStartOver}
           />
@@ -331,7 +330,7 @@ export function ImportReview(props: {
                         label={words.saveProfile}
                         variant="secondary"
                         pending={save().saving}
-                        pendingLabel={words.importing}
+                        pendingLabel="Saving…"
                         disabled={save().name.trim() === ""}
                         onClick={save().onSave}
                       />

@@ -137,17 +137,25 @@ func runTaxVendorSave(r Runner, ctx context.Context, o Options, c *api.Client) i
 	if len(o.Args) != 3 {
 		return r.localError(o, "usage_error", "tax vendor save takes only options. Use "+taxVendorSaveUsage, 2)
 	}
-	if name, bad := flagsOutside(o, "id", "expected-version", "name", "payees", "reporting", "reason", "w9", "w9-on", "classification", "paid-by", "legal-name", "address-line1", "address-line2", "address-city", "address-state", "address-postal-code", "email", "tin-status", "notes"); bad {
-		return r.localError(o, "usage_error", "unknown option --"+name+". Use "+taxVendorSaveUsage, 2)
+	allowed := []string{"id", "expected-version", "version", "name", "payees", "reporting", "reason", "w9", "w9-on", "classification", "paid-by", "legal-name", "address-line1", "address-line2", "address-city", "address-state", "address-postal-code", "email", "tin-status", "notes"}
+	if name, bad := flagsOutside(o, allowed...); bad {
+		return r.localError(o, "usage_error", unknownOptionWithSuggestion(name, allowed)+". Use "+taxVendorSaveUsage, 2)
 	}
-	if !rejectBareFlags(r, o, taxVendorSaveUsage, "id", "expected-version", "payees", "reporting", "reason", "w9", "w9-on", "classification", "paid-by", "legal-name", "address-line1", "address-line2", "address-city", "address-state", "address-postal-code", "email", "tin-status") {
+	if !rejectBareFlags(r, o, taxVendorSaveUsage, "id", "expected-version", "version", "name", "payees", "reporting", "reason", "w9", "w9-on", "classification", "paid-by", "legal-name", "address-line1", "address-line2", "address-city", "address-state", "address-postal-code", "email", "tin-status", "notes") {
 		return 2
 	}
 	input := map[string]any{}
 	id, hasID := o.Flags["id"]
 	version, hasVersion := o.Flags["expected-version"]
+	if v, hasAlias := o.Flags["version"]; hasAlias {
+		if hasVersion {
+			return r.localError(o, "usage_error", "Give either --expected-version or --version, not both. Use "+taxVendorSaveUsage, 2)
+		}
+		version = v
+		hasVersion = true
+	}
 	if hasID != hasVersion {
-		return r.localError(o, "usage_error", "Changing a vendor needs both --id and --expected-version (the version you read). Use "+taxVendorSaveUsage, 2)
+		return r.localError(o, "usage_error", "Changing a vendor needs both --id and --expected-version (or --version). Use "+taxVendorSaveUsage, 2)
 	}
 	if hasID {
 		number, err := strconv.Atoi(version)

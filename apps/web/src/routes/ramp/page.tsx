@@ -188,7 +188,7 @@ export function RampPage() {
   async function saveStartDate() {
     const next = draftStart().trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(next)) {
-      setStartError("Enter a date as YYYY-MM-DD.");
+      setStartError("Enter a valid date.");
       return;
     }
     const ledgerId = currentBinding()?.ledgerAccountId;
@@ -211,7 +211,7 @@ export function RampPage() {
   const note = (): string | undefined => {
     const current = view();
     if (current?.stage === "stopped") return "Disconnected";
-    if (current?.env === "sandbox") return "Sandbox";
+    if (current?.env === "sandbox") return "Test mode";
     return undefined;
   };
 
@@ -297,11 +297,6 @@ export function RampPage() {
           heading = el;
         }}
         title="Ramp"
-        description={
-          view()?.stage === "connected"
-            ? "Cleared corporate card charges, memos, and receipts sync automatically with read-only access."
-            : undefined
-        }
         actions={headerAction()}
       />
 
@@ -356,8 +351,15 @@ export function RampPage() {
             saving={saving()}
             saveError={saveError()}
             onSaveAccount={(id) => void saveAccountBinding(id)}
-            inboxHref="/inbox"
-            renderLink={(href, children) => <AppLink href={href}>{children}</AppLink>}
+            inboxHref={(() => {
+              const id = currentBinding()?.ledgerAccountId;
+              return id ? `/inbox?account=${encodeURIComponent(id)}` : "/inbox";
+            })()}
+            renderLink={(href, children, attrs) => (
+              <AppLink {...attrs} href={href}>
+                {children}
+              </AppLink>
+            )}
           />
         </Show>
       </Show>
@@ -402,13 +404,13 @@ export function RampPage() {
           open={true}
           role="alertdialog"
           title="Disconnect Ramp?"
-          description="Rastrata will revoke its read-only Ramp access token and stop importing new charges. Transactions and receipts already in your books stay."
+          description="Rastrata will disconnect from Ramp and stop importing new charges. Transactions and receipts already in your books stay."
           onOpenChange={(open) => {
             if (!open) controller?.keepReading();
           }}
           footer={
             <>
-              <DialogClose {...buttonAttrs({ variant: "secondary" })}>Keep syncing</DialogClose>
+              <DialogClose {...buttonAttrs({ variant: "secondary" })}>Cancel</DialogClose>
               <Button
                 variant="danger"
                 label="Disconnect"

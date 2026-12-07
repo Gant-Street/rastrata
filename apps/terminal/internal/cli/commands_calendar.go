@@ -61,9 +61,10 @@ func calendarFlagProblem(o Options, valued []string, switches []string) string {
 		names = append(names, name)
 	}
 	sort.Strings(names)
+	allKnown := append(append([]string{}, valued...), switches...)
 	for _, name := range names {
 		if !known[name] {
-			return "unknown option --" + name
+			return unknownOptionWithSuggestion(name, allKnown)
 		}
 	}
 	for _, name := range valued {

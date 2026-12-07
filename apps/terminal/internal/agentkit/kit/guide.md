@@ -69,7 +69,7 @@ Work in order. Stop at any step needing the owner and report instead of guessing
 
 Start with `rastrata history status` (`rastrata_get_history_status`) and `rastrata context`. If unconfigured, run `rastrata setup --name "..." --template ... --basis cash` (`book.configure`, calendar starts in 2000). Scan files with `rastrata intake scan FOLDER --format text` (reads `.xlsx`, `.csv`, OFX and QFX directly).
 
-- **Full history:** Import the old chart if present (`rastrata xero chart --file CHART --import --accept likely`, CSV or `.xlsx`). For each year oldest first: `rastrata history preview YEAR.xlsx --accept-suggestions`, confirm unmapped/new accounts, `rastrata history import YEAR.xlsx --accept-suggestions`, tie out to `$0.00` (`rastrata history tie-out TB.xlsx`, auto-reading `As at`), then `rastrata periods prepare-year-end --year YYYY`.
+- **Full history:** Import the old chart if present (`rastrata xero chart --file CHART --import --accept likely`, CSV or `.xlsx`). For each year oldest first: `rastrata history preview YEAR.xlsx --accept-suggestions`, confirm unmapped/new accounts, `rastrata history import YEAR.xlsx --accept-suggestions`, tie out to `$0.00` (`rastrata history tie-out TB.xlsx`, auto-reading `As at`), then `rastrata periods year-end YYYY --reason "Year-end"`.
 - **Start from a date:** `rastrata intake plan`, prove custom statement recipes (`intake recipe test` / `save`; `intake verify` for OFX/QFX), `cutover set`, opening balances (`intake trial-balance` / `opening review`), import statements and reconcile to `$0.00`.
 
 Never plug a failing gate or non-zero difference. See `rastrata agent guide --topic intake` and `--topic history`.

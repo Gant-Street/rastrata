@@ -6,6 +6,7 @@ Connect your US bank and credit card accounts through Stripe Financial Connectio
 
 - **Rastrata role:** Owner.
 - A supported US bank or card account.
+- Up to 10 live bank connections are included per Rastrata Cloud subscription across all businesses you own (Stripe, Ramp, plugins, and statement imports are unlimited).
 
 ## Connect a bank account
 

@@ -1,6 +1,12 @@
 import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import userEvent from "@testing-library/user-event";
-import { AccountMenu, type AccountTheme, accountInitials, UiProvider } from "@rastrata/ui";
+import {
+  type AccountBilling,
+  AccountMenu,
+  type AccountTheme,
+  accountInitials,
+  UiProvider,
+} from "@rastrata/ui";
 import { createSignal } from "solid-js";
 import { expect, test, type Page } from "./support/playwright";
 
@@ -150,6 +156,7 @@ function drawn(props: {
   email?: string;
   role?: string;
   note?: string;
+  billing?: AccountBilling;
   onSignOut?: () => void;
   themes?: AccountTheme[];
 }) {
@@ -160,6 +167,7 @@ function drawn(props: {
         email={props.email}
         role={props.role}
         note={props.note}
+        billing={props.billing}
         theme={theme()}
         onTheme={(value) => {
           props.themes?.push(value);
@@ -229,4 +237,33 @@ test("with no address the menu shows the note about the service, and no Sign out
   );
   expect(menu.querySelector(".rt-account-email")).toBeNull();
   expect(screen.queryByRole("menuitem", { name: "Sign out" })).toBeNull();
+});
+
+test("when billing standing is provided, the account menu renders a single-line billing row and opens billing on select", async () => {
+  const user = userEvent.setup();
+  let opened = 0;
+  drawn({
+    email: "eric@willowlane.co",
+    role: "Owner",
+    billing: {
+      title: "Trial ended",
+      meta: "View-only",
+      cta: "Subscribe",
+      attention: true,
+      onOpen: () => {
+        opened += 1;
+      },
+    },
+  });
+  const trigger = screen.getByRole("button", { name: "Account: eric@willowlane.co" });
+  await user.click(trigger);
+  const menu = await screen.findByRole("menu");
+  const item = menu.querySelector(".rt-account-billing-item");
+  expect(item).not.toBeNull();
+  expect(item?.querySelector(".rt-account-billing-title")?.textContent).toBe("Trial ended");
+  expect(item?.querySelector(".rt-account-billing-meta")?.textContent).toBe("View-only");
+  expect(item?.querySelector(".rt-account-billing-cta")?.textContent).toBe("Subscribe");
+  expect(item?.querySelector(".rt-account-billing-cell")).not.toBeNull();
+  fireEvent.click(item as Element);
+  await waitFor(() => expect(opened).toBe(1));
 });

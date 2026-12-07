@@ -43,7 +43,7 @@ export const words = {
   disconnectTitle: "Disconnect the bank connection?",
   disconnectBody:
     "This deletes the saved access URL from this computer. Transactions already imported, your links and how far each account was read are kept, so connecting again with a new setup token carries on. It does not tell the Bridge: to stop the access working there, revoke it in your Bridge account.",
-  disconnectKeep: "Keep it connected",
+  disconnectKeep: "Cancel",
   disconnectDo: "Disconnect",
   disconnecting: "Disconnecting…",
   disconnectFailed: "The bank connection could not be disconnected",

@@ -92,7 +92,23 @@ export function TaxSalesView(props: {
               {(account, index) => (
                 <>
                   <Show when={index() > 0}>, </Show>
-                  <span class="rt-code">{account.code}</span> {account.name}
+                  <Show
+                    when={props.activityHref}
+                    fallback={
+                      <>
+                        <span class="rt-code">{account.code}</span> {account.name}
+                      </>
+                    }
+                  >
+                    <UiLink
+                      href={
+                        props.activityHref?.(account.accountId, props.data.from, props.data.to) ??
+                        ""
+                      }
+                    >
+                      <span class="rt-code">{account.code}</span> {account.name}
+                    </UiLink>
+                  </Show>
                 </>
               )}
             </For>
@@ -140,7 +156,7 @@ export function TaxSalesView(props: {
                     <tr data-differs={period.stripeDifference !== "0.00" ? "" : undefined}>
                       <th scope="row">
                         <Show
-                          when={props.activityHref && first()}
+                          when={props.activityHref && props.data.accounts.length === 1 && first()}
                           fallback={salesPeriodLabel(period, formatMonth, formatDate)}
                         >
                           <UiLink

@@ -122,6 +122,16 @@
   }
 }
 
+@media (max-width: 26rem) {
+  .rt-list-tools {
+    flex-wrap: wrap;
+  }
+
+  .rt-list-tools > * {
+    flex: 1 1 100%;
+  }
+}
+
 /* ---- ToneMarker --------------------------------------------------------------------------------------
    One shape and one colour per tone, so a marker means something without its colour: an orange square
    asks for a decision, a red triangle says it failed, a blue circle is good to know, a tick is fine. The
@@ -748,7 +758,6 @@
 
 .rt-toast[data-tone="problem"] {
   --rt-toast-tone: var(--rt-tone-problem);
-  border-color: var(--rt-error);
 }
 
 .rt-toast:focus-visible {
@@ -774,7 +783,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .rt-toast,
-  .rt-details-chevron {
+  .rt-details-chevron,
+  .rt-index-link svg,
+  .rt-account-picker .rt-control .rt-icon-button svg {
     transition: none;
   }
 }
@@ -782,7 +793,7 @@
 @media (forced-colors: active) {
   .rt-toast {
     border-color: CanvasText;
-    border-inline-start-color: Highlight;
+    border-top-color: Highlight;
   }
 }
 

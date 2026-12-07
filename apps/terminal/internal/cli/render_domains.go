@@ -147,7 +147,7 @@ func renderPeriodsListText(t ledgerTheme, data json.RawMessage) (string, bool) {
 		b.WriteString(t.topRule() + "\n" + t.muted.Render("No accounting periods configured."))
 		return b.String(), true
 	}
-	headers := []string{"PERIOD", "STARTS", "ENDS", "STATUS"}
+	headers := []string{"ID", "PERIOD", "STARTS", "ENDS", "STATUS"}
 	attention := map[int]bool{}
 	rows := make([][]string, 0, len(list.Periods))
 	for i, p := range list.Periods {
@@ -157,6 +157,7 @@ func renderPeriodsListText(t ledgerTheme, data json.RawMessage) (string, bool) {
 			status = "■ superseded"
 		}
 		rows = append(rows, []string{
+			cleanText(p.ID),
 			cleanText(p.Label),
 			cleanText(p.StartsOn),
 			cleanText(p.EndsOn),
@@ -277,7 +278,7 @@ func renderRulesListText(t ledgerTheme, data json.RawMessage) (string, bool) {
 		b.WriteString(t.topRule() + "\n" + t.muted.Render("No rules configured yet."))
 		return b.String(), true
 	}
-	headers := []string{"#", "NAME", "ACTION", "STATE"}
+	headers := []string{"#", "ID", "NAME", "ACTION", "STATE"}
 	var rightCols map[int]bool
 	rows := make([][]string, 0, len(list.Rules))
 	for _, r := range list.Rules {
@@ -293,8 +294,9 @@ func renderRulesListText(t ledgerTheme, data json.RawMessage) (string, bool) {
 		}
 		rows = append(rows, []string{
 			fmt.Sprintf("%d", r.Priority),
-			shadowClip(r.Name, 30),
-			shadowClip(action, 24),
+			cleanText(r.ID),
+			shadowClip(r.Name, 24),
+			shadowClip(action, 22),
 			state,
 		})
 	}
@@ -549,7 +551,7 @@ func renderReconcileStatusText(t ledgerTheme, data json.RawMessage) (string, boo
 		state := "current"
 		if acc.OpenReconciliationID != nil && *acc.OpenReconciliationID != "" {
 			attention[i] = true
-			state = "■ draft open"
+			state = "■ draft " + cleanText(*acc.OpenReconciliationID)
 		} else if acc.UnclearedCount > 0 {
 			state = fmt.Sprintf("%d uncleared", acc.UnclearedCount)
 		}
@@ -708,8 +710,8 @@ func renderTaxVendorsText(t ledgerTheme, data json.RawMessage) (string, bool) {
 		b.WriteString(t.topRule() + "\n" + t.muted.Render("No 1099 vendors recorded for this year."))
 		return b.String(), true
 	}
-	headers := []string{"VENDOR", "COUNTED", "W-9", "1099"}
-	rightCols := map[int]bool{1: true}
+	headers := []string{"ID", "VENDOR", "COUNTED", "W-9", "1099"}
+	rightCols := map[int]bool{2: true}
 	attention := map[int]bool{}
 	rows := make([][]string, 0, len(tv.Vendors))
 	for i, v := range tv.Vendors {
@@ -719,7 +721,8 @@ func renderTaxVendorsText(t ledgerTheme, data json.RawMessage) (string, bool) {
 			status = "■ " + status
 		}
 		rows = append(rows, []string{
-			shadowClip(v.Vendor.Name, 28),
+			cleanText(v.Vendor.ID),
+			shadowClip(v.Vendor.Name, 24),
 			formatMoney(v.Counted),
 			string(v.Vendor.W9),
 			status,
@@ -939,6 +942,76 @@ func renderTemplatesListText(t ledgerTheme, data json.RawMessage) (string, bool)
 			shadowClip(tpl.Name, 28),
 			cleanText(tpl.Entity),
 			optStr(tpl.TaxFormName, "-"),
+		})
+	}
+	b.WriteString(t.renderTable(headers, rows, nil, nil))
+	return b.String(), true
+}
+
+func renderBanksStatusText(t ledgerTheme, data json.RawMessage) (string, bool) {
+	var st api.BanksStatus
+	if err := json.Unmarshal(data, &st); err != nil || st.Accounts == nil {
+		return "", false
+	}
+	var b strings.Builder
+	b.WriteString(t.title.Render("BANK CONNECTIONS") + "  " + t.muted.Render(fmt.Sprintf("%d accounts", len(st.Accounts))))
+	if st.HeldCount > 0 {
+		b.WriteString("  " + t.attentionCell(fmt.Sprintf("%d held", st.HeldCount)))
+	}
+	b.WriteString("\n")
+	if len(st.Accounts) == 0 {
+		b.WriteString(t.topRule() + "\n" + t.muted.Render("No bank accounts connected yet."))
+		return b.String(), true
+	}
+	headers := []string{"ID", "BANK ACCOUNT", "BOOKED TO", "STATE"}
+	attention := map[int]bool{}
+	rows := make([][]string, 0, len(st.Accounts))
+	for i, acc := range st.Accounts {
+		label := strings.TrimSpace(cleanText(acc.Institution) + " " + cleanText(acc.Name))
+		if acc.Last4 != nil && *acc.Last4 != "" {
+			label += " (" + cleanText(*acc.Last4) + ")"
+		}
+		booked := "-"
+		if acc.Booking != nil {
+			booked = cleanText(acc.Booking.LedgerAccountID)
+		}
+		state := cleanText(string(acc.State))
+		if acc.Attention != nil && *acc.Attention != "" {
+			attention[i] = true
+			state = "■ " + cleanText(*acc.Attention)
+		} else if acc.State == "active" && acc.Booking == nil {
+			attention[i] = true
+			state = "■ unbooked"
+		}
+		rows = append(rows, []string{
+			cleanText(acc.ID),
+			shadowClip(label, 28),
+			shadowClip(booked, 18),
+			shadowClip(state, 24),
+		})
+	}
+	b.WriteString(t.renderTable(headers, rows, nil, attention))
+	return b.String(), true
+}
+
+func renderMembersListText(t ledgerTheme, data json.RawMessage) (string, bool) {
+	var list api.MemberList
+	if err := json.Unmarshal(data, &list); err != nil || list.Members == nil {
+		return "", false
+	}
+	var b strings.Builder
+	b.WriteString(t.title.Render("MEMBERS") + "  " + t.muted.Render(fmt.Sprintf("%d", len(list.Members))) + "\n")
+	if len(list.Members) == 0 {
+		b.WriteString(t.topRule() + "\n" + t.muted.Render("No members listed."))
+		return b.String(), true
+	}
+	headers := []string{"USER ID", "EMAIL", "ROLE"}
+	rows := make([][]string, 0, len(list.Members))
+	for _, m := range list.Members {
+		rows = append(rows, []string{
+			cleanText(m.UserID),
+			shadowClip(m.Email, 34),
+			cleanText(m.Role),
 		})
 	}
 	b.WriteString(t.renderTable(headers, rows, nil, nil))

@@ -135,6 +135,8 @@ export interface HostedServiceOptions {
   readonly verifyBehind?: boolean;
   /** Host lock gate for background reads (ledger verification, detached exports) and multi-chunk uploads. */
   readonly backgroundGate?: BackgroundGate;
+  /** Clickable billing URL included in `workspace_read_only` errors (defaults to `https://app.rastrata.com/settings/billing`). */
+  readonly billingUrl?: string;
 }
 
 /** What a service hands to the one that replaces it when the log is caught up: its verified view, and the check of the ledger that may still be going on behind it. */
@@ -198,6 +200,7 @@ export async function openHostedService(
     {
       ...(options.ownerKey ? { ownerKey: options.ownerKey } : {}),
       ...(options.local?.now ? { clock: options.local.now } : {}),
+      ...(options.billingUrl ? { billingUrl: options.billingUrl } : {}),
     },
   );
   const legacy = createLegacyBookHandler(service);

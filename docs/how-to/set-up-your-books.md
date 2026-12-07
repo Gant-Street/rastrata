@@ -23,7 +23,7 @@ Your bank and credit card accounts do not need to be typed in ahead of time. Ras
 
 Once your book is created:
 
-- **Connect your bank or Stripe** under **Settings → Connections** so transactions flow in automatically.
+- **Connect your bank, Stripe, or Ramp** under **Accounts** (or **Settings → Banks**, **Settings → Stripe**, and **Settings → Ramp**) so transactions flow in automatically.
 - **Connect your agent** under **Settings → Agents** if you want Claude, ChatGPT, Claude Code, Codex, or opencode to run your bookkeeping or [bring in past years](move-in-with-your-agent.md).
 - **Change fiscal year** under **Settings → Accounting** (click **Change** beside **Fiscal year starts**) before posting your first entry (default is January through December).
 
@@ -39,9 +39,7 @@ You can inspect templates and initialize a book directly from the CLI:
 
 ```sh
 rastrata templates list
-rastrata templates show sole-proprietor --add-on online-business --setup \
-  --name "Acme Studio" --year 2026 > setup.json
-rastrata call book.setup --input setup.json
+rastrata setup --name "Acme Studio" --template sole-proprietor --add-on online-business --basis cash
 rastrata accounts list
 ```
 

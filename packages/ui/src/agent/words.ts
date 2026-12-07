@@ -127,7 +127,7 @@ export const words = {
   // Disconnecting.
   disconnectTitle: (name: string) => `Disconnect ${name}?`,
   disconnectBody: "It stops working within a few minutes. What it did stays in the books.",
-  disconnectKeep: "Keep it",
+  disconnectKeep: "Cancel",
   disconnectConfirm: "Disconnect",
   disconnectFailed: "It could not be disconnected. It is still connected.",
   disconnected: (name: string) => `${name} was disconnected`,

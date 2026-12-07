@@ -64,7 +64,7 @@ function Page(props: {
                   cash
                   currency="USD"
                   any={Boolean(props.months)}
-                  profit="3278.41"
+                  profit={props.kpis?.some((k) => k.id === "profit") ? null : "3278.41"}
                 />
               ) : null}
             </div>

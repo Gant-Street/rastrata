@@ -341,18 +341,65 @@ export function createInbox(options: InboxOptions = {}) {
     }),
   );
 
+  function previewDetailOf(item: InboxItemView): InboxDetailView {
+    return {
+      item,
+      proposals: item.suggestion
+        ? [
+            {
+              id: item.suggestion.proposalId,
+              proposer: item.suggestion.proposer,
+              kind: item.suggestion.kind,
+              confidence: item.suggestion.confidence,
+              reasons: [item.suggestion.reason],
+              ...(item.suggestion.legs ? { legs: item.suggestion.legs } : {}),
+            },
+          ]
+        : [],
+      proposalProblems: [],
+      provenance: {
+        batchId: item.batchId,
+        provider: item.line.provider,
+        accountKey: item.line.accountKey,
+        rawIndex: item.line.rawIndex,
+        rawSha256: "",
+        rawMediaType: "",
+        rawSize: 0,
+        fetchedAt: item.ingestedAt,
+        submittedAt: item.ingestedAt,
+        evidenceReference: "",
+        sourceEventId: "",
+      },
+      history: [],
+    };
+  }
+
   async function loadDetail(id: string | null) {
     const mine = ++detailGeneration;
     if (!id) {
       setDetail({ state: "none" });
       return;
     }
-    setDetail((current) => (current.value?.item.id === id ? current : { state: "loading" }));
+    const peeked = client.peek?.("inbox.get", { itemId: id }) as InboxDetailView | undefined;
+    if (peeked !== undefined) {
+      setDetail({ state: "ready", value: peeked });
+    } else {
+      const row = items().find((candidate) => candidate.id === id);
+      if (row) {
+        setDetail((current) =>
+          current.value?.item.id === id ? current : { state: "ready", value: previewDetailOf(row) },
+        );
+      } else {
+        setDetail((current) => (current.value?.item.id === id ? current : { state: "loading" }));
+      }
+    }
     try {
       const value = (await client.read("inbox.get", { itemId: id })) as unknown as InboxDetailView;
       if (mine === detailGeneration) setDetail({ state: "ready", value });
     } catch {
-      if (mine === detailGeneration) setDetail({ state: "error" });
+      if (mine === detailGeneration && detail().value?.item.id !== id) {
+        setDetail({ state: "error" });
+      }
     }
   }
 
@@ -423,7 +470,26 @@ export function createInbox(options: InboxOptions = {}) {
       activeId,
       (id) => {
         clearTimeout(detailTimer);
-        detailTimer = setTimeout(() => void loadDetail(id), 90);
+        if (!id) {
+          void loadDetail(null);
+          return;
+        }
+        // Paint immediately on Frame 0 from held detail or the already-loaded row; coalesce rapid
+        // j/k key repeat over 25 ms before hitting the server.
+        const peeked = client.peek?.("inbox.get", { itemId: id }) as InboxDetailView | undefined;
+        if (peeked !== undefined) {
+          setDetail({ state: "ready", value: peeked });
+        } else {
+          const row = items().find((candidate) => candidate.id === id);
+          if (row) {
+            setDetail((current) =>
+              current.value?.item.id === id
+                ? current
+                : { state: "ready", value: previewDetailOf(row) },
+            );
+          }
+        }
+        detailTimer = setTimeout(() => void loadDetail(id), 25);
       },
       { defer: true },
     ),

@@ -2,7 +2,7 @@
 
 Open **Reports → Activity** for a single chronological log of everything that happened in your books: entries posted or reversed, months closed or reopened, chart of accounts edits, bank rules, reconciliations, and agent or member access changes.
 
-Nothing in Rastrata is ever overwritten or silently deleted. Every correction appears as a linked reversal right in the activity log.
+Nothing in Rastrata is ever overwritten or silently deleted. Every correction appears as a reversal right in the activity log.
 
 ## Filter and review activity
 

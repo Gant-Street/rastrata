@@ -46,7 +46,7 @@ export function HelpTip(props: {
               </Show>
               <Popover.CloseTrigger
                 {...buttonAttrs({ variant: "quiet", size: "sm", iconOnly: true })}
-                class="rt-btn rt-btn-quiet rt-btn-sm rt-btn-icon rt-help-close"
+                class="rt-button rt-icon-button rt-help-close"
                 aria-label={ui.messages.field.closeHelp}
               >
                 <X aria-hidden="true" />

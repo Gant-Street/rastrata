@@ -98,6 +98,7 @@ const sameList = (left: ChangesScreenState, right: ChangesScreenState): boolean 
  * until the service answers, so a lost reply is never a second look.
  */
 export function createChangesController(client: BrowserApplicationClient, today: string) {
+  const routePath = window.location.pathname;
   const first = parseState(window.location.search);
   let nonce = 0;
   let pin: Pin | undefined;
@@ -124,7 +125,8 @@ export function createChangesController(client: BrowserApplicationClient, today:
     nonce += 1;
     if (!keepPin) pin = undefined;
     setRequest({ state: next, pin: keepPin ? pin : undefined, nonce });
-    const address = `${window.location.pathname}${stateSearch(next)}`;
+    if (window.location.pathname !== routePath) return;
+    const address = `${routePath}${stateSearch(next)}`;
     if (address !== `${window.location.pathname}${window.location.search}`)
       window.history.replaceState(window.history.state, "", address);
   };

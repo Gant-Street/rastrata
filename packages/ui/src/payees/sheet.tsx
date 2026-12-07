@@ -66,6 +66,8 @@ export function PayeeSheet(props: {
   onPage: (page: number) => void;
   /** Where an entry is. */
   entryHref: (journalId: string) => string;
+  /** Open an entry in-place in the transaction drawer instead of navigating away. */
+  onOpenEntry?: ((row: PayeeTransactionView) => void) | undefined;
   /** Change the name or words of a payee, by its id (the payee itself, or one of those that tie). */
   onChange?: ((payeeId: string) => void) | undefined;
   /** Name a payee out of this text. */
@@ -220,6 +222,19 @@ export function PayeeSheet(props: {
                                     row.date,
                                     row.text || words.noText,
                                   )}
+                                  onClick={(event) => {
+                                    if (
+                                      !props.onOpenEntry ||
+                                      event.metaKey ||
+                                      event.ctrlKey ||
+                                      event.shiftKey ||
+                                      event.altKey ||
+                                      event.button !== 0
+                                    )
+                                      return;
+                                    event.preventDefault();
+                                    props.onOpenEntry(row);
+                                  }}
                                 >
                                   {formatDate(row.date)}
                                 </UiLink>

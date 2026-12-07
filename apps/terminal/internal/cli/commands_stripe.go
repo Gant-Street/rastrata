@@ -27,7 +27,7 @@ import (
 func init() {
 	Register(Command{Name: "stripe status", Summary: "Stripe: key present or missing (never shown), the account each role uses, last sync, Stripe's balance against what is not yet paid out [--books false]", Run: runStripeStatus})
 	Register(Command{Name: "stripe sync", Local: true, Summary: "Stripe: pull new balance transactions and queue one Inbox entry per payout until caught up [--once] [--budget-seconds N]", Run: runStripeSync})
-	Register(Command{Name: "stripe payouts", Summary: "Stripe: payouts, how each is booked and whether its transactions add up to the cent [--filter all|waiting|mismatch|held|unmatched] [--page N]", Run: runStripePayouts})
+	Register(Command{Name: "stripe payouts", Summary: "Stripe: payouts, how each is booked and whether its transactions match the payout [--filter all|waiting|mismatch|held|unmatched] [--page N]", Run: runStripePayouts})
 	Register(Command{Name: "stripe configure", Summary: "Stripe: choose the accounts (a role left unchosen uses the account carrying its role key), first day, time zone and sales tax handling [--map ROLE=ACCOUNT,...|none] [--sync-from D] [--time-zone Z] [--sales-tax stripe|none]", Run: runStripeConfigure})
 }
 

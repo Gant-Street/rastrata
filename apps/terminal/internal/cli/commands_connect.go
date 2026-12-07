@@ -529,20 +529,21 @@ func runDisconnect(r Runner, _ context.Context, o Options, _ *api.Client) int {
 }
 
 type hostedStatus struct {
-	Business      string   `json:"business,omitempty"`
-	Selector      string   `json:"selector,omitempty"`
-	WorkspaceID   string   `json:"workspaceId,omitempty"`
-	Endpoint      string   `json:"endpoint"`
-	Reachable     bool     `json:"reachable"`
-	Authenticated bool     `json:"authenticated"`
-	Credential    string   `json:"credential"`
-	Principal     string   `json:"principal,omitempty"`
-	Label         string   `json:"label,omitempty"`
-	Access        string   `json:"access,omitempty"`
-	Permissions   []string `json:"permissions,omitempty"`
-	ExpiresAt     string   `json:"expiresAt,omitempty"`
-	ErrorCode     string   `json:"errorCode,omitempty"`
-	Notes         []string `json:"notes"`
+	Business      string               `json:"business,omitempty"`
+	Selector      string               `json:"selector,omitempty"`
+	WorkspaceID   string               `json:"workspaceId,omitempty"`
+	Endpoint      string               `json:"endpoint"`
+	Reachable     bool                 `json:"reachable"`
+	Authenticated bool                 `json:"authenticated"`
+	Credential    string               `json:"credential"`
+	Principal     string               `json:"principal,omitempty"`
+	Label         string               `json:"label,omitempty"`
+	Access        string               `json:"access,omitempty"`
+	Permissions   []string             `json:"permissions,omitempty"`
+	ExpiresAt     string               `json:"expiresAt,omitempty"`
+	ErrorCode     string               `json:"errorCode,omitempty"`
+	Notes         []string             `json:"notes"`
+	Billing       *api.BillingStanding `json:"-"`
 }
 
 func runHostedStatus(r Runner, ctx context.Context, o Options, _ *api.Client) int {
@@ -582,6 +583,7 @@ func runHostedStatus(r Runner, ctx context.Context, o Options, _ *api.Client) in
 		ExpiresAt:     st.ExpiresAt,
 		ErrorCode:     st.ErrorCode,
 		Notes:         st.Notes,
+		Billing:       st.Billing,
 	}
 	if len(st.Permissions) > 0 {
 		report.Access = accessModeLabel(st.Permissions)
@@ -597,9 +599,15 @@ func runHostedStatus(r Runner, ctx context.Context, o Options, _ *api.Client) in
 			report.Label = conn.Name
 		}
 	}
-	exit := agentJSON(r, o, report)
-	if exit != 0 {
-		return exit
+	if r.wantsText(o) {
+		theme := newLedgerTheme(r.Output, o)
+		rendered := renderHostedStatusReport(theme, report)
+		writeStyled(r.Output, theme, theme.finalize(rendered))
+	} else {
+		exit := agentJSON(r, o, report)
+		if exit != 0 {
+			return exit
+		}
 	}
 	switch {
 	case !st.Reachable:

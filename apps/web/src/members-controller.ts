@@ -254,7 +254,9 @@ export class MembersController {
       return false;
     }
     const answer = await this.#options.account.changeRole(view.workspace.id, userId, role);
-    return this.#afterChange(answer, `${row.email} is now ${ROLE_LABEL[role].toLowerCase()}.`);
+    const label = ROLE_LABEL[role].toLowerCase();
+    const article = /^[aeiou]/.test(label) ? "an" : "a";
+    return this.#afterChange(answer, `${row.email} is now ${article} ${label}.`);
   }
 
   /** Take someone out of the workspace; for the person's own row, leave it. */

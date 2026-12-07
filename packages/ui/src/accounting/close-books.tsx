@@ -275,7 +275,7 @@ export function ClosedMonths(props: {
                   <Show when={month.superseded}>
                     <small>
                       {" "}
-                      — {w.superseded}. {w.closeAgainHint}
+                      ({w.superseded}. {w.closeAgainHint})
                     </small>
                   </Show>
                 </span>

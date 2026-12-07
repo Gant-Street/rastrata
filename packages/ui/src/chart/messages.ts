@@ -227,6 +227,8 @@ export const chartMessages = {
     resume: "Check status",
     historyTitle: "History",
     historyLoading: "Loading history…",
+    historyError: "Could not load tag history",
+    historyRetry: "Try again",
     historyEmpty: "No tag changes recorded yet.",
     eventSetup: "Set when the book was created",
     eventRecorded: (date: string) => `Recorded ${formatDate(date)}`,

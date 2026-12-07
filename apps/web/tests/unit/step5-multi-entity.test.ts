@@ -232,8 +232,7 @@ test("BillingController reports account-level coverage, notifies on checkout com
     expect(controller.state.view.isBillingOwner).toBe(true);
     expect(controller.state.view.ownedWorkspaces).toBe(3);
     expect(controller.state.view.workspaceLimit).toBe(10);
-    expect(controller.state.view.coverage).toContain("3 businesses you own");
-    expect(controller.state.view.coverage).toContain("3 of 10");
+    expect(controller.state.view.canSubscribe).toBe(true);
   }
 
   await controller.returned({ checkout: "done", session: "cs_test_12345" });

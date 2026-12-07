@@ -253,7 +253,7 @@ export function ExportTab(props: {
           preview={preview()}
           imported={imported()}
           {...(problem() ? { error: problem() } : {})}
-          journalHref="/journal"
+          journalHref="/journal?status=Draft"
           uncertain={uncertain()}
           onResume={() => void resume()}
           onFile={(chosen) => void choose(chosen)}

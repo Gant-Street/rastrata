@@ -104,25 +104,44 @@ function legacyJournalBook({ state, drafts, references, accountLabel, query }: I
       ],
     };
   });
-  const pending = drafts.map((draft) => ({
-    id: draft.id,
-    date: draft.data.date,
-    isoDate: draft.data.date,
-    reference: draft.data.reference,
-    description: draft.data.narration.trim() || draft.data.reference.trim(),
-    type: entryType(draft.data.source?.id),
-    amount: "—",
-    status: "Draft" as const,
-    lines: draft.data.lines.map((line, index) => ({
-      id: `${draft.id}-${index}`,
-      accountId: line.accountId,
-      debit: line.debit || null,
-      credit: line.credit || null,
-    })),
-    debitTotal: "—",
-    creditTotal: "—",
-    history: [{ at: draft.data.date, description: "Saved draft; not posted" }],
-  }));
+  const sumDraftSide = (values: readonly (string | undefined)[]) => {
+    let cents = 0n;
+    let found = false;
+    for (const raw of values) {
+      if (!raw) continue;
+      const cleaned = raw.trim().replaceAll(",", "");
+      if (!/^\d+(?:\.\d{1,2})?$/.test(cleaned)) continue;
+      const [whole = "0", frac = ""] = cleaned.split(".");
+      cents += BigInt(whole) * 100n + BigInt(frac.padEnd(2, "0"));
+      found = true;
+    }
+    if (!found) return "—";
+    return `${cents / 100n}.${(cents % 100n).toString().padStart(2, "0")}`;
+  };
+  const pending = drafts.map((draft) => {
+    const debitTotal = sumDraftSide(draft.data.lines.map((line) => line.debit));
+    const creditTotal = sumDraftSide(draft.data.lines.map((line) => line.credit));
+    const amount = debitTotal !== "—" ? debitTotal : creditTotal;
+    return {
+      id: draft.id,
+      date: draft.data.date,
+      isoDate: draft.data.date,
+      reference: draft.data.reference,
+      description: draft.data.narration.trim() || draft.data.reference.trim(),
+      type: entryType(draft.data.source?.id),
+      amount,
+      status: "Draft" as const,
+      lines: draft.data.lines.map((line, index) => ({
+        id: `${draft.id}-${index}`,
+        accountId: line.accountId,
+        debit: line.debit || null,
+        credit: line.credit || null,
+      })),
+      debitTotal,
+      creditTotal,
+      history: [{ at: draft.data.date, description: "Saved draft; not posted" }],
+    };
+  });
   const allEntries = [...posted, ...pending];
   const order = new Map(allEntries.map((entry, index) => [entry.id, index]));
   const searchable = (entry: (typeof allEntries)[number]): string =>

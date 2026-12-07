@@ -179,6 +179,7 @@ export function PluginsView(props: {
                   {words.keepPlugin}
                 </DialogClose>
                 <Button
+                  variant="danger"
                   label={words.confirmRemove}
                   pendingLabel={words.removing}
                   pending={props.removing ?? false}

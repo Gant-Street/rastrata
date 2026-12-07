@@ -151,7 +151,16 @@ export function AccountingPage() {
                   </div>
                   <div class="rt-settings-row-action">
                     <div class="rt-settings-row-copy">
-                      <p>{closedLine()}</p>
+                      <Show
+                        when={closedLine()}
+                        fallback={
+                          <span class="rt-hint" aria-busy="true">
+                            &nbsp;
+                          </span>
+                        }
+                      >
+                        {(line) => <p>{line()}</p>}
+                      </Show>
                     </div>
                     <div class="rt-settings-row-cta">
                       <AppLink {...buttonAttrs({ variant: "secondary" })} href="/periods">

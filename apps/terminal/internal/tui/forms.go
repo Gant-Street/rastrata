@@ -169,15 +169,44 @@ func journalFormStyled(data api.JournalDraftData, id string, version int, styles
 }
 func (m *Model) setupForm() *Form {
 	m.syncTheme()
-	year := strconv.Itoa(m.now().Year())
+	startOn := fmt.Sprintf("%04d-01-01", m.now().Year())
 	f := &Form{
 		Kind:  "setup",
 		Title: "Set up your book",
 		Fields: []Field{
-			m.field("Book name", "input.name", m.BusinessName, 120),
-			m.field("Currency", "input.currency", "USD", 3, "USD", "EUR", "GBP"),
-			m.field("Fiscal year", "input.fiscalYear", year, 4),
-			m.field("Periods", "input.periodModel", "monthly", 9, "monthly", "quarterly"),
+			m.field("Business name", "input.name", m.BusinessName, 120),
+			m.field("Business type (Ctrl+p)", "input.template", "sole-proprietor", 32, "sole-proprietor", "s-corporation", "partnership", "generic"),
+			m.field("Accounting basis (Ctrl+p)", "input.basis", "cash", 10, "cash", "accrual"),
+			m.field("Books start (YYYY-MM-DD)", "input.booksStartOn", startOn, 10),
+		},
+	}
+	f.focus(0)
+	return f
+}
+
+func (m *Model) categorizeInboxForm(item api.InboxItem) *Form {
+	m.syncTheme()
+	f := &Form{
+		Kind:     "inbox-categorize",
+		Title:    "Categorize transaction",
+		TargetID: item.ID,
+		Fields: []Field{
+			m.field("Category account (Ctrl+p)", "input.accountId", "", 80),
+			m.field("Description (optional)", "input.narration", safe(item.Line.Description), 300),
+		},
+	}
+	f.focus(0)
+	return f
+}
+
+func (m *Model) excludeInboxForm(item api.InboxItem) *Form {
+	m.syncTheme()
+	f := &Form{
+		Kind:     "inbox-exclude",
+		Title:    "Exclude transaction",
+		TargetID: item.ID,
+		Fields: []Field{
+			m.field("Reason", "input.reason", "", 200),
 		},
 	}
 	f.focus(0)
@@ -256,7 +285,7 @@ func (m *Model) reverseForm(id string) tea.Cmd {
 	m.syncTheme()
 	f := &Form{
 		Kind:     "reverse",
-		Title:    "Prepare immutable reversal",
+		Title:    "Reverse journal entry",
 		TargetID: id,
 		Fields: []Field{
 			m.field("Accounting date", "input.accountingDate", m.date(), 10),

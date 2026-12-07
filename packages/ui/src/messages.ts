@@ -180,7 +180,7 @@ export const defaultMessages = {
     saveFailedBody: "Your changes are still here. Try saving again.",
     unknownTitle: "Save outcome not confirmed",
     unknownBody:
-      "Your reference is preserved here. Check the entry’s saved state before trying again; this request may have succeeded.",
+      "Your reference is preserved here. Check the entry's saved state before trying again; this request may have succeeded.",
     viewEntry: "View journal entry",
     editDraft: "Edit draft",
     draftLines: (currency: string) => `Draft entry lines (${currency})`,

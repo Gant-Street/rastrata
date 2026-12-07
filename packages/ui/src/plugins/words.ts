@@ -93,7 +93,7 @@ export const words = {
   removeTitle: (name: string) => `Remove ${name}?`,
   removeBody:
     "Access tokens for this plugin are revoked right away. Archived records and posted entries stay in your books.",
-  keepPlugin: "Keep it",
+  keepPlugin: "Cancel",
   confirmRemove: "Remove plugin",
   removing: "Removing…",
 

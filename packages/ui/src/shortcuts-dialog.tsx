@@ -37,6 +37,20 @@ const defaultGroups = (mod: string): readonly ShortcutGroup[] => [
     ],
   },
   {
+    heading: "Reconcile",
+    items: [
+      ["j, k or arrows", "Move between transactions"],
+      ["x or Space", "Clear or unclear a transaction"],
+      ["Shift + arrow", "Extend cleared state across adjacent transactions"],
+      ["PageUp / PageDown", "Jump ten transactions"],
+      ["Home / End", "Jump to first or last transaction"],
+    ],
+  },
+  {
+    heading: "Rules",
+    items: [["Alt + Up / Down", "Reorder the focused rule"]],
+  },
+  {
     heading: "Journal entries",
     items: [[`${mod}S`, "Save draft"]],
   },

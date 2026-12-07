@@ -2,7 +2,7 @@ import { createUniqueId, For, type JSX, Show } from "solid-js";
 import { FileField } from "../file-field";
 import { Button, buttonAttrs } from "../button";
 import { FieldError } from "../field";
-import { formatBytes, formatCount, formatDate, formatFiguresInText } from "../format";
+import { formatBytes, formatDate, formatFiguresInText } from "../format";
 import { UiLink } from "../kit/link";
 import { Money } from "../money";
 import { Notice, Status } from "../notice";
@@ -289,9 +289,7 @@ export function TaxAdjustmentsImport(props: {
               <For each={done().created}>{(created) => <li>{created.entry}</li>}</For>
             </ul>
             <Show when={done().skipped.length > 0}>
-              <p class="rt-hint">
-                {words.previewAlready(done().skipped.length)} ({formatCount(done().skipped.length)})
-              </p>
+              <p class="rt-hint">{words.previewAlready(done().skipped.length)}</p>
             </Show>
             <p>
               <UiLink

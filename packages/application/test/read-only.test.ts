@@ -160,8 +160,13 @@ test("in a read-only book a person reads and exports and nothing more, and is to
     }
   }
   const said = await world.send("rules.create", {}, world.access(1));
-  expect(said.body.error.message).toContain("read-only until it is subscribed");
+  expect(said.body.error.message).toContain("view-only until an owner subscribes");
   expect(said.body.error.message).toContain("export");
+  expect(said.body.error.message).toContain("https://app.rastrata.com/settings/billing");
+  expect(said.body.error.details).toEqual([
+    { path: "billingUrl", message: "https://app.rastrata.com/settings/billing" },
+    { path: "operation", message: "rules.create" },
+  ]);
 });
 
 test("a refusal because the book is read-only names the operation it was sent for, so that a client that keeps its writes by identity can tell which one was refused", async () => {

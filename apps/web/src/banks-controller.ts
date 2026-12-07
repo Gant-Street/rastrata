@@ -357,9 +357,9 @@ export class BanksController {
         newAccount: newAccountFor(account),
       };
     });
-    const connected = (connections?.accounts ?? []).filter(
-      (item) => item.state !== "disconnected",
-    ).length;
+    const connected =
+      connections?.connected ??
+      (connections?.accounts ?? []).filter((item) => item.state !== "disconnected").length;
     return {
       workspace,
       role,

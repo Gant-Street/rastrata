@@ -37,6 +37,7 @@ import { loadMoney, type MoneyView, peekMoney } from "./home-money";
 import { needsYou } from "./home-needs";
 import { homeStart } from "./home-start";
 import { currentRole, peekRole } from "../role";
+import { workspaceStanding } from "../standing";
 import { BankTiles } from "./ingest/bank-tiles";
 import { bankingSummary } from "./ingest/summary";
 
@@ -169,7 +170,7 @@ function Today(props: { setup: BookSetup; role?: BookContext["member"]; focusTit
   onMount(() => void banking.reload(30_000));
   const needs = createMemo(() => {
     const read = facts.value();
-    return read ? needsYou(read) : undefined;
+    return read ? needsYou(read, workspaceStanding()) : undefined;
   });
   // Money in and out is drawn when something was recorded in its months, and always says a failure. It
   // has no empty state: a book with nothing recorded yet has no such section. While it is read, its place
@@ -178,6 +179,7 @@ function Today(props: { setup: BookSetup; role?: BookContext["member"]; focusTit
   const drawnBefore = moneySeen(workspace);
   const showMoney = () =>
     money.value()?.any === true ||
+    money.value()?.failed === true ||
     money.error() !== undefined ||
     (drawnBefore && money.value() === undefined);
   createEffect(() => {
@@ -325,9 +327,19 @@ function Today(props: { setup: BookSetup; role?: BookContext["member"]; focusTit
             </Show>
             <Show when={showMoney()}>
               <MoneyInOut
-                state={money.value() ? "ready" : money.error() !== undefined ? "error" : "loading"}
+                state={
+                  money.value()?.failed || money.error() !== undefined
+                    ? "error"
+                    : money.value()
+                      ? "ready"
+                      : "loading"
+                }
                 months={money.value()?.months ?? []}
-                profit={money.value()?.profit ?? null}
+                profit={
+                  showKpi() && kpiItems().some((item) => item.id === "profit")
+                    ? null
+                    : (money.value()?.profit ?? null)
+                }
                 any={money.value()?.any ?? false}
                 cash={(props.setup.basis ?? "accrual") === "cash"}
                 currency={props.setup.currency}

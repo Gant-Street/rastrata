@@ -47,6 +47,9 @@ export function WorkspaceSwitcher(props: {
         lazyMount
         unmountOnExit
         positioning={{ strategy: "fixed", placement: "bottom-start", gutter: 6, flip: true }}
+        navigate={(details) => {
+          if (details.href) window.location.assign(details.href);
+        }}
         open={open()}
         onOpenChange={(detail) => {
           setOpen(detail.open);
@@ -73,7 +76,7 @@ export function WorkspaceSwitcher(props: {
         </ArkMenu.Trigger>
         <Portal>
           <ArkMenu.Positioner>
-            <ArkMenu.Content class="rt-ws-panel">
+            <ArkMenu.Content class="rt-ws-panel rt-theme">
               <ArkMenu.ItemGroup>
                 <ArkMenu.ItemGroupLabel class="rt-ws-heading">
                   {words.heading}

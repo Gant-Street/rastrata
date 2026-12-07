@@ -3,6 +3,7 @@ import { Button } from "../button";
 import { formatMoney } from "../format";
 import { UiLink } from "../kit/link";
 import { Money } from "../money";
+import { Status } from "../notice";
 import type { EntryTotals } from "./entry-logic";
 import { entryWords } from "./entry-words";
 
@@ -77,9 +78,12 @@ export function EntryBar(props: EntryBarProps): JSX.Element {
                 {w.differenceLabel} <Money value={totals().difference} /> {props.currency}
               </span>
               <Show when={!nothingYet(totals())}>
-                <span class="rt-entry-flag" data-balanced={totals().balanced ? "" : undefined}>
-                  {totals().balanced ? w.balancedFlag : w.unbalancedFlag}
-                </span>
+                <Show
+                  when={!totals().balanced}
+                  fallback={<span class="rt-entry-balanced">{w.balancedFlag}</span>}
+                >
+                  <Status tone="attention">{w.unbalancedFlag}</Status>
+                </Show>
               </Show>
             </>
           )}

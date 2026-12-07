@@ -694,8 +694,16 @@ func TestTUIWorkflowsUseRealServiceAndKnownFigures(t *testing.T) {
 		t.Fatal("fresh book setup missing")
 	}
 	m.Form.Fields[0].Input.SetValue("TUI Co")
-	m.Form.Fields[2].Input.SetValue("2026")
+	m.Form.Fields[3].Input.SetValue("2026-01-01")
 	settle(t, m, m.submitForm())
+	// Create a checking account (US templates intentionally omit bank accounts until added or imported).
+	m.accountForm(nil, false)
+	m.Form.Fields[0].Input.SetValue("1000")
+	m.Form.Fields[1].Input.SetValue("Cash")
+	m.Form.Fields[2].Input.SetValue("asset")
+	m.Form.Fields[4].Input.SetValue("2026-01-01")
+	settle(t, m, m.submitForm())
+	settle(t, m, m.commit())
 	journal := func(reference, debitID, creditID, amount string) string {
 		t.Helper()
 		data := api.JournalDraftData{
@@ -719,8 +727,8 @@ func TestTUIWorkflowsUseRealServiceAndKnownFigures(t *testing.T) {
 			t.Fatal("preview posted accounting effects")
 		}
 		settle(t, m, m.commit())
-		if !strings.HasPrefix(m.Notice, "COMMITTED") {
-			t.Fatal("durable receipt disappeared")
+		if !strings.HasPrefix(m.Notice, "Recorded") {
+			t.Fatalf("durable receipt disappeared: %q", m.Notice)
 		}
 		return id
 	}
@@ -763,22 +771,33 @@ func TestTUIWorkflowsUseRealServiceAndKnownFigures(t *testing.T) {
 	if err != nil || pinned.ClosingBalance != "1150.00" {
 		t.Fatal("old population changed")
 	}
+	beforeCount := len(m.Data.Accounts.Accounts)
 	m.accountForm(nil, false)
-	m.Form.Fields[0].Input.SetValue("5100")
-	m.Form.Fields[1].Input.SetValue("Supplies")
+	m.Form.Fields[0].Input.SetValue("6999")
+	m.Form.Fields[1].Input.SetValue("Special supplies")
 	settle(t, m, m.submitForm())
 	settle(t, m, m.commit())
-	if len(m.Data.Accounts.Accounts) != 5 {
-		t.Fatal("account creation missing")
+	if len(m.Data.Accounts.Accounts) != beforeCount+1 {
+		t.Fatalf("account creation missing: got %d want %d", len(m.Data.Accounts.Accounts), beforeCount+1)
 	}
-	m.periodForm(m.Data.Periods.Periods[0])
+	janIdx := -1
+	for i, p := range m.Data.Periods.Periods {
+		if p.StartsOn == "2026-01-01" {
+			janIdx = i
+			break
+		}
+	}
+	if janIdx < 0 {
+		t.Fatal("2026-01 period not found")
+	}
+	m.periodForm(m.Data.Periods.Periods[janIdx])
 	m.Form.Fields[1].Input.SetValue("Reviewed January")
 	settle(t, m, m.submitForm())
 	if m.Plan.Effects.Periods[0].ReportPopulationHash == nil {
 		t.Fatal("close review omitted report package")
 	}
 	settle(t, m, m.commit())
-	if m.Data.Periods.Periods[0].Status != "closed" {
+	if m.Data.Periods.Periods[janIdx].Status != "closed" {
 		t.Fatal("period did not close")
 	}
 	data := api.JournalDraftData{
@@ -796,11 +815,11 @@ func TestTUIWorkflowsUseRealServiceAndKnownFigures(t *testing.T) {
 		t.Fatal("invalid TUI plan submitted")
 	}
 	m.Mode = "list"
-	m.periodForm(m.Data.Periods.Periods[0])
+	m.periodForm(m.Data.Periods.Periods[janIdx])
 	m.Form.Fields[1].Input.SetValue("Late evidence review")
 	settle(t, m, m.submitForm())
 	settle(t, m, m.commit())
-	if m.Data.Periods.Periods[0].Status != "open" {
+	if m.Data.Periods.Periods[janIdx].Status != "open" {
 		t.Fatal("period did not reopen")
 	}
 	// One executable's CLI can inspect the same service and population.
@@ -1296,8 +1315,8 @@ func TestHostedUnconfiguredBookSetupUsesBookConfigureAndRespectsPermissions(t *t
 		if m.Form.value(0) != "Hosted Studio" {
 			t.Fatalf("expected Book name prefilled with BusinessName, got %q", m.Form.value(0))
 		}
-		if m.Form.value(2) != "2028" {
-			t.Fatalf("expected Fiscal year from m.now().Year()=2028, got %q", m.Form.value(2))
+		if m.Form.value(3) != "2028-01-01" {
+			t.Fatalf("expected Books start from m.now().Year()=2028-01-01, got %q", m.Form.value(3))
 		}
 		settle(t, m, m.submitForm())
 

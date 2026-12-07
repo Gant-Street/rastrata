@@ -438,7 +438,7 @@
 
 .rt-tax-toggle:focus-visible,
 .rt-tax-linkbutton:focus-visible {
-  outline: 3px solid var(--rt-accent);
+  outline: 2px solid var(--rt-accent);
   outline-offset: 2px;
 }
 
@@ -737,7 +737,8 @@ table.rt-tax-files th {
   background: var(--rt-surface);
 }
 
-.rt-positioner:has(.rt-tax-vendorsheet) {
+.rt-positioner:has(.rt-tax-vendorsheet),
+.rt-inspector.rt-tax-vendorsheet {
   scroll-padding-bottom: 6rem;
 }
 
@@ -961,7 +962,8 @@ table.rt-tax-files th {
   }
 
   .rt-tax-yearbar-controls > .rt-field:first-child,
-  .rt-tax-yearbar-controls > .rt-field:not(:first-child) {
+  .rt-tax-yearbar-controls > .rt-field:not(:first-child),
+  .rt-tax-controls > .rt-field {
     min-width: 0;
     width: 100%;
   }

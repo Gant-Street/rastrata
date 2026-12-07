@@ -3,23 +3,30 @@ import { Show } from "solid-js";
 import { AppLink } from "./app-link";
 import type { Banner } from "./billing-controller";
 
-/** What everyone in a workspace is told about its trial or subscription, under the header: the last days of a trial, a payment that failed, a workspace that is read-only. Not a live region: it is
- * there on every page, and a screen reader is not interrupted by it each time. */
+/** Global billing banner under the header: shown on working sub-pages during the final 3 trial days, and everywhere (except Billing) when view-only, past due, or ending. Not a live region. */
 export function BillingBanner(props: { readonly banner: Banner | null }) {
   return (
     <Show when={props.banner}>
       {(banner) => (
         <div class="billing-banner">
           <Notice title={banner().title} tone={banner().tone}>
-            <p class="billing-banner-text">{banner().text}</p>
-            <p>
-              <AppLink
-                {...buttonAttrs({ variant: "secondary", size: "sm" })}
-                href="/settings/billing"
-              >
-                {banner().link}
-              </AppLink>
-            </p>
+            <div class="billing-banner-inner">
+              <div class="billing-banner-copy">
+                <span class="billing-banner-title">{banner().title}</span>
+                <p class="billing-banner-text">{banner().text}</p>
+              </div>
+              <div class="billing-banner-action">
+                <AppLink
+                  {...buttonAttrs({
+                    variant: banner().primaryCta ? "primary" : "secondary",
+                    size: "sm",
+                  })}
+                  href="/settings/billing"
+                >
+                  {banner().link}
+                </AppLink>
+              </div>
+            </div>
           </Notice>
         </div>
       )}

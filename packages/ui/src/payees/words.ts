@@ -18,7 +18,7 @@ export const words = {
   helpNaming:
     "A bank writes the same payee in many ways (COFFEE SHOP 1234, COFFEE SHOP 5678). The words you give a payee find them: they must appear whole and in order in what the bank wrote, with no patterns and no guessing. What no payee finds is listed as not named yet, where numbers count as one, and each row has a button that names a payee from it.",
   helpTies:
-    "Every transaction in your profit and loss is in exactly one place on this page: with a payee, not named yet, matched equally by more than one payee, or with no payee. Together they equal your total income and your total expenses to the cent; if they ever did not, the report would not be shown. Transfers between your own accounts, loan principal, equipment you bought and money you took out for yourself are not income or expenses, so they are not here. A refund takes away from the side it belongs to.",
+    "Every transaction in your profit and loss is in exactly one place on this page: with a payee, not named yet, matched equally by more than one payee, or with no payee. Together they equal your total income and your total expenses; if they ever did not, the report would not be shown. Transfers between your own accounts, loan principal, equipment you bought and money you took out for yourself are not income or expenses, so they are not here. A refund takes away from the side it belongs to.",
   helpNothingPosted:
     "Naming a payee changes which row a transaction is in. It never changes the transaction, its account or your profit and loss.",
   loading: "the report by payee",
@@ -46,7 +46,7 @@ export const words = {
   exportSummary: "Download the report (CSV)",
   exportTransactions: "Download every transaction (CSV)",
   print: "Print or save as PDF",
-  exporting: "Preparing the file",
+  exporting: "Preparing the file…",
   exported: (name: string) => `Saved ${name}.`,
   exportFailed: "The file could not be made. Your books have not been changed.",
 
@@ -127,7 +127,7 @@ export const words = {
   warningFallback: "Please note",
 
   // A payee's transactions
-  sheetLoading: "Reading the transactions",
+  sheetLoading: "Reading the transactions…",
   sheetFailed: "The transactions could not be read.",
   sheetNone: "No transactions in these dates.",
   sheetClose: "Close",
@@ -181,7 +181,7 @@ export const words = {
   errorsTitle: "Fix these before saving",
   save: "Save",
   saveAndName: "Name this payee",
-  saving: "Saving",
+  saving: "Saving…",
   cancel: "Cancel",
   closeDialog: "Close",
   saved: (name: string) => `Named ${name}.`,
@@ -193,7 +193,7 @@ export const words = {
   saveFailed: "The payee could not be saved. Nothing was changed.",
   testTitle: "What these words find",
   testIdle: "Type the words to see what they find.",
-  testReading: "Checking what these words find",
+  testReading: "Checking what these words find…",
   testFailed: "What these words find could not be checked. You can still save.",
   testNothing: "These words find nothing in these dates. Check them against what the bank wrote.",
   testFinds: (count: number, spent: string, received: string) => {

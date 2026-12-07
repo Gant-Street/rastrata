@@ -107,6 +107,7 @@ function StripeScreen(props: { readonly show: "connection" | "payouts" }) {
         ? { filter: onlyOff() ? ("mismatch" as const) : ("all" as const), page: page() }
         : undefined,
     (query) => client.read("stripe.payouts", query),
+    { peek: (query) => client.peek?.("stripe.payouts", query) },
   );
   const [errors, setErrors] = createSignal<StripeSettingsErrors>({});
   const [saving, setSaving] = createSignal(false);

@@ -1120,7 +1120,7 @@ test("the owner asks someone in from the Members page, they accept, the owner ch
   // Her role is changed from the list: a member reads and drafts.
   await row.getByRole("combobox").click();
   await page.getByRole("option", { name: "Member" }).click();
-  await expect(page.getByText("fay@example.com is now member.")).toBeVisible();
+  await expect(page.getByText("fay@example.com is now a member.")).toBeVisible();
   await fay.reload();
   await expectSignedInAs(fay, "fay@example.com", "Member");
   // She may read and draft, not take the books away or delete them: Business offers her neither.
@@ -1424,6 +1424,7 @@ test("a person adds a passkey on this device, signs out and signs in with it alo
   // Removed, it is not known here: the device still offers it, and the service says so, in a line that points to the code.
   await page.getByRole("button", { name: "Account", exact: true }).click();
   await page.getByRole("button", { name: /^Remove passkey/ }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove passkey" }).click();
   await expect(page.getByText("The passkey was removed.")).toBeVisible();
   await page.getByRole("button", { name: "Back to businesses" }).click();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
@@ -1636,7 +1637,7 @@ test("an owner connects an agent with a code that works once: the command line e
   // Disconnected from the page, after one question: it is gone from the list, and its next exchange is refused.
   await page.getByRole("button", { name: "Disconnect Agent on studio-mac" }).click();
   const dialog = page.getByRole("alertdialog", { name: "Disconnect Agent on studio-mac?" });
-  await expect(dialog.getByRole("button", { name: "Keep it" })).toBeFocused();
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
   await scan(page, "agents, disconnecting");
   await dialog.getByRole("button", { name: "Disconnect", exact: true }).click();
   await expect(dialog).toHaveCount(0);

@@ -570,7 +570,7 @@ test("a business is set up, a statement imported and worked from the keyboard, r
     await expect(page.getByRole("button", { name: "Finish reconciliation" })).toBeDisabled();
     await page.getByRole("button", { name: "Select all transactions" }).click();
     await expect(difference).toHaveText("0.00");
-    await expect(page.getByText("Balanced to the cent. Ready to finish.")).toBeVisible();
+    await expect(page.getByText("Balanced. Ready to finish.")).toBeVisible();
     await expect(page.getByText("All changes saved.")).toBeVisible();
     await scan(page, "reconcile");
     await page.screenshot({ path: info.outputPath("3-reconcile-balanced.png"), fullPage: true });

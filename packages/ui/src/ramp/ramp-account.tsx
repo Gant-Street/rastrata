@@ -12,7 +12,7 @@ export interface RampAccountOption {
 export interface RampAccountProps {
   /** Connected Ramp business legal name (falls back to "Ramp"). */
   readonly businessName?: string | null | undefined;
-  /** Subtle status label only for non-normal state: "Sandbox" or "Disconnected". */
+  /** Subtle status label only for non-normal state: "Test mode" or "Disconnected". */
   readonly note?: string | undefined;
   /** Earliest transaction date imported (`YYYY-MM-DD`). */
   readonly startOn?: string | null | undefined;
@@ -31,7 +31,9 @@ export interface RampAccountProps {
   readonly onSaveAccount?: ((ledgerAccountId: string) => void) | undefined;
   /** Optional button to jump straight to For review once synced. */
   readonly inboxHref?: string | undefined;
-  readonly renderLink?: ((href: string, children: JSX.Element) => JSX.Element) | undefined;
+  readonly renderLink?:
+    | ((href: string, children: JSX.Element, attrs: ReturnType<typeof buttonAttrs>) => JSX.Element)
+    | undefined;
 }
 
 /** The connected Ramp card block in the ledger language (docs/reference/design-language.md):
@@ -102,7 +104,7 @@ export function RampAccount(props: RampAccountProps): JSX.Element {
               id="ramp-card-account"
               label="Card account"
               placeholder="Choose a credit card account"
-              hint="Cleared Ramp card charges and receipts book to this liability account."
+              hint="Cleared Ramp card charges and receipts book to this card account."
               items={props.accountOptions.map((a) => ({ value: a.id, label: a.label }))}
               value={currentValue()}
               error={props.saveError ?? undefined}
@@ -151,9 +153,8 @@ export function RampAccount(props: RampAccountProps): JSX.Element {
                 {(render) =>
                   render()(
                     href(),
-                    <span {...buttonAttrs({ variant: "secondary", size: "sm" })}>
-                      Review transactions
-                    </span>,
+                    "Review transactions",
+                    buttonAttrs({ variant: "secondary", size: "sm" }),
                   )
                 }
               </Show>

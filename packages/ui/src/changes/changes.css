@@ -301,5 +301,6 @@
   padding: 0.625rem clamp(0.875rem, 2vw, 1.25rem);
   background: var(--rt-paper);
   border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
   box-shadow: var(--rt-shadow-sheet);
 }

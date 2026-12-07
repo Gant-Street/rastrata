@@ -179,3 +179,48 @@
 .rt-account-item[data-highlighted] svg {
   color: var(--rt-ink);
 }
+
+/* Quiet single-line billing status row inside AccountMenu (always reachable, primary path on phones). */
+.rt-account-billing-item {
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.rt-account-billing-copy {
+  display: grid;
+  gap: 0.0625rem;
+  min-width: 0;
+}
+
+.rt-account-billing-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+  color: var(--rt-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.rt-account-billing-cell {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  flex: none;
+  background: var(--rt-tone-attention);
+}
+
+.rt-account-billing-meta {
+  color: var(--rt-muted);
+  font: 500 0.75rem / 1.35 var(--rt-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rt-account-billing-cta {
+  flex: none;
+  color: var(--rt-accent);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}

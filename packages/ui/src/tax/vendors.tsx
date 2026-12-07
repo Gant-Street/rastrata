@@ -1,4 +1,4 @@
-import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import { CheckField } from "../accounting-controls";
 import { Button } from "../button";
 import { Dialog } from "../dialog";
@@ -57,6 +57,9 @@ export function TaxAccountPicker(props: {
   onClose: () => void;
 }) {
   const [query, setQuery] = createSignal("");
+  createEffect(() => {
+    if (!props.open) setQuery("");
+  });
   const matches = createMemo(() => {
     const text = query().trim().toLowerCase();
     return text === ""

@@ -225,6 +225,8 @@ func (r Runner) runAdjustmentsFile(ctx context.Context, o Options, c *api.Client
 	if err != nil {
 		return r.result(o, done, err, "")
 	}
-	fmt.Fprintln(r.Diagnostics, "The entries are saved as drafts for you to review in the Journal. Nothing has been posted.")
+	if !o.Quiet {
+		fmt.Fprintln(r.Diagnostics, "The entries are saved as drafts for you to review. Nothing has been posted.")
+	}
 	return r.result(o, done, nil, "")
 }

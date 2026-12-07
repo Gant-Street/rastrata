@@ -142,6 +142,7 @@ type Model struct {
 	Detail                       viewport.Model
 	DetailTitle, DetailJournalID string
 	DetailEntry                  *api.JournalEntry
+	DetailInboxItem              *api.InboxItem
 	LastDetailRaw                string
 	BackMode, LastError          string
 	Notice                       string
@@ -156,6 +157,7 @@ type Model struct {
 	ActiveWrite                  bool
 	RecoverMode                  string
 	NoColor                      bool
+	NoConnections                bool
 	IsDark                       bool
 	Theme                        Theme
 	Keys                         KeyMap
@@ -170,6 +172,10 @@ type Options struct {
 	ReloadClient func() (*api.Client, error)
 	// BusinessName is the connected business display name (when known from connections.json).
 	BusinessName string
+	// NoColor forces unstyled output with zero ANSI sequences (e.g. from --no-color).
+	NoColor bool
+	// NoConnections is true when launched with zero saved connections so offline startup opens onboarding.
+	NoConnections bool
 }
 
 func NewModel(ctx context.Context, client *api.Client) *Model {
@@ -177,7 +183,7 @@ func NewModel(ctx context.Context, client *api.Client) *Model {
 }
 
 func NewModelWithOptions(ctx context.Context, client *api.Client, opts Options) *Model {
-	noColor := detectNoColor()
+	noColor := opts.NoColor || detectNoColor()
 	isDark := detectInitialDark()
 	theme := NewTheme(isDark, noColor)
 
@@ -193,26 +199,27 @@ func NewModelWithOptions(ctx context.Context, client *api.Client, opts Options) 
 	)
 
 	m := &Model{
-		Client:       client,
-		ReloadClient: opts.ReloadClient,
-		BusinessName: strings.TrimSpace(opts.BusinessName),
-		Context:      ctx,
-		Width:        100,
-		Height:       30,
-		Area:         areaHome,
-		Mode:         "list",
-		TxView:       txForReview,
-		Statement:    stmtProfitAndLoss,
-		ReportPeriod: periodThisYear,
-		NoColor:      noColor,
-		IsDark:       isDark,
-		Theme:        theme,
-		Keys:         newKeyMap(),
-		Help:         h,
-		Spinner:      sp,
-		TxPages:      [txViewCount]int{1, 1, 1},
-		ActivityPage: 1,
-		Now:          time.Now,
+		Client:        client,
+		ReloadClient:  opts.ReloadClient,
+		BusinessName:  strings.TrimSpace(opts.BusinessName),
+		Context:       ctx,
+		Width:         100,
+		Height:        30,
+		Area:          areaHome,
+		Mode:          "list",
+		TxView:        txForReview,
+		Statement:     stmtProfitAndLoss,
+		ReportPeriod:  periodThisYear,
+		NoColor:       noColor,
+		NoConnections: opts.NoConnections,
+		IsDark:        isDark,
+		Theme:         theme,
+		Keys:          newKeyMap(),
+		Help:          h,
+		Spinner:       sp,
+		TxPages:       [txViewCount]int{1, 1, 1},
+		ActivityPage:  1,
+		Now:           time.Now,
 	}
 	m.Detail = viewport.New()
 	m.Detail.SoftWrap = true
@@ -634,13 +641,12 @@ func (m *Model) refreshReports() tea.Cmd {
 	})
 }
 
-func (m *Model) acceptSelectedInbox() tea.Cmd {
+func (m *Model) acceptInboxItem(item *api.InboxItem) tea.Cmd {
 	if !m.can("draft") {
 		m.Notice = "Read-only access cannot accept transactions."
 		m.NoticeTone = "attention"
 		return nil
 	}
-	item := m.selectedInboxItem()
 	if item == nil {
 		return nil
 	}
@@ -655,6 +661,10 @@ func (m *Model) acceptSelectedInbox() tea.Cmd {
 	return m.taskWithLabel("inbox-accepted", opID, "Accepting suggestion", func(ctx context.Context) (any, error) {
 		return client.InboxAccept(ctx, api.InboxAcceptInput{ItemIds: &itemIDs}, opID)
 	})
+}
+
+func (m *Model) acceptSelectedInbox() tea.Cmd {
+	return m.acceptInboxItem(m.selectedInboxItem())
 }
 
 func (m *Model) prepareDraft() tea.Cmd {
@@ -717,30 +727,108 @@ func (m *Model) submitForm() tea.Cmd {
 	case "journal":
 		return m.saveDraft(true)
 	case "setup":
-		year, err := strconv.Atoi(f.value(2))
-		if err != nil {
-			m.Notice = "Fiscal year: enter a supported four-digit year."
+		name := strings.TrimSpace(f.value(0))
+		tplID := strings.TrimSpace(f.value(1))
+		if tplID == "" {
+			tplID = "sole-proprietor"
+		}
+		basis := strings.TrimSpace(f.value(2))
+		if basis == "" {
+			basis = "cash"
+		}
+		if basis != "cash" && basis != "accrual" {
+			m.Notice = "Accounting basis: choose cash or accrual."
 			m.NoticeTone = "error"
 			return nil
 		}
-		input := api.BookSetup{
-			Name:        f.value(0),
-			Currency:    f.value(1),
-			FiscalYear:  year,
-			PeriodModel: f.value(3),
-			Accounts: []api.InitialAccount{
-				{Code: "1000", Name: "Cash", Role: "asset"},
-				{Code: "3000", Name: "Owner capital", Role: "equity"},
-				{Code: "4000", Name: "Revenue", Role: "income"},
-				{Code: "5000", Name: "Expense", Role: "expense"},
-			},
+		booksStartOn := strings.TrimSpace(f.value(3))
+		nowYear := m.now().Year()
+		if booksStartOn == "" {
+			booksStartOn = fmt.Sprintf("%04d-01-01", nowYear)
+		}
+		taxYear := nowYear
+		if len(booksStartOn) >= 4 {
+			if y, err := strconv.Atoi(booksStartOn[:4]); err == nil && y >= 2000 && y <= 2100 {
+				taxYear = y
+			}
 		}
 		useConfigure := m.useBookConfigure()
 		return m.taskWithLabel("configured", id, "Creating book", func(ctx context.Context) (any, error) {
+			var accounts []api.InitialAccount
+			if detail, err := client.TemplatesGet(ctx, api.TemplateGetInput{
+				TemplateID: tplID,
+				Basis:      &basis,
+				TaxYear:    &taxYear,
+			}, ""); err == nil && len(detail.Accounts) > 0 {
+				accounts = make([]api.InitialAccount, 0, len(detail.Accounts))
+				for _, acc := range detail.Accounts {
+					tags := acc.Tags
+					var tagsPtr *api.AccountTags
+					if tags.CashFlowClass != nil || tags.TaxLine != nil || tags.RoleKey != nil || tags.Kind != nil {
+						tagsPtr = &tags
+					}
+					accounts = append(accounts, api.InitialAccount{
+						Code:       acc.Code,
+						Name:       acc.Name,
+						Role:       acc.Role,
+						ParentCode: acc.ParentCode,
+						Tags:       tagsPtr,
+					})
+				}
+			} else {
+				accounts = []api.InitialAccount{
+					{Code: "1000", Name: "Cash", Role: "asset"},
+					{Code: "3000", Name: "Owner capital", Role: "equity"},
+					{Code: "4000", Name: "Revenue", Role: "income"},
+					{Code: "5000", Name: "Expense", Role: "expense"},
+				}
+			}
+			calThrough := max(nowYear, taxYear)
+			startMonth := 1
+			input := api.BookSetup{
+				Name:                 name,
+				Currency:             "USD",
+				FiscalYear:           2000,
+				FiscalYearStartMonth: &startMonth,
+				CalendarThrough:      &calThrough,
+				BooksStartOn:         &booksStartOn,
+				PeriodModel:          "monthly",
+				Basis:                &basis,
+				Accounts:             accounts,
+			}
 			if useConfigure {
 				return client.BookConfigure(ctx, input, id)
 			}
 			return client.BookSetup(ctx, input, id)
+		})
+	case "inbox-categorize":
+		acctID := strings.TrimSpace(f.value(0))
+		if acctID == "" {
+			m.Notice = "Choose a category account (Ctrl+p)."
+			m.NoticeTone = "error"
+			return nil
+		}
+		itemIDs := []string{f.TargetID}
+		input := api.InboxCategorizeInput{
+			ItemIds:   &itemIDs,
+			AccountID: &acctID,
+		}
+		if narr := strings.TrimSpace(f.value(1)); narr != "" {
+			input.Narration = &narr
+		}
+		return m.taskWithLabel("inbox-categorized", id, "Categorizing transaction", func(ctx context.Context) (any, error) {
+			return client.InboxCategorize(ctx, input, id)
+		})
+	case "inbox-exclude":
+		reason := strings.TrimSpace(f.value(0))
+		if reason == "" {
+			m.Notice = "Enter a reason for excluding this transaction."
+			m.NoticeTone = "error"
+			return nil
+		}
+		itemIDs := []string{f.TargetID}
+		return m.taskWithLabel("inbox-excluded", id, "Excluding transaction", func(ctx context.Context) (any, error) {
+			return client.InboxExclude(ctx, api.InboxExcludeInput{ItemIds: &itemIDs, Reason: reason}, id)
 		})
 	case "account-create":
 		input := api.AccountCreateInput{Code: f.value(0), Name: f.value(1), Role: f.value(2), EffectiveOn: f.value(4)}
@@ -896,6 +984,7 @@ func (m *Model) detail(title, content string) {
 	if title != "Inspect" {
 		m.DetailJournalID = ""
 		m.DetailEntry = nil
+		m.DetailInboxItem = nil
 		m.LastDetailRaw = ""
 	}
 	m.Detail.SetContent(content)
@@ -993,6 +1082,15 @@ func (m *Model) response(result Result) tea.Cmd {
 			m.NoticeTone = ""
 			return nil
 		}
+		if result.Kind == "reload" && !m.Loaded && isConnectionFailed(result.Err) && m.NoConnections {
+			m.Mode = "unauthenticated"
+			m.AuthReason = "No business connected yet. Sign in to connect your books."
+			m.LoadError = ""
+			m.LastError = ""
+			m.Notice = ""
+			m.NoticeTone = ""
+			return nil
+		}
 		errMsg := result.Err.Error()
 		var failure *api.Error
 		if errors.As(result.Err, &failure) {
@@ -1082,7 +1180,7 @@ func (m *Model) response(result Result) tea.Cmd {
 		m.clampAll()
 		m.Notice = ""
 		m.NoticeTone = ""
-		if strings.HasPrefix(notice, "COMMITTED") || strings.HasPrefix(notice, "REJECTED") {
+		if strings.HasPrefix(notice, "Recorded") || strings.HasPrefix(notice, "Accepted") || strings.HasPrefix(notice, "Categorized") || strings.HasPrefix(notice, "REJECTED") {
 			m.Notice = notice
 			m.NoticeTone = tone
 		}
@@ -1113,11 +1211,57 @@ func (m *Model) response(result Result) tea.Cmd {
 		m.clamp()
 	case "inbox-accepted":
 		report := result.Value.(api.InboxActionReport)
+		m.Mode = "list"
+		m.DetailInboxItem = nil
+		acceptPosts := m.Data.Book.Settings != nil && m.Data.Book.Settings.AcceptMode == "post"
 		if report.Applied > 0 {
-			m.Notice = fmt.Sprintf("Accepted %d item(s) into drafts. Posted balances unchanged.", report.Applied)
+			if acceptPosts {
+				m.Notice = fmt.Sprintf("Accepted and posted %d transaction(s).", report.Applied)
+				m.NoticeTone = "ok"
+				return m.reload()
+			}
+			m.Notice = fmt.Sprintf("Accepted %d transaction(s) into drafts. Posted balances unchanged.", report.Applied)
 			m.NoticeTone = "ok"
 		} else if report.Failed > 0 {
 			m.Notice = "Could not accept this suggestion. Press i to inspect."
+			m.NoticeTone = "error"
+		} else {
+			m.Notice = "No changes applied."
+			m.NoticeTone = ""
+		}
+		return m.refreshInboxAndDrafts()
+	case "inbox-categorized":
+		report := result.Value.(api.InboxActionReport)
+		m.Mode = "list"
+		m.Form = nil
+		m.DetailInboxItem = nil
+		acceptPosts := m.Data.Book.Settings != nil && m.Data.Book.Settings.AcceptMode == "post"
+		if report.Applied > 0 {
+			if acceptPosts {
+				m.Notice = fmt.Sprintf("Categorized and posted %d transaction(s).", report.Applied)
+				m.NoticeTone = "ok"
+				return m.reload()
+			}
+			m.Notice = fmt.Sprintf("Categorized %d transaction(s) into drafts. Posted balances unchanged.", report.Applied)
+			m.NoticeTone = "ok"
+		} else if report.Failed > 0 {
+			m.Notice = "Could not categorize this transaction. Press i to inspect."
+			m.NoticeTone = "error"
+		} else {
+			m.Notice = "No changes applied."
+			m.NoticeTone = ""
+		}
+		return m.refreshInboxAndDrafts()
+	case "inbox-excluded":
+		report := result.Value.(api.InboxActionReport)
+		m.Mode = "list"
+		m.Form = nil
+		m.DetailInboxItem = nil
+		if report.Applied > 0 {
+			m.Notice = fmt.Sprintf("Excluded %d transaction(s).", report.Applied)
+			m.NoticeTone = "ok"
+		} else if report.Failed > 0 {
+			m.Notice = "Could not exclude this transaction. Press i to inspect."
 			m.NoticeTone = "error"
 		} else {
 			m.Notice = "No changes applied."
@@ -1185,7 +1329,7 @@ func (m *Model) response(result Result) tea.Cmd {
 		m.LastOperationID = receipt.OperationID
 		disp := strings.ToUpper(receipt.Disposition)
 		if disp == "COMMITTED" {
-			m.Notice = "COMMITTED  Recorded to the ledger."
+			m.Notice = "Recorded to the ledger."
 			m.NoticeTone = "ok"
 		} else {
 			msg := disp
@@ -1427,6 +1571,12 @@ func (m *Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 				return m, m.resume()
 			case key.Matches(msg, m.Keys.RecoverDraft):
 				return m, m.recoverDraft()
+			case key.Matches(msg, m.Keys.Accept) && m.DetailInboxItem != nil && m.DetailInboxItem.Suggestion != nil && m.can("draft"):
+				return m, m.acceptInboxItem(m.DetailInboxItem)
+			case key.Matches(msg, m.Keys.Categorize) && m.DetailInboxItem != nil && m.can("draft"):
+				return m, m.openForm(m.categorizeInboxForm(*m.DetailInboxItem), 0)
+			case key.Matches(msg, m.Keys.Exclude) && m.DetailInboxItem != nil && m.can("draft"):
+				return m, m.openForm(m.excludeInboxForm(*m.DetailInboxItem), 0)
 			case key.Matches(msg, m.Keys.Reverse):
 				if m.DetailJournalID != "" && m.can("correct") {
 					return m, m.reverseForm(m.DetailJournalID)
@@ -1462,6 +1612,12 @@ func (m *Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 				m.PeriodCursor = max(0, m.PeriodCursor-1)
 			case key.Matches(msg, m.Keys.Down):
 				m.PeriodCursor = min(max(0, len(m.Data.Periods.Periods)-1), m.PeriodCursor+1)
+			case key.Matches(msg, m.Keys.PageUp):
+				step := max(1, m.bodyAvailable()-2)
+				m.PeriodCursor = max(0, m.PeriodCursor-step)
+			case key.Matches(msg, m.Keys.PageDown):
+				step := max(1, m.bodyAvailable()-2)
+				m.PeriodCursor = min(max(0, len(m.Data.Periods.Periods)-1), m.PeriodCursor+step)
 			case key.Matches(msg, m.Keys.Open):
 				if m.can("close") && len(m.Data.Periods.Periods) > 0 {
 					idx := min(max(0, m.PeriodCursor), len(m.Data.Periods.Periods)-1)
@@ -1499,6 +1655,11 @@ func (m *Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		var cmd tea.Cmd
 		f := &m.Form.Fields[m.Form.Focus]
 		f.Input, cmd = f.Input.Update(message)
+		return m, cmd
+	}
+	if m.Mode == "picker" && m.Picker != nil {
+		var cmd tea.Cmd
+		m.Picker.Search, cmd = m.Picker.Search.Update(message)
 		return m, cmd
 	}
 	return m, nil
@@ -1644,17 +1805,31 @@ func (m *Model) moveReportCursor(delta int) {
 
 func (m *Model) pageScroll(dir int) {
 	avail := m.bodyAvailable()
+	step := max(1, avail-2)
 	switch m.Area {
 	case areaHome:
 		maxScroll := m.homeMaxScroll()
-		step := max(1, avail-2)
 		m.HomeScroll = min(maxScroll, max(0, m.HomeScroll+dir*step))
+		if count := m.rowCount(); count > 0 {
+			m.Cursor[areaHome] = min(count-1, max(0, m.Cursor[areaHome]+dir*step))
+		}
 	case areaReports:
 		pinned, scrollable, _ := m.reportBodyParts()
 		scrollAvail := max(1, avail-len(pinned))
 		maxScroll := max(0, len(scrollable)-scrollAvail)
-		step := max(1, scrollAvail-2)
-		m.ReportScroll = min(maxScroll, max(0, m.ReportScroll+dir*step))
+		repStep := max(1, scrollAvail-2)
+		m.ReportScroll = min(maxScroll, max(0, m.ReportScroll+dir*repStep))
+		if count := m.rowCount(); count > 0 {
+			m.Cursor[areaReports] = min(count-1, max(0, m.Cursor[areaReports]+dir*repStep))
+		}
+	case areaAccounts:
+		if m.Data.Activity != nil {
+			m.ActivityCursor = min(max(0, len(m.Data.Activity.Rows)-1), max(0, m.ActivityCursor+dir*step))
+		} else {
+			m.Cursor[areaAccounts] = min(max(0, m.rowCount()-1), max(0, m.Cursor[areaAccounts]+dir*step))
+		}
+	case areaTransactions:
+		m.Cursor[areaTransactions] = min(max(0, m.rowCount()-1), max(0, m.Cursor[areaTransactions]+dir*step))
 	}
 }
 
@@ -1777,6 +1952,26 @@ func (m *Model) listKey(msg tea.KeyPressMsg) tea.Cmd {
 			return nil
 		case key.Matches(msg, m.Keys.Accept) && m.TxView == txForReview:
 			return m.acceptSelectedInbox()
+		case key.Matches(msg, m.Keys.Categorize) && m.TxView == txForReview:
+			if !m.can("draft") {
+				m.Notice = "Read-only access cannot categorize transactions."
+				m.NoticeTone = "attention"
+				return nil
+			}
+			if item := m.selectedInboxItem(); item != nil {
+				return m.openForm(m.categorizeInboxForm(*item), 0)
+			}
+			return nil
+		case key.Matches(msg, m.Keys.Exclude) && m.TxView == txForReview:
+			if !m.can("draft") {
+				m.Notice = "Read-only access cannot exclude transactions."
+				m.NoticeTone = "attention"
+				return nil
+			}
+			if item := m.selectedInboxItem(); item != nil {
+				return m.openForm(m.excludeInboxForm(*item), 0)
+			}
+			return nil
 		case key.Matches(msg, m.Keys.New):
 			if !m.can("draft") {
 				m.Notice = "Read-only access cannot create drafts."
@@ -1985,8 +2180,10 @@ func (m *Model) openPicker() tea.Cmd {
 	}
 	target := f.Focus
 	choices := []Choice{}
-	if f.Kind == "journal" && target >= journalHeaderFields {
-		target = journalHeaderFields + ((target-journalHeaderFields)/3)*3
+	if (f.Kind == "journal" && target >= journalHeaderFields) || (f.Kind == "inbox-categorize" && target == 0) {
+		if f.Kind == "journal" {
+			target = journalHeaderFields + ((target-journalHeaderFields)/3)*3
+		}
 		for _, account := range m.Data.Accounts.Accounts {
 			choices = append(choices, Choice{ID: account.ID, Label: account.Code + "  " + account.Name, Disabled: account.ClosedOn != nil})
 		}
@@ -2401,6 +2598,8 @@ func (m *Model) openSelected() tea.Cmd {
 		case txForReview:
 			item := m.Data.Inbox.Items[index]
 			m.detail("Transaction for review", m.inboxItemContent(item))
+			itemCopy := item
+			m.DetailInboxItem = &itemCopy
 			return nil
 		case txPosted:
 			return m.journal(m.Data.Journal.Entries[index].ID, false)
@@ -2415,7 +2614,7 @@ func (m *Model) openSelected() tea.Cmd {
 			if draft.Status != "draft" {
 				m.syncTheme()
 				m.Form = journalFormStyled(draft.Data, draft.ID, draft.Version, m.Theme.TextInputStyles())
-				instruction := "This posting is unresolved. Press o to inspect its status or u to resume the retained request. Press r to reopen only if a durable rejection is confirmed."
+				instruction := "This posting is unresolved. Press o to inspect its status or u to resume the retained request. Press r to reopen only if a confirmed refusal is reported."
 				if draft.Status == "rejected" {
 					instruction = "Press r to recover this draft for editing. The rejected operation remains inspectable with o."
 				}

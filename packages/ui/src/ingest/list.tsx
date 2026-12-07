@@ -407,7 +407,11 @@ export function InboxList(props: {
                         <td role="cell" class="rt-inbox-description">
                           <span class="rt-inbox-pending-title">
                             <span class="rt-inbox-clamp rt-inbox-text">
-                              <bdi>{item.counterparty?.trim() || item.description}</bdi>
+                              <bdi>
+                                {formatTransactionDescription(
+                                  item.counterparty?.trim() || item.description,
+                                )}
+                              </bdi>
                             </span>
                           </span>
                           <span class="rt-inbox-muted rt-inbox-source">

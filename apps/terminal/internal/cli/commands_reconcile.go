@@ -56,7 +56,7 @@ func reconcileFlagProblem(o Options, allowed []string, valued []string) string {
 	sort.Strings(names)
 	for _, name := range names {
 		if !known[name] {
-			return "unknown option --" + name
+			return unknownOptionWithSuggestion(name, allowed)
 		}
 	}
 	for _, name := range valued {
@@ -111,12 +111,14 @@ func reconcileVersion(r Runner, ctx context.Context, o Options, c *api.Client, i
 	if draft.Status != "draft" {
 		return 0, r.localError(o, "reconcile_not_open", "That reconciliation is "+draft.Status+"; only a draft can be changed", 3), false
 	}
-	fmt.Fprintf(r.Diagnostics, "Using the draft's current version %d (difference %s); give --version N to name the version you reviewed.\n", draft.Version, draft.Difference)
+	if !o.Quiet {
+		fmt.Fprintf(r.Diagnostics, "Using the draft's current version %d (difference %s); give --version N to name the version you reviewed.\n", draft.Version, draft.Difference)
+	}
 	return draft.Version, 0, true
 }
 
 func runReconcileStart(r Runner, ctx context.Context, o Options, c *api.Client) int {
-	const usage = "reconcile start --account ID --date YYYY-MM-DD --balance AMOUNT (the balance exactly as the statement prints it; a card's balance owed is positive)"
+	const usage = "reconcile start --account ID|NAME --date YYYY-MM-DD --balance AMOUNT (the balance exactly as the statement prints it; a card's balance owed is positive)"
 	if len(o.Args) != 2 {
 		return reconcileUsageError(r, o, "reconcile start takes options only", usage)
 	}
@@ -128,8 +130,22 @@ func runReconcileStart(r Runner, ctx context.Context, o Options, c *api.Client) 
 			return reconcileUsageError(r, o, "--"+name+" is required", usage)
 		}
 	}
+	accountID := o.Flags["account"]
+	if looksLikeAccountName(accountID) {
+		account, found, err := resolveAccountByRef(ctx, c, accountID)
+		if err != nil {
+			if strings.Contains(err.Error(), "more than one account matches") {
+				return reconcileUsageError(r, o, err.Error(), usage)
+			}
+			return r.result(o, api.Response{}, err, "")
+		}
+		if !found {
+			return r.localError(o, "account_not_found", "No account matches "+accountID+"; run accounts list to find it", 3)
+		}
+		accountID = account.ID
+	}
 	return reconcileCall(r, ctx, o, c, "reconcile.start", map[string]any{
-		"accountId": o.Flags["account"], "statementDate": o.Flags["date"], "statementBalance": o.Flags["balance"],
+		"accountId": accountID, "statementDate": o.Flags["date"], "statementBalance": o.Flags["balance"],
 	})
 }
 
@@ -431,14 +447,18 @@ func printReconcileReport(out io.Writer, report reconcileReportView) {
 			report.Void.VoidedAt, reconcileTerminalText(report.Void.Reason))
 	}
 	fmt.Fprintf(out, "\nThe books on %s, as they stood at revision %s: %s\n", report.StatementDate, report.BookRevision, report.BookBalance)
-	fmt.Fprintf(out, "Less %d not yet on the statement (outstanding): %s\n", report.Outstanding.Count, report.Outstanding.Total)
+	unclearedNoun := "uncleared transactions"
+	if report.Outstanding.Count == 1 {
+		unclearedNoun = "uncleared transaction"
+	}
+	fmt.Fprintf(out, "Less %d %s: %s\n", report.Outstanding.Count, unclearedNoun, report.Outstanding.Total)
 	fmt.Fprintf(out, "Is the statement balance:  %s\n", report.StatementBalance)
 	fmt.Fprintf(out, "\nCleared on this statement: %d, %s (the opening balance was %s; the difference is %s)\n",
 		report.Cleared.Count, report.Cleared.Total, report.OpeningBalance, report.Difference)
 	for _, line := range report.Cleared.Lines {
 		fmt.Fprintf(out, "  %s %12s  %s\n", line.Date, line.Amount, reconcileTerminalText(line.Narration))
 	}
-	fmt.Fprintf(out, "\nOutstanding on %s: %d, %s\n", report.StatementDate, report.Outstanding.Count, report.Outstanding.Total)
+	fmt.Fprintf(out, "\nUncleared transactions on %s: %d, %s\n", report.StatementDate, report.Outstanding.Count, report.Outstanding.Total)
 	for _, line := range report.Outstanding.Lines {
 		fmt.Fprintf(out, "  %s %12s  %s\n", line.Date, line.Amount, reconcileTerminalText(line.Narration))
 	}

@@ -17,6 +17,7 @@ import {
   PayeesReportView,
   type PayeesScreenState,
   type PayeeTestData,
+  type PayeeTransactionView,
   type PayeeUnnamedView,
   parsePayeesState,
   parsePayeeWords,
@@ -28,6 +29,7 @@ import {
   serializePayeesState,
   type DateRangeValue,
   type ReportCalendar,
+  type TransactionDrawerPreview,
 } from "@rastrata/ui";
 import {
   createEffect,
@@ -41,6 +43,7 @@ import {
 import { ApplicationRequestError, BrowserApplicationClient } from "../../application-client";
 import { saveFile } from "../../download";
 import { createKeyedLoader, createLoader } from "../../loader";
+import { AppTransactionDrawer } from "../accounting/transaction-drawer";
 import { Failure } from "../reports/failure";
 import {
   detailInput,
@@ -162,14 +165,15 @@ export function PayeesPage(): JSX.Element {
     setReady(true);
   });
   // The address follows the screen, so a reload, a link and the back button agree with it.
+  const routePath = window.location.pathname;
   createEffect(() => {
-    if (!ready()) return;
+    if (!ready() || window.location.pathname !== routePath) return;
     const open = subject();
     const query = serializePayeesState({
       ...state(),
       payee: open?.kind === "payee" ? open.payeeId : undefined,
     });
-    const next = `${window.location.pathname}${query ? `?${query}` : ""}`;
+    const next = `${routePath}${query ? `?${query}` : ""}`;
     if (next !== `${window.location.pathname}${window.location.search}`)
       window.history.replaceState(window.history.state, "", next);
   });
@@ -215,7 +219,9 @@ export function PayeesPage(): JSX.Element {
     undefined,
     { equals: sameContent },
   );
-  const detail = createKeyedLoader(detailKey, (input) => client.read("payees.get", input));
+  const detail = createKeyedLoader(detailKey, (input) => client.read("payees.get", input), {
+    peek: (input) => client.peek("payees.get", input),
+  });
   const detailOfSubject = () => {
     const open = subject();
     const read = detail.value();
@@ -389,7 +395,10 @@ export function PayeesPage(): JSX.Element {
       focusPayee(saved.id);
     } catch (cause) {
       if (cause instanceof ApplicationRequestError && cause.uncertain) setUncertain(true);
-      else setFailure(failureText(cause, payeesWords.saveFailed));
+      else {
+        setUncertain(false);
+        setFailure(failureText(cause, payeesWords.saveFailed));
+      }
     } finally {
       setSaving(false);
     }
@@ -407,6 +416,26 @@ export function PayeesPage(): JSX.Element {
       }),
     );
   }
+
+  const [openedEntry, setOpenedEntry] = createSignal<{
+    readonly id: string;
+    readonly preview: TransactionDrawerPreview;
+  } | null>(null);
+  let entryTrigger: HTMLElement | null = null;
+  const openEntry = (row: PayeeTransactionView) => {
+    const active = document.activeElement;
+    entryTrigger = active instanceof HTMLElement ? active : null;
+    const amount = row.spent !== "0.00" ? row.spent : row.received;
+    setOpenedEntry({
+      id: row.journalId,
+      preview: {
+        id: row.journalId,
+        date: row.date,
+        description: row.text || payeesWords.noText,
+        amount,
+      },
+    });
+  };
 
   // ---- Files -----------------------------------------------------------------------------------
 
@@ -550,6 +579,7 @@ export function PayeesPage(): JSX.Element {
                   onRetry={() => void detail.reload()}
                   onPage={setSheetPage}
                   entryHref={entryHref}
+                  onOpenEntry={openEntry}
                   onChange={(payeeId) => void startChanging(payeeId)}
                   onName={
                     current.kind === "unnamed"
@@ -582,6 +612,15 @@ export function PayeesPage(): JSX.Element {
                 />
               )}
             </Show>
+            <AppTransactionDrawer
+              client={client}
+              journalId={openedEntry()?.id ?? null}
+              preview={openedEntry()?.preview}
+              revision={state().revision}
+              returnFocus={() => (entryTrigger?.isConnected ? entryTrigger : trigger)}
+              onClose={() => setOpenedEntry(null)}
+              onChanged={() => reloadAll()}
+            />
           </Show>
         </Show>
       </Show>

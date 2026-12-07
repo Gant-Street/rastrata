@@ -133,11 +133,12 @@ function KeysBody(props: {
         title={agentWords.title}
         description={agentWords.intro}
         actions={
-          <Show when={view()}>
+          <Show when={state().step !== "problem"}>
             <Button
               type="button"
               variant="primary"
               label={agentWords.connectCli}
+              disabled={!view()}
               onClick={() => {
                 props.controller.resetConnect();
                 setCliOpen(true);

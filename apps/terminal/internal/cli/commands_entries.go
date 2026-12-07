@@ -28,7 +28,7 @@ import (
 func init() {
 	Register(Command{
 		Name:    "inbox undo",
-		Summary: "Take posted lines back (reverse each entry with a linked reversal, return the line to review): inbox undo ITEM_ID... [--reason=TEXT]",
+		Summary: "Take posted lines back (reverse each entry and return the line to review): inbox undo ITEM_ID... [--reason=TEXT]",
 		Run:     runInboxUndo,
 	})
 	Register(Command{
@@ -38,7 +38,7 @@ func init() {
 	})
 	Register(Command{
 		Name:    "book update",
-		Summary: "Rename the business or change preferences and accounting policies: book update [--name=TEXT] [--date-format=medium|numeric|iso] [--show-account-numbers=true|false] [--accept=post|draft] [--policies-file=FILE|- | --clear-policies]",
+		Summary: "Rename the business or change preferences, legal entity details, and accounting policies: book update [--name=TEXT] [--date-format=medium|numeric|iso] [--show-account-numbers=true|false] [--accept=post|draft] [--legal-name=TEXT] [--ein=XX-XXXXXXX] [--entity-type=TYPE] [--formation-state=XX] [--contact-email=EMAIL] [--address-line1=TEXT ...] [--policies-file=FILE|- | --clear-policies]",
 		Run:     runBookUpdate,
 	})
 	Register(Command{
@@ -200,12 +200,20 @@ func readPoliciesFile(r Runner, path string) ([]string, error) {
 }
 
 func runBookUpdate(r Runner, ctx context.Context, o Options, c *api.Client) int {
-	const usage = "book update [--name=TEXT] [--date-format=medium|numeric|iso] [--show-account-numbers=true|false] [--accept=post|draft] [--policies-file=FILE|- | --clear-policies]; give only what changes"
+	const usage = "book update [--name=TEXT] [--date-format=medium|numeric|iso] [--show-account-numbers=true|false] [--accept=post|draft] [--legal-name=TEXT|none] [--ein=XX-XXXXXXX|none] [--entity-type=TYPE|none] [--formation-state=XX|none] [--contact-email=EMAIL|none] [--address-line1=TEXT] [--address-line2=TEXT] [--address-city=TEXT] [--address-state=XX] [--address-postal-code=ZIP] [--address-country=US] [--policies-file=FILE|- | --clear-policies]; give only what changes"
 	if len(o.Args) != 2 {
 		return inboxUsage(r, o, "book update takes options only", usage)
 	}
-	allowed := []string{"name", "date-format", "show-account-numbers", "accept", "policies-file", "clear-policies"}
-	valued := []string{"name", "date-format", "accept", "policies-file"}
+	allowed := []string{
+		"name", "date-format", "show-account-numbers", "accept", "policies-file", "clear-policies",
+		"legal-name", "ein", "entity-type", "formation-state", "contact-email",
+		"address-line1", "address-line2", "address-city", "address-state", "address-postal-code", "address-country",
+	}
+	valued := []string{
+		"name", "date-format", "accept", "policies-file",
+		"legal-name", "ein", "entity-type", "formation-state", "contact-email",
+		"address-line1", "address-line2", "address-city", "address-state", "address-postal-code", "address-country",
+	}
 	if problem := inboxFlagProblem(o, allowed, valued); problem != "" {
 		return inboxUsage(r, o, problem, usage)
 	}
@@ -229,6 +237,42 @@ func runBookUpdate(r Runner, ctx context.Context, o Options, c *api.Client) int 
 		return inboxUsage(r, o, err.Error(), usage)
 	} else if given {
 		input["showAccountNumbers"] = show
+	}
+	entity := map[string]any{}
+	for flag, field := range map[string]string{
+		"legal-name":      "legalName",
+		"ein":             "ein",
+		"entity-type":     "entityType",
+		"formation-state": "formationState",
+		"contact-email":   "contactEmail",
+	} {
+		if raw, given := o.Flags[flag]; given {
+			trimmed := strings.TrimSpace(raw)
+			if trimmed == "none" {
+				entity[field] = nil
+			} else {
+				entity[field] = trimmed
+			}
+		}
+	}
+	address := map[string]any{}
+	for flag, field := range map[string]string{
+		"address-line1":       "line1",
+		"address-line2":       "line2",
+		"address-city":        "city",
+		"address-state":       "state",
+		"address-postal-code": "postalCode",
+		"address-country":     "country",
+	} {
+		if raw, given := o.Flags[flag]; given {
+			address[field] = strings.TrimSpace(raw)
+		}
+	}
+	if len(address) > 0 {
+		entity["address"] = address
+	}
+	if len(entity) > 0 {
+		input["entity"] = entity
 	}
 	clearPolicies, err := inboxBare(o, "clear-policies")
 	if err != nil {

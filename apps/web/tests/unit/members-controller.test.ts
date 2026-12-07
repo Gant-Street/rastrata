@@ -311,7 +311,7 @@ test("a role is changed through the control plane only to one the person may giv
 
   expect(await controller.setRole("user_bob", "member")).toBe(true);
   expect(asked).toEqual(["changeRole(wsp_acme, user_bob, member)", "workspace(wsp_acme)"]);
-  expect(view().notice).toBe("bob@example.com is now member.");
+  expect(view().notice).toBe("bob@example.com is now a member.");
 });
 
 test("someone is taken out; the only owner is not offered and not taken out", async () => {

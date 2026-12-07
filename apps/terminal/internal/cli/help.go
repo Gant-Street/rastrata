@@ -181,7 +181,28 @@ var groupSpecs = map[string]groupHelpSpec{
 		},
 		Examples: []string{
 			"rastrata periods list",
-			"rastrata periods year-end --year 2025 --review",
+			"rastrata periods year-end 2025 --review",
+		},
+	},
+	"banks": {
+		Summary: "Inspect connected hosted bank accounts, map them to chart accounts, or stop importing.",
+		Options: [][2]string{
+			{"--account REF", "Chart account ID, code, or name for banks book"},
+			{"--start-on DATE", "First day to import transactions from (YYYY-MM-DD)"},
+			{"--format FMT", "Output format: text or json"},
+		},
+		Examples: []string{
+			"rastrata banks status",
+			"rastrata banks book fca_123 --account 1000 --start-on 2026-01-01",
+		},
+	},
+	"members": {
+		Summary: "List people with access to this business.",
+		Options: [][2]string{
+			{"--format FMT", "Output format: text or json"},
+		},
+		Examples: []string{
+			"rastrata members list",
 		},
 	},
 	"drafts": {
@@ -335,7 +356,7 @@ var groupSpecs = map[string]groupHelpSpec{
 		},
 		Examples: []string{
 			"rastrata templates list",
-			"rastrata templates show llc-single --basis cash",
+			"rastrata templates show sole-proprietor --basis cash",
 		},
 	},
 	"export": {
@@ -402,6 +423,14 @@ var builtinHelpSpecs = map[string]builtinHelpSpec{
 		Examples: []string{
 			"rastrata tui",
 			"rastrata tui -w acme",
+		},
+	},
+	"import": {
+		Usage:   "rastrata import FILE --account ID|CODE|NAME [--preset ID | --profile NAME] [--dry-run=true] | presets | profiles | history | profile-save | profile-delete ID",
+		Summary: "Import CSV, OFX, QFX, QBO, or XLSX bank statements and manage saved column profiles.",
+		Options: [][2]string{
+			{"--account REF", "Chart account ID, code, or name"},
+			{"--dry-run=true", "Preview rows and diagnostics without importing"},
 		},
 	},
 	"schema": {
@@ -913,6 +942,36 @@ func (r Runner) commandHelp(o Options) (int, bool) {
 				b.WriteString("  " + theme.value.Render(line) + "\n")
 			}
 			b.WriteString("  " + theme.muted.Render("Permission: "+operation.Permission+"  Schema: rastrata schema "+operation.Name) + "\n")
+			writeStyled(r.Output, theme, b.String())
+			return 0, true
+		}
+	}
+
+	// 3b. Per-statement report help (e.g. `rastrata reports profit-loss --help`).
+	if len(words) == 2 && words[0] == "reports" {
+		if stmt, ok := reportStatements[words[1]]; ok {
+			var b strings.Builder
+			usage := "rastrata reports " + words[1]
+			if words[1] != "calendar" {
+				usage += " [--as-of YYYY-MM-DD]"
+			}
+			for _, f := range stmt.flags {
+				usage += " [--" + f + " VAL]"
+			}
+			if stmt.exportable {
+				usage += " [--format text|json|csv]"
+			} else {
+				usage += " [--format text|json]"
+			}
+			b.WriteString(theme.title.Render("rastrata reports "+words[1]) + "\n")
+			b.WriteString(theme.topRule() + "\n")
+			if op, found := api.FindOperation(stmt.operation); found {
+				for _, line := range wrapText(firstSentence(op.Description, 200), theme.width-2) {
+					b.WriteString(theme.value.Render(line) + "\n")
+				}
+			}
+			b.WriteString("\n" + theme.section.Render("USAGE") + "\n  " + theme.command.Render(usage) + "\n")
+			b.WriteString("\n" + theme.muted.Render("Schema: rastrata schema "+stmt.operation))
 			writeStyled(r.Output, theme, b.String())
 			return 0, true
 		}

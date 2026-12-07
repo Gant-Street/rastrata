@@ -38,6 +38,10 @@ export interface BillingSummary {
   readonly periodEnd: string | null;
   /** The subscription ends at the period's end: asked for, and not yet in effect. */
   readonly cancelAtPeriodEnd: boolean;
+  /** True when this account has previously held a subscription (distinguishes ended subscription from ended trial). */
+  readonly everSubscribed?: boolean;
+  /** When connected bank accounts stop syncing (7 days after becoming view-only), or null when not applicable. */
+  readonly banksStopAt?: string | null;
 }
 export interface BillingPrice {
   /** In the smallest unit of the currency (cents). */
@@ -169,8 +173,10 @@ export interface BankConnection {
 export interface BankConnections {
   /** Whether this service can connect banks at all (the control plane has the keys). */
   readonly available: boolean;
-  /** How many accounts a workspace may have connected. */
+  /** How many live bank accounts the subscription may have connected across all businesses it owns. */
   readonly limit: number;
+  /** How many live bank accounts are currently connected across all businesses on this subscription. */
+  readonly connected?: number;
   readonly accounts: readonly BankConnection[];
 }
 /** The Stripe account an owner connected with the button, as the control plane knows it: how the connection stands and how the last reading went. */

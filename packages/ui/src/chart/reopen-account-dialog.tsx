@@ -1,4 +1,4 @@
-import { createSignal, For, Show, type JSX } from "solid-js";
+import { createEffect, createSignal, For, Show, type JSX } from "solid-js";
 import { chartWords } from "../accounting/chart-words";
 import { Button } from "../button";
 import { DateField } from "../date-field";
@@ -34,6 +34,12 @@ export function ReopenAccountDialog(props: ReopenAccountDialogProps): JSX.Elemen
   const locked = () => working() || review();
   const [asked, setAsked] = createSignal(false);
   const [advancedOpen, setAdvancedOpen] = createSignal(false);
+  createEffect(() => {
+    if (!props.open) {
+      setAsked(false);
+      setAdvancedOpen(false);
+    }
+  });
   const dateMissing = () => props.effectiveOn.trim() === "";
   const accountLabel = () => props.account.name;
 
@@ -50,6 +56,7 @@ export function ReopenAccountDialog(props: ReopenAccountDialogProps): JSX.Elemen
   return (
     <Dialog
       open={props.open}
+      closeOnInteractOutside={!working() && !review()}
       title={w.title}
       description={w.description}
       closeLabel={w.close}

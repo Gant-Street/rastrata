@@ -444,6 +444,14 @@ export function createAccountEditing(options: {
                   ? null
                   : (history.value() ?? null)
               }
+              historyError={
+                history.error() !== undefined
+                  ? history.error() instanceof Error
+                    ? (history.error() as Error).message
+                    : "Tag history could not be loaded."
+                  : undefined
+              }
+              onRetryHistory={() => void history.reload()}
               saving={writer.busy()}
               error={writer.error()}
               result={writer.result()}

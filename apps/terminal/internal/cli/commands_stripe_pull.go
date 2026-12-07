@@ -391,20 +391,22 @@ func (p *stripePull) run(ctx context.Context) int {
 				}
 			}
 		}
-		if round%5 == 0 || round == 1 {
+		if !p.options.Quiet && (round%5 == 0 || round == 1) {
 			fmt.Fprintf(p.runner.Diagnostics, "Stripe pull: round %d, %d requests made of Stripe so far, %d payouts booked.\n", round, p.made, sum.payouts)
 		}
 		if round == pullMaxRounds {
 			return p.fail("stripe_pull_stalled", "The pull is still asking after "+strconv.Itoa(pullMaxRounds)+" rounds. Run it again; it carries on from where it was.", 3)
 		}
 	}
-	fmt.Fprintf(p.runner.Diagnostics, "Stripe pull: done in %d rounds, %d requests made of Stripe: %d payouts booked, %d lines queued in the Inbox.\n", sum.rounds, p.made, sum.payouts, sum.newLines)
-	if sum.payouts == 0 && sum.newLines == 0 && sum.duplicateLines == 0 && sum.heldLines == 0 {
-		hint := "Stripe had no payout to book this time."
-		if !p.live {
-			hint += " In test mode a payout exists once you make a test payment and then pay out from the Balances page of the Stripe dashboard; run the pull again after that."
+	if !p.options.Quiet {
+		fmt.Fprintf(p.runner.Diagnostics, "Stripe pull: done in %d rounds, %d requests made of Stripe: %d payouts booked, %d lines queued in the Inbox.\n", sum.rounds, p.made, sum.payouts, sum.newLines)
+		if sum.payouts == 0 && sum.newLines == 0 && sum.duplicateLines == 0 && sum.heldLines == 0 {
+			hint := "Stripe had no payout to book this time."
+			if !p.live {
+				hint += " In test mode a payout exists once you make a test payment and then pay out from the Balances page of the Stripe dashboard; run the pull again after that."
+			}
+			fmt.Fprintln(p.runner.Diagnostics, hint)
 		}
-		fmt.Fprintln(p.runner.Diagnostics, hint)
 	}
 	summary := map[string]any{
 		"rounds":         sum.rounds,

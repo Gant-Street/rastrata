@@ -164,6 +164,7 @@ export function TaxVendorForm(props: {
       />
       <Show when={values().reporting === "no"}>
         <SelectField
+          id="tax-vendor-reason"
           label={words.formReason}
           items={REASON_ITEMS}
           value={values().reason}

@@ -342,9 +342,11 @@ export function PeriodsPage() {
 
   // The address says which year is on show and whether the year-end is open, so a reload or a shared link
   // comes back to the same place.
+  const routePath = window.location.pathname;
   createEffect(
     on([chosen, yearEnd], ([wanted, open]) => {
-      const next = `${window.location.pathname}${locationSearch({ year: wanted, yearEnd: open })}`;
+      if (window.location.pathname !== routePath) return;
+      const next = `${routePath}${locationSearch({ year: wanted, yearEnd: open })}`;
       if (next !== `${window.location.pathname}${window.location.search}`)
         window.history.replaceState(window.history.state, "", next);
     }),

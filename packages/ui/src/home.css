@@ -534,7 +534,6 @@
   color: var(--rt-ink);
   font: inherit;
   cursor: default;
-  -webkit-tap-highlight-color: transparent;
 }
 
 .rt-inout-bars {

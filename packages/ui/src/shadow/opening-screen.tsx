@@ -240,7 +240,6 @@ export function OpeningScreen(props: OpeningScreenProps): JSX.Element {
                 if (props.post.done) focusConfirmation();
               }}
             >
-              <Check aria-hidden="true" />{" "}
               {props.post.done
                 ? words.posted
                 : props.opening.byHand

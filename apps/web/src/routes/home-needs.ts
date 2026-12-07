@@ -10,6 +10,8 @@ import { isCaller, makerName } from "@rastrata/ui/changes/logic";
 import type { NeedRowView } from "@rastrata/ui/home-types";
 import { homeWords } from "@rastrata/ui/home-words";
 import { formatAge, formatDate } from "@rastrata/ui/format";
+import type { WorkspaceSummary } from "../account";
+import { BANNER_DAYS, URGENT_TRIAL_DAYS } from "../billing-controller";
 import { capabilities } from "../capabilities";
 import { may } from "../role";
 import { cardSummary as bankfeedSummary } from "./bankfeed/controller";
@@ -22,8 +24,14 @@ export const MAX_ROWS = 5;
 /** How many days ahead a deadline is said (an ending calendar, an expiring token). */
 export const TOKEN_WARNING_DAYS = 14;
 
-type Kind = "close" | "problem" | "look" | "deadline";
-const KIND_RANK: Readonly<Record<Kind, number>> = { close: 0, problem: 1, look: 2, deadline: 3 };
+type Kind = "billing-urgent" | "close" | "problem" | "look" | "deadline";
+const KIND_RANK: Readonly<Record<Kind, number>> = {
+  "billing-urgent": -1,
+  close: 0,
+  problem: 1,
+  look: 2,
+  deadline: 3,
+};
 
 /** How many makers are named in the line about changes; the rest are counted. */
 export const CHANGES_NAMED = 3;
@@ -71,7 +79,7 @@ function reviewRow(facts: HomeFacts): Candidate | null {
     tone: "attention",
     text: words.text(counts.toReview, ready),
     verb: counts.toReview > 0 ? words.reviewVerb : words.postVerb,
-    href: "/inbox",
+    href: counts.toReview > 0 ? "/inbox" : "/inbox?tab=ready",
   };
 }
 
@@ -239,6 +247,34 @@ function bankfeedRow(facts: HomeFacts): Candidate | null {
   };
 }
 
+/** Hosted bank connections (Stripe Financial Connections): an inactive account that needs re-signing
+ * in, a bank attention message, an active account not yet booked into the chart, or held transactions. */
+function banksRow(facts: HomeFacts): Candidate | null {
+  if (!facts.banks.ok) return null;
+  const { accounts, heldCount } = facts.banks.value;
+  const hasProblem = accounts.some(
+    (account) =>
+      account.state === "inactive" ||
+      (account.state !== "disconnected" &&
+        account.attention !== null &&
+        account.attention.trim() !== ""),
+  );
+  const hasAttention =
+    heldCount > 0 ||
+    accounts.some((account) => account.state === "active" && account.booking === null);
+  if (!hasProblem && !hasAttention) return null;
+  const words = homeWords.needs.bankfeed;
+  return {
+    id: "banks",
+    kind: "problem",
+    order: 20,
+    tone: hasProblem ? "problem" : "attention",
+    text: words.attention,
+    verb: words.verb,
+    href: "/settings/banks",
+  };
+}
+
 /** A fiscal year that has ended and is not closed. Its months come first (the "Close" row), so this is
  * said only when no month is. */
 function yearRow(facts: HomeFacts, monthWaits: boolean): Candidate | null {
@@ -351,7 +387,43 @@ const NEEDS: Readonly<Record<string, string>> = {
   calendar: "configure",
 };
 
-export function needsYou(facts: HomeFacts): Needs {
+/** Trial progression inside Home's native Needs you sheet:
+ * - Days 1 to 20 (>10 days left): zero rows on Home (header control carries ambient awareness)
+ * - Days 21 to 26 (4 to 10 days left): one calm info row under accounting items
+ * - Days 27 to 30 (1 to 3 days left): top Penguin Orange attention row
+ * - Read-only / past-due: handled once by global BillingBanner (never duplicated here) */
+function billingTrialRow(standing: WorkspaceSummary | null | undefined): Candidate | null {
+  const billing = standing?.billing;
+  if (!standing || !billing || standing.state !== "ready") return null;
+  if (standing.role !== "owner" || standing.billingOwner === false) return null;
+  if (billing.state !== "trialing") return null;
+  const days = billing.daysLeft ?? 0;
+  if (days > BANNER_DAYS) return null;
+  const words = homeWords.needs.billing;
+  if (days <= URGENT_TRIAL_DAYS) {
+    return {
+      id: "billing-trial",
+      kind: "billing-urgent",
+      order: 0,
+      tone: "attention",
+      text: words.lastDays(days),
+      verb: words.verb,
+      href: "/settings/billing",
+    };
+  }
+  if (!billing.trialEndsAt) return null;
+  return {
+    id: "billing-trial",
+    kind: "deadline",
+    order: 40,
+    tone: "info",
+    text: words.endingSoon(formatDate(billing.trialEndsAt)),
+    verb: words.verb,
+    href: "/settings/billing",
+  };
+}
+
+export function needsYou(facts: HomeFacts, standing?: WorkspaceSummary | null): Needs {
   const isNew = isNewBook(facts);
   const unreadNames = unreadChecks(facts);
   const unread = unreadNames.length > 0 ? homeWords.needs.unread(unreadNames) : null;
@@ -361,6 +433,7 @@ export function needsYou(facts: HomeFacts): Needs {
     reconcileRow(facts),
     stripeRow(facts),
     bankfeedRow(facts),
+    banksRow(facts),
     backupRow(facts),
   ];
   const close = closeRow(facts, new Set(steps.flatMap((row) => (row === null ? [] : [row.id]))));
@@ -370,13 +443,21 @@ export function needsYou(facts: HomeFacts): Needs {
     (facts.target?.ended === true &&
       facts.closing.ok &&
       facts.closing.value.verdict.state === "not_yet");
+  const billingTrial = billingTrialRow(standing);
   // A new book has nothing to review, close or back up, and a calendar it has only just been given is
-  // not a warning. What the person set up themselves (a Stripe or bank connection, an agent's token) can
-  // still fail or run out, and says so.
+  // not a warning. What the person set up themselves (a Stripe or bank connection, an agent's token, or
+  // an ending trial) can still need them, and says so.
   const candidates = (
     isNew
-      ? [stripeRow(facts), bankfeedRow(facts), tokenRow(facts)]
-      : [...steps, close, yearRow(facts, monthWaits), tokenRow(facts), changesRow(facts)]
+      ? [billingTrial, stripeRow(facts), bankfeedRow(facts), banksRow(facts), tokenRow(facts)]
+      : [
+          billingTrial,
+          ...steps,
+          close,
+          yearRow(facts, monthWaits),
+          tokenRow(facts),
+          changesRow(facts),
+        ]
   )
     .filter((row): row is Candidate => row !== null)
     // A thing only another role can do is not this person's to be asked for: a member is not sent to

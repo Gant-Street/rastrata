@@ -1136,7 +1136,7 @@ describe("Wave 3 & 4 polish: History", () => {
   test("descriptionReview omits unrecognized-accounts subtitle when unmapped is 0", () => {
     expect(historyWords.descriptionReview("2025.csv", 0)).toBe("2025.csv");
     expect(historyWords.descriptionReview("2025.csv", 2)).toBe(
-      "2025.csv — Choose where unrecognized accounts should post.",
+      "2025.csv: choose where unrecognized accounts should post.",
     );
   });
 

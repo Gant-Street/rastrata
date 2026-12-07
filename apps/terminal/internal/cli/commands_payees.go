@@ -4,6 +4,7 @@ import (
 	"context"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Gant-Street/rastrata/apps/terminal/internal/api"
 )
@@ -86,9 +87,10 @@ func payeesDates(o Options, input map[string]any) {
 			input[field] = value
 		}
 	}
-	// --accounts "6140; 6170" limits the read to those income and expense accounts.
+	// --accounts "6140, 6170" or "6140; 6170" limits the read to those income and expense accounts.
 	if value, given := o.Flags["accounts"]; given {
-		if ids := payeeWordsFlag(value); len(ids) > 0 {
+		normalized := strings.ReplaceAll(value, ",", ";")
+		if ids := payeeWordsFlag(normalized); len(ids) > 0 {
 			input["accountIds"] = ids
 		}
 	}
@@ -157,7 +159,11 @@ func runPayeesTotals(r Runner, ctx context.Context, o Options, c *api.Client) in
 		return 2
 	}
 	if o.AsOf == "" {
-		return r.localError(o, "usage_error", "--as-of YYYY-MM-DD is required. Use "+payeesTotalsUsage, 2)
+		if r.wantsText(o) {
+			o.AsOf = time.Now().Format("2006-01-02")
+		} else {
+			return r.localError(o, "usage_error", "--as-of YYYY-MM-DD is required. Use "+payeesTotalsUsage, 2)
+		}
 	}
 	input := map[string]any{}
 	payeesDates(o, input)
@@ -226,7 +232,11 @@ func runPayeesShow(r Runner, ctx context.Context, o Options, c *api.Client) int 
 		return 2
 	}
 	if o.AsOf == "" {
-		return r.localError(o, "usage_error", "--as-of YYYY-MM-DD is required. Use "+payeesShowUsage, 2)
+		if r.wantsText(o) {
+			o.AsOf = time.Now().Format("2006-01-02")
+		} else {
+			return r.localError(o, "usage_error", "--as-of YYYY-MM-DD is required. Use "+payeesShowUsage, 2)
+		}
 	}
 	input := map[string]any{}
 	payeesDates(o, input)
@@ -281,7 +291,11 @@ func runPayeesTest(r Runner, ctx context.Context, o Options, c *api.Client) int 
 		return r.localError(o, "usage_error", "--words is required. Use "+payeesTestUsage, 2)
 	}
 	if o.AsOf == "" {
-		return r.localError(o, "usage_error", "--as-of YYYY-MM-DD is required. Use "+payeesTestUsage, 2)
+		if r.wantsText(o) {
+			o.AsOf = time.Now().Format("2006-01-02")
+		} else {
+			return r.localError(o, "usage_error", "--as-of YYYY-MM-DD is required. Use "+payeesTestUsage, 2)
+		}
 	}
 	list := payeeWordsFlag(words)
 	if len(list) == 0 {
@@ -300,17 +314,25 @@ func runPayeesSave(r Runner, ctx context.Context, o Options, c *api.Client) int 
 	if len(o.Args) != 2 {
 		return r.localError(o, "usage_error", "payees save takes only options. Use "+payeesSaveUsage, 2)
 	}
-	if name, bad := flagsOutside(o, "id", "expected-version", "name", "words", "default-account", "note", "retired"); bad {
-		return r.localError(o, "usage_error", "unknown option --"+name+". Use "+payeesSaveUsage, 2)
+	allowed := []string{"id", "expected-version", "version", "name", "words", "default-account", "note", "retired"}
+	if name, bad := flagsOutside(o, allowed...); bad {
+		return r.localError(o, "usage_error", unknownOptionWithSuggestion(name, allowed)+". Use "+payeesSaveUsage, 2)
 	}
-	if !rejectBareFlags(r, o, payeesSaveUsage, "id", "expected-version", "words", "default-account") {
+	if !rejectBareFlags(r, o, payeesSaveUsage, "id", "expected-version", "version", "name", "words", "default-account", "note") {
 		return 2
 	}
 	input := map[string]any{}
 	id, hasID := o.Flags["id"]
 	version, hasVersion := o.Flags["expected-version"]
+	if v, hasAlias := o.Flags["version"]; hasAlias {
+		if hasVersion {
+			return r.localError(o, "usage_error", "Give either --expected-version or --version, not both. Use "+payeesSaveUsage, 2)
+		}
+		version = v
+		hasVersion = true
+	}
 	if hasID != hasVersion {
-		return r.localError(o, "usage_error", "Changing a payee needs both --id and --expected-version (the version you read). Use "+payeesSaveUsage, 2)
+		return r.localError(o, "usage_error", "Changing a payee needs both --id and --expected-version (or --version). Use "+payeesSaveUsage, 2)
 	}
 	if hasID {
 		number, err := strconv.Atoi(version)

@@ -269,7 +269,7 @@
 
 .rt-plugin-roles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16.5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16.5rem), 1fr));
   gap: var(--rt-space-4) var(--rt-space-6);
   align-items: start;
 }
@@ -315,7 +315,7 @@
 
 .rt-plugin-config-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
   gap: var(--rt-space-4);
 }
 

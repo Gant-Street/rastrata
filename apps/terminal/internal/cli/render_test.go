@@ -329,3 +329,60 @@ func TestStyledThemeRespectsLightDarkNoColorAndDumbTerm(t *testing.T) {
 		t.Fatalf("statement table must have ━ header underline and ═ bottom rule with no stacked ─:\n%s", stmt)
 	}
 }
+
+func TestRenderHostedStatusBillingHandoff(t *testing.T) {
+	theme := buildLedgerTheme(false, true, 90)
+	intPtr := func(v int) *int { return &v }
+	base := hostedStatus{
+		Business:      "Willow Lane Studio LLC",
+		Endpoint:      "https://app.rastrata.com",
+		Reachable:     true,
+		Authenticated: true,
+		Credential:    "connection",
+		Principal:     "token",
+		Access:        "Auto",
+	}
+
+	// Trial with > 3 days left stays completely quiet.
+	quiet := base
+	quiet.Billing = &api.BillingStanding{
+		State:      "trialing",
+		DaysLeft:   intPtr(12),
+		BillingURL: "https://app.rastrata.com/settings/billing",
+	}
+	quietText := renderHostedStatusReport(theme, quiet)
+	if strings.Contains(quietText, "Trial") || strings.Contains(quietText, "settings/billing") {
+		t.Fatalf("trial with >3 days must stay silent:\n%s", quietText)
+	}
+
+	// Trial with <= 3 days left prints a quiet Trial line with clickable billing URL.
+	urgent := base
+	urgent.Billing = &api.BillingStanding{
+		State:      "trialing",
+		DaysLeft:   intPtr(2),
+		BillingURL: "https://app.rastrata.com/settings/billing",
+	}
+	urgentText := renderHostedStatusReport(theme, urgent)
+	if !strings.Contains(urgentText, "Trial") || !strings.Contains(urgentText, "2 days left") || !strings.Contains(urgentText, "https://app.rastrata.com/settings/billing") {
+		t.Fatalf("trial <=3 days must print Trial line with billing URL:\n%s", urgentText)
+	}
+
+	// Read-only standing prints Billing View-only line with clickable URL, while JSON omits Billing completely.
+	locked := base
+	locked.Billing = &api.BillingStanding{
+		State:      "read_only",
+		ReadOnly:   true,
+		BillingURL: "https://app.rastrata.com/settings/billing",
+	}
+	lockedText := renderHostedStatusReport(theme, locked)
+	if !strings.Contains(lockedText, "Billing") || !strings.Contains(lockedText, "View-only") || !strings.Contains(lockedText, "https://app.rastrata.com/settings/billing") {
+		t.Fatalf("read-only must print Billing View-only line with billing URL:\n%s", lockedText)
+	}
+	encoded, err := json.Marshal(locked)
+	if err != nil {
+		t.Fatalf("marshal hostedStatus: %v", err)
+	}
+	if strings.Contains(string(encoded), "settings/billing") || strings.Contains(string(encoded), "read_only") {
+		t.Fatalf("--json hostedStatus output must omit billing handoff noise: %s", string(encoded))
+	}
+}

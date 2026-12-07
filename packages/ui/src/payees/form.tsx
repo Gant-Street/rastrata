@@ -211,7 +211,7 @@ export function PayeeDrawer(props: {
         <Show when={props.failure}>
           <Notice title={props.failure ?? ""} tone="error" role="alert" />
         </Show>
-        <Show when={props.uncertain}>
+        <Show when={props.uncertain && !props.failure}>
           <Notice title={words.uncertain} tone="attention" role="status" />
         </Show>
         <Show when={summary().length > 0}>

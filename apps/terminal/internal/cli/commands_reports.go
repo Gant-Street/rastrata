@@ -3,10 +3,12 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Gant-Street/rastrata/apps/terminal/internal/api"
 )
@@ -118,6 +120,13 @@ func runReports(r Runner, ctx context.Context, o Options, c *api.Client) int {
 	}
 	statement, known := reportStatements[o.Args[1]]
 	if !known {
+		stmtNames := make([]string, 0, len(reportStatements))
+		for k := range reportStatements {
+			stmtNames = append(stmtNames, k)
+		}
+		if match := closestMatch(o.Args[1], stmtNames); match != "" {
+			return usage(fmt.Sprintf("Unknown statement %s; did you mean %q? (%s)", o.Args[1], match, reportsStatementNames()))
+		}
 		return usage("Unknown statement " + o.Args[1] + " (" + reportsStatementNames() + ")")
 	}
 	allowed := map[string]bool{}
@@ -131,6 +140,9 @@ func runReports(r Runner, ctx context.Context, o Options, c *api.Client) int {
 	sort.Strings(names)
 	for _, name := range names {
 		if !allowed[name] {
+			if match := closestMatch(name, statement.flags); match != "" {
+				return usage(fmt.Sprintf("--%s does not apply to %s; did you mean \"--%s\"?", name, o.Args[1], match))
+			}
 			return usage("--" + name + " does not apply to " + o.Args[1])
 		}
 		if value := o.Flags[name]; value == "true" || value == "" {
@@ -140,7 +152,11 @@ func runReports(r Runner, ctx context.Context, o Options, c *api.Client) int {
 	input := map[string]any{}
 	if o.Args[1] != "calendar" {
 		if o.AsOf == "" {
-			return usage("--as-of DATE is required")
+			if r.wantsText(o) {
+				o.AsOf = time.Now().Format("2006-01-02")
+			} else {
+				return usage("--as-of DATE is required")
+			}
 		}
 		input["asOf"] = o.AsOf
 		if o.Revision != "" {

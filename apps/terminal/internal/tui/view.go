@@ -156,7 +156,7 @@ func (m *Model) renderHeader() []string {
 	w := max(20, m.Width-2)
 	bookName := safe(m.displayBusinessName())
 
-	left := m.Theme.Wordmark.Render("■ RASTRATA")
+	left := m.Theme.Wordmark.Render("RASTRATA")
 	if bookName != "" {
 		nameBudget := max(10, w-36)
 		if m.Width < 60 {
@@ -361,7 +361,7 @@ func (m *Model) body() []string {
 			"No rollback is claimed. Keep the same endpoint, book, and request journal.",
 		}
 	case "review":
-		return append([]string{m.Theme.Title.Render("REVIEW / " + safe(m.Plan.Kind))}, strings.Split(m.Detail.View(), "\n")...)
+		return append([]string{m.Theme.Title.Render("REVIEW  " + humanPlanKind(m.Plan.Kind))}, strings.Split(m.Detail.View(), "\n")...)
 	case "picker":
 		return m.pickerContent()
 	case "detail", "help":
@@ -1432,15 +1432,17 @@ func (m *Model) reportBodyParts() ([]string, []string, int) {
 		dateLabel = "As of " + dateLabel
 	}
 	periodLine := strings.Join(periodParts, "  ")
+	pinned := []string{stmtBar}
 	if dateLabel != "" {
 		if ansi.StringWidth(periodLine)+3+len(dateLabel) <= w {
 			periodLine += strings.Repeat(" ", w-ansi.StringWidth(periodLine)-len(dateLabel)) + m.Theme.MutedStyle.Render(dateLabel)
+			pinned = append(pinned, periodLine)
 		} else {
-			periodLine += "  " + m.Theme.MutedStyle.Render(dateLabel)
+			pinned = append(pinned, clip(periodLine, w), m.Theme.MutedStyle.Render(clip(dateLabel, w)))
 		}
+	} else {
+		pinned = append(pinned, clip(periodLine, w))
 	}
-
-	pinned := []string{stmtBar, periodLine}
 
 	// Only surface balance / tie-out checks when something is actually wrong (Railway Red).
 	switch m.Statement {
@@ -2120,9 +2122,6 @@ func (m *Model) pickerContent() []string {
 	for i := start; i < min(len(choices), start+rows); i++ {
 		choice := choices[i]
 		label := choice.Label
-		if choice.ID != choice.Label {
-			label += " [" + choice.ID + "]"
-		}
 		if choice.Disabled {
 			label += " (closed)"
 		}
@@ -2137,6 +2136,27 @@ func (m *Model) pickerContent() []string {
 		lines = append(lines, m.Theme.MutedStyle.Render("No matches."))
 	}
 	return lines
+}
+
+func humanPlanKind(kind string) string {
+	switch kind {
+	case "journal.post", "journal_post", "post_journal":
+		return "Post journal entry"
+	case "journal.reverse", "journal_reverse", "reverse_journal":
+		return "Reverse journal entry"
+	case "account.create", "account_create", "create_account":
+		return "Create account"
+	case "account.change", "account_change", "change_account":
+		return "Update account"
+	case "account.reopen", "account_reopen":
+		return "Reopen account"
+	case "period.close", "period_close", "close_period":
+		return "Close period"
+	case "period.reopen", "period_reopen", "reopen_period":
+		return "Reopen period"
+	default:
+		return strings.ReplaceAll(strings.ReplaceAll(safe(kind), ".", " "), "_", " ")
+	}
 }
 
 func (m *Model) planContent(plan api.PreparedOperation) string {

@@ -468,6 +468,7 @@ export function JournalRegister(props: JournalRegisterProps) {
     const reference = entry.reference.trim();
     if (!reference || reference === spokenOf(entry).trim()) return "";
     if (/^(?:stripe:)?po_[A-Za-z0-9_]+$/i.test(reference)) return "";
+    if (/^DRAFT-\d+$/i.test(reference)) return "";
     const formatted = formatTransactionDescription(reference);
     return formatted && formatted !== descriptionOf(entry).trim() ? formatted : "";
   };
@@ -892,10 +893,9 @@ export function JournalRegister(props: JournalRegisterProps) {
                           </Show>
                           <Show when={stateOf(row.original)}>
                             {(state) => (
-                              <>
-                                {" "}
+                              <div class="rt-register-state">
                                 <Status>{state()}</Status>
-                              </>
+                              </div>
                             )}
                           </Show>
                           <Show when={referenceNote(row.original)}>
@@ -912,7 +912,11 @@ export function JournalRegister(props: JournalRegisterProps) {
                         <td
                           role="cell"
                           class="rt-number rt-register-cell-amount"
-                          data-direction={entryDirection(row.original, accountMap())}
+                          data-direction={
+                            row.original.amount === "—"
+                              ? undefined
+                              : entryDirection(row.original, accountMap())
+                          }
                         >
                           <Money value={row.original.amount} />
                         </td>

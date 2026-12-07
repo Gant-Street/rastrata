@@ -62,7 +62,7 @@ Run `rastrata stripe pull` to fetch new payouts from Stripe and queue them in yo
 rastrata stripe pull
 ```
 
-The CLI fetches only the required Stripe endpoints, verifies every payout to the cent, and prints a summary:
+The CLI fetches only the required Stripe endpoints, verifies every payout balances, and prints a summary:
 
 ```
 Stripe pull: done in 9 rounds, 41 requests made of Stripe: 3 payouts booked, 27 lines queued.

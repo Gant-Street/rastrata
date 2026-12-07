@@ -479,7 +479,7 @@ test("disconnecting asks first, deletes the connection and keeps what was import
   // Asked first, with the safe choice focused; Escape changes nothing.
   await page.getByRole("button", { name: "Disconnect" }).click();
   const dialog = page.getByRole("alertdialog");
-  await expect(dialog.getByRole("button", { name: "Keep it connected" })).toBeFocused();
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
   await expect(dialog).toContainText("does not tell the Bridge");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);

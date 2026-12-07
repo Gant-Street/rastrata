@@ -47,6 +47,8 @@ export interface ApplicationHttpOptions {
   /** Deployment mode reported by `book.get`. Defaults to `"hosted"` when running without local
    * backups (or serving workspace members/services), else `"local"`. */
   readonly mode?: "hosted" | "local";
+  /** Clickable billing URL included in `workspace_read_only` errors (defaults to `https://app.rastrata.com/settings/billing`). */
+  readonly billingUrl?: string;
   /** The clock for token expiry and activity. Tests only. */
   readonly clock?: () => Date;
 }
@@ -105,13 +107,20 @@ const readOnlyOperations = (): readonly string[] =>
     )
     .map((operation) => operation.name));
 
+/** Default billing address handed to humans and agents when hosted books are view-only. */
+const DEFAULT_BILLING_URL = "https://app.rastrata.com/settings/billing";
+
 /** The refusal of a call that the person's role allows and the book does not, because its workspace has no subscription. Said plainly, so that a person, or an agent speaking for one, tells the owner the
- * true reason and not "permission denied". */
-const readOnlyRefusal = (): ApplicationError =>
+ * true reason and gives them a direct billing link rather than "permission denied". */
+const readOnlyRefusal = (billingUrl: string, operation?: string): ApplicationError =>
   new ApplicationError(
     "workspace_read_only",
-    "This workspace is read-only until it is subscribed. You can still read it and export it; an owner can subscribe.",
+    `Your books are view-only until an owner subscribes. You can still read and export them. Subscribe at ${billingUrl}`,
     403,
+    [
+      { path: "billingUrl", message: billingUrl },
+      ...(operation ? [{ path: "operation", message: operation }] : []),
+    ],
   );
 
 /** What one request turned out to be, for the audit trail of agent tokens. */
@@ -197,9 +206,17 @@ export class ApplicationHttp {
     }
   }
 
-  private requirePermission(access: ApplicationAccess, permission: BusinessPermission): void {
+  private billingUrl(): string {
+    return this.options.billingUrl ?? DEFAULT_BILLING_URL;
+  }
+
+  private requirePermission(
+    access: ApplicationAccess,
+    permission: BusinessPermission,
+    operation?: string,
+  ): void {
     if (!access.permissions.includes(permission) && access.readOnly?.held.includes(permission))
-      throw readOnlyRefusal();
+      throw readOnlyRefusal(this.billingUrl(), operation);
     if (!access.permissions.includes(permission))
       throw new ApplicationError(
         "permission_denied",
@@ -524,13 +541,14 @@ export class ApplicationHttp {
       const servicePluginInstall =
         access.principal?.kind === "service" && name === "plugins.install";
       if (name !== "operations.commit" && !servicePluginInstall)
-        this.requirePermission(access, operation.permission);
+        this.requirePermission(access, operation.permission, name);
       if (
         access.operations &&
         !access.operations.includes(name) &&
         !(name === "operations.commit" && access.readOnly)
       ) {
-        if (access.readOnly?.held.includes(operation.permission)) throw readOnlyRefusal();
+        if (access.readOnly?.held.includes(operation.permission))
+          throw readOnlyRefusal(this.billingUrl(), name);
         throw new ApplicationError(
           "permission_denied",
           "This credential may not call this operation",
@@ -599,9 +617,10 @@ export class ApplicationHttp {
             "This prepared operation cannot be committed.",
             409,
           );
-        this.requirePermission(access, permission);
+        this.requirePermission(access, permission, name);
         if (access.operations && !access.operations.includes(name)) {
-          if (access.readOnly?.held.includes(permission)) throw readOnlyRefusal();
+          if (access.readOnly?.held.includes(permission))
+            throw readOnlyRefusal(this.billingUrl(), name);
           throw new ApplicationError(
             "permission_denied",
             "This credential may not call this operation",

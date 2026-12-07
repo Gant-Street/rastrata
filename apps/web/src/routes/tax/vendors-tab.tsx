@@ -86,7 +86,10 @@ export function VendorsTab(props: {
     props.onChanged();
   };
 
+  let editTurn = 0;
+
   function openNew(payee?: string) {
+    editTurn += 1;
     setFailure(undefined);
     setHistory([]);
     setEditing({ vendor: null, initial: emptyVendorValues(payee) });
@@ -96,12 +99,13 @@ export function VendorsTab(props: {
     const row = vendors.value()?.vendors.find((entry) => entry.vendor.id === vendorId);
     const taxYear = props.year();
     if (!row || taxYear === undefined) return;
+    const mine = ++editTurn;
     setFailure(undefined);
     setHistory([]);
     setEditing({ vendor: row.vendor, initial: vendorValues(row.vendor) });
     try {
       const detail = await props.client.read("taxVendors.get", { vendorId, taxYear });
-      setHistory(detail.history.slice(0, -1));
+      if (mine === editTurn) setHistory(detail.history.slice(0, -1));
     } catch {
       // The form works without the history; it is only shown when it could be read.
     }

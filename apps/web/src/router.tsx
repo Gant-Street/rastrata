@@ -12,6 +12,7 @@ import {
   AppHeader,
   AppNav,
   Button,
+  buttonAttrs,
   LinkProvider,
   Logo,
   Notice,
@@ -38,7 +39,7 @@ import { openWorkspace, setupPending } from "./new-book";
 import { AppLink, goTo, intendTo, onIntent } from "./app-link";
 import { BrowserApplicationClient, WRITE_EVENT } from "./application-client";
 import { BillingBanner } from "./billing-banner";
-import { bannerFor } from "./billing-controller";
+import { accountBillingFor, bannerFor, headerTrialFor } from "./billing-controller";
 import { currentAccount } from "./boot";
 import { capabilities } from "./capabilities";
 import { announceChanged, clearMemory, keyOf } from "./held";
@@ -76,7 +77,7 @@ import {
 import { SignInScreen } from "./signin";
 import {
   BILLING_UPDATED_EVENT,
-  setWorkspaceReadOnly,
+  setWorkspaceStanding,
   WORKSPACE_RENAMED_EVENT,
   workspaceReadOnly,
 } from "./standing";
@@ -112,7 +113,7 @@ function Shell() {
   });
   const standing = createLoader(standingOpening.fetcher, standingOpening.initial, { held: false });
   createEffect(() => {
-    setWorkspaceReadOnly(standing.value()?.billing?.readOnly === true);
+    setWorkspaceStanding(standing.value() ?? null);
   });
   const [workspaces, setWorkspaces] = createSignal<readonly WorkspaceSummary[]>([]);
   const [workspacesLoading, setWorkspacesLoading] = createSignal(false);
@@ -554,16 +555,42 @@ function Shell() {
             </Link>
           }
           account={
-            // Always there, the first run included: who is signed in, the theme, and the way out.
-            <AccountMenu
-              email={who()?.email}
-              role={roleLabel()}
-              note={who() ? undefined : accessNote(book.value()?.ownerAccess, signedIn())}
-              theme={currentTheme()}
-              onTheme={chooseTheme}
-              // On a service with accounts a person who cannot read the book just now can still leave.
-              onSignOut={signedIn() || account ? () => void leave() : undefined}
-            />
+            // Always there, the first run included: quiet desktop trial link (when mutually exclusive with banners), who is signed in, billing status, the theme, and the way out.
+            <>
+              <Show
+                when={!firstRun() ? headerTrialFor(standing.value(), location().pathname) : null}
+              >
+                {(chip) => (
+                  <AppLink
+                    href="/settings/billing"
+                    class="rt-header-trial"
+                    data-attention={chip().attention ? "" : undefined}
+                  >
+                    <Show when={chip().attention}>
+                      <span class="rt-header-trial-cell" aria-hidden="true" />
+                    </Show>
+                    <span class="rt-header-trial-days">{chip().label}</span>
+                    <span class="rt-header-trial-sep" aria-hidden="true" />
+                    <span class="rt-header-trial-cta">{chip().cta}</span>
+                  </AppLink>
+                )}
+              </Show>
+              <AccountMenu
+                email={who()?.email}
+                role={roleLabel()}
+                note={who() ? undefined : accessNote(book.value()?.ownerAccess, signedIn())}
+                billing={(() => {
+                  const row = accountBillingFor(standing.value());
+                  return row
+                    ? { ...row, onOpen: () => goTo(router, "/settings/billing") }
+                    : undefined;
+                })()}
+                theme={currentTheme()}
+                onTheme={chooseTheme}
+                // On a service with accounts a person who cannot read the book just now can still leave.
+                onSignOut={signedIn() || account ? () => void leave() : undefined}
+              />
+            </>
           }
         >
           <Show when={!firstRun()}>
@@ -604,7 +631,7 @@ function Shell() {
           )}
         </Show>
         <Show when={!firstRun()}>
-          <BillingBanner banner={bannerFor(standing.value())} />
+          <BillingBanner banner={bannerFor(standing.value(), location().pathname)} />
         </Show>
         {/* The installed service reading its books as it starts, or unable to: said at the top until it is done. */}
         <Show when={warmup()?.failure != null || warmup()?.reading}>
@@ -700,7 +727,7 @@ function RouteErrorView(props: { readonly reset?: () => void }) {
   return (
     <section role="alert">
       <h1>Unable to open this page</h1>
-      <p>Try again or return to Home.</p>
+      <p>Something went wrong while loading this view.</p>
       <div style={{ display: "flex", gap: "0.75rem", "flex-wrap": "wrap", "margin-top": "1rem" }}>
         <Button
           label="Try again"
@@ -728,7 +755,11 @@ const rootRoute = createRootRoute({
     <section>
       <h1>Page not found</h1>
       <p>Check the address.</p>
-      <Link to="/">Go home</Link>
+      <div style={{ "margin-top": "1rem" }}>
+        <Link {...buttonAttrs({ variant: "secondary" })} to="/">
+          Go home
+        </Link>
+      </div>
     </section>
   ),
   errorComponent: ({ reset }) => <RouteErrorView reset={reset} />,

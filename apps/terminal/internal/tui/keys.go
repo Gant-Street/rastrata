@@ -37,15 +37,17 @@ type KeyMap struct {
 	Open      key.Binding
 
 	// Transactions
-	NextView key.Binding
-	PrevView key.Binding
-	Accept   key.Binding
-	New      key.Binding
-	Discard  key.Binding
-	Reverse  key.Binding
-	Filter   key.Binding
-	PrevPage key.Binding
-	NextPage key.Binding
+	NextView   key.Binding
+	PrevView   key.Binding
+	Accept     key.Binding
+	Categorize key.Binding
+	Exclude    key.Binding
+	New        key.Binding
+	Discard    key.Binding
+	Reverse    key.Binding
+	Filter     key.Binding
+	PrevPage   key.Binding
+	NextPage   key.Binding
 
 	// Accounts
 	NextGroup     key.Binding
@@ -107,15 +109,17 @@ func newKeyMap() KeyMap {
 		EndKey:    key.NewBinding(key.WithKeys("end"), key.WithHelp("end", "last")),
 		Open:      key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "open")),
 
-		NextView: key.NewBinding(key.WithKeys("v", "right", "l"), key.WithHelp("v", "view")),
-		PrevView: key.NewBinding(key.WithKeys("left", "h"), key.WithHelp("←/→", "view")),
-		Accept:   key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "accept")),
-		New:      key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "new")),
-		Discard:  key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "discard")),
-		Reverse:  key.NewBinding(key.WithKeys("x"), key.WithHelp("x", "reverse")),
-		Filter:   key.NewBinding(key.WithKeys("f"), key.WithHelp("f", "filter")),
-		PrevPage: key.NewBinding(key.WithKeys("["), key.WithHelp("[/]", "page")),
-		NextPage: key.NewBinding(key.WithKeys("]"), key.WithHelp("]", "next page")),
+		NextView:   key.NewBinding(key.WithKeys("v", "right", "l"), key.WithHelp("v", "view")),
+		PrevView:   key.NewBinding(key.WithKeys("left", "h"), key.WithHelp("←/→", "view")),
+		Accept:     key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "accept")),
+		Categorize: key.NewBinding(key.WithKeys("c"), key.WithHelp("c", "categorize")),
+		Exclude:    key.NewBinding(key.WithKeys("x"), key.WithHelp("x", "exclude")),
+		New:        key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "new")),
+		Discard:    key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "discard")),
+		Reverse:    key.NewBinding(key.WithKeys("x"), key.WithHelp("x", "reverse")),
+		Filter:     key.NewBinding(key.WithKeys("f"), key.WithHelp("f", "filter")),
+		PrevPage:   key.NewBinding(key.WithKeys("["), key.WithHelp("[/]", "page")),
+		NextPage:   key.NewBinding(key.WithKeys("]"), key.WithHelp("]", "next page")),
 
 		NextGroup:     key.NewBinding(key.WithKeys("g", "right", "l"), key.WithHelp("g", "group")),
 		PrevGroup:     key.NewBinding(key.WithKeys("left", "h"), key.WithHelp("←/→", "group")),
@@ -265,6 +269,8 @@ func (m *Model) activeKeyMap() contextKeyMap {
 		}
 	case "detail":
 		canReverse := m.DetailJournalID != "" && m.can("correct")
+		canAcceptInbox := m.DetailInboxItem != nil && m.DetailInboxItem.Suggestion != nil && m.can("draft")
+		canEditInbox := m.DetailInboxItem != nil && m.can("draft")
 		canRecover := m.Form != nil && m.Form.Kind == "journal" && m.Form.DraftID != "" && m.DraftPostingOperationID != "" && (m.DraftReadStatus == "rejected" || m.DraftReadStatus == "posting") && m.can("draft")
 		canOp := m.canInspectOperation()
 		canInspect := m.DetailTitle != "Inspect"
@@ -272,6 +278,9 @@ func (m *Model) activeKeyMap() contextKeyMap {
 			short: []key.Binding{
 				bindWith(k.Up, true, "↑/↓", "scroll"),
 				k.Back,
+				bindWith(k.Accept, canAcceptInbox, "a", "accept"),
+				bindWith(k.Categorize, canEditInbox, "c", "categorize"),
+				bindWith(k.Exclude, canEditInbox, "x", "exclude"),
 				bindWith(k.Reverse, canReverse, "x", "reverse"),
 				bindWith(k.RecoverDraft, canRecover, "r", "recover"),
 				bindWith(k.OpStatus, canOp, "o", "status"),
@@ -356,12 +365,15 @@ func (m *Model) activeKeyMap() contextKeyMap {
 		switch m.TxView {
 		case txForReview:
 			canAccept := m.selectedInboxCanAccept() && m.can("draft")
+			hasItem := len(m.Data.Inbox.Items) > 0
 			return contextKeyMap{
 				short: []key.Binding{
 					bindWith(k.NextView, true, "v", "view"),
 					bindWith(k.Accept, canAccept, "a", "accept"),
+					bindWith(k.Categorize, hasItem && m.can("draft"), "c", "categorize"),
+					bindWith(k.Exclude, hasItem && m.can("draft"), "x", "exclude"),
 					bindWith(k.New, m.can("draft"), "n", "new draft"),
-					bindWith(k.Open, len(m.Data.Inbox.Items) > 0, "enter", "detail"),
+					bindWith(k.Open, hasItem, "enter", "detail"),
 					bindWith(k.PrevPage, m.Data.Inbox.Count > m.Data.Inbox.PageSize && m.Data.Inbox.PageSize > 0, "[/]", "page"),
 					k.Inspect,
 					errBind,
@@ -455,7 +467,7 @@ func (m *Model) helpContent() string {
 		"",
 		"GLOBAL",
 		"  ↑ / ↓ or j / k    Move selection or scroll",
-		"  PgUp / PgDn       Scroll page on Home and Reports",
+		"  PgUp / PgDn       Scroll one page",
 		"  Enter             Open selected item or drill into activity",
 		"  Esc               Go back",
 		"  i                 Inspect connection, revisions, and details",
@@ -466,10 +478,11 @@ func (m *Model) helpContent() string {
 		"",
 		"TRANSACTIONS",
 		"  v or ← / →        Switch between For review, Posted, and Drafts",
-		"  a                 Accept a suggested category into a draft",
+		"  a                 Accept a suggested category",
+		"  c                 Categorize a transaction for review",
+		"  x                 Exclude a transaction for review, or reverse a posted entry",
 		"  n                 Create a new journal draft",
 		"  d                 Discard an editable draft (with confirmation)",
-		"  x                 Prepare an immutable reversal for a posted entry",
 		"  f                 Filter posted entries",
 		"  [ / ]             Previous or next page",
 		"",

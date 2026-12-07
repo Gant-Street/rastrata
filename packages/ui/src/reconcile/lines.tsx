@@ -20,7 +20,7 @@ import {
 
 const VIRTUAL_THRESHOLD = 150;
 const ROW_HEIGHT_PX = 44;
-const OVERSCAN_ROWS = 25;
+const OVERSCAN_ROWS = 40;
 
 /** One column of lines (money out, or money in) with a checkbox on each. It is a list you drive
  * from the keyboard: one tab stop for the whole column, then j and k or the arrow keys to move,
@@ -71,24 +71,28 @@ export function ReconcileLines(props: {
   });
 
   const virtualized = () => props.lines.length > VIRTUAL_THRESHOLD;
-  const windowRange = createMemo(() => {
-    const total = props.lines.length;
-    if (total <= VIRTUAL_THRESHOLD) return { start: 0, end: total };
-    const top = scrollTop();
-    const height = Math.max(viewportHeight(), 320);
-    const firstVisible = Math.floor(top / ROW_HEIGHT_PX);
-    const visibleCount = Math.ceil(height / ROW_HEIGHT_PX);
-    let start = Math.max(0, firstVisible - OVERSCAN_ROWS);
-    let end = Math.min(total, firstVisible + visibleCount + OVERSCAN_ROWS);
-    // Keep the keyboard-focused row mounted even if scrolled slightly out of range.
-    const focused = current();
-    if (focused < start) start = Math.max(0, focused - 5);
-    if (focused >= end) end = Math.min(total, focused + 6);
-    return { start, end };
-  });
-  const visibleRows = createMemo(() => {
+  const windowRange = createMemo(
+    () => {
+      const total = props.lines.length;
+      if (total <= VIRTUAL_THRESHOLD) return { start: 0, end: total };
+      const top = scrollTop();
+      const height = Math.max(viewportHeight(), 320);
+      const firstVisible = Math.floor(top / ROW_HEIGHT_PX);
+      const visibleCount = Math.ceil(height / ROW_HEIGHT_PX);
+      let start = Math.max(0, firstVisible - OVERSCAN_ROWS);
+      let end = Math.min(total, firstVisible + visibleCount + OVERSCAN_ROWS);
+      // Keep the keyboard-focused row mounted even if scrolled slightly out of range.
+      const focused = current();
+      if (focused < start) start = Math.max(0, focused - 5);
+      if (focused >= end) end = Math.min(total, focused + 6);
+      return { start, end };
+    },
+    undefined,
+    { equals: (a, b) => a.start === b.start && a.end === b.end },
+  );
+  const visibleLines = createMemo(() => {
     const { start, end } = windowRange();
-    return props.lines.slice(start, end).map((line, offset) => ({ line, index: start + offset }));
+    return props.lines.slice(start, end);
   });
   const topSpacerHeight = () => windowRange().start * ROW_HEIGHT_PX;
   const bottomSpacerHeight = () =>
@@ -243,10 +247,9 @@ export function ReconcileLines(props: {
                     />
                   </tr>
                 </Show>
-                <For each={visibleRows()}>
-                  {(entry) => {
-                    const line = entry.line;
-                    const idx = () => entry.index;
+                <For each={visibleLines()}>
+                  {(line, offset) => {
+                    const idx = () => windowRange().start + offset();
                     const inputId = `${uid}-${line.id}`;
                     const checked = () => isSelected(line.id);
                     return (

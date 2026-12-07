@@ -38,7 +38,7 @@ export const words = {
   selected: (count: number) => `Selected (${transactions(count)})`,
   clearedBalance: "Cleared balance",
   figures: "Reconciliation figures",
-  balanced: "Balanced to the cent. Ready to finish.",
+  balanced: "Balanced. Ready to finish.",
   balancedRecord: "Balanced: the transactions add up to the statement exactly.",
   higher: (amount: string) => `The statement is ${amount} higher than your selected transactions.`,
   lower: (amount: string) => `The statement is ${amount} lower than your selected transactions.`,
@@ -65,7 +65,7 @@ export const words = {
   failed: "The last change could not be saved. Reload this reconciliation to see what is stored.",
   staleTitle: "The books changed after these transactions were loaded",
   staleBody:
-    "New entries may be missing from the lists. Refresh the transactions; your ticks are kept.",
+    "New entries may be missing from the lists. Refresh the transactions; your cleared selections are kept.",
   finish: "Finish reconciliation",
   discard: "Discard draft",
   finishReady: "Ready: the difference is 0.00.",
@@ -73,7 +73,7 @@ export const words = {
   finishNeedsSave: "You can finish when your changes are saved.",
   finishNeedsFresh: "Refresh the transactions first; the books changed.",
   keyboard:
-    "Keyboard: j and k or the arrow keys move between transactions, space or x ticks one, shift with an arrow ticks a run, / finds a transaction.",
+    "Keyboard: j and k or the arrow keys move between transactions, space or x clears one, shift with an arrow clears a run, / finds a transaction.",
   warningsTitle: "Check before finishing",
 
   // Starting one: a small form, over the page
@@ -172,7 +172,7 @@ export const words = {
   void: "Void reconciliation",
   voiding: "Voiding…",
   discardTitle: "Discard this draft?",
-  discardBody: "The transactions you ticked are not kept. Nothing in your books changes.",
+  discardBody: "The transactions you cleared are not kept. Nothing in your books changes.",
   keepEditing: "Keep editing",
   discarding: "Discarding…",
   dialogError: "It could not be done",

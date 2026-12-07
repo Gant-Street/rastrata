@@ -154,7 +154,7 @@ test("a statement is reconciled from the keyboard, finished, then voided with a 
   await incomeBox.focus();
   await page.keyboard.press("x");
   await expect(difference).toHaveText("0.00");
-  await expect(page.getByText("Balanced to the cent. Ready to finish.")).toBeVisible();
+  await expect(page.getByText("Balanced. Ready to finish.")).toBeVisible();
   // The saved state is honest: Finish waits until the ticks are stored.
   await expect(page.getByText("All changes saved.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Finish reconciliation" })).toBeEnabled();

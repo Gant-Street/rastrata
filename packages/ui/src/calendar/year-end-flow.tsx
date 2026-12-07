@@ -343,14 +343,16 @@ export function YearEndFlow(props: {
           >
             <Notice title={words.doneTitle(props.fiscalYear)} role="status">
               <p>{words.doneBody(receipt().closed)}</p>
-              <Show when={props.statements}>
-                {(statements) => (
-                  <p>
-                    <UiLink href={statements().reportHref}>{words.reviewStatements}</UiLink>
-                  </p>
-                )}
-              </Show>
-              <Button label={words.back} variant="secondary" onClick={props.onBack} />
+              <div class="rt-cal-actions">
+                <Show when={props.statements}>
+                  {(statements) => (
+                    <UiLink {...buttonAttrs({ variant: "primary" })} href={statements().reportHref}>
+                      {words.reviewStatements}
+                    </UiLink>
+                  )}
+                </Show>
+                <Button label={words.back} variant="secondary" onClick={props.onBack} />
+              </div>
             </Notice>
           </Show>
         )}

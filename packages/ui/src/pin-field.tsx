@@ -40,7 +40,7 @@ export function PinField(props: PinFieldProps) {
       otp={props.otp ?? false}
       autoFocus={props.autofocus ?? false}
       disabled={props.disabled ?? false}
-      invalid={props.error !== undefined}
+      invalid={Boolean(props.error)}
       translations={{ inputLabel: (index, length) => ui.messages.pin.digit(index + 1, length) }}
       {...(props.name ? { name: props.name } : {})}
       onValueComplete={(details) => props.onComplete?.(details.valueAsString)}

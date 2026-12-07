@@ -7,6 +7,7 @@ import {
   localToday,
   newKey,
   Notice,
+  PageSkeleton,
   SetupWizard,
   type TaxFormChoice,
 } from "@rastrata/ui";
@@ -138,7 +139,7 @@ export function SetupFlow(props: { onCreated: () => unknown }) {
             <Button variant="secondary" label="Try again" onClick={() => void catalog.reload()} />
           </Notice>
         </Show>
-        <Show when={!workspaceName.loading()}>
+        <Show when={!workspaceName.loading()} fallback={<PageSkeleton label="Opening setup…" />}>
           <SetupWizard
             headingLevel={1}
             initial={workspaceName.value() ? { name: workspaceName.value() as string } : {}}

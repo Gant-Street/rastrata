@@ -24,7 +24,7 @@ function LazyHelpTip(props: { readonly topic: string; readonly children: JSX.Ele
     if (!helpTipComponent()) loadHelpTip();
   });
   return (
-    <Show when={helpTipComponent()}>
+    <Show when={helpTipComponent()} fallback={<span class="rt-help-trigger" aria-hidden="true" />}>
       {(HelpTip) => {
         const Tip = HelpTip();
         return <Tip topic={props.topic}>{props.children}</Tip>;
@@ -110,6 +110,8 @@ export type TextAreaProps = Omit<JSX.TextareaHTMLAttributes<HTMLTextAreaElement>
 export function TextArea(props: TextAreaProps) {
   const [local, rest] = splitProps(props, [
     "label",
+    "hideLabel",
+    "fieldClass",
     "hint",
     "error",
     "help",
@@ -121,14 +123,25 @@ export function TextArea(props: TextAreaProps) {
   ]);
   const field = useField(local);
   return (
-    <div class="rt-field">
-      <FieldLabel
-        for={field.id()}
-        required={props.required}
-        help={local.help ? <LazyHelpTip topic={local.label}>{local.help}</LazyHelpTip> : undefined}
+    <div class={local.fieldClass ? `rt-field ${local.fieldClass}` : "rt-field"}>
+      <Show
+        when={!local.hideLabel}
+        fallback={
+          <label class="rt-sr-only" for={field.id()}>
+            {local.label}
+          </label>
+        }
       >
-        {local.label}
-      </FieldLabel>
+        <FieldLabel
+          for={field.id()}
+          required={props.required}
+          help={
+            local.help ? <LazyHelpTip topic={local.label}>{local.help}</LazyHelpTip> : undefined
+          }
+        >
+          {local.label}
+        </FieldLabel>
+      </Show>
       <textarea
         {...rest}
         id={field.id()}

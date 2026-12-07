@@ -51,6 +51,10 @@ export interface TagEditorProps {
   closedPeriods: readonly ClosedPeriod[];
   /** Every recorded change to this account's tags, oldest first; null while it loads. */
   history: readonly TagEvent[] | null;
+  /** Why tag history failed to load, when the history request failed. */
+  historyError?: string | undefined;
+  /** Retry loading tag history after a read error. */
+  onRetryHistory?: (() => void) | undefined;
   saving?: boolean;
   /** Why the last save was refused or failed. */
   error?: string;
@@ -273,34 +277,51 @@ export function TagEditor(props: TagEditorProps): JSX.Element {
   const historyPanel = (): JSX.Element => (
     <div class="rt-tag-history rt-tag-editor-panel">
       <Show
-        when={visibleHistory() !== null}
-        fallback={<PageSkeleton shape="table" label={m().historyLoading} />}
+        when={!props.historyError}
+        fallback={
+          <Notice title={m().historyError} tone="error" role="alert">
+            <p>{props.historyError}</p>
+            <Show when={props.onRetryHistory}>
+              <Button
+                variant="secondary"
+                size="sm"
+                label={m().historyRetry}
+                onClick={() => props.onRetryHistory?.()}
+              />
+            </Show>
+          </Notice>
+        }
       >
         <Show
-          when={(visibleHistory() ?? []).length > 0}
-          fallback={<p class="rt-hint">{m().historyEmpty}</p>}
+          when={visibleHistory() !== null}
+          fallback={<PageSkeleton shape="table" label={m().historyLoading} />}
         >
-          <ol class="rt-tag-history-list">
-            <For each={visibleHistory() ?? []}>
-              {(event) => (
-                <li class="rt-tag-event">
-                  <div class="rt-tag-event-top">
-                    <span class="rt-tag-event-label">
-                      <bdi>{eventLabel(event)}</bdi>
+          <Show
+            when={(visibleHistory() ?? []).length > 0}
+            fallback={<p class="rt-hint">{m().historyEmpty}</p>}
+          >
+            <ol class="rt-tag-history-list">
+              <For each={visibleHistory() ?? []}>
+                {(event) => (
+                  <li class="rt-tag-event">
+                    <div class="rt-tag-event-top">
+                      <span class="rt-tag-event-label">
+                        <bdi>{eventLabel(event)}</bdi>
+                      </span>
+                      <span class="rt-tag-event-date">
+                        <DateValue value={event.effectiveOn} />
+                      </span>
+                    </div>
+                    <span class="rt-tag-event-sub">
+                      {event.source === "setup"
+                        ? m().eventSetup
+                        : m().eventRecorded(event.recordedAt)}
                     </span>
-                    <span class="rt-tag-event-date">
-                      <DateValue value={event.effectiveOn} />
-                    </span>
-                  </div>
-                  <span class="rt-tag-event-sub">
-                    {event.source === "setup"
-                      ? m().eventSetup
-                      : m().eventRecorded(event.recordedAt)}
-                  </span>
-                </li>
-              )}
-            </For>
-          </ol>
+                  </li>
+                )}
+              </For>
+            </ol>
+          </Show>
         </Show>
       </Show>
     </div>

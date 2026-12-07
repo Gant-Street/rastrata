@@ -76,6 +76,7 @@ export function MoneyInOut(props: {
     // Beside the month, over the sibling months that have stepped back, so the heading, legend,
     // and month labels stay uncovered; flips to the other side on the rightmost months.
     positioning: {
+      strategy: "fixed",
       placement: "right",
       gutter: 10,
       flip: ["left", "top", "bottom"],

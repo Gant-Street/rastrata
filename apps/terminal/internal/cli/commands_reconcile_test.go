@@ -358,11 +358,11 @@ func TestReconcileReportTextSaysHowTheBooksReachTheStatementAndKeepsOutsideTextO
 		"Statement ending 2026-01-31, balance 1190.00. Finished 2026-02-02T10:00:00.000Z at book revision 9.",
 		"VOIDED 2026-02-09T09:00:00.000Z: Wrong statement entered",
 		"The books on 2026-01-31, as they stood at revision 9: 1165.00",
-		"Less 1 not yet on the statement (outstanding): -25.00",
+		"Less 1 uncleared transaction: -25.00",
 		"Is the statement balance:  1190.00",
 		"Cleared on this statement: 2, 1190.00 (the opening balance was 0.00; the difference is 0.00)",
 		"  2026-01-05      1200.00  Deposit",
-		"Outstanding on 2026-01-31: 1, -25.00",
+		"Uncleared transactions on 2026-01-31: 1, -25.00",
 		"  2026-01-30       -25.00  Check 101  [31mRED",
 	} {
 		if !strings.Contains(out, want) {

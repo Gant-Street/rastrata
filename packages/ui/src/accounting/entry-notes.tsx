@@ -427,7 +427,7 @@ export function EntryNotes(props: EntryNotesProps) {
                         ? "Uploading…"
                         : dragging()
                           ? "Drop files to attach"
-                          : "Drop PDF, JPG, PNG, WebP, TXT, or JSON here, or click to choose"}
+                          : "Click to upload or drag and drop (PDF, JPG, PNG, WebP, or TXT)"}
                     </span>
                   )}
                 />

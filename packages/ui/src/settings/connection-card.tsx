@@ -31,7 +31,12 @@ export function ConnectionCard(props: ConnectionCardProps): JSX.Element {
     <li class="rt-connection" aria-busy={props.busy ? true : undefined}>
       <div class="rt-connection-head">
         <h2>{props.title}</h2>
-        <Status tone={props.tone ?? "calm"}>{props.status}</Status>
+        <Show
+          when={(props.tone ?? "calm") === "calm"}
+          fallback={<Status tone={props.tone ?? "calm"}>{props.status}</Status>}
+        >
+          <span class="rt-connection-status">{props.status}</span>
+        </Show>
       </div>
       <Show when={props.detail}>
         <p class="rt-connection-detail">{props.detail}</p>

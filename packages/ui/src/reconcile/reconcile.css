@@ -453,7 +453,7 @@
   }
 }
 
-/* A list that is being read again keeps its rows where they are, and says so by being quieter. */
+/* A list that is being read again keeps its rows at full contrast and shows progress cursor. */
 .rt-recon-list[aria-busy="true"] .rt-table-scroll {
-  opacity: 0.55;
+  cursor: progress;
 }

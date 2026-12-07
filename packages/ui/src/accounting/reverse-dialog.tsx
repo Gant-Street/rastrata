@@ -75,6 +75,7 @@ export function ReverseDialog(props: ReverseDialogProps): JSX.Element {
   return (
     <Dialog
       open={props.open}
+      closeOnInteractOutside={props.reason.trim() === "" && !working() && !review()}
       onOpenChange={(open) => {
         if (!open && !working()) props.onCancel();
       }}

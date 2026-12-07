@@ -275,9 +275,8 @@
   width: min(23rem, calc(100vw - 1.5rem));
   max-height: min(34rem, var(--available-height, 34rem));
   overflow: hidden;
-  border: 1px solid var(--rt-sheet-border);
-  border-top: var(--rt-rule);
-  border-radius: 0;
+  border: 1px solid var(--rt-border-subtle);
+  border-radius: var(--rt-radius-overlay);
 }
 
 .rt-acct-vis-head {
@@ -392,6 +391,10 @@
 
   .rt-bank-tile {
     padding: 1rem;
+  }
+
+  .rt-bank-tile-said {
+    white-space: normal;
   }
 
   .rt-bank-tiles-state,

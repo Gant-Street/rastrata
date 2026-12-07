@@ -78,7 +78,7 @@ export function lastUsedText(row: AgentConnectedRow, now: Date): string {
   if (row.status === "expired") return words.ended(formatDate(row.expiresAt));
   const used = row.lastUsedAt ? words.used(formatAge(row.lastUsedAt, now)) : words.notUsed;
   if (Date.parse(row.expiresAt) - now.getTime() <= EXPIRING_SOON_DAYS * 86_400_000) {
-    return `${used} · ${words.ends(formatDate(row.expiresAt))}`;
+    return `${used}, ${words.ends(formatDate(row.expiresAt)).toLowerCase()}`;
   }
   return used;
 }
@@ -87,5 +87,5 @@ export function lastUsedText(row: AgentConnectedRow, now: Date): string {
 export function connectedLine(row: AgentConnectedRow, now: Date): string {
   const parts = [accessName(row.permissions), lastUsedText(row, now)];
   if (row.owner) parts.push(row.owner);
-  return parts.join(" · ");
+  return parts.join(", ");
 }

@@ -29,19 +29,21 @@ import (
 const importUsage = "import FILE --account ID|CODE|NAME [--profile NAME | --preset ID | --mapping FILE.json] [--dry-run=true] " +
 	"[--start-on YYYY-MM-DD] [--catch-up=true] [--skip-invalid-rows=true] [--ofx-account KEY] [--ignore-ids=true] " +
 	"[--flip-balance=true] [--show all|new|duplicate|overlap|excluded|problems] [--page N] [--page-size N]; " +
-	"import presets; import profiles [--account ID]. Write boolean options as --name=true"
+	"import presets; import profiles [--account ID]; import history [--page N]; " +
+	"import profile-save --name NAME --mapping FILE.json [--account ID] [--preset ID]; " +
+	"import profile-delete PROFILE_ID. Write boolean options as --name=true"
 
 func init() {
 	Register(Command{
 		Name:    "import",
-		Summary: "Bank statement files: import FILE --account ID [--profile NAME] [--dry-run=true] | import presets | import profiles",
+		Summary: "Bank statement files: import FILE --account ID [--profile NAME] [--dry-run=true] | import presets | import profiles | import history | import profile-save | import profile-delete",
 		Run:     runImport,
 	})
 }
 
 // importFlags is every option the command understands and what kind of value it takes.
 var importFlags = map[string]string{
-	"account": "text", "profile": "text", "preset": "text", "mapping": "text",
+	"account": "text", "profile": "text", "preset": "text", "mapping": "text", "name": "text",
 	"dry-run": "bool", "start-on": "text", "catch-up": "bool", "skip-invalid-rows": "bool",
 	"ofx-account": "text", "ignore-ids": "bool", "flip-balance": "bool",
 	"show": "text", "page": "int", "page-size": "int",
@@ -87,6 +89,8 @@ func mediaTypeFor(path string) string {
 		return "application/vnd.intu.qfx"
 	case ".qbo":
 		return "application/vnd.intu.qbo"
+	case ".xlsx":
+		return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 	}
 	return "application/octet-stream"
 }
@@ -186,6 +190,20 @@ func runImport(r Runner, ctx context.Context, o Options, c *api.Client) int {
 	if len(o.Args) < 2 {
 		return usage("Name the statement file")
 	}
+	if o.Args[1] == "profile-delete" {
+		if len(o.Args) != 3 {
+			return usage("profile-delete needs a PROFILE_ID")
+		}
+		if _, problem := importOptions(o.Flags); problem != "" {
+			return usage(problem)
+		}
+		if o.OperationID == "" {
+			o.OperationID = api.NewOperationID()
+		}
+		r.announceRetained(o, o.OperationID, "import.profileDelete")
+		response, err := c.Call(ctx, "import.profileDelete", map[string]any{"profileId": o.Args[2]}, o.OperationID)
+		return r.result(o, response, err, "")
+	}
 	if len(o.Args) > 2 {
 		return usage("Import one file at a time")
 	}
@@ -214,6 +232,56 @@ func runImport(r Runner, ctx context.Context, o Options, c *api.Client) int {
 			input["ledgerAccountId"] = account.ID
 		}
 		response, err := c.Call(ctx, "import.profileList", input, "")
+		return r.result(o, response, err, "")
+	case "history":
+		flags, problem := importOptions(o.Flags, "page")
+		if problem != "" {
+			return usage(problem)
+		}
+		input := map[string]any{}
+		if value, given := flags["page"]; given {
+			input["page"], _ = strconv.Atoi(value)
+		}
+		response, err := c.Call(ctx, "import.history", input, "")
+		return r.result(o, response, err, "")
+	case "profile-save":
+		flags, problem := importOptions(o.Flags, "name", "mapping", "account", "preset")
+		if problem != "" {
+			return usage(problem)
+		}
+		name := strings.TrimSpace(flags["name"])
+		mappingPath := strings.TrimSpace(flags["mapping"])
+		if name == "" || mappingPath == "" {
+			return usage("profile-save requires --name and --mapping FILE.json")
+		}
+		raw, err := os.ReadFile(mappingPath)
+		if err != nil {
+			return r.localError(o, "input_unavailable", err.Error(), 2)
+		}
+		var decoded map[string]json.RawMessage
+		if len(raw) > maxMappingBytes || json.Unmarshal(raw, &decoded) != nil || decoded == nil {
+			return r.localError(o, "invalid_input", "The mapping file must be one JSON object of at most 100 KB", 2)
+		}
+		input := map[string]any{"name": name, "mapping": json.RawMessage(raw)}
+		if want, given := flags["account"]; given {
+			accounts, exit := r.listChart(ctx, o, c)
+			if exit >= 0 {
+				return exit
+			}
+			account, problem := importAccount(accounts, want)
+			if problem != "" {
+				return usage(problem)
+			}
+			input["ledgerAccountId"] = account.ID
+		}
+		if preset, given := flags["preset"]; given {
+			input["presetId"] = preset
+		}
+		if o.OperationID == "" {
+			o.OperationID = api.NewOperationID()
+		}
+		r.announceRetained(o, o.OperationID, "import.profileSave")
+		response, err := c.Call(ctx, "import.profileSave", input, o.OperationID)
 		return r.result(o, response, err, "")
 	}
 
@@ -268,7 +336,7 @@ func runImport(r Runner, ctx context.Context, o Options, c *api.Client) int {
 		return r.localError(o, "input_unavailable", err.Error(), 2)
 	}
 	if len(data) > api.MaxUploadBytes {
-		return r.localError(o, "request_too_large", "The file exceeds 16 MiB. Export a shorter date range and import it in parts.", 2)
+		return r.localError(o, "request_too_large", "The file exceeds 16 MB. Export a shorter date range and import it in parts.", 2)
 	}
 	if len(data) == 0 {
 		return r.localError(o, "invalid_input", "The file is empty", 2)
@@ -355,7 +423,7 @@ func runImport(r Runner, ctx context.Context, o Options, c *api.Client) int {
 			input["pageSize"], _ = strconv.Atoi(value)
 		}
 		response, err := c.Call(ctx, "import.preview", input, "")
-		if err == nil {
+		if err == nil && !o.Quiet {
 			printPreviewSummary(r.Diagnostics, response.Data)
 		}
 		return r.result(o, response, err, "")
@@ -368,7 +436,7 @@ func runImport(r Runner, ctx context.Context, o Options, c *api.Client) int {
 	}
 	r.announceRetained(o, o.OperationID, "import.commit")
 	response, err := c.Call(ctx, "import.commit", input, o.OperationID)
-	if err == nil {
+	if err == nil && !o.Quiet {
 		var done struct {
 			Message string `json:"message"`
 		}

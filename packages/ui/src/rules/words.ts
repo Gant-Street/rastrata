@@ -181,6 +181,7 @@ export const words = {
     simplefin: "SimpleFIN",
     bank: "Bank connection",
     stripe: "Stripe",
+    ramp: "Ramp",
   } as Readonly<Record<string, string>>,
   amountLabel: "Amount",
   amountMin: "At least",

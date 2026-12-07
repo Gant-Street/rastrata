@@ -42,8 +42,10 @@ type Options struct {
 
 // TUIRunOptions carries optional host callbacks when starting the interactive terminal ledger.
 type TUIRunOptions struct {
-	ReloadClient func() (*api.Client, error)
-	BusinessName string
+	ReloadClient  func() (*api.Client, error)
+	BusinessName  string
+	NoColor       bool
+	NoConnections bool
 }
 
 type Runner struct {
@@ -400,13 +402,27 @@ func errorActionHint(code, message string) string {
 		}
 	case "book_not_configured":
 		if !strings.Contains(lower, "rastrata setup") {
-			return `Run rastrata setup --name "Your Business" --template llc-single`
+			return `Run rastrata setup --name "Your Business" --template sole-proprietor`
+		}
+	case "permission_denied", "forbidden":
+		return "Check your token permissions with rastrata agent status"
+	case "connection_failed", "service_unavailable":
+		return "Check connectivity and active connection with rastrata doctor"
+	case "period_closed", "fiscal_period_admission":
+		return "Inspect closed periods with rastrata periods list"
+	case "operation_unresolved":
+		return "Check retained operations with rastrata operations requests or rastrata operations status ID"
+	case "draft_version_conflict", "reconcile_version_conflict":
+		return "Read the latest version first, then retry with the updated --version"
+	case "workspace_read_only":
+		if !strings.Contains(lower, "settings/billing") {
+			return "Subscribe at " + hostedEndpoint + "/settings/billing"
 		}
 	}
 	return ""
 }
 
-func (r Runner) writeDiagnosticError(o Options, code, message string) {
+func (r Runner) writeDiagnosticError(o Options, code, message string, details ...api.FieldError) {
 	if r.Diagnostics == nil {
 		return
 	}
@@ -414,12 +430,26 @@ func (r Runner) writeDiagnosticError(o Options, code, message string) {
 	if shouldStyle(r.Diagnostics, o) {
 		t := newLedgerTheme(r.Diagnostics, o)
 		_, _ = fmt.Fprintln(r.Diagnostics, t.red.Bold(true).Render("Error: ")+t.ink.Render(message))
+		for _, d := range details {
+			if d.Path != "" {
+				_, _ = fmt.Fprintln(r.Diagnostics, "  "+t.label.Render(d.Path+": ")+t.value.Render(d.Message))
+			} else if d.Message != "" {
+				_, _ = fmt.Fprintln(r.Diagnostics, "  "+t.value.Render(d.Message))
+			}
+		}
 		if hint != "" {
 			_, _ = fmt.Fprintln(r.Diagnostics, t.muted.Render("Hint: "+hint))
 		}
 		return
 	}
 	fmt.Fprintln(r.Diagnostics, message)
+	for _, d := range details {
+		if d.Path != "" {
+			fmt.Fprintf(r.Diagnostics, "  %s: %s\n", d.Path, d.Message)
+		} else if d.Message != "" {
+			fmt.Fprintf(r.Diagnostics, "  %s\n", d.Message)
+		}
+	}
 	if hint != "" {
 		fmt.Fprintln(r.Diagnostics, "Hint: "+hint)
 	}
@@ -478,8 +508,7 @@ func (r Runner) Run(ctx context.Context, args []string) int {
 		return r.localError(options, "usage_error", err.Error(), 2)
 	}
 	if options.Version || (len(options.Args) == 0 && len(options.Flags) == 1 && options.Flags["version"] == "true") {
-		fmt.Fprintln(r.Output, "rastrata "+buildinfo.Version+" ("+api.Version+")")
-		return 0
+		return r.writeVersion(options)
 	}
 	if (len(options.Args) == 2 && options.Args[0] == "help" && options.Args[1] == "all") ||
 		(len(options.Args) == 1 && options.Args[0] == "help" && options.Flags["all"] == "true") {
@@ -519,8 +548,7 @@ func (r Runner) Run(ctx context.Context, args []string) int {
 		return r.help(options)
 	}
 	if options.Args[0] == "version" {
-		fmt.Fprintln(r.Output, "rastrata "+buildinfo.Version+" ("+api.Version+")")
-		return 0
+		return r.writeVersion(options)
 	}
 	if options.Args[0] == "schema" {
 		return r.schemaCommand(ctx, options)
@@ -651,6 +679,7 @@ func (r Runner) runTUI(options Options) int {
 		return r.localError(options, "tui_unavailable", "Interactive presentation is unavailable in this runner", 2)
 	}
 	base := options
+	noConnections := false
 	client, err := buildClient(&options)
 	if err != nil {
 		// If no business is explicitly requested and no connections exist, still open the TUI
@@ -662,6 +691,7 @@ func (r Runner) runTUI(options Options) int {
 				if newErr == nil {
 					fallback.TokenCacheDir = tokenCacheDirFor(options.Directory)
 					client = fallback
+					noConnections = true
 					err = nil
 				}
 			}
@@ -672,7 +702,9 @@ func (r Runner) runTUI(options Options) int {
 	}
 	if r.TUIWithOptions != nil {
 		tuiOpts := TUIRunOptions{
-			BusinessName: options.BusinessName,
+			BusinessName:  options.BusinessName,
+			NoColor:       options.NoColor,
+			NoConnections: noConnections,
 			ReloadClient: func() (*api.Client, error) {
 				fresh := base
 				return buildClient(&fresh)
@@ -707,8 +739,10 @@ var aliases = map[string]Alias{
 	"drafts recover":          {Operation: "drafts.recover"},
 	"drafts discard":          {Operation: "drafts.discard"},
 	"journal list":            {Operation: "journal.list"},
+	"journal post":            {Operation: "journal.post"},
 	"journal prepare":         {Operation: "journal.prepare"},
 	"journal prepare-reverse": {Operation: "journal.prepareReverse"},
+	"members list":            {Operation: "members.list"},
 	"periods list":            {Operation: "periods.list"},
 	"periods prepare":         {Operation: "periods.prepare"},
 	"operations commit":       {Operation: "operations.commit"},
@@ -765,10 +799,12 @@ func (r Runner) result(o Options, response api.Response, err error, statement st
 			_ = json.NewEncoder(r.Output).Encode(response)
 		}
 		code := ""
+		var details []api.FieldError
 		if response.Error != nil {
 			code = response.Error.Code
+			details = response.Error.Details
 		}
-		r.writeDiagnosticError(o, code, err.Error())
+		r.writeDiagnosticError(o, code, err.Error(), details...)
 		switch code {
 		case "operation_unresolved":
 			return 5
@@ -810,6 +846,18 @@ func (r Runner) result(o Options, response api.Response, err error, statement st
 		_ = json.NewEncoder(r.Output).Encode(response)
 	}
 	return exit
+}
+
+func (r Runner) writeVersion(o Options) int {
+	if o.FormatGiven && o.Format == "json" {
+		_ = json.NewEncoder(r.Output).Encode(map[string]string{
+			"version":    buildinfo.Version,
+			"apiVersion": api.Version,
+		})
+		return 0
+	}
+	fmt.Fprintln(r.Output, "rastrata "+buildinfo.Version+" ("+api.Version+")")
+	return 0
 }
 
 func (r Runner) schema(o Options) int {

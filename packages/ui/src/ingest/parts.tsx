@@ -17,17 +17,25 @@ export function ruleIdOf(proposer: string): string | null {
   return proposer.startsWith("rule:") && proposer.length > 5 ? proposer.slice(5) : null;
 }
 
-/** A status in words (never colour alone); orange means a person has something to decide. */
+/** A status in words (never colour alone); orange means a person has something to decide.
+ * The normal completed state ("Posted") is shown as plain text rather than a boxed status badge. */
 export function StatusChip(props: { status: InboxStatus; covered?: boolean }) {
   // A line booked together with a payout has nothing for a person to decide: it is not orange.
   const waiting = () =>
     (props.status === "new" || props.status === "proposed") && props.covered !== true;
   return (
-    <Status tone={waiting() ? "review" : "neutral"}>
-      {props.covered && (props.status === "new" || props.status === "proposed")
-        ? words.covered
-        : words.statusLabel[props.status]}
-    </Status>
+    <Show
+      when={props.status === "posted" && props.covered !== true}
+      fallback={
+        <Status tone={waiting() ? "review" : "neutral"}>
+          {props.covered && (props.status === "new" || props.status === "proposed")
+            ? words.covered
+            : words.statusLabel[props.status]}
+        </Status>
+      }
+    >
+      <span class="rt-inbox-status-plain">{words.statusLabel.posted}</span>
+    </Show>
   );
 }
 

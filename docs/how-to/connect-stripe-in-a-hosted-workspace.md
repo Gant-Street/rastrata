@@ -34,7 +34,7 @@ Payouts are listed under **Accounts** on the Stripe row (**View payouts** on **S
 The initial sync for a year of activity takes a few minutes while the status shows **Reading now**.
 
 1. Open **Transactions → For review**. Each payout appears as a single balanced entry with its underlying charges, fees, refunds, and disputes attached as evidence.
-2. Verify any payout that does not reconcile to the cent (Rastrata flags the exact difference and holds it instead of guessing).
+2. Verify any payout that does not reconcile exactly (Rastrata flags the exact difference and holds it instead of guessing).
 3. Accept and post reviewed entries. See [Review and categorize transactions](work-through-the-inbox.md).
 
 After the initial sync, Rastrata syncs daily. Click **Read now** on the Stripe settings page to trigger an immediate sync.

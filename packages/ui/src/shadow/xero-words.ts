@@ -117,9 +117,9 @@ export const xeroWords = {
   nothingComparable:
     "Nothing could be compared. Xero has to be reconciled through the end of a month, and its trial balance and account transactions imported, before that month can be checked.",
   comparisons: (matches: number, comparable: number) =>
-    `${n(matches)} of ${n(comparable)} ${plural(comparable, "comparison matches", "comparisons match")} to the cent.`,
+    `${n(matches)} of ${n(comparable)} ${plural(comparable, "comparison matches", "comparisons match")} exactly.`,
   differences: (differs: number, explained: number, unexplained: number) =>
-    `${n(differs)} ${plural(differs, "differs", "differ")}: ${n(explained)} explained to the cent, ${n(unexplained)} not explained.`,
+    `${n(differs)} ${plural(differs, "differs", "differ")}: ${n(explained)} explained, ${n(unexplained)} not explained.`,
   notComparableCount: (count: number) => `${n(count)} not comparable.`,
   onlyInXero: (count: number) =>
     `${n(count)} ${plural(count, "transaction is", "transactions are")} only in Xero.`,
@@ -143,7 +143,7 @@ export const xeroWords = {
   colUnexplained: "Not explained",
   comparedAs: { closing: "Balance at the end", movement: "Movement in the period" },
   result: { matches: "Matches", differs: "Differs", not_comparable: "Not comparable" },
-  explainedYes: "Explained to the cent",
+  explainedYes: "Explained",
   explainedNo: "Not explained",
   detailsFor: (code: string) => `Transactions for ${code}`,
   carriedLabel: "The books already disagreed when the period began by",

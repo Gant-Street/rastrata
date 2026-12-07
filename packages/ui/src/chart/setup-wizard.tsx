@@ -355,7 +355,7 @@ export function SetupWizard(props: SetupWizardProps): JSX.Element {
                 name="businessName"
                 required
                 autocomplete="organization"
-                maxLength={200}
+                maxLength={120}
                 hint={m().business.nameHint}
                 error={errorFor("wizard-name")}
                 value={choices.name}

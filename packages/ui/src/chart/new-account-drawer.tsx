@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show, type JSX } from "solid-js";
 import { chartWords } from "../accounting/chart-words";
 import { Button } from "../button";
 import { Dialog } from "../dialog";
@@ -69,6 +69,13 @@ export function NewAccountDrawer(props: NewAccountDrawerProps): JSX.Element {
   // Said after the first try, then kept up to date as the fields are fixed.
   const [asked, setAsked] = createSignal(false);
   const [advancedOpen, setAdvancedOpen] = createSignal(false);
+  createEffect(() => {
+    if (!props.open) {
+      setAsked(false);
+      setAdvancedOpen(false);
+    }
+  });
+  const dirty = () => v().name.trim() !== "" || review();
   let nameInput: HTMLInputElement | undefined;
   const submit = () => {
     const found = problems();
@@ -91,6 +98,7 @@ export function NewAccountDrawer(props: NewAccountDrawerProps): JSX.Element {
     <Dialog
       open={props.open}
       placement="end"
+      closeOnInteractOutside={!dirty() && !working()}
       title={w.title}
       description={w.description}
       closeLabel={w.close}
