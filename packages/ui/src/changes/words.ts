@@ -1,6 +1,5 @@
-/** Every word the Changes components own, in one place, in plain terms: say what happened and what to
- * do next, and never claim an outcome that is not confirmed. Data (the service's sentences, names,
- * dates, amounts) is never in this file. */
+/** Every word the Activity (Changes) components own, in one place, in direct accounting terms.
+ * Data (service summaries, names, dates, amounts) never lives in this file. */
 import { formatCount } from "../format";
 import type { ChangeKindId, MakerKind, SubjectKind } from "./types";
 import type { SinceChoice, WhatGroup } from "./url-state";
@@ -8,12 +7,12 @@ import type { SinceChoice, WhatGroup } from "./url-state";
 const many = (count: number, one: string, other: string): string =>
   `${formatCount(count)} ${count === 1 ? one : other}`;
 
-/** The thing a change is about, as a short label on its row. */
+/** Short event label shown beside each row's description. */
 export const kindWords: Readonly<Record<ChangeKindId, string>> = {
-  "entry.posted": "Entry",
-  "entry.reversed": "Entry",
-  "period.closed": "Period",
-  "period.reopened": "Period",
+  "entry.posted": "Posted",
+  "entry.reversed": "Reversed",
+  "period.closed": "Period closed",
+  "period.reopened": "Period reopened",
   "calendar.extended": "Calendar",
   "account.added": "Account",
   "account.changed": "Account",
@@ -22,187 +21,187 @@ export const kindWords: Readonly<Record<ChangeKindId, string>> = {
   "account.tagged": "Account",
   "rule.created": "Rule",
   "rule.changed": "Rule",
-  "reconciliation.completed": "Reconciliation",
-  "reconciliation.voided": "Reconciliation",
+  "reconciliation.completed": "Reconciled",
+  "reconciliation.voided": "Voided",
   "access.granted": "Access",
   "access.revoked": "Access",
   "book.opened": "Books",
   "book.changed": "Books",
 };
 
-/** What happened, for a screen reader to hear beside the sentence (the sentence says it too). */
+/** Fallback labels when an actor has no custom name. */
 export const makerKindWords: Readonly<Record<MakerKind, string>> = {
-  owner: "the owner",
-  person: "a person",
-  agent: "an agent",
+  owner: "Owner",
+  person: "Member",
+  agent: "Agent",
   service: "Rastrata",
-  unknown: "recorded automatically",
+  unknown: "System",
 };
 
 const ROLES: Readonly<Record<string, string>> = {
-  owner: "the owner",
-  admin: "an admin",
-  accountant: "an accountant",
-  member: "a member",
+  owner: "Owner",
+  admin: "Admin",
+  accountant: "Accountant",
+  member: "Member",
 };
 
-/** Where a change's own page is, in words: the link on its row. */
+/** Link text for non-entry subjects; journal entries open directly from their title into the drawer. */
 export const openWords: Readonly<Record<SubjectKind, string | null>> = {
-  journal: "Open entry",
-  account: "Open account",
-  rule: "Open rules",
-  period: "Open the period",
-  calendar: "Open the calendar",
-  reconciliation: "Open reconciliation",
-  token: "Open agents",
-  member: "Open members",
+  journal: "Details",
+  account: "View",
+  rule: "View",
+  period: "View",
+  calendar: "View",
+  reconciliation: "View",
+  token: "View",
+  member: "View",
   book: null,
 };
 
 export const sinceWords: Readonly<Record<SinceChoice, string>> = {
-  look: "Last reviewed",
-  close: "Last period close",
-  week: "7 days ago",
-  month: "30 days ago",
-  year: "Start of this year",
-  all: "Start of the books",
+  look: "Since last review",
+  close: "Since last close",
+  week: "Last 7 days",
+  month: "Last 30 days",
+  year: "This year",
+  all: "All time",
 };
 
 export const whatWords: Readonly<Record<"" | WhatGroup, string>> = {
-  "": "Everything",
+  "": "All types",
   entries: "Entries",
-  periods: "Periods and the calendar",
+  periods: "Periods & calendar",
   accounts: "Accounts",
   rules: "Rules",
   reconciliations: "Reconciliations",
-  access: "Who has access",
+  access: "Access",
 };
 
 export const words = {
   title: "Activity",
-  description: "What changed in your books, who made it and when.",
+  description: "Entries, rules, accounts, and access changes in your books.",
   help: [
-    "Every entry posted or reversed, every period closed or reopened, and every change to an account, a rule, a reconciliation or who has access is listed here, newest first. A change in this list has already happened: you cannot undo it from here, and nothing here asks you to approve it.",
-    "Nothing in your books is ever edited or deleted. A mistake is corrected with an entry that reverses it, and the reversal is in this list too.",
-    "When you have read the list, mark it as looked at. The next time you open it, only what happened after that is shown.",
+    "Every posted or reversed entry, period close, account change, rule edit, reconciliation, and access update is listed here, newest first.",
+    "Posted entries are immutable. Corrections are recorded as linked reversals and appear here alongside the original entry.",
+    "Mark activity as reviewed once you have checked it so future visits highlight only newer changes.",
   ],
 
-  // The choices above the list
-  filtersLabel: "Choose which changes to show",
-  since: "Since",
-  who: "Who",
-  what: "What",
+  // Filters
+  filtersLabel: "Filter activity",
+  since: "Range",
+  who: "Actor",
+  what: "Type",
   search: "Search",
-  anyone: "Anyone",
+  searchPlaceholder: "Search activity…",
+  anyone: "All actors",
   people: "People",
   agents: "Agents",
-  clear: "Clear the choices",
+  clear: "Clear filters",
 
-  // The summary
+  // Summary strip
   changesShown: (shown: number, all: number): string =>
     shown === all
       ? many(all, "change", "changes")
       : `${formatCount(shown)} of ${many(all, "change", "changes")}`,
   sinceSentence: (since: string): string => `Since ${since}`,
-  untilSentence: (until: string): string => `up to ${until}`,
-  readAgain: "Refresh",
-  refreshing: "Refreshing…",
-  showWhatIsNew: "Show what is new",
+  untilSentence: (until: string): string => `through ${until}`,
+  showWhatIsNew: "Show unreviewed",
   changesNoun: (count: number): string => (count === 1 ? "change" : "changes"),
-  makersLabel: "Who made them",
-  /** The changes no person, agent or Rastrata is named on (the book recorded them itself), counted so the
-   * makers add up to the total. */
+  makersLabel: "Filter by actor",
   makerSystem: "System",
-  you: "you",
+  you: "You",
+  youLower: "you",
+  agentRole: "Agent",
 
-  // The rows
+  // Rows
   dayToday: "Today",
   dayYesterday: "Yesterday",
   by: {
-    you: "By you",
-    owner: "By the owner",
-    service: "By Rastrata",
-    agent: "By the agent",
-    unknown: "",
+    you: "You",
+    owner: "Owner",
+    service: "Rastrata",
+    agent: "",
+    unknown: "System",
   },
-  moreAccounts: (more: number): string => `and ${formatCount(more)} more`,
+  entryNumber: (number: number): string => `#${number}`,
+  moreAccounts: (more: number): string => `+${formatCount(more)} more`,
   accountsLabel: "Accounts",
 
-  // Marking activity as reviewed
+  // Review status
   lookButton: "Mark as reviewed",
   lookSaving: "Saving…",
-  lastLook: (when: string, who: string): string => `Last reviewed ${when}, by ${who}.`,
-  lookSaved: (time: string): string =>
-    `Saved. Marked as reviewed through ${time}. Only newer changes appear here.`,
+  lastLook: (when: string, who: string): string => `Last reviewed ${when} by ${who}`,
+  lookSaved: (time: string): string => `Marked as reviewed through ${time}.`,
   lookUncertain: {
-    title: "Could not confirm whether this saved",
-    body: "Check its status before making another change; nothing will be recorded twice.",
+    title: "Could not confirm whether review was saved",
+    body: "Check status before trying again. Reviews are never recorded twice.",
     action: "Check status",
   },
   lookStale: {
-    title: "Newer changes have already been reviewed",
-    body: "While this page was open, newer changes were marked as reviewed. Refresh to see the latest activity.",
+    title: "Newer activity was already reviewed",
+    body: "Someone marked newer changes as reviewed while this view was open. Refresh to update.",
     action: "Refresh",
   },
   lookIncomplete: {
     title: "Cannot mark as reviewed",
-    body: "Part of this list could not be read, so something may be missing. Someone who can read all of it, such as the owner, can mark it as reviewed.",
+    body: "Part of the activity log could not be loaded. Someone with full access can mark it as reviewed.",
   },
   lookDenied: {
-    title: "Only someone who can close the books can mark activity as reviewed",
+    title: "Only users who can close the books can mark activity as reviewed",
     body: "Ask the owner to mark these changes as reviewed.",
   },
   lookFailed: {
-    title: "Could not save",
+    title: "Could not save review",
     body: "Nothing was recorded. Try again in a moment.",
     action: "Try again",
   },
   whyNot: {
-    filtered:
-      "You are looking at some of the changes. Clear your filters to mark all of them as reviewed.",
-    window:
-      "This list starts after unreviewed changes, so it cannot be marked as reviewed. Show everything since your last review first.",
-    partial:
-      "Part of this list could not be read, so it cannot be marked as reviewed yet. Someone who can read all of it, such as the owner, can.",
+    filtered: "Clear filters to mark all unreviewed activity as reviewed.",
+    window: "This range skips older unreviewed changes. Switch to unreviewed activity first.",
+    partial: "Part of this list could not be loaded, so it cannot be marked as reviewed yet.",
     withheld:
-      "Part of this list is shown only to the owner, so it cannot be marked as reviewed here. The owner can.",
+      "Some access events are visible only to the owner, so this list cannot be marked as reviewed here.",
   },
 
-  // When there is nothing to show
+  // Empty states
   emptyAfterLook: {
-    title: "All activity reviewed",
-    body: "No new changes since you last checked. Future updates will appear here.",
-    action: "Show all changes",
+    title: "All caught up",
+    body: "No new activity since your last review.",
+    action: "Show all activity",
   },
   emptyFiltered: {
-    title: "No change matches these choices",
-    body: "Try other words, or clear the choices.",
+    title: "No matching activity",
+    body: "Try a different search or clear your filters.",
   },
   emptyWindow: {
-    title: "Nothing has changed in this time",
-    body: "Choose an earlier start to see more.",
-    action: "Show all changes",
+    title: "No activity in this range",
+    body: "Choose an earlier range to see older changes.",
+    action: "Show all activity",
   },
   pastEnd: {
-    title: "This page is past the end",
-    body: "There are fewer changes than that.",
-    action: "Go to the first page",
+    title: "Nothing on this page",
+    body: "There are fewer changes than this page number.",
+    action: "Go to page 1",
   },
   emptyBook: {
-    title: "No activity recorded yet",
-    body: "Entries, accounts, rules and who has access appear here as they are made.",
+    title: "No activity yet",
+    body: "Entries, accounts, rules, and access changes will appear here.",
   },
 
-  // Loading and failing
-  loading: "Reading the changes…",
-  failedTitle: "The changes could not be read",
-  failedBody: "Nothing in your books has changed.",
+  // Loading & errors
+  loading: "Loading activity…",
+  failedTitle: "Could not load activity",
+  failedBody: "Your books are unchanged.",
   retry: "Try again",
 
-  // What the list could not read
-  unreadTitle: "A part of this list could not be read",
-  unreadBody: "This list is not everything. These could not be read:",
+  // Partial read warning
+  unreadTitle: "Some activity sources could not be loaded",
+  unreadBody: "This list may be incomplete:",
 } as const;
 
-/** The name of a role, for "by an accountant": a role the book does not know is shown as it is. */
-export const roleWords = (role: string): string => ROLES[role.toLowerCase()] ?? `a ${role}`;
+/** Capitalized role name for a workspace member ("Accountant", "Admin"). */
+export const roleWords = (role: string): string => {
+  const known = ROLES[role.toLowerCase()];
+  if (known !== undefined) return known;
+  return role === "" ? "Member" : `${role.charAt(0).toUpperCase()}${role.slice(1)}`;
+};

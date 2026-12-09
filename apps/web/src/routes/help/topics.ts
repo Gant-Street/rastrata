@@ -71,7 +71,7 @@ export const helpTopics: readonly HelpTopic[] = [
   {
     id: "import-a-bank-statement",
     file: "how-to/import-a-bank-statement.md",
-    title: "Import a bank statement",
+    title: "Import a statement",
     group: "transactions",
   },
   {
@@ -89,7 +89,7 @@ export const helpTopics: readonly HelpTopic[] = [
   {
     id: "write-bank-rules",
     file: "how-to/write-bank-rules.md",
-    title: "Set up bank rules",
+    title: "Set up rules",
     group: "transactions",
   },
   {
@@ -138,7 +138,7 @@ export const helpTopics: readonly HelpTopic[] = [
   {
     id: "connect-your-bank",
     file: "how-to/connect-your-bank.md",
-    title: "Connect your bank",
+    title: "Connect a bank or card",
     group: "accounts",
     only: "hosted",
   },

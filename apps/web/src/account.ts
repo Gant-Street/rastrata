@@ -340,6 +340,8 @@ export class Account implements Authorizer {
   readonly #bookChanged: () => void;
   #token: { value: string; workspace: string; expiresAt: number } | null = null;
   #fetching: { workspace: string; promise: Promise<string> } | null = null;
+  #peerTokens = new Map<string, { value: string; expiresAt: number }>();
+  #peerFetching = new Map<string, Promise<string | null>>();
   #firstBundle: { workspace: string; promise: Promise<BootBundle | null> } | null = null;
   #lastConfig: PublicConfig | undefined = undefined;
   #lastPerson: Person | null | undefined = undefined;
@@ -544,6 +546,8 @@ export class Account implements Authorizer {
   async signOut(): Promise<boolean> {
     this.#token = null;
     this.#fetching = null;
+    this.#peerTokens.clear();
+    this.#peerFetching.clear();
     this.#firstBundle = null;
     this.#lastPerson = null;
     this.#lastWorkspaces.clear();
@@ -558,6 +562,8 @@ export class Account implements Authorizer {
   async signOutEverywhere(): Promise<boolean> {
     this.#token = null;
     this.#fetching = null;
+    this.#peerTokens.clear();
+    this.#peerFetching.clear();
     this.#firstBundle = null;
     this.#lastPerson = null;
     this.#lastWorkspaces.clear();
@@ -745,6 +751,8 @@ export class Account implements Authorizer {
     if (answer.ok) {
       this.#token = null;
       this.#fetching = null;
+      this.#peerTokens.clear();
+      this.#peerFetching.clear();
       this.#firstBundle = null;
       this.#lastPerson = null;
       this.#lastWorkspaces.clear();
@@ -985,6 +993,8 @@ export class Account implements Authorizer {
   ended(): void {
     this.#token = null;
     this.#fetching = null;
+    this.#peerTokens.clear();
+    this.#peerFetching.clear();
     this.#firstBundle = null;
     this.#lastPerson = null;
     this.#lastWorkspaces.clear();
@@ -1034,6 +1044,79 @@ export class Account implements Authorizer {
     if (error instanceof AccountError && error.kind !== "unavailable") {
       this.#token = null;
       this.#onEnded(error.kind);
+    }
+  }
+
+  /** Mint or reuse a short-lived read token for any business the signed-in user belongs to,
+   * without switching the tab's active business (used by multi-company consolidated reports).
+   * Cached per workspace with a 15-second expiry buffer; pass `force = true` after a 401. */
+  async tokenFor(workspace: string, force = false): Promise<string | null> {
+    const bufferMs = 15_000;
+    if (!force) {
+      if (
+        workspace === this.scope() &&
+        this.#token &&
+        this.#token.expiresAt > this.#now() + bufferMs
+      ) {
+        return this.#token.value;
+      }
+      const cached = this.#peerTokens.get(workspace);
+      if (cached && cached.expiresAt > this.#now() + bufferMs) {
+        return cached.value;
+      }
+      const pending = this.#peerFetching.get(workspace);
+      if (pending) return pending;
+    } else {
+      this.#peerTokens.delete(workspace);
+      if (workspace === this.scope()) this.#token = null;
+    }
+
+    const request = (async (): Promise<string | null> => {
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const answer = await this.#call<{ token: string; expiresIn?: number }>(
+          "POST",
+          "/auth/workspace-token",
+          { body: { workspace } },
+        );
+        if (answer.ok) {
+          if (typeof answer.value.token !== "string") return null;
+          const ttlSeconds =
+            typeof answer.value.expiresIn === "number" && answer.value.expiresIn > 0
+              ? answer.value.expiresIn
+              : 600;
+          const entry = {
+            value: answer.value.token,
+            expiresAt: this.#now() + ttlSeconds * 1000,
+          };
+          this.#peerTokens.set(workspace, entry);
+          return entry.value;
+        }
+        if (answer.status === 401) {
+          this.ended();
+          return null;
+        }
+        if (
+          answer.status === 404 ||
+          (answer.status === 409 && answer.code === "workspace_deleting")
+        ) {
+          return null;
+        }
+        if (attempt < 2 && (answer.status === 409 || answer.status === 0 || answer.status >= 500)) {
+          await this.#sleep(Math.min(4, answer.retryAfter ?? 1) * 1000);
+          continue;
+        }
+        return null;
+      }
+      return null;
+    })();
+
+    this.#peerFetching.set(workspace, request);
+    try {
+      return await request;
+    } finally {
+      if (this.#peerFetching.get(workspace) === request) {
+        this.#peerFetching.delete(workspace);
+      }
     }
   }
 

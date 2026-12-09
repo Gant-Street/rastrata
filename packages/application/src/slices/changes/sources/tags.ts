@@ -20,6 +20,12 @@ const WHAT: Readonly<Record<string, string>> = {
   cashFlowClass: "cash flow",
   taxLine: "tax line",
   roleKey: "account role",
+  kind: "account type",
+};
+
+const KIND_NAMES: Readonly<Record<string, string>> = {
+  bank: "Bank",
+  card: "Card",
 };
 
 const FORM_NAMES: Readonly<Record<string, string>> = {
@@ -67,6 +73,7 @@ function formatTagValue(tag: string, value: string): string {
   }
   if (tag === "cashFlowClass") return CASH_FLOW_NAMES[value] ?? sanitizeText(value, 60);
   if (tag === "roleKey") return ROLE_NAMES[value] ?? sanitizeText(value, 60);
+  if (tag === "kind") return KIND_NAMES[value] ?? sanitizeText(value, 60);
   return sanitizeText(value, 60);
 }
 
@@ -76,6 +83,7 @@ export const tagsSource: SourceReader = {
   async read({ context }) {
     const state = changesState(context.service);
     const chart = await callOperation<AccountList>(context, "accounts.list", {});
+    const booksStartOn = context.service.setupState()?.booksStartOn ?? null;
     const key = `${chart.tagsRevision ?? ""}:${chart.configurationRevision}`;
     let rows = state.tagCache?.key === key ? state.tagCache.rows : null;
     if (rows === null) {
@@ -90,6 +98,7 @@ export const tagsSource: SourceReader = {
               accountId: account.id,
               code: account.code,
               name: account.name,
+              openedOn: account.openedOn,
               tag: event.tag,
               effectiveOn: event.effectiveOn,
               value: event.value,
@@ -111,10 +120,16 @@ export const tagsSource: SourceReader = {
         row.by === null ? UNKNOWN_ACTOR : actorOf(row.by, state.labelFor(row.by));
       const what = WHAT[row.tag] ?? "tag";
       const account = `${sanitizeText(row.code, 20)} ${sanitizeText(row.name, 120)}`;
+      // Omit the effective date when the tag covers the whole history of the account or books
+      // (e.g., internal calendar start 2000-01-01 or <= booksStartOn).
+      const fromStart =
+        row.effectiveOn <= row.openedOn ||
+        (booksStartOn !== null && row.effectiveOn <= booksStartOn);
+      const effective = fromStart ? "" : ` (effective ${shortDate(row.effectiveOn)})`;
       const summary =
         row.value === null
-          ? `Cleared the ${what} of account ${account} (from ${shortDate(row.effectiveOn)}).`
-          : `Set the ${what} of account ${account} to ${formatTagValue(row.tag, row.value)} (from ${shortDate(row.effectiveOn)}).`;
+          ? `Cleared ${what} on ${account}${effective}.`
+          : `Set ${what} on ${account} to ${formatTagValue(row.tag, row.value)}${effective}.`;
       const id = `tag:${row.accountId}:${n}`;
       const record = {
         id,

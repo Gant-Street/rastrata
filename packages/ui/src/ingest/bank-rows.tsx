@@ -156,7 +156,12 @@ function BankRow(props: {
           <Show when={reported()}>
             {(said) => (
               <span class="rt-bank-row-said">
-                {stripe() ? words.stripeSays : words.bankSays} <Money value={said()} />
+                {stripe()
+                  ? words.stripeSays
+                  : tile().kind === "card"
+                    ? words.cardSays
+                    : words.bankSays}{" "}
+                <Money value={said()} />
                 <Show when={tile().statementAsOf}>
                   {(when) => (
                     <>

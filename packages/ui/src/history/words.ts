@@ -119,11 +119,11 @@ export const historyWords = {
         ? "Ready for live transactions?"
         : `Ready for live transactions after ${afterDate}?`,
     connectedBody: "Live feeds are connected.",
-    connectBank: "Connect a bank",
+    connectBank: "Connect account",
     connectStripe: "Connect Stripe",
     connectRamp: "Connect Ramp",
     reviewTransactions: "Review transactions",
-    importStatement: "Import a statement",
+    importStatement: "Import statement",
   },
   compare: {
     title: "Check trial balance",

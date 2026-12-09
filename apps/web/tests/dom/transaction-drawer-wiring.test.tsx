@@ -268,12 +268,12 @@ test("a rule that could not be opened still has the way back to Rules in its hea
 test("Activity opens a change's entry in the sheet over the list", async ({ page }) => {
   await page.goto("/changes?since=all");
   const figma = page.locator(".rt-change").filter({ hasText: "Figma annual plan" });
-  await figma.getByRole("button", { name: "Open entry" }).click();
+  await figma.getByRole("button", { name: "Figma annual plan" }).click();
   await expect(sheet(page).getByRole("heading", { name: "Figma annual plan" })).toBeVisible();
   await expect(page).toHaveURL(/\/changes/);
   await sheet(page).getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(figma.getByRole("button", { name: "Open entry" })).toBeFocused();
+  await expect(figma.getByRole("button", { name: "Figma annual plan" })).toBeFocused();
 });
 
 test("General ledger opens a posting's entry in the sheet in place and restores focus on close", async ({

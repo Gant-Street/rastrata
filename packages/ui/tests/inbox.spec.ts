@@ -279,7 +279,7 @@ test("the switch says what waits, and Ready to post and Excluded show only while
   await expect(page.getByRole("link", { name: "Show excluded" })).toHaveCount(0);
   // The header has the two things to do beside the list: the rules, and a statement to import.
   await expect(page.getByRole("link", { name: "Rules" })).toHaveAttribute("href", "#rules");
-  await expect(page.getByRole("link", { name: "Import a statement" })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "Import statement" })).toHaveAttribute(
     "href",
     "#import",
   );
@@ -426,11 +426,11 @@ test("an empty list says only what is true, with the way forward", async ({ page
   await page.goto(story("empty-inbox"));
   await expect(page.getByText("Ready for your transactions")).toBeVisible();
   const list = page.locator(".rt-inbox-list");
-  await expect(list.getByRole("link", { name: "Connect a bank" })).toHaveAttribute(
+  await expect(list.getByRole("link", { name: "Connect account" })).toHaveAttribute(
     "href",
     "#connect",
   );
-  await expect(page.getByRole("link", { name: "Import a statement" })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "Import statement" })).toHaveAttribute(
     "href",
     "#import",
   );

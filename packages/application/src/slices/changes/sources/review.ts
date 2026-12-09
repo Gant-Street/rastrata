@@ -27,33 +27,48 @@ export interface ReviewOutcome {
 }
 
 const proposerWords = (proposer: string): string => {
-  if (proposer === "classifier") return "the classifier";
-  if (proposer === "transfer") return "the transfer matcher";
-  if (proposer === "stripe") return "the Stripe matcher";
-  if (proposer === "rule" || proposer.startsWith("rule:")) return "a rule";
-  return sanitizeText(proposer, 40) || "a proposer";
+  if (proposer === "classifier") return "Via classifier";
+  if (proposer === "transfer") return "Matched transfer";
+  if (proposer === "stripe") return "Via Stripe";
+  if (proposer === "rule" || proposer.startsWith("rule:")) return "Via rule";
+  return `Via ${sanitizeText(proposer, 40) || "suggestion"}`;
 };
 
-function whoWords(principal: string | undefined, state: ChangesState): string {
+function sameActor(recordBy: ChangeRecord["by"], decider: ReturnType<typeof actorOf>): boolean {
+  if (recordBy.kind !== decider.kind) return false;
+  if (recordBy.id !== undefined || decider.id !== undefined) return recordBy.id === decider.id;
+  return recordBy.label === decider.label;
+}
+
+function deciderNote(
+  principal: string | undefined,
+  recordBy: ChangeRecord["by"],
+  state: ChangesState,
+): string {
   if (principal === undefined || principal === "") return "";
   const actor = actorOf(principal, state.labelFor(principal));
-  if (actor.kind === "owner") return " by the owner";
-  if (actor.kind === "agent") return ` by the agent ${actor.label}`;
-  if (actor.kind === "person") return " by a member";
+  if (sameActor(recordBy, actor)) return "";
+  if (actor.kind === "owner") return " (approved by owner)";
+  if (actor.kind === "agent") return ` (approved by ${actor.label})`;
+  if (actor.kind === "person") return " (approved by a member)";
   return "";
 }
 
-function decisionWords(item: InboxItem, state: ChangesState): string | null {
+function decisionWords(
+  item: InboxItem,
+  recordBy: ChangeRecord["by"],
+  state: ChangesState,
+): string | null {
   const decision = item.decision;
   if (decision === undefined) return null;
-  const who = whoWords(decision.principal, state);
+  const note = deciderNote(decision.principal, recordBy, state);
   switch (decision.kind) {
     case "categorize":
-      return `its category was chosen by hand${who}`;
+      return `Categorized manually${note}`;
     case "accept":
-      return `a suggestion from ${proposerWords(decision.by)} was accepted${who}`;
+      return `${proposerWords(decision.by)}${note}`;
     case "match":
-      return `it was matched to an entry that was already in the books${who}`;
+      return `Matched existing entry${note}`;
     default:
       return null;
   }
@@ -105,13 +120,11 @@ export async function annotateFromReview(
   let annotated = 0;
   const out = records.map((record) => {
     const item = record.entry ? found.get(record.entry.journalId) : undefined;
-    const words = item ? decisionWords(item, state) : null;
+    const words = item ? decisionWords(item, record.by, state) : null;
     if (words === null) return record;
     annotated += 1;
     const how =
-      record.how === ""
-        ? `${words.charAt(0).toUpperCase()}${words.slice(1)}`
-        : `${record.how}; ${words}`;
+      record.how === "" || record.how === "From review" ? words : `${record.how}; ${words}`;
     return { ...record, how: sanitizeText(how, 240) };
   });
   return { records: out, outcome: { read: true, reason: null, annotated } };

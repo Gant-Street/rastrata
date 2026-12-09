@@ -116,17 +116,19 @@ test("a new book shows one thing to do: add the bank, with a statement file as t
 }) => {
   await api(request, "book.setup", book, crypto.randomUUID());
   await open(page);
-  await expect(start(page).getByRole("heading", { name: "Add your bank to start" })).toBeVisible();
+  await expect(
+    start(page).getByRole("heading", { name: "Connect a bank or card to start" }),
+  ).toBeVisible();
   await expect(start(page)).toContainText("Its transactions come in for you to review.");
   // One main button on the page, and the second way to do the same thing as a second button beside it.
-  const connect = start(page).getByRole("link", { name: "Connect a bank", exact: true });
+  const connect = start(page).getByRole("link", { name: "Connect account", exact: true });
   await expect(connect).toHaveAttribute("href", "/settings/bankfeed");
   await expect(connect).toHaveAttribute("data-variant", "primary");
   await expect(
     page.locator('#main a[data-variant="primary"], #main button[data-variant="primary"]'),
   ).toHaveCount(1);
   await expect(
-    start(page).getByRole("link", { name: "Import a statement", exact: true }),
+    start(page).getByRole("link", { name: "Import statement", exact: true }),
   ).toHaveAttribute("href", "/import");
   // Two rows, each the link itself and each saying who it is for: no sentence carries a link.
   await expect(start(page).locator('[data-line="mover"]')).toContainText(

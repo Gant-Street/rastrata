@@ -32,7 +32,7 @@ test("a bank or card account is a row: its name, what the bank says, its balance
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(story("default"));
-  const bankSection = page.getByRole("region", { name: "Bank and cards" });
+  const bankSection = page.getByRole("region", { name: "Banks and cards" });
   const rows = bankSection.getByRole("listitem");
   await expect(rows).toHaveCount(3);
   await expect(bankSection.locator(".rt-bank-group-label")).toHaveText([
@@ -79,7 +79,7 @@ test("Accounts always lists every open bank account including zero-balance ones,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(story("with-zero-balance"));
-  const bankSection = page.getByRole("region", { name: "Bank and cards" });
+  const bankSection = page.getByRole("region", { name: "Banks and cards" });
   const rows = bankSection.getByRole("listitem");
   await expect(rows).toHaveCount(4);
   await expect(bankSection.getByText(/zero balance/i)).toHaveCount(0);
@@ -287,7 +287,7 @@ test("on a phone a bank row is two lines, the chart fits, and the drawer fits", 
     await expect(page.locator(".rt-chart-group-head")).toHaveCount(5);
     expect(await fits(page)).toBe(true);
     // The name and the balance on one line, then what the bank says and Reconcile on the next.
-    const row = page.getByRole("region", { name: "Bank and cards" }).getByRole("listitem").first();
+    const row = page.getByRole("region", { name: "Banks and cards" }).getByRole("listitem").first();
     const name = await row.locator(".rt-bank-row-name").boundingBox();
     const balance = await row.locator(".rt-bank-row-balance").boundingBox();
     const line = await row.locator(".rt-bank-row-line").boundingBox();

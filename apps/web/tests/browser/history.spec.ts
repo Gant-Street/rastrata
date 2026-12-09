@@ -70,7 +70,7 @@ test("a file of entries is previewed, its accounts are chosen, and its entries a
   await expect(yearRow).toContainText("Not checked");
   await expect(yearRow).toContainText("Open");
   await expect(yearRow.getByRole("button", { name: "Check trial balance" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Connect a bank" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Connect account" })).toBeVisible();
 
   // The entries are in the book, dated as they were, and the accounts were added to the chart.
   await page.goto("/journal");

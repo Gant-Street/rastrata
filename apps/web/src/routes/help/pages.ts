@@ -40,7 +40,9 @@ export const helpPages: readonly HelpPage[] = [
   { path: "/settings/connections", topic: null },
   // Reports
   { path: "/reports", topic: "read-financial-statements" },
+  { path: "/reports/consolidated", topic: "read-financial-statements" },
   { path: "/reports/payees", topic: "see-who-you-paid-and-who-paid-you" },
+  { path: "/schedules", topic: null },
   {
     path: "/tax",
     topic: "get-your-books-ready-for-tax-time",

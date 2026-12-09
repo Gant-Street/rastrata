@@ -194,7 +194,7 @@ export function TransactionDetailDrawer(props: TransactionDrawerProps) {
           </Show>
         </span>
       }
-      footer={
+      toolbar={
         footer() ? (
           <div class="rt-txn-actions">
             <For each={props.actions ?? []}>

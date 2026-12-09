@@ -93,29 +93,37 @@ describe("who made a change", () => {
   });
 
   test("a line says it in words, and the name from outside stays apart", () => {
-    expect(byWords(OWNER)).toEqual({ text: "By the owner" });
-    expect(byWords(ACCOUNTANT)).toEqual({ text: "By an accountant" });
-    expect(byWords(ADMIN)).toEqual({ text: "By an admin" });
-    expect(byWords({ kind: "person", label: "member" })).toEqual({ text: "By a member" });
-    expect(byWords(SERVICE)).toEqual({ text: "By Rastrata" });
-    expect(byWords(WEEKLY)).toEqual({ text: "By the agent", name: "weekly-run" });
-    expect(byWords(UNKNOWN)).toEqual({ text: "" });
+    expect(byWords(OWNER)).toEqual({ text: "Owner" });
+    expect(byWords(ACCOUNTANT)).toEqual({ text: "Accountant" });
+    expect(byWords(ADMIN)).toEqual({ text: "Admin" });
+    expect(byWords({ kind: "person", label: "member" })).toEqual({ text: "Member" });
+    expect(byWords(SERVICE)).toEqual({ text: "Rastrata" });
+    expect(byWords(WEEKLY)).toEqual({ text: "", name: "weekly-run", agentBadge: true });
+    expect(byWords({ kind: "agent", label: "Agent on MacBook-Pro" })).toEqual({
+      text: "",
+      name: "Agent on MacBook-Pro",
+      agentBadge: false,
+    });
+    expect(byWords(UNKNOWN)).toEqual({ text: "System" });
   });
 
   test("the person looking is you", () => {
-    expect(byWords(WEEKLY, WEEKLY)).toEqual({ text: "By you" });
-    expect(byWords(OWNER, OWNER)).toEqual({ text: "By you" });
-    expect(byWords(OWNER, WEEKLY)).toEqual({ text: "By the owner" });
+    expect(byWords(WEEKLY, WEEKLY)).toEqual({ text: "You" });
+    expect(byWords(OWNER, OWNER)).toEqual({ text: "You" });
+    expect(byWords(OWNER, WEEKLY)).toEqual({ text: "Owner" });
     // A name another agent also goes by is not you.
-    expect(byWords(OTHER, WEEKLY)).toEqual({ text: "By the agent", name: "weekly-run" });
+    expect(byWords(OTHER, WEEKLY)).toEqual({ text: "", name: "weekly-run", agentBadge: true });
   });
 
   test("a maker as a choice or a count", () => {
-    expect(makerName(OWNER)).toBe("the owner");
-    expect(makerName(WEEKLY)).toBe("the agent weekly-run");
-    expect(makerName(WEEKLY, WEEKLY)).toBe("you, the agent weekly-run");
-    expect(makerName(ACCOUNTANT)).toBe("an accountant");
-    expect(makerName(UNKNOWN)).toBe("recorded automatically");
+    expect(makerName(OWNER)).toBe("Owner");
+    expect(makerName(WEEKLY)).toBe("weekly-run");
+    expect(makerName({ kind: "agent", label: "Agent on MacBook-Pro" })).toBe(
+      "Agent on MacBook-Pro",
+    );
+    expect(makerName(WEEKLY, WEEKLY)).toBe("You (weekly-run)");
+    expect(makerName(ACCOUNTANT)).toBe("Accountant");
+    expect(makerName(UNKNOWN)).toBe("System");
     expect(makerName(SERVICE)).toBe("Rastrata");
   });
 
@@ -140,13 +148,13 @@ describe("the makers to choose from", () => {
   test("anyone first with all of them, a kind where there is more than one of it, then each maker", () => {
     const choices = whoChoices(actors, OWNER, "");
     expect(choices.map((choice) => [choice.value, choice.label])).toEqual([
-      ["", "Anyone (14)"],
+      ["", "All actors (14)"],
       ["agent", "Agents (7)"],
-      ["agent@tok_1", "the agent weekly-run (5)"],
-      ["agent@tok_2", "the agent weekly-run (2)"],
-      ["owner", "you, the owner (2)"],
-      ["person@user_3", "an accountant (1)"],
-      ["unknown", "recorded automatically (4)"],
+      ["agent@tok_1", "weekly-run — Agent (5)"],
+      ["agent@tok_2", "weekly-run — Agent (2)"],
+      ["owner", "You (Owner) (2)"],
+      ["person@user_3", "Accountant (1)"],
+      ["unknown", "System (4)"],
     ]);
   });
 
@@ -157,11 +165,9 @@ describe("the makers to choose from", () => {
 
   test("a maker already chosen stays, with none of theirs", () => {
     const choices = whoChoices([{ by: OWNER, count: 2 }], undefined, "agent@tok_9");
-    expect(choices.at(-1)).toEqual({ value: "agent@tok_9", label: "an agent tok_9 (0)" });
-    expect(whoChoices([], undefined, "person").at(-1)?.label).toBe("people (0)");
-    expect(whoChoices([], undefined, "agent:weekly-run").at(-1)?.label).toBe(
-      "the agent weekly-run (0)",
-    );
+    expect(choices.at(-1)).toEqual({ value: "agent@tok_9", label: "Agent tok_9 (0)" });
+    expect(whoChoices([], undefined, "person").at(-1)?.label).toBe("People (0)");
+    expect(whoChoices([], undefined, "agent:weekly-run").at(-1)?.label).toBe("weekly-run (0)");
   });
 
   test("where the list starts, with a date when the address carries one", () => {
@@ -179,13 +185,13 @@ describe("the makers to choose from", () => {
 
   test("what: everything, and a group of kinds", () => {
     expect(whatChoices().map((choice) => choice.label)).toEqual([
-      "Everything",
+      "All types",
       "Entries",
-      "Periods and the calendar",
+      "Periods & calendar",
       "Accounts",
       "Rules",
       "Reconciliations",
-      "Who has access",
+      "Access",
     ]);
   });
 });

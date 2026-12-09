@@ -150,7 +150,7 @@ export function PayeeDrawer(props: {
       ] as const
     ).flatMap(([id, message]) => (message ? [{ id: `payee-${id}`, message }] : []));
   });
-  const blocked = () => wouldRefuse(props.test);
+  const blocked = () => !props.uncertain && wouldRefuse(props.test);
   const submit = () => {
     if (props.saving) return;
     const errors = formErrors(values(), naming());

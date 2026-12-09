@@ -78,7 +78,7 @@ describe("the window", () => {
       summary: expect.stringContaining("Owner entry"),
     });
     expect(data.window).toMatchObject({
-      since: "the start of the book",
+      since: "start of the books",
       sinceRevision: "0",
       sinceAt: null,
       until: null,
@@ -95,7 +95,7 @@ describe("the window", () => {
     const close = all.find((c) => c.kind === "period.closed") as Json;
     const data = await m.owner.ok("changes.list", { since: "lastClose" });
     expect(data.window.sinceRevision).toBe(close.revision);
-    expect(data.window.since).toBe("the last time a period was closed (Apr 3, 2026)");
+    expect(data.window.since).toBe("last period close (Apr 3, 2026)");
     expect(data.window.sinceAt).toBe(close.at);
     // Only the owner's entry came after it.
     expect(data.changes.map((c: Json) => c.kind)).toEqual(["entry.posted"]);
@@ -106,10 +106,10 @@ describe("the window", () => {
     const fresh = await monthBook();
     try {
       const closed = await fresh.owner.ok("changes.list", { since: "lastClose", pageSize: 1 });
-      expect(closed.window.since).toBe("the start of the book (no period has been closed yet)");
+      expect(closed.window.since).toBe("start of the books (no closed periods)");
       expect(closed.window.sinceRevision).toBe("0");
       const reviewed = await fresh.owner.ok("changes.list", { since: "lastReview", pageSize: 1 });
-      expect(reviewed.window.since).toBe("the start of the book");
+      expect(reviewed.window.since).toBe("start of the books");
       expect(reviewed.count).toBe(closed.count);
     } finally {
       await fresh.close();

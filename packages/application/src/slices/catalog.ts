@@ -6,6 +6,7 @@ import { banksSchema } from "./banks/schema.ts";
 import { calendarSchema } from "./calendar/schema.ts";
 import { changesSchema } from "./changes/schema.ts";
 import { chartSchema } from "./chart/schema.ts";
+import { consolidationSchema } from "./consolidation/schema.ts";
 import { entriesSchema } from "./entries/schema.ts";
 import { historySchema } from "./history/schema.ts";
 import { ingestSchema } from "./ingest/schema.ts";
@@ -17,6 +18,7 @@ import { reconcileSchema } from "./reconcile/schema.ts";
 import { reportsSchema } from "./reports/schema.ts";
 import { rulesSchema } from "./rules/schema.ts";
 import { safetySchema } from "./safety/schema.ts";
+import { schedulesSchema } from "./schedules/schema.ts";
 import { shadowSchema } from "./shadow/schema.ts";
 import { statementsSchema } from "./statements/schema.ts";
 import { stripeSchema } from "./stripe/schema.ts";
@@ -29,6 +31,7 @@ export const sliceSchemas: readonly SliceSchema[] = [
   calendarSchema,
   changesSchema,
   chartSchema,
+  consolidationSchema,
   entriesSchema,
   historySchema,
   ingestSchema,
@@ -40,6 +43,7 @@ export const sliceSchemas: readonly SliceSchema[] = [
   reportsSchema,
   rulesSchema,
   safetySchema,
+  schedulesSchema,
   shadowSchema,
   statementsSchema,
   stripeSchema,

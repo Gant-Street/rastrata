@@ -1,31 +1,34 @@
 import { For, type JSX, Show } from "solid-js";
 import { Button } from "../button";
-import { formatInstant } from "../format";
-import { changesInWindow, isCaller, makerName } from "./logic";
+import { formatDate } from "../format";
+import { changesInWindow, isCaller, labelMentionsAgent, makerName, whoValue } from "./logic";
 import type { ChangeListView, MakerView } from "./types";
 import { words } from "./words";
 
-/** How many changes there are, since when, who made them, and actions (Refresh + optional review controls)
- * in one compact band above the activity list. */
+/** Compact summary & clickable actor filter strip inside the unified Activity sheet. */
 export function ChangesSummary(props: {
   list: ChangeListView;
   timeZone?: string | undefined;
-  /** A newer list is being read. */
-  busy?: boolean | undefined;
-  onReload: () => void;
-  /** Primary review action placed alongside Refresh. */
-  action?: JSX.Element;
-  /** Optional status or explanation rendered beneath the summary row inside the same card. */
+  selectedWho?: string | undefined;
+  filtered?: boolean | undefined;
+  onSelectWho?: ((who: string) => void) | undefined;
+  onClear?: (() => void) | undefined;
+  /** Optional inline review notice or status rendered beneath the strip. */
   footer?: JSX.Element;
 }) {
   const all = () => changesInWindow(props.list);
   const since = () => {
     const window = props.list.window;
+    const review = props.list.lastReview;
+    // Format the last-review date in the viewer's timezone so it matches the header timestamp.
+    if (review && window.sinceAt === review.upToAt && window.until === null) {
+      const localDay = formatDate(review.at, { timeZone: props.timeZone });
+      return words.sinceSentence(`last review (${localDay})`);
+    }
     const start = words.sinceSentence(window.since);
     return window.until === null ? start : `${start}, ${words.untilSentence(window.until)}`;
   };
-  // Every maker is counted, so the counts add up to the total: the changes no one is named on are one
-  // "System" count at the end, never dropped.
+  // Count every actor so counts add up to the window total; group unattributed entries under System.
   const visibleActors = () => {
     const named = props.list.actors.filter((maker) => maker.by.kind !== "unknown");
     const system = props.list.actors
@@ -37,51 +40,59 @@ export function ChangesSummary(props: {
   };
   const makerLabel = (maker: MakerView) =>
     maker.kind === "unknown" ? words.makerSystem : makerName(maker, props.list.caller);
-  const who = (maker: MakerView) =>
-    isCaller(maker, props.list.caller) ? words.you : makerName(maker);
+  const showAgentTag = (maker: MakerView) =>
+    maker.kind === "agent" &&
+    !isCaller(maker, props.list.caller) &&
+    !labelMentionsAgent(maker.label);
+
   return (
     <div class="rt-changes-summary" data-facts>
-      <div class="rt-changes-summary-top">
+      <div class="rt-changes-summary-row">
         <div class="rt-changes-headline" aria-live="polite" aria-atomic="true">
-          <h2 class="rt-changes-count">{words.changesShown(props.list.count, all())}</h2>
-          <p class="rt-changes-since">{since()}</p>
-          <Show when={props.list.lastReview}>
-            {(review) => (
-              <p class="rt-changes-lastlook">
-                {words.lastLook(
-                  formatInstant(review().at, { timeZone: props.timeZone }),
-                  who(review().by),
-                )}
-              </p>
+          <span class="rt-changes-count">{words.changesShown(props.list.count, all())}</span>
+          <span class="rt-changes-since">{since()}</span>
+          <Show when={props.filtered && props.onClear}>
+            {(clear) => (
+              <Button
+                type="button"
+                label={words.clear}
+                variant="quiet"
+                size="sm"
+                onClick={() => clear()()}
+              />
             )}
           </Show>
         </div>
-        <div class="rt-changes-actions">
-          <Button
-            type="button"
-            label={words.readAgain}
-            pendingLabel={words.refreshing}
-            variant="quiet"
-            size="sm"
-            pending={props.busy === true}
-            onClick={() => props.onReload()}
-          />
-          {props.action}
-        </div>
+        <Show when={visibleActors().length > 0}>
+          <ul class="rt-changes-makers" aria-label={words.makersLabel}>
+            <For each={visibleActors()}>
+              {(maker) => {
+                const value = whoValue(maker.by);
+                const active = () => props.selectedWho === value;
+                return (
+                  <li>
+                    <button
+                      type="button"
+                      class="rt-changes-maker"
+                      data-maker={maker.by.kind}
+                      data-active={active() ? "" : undefined}
+                      aria-pressed={active()}
+                      onClick={() => props.onSelectWho?.(active() ? "" : value)}
+                    >
+                      <bdi>{makerLabel(maker.by)}</bdi>
+                      <Show when={showAgentTag(maker.by)}>
+                        <span class="rt-changes-maker-role">{words.agentRole}</span>
+                      </Show>
+                      <span class="rt-changes-maker-count">{maker.count}</span>
+                      <span class="rt-sr-only"> {words.changesNoun(maker.count)}</span>
+                    </button>
+                  </li>
+                );
+              }}
+            </For>
+          </ul>
+        </Show>
       </div>
-      <Show when={visibleActors().length > 0}>
-        <ul class="rt-changes-makers" aria-label={words.makersLabel}>
-          <For each={visibleActors()}>
-            {(maker) => (
-              <li class="rt-changes-maker" data-maker={maker.by.kind}>
-                <bdi>{makerLabel(maker.by)}</bdi>
-                <span class="rt-changes-maker-count">{maker.count}</span>
-                <span class="rt-sr-only"> {words.changesNoun(maker.count)}</span>
-              </li>
-            )}
-          </For>
-        </ul>
-      </Show>
       {props.footer}
     </div>
   );

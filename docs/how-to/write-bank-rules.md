@@ -1,4 +1,4 @@
-# Set up bank rules
+# Set up rules
 
 Rules categorize recurring bank and credit card charges automatically so they arrive in **For review** ready to accept. Rules only suggest; nothing is posted until you accept it.
 

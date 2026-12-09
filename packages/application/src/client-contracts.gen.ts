@@ -1148,6 +1148,173 @@ export type TemplateDetail = {
   readonly notes: readonly string[];
   readonly accounts: readonly TemplateAccount[];
 };
+export type ConsolidationControlKind = "controlled" | "jointlyControlled" | "significantInfluence";
+export type ConsolidationEntityRef = {
+  readonly workspaceId: string;
+  readonly name: string;
+  readonly currency: string;
+  readonly ownershipPercent: string;
+  readonly bookRevision: string;
+  readonly populationHash: string;
+};
+export type ConsolidationGroupMember = {
+  readonly workspaceId: string;
+  readonly name: string;
+  readonly ownershipPercent?: string;
+  readonly control?: ConsolidationControlKind;
+};
+export type ConsolidationEliminationRule = {
+  readonly id: string;
+  readonly description: string;
+  readonly debitWorkspaceId: string;
+  readonly debitAccountCode: string;
+  readonly creditWorkspaceId: string;
+  readonly creditAccountCode: string;
+  readonly amount?: string | null;
+};
+export type ConsolidationAccountOverride = {
+  readonly sourceWorkspaceId: string;
+  readonly sourceAccountCode: string;
+  readonly targetCode: string;
+  readonly targetName: string;
+};
+export type ConsolidationGroup = {
+  readonly id: string;
+  readonly name: string;
+  readonly currency: string;
+  readonly members: readonly ConsolidationGroupMember[];
+  readonly eliminations: readonly ConsolidationEliminationRule[];
+  readonly accountOverrides: readonly ConsolidationAccountOverride[];
+  readonly updatedAt: string;
+};
+export type ConsolidationGroupsInput = Readonly<Record<string, never>>;
+export type ConsolidationGroupsOutput = { readonly groups: readonly ConsolidationGroup[] };
+export type ConsolidationSaveGroupInput = {
+  readonly id?: string;
+  readonly name: string;
+  readonly currency?: string;
+  readonly members: readonly ConsolidationGroupMember[];
+  readonly eliminations?: readonly ConsolidationEliminationRule[];
+  readonly accountOverrides?: readonly ConsolidationAccountOverride[];
+};
+export type ConsolidationDeleteGroupInput = { readonly groupId: string };
+export type ConsolidationDeleteGroupOutput = {
+  readonly deleted: boolean;
+  readonly groupId: string;
+};
+export type ConsolidationSourceInput = {
+  readonly from?: string;
+  readonly asOf: string;
+  readonly workspaceId?: string;
+  readonly name?: string;
+};
+export type ConsolidationSourceAccount = {
+  readonly id: string;
+  readonly code: string;
+  readonly name: string;
+  readonly role:
+    | "asset"
+    | "liability"
+    | "equity"
+    | "income"
+    | "expense"
+    | "gain"
+    | "unrealizedGain";
+  readonly periodSigned: string;
+  readonly cumulativeSigned: string;
+  readonly samplePostingId: string | null;
+};
+export type ConsolidationSourceOutput = {
+  readonly workspaceId: string;
+  readonly name: string;
+  readonly currency: string;
+  readonly from: string;
+  readonly asOf: string;
+  readonly bookRevision: string;
+  readonly postingSequence: string;
+  readonly populationHash: string;
+  readonly accounts: readonly ConsolidationSourceAccount[];
+  readonly netIncome: string;
+  readonly trialBalanceZero: boolean;
+};
+export type ConsolidationCompileInput = {
+  readonly from: string;
+  readonly asOf: string;
+  readonly currency?: string;
+  readonly groupName?: string;
+  readonly sources: readonly ConsolidationSourceOutput[];
+  readonly members?: readonly ConsolidationGroupMember[];
+  readonly eliminations?: readonly ConsolidationEliminationRule[];
+  readonly accountOverrides?: readonly ConsolidationAccountOverride[];
+};
+export type ConsolidationEntityAmount = {
+  readonly workspaceId: string;
+  readonly name: string;
+  readonly amount: string;
+};
+export type ConsolidationStatementRow = {
+  readonly code: string;
+  readonly name: string;
+  readonly role:
+    | "asset"
+    | "liability"
+    | "equity"
+    | "income"
+    | "expense"
+    | "gain"
+    | "unrealizedGain";
+  readonly byEntity: readonly ConsolidationEntityAmount[];
+  readonly elimination: string;
+  readonly consolidated: string;
+};
+export type ConsolidationStatementSection = {
+  readonly label: string;
+  readonly rows: readonly ConsolidationStatementRow[];
+  readonly byEntityTotal: readonly ConsolidationEntityAmount[];
+  readonly eliminationTotal: string;
+  readonly consolidatedTotal: string;
+};
+export type ConsolidationProfitLoss = {
+  readonly income: ConsolidationStatementSection;
+  readonly expenses: ConsolidationStatementSection;
+  readonly netIncomeByEntity: readonly ConsolidationEntityAmount[];
+  readonly netIncomeElimination: string;
+  readonly netIncomeConsolidated: string;
+};
+export type ConsolidationBalanceSheet = {
+  readonly assets: ConsolidationStatementSection;
+  readonly liabilities: ConsolidationStatementSection;
+  readonly equity: ConsolidationStatementSection;
+  readonly liabilitiesAndEquityByEntity: readonly ConsolidationEntityAmount[];
+  readonly liabilitiesAndEquityElimination: string;
+  readonly liabilitiesAndEquityConsolidated: string;
+  readonly balances: boolean;
+};
+export type ConsolidationAppliedElimination = {
+  readonly id: string;
+  readonly description: string;
+  readonly statement: "profitLoss" | "balanceSheet";
+  readonly debitWorkspaceName: string;
+  readonly debitAccountName: string;
+  readonly creditWorkspaceName: string;
+  readonly creditAccountName: string;
+  readonly amount: string;
+  readonly autoMatched: boolean;
+};
+export type ConsolidationCompileOutput = {
+  readonly groupName: string;
+  readonly currency: string;
+  readonly from: string;
+  readonly asOf: string;
+  readonly verified: boolean;
+  readonly compilationId: string;
+  readonly compilationHash: string;
+  readonly entities: readonly ConsolidationEntityRef[];
+  readonly profitLoss: ConsolidationProfitLoss;
+  readonly balanceSheet: ConsolidationBalanceSheet;
+  readonly appliedEliminations: readonly ConsolidationAppliedElimination[];
+  readonly diagnostics: readonly string[];
+};
 export type JournalPostInput = {
   readonly data: JournalDraftData;
   readonly draftId?: string;
@@ -3976,6 +4143,180 @@ export type BackupJob = {
   readonly drill?: BackupDrillResult;
   readonly export?: ExportRecord;
 };
+export type ScheduleKind = "prepaid" | "depreciation" | "deferredRevenue";
+export type ScheduleFrequency = "monthly" | "quarterly" | "annual";
+export type ScheduleMethod = "straightLine" | "decliningBalance";
+export type ScheduleStatus = "active" | "completed" | "revised" | "terminated" | "disposed";
+export type ScheduleStatusFilter = "active" | "completed" | "revised" | "all";
+export type ScheduleInstallmentStatus = "posted" | "due" | "upcoming" | "superseded";
+export type ScheduleRevisionKind = "estimateChange" | "impairment" | "disposal" | "termination";
+export type ScheduleAccountRef = {
+  readonly id: string;
+  readonly code: string;
+  readonly name: string;
+  readonly role:
+    | "asset"
+    | "liability"
+    | "equity"
+    | "income"
+    | "expense"
+    | "gain"
+    | "unrealizedGain";
+};
+export type ScheduleInstallment = {
+  readonly ordinal: number;
+  readonly accountingDate: string;
+  readonly amount: string;
+  readonly status: ScheduleInstallmentStatus;
+  readonly recognitionId: string | null;
+  readonly journalId: string | null;
+};
+export type ScheduleRevisionSummary = {
+  readonly id: string;
+  readonly kind: ScheduleRevisionKind;
+  readonly effectiveOn: string;
+  readonly recognizedToDate: string;
+  readonly carryingAmount: string;
+  readonly revisedResidualValue: string;
+  readonly adjustmentAmount: string | null;
+  readonly successorScheduleId: string | null;
+  readonly journalId: string | null;
+};
+export type ScheduleSummary = {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: ScheduleKind;
+  readonly status: ScheduleStatus;
+  readonly frequency: ScheduleFrequency;
+  readonly method: ScheduleMethod;
+  readonly currency: string;
+  readonly startsOn: string;
+  readonly endsOn: string;
+  readonly sourceBasis: string;
+  readonly residualValue: string;
+  readonly allocableTotal: string;
+  readonly recognizedAmount: string;
+  readonly remainingAmount: string;
+  readonly installmentAmount: string;
+  readonly installmentCount: number;
+  readonly recognizedCount: number;
+  readonly dueCount: number;
+  readonly dueAmount: string;
+  readonly nextDueDate: string | null;
+  readonly allocationAccount: ScheduleAccountRef;
+  readonly contraAccount: ScheduleAccountRef;
+  readonly sourceJournalId: string | null;
+  readonly sourcePostingId: string | null;
+  readonly notes: string | null;
+  readonly successorScheduleId: string | null;
+  readonly predecessorScheduleId: string | null;
+};
+export type ScheduleListInput = {
+  readonly status?: ScheduleStatusFilter;
+  readonly throughOn?: string;
+};
+export type ScheduleListOutput = {
+  readonly asOf: string;
+  readonly currency: string;
+  readonly activeCount: number;
+  readonly dueCount: number;
+  readonly dueAmount: string;
+  readonly totalRemaining: string;
+  readonly schedules: readonly ScheduleSummary[];
+};
+export type ScheduleGetInput = { readonly scheduleId: string; readonly throughOn?: string };
+export type ScheduleDetailOutput = {
+  readonly schedule: ScheduleSummary;
+  readonly installments: readonly ScheduleInstallment[];
+  readonly revisions: readonly ScheduleRevisionSummary[];
+};
+export type SchedulePreviewInput = {
+  readonly amount: string;
+  readonly residualValue?: string;
+  readonly startsOn: string;
+  readonly endsOn: string;
+  readonly frequency?: ScheduleFrequency;
+  readonly method?: ScheduleMethod;
+  readonly decliningRate?: string;
+};
+export type SchedulePreviewRow = {
+  readonly ordinal: number;
+  readonly accountingDate: string;
+  readonly amount: string;
+  readonly cumulative: string;
+  readonly remaining: string;
+};
+export type SchedulePreviewOutput = {
+  readonly currency: string;
+  readonly sourceBasis: string;
+  readonly residualValue: string;
+  readonly allocableTotal: string;
+  readonly count: number;
+  readonly installments: readonly SchedulePreviewRow[];
+};
+export type ScheduleCreateInput = {
+  readonly name: string;
+  readonly kind: ScheduleKind;
+  readonly allocationAccountId: string;
+  readonly contraAccountId: string;
+  readonly startsOn: string;
+  readonly endsOn: string;
+  readonly residualValue?: string;
+  readonly frequency?: ScheduleFrequency;
+  readonly method?: ScheduleMethod;
+  readonly decliningRate?: string;
+  readonly notes?: string;
+  readonly sourceJournalId?: string;
+  readonly sourcePostingId?: string;
+  readonly sourceBasis?: string;
+  readonly basisAccountId?: string;
+  readonly counterpartyAccountId?: string;
+  readonly purchaseDate?: string;
+};
+export type ScheduleRecognizeInput = {
+  readonly scheduleId?: string;
+  readonly ordinal?: number;
+  readonly throughOn?: string;
+};
+export type ScheduleRecognizedRow = {
+  readonly scheduleId: string;
+  readonly scheduleName: string;
+  readonly ordinal: number;
+  readonly accountingDate: string;
+  readonly amount: string;
+  readonly recognitionId: string;
+  readonly journalId: string;
+};
+export type ScheduleSkippedRow = {
+  readonly scheduleId: string;
+  readonly scheduleName: string;
+  readonly ordinal: number;
+  readonly accountingDate: string;
+  readonly code: string;
+  readonly message: string;
+};
+export type ScheduleRecognizeOutput = {
+  readonly throughOn: string;
+  readonly currency: string;
+  readonly postedCount: number;
+  readonly totalAmount: string;
+  readonly posted: readonly ScheduleRecognizedRow[];
+  readonly skipped: readonly ScheduleSkippedRow[];
+};
+export type ScheduleReviseInput = {
+  readonly scheduleId: string;
+  readonly kind: ScheduleRevisionKind;
+  readonly effectiveOn: string;
+  readonly revisedEndsOn?: string;
+  readonly revisedResidualValue?: string;
+  readonly impairmentAmount?: string;
+  readonly reason?: string;
+};
+export type ScheduleReviseOutput = {
+  readonly schedule: ScheduleDetailOutput;
+  readonly revision: ScheduleRevisionSummary;
+  readonly successor: ScheduleDetailOutput | null;
+};
 export type OpeningSeverity = "error" | "warning" | "info";
 export type OpeningBalanceEntry = { readonly accountId: string; readonly balance: string };
 export type OpeningInput = {
@@ -5832,6 +6173,11 @@ export interface ApplicationInputs {
   readonly "templates.list": Empty;
   readonly "templates.get": TemplateGetInput;
   readonly "taxLines.list": TaxLinesInput;
+  readonly "consolidation.source": ConsolidationSourceInput;
+  readonly "consolidation.compile": ConsolidationCompileInput;
+  readonly "consolidation.groups": ConsolidationGroupsInput;
+  readonly "consolidation.saveGroup": ConsolidationSaveGroupInput;
+  readonly "consolidation.deleteGroup": ConsolidationDeleteGroupInput;
   readonly "journal.post": JournalPostInput;
   readonly "entries.annotate": EntryAnnotateInput;
   readonly "entries.annotation": EntryAnnotationReadInput;
@@ -5927,6 +6273,12 @@ export interface ApplicationInputs {
   readonly "backup.configure": BackupSettings;
   readonly "export.create": ExportCreateInput;
   readonly "export.list": Empty;
+  readonly "schedules.list": ScheduleListInput;
+  readonly "schedules.get": ScheduleGetInput;
+  readonly "schedules.preview": SchedulePreviewInput;
+  readonly "schedules.create": ScheduleCreateInput;
+  readonly "schedules.recognize": ScheduleRecognizeInput;
+  readonly "schedules.revise": ScheduleReviseInput;
   readonly "opening.review": OpeningInput;
   readonly "opening.plan": OpeningInput;
   readonly "cutover.get": CutoverGetInput;
@@ -6031,6 +6383,11 @@ export interface ApplicationOutputs {
   readonly "templates.list": TemplateList;
   readonly "templates.get": TemplateDetail;
   readonly "taxLines.list": TaxLines;
+  readonly "consolidation.source": ConsolidationSourceOutput;
+  readonly "consolidation.compile": ConsolidationCompileOutput;
+  readonly "consolidation.groups": ConsolidationGroupsOutput;
+  readonly "consolidation.saveGroup": ConsolidationGroup;
+  readonly "consolidation.deleteGroup": ConsolidationDeleteGroupOutput;
   readonly "journal.post": JournalPostResult;
   readonly "entries.annotate": EntryAnnotationView;
   readonly "entries.annotation": EntryAnnotationReadResult;
@@ -6126,6 +6483,12 @@ export interface ApplicationOutputs {
   readonly "backup.configure": BackupSettings;
   readonly "export.create": BackupJob;
   readonly "export.list": ExportList;
+  readonly "schedules.list": ScheduleListOutput;
+  readonly "schedules.get": ScheduleDetailOutput;
+  readonly "schedules.preview": SchedulePreviewOutput;
+  readonly "schedules.create": ScheduleDetailOutput;
+  readonly "schedules.recognize": ScheduleRecognizeOutput;
+  readonly "schedules.revise": ScheduleReviseOutput;
   readonly "opening.review": OpeningReview;
   readonly "opening.plan": OpeningPlan;
   readonly "cutover.get": CutoverState;
@@ -6208,6 +6571,8 @@ export const WRITE_OPERATIONS = [
   "periods.commitYearEnd",
   "changes.review",
   "accounts.setTags",
+  "consolidation.saveGroup",
+  "consolidation.deleteGroup",
   "journal.post",
   "entries.annotate",
   "inbox.undo",
@@ -6254,6 +6619,9 @@ export const WRITE_OPERATIONS = [
   "backup.drill",
   "backup.configure",
   "export.create",
+  "schedules.create",
+  "schedules.recognize",
+  "schedules.revise",
   "opening.plan",
   "cutover.set",
   "xero.chart.import",

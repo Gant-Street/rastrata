@@ -17,14 +17,14 @@ import { asInstant, type SourceReader, type SourceWindow } from "./types.ts";
 
 /** The parts of a rule that an edit can change, in the words of a sentence. */
 const FIELDS: Readonly<Record<string, string>> = {
-  name: "its name",
-  enabled: "whether it is on",
-  accountIds: "the accounts it applies to",
-  match: "how its conditions combine",
-  conditions: "its conditions",
-  groups: "its groups of conditions",
-  action: "its action",
-  note: "its note",
+  name: "name",
+  enabled: "status",
+  accountIds: "accounts",
+  match: "match mode",
+  conditions: "conditions",
+  groups: "condition groups",
+  action: "action",
+  note: "note",
 };
 
 /** An agent's rules are recorded as "<token name> (agent:<token id>)": the name and the identifier are
@@ -48,7 +48,7 @@ function describeChange(
   if (changed.includes("deleted"))
     return {
       kind: "rule.changed",
-      summary: `Deleted the rule ${quoted(name)}.`,
+      summary: `Deleted rule ${quoted(name)}.`,
       how: "",
     };
   const parts = changed.flatMap((field) => (FIELDS[field] ? [FIELDS[field] as string] : []));
@@ -56,8 +56,8 @@ function describeChange(
     kind: "rule.changed",
     summary:
       parts.length === 0
-        ? `Changed the rule ${quoted(name)}.`
-        : `Changed the rule ${quoted(name)}: ${parts.join(", ")}.`,
+        ? `Updated rule ${quoted(name)}.`
+        : `Updated rule ${quoted(name)} (${parts.join(", ")}).`,
     how: "",
   };
 }
@@ -111,7 +111,7 @@ export const rulesSource: SourceReader = {
               "rule.changed",
               ruleActor(list.orderedBy),
               "order",
-              "Changed the order of the rules.",
+              "Reordered rules.",
               "",
             ),
           );
@@ -126,7 +126,7 @@ export const rulesSource: SourceReader = {
               "rule.created",
               ruleActor(rule.createdBy),
               rule.id,
-              `Created the rule ${quoted(rule.name)}.`,
+              `Created rule ${quoted(rule.name)}.`,
               "",
             ),
           );

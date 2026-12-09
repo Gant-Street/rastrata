@@ -19,7 +19,7 @@ Moving from QuickBooks, Wave, or another system? See [Migrate your books with an
 1. In Xero, export your **Chart of accounts** (**Accounting → Advanced → Chart of accounts → Export**), each year's **Journal Report** (**Reporting → All reports → Journal Report**, exported as Excel `.xlsx`), and each year-end **Trial Balance** (`.xlsx` or `.csv`).
 2. In Rastrata, open **Settings → Import** ([Import historical books](bring-in-history.md)).
 3. Upload the chart of accounts, oldest year's journal, and year-end trial balance. Confirm any unmatched accounts, import, verify the year ties to `$0.00`, close the year, and repeat chronologically.
-4. Import bank statements or enable bank feeds starting the day after each account's last reconciled date in Xero so no transactions are duplicated ([Import a bank statement](import-a-bank-statement.md)).
+4. Import bank statements or enable bank feeds starting the day after each account's last reconciled date in Xero so no transactions are duplicated ([Import a statement](import-a-bank-statement.md)).
 
 ### Start from a cutover date
 
@@ -81,7 +81,7 @@ Check details: shadow lane record.
 
 ## 4. Import statements and reconcile
 
-From your cutover date forward, import statements ([Import a bank statement](import-a-bank-statement.md)), categorize entries ([Review and categorize transactions](work-through-the-inbox.md)), and reconcile every bank and card account to `$0.00` ([Reconcile a bank or card account](reconcile-an-account.md)).
+From your cutover date forward, import statements ([Import a statement](import-a-bank-statement.md)), categorize entries ([Review and categorize transactions](work-through-the-inbox.md)), and reconcile every bank and card account to `$0.00` ([Reconcile a bank or card account](reconcile-an-account.md)).
 
 Verify month-end close readiness:
 

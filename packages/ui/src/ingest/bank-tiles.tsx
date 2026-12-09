@@ -187,7 +187,11 @@ function BankTile(props: {
           <Show when={reported()}>
             {(said) => (
               <span class="rt-bank-tile-said">
-                {tile().kind === "stripe" ? words.stripeSays : words.bankSays}{" "}
+                {tile().kind === "stripe"
+                  ? words.stripeSays
+                  : tile().kind === "card"
+                    ? words.cardSays
+                    : words.bankSays}{" "}
                 <Money value={said()} />
               </span>
             )}

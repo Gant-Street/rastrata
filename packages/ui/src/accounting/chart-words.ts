@@ -5,9 +5,9 @@
 export const chartWords = {
   /** The place is Accounts; the list of categories on it is the Chart of accounts. */
   title: "Accounts",
-  bankAndCards: "Bank and cards",
+  bankAndCards: "Banks and cards",
   chart: "Chart of accounts",
-  connectBank: "Connect a bank",
+  connectBank: "Connect account",
   newAccount: "New account",
   exportCsv: "Export CSV",
   exportedCsv: (file: string) => `Downloaded ${file}.`,
@@ -185,10 +185,12 @@ export const chartWords = {
     owedInBooks: (balance: string) => `${balance} owed in your books`,
     bankSays: (balance: string, date: string | null) =>
       date === null ? `Bank says ${balance}` : `Bank says ${balance} as of ${date}`,
+    cardSays: (balance: string, date: string | null) =>
+      date === null ? `Card says ${balance}` : `Card says ${balance} as of ${date}`,
     toReview: (count: string) => `${count} to review`,
     reviewPending: (count: number, formatted: string) =>
       count === 1 ? "Review 1 transaction" : `Review ${formatted} transactions`,
-    importStatement: "Import a statement",
+    importStatement: "Import statement",
     reconcile: "Reconcile",
     /** The two folds under the transactions. */
     reconciliations: "Reconciliations",

@@ -24,16 +24,16 @@ export const homeWords = {
   start: {
     /** Where a bank can be connected: connecting is the way in, and a statement file is the other. */
     connect: {
-      title: "Add your bank to start",
+      title: "Connect a bank or card to start",
       text: "Its transactions come in for you to review.",
-      action: "Connect a bank",
-      alt: "Import a statement",
+      action: "Connect account",
+      alt: "Import statement",
     },
     /** Where none can: the statement file is the way in. */
     statement: {
       title: "Import a statement to start",
       text: "Its transactions come in for you to review.",
-      action: "Import a statement",
+      action: "Import statement",
     },
     /** For a person moving from another system, until their history or their opening balances are in. */
     mover: {
@@ -56,7 +56,7 @@ export const homeWords = {
     none: "Everything in your books is up to date. New items will show up here when they need a decision.",
     /** A new book has nothing to check yet, and is not a list of warnings. */
     noneYetTitle: "Ready when you are",
-    noneYet: "Connect a bank or import a statement to get started.",
+    noneYet: "Connect a bank or card, or import a statement to get started.",
     more: (hidden: number): string => `${count(hidden, "more thing", "more things")} after these.`,
     /** A check that could not be read says so; it never reads as "nothing". */
     unread: (names: readonly string[]): string => {
@@ -160,14 +160,17 @@ export const homeWords = {
       verb: "Subscribe",
     },
 
-    /** What others changed since you last looked: the makers are named, most first. */
+    /** Unreviewed changes made by agents or teammates since the last review. */
     changes: {
+      /** One actor: "24 unreviewed changes by Agent on MacBook-Pro." */
+      oneMaker: (changes: number, maker: string): string =>
+        `${count(changes, "unreviewed change", "unreviewed changes")} by ${maker}.`,
+      /** Multiple actors: "7 unreviewed changes: 5 by weekly-run, 2 by Accountant." */
       text: (changes: number, makers: readonly string[]): string =>
-        `${count(changes, "change was", "changes were")} made by others since you last looked: ${makers.join(", ")}.`,
-      /** One maker's share of them: "5 by the agent weekly-run". */
+        `${count(changes, "unreviewed change", "unreviewed changes")}: ${makers.join(", ")}.`,
       by: (changes: number, maker: string): string => `${changes} by ${maker}`,
       more: (makers: number): string => `and ${count(makers, "other", "others")}`,
-      verb: (changes: number): string => (changes === 1 ? "Look at it" : "Look at them"),
+      verb: (_changes: number): string => "Review",
     },
   },
 

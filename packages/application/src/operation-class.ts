@@ -47,6 +47,12 @@ const LISTED: Readonly<Record<string, OperationClass>> = {
   "payees.test": "report",
   "payees.export": "report",
   "reconcile.report": "report",
+  "consolidation.source": "report",
+  "consolidation.compile": "report",
+  "schedules.preview": "prepare",
+  "schedules.create": "post",
+  "schedules.recognize": "post",
+  "schedules.revise": "post",
   // Previews of kernel commands.
   "accounts.prepareCreate": "prepare",
   "accounts.prepareChange": "prepare",

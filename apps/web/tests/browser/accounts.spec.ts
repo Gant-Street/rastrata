@@ -964,9 +964,9 @@ test("inside, the account menu says who is signed in and as what, Members is in 
   // A new book: the one thing to do is to import a statement, since this service connects no bank.
   await expect(page.getByRole("heading", { name: "Import a statement to start" })).toBeVisible();
   await expect(
-    page.locator(".rt-start").getByRole("link", { name: "Import a statement", exact: true }),
+    page.locator(".rt-start").getByRole("link", { name: "Import statement", exact: true }),
   ).toHaveAttribute("href", "/import");
-  await expect(page.getByRole("link", { name: "Connect a bank" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Connect account" })).toHaveCount(0);
   // The first day's Home is not a list of things the service cannot do: nothing about a backup, nothing that
   // "could not be checked", and no list of steps.
   await expect(page.getByText(/backup/i)).toHaveCount(0);
@@ -974,7 +974,7 @@ test("inside, the account menu says who is signed in and as what, Members is in 
   await expect(page.getByText("Finish setting up")).toHaveCount(0);
   await page.goto(`${base}/inbox`);
   await expect(page.getByRole("link", { name: /^Import (a )?statement$/ }).first()).toBeVisible();
-  await expect(page.getByRole("link", { name: "Connect a bank" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Connect account" })).toHaveCount(0);
   await expect(page.getByText("or connect a bank")).toHaveCount(0);
   // An address that was bookmarked says what is true.
   await page.goto(`${base}/settings/stripe`);
@@ -1939,23 +1939,20 @@ test("Changes in a workspace: the owner reads what an agent's key did, by its na
   // A hosted book can have a bad moment under load (the page says so and offers to try again): the line is looked for again on a fresh page.
   await expect(async () => {
     await page.goto(`${base}/`);
-    await expect(line).toContainText(
-      "2 changes were made by others since you last looked: 2 by the agent weekly-run.",
-      { timeout: 5_000 },
-    );
+    await expect(line).toContainText("2 unreviewed changes by weekly-run.", { timeout: 5_000 });
   }).toPass({ timeout: 40_000 });
-  await line.getByRole("link", { name: /Look at them/ }).click();
+  await line.getByRole("link", { name: /Review/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Activity" })).toBeVisible();
   const agentRows = page.locator('.rt-change[data-maker="agent"]');
   await expect(agentRows).toHaveCount(2);
-  await expect(agentRows.first()).toContainText("By the agent weekly-run");
-  await expect(page.locator(".rt-change", { hasText: "Opened the books" })).toContainText("By you");
+  await expect(agentRows.first()).toContainText("weekly-run");
+  await expect(page.locator(".rt-change", { hasText: "Opened the books" })).toContainText("You");
   await scan(page, "changes, the owner");
   await page.screenshot({ path: test.info().outputPath("changes-owner.png"), fullPage: true });
   // The owner can read all of it, so they can mark it as reviewed, and Home no longer asks.
   await page.getByRole("button", { name: "Mark as reviewed" }).click();
-  await expect(page.getByText(/^Saved\. Marked as reviewed through/)).toBeVisible();
-  await expect(page.getByText("All activity reviewed")).toBeVisible();
+  await expect(page.getByText(/^Marked as reviewed through/)).toBeVisible();
+  await expect(page.getByText("All caught up")).toBeVisible();
 
   // An accountant joins. The agent posts once more.
   const invited = await inPage(page, "/auth/invitations", {
@@ -1996,10 +1993,7 @@ test("Changes in a workspace: the owner reads what an agent's key did, by its na
   // The owner is told about the one new change.
   await expect(async () => {
     await page.goto(`${base}/`);
-    await expect(line).toContainText(
-      "1 change was made by others since you last looked: 1 by the agent weekly-run.",
-      { timeout: 5_000 },
-    );
+    await expect(line).toContainText("1 unreviewed change by weekly-run.", { timeout: 5_000 });
   }).toPass({ timeout: 40_000 });
   expect(anaWatched.problems).toEqual([]);
   await anaContext.close();

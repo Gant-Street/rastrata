@@ -8,7 +8,7 @@ import {
   sameState,
   stateSearch,
 } from "@rastrata/ui/changes/url-state";
-import { createMemo, createSignal, onMount } from "solid-js";
+import { createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import { ApplicationRequestError, type BrowserApplicationClient } from "../../application-client";
 import { createKeyedLoader } from "../../loader";
 
@@ -160,6 +160,18 @@ export function createChangesController(client: BrowserApplicationClient, today:
     } catch {
       // A kept request that cannot be read sends nothing; the page says nothing it does not know.
     }
+    // Automatically refresh when returning to the tab on page 1 so agent changes show without a manual Refresh button.
+    const onVisible = () => {
+      if (
+        document.visibilityState === "visible" &&
+        request().state.page === 1 &&
+        look().kind === "idle"
+      ) {
+        readAgain();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    onCleanup(() => document.removeEventListener("visibilitychange", onVisible));
   });
 
   /** Say "I have looked at these" about the list that is on the screen. */

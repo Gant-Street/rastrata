@@ -38,7 +38,7 @@ function candidate(
 
 function describe(item: ReconciliationSummary): string {
   const account = `${sanitizeText(item.account.code, 20)} ${sanitizeText(item.account.name, 120)}`;
-  return `${account} to its statement of ${shortDate(item.statementDate)}, balance ${groupedAmount(item.statementBalance)}`;
+  return `${account} (statement ${shortDate(item.statementDate)}, balance ${groupedAmount(item.statementBalance)})`;
 }
 
 export const reconciliationSource: SourceReader = {
@@ -81,7 +81,7 @@ export const reconciliationSource: SourceReader = {
               voided,
               `reconciliation:${item.id}:voided`,
               "reconciliation.voided",
-              `Voided the reconciliation of ${describe(item)} (reason: ${sanitizeText(item.void.reason, 120)}).`,
+              `Voided reconciliation for ${describe(item)} — ${sanitizeText(item.void.reason, 120)}.`,
               "",
               item.id,
             ),

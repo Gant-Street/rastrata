@@ -100,7 +100,7 @@ test("before anything is connected the screen says what this is, what it costs a
   await page.goto("/");
   await expect(page.locator(".rt-today")).toHaveAttribute("data-read", "");
   await expect(page.locator('[data-need="bankfeed"]')).toHaveCount(0);
-  await page.getByRole("link", { name: "Connect a bank" }).click();
+  await page.getByRole("link", { name: "Connect account" }).click();
   await expect(page).toHaveURL(/\/settings\/bankfeed$/);
   await expect(page.getByRole("heading", { name: "Bank connection", level: 1 })).toBeFocused();
 

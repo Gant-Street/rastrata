@@ -3,10 +3,9 @@ import { formatDate } from "../format";
  * product cannot back. Text from a bank file is never in here; it is data and is always shown as
  * plain text by the component that shows it. */
 export const words = {
-  title: "Import a statement",
+  title: "Import statement",
   /** The one sentence of the page, while no file has been chosen. */
-  intro:
-    "Download your account's activity from your bank as a CSV, XLSX, OFX, QFX or QBO file. You can drop several months at once.",
+  intro: "Download activity from your bank or card issuer. You can drop several months at once.",
   back: "Transactions",
 
   accountTitle: "Which account is this for?",
@@ -33,7 +32,7 @@ export const words = {
   tooLarge: "That file is larger than 16 MB. Download a shorter date range and import it in parts.",
   empty: "That file is empty.",
   notStatement: (kind: string) =>
-    `That looks like ${kind}, which cannot be imported. Download the statement as CSV, XLSX, OFX, QFX or QBO from your bank instead.`,
+    `That looks like ${kind}, which cannot be imported. Download the statement as CSV, XLSX, OFX, QFX or QBO from your bank or card issuer instead.`,
   queueStatus: (current: number, total: number, remaining: number) =>
     `Statement ${current} of ${total} (${remaining} more waiting).`,
   nextQueued: (remaining: number) =>
@@ -113,7 +112,7 @@ export const words = {
   balanceKept: "Skipped",
   balanceDifference: "Difference",
   balanceDiffers: "Until your opening balance is entered, a difference of that size is expected.",
-  balanceUnmapped: "Not compared yet: this account has not been matched to a bank account.",
+  balanceUnmapped: "Not compared yet: this account has not been matched to an account.",
   balanceNone: "This file does not state a balance, so nothing could be compared.",
   balanceCard: "A card that owes money has a negative balance here.",
 

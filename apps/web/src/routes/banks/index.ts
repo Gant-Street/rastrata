@@ -14,7 +14,7 @@ export const ui: LaneUi = {
       component: whenTheServiceCan("banks", BanksPage),
       nav: {
         section: "settings",
-        label: "Bank accounts",
+        label: "Banks and cards",
         group: "Connections",
         order: 40,
         needs: "banks",
@@ -27,6 +27,7 @@ export const ui: LaneUi = {
           "stripe",
           "checking",
           "card",
+          "credit card",
         ],
       },
     },

@@ -6,6 +6,7 @@ import { banksTools } from "./banks.ts";
 import { calendarTools } from "./calendar.ts";
 import { changesTools } from "./changes.ts";
 import { chartTools } from "./chart.ts";
+import { consolidationTools } from "./consolidation.ts";
 import { entriesTools } from "./entries.ts";
 import { historyTools } from "./history.ts";
 import { ingestTools } from "./ingest.ts";
@@ -17,6 +18,7 @@ import { reconcileTools } from "./reconcile.ts";
 import { reportsTools } from "./reports.ts";
 import { rulesTools } from "./rules.ts";
 import { safetyTools } from "./safety.ts";
+import { schedulesTools } from "./schedules.ts";
 import { shadowTools } from "./shadow.ts";
 import { statementsTools } from "./statements.ts";
 import { stripeTools } from "./stripe.ts";
@@ -29,6 +31,7 @@ const parts: readonly (readonly [string, Readonly<Record<string, OperationMetada
   ["calendar", calendarTools],
   ["changes", changesTools],
   ["chart", chartTools],
+  ["consolidation", consolidationTools],
   ["entries", entriesTools],
   ["history", historyTools],
   ["ingest", ingestTools],
@@ -40,6 +43,7 @@ const parts: readonly (readonly [string, Readonly<Record<string, OperationMetada
   ["reports", reportsTools],
   ["rules", rulesTools],
   ["safety", safetyTools],
+  ["schedules", schedulesTools],
   ["shadow", shadowTools],
   ["statements", statementsTools],
   ["stripe", stripeTools],

@@ -35,13 +35,23 @@ interface CommandLine {
   command: string;
 }
 
-/** The kind of prepared operation each kind of command is retained as. */
+/** The kind of prepared operation each kind of command is retained as.
+ *
+ * Note on open-export rebuilds (`rastrata-export-v1`): canonical ledger schedule state
+ * (policies, schedules, recognitions, revisions, and source journal narrations) rebuilds
+ * losslessly from `commands.jsonl`. Slice-local metadata (`app_schedule_meta` notes and
+ * `app_consolidation_groups` saved elimination presets) is replicated in the hosted book log
+ * and SQLite backups, and intentionally excluded from the ledger-only open export for v1. */
 const ACTION_KIND: Readonly<Record<string, string>> = {
   postJournal: "postDraft",
   correctJournal: "reverseJournal",
   closePeriod: "closePeriod",
   reopenPeriod: "reopenPeriod",
   replaceConfiguration: "createAccount",
+  createAllocationSchedule: "createAllocationSchedule",
+  recognizeScheduledAllocation: "recognizeScheduledAllocation",
+  reviseAllocationSchedule: "reviseAllocationSchedule",
+  compileConsolidation: "compileConsolidation",
 };
 
 interface ExportedJournal {

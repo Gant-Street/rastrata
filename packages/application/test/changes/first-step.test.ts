@@ -94,7 +94,7 @@ describe("a change of every kind, by every maker", () => {
       revision: "1",
       kind: "book.opened",
       by: OWNER,
-      how: "Set up the book",
+      how: "Book setup",
       subject: { kind: "book" },
     });
     expect(oldest[0].summary).toMatch(/^Opened the books with \d+ accounts\.$/);
@@ -111,7 +111,7 @@ describe("a change of every kind, by every maker", () => {
       expect(change).toMatchObject({
         kind: "entry.posted",
         by: OWNER,
-        how: expect.stringMatching(/^Posted after review/),
+        how: "Categorized manually",
       });
     // The sentence is built, short and plain: the number, the day, what it was and the amount.
     for (const change of lines)
@@ -142,7 +142,7 @@ describe("a change of every kind, by every maker", () => {
     expect(byHand).toMatchObject({
       kind: "entry.posted",
       by: AGENT(),
-      how: "Entered by hand and posted",
+      how: "Manual entry",
     });
     expect(byHand.summary).toMatch(/ for 20\.00: Software subscription entered by the agent$/);
 
@@ -179,7 +179,7 @@ describe("a change of every kind, by every maker", () => {
       expect(change).toMatchObject({
         kind: "entry.posted",
         by: AGENT(),
-        how: expect.stringMatching(/^Posted after review/),
+        how: "Categorized manually",
       });
 
     // It reverses the entry it made by hand: a plan, committed under its own token.
@@ -214,7 +214,7 @@ describe("a change of every kind, by every maker", () => {
     expect(change).toMatchObject({
       kind: "entry.reversed",
       by: OWNER,
-      how: "Sent back for review",
+      how: "Returned to review",
     });
   }, 60_000);
 
@@ -237,7 +237,7 @@ describe("a change of every kind, by every maker", () => {
       how: "",
       subject: { kind: "account", id: "6310" },
     });
-    expect(added.summary).toBe("Added the expense account 6310 Software licences.");
+    expect(added.summary).toBe("Added expense account 6310 Software licences.");
 
     m.advance();
     const periods = (await admin.ok("periods.list")).periods as Json[];
@@ -321,7 +321,7 @@ describe("a change of every kind, by every maker", () => {
     for (const change of closes)
       expect(change).toMatchObject({
         by: OWNER,
-        how: "Closed as part of a year-end",
+        how: "Year-end close",
       });
     expect(new Set(closes.map((c) => c.kind))).toEqual(new Set(["period.closed"]));
   }, 120_000);

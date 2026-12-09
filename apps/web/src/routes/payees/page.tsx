@@ -374,6 +374,7 @@ export function PayeesPage(): JSX.Element {
     if (!current) return;
     const changing = current.mode === "edit" ? current.payee : null;
     const workflow = saveWorkflow(changing);
+    stopChecking();
     setFailure(undefined);
     setSaving(true);
     try {

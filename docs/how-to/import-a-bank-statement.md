@@ -1,4 +1,4 @@
-# Import a bank statement
+# Import a statement
 
 Upload a bank or credit card statement file when you do not use a live bank feed or want to bring in older months. Importing adds lines to **For review** and never posts anything until you accept them.
 
@@ -13,7 +13,7 @@ PDF statements and legacy `.xls` files cannot be imported.
 
 ## Import in the web app
 
-1. Open **Transactions → Import a statement** (or click **Import** on an account page).
+1. Open **Transactions → Import statement** (or click **Import statement** on an account page).
 2. Choose the bank or credit card account (or create a new account right from the picker) and drop one or more statement files.
 3. Review the preview: confirm the date range, transaction count, and signs (money in is positive; withdrawals and credit card charges are negative). If your card issuer exports charges as positive numbers (common with American Express), turn on **Flip the sign of every amount** or pick the issuer preset under **Details**.
 4. Click **Import N transactions**.

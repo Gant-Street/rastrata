@@ -197,11 +197,9 @@ test("Home says an agent made changes since the owner last looked, and the line 
   await homeRead(page);
   const line = needsLine(page);
   await expect(line).toBeVisible();
-  await expect(line).toContainText(
-    "3 changes were made by others since you last looked: 3 by the agent weekly-run.",
-  );
+  await expect(line).toContainText("3 unreviewed changes by weekly-run.");
   await page.screenshot({ path: test.info().outputPath("home-1440.png"), fullPage: true });
-  await line.getByRole("link", { name: /Look at them/ }).click();
+  await line.getByRole("link", { name: /Review/ }).click();
   await expect(page).toHaveURL(/\/changes$/);
   await expect(page.getByRole("heading", { level: 1, name: "Activity" })).toBeFocused();
   // Activity is a report: the bar marks Reports as where the person is, and no list of Settings is drawn.
@@ -219,28 +217,28 @@ test("Changes lists each change newest first with who made it, and text from out
   await page.goto("/changes");
   await expect(page.locator(".rt-changes-count")).toContainText("changes");
   await expect(page.getByRole("heading", { level: 3, name: "Today" })).toBeVisible();
-  // The three entries the agent posted, each by name, and the owner's own by "you".
+  // The three entries the agent posted, each by name, and the owner's own by "You".
   const agentRows = page.locator('.rt-change[data-maker="agent"]');
   await expect(agentRows).toHaveCount(3);
-  await expect(agentRows.first()).toContainText("By the agent weekly-run");
+  await expect(agentRows.first()).toContainText("weekly-run");
   await expect(
     page.locator('.rt-change[data-maker="owner"]').filter({ hasText: "Opening balances" }),
-  ).toContainText("By you");
-  // The sentence is the service's, the amount is grouped, and the accounts it touched are named.
+  ).toContainText("You");
+  // The entry shows its description, grouped amount, and accounts it touched.
   const adobe = rows(page).filter({ hasText: "ADOBE CREATIVE CLOUD" });
-  await expect(adobe).toContainText("Posted No.");
+  await expect(adobe).toContainText("Posted");
   await expect(adobe).toContainText("59.99");
   await expect(adobe).toContainText("Software and subscriptions");
-  // The entry opens in the transaction sheet over the list: reading what changed stays on this page.
-  await adobe.getByRole("button", { name: "Open entry" }).click();
+  // Clicking the entry title opens the transaction drawer over the list without navigating away.
+  await adobe.getByRole("button", { name: "ADOBE CREATIVE CLOUD" }).click();
   const sheet = page.getByRole("dialog");
   await expect(sheet.getByRole("heading", { name: /ADOBE CREATIVE CLOUD/i })).toBeVisible();
   await expect(page).toHaveURL(/\/changes/);
   await sheet.getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  // Who made them, counted: every maker is a count, so the counts add up to the total.
-  const makers = page.getByRole("list", { name: "Who made them" });
-  await expect(makers).toContainText("the agent weekly-run");
+  // Actor filter chips count every actor so the counts add up to the total.
+  const makers = page.getByRole("list", { name: "Filter by actor" });
+  await expect(makers).toContainText("weekly-run");
   const counts = await makers.locator(".rt-changes-maker-count").allTextContents();
   const headline = (await page.locator(".rt-changes-count").textContent()) ?? "";
   const total = Number(/([\d,]+) changes?$/.exec(headline)?.[1]?.replace(/,/g, "") ?? Number.NaN);
@@ -265,18 +263,20 @@ test("the choices are in the address, narrow the list, and a list that shows som
 }) => {
   await page.goto("/changes");
   await expect(lookButton(page)).toBeVisible();
-  await page.getByRole("combobox", { name: "Who" }).click();
-  await page.getByRole("option", { name: /the agent weekly-run/ }).click();
+  await page.getByRole("combobox", { name: "Actor" }).click();
+  await page.getByRole("option", { name: /weekly-run/ }).click();
   await expect(page).toHaveURL(new RegExp(`who=agent%40${agentId}`));
   await expect(rows(page)).toHaveCount(3);
-  // Part of the list is hidden, so no one can say they have looked at all of it.
+  // Part of the list is hidden, so no one can mark all unreviewed activity as reviewed.
   await expect(lookButton(page)).toHaveCount(0);
-  await expect(page.getByText("You are looking at some of the changes.")).toBeVisible();
-  await page.getByRole("combobox", { name: "What" }).click();
+  await expect(
+    page.getByText("Clear filters to mark all unreviewed activity as reviewed."),
+  ).toBeVisible();
+  await page.getByRole("combobox", { name: "Type" }).click();
   await page.getByRole("option", { name: "Rules" }).click();
   await expect(page).toHaveURL(/what=rules/);
-  await expect(page.getByText("No change matches these choices")).toBeVisible();
-  await page.getByRole("combobox", { name: "What" }).click();
+  await expect(page.getByText("No matching activity")).toBeVisible();
+  await page.getByRole("combobox", { name: "Type" }).click();
   await page.getByRole("option", { name: "Entries" }).click();
   await expect(rows(page)).toHaveCount(3);
   // Words are looked for in the sentence, and are never a pattern.
@@ -284,20 +284,29 @@ test("the choices are in the address, narrow the list, and a list that shows som
   await expect(rows(page)).toHaveCount(1);
   await expect(page).toHaveURL(/q=adobe/);
   await page.getByRole("searchbox", { name: "Search" }).fill(".*");
-  await expect(page.getByText("No change matches these choices")).toBeVisible();
+  await expect(page.getByText("No matching activity")).toBeVisible();
   // The address keeps the choices through a reload.
   await page.getByRole("searchbox", { name: "Search" }).fill("adobe");
   await expect(rows(page)).toHaveCount(1);
   await page.reload();
   await expect(rows(page)).toHaveCount(1);
-  await expect(page.getByRole("combobox", { name: "Who" })).toContainText("the agent weekly-run");
-  await expect(page.getByRole("combobox", { name: "What" })).toContainText("Entries");
+  await expect(page.getByRole("combobox", { name: "Actor" })).toContainText("weekly-run");
+  await expect(page.getByRole("combobox", { name: "Type" })).toContainText("Entries");
   await expect(page.getByRole("searchbox", { name: "Search" })).toHaveValue("adobe");
-  // One button puts every choice back, and the button to say you looked is back.
-  await page.getByRole("button", { name: "Clear the choices" }).click();
+  // Clear filters resets every control and brings Mark as reviewed back.
+  await page.getByRole("button", { name: "Clear filters" }).first().click();
   await expect(page).toHaveURL(/\/changes$/);
   await expect(lookButton(page)).toBeVisible();
   await expect(page.getByRole("searchbox", { name: "Search" })).toHaveValue("");
+  // Clicking an actor quick-filter chip filters to that actor and toggles off on second click.
+  const chip = page.getByRole("button", { name: /weekly-run/ });
+  await chip.click();
+  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(new RegExp(`who=agent%40${agentId}`));
+  await expect(rows(page)).toHaveCount(3);
+  await chip.click();
+  await expect(page).toHaveURL(/\/changes$/);
+  await expect(lookButton(page)).toBeVisible();
 });
 
 test("saying you have looked takes the keyboard alone, records it once, and what is shown is then only what is new", async ({
@@ -308,16 +317,16 @@ test("saying you have looked takes the keyboard alone, records it once, and what
   await expect(rows(page).first()).toBeVisible();
   await lookButton(page).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByText(/^Saved\. Marked as reviewed through/)).toBeVisible();
-  await expect(page.getByText("All activity reviewed")).toBeVisible();
+  await expect(page.getByText(/^Marked as reviewed through/)).toBeVisible();
+  await expect(page.getByText("All caught up")).toBeVisible();
   await expect(rows(page)).toHaveCount(0);
-  await expect(page.getByText(/^Last reviewed .*, by you\.$/)).toBeVisible();
+  await expect(page.getByText(/^Last reviewed .* by you$/)).toBeVisible();
   const read = await call(request, "changes.list", { since: "lastReview" });
   expect(read.count).toBe(0);
   expect(read.lastReview.by).toEqual({ kind: "owner", label: "owner" });
   // The record stays across a reload, and Home no longer asks the owner to look.
   await page.reload();
-  await expect(page.getByText("All activity reviewed")).toBeVisible();
+  await expect(page.getByText("All caught up")).toBeVisible();
   await page.goto("/");
   await homeRead(page);
   await expect(needsLine(page)).toHaveCount(0);
@@ -345,9 +354,7 @@ test("what happens after the look is what is new, and a page that is behind says
   );
   await page.goto("/");
   await homeRead(page);
-  await expect(needsLine(page)).toContainText(
-    "1 change was made by others since you last looked: 1 by the agent weekly-run.",
-  );
+  await expect(needsLine(page)).toContainText("1 unreviewed change by weekly-run.");
   await page.goto("/changes");
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page).first()).toContainText("PRINTER TONER");
@@ -366,9 +373,9 @@ test("what happens after the look is what is new, and a page that is behind says
   );
   await call(request, "changes.review", {}, { write: true });
   await lookButton(page).click();
-  await expect(page.getByText("Newer changes have already been reviewed")).toBeVisible();
+  await expect(page.getByText("Newer activity was already reviewed")).toBeVisible();
   await page.getByRole("button", { name: "Refresh" }).first().click();
-  await expect(page.getByText("All activity reviewed")).toBeVisible();
+  await expect(page.getByText("All caught up")).toBeVisible();
   await expect(rows(page)).toHaveCount(0);
 });
 
@@ -397,12 +404,12 @@ test("a reply that is lost is neither saved nor failed, and checking it records 
     await route.abort();
   });
   await lookButton(page).click();
-  await expect(page.getByText("Could not confirm whether this saved")).toBeVisible();
-  await expect(page.getByText(/^Saved\./)).toHaveCount(0);
+  await expect(page.getByText("Could not confirm whether review was saved")).toBeVisible();
+  await expect(page.getByText(/^Marked as reviewed through/)).toHaveCount(0);
   await page.unroute("**/v1/changes.review");
   await page.getByRole("button", { name: "Check status" }).click();
-  await expect(page.getByText(/^Saved\. Marked as reviewed through/)).toBeVisible();
-  await expect(page.getByText("All activity reviewed")).toBeVisible();
+  await expect(page.getByText(/^Marked as reviewed through/)).toBeVisible();
+  await expect(page.getByText("All caught up")).toBeVisible();
   // Once: the look that reached the books and the one checked are the same record.
   const after = (await call(request, "changes.list", { pageSize: 1 })).lastReview.seq as number;
   expect(after).toBe(before + 1);
@@ -451,10 +458,10 @@ test("a long list is read a page at a time at the moment it was first read, and 
   await expect(page).toHaveURL(/page=2/);
   await expect(page.locator(".rt-changes-count")).toHaveText(`${count} changes`);
   await expect(page.getByText("LATE ENTRY AFTER THE PAGE WAS OPENED")).toHaveCount(0);
-  // Refreshing reads the newest: one more change, the new one first.
-  await page.getByRole("button", { name: "Refresh" }).first().click();
-  await expect(page.locator(".rt-changes-count")).toHaveText(`${count + 1} changes`);
+  // Returning to page 1 and reloading reads the newest: one more change, the new one first.
   await page.getByRole("button", { name: "Previous page" }).click();
+  await page.reload();
+  await expect(page.locator(".rt-changes-count")).toHaveText(`${count + 1} changes`);
   await expect(rows(page).first()).toContainText("LATE ENTRY AFTER THE PAGE WAS OPENED");
   // The owner says they have looked, so what follows starts from here.
   await call(request, "changes.review", {}, { write: true });
@@ -468,47 +475,44 @@ test("every control is reached in reading order and works from the keyboard alon
   test.skip(browserName === "webkit", "WebKit's Tab does not stop at buttons");
   await page.goto("/changes?since=all");
   await expect(rows(page).first()).toBeVisible();
-  // From the title, Tab goes down the page: the help, the four choices, read again, the statement, the first
-  // change's link, and no control is skipped or reached twice.
+  // From the title, Tab goes in reading order: Mark as reviewed, then filters.
   await page.getByRole("heading", { level: 1, name: "Activity" }).focus();
   const inOrder = [
-    page.getByRole("combobox", { name: "Since" }),
-    page.getByRole("combobox", { name: "Who" }),
-    page.getByRole("combobox", { name: "What" }),
-    page.getByRole("searchbox", { name: "Search" }),
-    page.getByRole("button", { name: "Refresh" }),
     lookButton(page),
-    rows(page).first().getByRole("button", { name: "Open entry" }),
+    page.getByRole("combobox", { name: "Range" }),
+    page.getByRole("combobox", { name: "Actor" }),
+    page.getByRole("combobox", { name: "Type" }),
+    page.getByRole("searchbox", { name: "Search" }),
   ];
   for (const control of inOrder) {
     await page.keyboard.press("Tab");
     await expect(control).toBeFocused();
   }
   // A choice is made with the arrow keys and Enter, and the list follows it.
-  await page.getByRole("combobox", { name: "Who" }).focus();
+  await page.getByRole("combobox", { name: "Actor" }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("option", { name: /the agent weekly-run/ })).toBeVisible();
+  await expect(page.getByRole("option", { name: /weekly-run/ })).toBeVisible();
   // The open list takes the keyboard before an arrow means anything to it.
   await expect(page.getByRole("listbox")).toBeFocused();
   await page.keyboard.press("ArrowDown");
-  await expect(page.getByRole("option", { name: /the agent weekly-run/ })).toHaveAttribute(
+  await expect(page.getByRole("option", { name: /weekly-run/ })).toHaveAttribute(
     "data-highlighted",
     "",
   );
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/who=agent%40/);
   // A chosen list gives the keyboard back to the control it came from; only then does Tab or a click go on.
-  await expect(page.getByRole("combobox", { name: "Who" })).toBeFocused();
+  await expect(page.getByRole("combobox", { name: "Actor" })).toBeFocused();
   // Words go in the box and Enter looks for them at once.
   await page.getByRole("searchbox", { name: "Search" }).focus();
   await page.keyboard.type("adobe");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/q=adobe/);
   // Escape closes an open choice without making one.
-  await page.getByRole("combobox", { name: "What" }).focus();
+  await page.getByRole("combobox", { name: "Type" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("option", { name: "Rules" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("option", { name: "Rules" })).toHaveCount(0);
-  await expect(page.getByRole("combobox", { name: "What" })).toBeFocused();
+  await expect(page.getByRole("combobox", { name: "Type" })).toBeFocused();
 });

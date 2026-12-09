@@ -28,6 +28,7 @@ import {
   CloseYear,
   defaultCalendarYear,
   formatDate,
+  Money,
   monthRange,
   type NoteLinks,
   Notice,
@@ -116,6 +117,38 @@ export function PeriodsPage() {
   const book = createLoader(() => client.read("book.get", {}), {
     peek: () => client.peek("book.get", {}),
   });
+  const schedules = createLoader(() => client.read("schedules.list", {}), {
+    peek: () => client.peek("schedules.list", {}),
+  });
+  const [postingSchedules, setPostingSchedules] = createSignal(false);
+  const mayPostSchedules = () => book.value()?.permissions.includes("post") ?? true;
+  const postDueSchedules = async () => {
+    const dueThrough = card()?.period.endsOn ?? schedules.value()?.asOf;
+    setPostingSchedules(true);
+    try {
+      const res = await client.write(
+        "schedules.recognize",
+        {
+          ...(dueThrough ? { throughOn: dueThrough } : {}),
+        },
+        "periods:recognize-schedules",
+      );
+      await Promise.all([schedules.reload(), list.reload()]);
+      checklists.forgetAll();
+      toast.show({
+        message:
+          res.postedCount === 0
+            ? "No scheduled entries were due."
+            : `Posted ${res.postedCount} scheduled ${res.postedCount === 1 ? "entry" : "entries"}.`,
+      });
+    } catch (cause) {
+      toast.show({
+        message: cause instanceof Error ? cause.message : "Could not post scheduled entries.",
+      });
+    } finally {
+      setPostingSchedules(false);
+    }
+  };
   const mayClose = () => book.value()?.permissions.includes("close") ?? true;
   const start = parseLocation(window.location.search);
   // A year-end write that was sent and never answered opens the guided flow, where it is resumed.
@@ -510,6 +543,42 @@ export function PeriodsPage() {
                     <Notice title={words.requestFailedTitle} tone="problem" role="alert">
                       <p>{message()}</p>
                     </Notice>
+                  )}
+                </Show>
+                <Show when={(schedules.value()?.dueCount ?? 0) > 0 ? schedules.value() : undefined}>
+                  {(due) => (
+                    <section class="rt-schedules-due" aria-label="Due scheduled entries">
+                      <div class="rt-schedules-due-left">
+                        <span class="rt-schedules-due-cell" aria-hidden="true">
+                          {due().dueCount}
+                        </span>
+                        <p class="rt-schedules-due-text">
+                          {due().dueCount === 1
+                            ? "1 scheduled entry is due ("
+                            : `${due().dueCount} scheduled entries are due (`}
+                          <Money value={due().dueAmount} /> {due().currency}).
+                        </p>
+                      </div>
+                      <div class="rt-schedule-actions-bar">
+                        <Show when={mayPostSchedules()}>
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            label={postingSchedules() ? "Posting…" : "Post scheduled entries"}
+                            disabled={postingSchedules()}
+                            onClick={() => void postDueSchedules()}
+                          />
+                        </Show>
+                        <AppLink
+                          class="rt-button"
+                          data-variant="secondary"
+                          data-size="sm"
+                          href="/schedules"
+                        >
+                          Open schedules
+                        </AppLink>
+                      </div>
+                    </section>
                   )}
                 </Show>
                 <CloseTabs

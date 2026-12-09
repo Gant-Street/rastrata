@@ -193,11 +193,13 @@ async function giveWay(writeWaiting: () => boolean): Promise<void> {
   if (wait > 0) await new Promise<void>((resolve) => setTimeout(resolve, wait));
 }
 
-/** Background ledger checks run with bounded concurrency (`MAX_CONCURRENT_CHECKS = 2`) so a single
- * 20k-journal book cannot starve smaller tenants waiting to write, while still capping concurrent
- * replay memory across a multi-tenant pod. Books with a waiting write are promoted to the front,
- * and closed/evicted books are dequeued immediately without pinning their memory. */
-const MAX_CONCURRENT_CHECKS = 2;
+/** Background ledger checks run one at a time (`MAX_BACKGROUND_CHECKS = 1`) so opening many books
+ * after a release holds only one extra replay copy in memory (~60 MB for two thousand journals).
+ * A book with a waiting write is promoted to urgent and allowed one dedicated extra slot
+ * (`MAX_URGENT_CHECKS = 2`) so a single 20k-journal background replay cannot starve smaller tenants
+ * waiting to write. Closed/evicted books are dequeued immediately without pinning their memory. */
+const MAX_BACKGROUND_CHECKS = 1;
+const MAX_URGENT_CHECKS = 2;
 interface QueuedCheck {
   run: (() => Promise<void>) | null;
   urgent: boolean;
@@ -209,14 +211,18 @@ let activeChecks = 0;
 const pendingChecks: QueuedCheck[] = [];
 
 function pumpChecks(): void {
-  while (activeChecks < MAX_CONCURRENT_CHECKS && pendingChecks.length > 0) {
-    const next = pendingChecks.shift() as QueuedCheck;
-    if (next.cancelled || !next.run) {
-      next.run = null;
-      next.reject(new Error("Book verification cancelled"));
+  while (pendingChecks.length > 0) {
+    const head = pendingChecks[0] as QueuedCheck;
+    if (head.cancelled || !head.run) {
+      pendingChecks.shift();
+      head.run = null;
+      head.reject(new Error("Book verification cancelled"));
       continue;
     }
-    const work = next.run;
+    const limit = head.urgent ? MAX_URGENT_CHECKS : MAX_BACKGROUND_CHECKS;
+    if (activeChecks >= limit) break;
+    const next = pendingChecks.shift() as QueuedCheck;
+    const work = next.run as () => Promise<void>;
     next.run = null;
     activeChecks += 1;
     work().then(
@@ -262,6 +268,7 @@ function scheduleCheck(run: () => Promise<void>): ScheduledCheck {
         if (firstNormal === -1) pendingChecks.push(entry);
         else pendingChecks.splice(firstNormal, 0, entry);
       }
+      pumpChecks();
     },
     cancel() {
       if (entry.cancelled) return;

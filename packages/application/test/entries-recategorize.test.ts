@@ -662,7 +662,7 @@ test("the book says who moved each transaction and how: both commands, under the
   const howOf = (kind: string): string =>
     listed.changes.find((change: Json) => change.kind === kind && change.by.label === "weekly-run")
       ?.how;
-  expect(howOf("entry.reversed")).toBe("Moved to another account");
+  expect(howOf("entry.reversed")).toBe("Recategorized");
   // The Changes list adds what it knows of the category's source after the words for the command.
-  expect(howOf("entry.posted")).toStartWith("Moved to another account");
+  expect(howOf("entry.posted")).toStartWith("Recategorized");
 });

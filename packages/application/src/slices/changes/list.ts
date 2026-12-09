@@ -46,12 +46,12 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** The words a source goes by in the list of sources. */
 const SOURCE_TITLES: Readonly<Record<SourceName, string>> = {
-  ledger: "The books",
+  ledger: "Books",
   review: "For review",
   rules: "Rules",
   tags: "Account tags",
   reconciliation: "Reconciliations",
-  access: "Who has access",
+  access: "Access",
 };
 
 export interface ListOptions {
@@ -103,22 +103,22 @@ function resolveWindow(args: {
   let afterRevision = 0n;
   let sinceAt: string | null = null;
   let inclusive = false;
-  let since = "the start of the book";
+  let since = "start of the books";
   const point = input.since;
   if (point === "lastReview") {
-    if (review === null) since = "the start of the book";
+    if (review === null) since = "start of the books";
     else {
       afterRevision = BigInt(review.upToRevision);
       sinceAt = review.upToAt;
-      since = `your last review (${shortDate(dayOf(review.at))})`;
+      since = `last review (${shortDate(dayOf(review.at))})`;
     }
   } else if (point === "lastClose") {
     const closed = changes.lastClose(pin);
-    if (closed === 0n) since = "the start of the book (no period has been closed yet)";
+    if (closed === 0n) since = "start of the books (no closed periods)";
     else {
       afterRevision = closed;
       sinceAt = at(closed);
-      since = `the last time a period was closed (${shortDate(dayOf(sinceAt))})`;
+      since = `last period close (${shortDate(dayOf(sinceAt))})`;
     }
   } else if (point !== undefined && DATE.test(point)) {
     // The first change recorded on or after that day, UTC; the changes before it are outside.

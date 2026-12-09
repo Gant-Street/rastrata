@@ -1857,10 +1857,11 @@ export async function startHostedApplicationServer(options: HostedServerOptions)
       // The first read of a large book replays its ledger, and a request that waits for it sends nothing meanwhile.
       idleTimeout: 255,
       fetch: (request, bound) => {
-        // Reject peer pings with 503 while leaving so peers stop forwarding traffic during quiet shutdown.
+        // Keep answering peer pings during quiet shutdown (`leaving`) while this pod still holds
+        // leases and serves books; only reject with 503 once `stop()` begins closing books.
         const peerPing = peers?.ping(request) ?? null;
         if (peerPing)
-          return closing(leaving ? Response.json({ ok: false }, { status: 503 }) : peerPing);
+          return closing(stopping ? Response.json({ ok: false }, { status: 503 }) : peerPing);
         const probed = probe(request);
         if (probed) return closing(probed);
         return observeHttp(request, () => route(request, bound.requestIP(request)?.address))

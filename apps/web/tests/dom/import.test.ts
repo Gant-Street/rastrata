@@ -73,7 +73,7 @@ test("a first import on a book with no bank account makes the account from the p
   await api(request, "book.setup", setup, BOOK_OPERATION);
 
   await page.goto("/import");
-  await expect(page.getByRole("heading", { level: 1, name: "Import a statement" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Import statement" })).toBeVisible();
   // No account yet is not a dead end: the picker is there, and says that the first import makes the account.
   await expect(page.getByText(/Your first import makes the account/)).toBeVisible();
   await expect(page.getByText("Chart of accounts")).toHaveCount(0);

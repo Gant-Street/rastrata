@@ -2660,14 +2660,22 @@ test("incompressible > 1 MiB uploads commit across bounded <= 512 KiB log entrie
   expect(tail.peek(A).entries.length).toBe(beforeCount);
 });
 
-test("a leaving pod rejects peer pings with 503 during quiet shutdown so peers stop forwarding traffic to it", async () => {
+test("a leaving pod answers /ready with 503 while still answering peer pings during quiet shutdown so peers can forward traffic for books it still holds", async () => {
   const world = await many();
   const address = new URL(world.base).host;
   const ping = () =>
     fetch(`${world.base}/_peer?nonce=abcdef0123456789`, {
       headers: { host: address },
     });
+  const ready = () =>
+    fetch(`${world.base}/ready`, {
+      headers: { host: address },
+    });
   expect((await ping()).status).toBe(200);
+  expect((await ready()).status).toBe(200);
   world.server.announceStop();
-  expect((await ping()).status).toBe(503);
+  expect((await ready()).status).toBe(503);
+  const leavingPing = await ping();
+  expect(leavingPing.status).toBe(200);
+  expect(leavingPing.headers.get("connection")?.toLowerCase()).toBe("close");
 });

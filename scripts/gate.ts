@@ -50,10 +50,12 @@ const tests: Step = {
 const screens: Step = {
   name: "screens",
   cwd: "apps/web",
+  // Happy DOM workers hold ~1 GiB each; cap concurrency to 2 so `screens` stays well within the
+  // 11 GiB Linux runner pod and shared 16 GiB dev machines alongside `tests` and `tsc`.
   command: [
     "bun",
     "test",
-    "--parallel",
+    "--parallel=2",
     "--conditions",
     "browser",
     "--preload",
@@ -67,7 +69,7 @@ const screens: Step = {
   again: (files) => [
     "bun",
     "test",
-    "--parallel",
+    "--parallel=2",
     "--conditions",
     "browser",
     "--preload",
@@ -130,13 +132,17 @@ async function runAgain(step: Step): Promise<Result> {
 }
 
 const started = performance.now();
-// The screens' tests read the application's style sheet; it is built once here, not by each of their workers. They
-// run beside the other tests: the two pools share the cores, and the slowest files of each start first.
+// The screens' tests read the application's style sheet; it is built once here, not by each of their workers.
+// Run `screens` after `tests` finishes so Happy DOM workers never overlap with the main test worker pool on
+// memory-constrained runners (11 GiB Linux pods / 16 GiB dev laptops).
 const css: Step = { name: "css", cwd: "apps/web", command: ["bun", "tooling/dom-css.ts"] };
+const builtCss = run(css);
 const results = await Promise.all([
   ...statics.map(run),
-  runAgain(tests),
-  run(css).then(async (built) => [built, await runAgain(screens)] as const),
+  runAgain(tests).then(async (tested) => {
+    const built = await builtCss;
+    return [tested, built, await runAgain(screens)] as const;
+  }),
 ]);
 const all = results.flat();
 for (const result of all) {

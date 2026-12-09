@@ -1,5 +1,6 @@
 import {
   createEffect,
+  createMemo,
   createSignal,
   createUniqueId,
   For,
@@ -100,7 +101,7 @@ export function XeroScreen(props: XeroScreenProps): JSX.Element {
   // The open step is the next one to do until the person opens another; when a step is finished the next one
   // opens by itself.
   const [chosen, setChosen] = createSignal<string | null | undefined>(undefined);
-  const next = () => nextStep(props.status);
+  const next = createMemo(() => nextStep(props.status));
   createEffect(
     on(
       next,
@@ -122,17 +123,17 @@ export function XeroScreen(props: XeroScreenProps): JSX.Element {
   );
   const open = () => (chosen() === undefined ? next() : (chosen() as string | null));
   // A file chosen for a step opens that step: what was read from it is what the person looks at next.
-  const files = (): [StepId, string | null | undefined][] => [
-    ["chart", props.chart.fileName],
-    ["trialBalance", props.trialBalance.fileName],
-    ["transactions", props.transactions.fileName],
+  const stepFiles: readonly [StepId, () => string | null | undefined][] = [
+    ["chart", createMemo(() => props.chart.fileName)],
+    ["trialBalance", createMemo(() => props.trialBalance.fileName)],
+    ["transactions", createMemo(() => props.transactions.fileName)],
   ];
-  for (const index of [0, 1, 2])
+  for (const [stepId, fileName] of stepFiles)
     createEffect(
       on(
-        () => files()[index]?.[1],
+        fileName,
         (name) => {
-          if (name) setChosen(files()[index]?.[0] as StepId);
+          if (name) setChosen(stepId);
         },
         { defer: true },
       ),

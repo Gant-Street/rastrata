@@ -91,7 +91,7 @@ test("a statement is reconciled from the keyboard, finished, then voided with a 
   await expect(page.getByText("No accounts to reconcile yet")).toBeVisible();
   await expect(page.getByText("All reconciled")).toHaveCount(0);
   await expect(
-    page.getByText("Check an account against the statement your bank sent.", { exact: true }),
+    page.getByText("Check an account against its statement.", { exact: true }),
   ).toBeVisible();
 
   // "Reconcile an account" opens a small form. Starting with a bad balance explains itself and keeps

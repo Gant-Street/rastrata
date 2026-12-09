@@ -9,3 +9,5 @@ export const NewJournal = screen(() => import("./journal-new.tsx"), "NewJournal"
 export const LedgerPage = screen(() => import("./ledger.tsx"), "LedgerPage");
 export const PeriodsPage = screen(() => import("./periods.tsx"), "PeriodsPage");
 export const ReportsPage = screen(() => import("./reports.tsx"), "ReportsPage");
+export const SchedulesPage = screen(() => import("./schedules.tsx"), "SchedulesPage");
+export const ConsolidatedPage = screen(() => import("./consolidated.tsx"), "ConsolidatedPage");

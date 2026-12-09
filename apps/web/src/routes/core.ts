@@ -3,12 +3,14 @@ import { Home } from "./home.tsx";
 import type { LaneUi } from "./registry.ts";
 import {
   AccountsPage,
+  ConsolidatedPage,
   JournalDetailPage,
   JournalPage,
   LedgerPage,
   NewJournal,
   PeriodsPage,
   ReportsPage,
+  SchedulesPage,
 } from "./screens.ts";
 
 /** The application's own screens: Home, the list of all transactions and its entries, the Chart of
@@ -92,6 +94,42 @@ export const ui: LaneUi = {
         ],
       },
     },
+    {
+      path: "/schedules",
+      component: SchedulesPage,
+      nav: {
+        section: "reports",
+        label: "Schedules",
+        parent: "/reports",
+        keywords: [
+          "schedules",
+          "depreciation",
+          "amortization",
+          "prepaid",
+          "deferred revenue",
+          "fixed assets",
+          "spread",
+        ],
+      },
+    },
+    {
+      path: "/reports/consolidated",
+      component: ConsolidatedPage,
+      nav: {
+        section: "reports",
+        label: "Consolidated reports",
+        parent: "/reports",
+        keywords: [
+          "consolidated",
+          "multi-company",
+          "combined",
+          "eliminations",
+          "intercompany",
+          "holding",
+          "entities",
+        ],
+      },
+    },
   ],
   homeCards: [],
   newActions: [
@@ -116,6 +154,14 @@ export const ui: LaneUi = {
       order: 50,
       href: "/accounts?new=1",
       keywords: ["chart of accounts", "category", "new account", "bank account", "credit card"],
+    },
+    {
+      id: "schedule",
+      label: "Schedule",
+      order: 95,
+      href: "/schedules?new=1",
+      searchOnly: true,
+      keywords: ["depreciation", "prepaid", "deferred revenue", "amortize", "spread"],
     },
   ],
   searchSources: [transactionsSource, accountsSource],

@@ -11,7 +11,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const opening = `<p>A reconciliation checks one account in your books against a statement your bank or card issuer sent you. You tell Rastrata the date the statement ends and the balance it ends with. See <a href="/help/import-a-bank-statement">Import a bank statement</a> first if the account has nothing in it.</p>
+const opening = `<p>A reconciliation checks one account in your books against a statement your bank or card issuer sent you. You tell Rastrata the date the statement ends and the balance it ends with. See <a href="/help/import-a-bank-statement">Import a statement</a> first if the account has nothing in it.</p>
 <h2 id="what-you-need">What you need</h2>
 <ul>
 <li>A statement for one account: the date it ends and the balance it ends with, as printed.</li>

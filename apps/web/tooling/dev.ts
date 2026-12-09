@@ -81,6 +81,8 @@ const server = Bun.serve({
     "/periods": index,
     "/ledger": index,
     "/reports": index,
+    "/reports/consolidated": index,
+    "/schedules": index,
     "/api/book": applicationProxy,
     "/api/book/setup": applicationProxy,
     "/licenses/inter.txt": () =>

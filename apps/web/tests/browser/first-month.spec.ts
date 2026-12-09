@@ -336,7 +336,7 @@ test("a business is set up, a statement imported and worked from the keyboard, r
   // ============================================================================================
   await test.step("a Chase statement is read, checked and imported, and the hostile memo is only text", async () => {
     await page.goto("/import");
-    await expect(page.getByRole("heading", { name: "Import a statement", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Import statement", level: 1 })).toBeVisible();
     const account = page.getByRole("combobox", { name: "Account" });
     await account.click();
     await account.fill("Chase");

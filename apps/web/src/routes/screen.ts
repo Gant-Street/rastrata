@@ -2,9 +2,9 @@
  * and what they share, and a person who opens Reports does not first wait for the code of Rules, Tax and the import of a year of books (docs/reference/program/performance.md, "The critical
  * script").
  *
- * Preloading runs through a retryable promise wrapper before touching `lazyRouteComponent`'s own
- * preload state, so a transient offline/CDN hiccup during idle background preload never poisons
- * an unvisited route for the rest of the session. */
+ * `retryableLoad` ensures a transient offline/CDN hiccup never caches a rejected import promise,
+ * while returning `lazyRouteComponent` directly preserves TanStack Router's one-shot reload when a
+ * release replaces a chunk with 404. */
 import { lazyRouteComponent } from "@tanstack/solid-router";
 import type { JSX } from "solid-js";
 
@@ -33,13 +33,7 @@ export function screen<M extends Record<string, unknown>, K extends keyof M & st
     }
     return cached;
   };
-  const inner = lazyRouteComponent(retryableLoad as never, name as never) as unknown as Screen<
+  return lazyRouteComponent(retryableLoad as never, name as never) as unknown as Screen<
     PropsOf<M[K]>
   >;
-  const wrapped = ((props: PropsOf<M[K]>) => inner(props)) as Screen<PropsOf<M[K]>>;
-  wrapped.preload = async () => {
-    await retryableLoad();
-    await inner.preload?.();
-  };
-  return wrapped;
 }

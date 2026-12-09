@@ -1,11 +1,11 @@
 /** The words of Bank accounts. Short, and only what is permanent. A sentence never names a screen or a control (see stripe/words.ts): it says the thing in plain words. */
 export const bankWords = {
-  title: "Bank accounts",
-  lead: "New transactions are imported as your bank posts them.",
-  connect: "Connect a bank",
-  importStatement: "Import a statement",
-  empty: "Import your bank transactions automatically.",
-  emptyMember: "An owner can connect a bank.",
+  title: "Banks and cards",
+  lead: "New transactions are imported automatically as they post.",
+  connect: "Connect account",
+  importStatement: "Import statement",
+  empty: "Import your bank and card transactions automatically.",
+  emptyMember: "An owner can connect a bank or card.",
   columns: {
     account: "Account",
     books: "In your books",
@@ -32,7 +32,7 @@ export const bankWords = {
   lastUpdated: (when: string) => `Last updated ${when}`,
   syncNow: "Sync now",
   syncing: "Syncing…",
-  waiting: "Waiting for the bank",
+  waiting: "Waiting for transactions",
   disconnected: "Disconnected",
   signInAgain: "Needs you to sign in again",
   signIn: (bank: string) => `Sign in to ${bank}`,

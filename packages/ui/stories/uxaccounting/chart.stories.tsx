@@ -115,11 +115,11 @@ function Chart(props: {
         <section class="rt-accounts-section" aria-labelledby="story-bank-title">
           <div class="rt-accounts-section-head">
             <h2 id="story-bank-title" class="rt-accounts-section-title">
-              Bank and cards
+              Banks and cards
             </h2>
           </div>
           <BankRows
-            label="Bank and cards"
+            label="Banks and cards"
             tiles={bankTiles()}
             links={links}
             onReconcile={(tile) => setSaid(`Reconcile ${tile.name}`)}

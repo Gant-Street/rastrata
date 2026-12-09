@@ -205,7 +205,7 @@ test.describe("EmptyState", () => {
     await expect(empty).toContainText("Nothing imported yet");
     await expect(empty).toContainText("Import a statement and the transactions in it");
     await expect(empty.getByRole("button")).toHaveCount(1);
-    await expect(empty.getByRole("button", { name: "Import a statement" })).toBeVisible();
+    await expect(empty.getByRole("button", { name: "Import statement" })).toBeVisible();
     // It never claims a success that has not happened.
     await expect(empty).not.toContainText(/caught up|all done|all reconciled/i);
   });

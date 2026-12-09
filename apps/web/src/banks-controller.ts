@@ -303,7 +303,7 @@ export class BanksController {
         : Promise.resolve(null),
     ]);
     if (!statusResult.ok) {
-      this.#fail(messageOf(statusResult.cause, "Your bank accounts could not be read."));
+      this.#fail(messageOf(statusResult.cause, "Your connected accounts could not be read."));
       return null;
     }
     const status = statusResult.value;

@@ -168,9 +168,13 @@ function Today(props: { setup: BookSetup; role?: BookContext["member"]; focusTit
   // duplicate burst alongside `loadHomeFacts`.
   const banking = bankingSummary();
   onMount(() => void banking.reload(30_000));
+  const schedules = createLoader(() => client.read("schedules.list", {}), {
+    peek: () => client.peek("schedules.list", {}),
+  });
   const needs = createMemo(() => {
     const read = facts.value();
-    return read ? needsYou(read, workspaceStanding()) : undefined;
+    if (!read) return undefined;
+    return needsYou(read, workspaceStanding(), schedules.value()?.dueCount ?? 0);
   });
   // Money in and out is drawn when something was recorded in its months, and always says a failure. It
   // has no empty state: a book with nothing recorded yet has no such section. While it is read, its place

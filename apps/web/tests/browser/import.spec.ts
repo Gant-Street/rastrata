@@ -88,7 +88,7 @@ async function pickAccount(page: Page, name: string) {
 
 async function open(page: Page) {
   await page.goto("/import");
-  await expect(page.getByRole("heading", { name: "Import a statement", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Import statement", level: 1 })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Account" })).toBeEnabled();
 }
 
@@ -595,7 +595,7 @@ test("the page says one thing at a time, and an address that names an account ch
   );
   // Before a file is chosen the page says one sentence, and lists what was imported before.
   await expect(page.locator(".rt-page-description")).toHaveText(
-    "Download your account's activity from your bank as a CSV, XLSX, OFX, QFX or QBO file. You can drop several months at once.",
+    "Download activity from your bank or card issuer. You can drop several months at once.",
   );
   await expect(page.getByText(/^Step \d/)).toHaveCount(0);
   await expect(page.getByText("How this works")).toHaveCount(0);

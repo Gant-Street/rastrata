@@ -339,16 +339,22 @@ function changesRow(facts: HomeFacts): Candidate | null {
   const total = others.reduce((sum, actor) => sum + actor.count, 0);
   if (total === 0) return null;
   const words = homeWords.needs.changes;
-  const named = others
-    .slice(0, CHANGES_NAMED)
-    .map((actor) => words.by(actor.count, makerName(actor.by)));
-  const rest = others.length - named.length;
+  const text =
+    others.length === 1 && others[0] !== undefined
+      ? words.oneMaker(total, makerName(others[0].by))
+      : (() => {
+          const named = others
+            .slice(0, CHANGES_NAMED)
+            .map((actor) => words.by(actor.count, makerName(actor.by)));
+          const rest = others.length - named.length;
+          return words.text(total, rest > 0 ? [...named, words.more(rest)] : named);
+        })();
   return {
     id: "changes",
     kind: "look",
     order: 10,
     tone: "info",
-    text: words.text(total, rest > 0 ? [...named, words.more(rest)] : named),
+    text,
     verb: words.verb(total),
     href: "/changes",
   };
@@ -381,11 +387,28 @@ function unreadChecks(facts: HomeFacts): string[] {
 const NEEDS: Readonly<Record<string, string>> = {
   review: "draft",
   reconcile: "close",
+  "schedules-due": "post",
   close: "close",
   year: "close",
   backup: "configure",
   calendar: "configure",
 };
+
+function schedulesDueRow(dueCount: number): Candidate | null {
+  if (dueCount <= 0) return null;
+  return {
+    id: "schedules-due",
+    kind: "close",
+    order: 18,
+    tone: "attention",
+    text:
+      dueCount === 1
+        ? "1 monthly schedule entry is due."
+        : `${dueCount} monthly schedule entries are due.`,
+    verb: "Review",
+    href: "/schedules",
+  };
+}
 
 /** Trial progression inside Home's native Needs you sheet:
  * - Days 1 to 20 (>10 days left): zero rows on Home (header control carries ambient awareness)
@@ -423,7 +446,11 @@ function billingTrialRow(standing: WorkspaceSummary | null | undefined): Candida
   };
 }
 
-export function needsYou(facts: HomeFacts, standing?: WorkspaceSummary | null): Needs {
+export function needsYou(
+  facts: HomeFacts,
+  standing?: WorkspaceSummary | null,
+  schedulesDueCount = 0,
+): Needs {
   const isNew = isNewBook(facts);
   const unreadNames = unreadChecks(facts);
   const unread = unreadNames.length > 0 ? homeWords.needs.unread(unreadNames) : null;
@@ -431,6 +458,7 @@ export function needsYou(facts: HomeFacts, standing?: WorkspaceSummary | null): 
   const steps = [
     reviewRow(facts),
     reconcileRow(facts),
+    schedulesDueRow(schedulesDueCount),
     stripeRow(facts),
     bankfeedRow(facts),
     banksRow(facts),

@@ -6,6 +6,7 @@ import { banksHandlers } from "./banks/handlers.ts";
 import { calendarHandlers } from "./calendar/handlers.ts";
 import { changesHandlers } from "./changes/handlers.ts";
 import { chartHandlers } from "./chart/handlers.ts";
+import { consolidationHandlers } from "./consolidation/handlers.ts";
 import { entriesHandlers } from "./entries/handlers.ts";
 import { ingestHandlers } from "./ingest/handlers.ts";
 import { historyHandlers } from "./history/handlers.ts";
@@ -17,6 +18,7 @@ import { reconcileHandlers } from "./reconcile/handlers.ts";
 import { reportsHandlers } from "./reports/handlers.ts";
 import { rulesHandlers } from "./rules/handlers.ts";
 import { safetyHandlers } from "./safety/handlers.ts";
+import { schedulesHandlers } from "./schedules/handlers.ts";
 import { shadowHandlers } from "./shadow/handlers.ts";
 import { statementsHandlers } from "./statements/handlers.ts";
 import { stripeHandlers } from "./stripe/handlers.ts";
@@ -29,6 +31,7 @@ const parts: readonly (readonly [string, SliceHandlers])[] = [
   ["calendar", calendarHandlers],
   ["changes", changesHandlers],
   ["chart", chartHandlers],
+  ["consolidation", consolidationHandlers],
   ["entries", entriesHandlers],
   ["ingest", ingestHandlers],
   ["history", historyHandlers],
@@ -40,6 +43,7 @@ const parts: readonly (readonly [string, SliceHandlers])[] = [
   ["reports", reportsHandlers],
   ["rules", rulesHandlers],
   ["safety", safetyHandlers],
+  ["schedules", schedulesHandlers],
   ["shadow", shadowHandlers],
   ["statements", statementsHandlers],
   ["stripe", stripeHandlers],

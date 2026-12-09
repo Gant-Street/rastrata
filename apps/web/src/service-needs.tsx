@@ -43,10 +43,10 @@ const STAND_INS: Readonly<
   },
   // A service whose control plane has no keys for Stripe, or that has no accounts, cannot connect a bank for the person.
   banks: {
-    title: "Bank accounts",
-    description: "Import your bank transactions automatically.",
-    notice: "Bank connections are not available here",
-    body: "This service cannot connect a bank for your books. Bring transactions in from the statement files your bank gives you.",
+    title: "Banks and cards",
+    description: "Import your bank and card transactions automatically.",
+    notice: "Bank and card connections are not available here",
+    body: "This service cannot connect a bank or card for your books. Bring transactions in from the statement files your bank or card issuer gives you.",
     action: { label: "Import statement", href: "/import" },
   },
   // A service that does not charge for workspaces has no trial and no subscription to show.

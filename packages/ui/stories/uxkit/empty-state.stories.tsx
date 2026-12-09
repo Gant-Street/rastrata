@@ -19,7 +19,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   render: () => (
     <Frame label="For review, on a new book.">
-      <EmptyState title="Nothing imported yet" action={<Button label="Import a statement" />}>
+      <EmptyState title="Nothing imported yet" action={<Button label="Import statement" />}>
         Import a statement and the transactions in it will wait here for you to review.
       </EmptyState>
     </Frame>
@@ -43,12 +43,12 @@ export const TwoActions: Story = {
         title="Nothing here yet"
         action={
           <>
-            <Button label="Import a statement" />
-            <Button label="Connect a bank" variant="secondary" />
+            <Button label="Import statement" />
+            <Button label="Connect account" variant="secondary" />
           </>
         }
       >
-        Import a statement or connect a bank to bring transactions in.
+        Import a statement or connect a bank or card to bring transactions in.
       </EmptyState>
     </Frame>
   ),
@@ -141,7 +141,7 @@ export const FilterFoundNothing: Story = {
 export const Dark: Story = {
   render: () => (
     <Frame>
-      <EmptyState title="Nothing imported yet" action={<Button label="Import a statement" />}>
+      <EmptyState title="Nothing imported yet" action={<Button label="Import statement" />}>
         Import a statement and the transactions in it will wait here for you to review.
       </EmptyState>
     </Frame>
@@ -256,9 +256,10 @@ export const Ready: Story = {
       <EmptyState
         mark="ready-inbox"
         title="Ready for your first transactions"
-        action={<Button label="Connect a bank" />}
+        action={<Button label="Connect account" />}
       >
-        Connect a bank or import a statement, and each transaction will wait here for you to decide.
+        Connect a bank or card, or import a statement, and each transaction will wait here for you
+        to decide.
       </EmptyState>
       <EmptyState
         mark="rules-sort"

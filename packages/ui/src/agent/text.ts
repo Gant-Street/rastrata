@@ -78,7 +78,8 @@ export function lastUsedText(row: AgentConnectedRow, now: Date): string {
   if (row.status === "expired") return words.ended(formatDate(row.expiresAt));
   const used = row.lastUsedAt ? words.used(formatAge(row.lastUsedAt, now)) : words.notUsed;
   if (Date.parse(row.expiresAt) - now.getTime() <= EXPIRING_SOON_DAYS * 86_400_000) {
-    return `${used}, ${words.ends(formatDate(row.expiresAt)).toLowerCase()}`;
+    const ends = words.ends(formatDate(row.expiresAt));
+    return `${used}, ${ends.charAt(0).toLowerCase()}${ends.slice(1)}`;
   }
   return used;
 }

@@ -55,6 +55,7 @@ import {
   createSignal,
   For,
   Match,
+  onMount,
   Show,
   Switch,
   type JSX,
@@ -63,6 +64,7 @@ import { AppLink } from "../app-link";
 import { ApplicationRequestError, BrowserApplicationClient } from "../application-client";
 import { saveCsvFile } from "../download";
 import { createKeyedLoader, createLoader, type Loader } from "../loader";
+import { availableBusinessCount, listAvailableBusinesses } from "../local-businesses";
 import { AppTransactionDrawer } from "./accounting/transaction-drawer";
 import { Failure } from "./reports/failure";
 import { keepChoices, lastChoices, STATEMENT_CHOICES, TAX_CHOICES } from "./reports/last-choices";
@@ -153,6 +155,9 @@ function ReportsIndex() {
   const statement = (tab: ReportTab) => `/reports?tab=${tab}${carried ? `&${carried}` : ""}`;
   const carriedTax = lastChoices(TAX_CHOICES);
   const tax = (tab: string) => `/tax?tab=${tab}${carriedTax ? `&${carriedTax}` : ""}`;
+  onMount(() => {
+    if (availableBusinessCount() === 0) void listAvailableBusinesses();
+  });
   const groups = () => [
     {
       id: "statements",
@@ -161,6 +166,9 @@ function ReportsIndex() {
         { href: statement("profit-loss"), label: t().statements.profitLoss },
         { href: statement("balance-sheet"), label: t().statements.balanceSheet },
         { href: statement("cash-flow"), label: t().statements.cashFlow },
+        ...(availableBusinessCount() > 1
+          ? [{ href: "/reports/consolidated", label: "Consolidated statements" }]
+          : []),
       ],
     },
     {
@@ -169,6 +177,7 @@ function ReportsIndex() {
       entries: [
         { href: statement("trial-balance"), label: t().statements.trialBalance },
         { href: statement("general-ledger"), label: t().statements.generalLedger },
+        { href: "/schedules", label: "Schedules" },
         { href: "/reports/payees", label: t().index.byPayee },
         { href: "/changes", label: t().index.activity },
       ],

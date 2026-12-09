@@ -22,11 +22,11 @@ Documentation is organized by the reader's need following [Diátaxis](https://di
 - [Connect your agent on app.rastrata.com](how-to/connect-your-agent-to-a-hosted-workspace.md)
 - [Connect your agent](how-to/connect-your-agent.md)
 - [Connect your bank through SimpleFIN](how-to/connect-your-bank-through-simplefin.md)
-- [Connect your bank](how-to/connect-your-bank.md)
+- [Connect a bank or card](how-to/connect-your-bank.md)
 - [Export or delete your business](how-to/export-or-delete-your-workspace.md)
 - [Recategorize transactions in bulk](how-to/fix-a-category-in-bulk.md)
 - [Prepare for tax time](how-to/get-your-books-ready-for-tax-time.md)
-- [Import a bank statement](how-to/import-a-bank-statement.md)
+- [Import a statement](how-to/import-a-bank-statement.md)
 - [Install Rastrata](how-to/install-rastrata.md)
 - [Invite team members and accountants](how-to/invite-people-to-your-books.md)
 - [Manage your subscription](how-to/manage-your-subscription.md)
@@ -42,7 +42,7 @@ Documentation is organized by the reader's need following [Diátaxis](https://di
 - [Validate the accounting kernel](how-to/validate-kernel.md)
 - [Review and categorize transactions](how-to/work-through-the-inbox.md)
 - [Work with your accountant](how-to/work-with-your-accountant.md)
-- [Set up bank rules](how-to/write-bank-rules.md)
+- [Set up rules](how-to/write-bank-rules.md)
 
 ## Explanation
 

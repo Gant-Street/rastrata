@@ -229,7 +229,7 @@ test("an agent that is about to stop working is the one thing Home says about ag
   // The page says which, and when.
   const expiringRow = connected(page).filter({ hasText: "Ends in a week" });
   await expect(expiringRow).toContainText("Read only");
-  await expect(expiringRow).toContainText(/Never · Ends [A-Z][a-z]{2} \d{1,2}, \d{4}/);
+  await expect(expiringRow).toContainText(/Never, ends [A-Z][a-z]{2} \d{1,2}, \d{4}/);
   await page.goto("/");
   await expect(line).toBeVisible();
   await scan(page, "light", "home-line");

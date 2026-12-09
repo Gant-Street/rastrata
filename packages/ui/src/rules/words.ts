@@ -13,7 +13,7 @@ export const words = {
   eyebrow: "Automation",
   intro:
     "A rule suggests the same category for the same merchant every time. The first enabled rule that matches a transaction decides what is suggested for it, so put the specific rules above the general ones. A rule only suggests: nothing is recorded until you accept the suggestion.",
-  pageLine: "Rules suggest a category for each bank transaction.",
+  pageLine: "Rules suggest a category for each imported transaction.",
   newRule: "New rule",
   retry: "Try again",
   resume: "Check status",
@@ -179,7 +179,7 @@ export const words = {
     ofx: "OFX file",
     qfx: "QFX file",
     simplefin: "SimpleFIN",
-    bank: "Bank connection",
+    bank: "Connected account",
     stripe: "Stripe",
     ramp: "Ramp",
   } as Readonly<Record<string, string>>,
@@ -200,7 +200,7 @@ export const words = {
   scopeTitle: "Applies to",
   scopeSome: "Only some accounts",
   scopeChoose: "Choose the accounts",
-  scopeNone: "There are no bank accounts to choose from.",
+  scopeNone: "There are no accounts to choose from.",
   thenTitle: "Then suggest",
   actionLabel: "What to suggest",
   actionKinds: {

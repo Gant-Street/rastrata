@@ -57,13 +57,21 @@ import { helpHref } from "./routes/help/pages";
 import { lanes, type SearchSource } from "./routes/registry";
 import {
   AccountsPage,
+  ConsolidatedPage,
   JournalDetailPage,
   JournalPage,
   LedgerPage,
   NewJournal,
   PeriodsPage,
   ReportsPage,
+  SchedulesPage,
 } from "./routes/screens";
+import {
+  listAvailableBusinesses,
+  noteAvailableBusinessCount,
+  selectLocalBusiness,
+  type BusinessChoice,
+} from "./local-businesses";
 import { matchScore } from "./search/builtin";
 import { SearchHost } from "./search/host";
 import { readService } from "./service-state";
@@ -118,12 +126,35 @@ function Shell() {
   const [workspaces, setWorkspaces] = createSignal<readonly WorkspaceSummary[]>([]);
   const [workspacesLoading, setWorkspacesLoading] = createSignal(false);
   const [creatingWorkspace, setCreatingWorkspace] = createSignal(false);
+  const [localBusinesses, setLocalBusinesses] = createSignal<readonly BusinessChoice[]>([]);
+  const [localActiveId, setLocalActiveId] = createSignal<string | null>(null);
+  const loadLocalBusinesses = async () => {
+    if (account) return;
+    const dir = await listAvailableBusinesses();
+    if (dir.localMulti) {
+      setLocalBusinesses(dir.businesses);
+      setLocalActiveId(dir.activeId);
+    }
+  };
+  const switchLocalBusiness = async (id: string) => {
+    if (id === localActiveId()) return;
+    const ok = await selectLocalBusiness(id);
+    if (!ok) {
+      toast.show({ message: "Could not switch business." });
+      return;
+    }
+    clearMemory();
+    window.location.assign("/");
+  };
   const loadWorkspaces = async () => {
     if (!account) return;
     setWorkspacesLoading(true);
     try {
       const listed = await account.workspaces();
-      if (listed.ok) setWorkspaces(listed.value);
+      if (listed.ok) {
+        setWorkspaces(listed.value);
+        noteAvailableBusinessCount(listed.value.filter((item) => item.state === "ready").length);
+      }
     } finally {
       setWorkspacesLoading(false);
     }
@@ -431,6 +462,7 @@ function Shell() {
       }
     };
     if (account) void loadWorkspaces();
+    else void loadLocalBusinesses();
     window.addEventListener("keydown", onKey);
     window.addEventListener("rastrata:book-created", reread);
     window.addEventListener(WRITE_EVENT, onWrite);
@@ -456,7 +488,10 @@ function Shell() {
   const showing = (element: Element) => (element as HTMLElement).offsetParent !== null;
   const showDialog = (dialogId: string, from: "new" | "elsewhere") => {
     if (signedOut() || workspaceReadOnly()) return;
-    if (!allDialogs.some((candidate) => candidate.id === dialogId)) return;
+    const entry = allDialogs.find((candidate) => candidate.id === dialogId);
+    if (!entry) return;
+    // Retry any lazy dialog chunk whose idle background preload transiently failed while offline.
+    void entry.component.preload?.();
     opener =
       from === "new"
         ? (([...document.querySelectorAll(".rt-appnav-new, .rt-appnav-toggle")].find(showing) as
@@ -546,6 +581,18 @@ function Shell() {
                 onSelect={switchWorkspace}
                 onCreate={() => setCreatingWorkspace(true)}
                 manageHref="/start?choose=1"
+              />
+            ) : localBusinesses().length > 1 ? (
+              <WorkspaceSwitcher
+                currentName={bookName() ?? "Business"}
+                currentId={localActiveId()}
+                workspaces={localBusinesses().map((item) => ({
+                  id: item.id,
+                  name: item.name,
+                }))}
+                loading={false}
+                onOpen={() => void loadLocalBusinesses()}
+                onSelect={(id) => void switchLocalBusiness(id)}
               />
             ) : undefined
           }
@@ -794,6 +841,16 @@ const reportsRoute = createRoute({
   path: "/reports",
   component: ReportsPage,
 });
+const schedulesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/schedules",
+  component: SchedulesPage,
+});
+const consolidatedRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/reports/consolidated",
+  component: ConsolidatedPage,
+});
 const accountsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/accounts",
@@ -826,6 +883,8 @@ export const router = createRouter({
     journalDetailRoute,
     ledgerRoute,
     reportsRoute,
+    schedulesRoute,
+    consolidatedRoute,
     accountsRoute,
     periodsRoute,
     ...laneRoutes,

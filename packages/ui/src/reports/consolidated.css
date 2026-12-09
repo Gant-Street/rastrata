@@ -1,0 +1,152 @@
+/* Multi-company consolidated statements: builds directly on Rastrata's native report sheet
+   (.rt-report-page, .rt-report-tabs, .rt-report-controls, .rt-table.rt-statement) so it feels
+   identical in rhythm and craft to Profit and loss and Balance sheet. */
+
+.rt-consolidated {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  min-width: 0;
+}
+
+.rt-consolidated .rt-report-tabs > [data-part="list"] {
+  padding-inline: clamp(1rem, 2.5vw, 1.5rem);
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-consolidated .rt-report-tabs > [data-part="content"] {
+  padding: 0;
+}
+
+.rt-cons-code {
+  margin-inline-end: 0.5rem;
+}
+
+.rt-cons-table thead th.rt-cons-col-total,
+.rt-cons-table tbody td.rt-cons-col-total,
+.rt-cons-table tfoot td.rt-cons-col-total {
+  font-weight: 600;
+  background: color-mix(in srgb, var(--rt-well) 55%, transparent);
+}
+
+.rt-cons-table tfoot td.rt-cons-col-total {
+  font-weight: 700;
+  background: var(--rt-well);
+}
+
+.rt-cons-zero {
+  color: var(--rt-muted);
+}
+
+.rt-cons-elim-nonzero {
+  color: var(--rt-ink);
+  font-weight: 500;
+}
+
+.rt-cons-applied {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-cons-applied-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.rt-cons-applied-title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--rt-ink);
+}
+
+.rt-cons-applied-count {
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-cons-applied-table td {
+  font-size: 0.875rem;
+}
+
+/* Eliminations drawer */
+.rt-cons-drawer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.rt-cons-elim-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.rt-cons-elim-empty {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--rt-muted);
+}
+
+.rt-cons-elim-card {
+  padding: 0.85rem 1rem;
+  background: var(--rt-well);
+  border-top: 2px solid var(--rt-ink);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.rt-cons-elim-card-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.rt-cons-elim-card-title {
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: var(--rt-ink);
+}
+
+.rt-cons-elim-card-detail {
+  font-size: 0.75rem;
+  color: var(--rt-muted);
+}
+
+.rt-cons-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-cons-form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@media (max-width: 45rem) {
+  .rt-cons-form-row {
+    grid-template-columns: 1fr;
+  }
+
+  .rt-cons-table[data-wide] tbody th[scope="row"],
+  .rt-cons-table[data-wide] tfoot th[scope="row"],
+  .rt-cons-table[data-wide] thead th:first-child {
+    min-width: 9.5rem;
+    max-width: 11rem;
+    overflow-wrap: break-word;
+  }
+}

@@ -57,7 +57,7 @@ function tokenChanges(tokens: readonly AgentToken[], labelFor: (p: string) => st
           "access.granted",
           actorOf(token.createdBy, labelFor(token.createdBy)),
           { kind: "token", id: token.id },
-          `Gave the agent ${name} access to ${permissionsOf(token)}${until === null ? "" : `, until ${shortDate(until.slice(0, 10))}`}.`,
+          `Granted agent ${name} access (${permissionsOf(token)}${until === null ? "" : `, expires ${shortDate(until.slice(0, 10))}`}).`,
           "",
         ),
       );
@@ -72,7 +72,7 @@ function tokenChanges(tokens: readonly AgentToken[], labelFor: (p: string) => st
           "access.revoked",
           UNKNOWN_ACTOR,
           { kind: "token", id: token.id },
-          `Took access away from the agent ${name}${why}.`,
+          `Revoked access for agent ${name}${why}.`,
           "",
         ),
       );
@@ -101,9 +101,7 @@ function memberChanges(members: MemberList, labelFor: (p: string) => string): Ca
           "access.granted",
           maker(member.addedBy),
           { kind: "member", id: member.userId },
-          changedSince
-            ? "Put a person in the book."
-            : `Put a person in the book as ${member.role}.`,
+          changedSince ? "Added a member to the books." : `Added a member as ${member.role}.`,
           "",
         ),
       );
@@ -115,7 +113,7 @@ function memberChanges(members: MemberList, labelFor: (p: string) => string): Ca
           "access.granted",
           maker(member.changedBy),
           { kind: "member", id: member.userId },
-          `Made a person in the book ${member.role}.`,
+          `Changed a member's role to ${member.role}.`,
           "",
         ),
       );
@@ -130,7 +128,7 @@ function memberChanges(members: MemberList, labelFor: (p: string) => string): Ca
           "access.granted",
           maker(gone.addedBy),
           { kind: "member", id: gone.userId },
-          "Put a person in the book.",
+          "Added a member to the books.",
           "",
         ),
       );
@@ -143,7 +141,7 @@ function memberChanges(members: MemberList, labelFor: (p: string) => string): Ca
           "access.revoked",
           maker(gone.removedBy),
           { kind: "member", id: gone.userId },
-          `Removed a person from the book (their last role was ${gone.role}).`,
+          `Removed a member (previously ${gone.role}).`,
           "",
         ),
       );
@@ -153,7 +151,7 @@ function memberChanges(members: MemberList, labelFor: (p: string) => string): Ca
 
 export const accessSource: SourceReader = {
   name: "access",
-  title: "Who has access",
+  title: "Access",
   async read({ context }) {
     const state = changesState(context.service);
     const labelFor = (principal: string) => state.labelFor(principal);

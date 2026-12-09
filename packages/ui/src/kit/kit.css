@@ -623,25 +623,25 @@
 }
 
 /* ---- EmptyState --------------------------------------------------------------------------------------
-   One sentence and one action, from the page's own edge. Where the person has done something (caught up,
-   balanced, closed) a small isometric mark sits above the words; never a banner, a colour or a burst. */
+   Consistently centered across the application: one quiet title, one sentence, and one action. Where the
+   person has finished work (caught up, balanced, closed) a small isometric mark sits above the words with
+   slightly more breathing room; never a banner, a colour or a burst. */
 .rt-empty {
   display: grid;
-  justify-items: start;
+  justify-items: center;
+  align-content: center;
   gap: 0.5rem;
   min-width: 0;
-  max-width: 40rem;
-  padding: 2rem 0;
+  max-width: none;
+  padding: 2.5rem 1.5rem;
+  text-align: center;
   /* A long name in the title or the sentence wraps inside the page and never widens it. */
   overflow-wrap: anywhere;
 }
 
-/* The work done: centered with generous breathing room, nothing louder. */
+/* The work done: a touch more vertical breathing room, nothing louder. */
 .rt-empty[data-tone="accomplished"] {
-  justify-items: center;
-  max-width: none;
   padding-block: 3rem;
-  text-align: center;
 }
 
 .rt-empty-title {
@@ -669,28 +669,23 @@
 .rt-empty-action {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 0.75rem;
   margin-top: 0.5rem;
 }
 
-.rt-empty[data-tone="accomplished"] > .rt-empty-action {
-  justify-content: center;
-}
-
-/* The mark above the words: 48 px, 40 on a phone, a step more room under it than between the words. The
-   drawing keeps about 4 px of air inside its box, so the mark steps back by that much and its left corner
-   lines up with the words. */
+/* The mark above the words: 48 px, 40 on a phone, a step more room under it than between the words. */
 .rt-empty > .rt-empty-mark {
   --rt-mark-size: 3rem;
   margin-block-end: 0.5rem;
-  margin-inline-start: -0.25rem;
-}
-
-.rt-empty[data-tone="accomplished"] > .rt-empty-mark {
   margin-inline-start: 0;
 }
 
 @media (max-width: 30rem) {
+  .rt-empty {
+    padding: 2rem 1rem;
+  }
+
   .rt-empty > .rt-empty-mark {
     --rt-mark-size: 2.5rem;
     margin-block-end: 0.25rem;

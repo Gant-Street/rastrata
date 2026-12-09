@@ -82,7 +82,7 @@ test("a figure the bank agrees with is not said twice, and an account with nothi
   await page.goto(story("all-reviewed"));
   await expect(tiles(page)).toHaveCount(3);
   await expect(page.locator(".rt-bank-tile[data-attention]")).toHaveCount(0);
-  await expect(page.getByText(/Bank says|to review/)).toHaveCount(0);
+  await expect(page.getByText(/Bank says|Card says|to review/)).toHaveCount(0);
 });
 
 test("a connection that needs attention says so on its account; Stripe says its own figure", async ({

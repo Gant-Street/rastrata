@@ -12,6 +12,8 @@ export type DialogProps = {
   /** Required: it names the dialog for assistive technology. */
   title: JSX.Element;
   description?: JSX.Element;
+  /** Inspector action strip directly under the header, pinned above the scrolling body. */
+  toolbar?: JSX.Element;
   children?: JSX.Element;
   /** Actions. Put the safe choice first and give it initial focus for consequential dialogs. */
   footer?: JSX.Element;
@@ -78,6 +80,9 @@ export function Dialog(props: DialogProps) {
           </div>
           <Show when={props.description}>
             <ArkDialog.Description>{props.description}</ArkDialog.Description>
+          </Show>
+          <Show when={props.toolbar}>
+            <div class="rt-dialog-toolbar">{props.toolbar}</div>
           </Show>
           <Show when={props.children}>
             <div class="rt-dialog-body rt-stack">{props.children}</div>

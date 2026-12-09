@@ -121,12 +121,12 @@ rastrata import ~/move-in/harbor-savings-2026-05.csv --account 1020 --profile "H
 rastrata import ~/move-in/harbor-savings-2026-05.csv --account 1020 --profile "Harbor Federal savings"
 ```
 
-See [Import a bank statement](import-a-bank-statement.md).
+See [Import a statement](import-a-bank-statement.md).
 
 ## 5. Set opening balances, reconcile, and close
 
 1. **Record your cutover date and opening balances:** Run `rastrata cutover set --date 2026-08-01 --accounts ...`, parse your prior trial balance with `rastrata intake trial-balance tb.csv --balances-only=true`, substitute your bank and card statement balances where they differ, and commit via `rastrata opening review`, `opening plan`, and `operations commit`. (For Xero exports, see [Migrate from Xero](move-from-xero.md).)
-2. **Categorize and add rules:** See [Set up bank rules](write-bank-rules.md) and [Review and categorize transactions](work-through-the-inbox.md).
+2. **Categorize and add rules:** See [Set up rules](write-bank-rules.md) and [Review and categorize transactions](work-through-the-inbox.md).
 3. **Reconcile every account to `$0.00`:** Reconcile each bank and card account month by month against its statements ([Reconcile a bank or card account](reconcile-an-account.md)).
 4. **Verify readiness to close:** Run `rastrata cutover checklist`.
 

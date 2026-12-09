@@ -9,6 +9,7 @@ export const tileWords = {
 
   // The one line under the balance: who said the other figure (the figure follows), and what waits.
   bankSays: "Bank says",
+  cardSays: "Card says",
   stripeSays: "Stripe says",
   waitingForPayout: "Waiting for payout",
   balanceOwed: "Balance owed",

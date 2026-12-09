@@ -73,13 +73,13 @@ describe("rules", () => {
     const { changes } = await allChanges(m.owner, { kinds: ["rule.created", "rule.changed"] });
     const summaries = changes.map((c) => `${c.kind} | ${c.by.kind}:${c.by.label} | ${c.summary}`);
     expect(summaries).toEqual([
-      'rule.changed | person:person | Deleted the rule "Software".',
-      "rule.changed | agent:weekly-run | Changed the order of the rules.",
-      'rule.changed | agent:weekly-run | Changed the rule "Rides and taxis": its name.',
-      'rule.created | agent:weekly-run | Created the rule "Rides and taxis".',
-      'rule.created | person:person | Created the rule "Software".',
+      'rule.changed | person:person | Deleted rule "Software".',
+      "rule.changed | agent:weekly-run | Reordered rules.",
+      'rule.changed | agent:weekly-run | Updated rule "Rides and taxis" (name).',
+      'rule.created | agent:weekly-run | Created rule "Rides and taxis".',
+      'rule.created | person:person | Created rule "Software".',
     ]);
-    const agentRule = changes.find((c) => c.summary.startsWith('Created the rule "Rides'));
+    const agentRule = changes.find((c) => c.summary.startsWith('Created rule "Rides'));
     expect(agentRule.by).toMatchObject({ kind: "agent", id: agent.tokenId });
     expect(agentRule).toMatchObject({
       revision: null,
@@ -99,7 +99,7 @@ describe("rules", () => {
     });
     const [change] = (await m.owner.ok("changes.list", { kinds: ["rule.created"], pageSize: 1 }))
       .changes as Json[];
-    expect(change.summary).toMatch(/^Created the rule "=HYPERLINK\(/);
+    expect(change.summary).toMatch(/^Created rule "=HYPERLINK\(/);
     expect(change.by.kind).toBe("person");
   });
 });
@@ -120,12 +120,20 @@ describe("account tags", () => {
       effectiveOn: "2026-04-03",
       tags: { taxLine: null },
     });
+    m.advance();
+    await m.owner.ok("accounts.setTags", {
+      accountId: "1000",
+      effectiveOn: "2026-01-01",
+      tags: { cashFlowClass: "operating" },
+    });
     const { changes } = await allChanges(m.owner, { kinds: ["account.tagged"] });
     expect(changes.map((c) => c.summary)).toEqual([
-      "Cleared the tax line of account 6200 Software and subscriptions (from Apr 3, 2026).",
-      "Set the tax line of account 6200 Software and subscriptions to Schedule C line 18 — Office expense (from Apr 3, 2026).",
+      "Set cash flow on 1000 Chase business checking to Operating.",
+      "Cleared tax line on 6200 Software and subscriptions (effective Apr 3, 2026).",
+      "Set tax line on 6200 Software and subscriptions to Schedule C line 18 — Office expense (effective Apr 3, 2026).",
     ]);
     expect(changes.map((c) => `${c.by.kind}:${c.by.label}`)).toEqual([
+      "owner:owner",
       "agent:weekly-run",
       "owner:owner",
     ]);
@@ -164,9 +172,9 @@ describe("reconciliations", () => {
       "reconciliation.completed",
     ]);
     expect(changes[1].summary).toBe(
-      `Reconciled 1000 Chase business checking to its statement of Mar 31, 2026, balance ${balance.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.`,
+      `Reconciled 1000 Chase business checking (statement Mar 31, 2026, balance ${balance.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}).`,
     );
-    expect(changes[0].summary).toContain("(reason: Wrong statement)");
+    expect(changes[0].summary).toContain("— Wrong statement.");
     expect(changes[0].by).toEqual({ kind: "unknown", label: "not recorded" });
     expect(changes[1].subject).toEqual({ kind: "reconciliation", id: draft.id });
   });
@@ -179,9 +187,9 @@ describe("who has access", () => {
     const { changes: before } = await allChanges(m.owner, { kinds: ["access.granted"] });
     // The member the beforeAll made, put in by the control plane; the agent key, made by the owner.
     const first = before.map((c) => `${c.by.kind}:${c.by.label} | ${c.summary}`);
-    expect(first).toContain("service:control | Put a person in the book as admin.");
+    expect(first).toContain("service:control | Added a member as admin.");
     expect(first).toContain(
-      'owner:owner | Gave the agent "weekly-run" access to read, draft, post, configure, correct, close, until Jul 1, 2026.',
+      'owner:owner | Granted agent "weekly-run" access (read, draft, post, configure, correct, close, expires Jul 1, 2026).',
     );
 
     m.advance();
@@ -205,10 +213,10 @@ describe("who has access", () => {
     const { changes } = await allChanges(m.owner, { kinds: ["access.granted", "access.revoked"] });
     const lines = changes.map((c) => `${c.kind} | ${c.by.kind}:${c.by.label} | ${c.summary}`);
     expect(lines.slice(0, 4)).toEqual([
-      "access.revoked | service:control | Removed a person from the book (their last role was member).",
-      'access.revoked | unknown:not recorded | Took access away from the agent "Short lived" (reason: No longer needed).',
-      'access.granted | owner:owner | Gave the agent "Short lived" access to read, until Jul 1, 2026.',
-      "access.granted | service:control | Put a person in the book.",
+      "access.revoked | service:control | Removed a member (previously member).",
+      'access.revoked | unknown:not recorded | Revoked access for agent "Short lived" (reason: No longer needed).',
+      'access.granted | owner:owner | Granted agent "Short lived" access (read, expires Jul 1, 2026).',
+      "access.granted | service:control | Added a member to the books.",
     ]);
     const revoked = changes[0] as Json;
     expect(revoked.subject).toEqual({ kind: "member", id: "user_0000000007" });
@@ -236,7 +244,7 @@ describe("how an entry was decided in For review", () => {
   test("is added to how the entry was posted, with who decided it", async () => {
     const { changes } = await allChanges(m.owner, { kinds: ["entry.posted"] });
     const rent = changes.find((c) => c.entry.description.startsWith("RENT PAYMENT")) as Json;
-    expect(rent.how).toBe("Posted after review; its category was chosen by hand by the owner");
+    expect(rent.how).toBe("Categorized manually");
     const sources = (await m.owner.ok("changes.list", { kinds: ["entry.posted"], pageSize: 5 }))
       .sources;
     const review = sources.find((source: Json) => source.name === "review");
@@ -258,7 +266,7 @@ describe("how an entry was decided in For review", () => {
       },
     });
     const data = await m.owner.ok("changes.list", { kinds: ["entry.posted"], pageSize: 1 });
-    expect(data.changes[0].how).toBe("Entered by hand and posted");
+    expect(data.changes[0].how).toBe("Manual entry");
     expect(data.sources.find((source: Json) => source.name === "review").changes).toBe(0);
   });
 

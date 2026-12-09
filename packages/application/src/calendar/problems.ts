@@ -24,6 +24,15 @@ export function explainProblem(
   problem: PlanProblem,
   command: { readonly type: string },
 ): PlanProblem {
+  if (
+    problem.code === "allocation_schedule_violation" ||
+    problem.code === "allocation_schedule_revision_violation"
+  ) {
+    return {
+      code: problem.code,
+      message: problem.message,
+    };
+  }
   if (problem.code !== "fiscal_period_admission") return problem;
   const closed = CLOSED.exec(problem.message);
   if (closed) {

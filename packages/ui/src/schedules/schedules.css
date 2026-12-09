@@ -1,0 +1,385 @@
+/* Monthly schedules: Swiss-ledger sheets, KPI strip, due-entries attention sheet, and drawers. */
+
+.rt-schedules {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.rt-schedules-due {
+  background: var(--rt-paper);
+  border-top: 2px solid var(--rt-penguin-orange);
+  border-inline: 1px solid var(--rt-line);
+  border-bottom: 1px solid var(--rt-line);
+  box-shadow: var(--rt-shadow-sheet);
+  padding: 1rem 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.rt-schedules-due-left {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.rt-schedules-due-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  padding: 0 0.35rem;
+  background: var(--rt-penguin-orange);
+  color: #ffffff;
+  font-family: var(--rt-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  border-radius: 0;
+  flex-shrink: 0;
+}
+
+.rt-schedules-due-text {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--rt-ink);
+  font-weight: 500;
+}
+
+.rt-schedules-kpi {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--rt-paper);
+  border-top: 2px solid var(--rt-ink);
+  border-inline: 1px solid var(--rt-line);
+  border-bottom: 1px solid var(--rt-line);
+  box-shadow: var(--rt-shadow-sheet);
+}
+
+.rt-schedules-kpi-cell {
+  padding: 1rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.rt-schedules-kpi-cell + .rt-schedules-kpi-cell {
+  border-inline-start: 1px solid var(--rt-line);
+}
+
+.rt-schedules-kpi-label {
+  font-family: var(--rt-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-schedules-kpi-value {
+  font-family: var(--rt-mono);
+  font-size: 1.375rem;
+  font-weight: 600;
+  color: var(--rt-ink);
+  line-height: 1.2;
+}
+
+.rt-schedules-kpi-value[data-muted="true"] {
+  color: var(--rt-muted);
+}
+
+.rt-schedules-kpi-value[data-attention="true"] {
+  color: var(--rt-penguin-orange);
+}
+
+.rt-schedules-sheet {
+  background: var(--rt-paper);
+  border-top: 2px solid var(--rt-ink);
+  border-inline: 1px solid var(--rt-line);
+  border-bottom: 1px solid var(--rt-line);
+  box-shadow: var(--rt-shadow-sheet);
+}
+
+.rt-schedules-sheet .rt-tabs > [data-part="list"] {
+  padding-inline: 1.25rem;
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-schedules-sheet .rt-tabs > [data-part="content"] {
+  padding: 0;
+}
+
+.rt-schedules-table-wrap {
+  overflow-x: auto;
+}
+
+.rt-schedules-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.rt-schedules-table thead th {
+  text-align: start;
+  padding: 0.65rem 1rem;
+  font-family: var(--rt-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--rt-muted);
+  background: var(--rt-well);
+  border-bottom: 1px solid var(--rt-line);
+  white-space: nowrap;
+}
+
+.rt-schedules-table thead th.rt-num,
+.rt-schedules-table tbody td.rt-num {
+  text-align: end;
+}
+
+.rt-schedules-table tbody tr {
+  border-bottom: 1px solid var(--rt-line);
+  cursor: pointer;
+  transition: background-color 80ms ease;
+}
+
+.rt-schedules-table tbody tr:last-child {
+  border-bottom: none;
+}
+
+.rt-schedules-table tbody tr:hover {
+  background: var(--rt-well);
+}
+
+.rt-schedules-table tbody td {
+  padding: 0.85rem 1rem;
+  vertical-align: middle;
+}
+
+.rt-schedule-name-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.rt-schedule-name {
+  font: inherit;
+  font-weight: 600;
+  color: var(--rt-ink);
+  background: none;
+  border: none;
+  padding: 0;
+  text-align: start;
+  cursor: pointer;
+}
+
+.rt-schedule-name:hover,
+.rt-schedule-name:focus-visible {
+  color: var(--rt-accent);
+  text-decoration: underline;
+}
+
+.rt-schedule-sub {
+  font-size: 0.75rem;
+  color: var(--rt-muted);
+}
+
+.rt-schedule-due-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--rt-mono);
+  font-size: 0.75rem;
+  color: var(--rt-penguin-orange);
+  font-weight: 600;
+}
+
+.rt-schedule-due-dot {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  background: var(--rt-penguin-orange);
+}
+
+.rt-schedule-muted {
+  color: var(--rt-muted);
+}
+
+/* Detail & Create drawers */
+.rt-schedule-drawer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.rt-schedule-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1rem;
+  padding: 0.9rem 1rem;
+  background: var(--rt-well);
+  border-top: 2px solid var(--rt-ink);
+}
+
+.rt-schedule-meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.rt-schedule-meta-label {
+  font-family: var(--rt-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-schedule-meta-value {
+  font-size: 0.875rem;
+  color: var(--rt-ink);
+  font-weight: 500;
+}
+
+.rt-schedule-actions-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.rt-schedule-revise-box {
+  padding: 1rem;
+  background: var(--rt-well);
+  border-top: 2px solid var(--rt-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.rt-schedule-installments {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+
+.rt-schedule-installments th {
+  text-align: start;
+  padding: 0.5rem 0.6rem;
+  font-family: var(--rt-mono);
+  font-size: 0.6875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--rt-muted);
+  border-bottom: 1px solid var(--rt-line);
+}
+
+.rt-schedule-installments th.rt-num,
+.rt-schedule-installments td.rt-num {
+  text-align: end;
+}
+
+.rt-schedule-installments td {
+  padding: 0.55rem 0.6rem;
+  border-bottom: 1px solid var(--rt-line);
+}
+
+.rt-schedule-installments tr:last-child td {
+  border-bottom: none;
+}
+
+.rt-schedule-installments tr[data-status="superseded"] td {
+  color: var(--rt-muted);
+  text-decoration: line-through;
+}
+
+.rt-schedule-status-due {
+  color: var(--rt-penguin-orange);
+  font-weight: 600;
+}
+
+.rt-schedule-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.rt-schedule-form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.rt-schedule-preview-sheet {
+  border-top: 2px solid var(--rt-ink);
+  background: var(--rt-well);
+  padding: 0.75rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.rt-schedule-preview-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-family: var(--rt-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-schedule-source-note {
+  padding: 0.75rem 0.9rem;
+  background: var(--rt-well);
+  border-top: 2px solid var(--rt-ink);
+  font-size: 0.8125rem;
+  color: var(--rt-ink);
+}
+
+@media (max-width: 720px) {
+  .rt-schedules-kpi {
+    grid-template-columns: 1fr;
+  }
+  .rt-schedules-kpi-cell + .rt-schedules-kpi-cell {
+    border-inline-start: none;
+    border-top: 1px solid var(--rt-line);
+  }
+  .rt-schedules-sheet .rt-tabs > [data-part="list"] {
+    padding-inline: 0.75rem;
+  }
+  .rt-schedules-table .rt-hide-mobile {
+    display: none;
+  }
+  .rt-schedules-table thead th,
+  .rt-schedules-table tbody td {
+    padding: 0.65rem 0.4rem;
+  }
+  .rt-schedules-table thead th {
+    white-space: normal;
+    font-size: 0.625rem;
+  }
+  .rt-schedules-table thead th:first-child,
+  .rt-schedules-table tbody td:first-child {
+    padding-inline-start: 0.75rem;
+  }
+  .rt-schedules-table thead th:last-child,
+  .rt-schedules-table tbody td:last-child {
+    padding-inline-end: 0.75rem;
+    white-space: nowrap;
+  }
+  .rt-schedule-due-tag {
+    white-space: nowrap;
+  }
+  .rt-schedule-form-row,
+  .rt-schedule-meta-grid {
+    grid-template-columns: 1fr;
+  }
+}

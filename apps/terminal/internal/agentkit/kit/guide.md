@@ -1199,6 +1199,31 @@ neither (entered by hand, or with no bank text).
 
 <!-- payees lane: end -->
 
+<!-- schedules lane: begin (the agent lane merges this section; keep it between the markers) -->
+
+## Monthly schedules: prepaids, depreciation and deferred revenue
+
+Use the schedules tools whenever an upfront lump sum belongs across several months (an annual insurance or software prepayment, a laptop or equipment purchase depreciated over years, or an annual customer subscription recognized monthly).
+
+- **Preview first with `rastrata_preview_schedule`** (`schedules.preview`) to confirm the exact cumulative penny-balanced monthly amounts before creating anything.
+- **Create once with `rastrata_create_schedule`** (`schedules.create`, requires `post` and an operation identity): pass `kind` (`prepaid`, `depreciation`, or `deferredRevenue`), `allocationAccountId` (debited each month), `contraAccountId` (credited each month), `startsOn`, `endsOn`, and either an existing posted transaction (`sourceJournalId`) or `sourceBasis` + `counterpartyAccountId` to record the initial entry and schedule together.
+- **Post due entries before closing each month** with `rastrata_recognize_schedules` (`schedules.recognize`, `throughOn` set to the month end). Safe to repeat: already-posted installments are never posted twice. Checking `rastrata_list_schedules` (`schedules.list`) shows every active schedule, remaining carrying value, and `dueCount`.
+- **Adjust or stop early** with `rastrata_revise_schedule` (`schedules.revise`): `estimateChange` updates remaining end date or salvage value cleanly into a successor schedule; `disposal` or `termination` ends remaining installments and clears remaining carrying value without altering closed months.
+
+<!-- schedules lane: end -->
+
+<!-- consolidation lane: begin (the agent lane merges this section; keep it between the markers) -->
+
+## Multi-company consolidation
+
+When an owner runs multiple businesses (such as a holding company and operating LLCs), combine them without mixing their separate ledgers:
+
+- Export a pinned, balanced snapshot from each business with `rastrata_export_consolidation_source` (`consolidation.source`, passing `from`, `asOf`, `workspaceId`, and `name`), or run `rastrata consolidated --as-of YYYY-MM-DD` from the CLI across connected businesses.
+- Compile verified Combined Profit & Loss and Balance Sheet statements with `rastrata_compile_consolidation` (`consolidation.compile`), passing all source snapshots and any intercompany elimination pairs (for example, management fee income in Holding LLC offset against management fee expense in Studio LLC, or intercompany loans).
+- Save reusable group definitions and elimination pairs with `rastrata_save_consolidation_group` (`consolidation.saveGroup`) and read them with `rastrata_list_consolidation_groups` (`consolidation.groups`).
+
+<!-- consolidation lane: end -->
+
 ## Tools and operations
 
 Each tool is one operation of the application. From the command line, `rastrata call OPERATION --input -` runs any of them with a JSON object on standard input, and `rastrata schema OPERATION` shows its exact input and output; many also have a shorter command (see `rastrata help`). `Needs` is the permission the connection must hold; `Writes` says whether the operation can change the book. Agent token management (`tokens.*`) belongs to the owner and has no tool.
@@ -1249,6 +1274,11 @@ Each tool is one operation of the application. From the command line, `rastrata 
 | `rastrata_list_chart_templates` | `templates.list` | read | no |
 | `rastrata_get_chart_template` | `templates.get` | read | no |
 | `rastrata_list_tax_lines` | `taxLines.list` | read | no |
+| `rastrata_export_consolidation_source` | `consolidation.source` | read | no |
+| `rastrata_compile_consolidation` | `consolidation.compile` | read | no |
+| `rastrata_list_consolidation_groups` | `consolidation.groups` | read | no |
+| `rastrata_save_consolidation_group` | `consolidation.saveGroup` | configure | yes |
+| `rastrata_delete_consolidation_group` | `consolidation.deleteGroup` | configure | yes |
 | `rastrata_annotate_entry` | `entries.annotate` | draft | yes |
 | `rastrata_get_entry_annotation` | `entries.annotation` | read | no |
 | `rastrata_undo_inbox_items` | `inbox.undo` | correct | yes |
@@ -1331,6 +1361,12 @@ Each tool is one operation of the application. From the command line, `rastrata 
 | `rastrata_set_backup_settings` | `backup.configure` | provision | yes |
 | `rastrata_create_export` | `export.create` | configure | yes |
 | `rastrata_list_exports` | `export.list` | read | no |
+| `rastrata_list_schedules` | `schedules.list` | read | no |
+| `rastrata_get_schedule` | `schedules.get` | read | no |
+| `rastrata_preview_schedule` | `schedules.preview` | read | no |
+| `rastrata_create_schedule` | `schedules.create` | post | yes |
+| `rastrata_recognize_schedules` | `schedules.recognize` | post | yes |
+| `rastrata_revise_schedule` | `schedules.revise` | post | yes |
 | `rastrata_review_opening_balances` | `opening.review` | read | no |
 | `rastrata_plan_opening_balances` | `opening.plan` | post | yes |
 | `rastrata_get_cutover` | `cutover.get` | read | no |

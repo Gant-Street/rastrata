@@ -12,19 +12,16 @@ import {
 } from "./url-state";
 import { words } from "./words";
 
-/** The select needs a value for "anyone" and "everything" that is not empty text. */
+/** Select sentinel representing "all" (empty filter). */
 const NOTHING = "-";
 const asItem = (choice: Choice) => ({
   label: choice.label,
   value: choice.value === "" ? NOTHING : choice.value,
 });
 
-/** How long to wait after the last key before the words are looked for. */
 export const SEARCH_DELAY_MS = 300;
 
-/** What to show: where the list starts, who made the changes, what kind they are and the words to find.
- * A choice takes effect at once, and the words a moment after the last key (or at Enter). Every choice
- * is a list the person can read in full: nothing here is typed in a format it has to guess. */
+/** Compact toolbar row at the top of the Activity sheet: Range, Actor, Type, and Search. */
 export function ChangesFilters(props: {
   state: ChangesScreenState;
   actors: readonly MakerCountView[];
@@ -34,8 +31,7 @@ export function ChangesFilters(props: {
   const [typed, setTyped] = createSignal(props.state.text);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const plain = (value: string) => value.replace(/\s+/g, " ").trim().slice(0, SEARCH_MAX);
-  // Words changed from outside (the choices were cleared) replace what is in the box. What the person
-  // is typing is left alone, spaces and all, while it says what the state says.
+
   createEffect(() => {
     const text = props.state.text;
     if (plain(untrack(typed)) !== text) setTyped(text);
@@ -98,6 +94,7 @@ export function ChangesFilters(props: {
         label={words.search}
         type="search"
         name="q"
+        placeholder={words.searchPlaceholder}
         maxLength={SEARCH_MAX}
         autocomplete="off"
         value={typed()}

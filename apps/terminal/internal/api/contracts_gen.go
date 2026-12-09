@@ -1335,6 +1335,186 @@ type TemplateDetail struct {
 	Accounts    []TemplateAccount `json:"accounts"`
 }
 
+type ConsolidationControlKind = string
+
+type ConsolidationEntityRef struct {
+	WorkspaceID      string `json:"workspaceId"`
+	Name             string `json:"name"`
+	Currency         string `json:"currency"`
+	OwnershipPercent string `json:"ownershipPercent"`
+	BookRevision     string `json:"bookRevision"`
+	PopulationHash   string `json:"populationHash"`
+}
+
+type ConsolidationGroupMember struct {
+	WorkspaceID      string                    `json:"workspaceId"`
+	Name             string                    `json:"name"`
+	OwnershipPercent *string                   `json:"ownershipPercent,omitempty"`
+	Control          *ConsolidationControlKind `json:"control,omitempty"`
+}
+
+type ConsolidationEliminationRule struct {
+	ID                string  `json:"id"`
+	Description       string  `json:"description"`
+	DebitWorkspaceID  string  `json:"debitWorkspaceId"`
+	DebitAccountCode  string  `json:"debitAccountCode"`
+	CreditWorkspaceID string  `json:"creditWorkspaceId"`
+	CreditAccountCode string  `json:"creditAccountCode"`
+	Amount            *string `json:"amount,omitempty"`
+}
+
+type ConsolidationAccountOverride struct {
+	SourceWorkspaceID string `json:"sourceWorkspaceId"`
+	SourceAccountCode string `json:"sourceAccountCode"`
+	TargetCode        string `json:"targetCode"`
+	TargetName        string `json:"targetName"`
+}
+
+type ConsolidationGroup struct {
+	ID               string                         `json:"id"`
+	Name             string                         `json:"name"`
+	Currency         string                         `json:"currency"`
+	Members          []ConsolidationGroupMember     `json:"members"`
+	Eliminations     []ConsolidationEliminationRule `json:"eliminations"`
+	AccountOverrides []ConsolidationAccountOverride `json:"accountOverrides"`
+	UpdatedAt        string                         `json:"updatedAt"`
+}
+
+type ConsolidationGroupsInput struct {
+}
+
+type ConsolidationGroupsOutput struct {
+	Groups []ConsolidationGroup `json:"groups"`
+}
+
+type ConsolidationSaveGroupInput struct {
+	ID               *string                         `json:"id,omitempty"`
+	Name             string                          `json:"name"`
+	Currency         *string                         `json:"currency,omitempty"`
+	Members          []ConsolidationGroupMember      `json:"members"`
+	Eliminations     *[]ConsolidationEliminationRule `json:"eliminations,omitempty"`
+	AccountOverrides *[]ConsolidationAccountOverride `json:"accountOverrides,omitempty"`
+}
+
+type ConsolidationDeleteGroupInput struct {
+	GroupID string `json:"groupId"`
+}
+
+type ConsolidationDeleteGroupOutput struct {
+	Deleted bool   `json:"deleted"`
+	GroupID string `json:"groupId"`
+}
+
+type ConsolidationSourceInput struct {
+	From        *string `json:"from,omitempty"`
+	AsOf        string  `json:"asOf"`
+	WorkspaceID *string `json:"workspaceId,omitempty"`
+	Name        *string `json:"name,omitempty"`
+}
+
+type ConsolidationSourceAccount struct {
+	ID               string  `json:"id"`
+	Code             string  `json:"code"`
+	Name             string  `json:"name"`
+	Role             string  `json:"role"`
+	PeriodSigned     string  `json:"periodSigned"`
+	CumulativeSigned string  `json:"cumulativeSigned"`
+	SamplePostingID  *string `json:"samplePostingId"`
+}
+
+type ConsolidationSourceOutput struct {
+	WorkspaceID      string                       `json:"workspaceId"`
+	Name             string                       `json:"name"`
+	Currency         string                       `json:"currency"`
+	From             string                       `json:"from"`
+	AsOf             string                       `json:"asOf"`
+	BookRevision     string                       `json:"bookRevision"`
+	PostingSequence  string                       `json:"postingSequence"`
+	PopulationHash   string                       `json:"populationHash"`
+	Accounts         []ConsolidationSourceAccount `json:"accounts"`
+	NetIncome        string                       `json:"netIncome"`
+	TrialBalanceZero bool                         `json:"trialBalanceZero"`
+}
+
+type ConsolidationCompileInput struct {
+	From             string                          `json:"from"`
+	AsOf             string                          `json:"asOf"`
+	Currency         *string                         `json:"currency,omitempty"`
+	GroupName        *string                         `json:"groupName,omitempty"`
+	Sources          []ConsolidationSourceOutput     `json:"sources"`
+	Members          *[]ConsolidationGroupMember     `json:"members,omitempty"`
+	Eliminations     *[]ConsolidationEliminationRule `json:"eliminations,omitempty"`
+	AccountOverrides *[]ConsolidationAccountOverride `json:"accountOverrides,omitempty"`
+}
+
+type ConsolidationEntityAmount struct {
+	WorkspaceID string `json:"workspaceId"`
+	Name        string `json:"name"`
+	Amount      string `json:"amount"`
+}
+
+type ConsolidationStatementRow struct {
+	Code         string                      `json:"code"`
+	Name         string                      `json:"name"`
+	Role         string                      `json:"role"`
+	ByEntity     []ConsolidationEntityAmount `json:"byEntity"`
+	Elimination  string                      `json:"elimination"`
+	Consolidated string                      `json:"consolidated"`
+}
+
+type ConsolidationStatementSection struct {
+	Label             string                      `json:"label"`
+	Rows              []ConsolidationStatementRow `json:"rows"`
+	ByEntityTotal     []ConsolidationEntityAmount `json:"byEntityTotal"`
+	EliminationTotal  string                      `json:"eliminationTotal"`
+	ConsolidatedTotal string                      `json:"consolidatedTotal"`
+}
+
+type ConsolidationProfitLoss struct {
+	Income                ConsolidationStatementSection `json:"income"`
+	Expenses              ConsolidationStatementSection `json:"expenses"`
+	NetIncomeByEntity     []ConsolidationEntityAmount   `json:"netIncomeByEntity"`
+	NetIncomeElimination  string                        `json:"netIncomeElimination"`
+	NetIncomeConsolidated string                        `json:"netIncomeConsolidated"`
+}
+
+type ConsolidationBalanceSheet struct {
+	Assets                           ConsolidationStatementSection `json:"assets"`
+	Liabilities                      ConsolidationStatementSection `json:"liabilities"`
+	Equity                           ConsolidationStatementSection `json:"equity"`
+	LiabilitiesAndEquityByEntity     []ConsolidationEntityAmount   `json:"liabilitiesAndEquityByEntity"`
+	LiabilitiesAndEquityElimination  string                        `json:"liabilitiesAndEquityElimination"`
+	LiabilitiesAndEquityConsolidated string                        `json:"liabilitiesAndEquityConsolidated"`
+	Balances                         bool                          `json:"balances"`
+}
+
+type ConsolidationAppliedElimination struct {
+	ID                  string `json:"id"`
+	Description         string `json:"description"`
+	Statement           string `json:"statement"`
+	DebitWorkspaceName  string `json:"debitWorkspaceName"`
+	DebitAccountName    string `json:"debitAccountName"`
+	CreditWorkspaceName string `json:"creditWorkspaceName"`
+	CreditAccountName   string `json:"creditAccountName"`
+	Amount              string `json:"amount"`
+	AutoMatched         bool   `json:"autoMatched"`
+}
+
+type ConsolidationCompileOutput struct {
+	GroupName           string                            `json:"groupName"`
+	Currency            string                            `json:"currency"`
+	From                string                            `json:"from"`
+	AsOf                string                            `json:"asOf"`
+	Verified            bool                              `json:"verified"`
+	CompilationID       string                            `json:"compilationId"`
+	CompilationHash     string                            `json:"compilationHash"`
+	Entities            []ConsolidationEntityRef          `json:"entities"`
+	ProfitLoss          ConsolidationProfitLoss           `json:"profitLoss"`
+	BalanceSheet        ConsolidationBalanceSheet         `json:"balanceSheet"`
+	AppliedEliminations []ConsolidationAppliedElimination `json:"appliedEliminations"`
+	Diagnostics         []string                          `json:"diagnostics"`
+}
+
 type JournalPostInput struct {
 	Data            JournalDraftData `json:"data"`
 	DraftID         *string          `json:"draftId,omitempty"`
@@ -4387,6 +4567,201 @@ type BackupJob struct {
 	Export       *ExportRecord       `json:"export,omitempty"`
 }
 
+type ScheduleKind = string
+
+type ScheduleFrequency = string
+
+type ScheduleMethod = string
+
+type ScheduleStatus = string
+
+type ScheduleStatusFilter = string
+
+type ScheduleInstallmentStatus = string
+
+type ScheduleRevisionKind = string
+
+type ScheduleAccountRef struct {
+	ID   string `json:"id"`
+	Code string `json:"code"`
+	Name string `json:"name"`
+	Role string `json:"role"`
+}
+
+type ScheduleInstallment struct {
+	Ordinal        int                       `json:"ordinal"`
+	AccountingDate string                    `json:"accountingDate"`
+	Amount         string                    `json:"amount"`
+	Status         ScheduleInstallmentStatus `json:"status"`
+	RecognitionID  *string                   `json:"recognitionId"`
+	JournalID      *string                   `json:"journalId"`
+}
+
+type ScheduleRevisionSummary struct {
+	ID                   string               `json:"id"`
+	Kind                 ScheduleRevisionKind `json:"kind"`
+	EffectiveOn          string               `json:"effectiveOn"`
+	RecognizedToDate     string               `json:"recognizedToDate"`
+	CarryingAmount       string               `json:"carryingAmount"`
+	RevisedResidualValue string               `json:"revisedResidualValue"`
+	AdjustmentAmount     *string              `json:"adjustmentAmount"`
+	SuccessorScheduleID  *string              `json:"successorScheduleId"`
+	JournalID            *string              `json:"journalId"`
+}
+
+type ScheduleSummary struct {
+	ID                    string             `json:"id"`
+	Name                  string             `json:"name"`
+	Kind                  ScheduleKind       `json:"kind"`
+	Status                ScheduleStatus     `json:"status"`
+	Frequency             ScheduleFrequency  `json:"frequency"`
+	Method                ScheduleMethod     `json:"method"`
+	Currency              string             `json:"currency"`
+	StartsOn              string             `json:"startsOn"`
+	EndsOn                string             `json:"endsOn"`
+	SourceBasis           string             `json:"sourceBasis"`
+	ResidualValue         string             `json:"residualValue"`
+	AllocableTotal        string             `json:"allocableTotal"`
+	RecognizedAmount      string             `json:"recognizedAmount"`
+	RemainingAmount       string             `json:"remainingAmount"`
+	InstallmentAmount     string             `json:"installmentAmount"`
+	InstallmentCount      int                `json:"installmentCount"`
+	RecognizedCount       int                `json:"recognizedCount"`
+	DueCount              int                `json:"dueCount"`
+	DueAmount             string             `json:"dueAmount"`
+	NextDueDate           *string            `json:"nextDueDate"`
+	AllocationAccount     ScheduleAccountRef `json:"allocationAccount"`
+	ContraAccount         ScheduleAccountRef `json:"contraAccount"`
+	SourceJournalID       *string            `json:"sourceJournalId"`
+	SourcePostingID       *string            `json:"sourcePostingId"`
+	Notes                 *string            `json:"notes"`
+	SuccessorScheduleID   *string            `json:"successorScheduleId"`
+	PredecessorScheduleID *string            `json:"predecessorScheduleId"`
+}
+
+type ScheduleListInput struct {
+	Status    *ScheduleStatusFilter `json:"status,omitempty"`
+	ThroughOn *string               `json:"throughOn,omitempty"`
+}
+
+type ScheduleListOutput struct {
+	AsOf           string            `json:"asOf"`
+	Currency       string            `json:"currency"`
+	ActiveCount    int               `json:"activeCount"`
+	DueCount       int               `json:"dueCount"`
+	DueAmount      string            `json:"dueAmount"`
+	TotalRemaining string            `json:"totalRemaining"`
+	Schedules      []ScheduleSummary `json:"schedules"`
+}
+
+type ScheduleGetInput struct {
+	ScheduleID string  `json:"scheduleId"`
+	ThroughOn  *string `json:"throughOn,omitempty"`
+}
+
+type ScheduleDetailOutput struct {
+	Schedule     ScheduleSummary           `json:"schedule"`
+	Installments []ScheduleInstallment     `json:"installments"`
+	Revisions    []ScheduleRevisionSummary `json:"revisions"`
+}
+
+type SchedulePreviewInput struct {
+	Amount        string             `json:"amount"`
+	ResidualValue *string            `json:"residualValue,omitempty"`
+	StartsOn      string             `json:"startsOn"`
+	EndsOn        string             `json:"endsOn"`
+	Frequency     *ScheduleFrequency `json:"frequency,omitempty"`
+	Method        *ScheduleMethod    `json:"method,omitempty"`
+	DecliningRate *string            `json:"decliningRate,omitempty"`
+}
+
+type SchedulePreviewRow struct {
+	Ordinal        int    `json:"ordinal"`
+	AccountingDate string `json:"accountingDate"`
+	Amount         string `json:"amount"`
+	Cumulative     string `json:"cumulative"`
+	Remaining      string `json:"remaining"`
+}
+
+type SchedulePreviewOutput struct {
+	Currency       string               `json:"currency"`
+	SourceBasis    string               `json:"sourceBasis"`
+	ResidualValue  string               `json:"residualValue"`
+	AllocableTotal string               `json:"allocableTotal"`
+	Count          int                  `json:"count"`
+	Installments   []SchedulePreviewRow `json:"installments"`
+}
+
+type ScheduleCreateInput struct {
+	Name                  string             `json:"name"`
+	Kind                  ScheduleKind       `json:"kind"`
+	AllocationAccountID   string             `json:"allocationAccountId"`
+	ContraAccountID       string             `json:"contraAccountId"`
+	StartsOn              string             `json:"startsOn"`
+	EndsOn                string             `json:"endsOn"`
+	ResidualValue         *string            `json:"residualValue,omitempty"`
+	Frequency             *ScheduleFrequency `json:"frequency,omitempty"`
+	Method                *ScheduleMethod    `json:"method,omitempty"`
+	DecliningRate         *string            `json:"decliningRate,omitempty"`
+	Notes                 *string            `json:"notes,omitempty"`
+	SourceJournalID       *string            `json:"sourceJournalId,omitempty"`
+	SourcePostingID       *string            `json:"sourcePostingId,omitempty"`
+	SourceBasis           *string            `json:"sourceBasis,omitempty"`
+	BasisAccountID        *string            `json:"basisAccountId,omitempty"`
+	CounterpartyAccountID *string            `json:"counterpartyAccountId,omitempty"`
+	PurchaseDate          *string            `json:"purchaseDate,omitempty"`
+}
+
+type ScheduleRecognizeInput struct {
+	ScheduleID *string `json:"scheduleId,omitempty"`
+	Ordinal    *int    `json:"ordinal,omitempty"`
+	ThroughOn  *string `json:"throughOn,omitempty"`
+}
+
+type ScheduleRecognizedRow struct {
+	ScheduleID     string `json:"scheduleId"`
+	ScheduleName   string `json:"scheduleName"`
+	Ordinal        int    `json:"ordinal"`
+	AccountingDate string `json:"accountingDate"`
+	Amount         string `json:"amount"`
+	RecognitionID  string `json:"recognitionId"`
+	JournalID      string `json:"journalId"`
+}
+
+type ScheduleSkippedRow struct {
+	ScheduleID     string `json:"scheduleId"`
+	ScheduleName   string `json:"scheduleName"`
+	Ordinal        int    `json:"ordinal"`
+	AccountingDate string `json:"accountingDate"`
+	Code           string `json:"code"`
+	Message        string `json:"message"`
+}
+
+type ScheduleRecognizeOutput struct {
+	ThroughOn   string                  `json:"throughOn"`
+	Currency    string                  `json:"currency"`
+	PostedCount int                     `json:"postedCount"`
+	TotalAmount string                  `json:"totalAmount"`
+	Posted      []ScheduleRecognizedRow `json:"posted"`
+	Skipped     []ScheduleSkippedRow    `json:"skipped"`
+}
+
+type ScheduleReviseInput struct {
+	ScheduleID           string               `json:"scheduleId"`
+	Kind                 ScheduleRevisionKind `json:"kind"`
+	EffectiveOn          string               `json:"effectiveOn"`
+	RevisedEndsOn        *string              `json:"revisedEndsOn,omitempty"`
+	RevisedResidualValue *string              `json:"revisedResidualValue,omitempty"`
+	ImpairmentAmount     *string              `json:"impairmentAmount,omitempty"`
+	Reason               *string              `json:"reason,omitempty"`
+}
+
+type ScheduleReviseOutput struct {
+	Schedule  ScheduleDetailOutput    `json:"schedule"`
+	Revision  ScheduleRevisionSummary `json:"revision"`
+	Successor *ScheduleDetailOutput   `json:"successor"`
+}
+
 type OpeningSeverity = string
 
 type OpeningBalanceEntry struct {
@@ -6622,6 +6997,26 @@ func (c *Client) TaxLinesList(ctx context.Context, input TaxLinesInput, operatio
 	return typedCall[TaxLines](ctx, c, "taxLines.list", input, operationID)
 }
 
+func (c *Client) ConsolidationSource(ctx context.Context, input ConsolidationSourceInput, operationID string) (ConsolidationSourceOutput, error) {
+	return typedCall[ConsolidationSourceOutput](ctx, c, "consolidation.source", input, operationID)
+}
+
+func (c *Client) ConsolidationCompile(ctx context.Context, input ConsolidationCompileInput, operationID string) (ConsolidationCompileOutput, error) {
+	return typedCall[ConsolidationCompileOutput](ctx, c, "consolidation.compile", input, operationID)
+}
+
+func (c *Client) ConsolidationGroups(ctx context.Context, input ConsolidationGroupsInput, operationID string) (ConsolidationGroupsOutput, error) {
+	return typedCall[ConsolidationGroupsOutput](ctx, c, "consolidation.groups", input, operationID)
+}
+
+func (c *Client) ConsolidationSaveGroup(ctx context.Context, input ConsolidationSaveGroupInput, operationID string) (ConsolidationGroup, error) {
+	return typedCall[ConsolidationGroup](ctx, c, "consolidation.saveGroup", input, operationID)
+}
+
+func (c *Client) ConsolidationDeleteGroup(ctx context.Context, input ConsolidationDeleteGroupInput, operationID string) (ConsolidationDeleteGroupOutput, error) {
+	return typedCall[ConsolidationDeleteGroupOutput](ctx, c, "consolidation.deleteGroup", input, operationID)
+}
+
 func (c *Client) JournalPost(ctx context.Context, input JournalPostInput, operationID string) (JournalPostResult, error) {
 	return typedCall[JournalPostResult](ctx, c, "journal.post", input, operationID)
 }
@@ -7000,6 +7395,30 @@ func (c *Client) ExportCreate(ctx context.Context, input ExportCreateInput, oper
 
 func (c *Client) ExportList(ctx context.Context, input Empty, operationID string) (ExportList, error) {
 	return typedCall[ExportList](ctx, c, "export.list", input, operationID)
+}
+
+func (c *Client) SchedulesList(ctx context.Context, input ScheduleListInput, operationID string) (ScheduleListOutput, error) {
+	return typedCall[ScheduleListOutput](ctx, c, "schedules.list", input, operationID)
+}
+
+func (c *Client) SchedulesGet(ctx context.Context, input ScheduleGetInput, operationID string) (ScheduleDetailOutput, error) {
+	return typedCall[ScheduleDetailOutput](ctx, c, "schedules.get", input, operationID)
+}
+
+func (c *Client) SchedulesPreview(ctx context.Context, input SchedulePreviewInput, operationID string) (SchedulePreviewOutput, error) {
+	return typedCall[SchedulePreviewOutput](ctx, c, "schedules.preview", input, operationID)
+}
+
+func (c *Client) SchedulesCreate(ctx context.Context, input ScheduleCreateInput, operationID string) (ScheduleDetailOutput, error) {
+	return typedCall[ScheduleDetailOutput](ctx, c, "schedules.create", input, operationID)
+}
+
+func (c *Client) SchedulesRecognize(ctx context.Context, input ScheduleRecognizeInput, operationID string) (ScheduleRecognizeOutput, error) {
+	return typedCall[ScheduleRecognizeOutput](ctx, c, "schedules.recognize", input, operationID)
+}
+
+func (c *Client) SchedulesRevise(ctx context.Context, input ScheduleReviseInput, operationID string) (ScheduleReviseOutput, error) {
+	return typedCall[ScheduleReviseOutput](ctx, c, "schedules.revise", input, operationID)
 }
 
 func (c *Client) OpeningReview(ctx context.Context, input OpeningInput, operationID string) (OpeningReview, error) {

@@ -16,8 +16,9 @@ import {
   useToast,
   useUi,
 } from "@rastrata/ui";
+import { useRouter } from "@tanstack/solid-router";
 import { createComputed, createMemo, createSignal, on, Show } from "solid-js";
-import { AppLink } from "../../app-link";
+import { AppLink, goTo } from "../../app-link";
 import { BrowserApplicationClient } from "../../application-client";
 import { createKeyedLoader } from "../../loader";
 import { loadEvidenceFile } from "../evidence";
@@ -55,6 +56,7 @@ export type AppTransactionDrawerProps = {
 export function AppTransactionDrawer(props: AppTransactionDrawerProps) {
   const ui = useUi();
   const toast = useToast();
+  const router = useRouter();
   const w = accountingWords.entry;
   const client = props.client ?? new BrowserApplicationClient(window.localStorage);
   const entryNumber = (sequence: string) => ui.messages.register.entryNumber(sequence);
@@ -230,6 +232,25 @@ export function AppTransactionDrawer(props: AppTransactionDrawerProps) {
         label: catchallWords.change.action,
         onSelect: () => change(current.id),
       });
+    if (current.correction === null && (book.value()?.permissions.includes("post") ?? true)) {
+      const total = moneySum(current.lines.map((line) => line.debit));
+      const desc = formatTransactionDescription(current.narration);
+      list.push({
+        id: "spread-schedule",
+        label: "Spread over months",
+        onSelect: () => {
+          props.onClose();
+          const params = new URLSearchParams({
+            new: "1",
+            journalId: current.id,
+            amount: total,
+            name: desc,
+            date: current.date,
+          });
+          goTo(router, `/schedules?${params.toString()}`);
+        },
+      });
+    }
     if (reversible())
       list.push({
         id: "reverse",

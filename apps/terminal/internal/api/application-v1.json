@@ -6803,6 +6803,873 @@
       ],
       "additionalProperties": false
     },
+    "ConsolidationControlKind": {
+      "type": "string",
+      "enum": [
+        "controlled",
+        "jointlyControlled",
+        "significantInfluence"
+      ]
+    },
+    "ConsolidationEntityRef": {
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "currency": {
+          "type": "string",
+          "maxLength": 3
+        },
+        "ownershipPercent": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "bookRevision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,18})$"
+        },
+        "populationHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "workspaceId",
+        "name",
+        "currency",
+        "ownershipPercent",
+        "bookRevision",
+        "populationHash"
+      ],
+      "additionalProperties": false
+    },
+    "ConsolidationGroupMember": {
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "ownershipPercent": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "control": {
+          "$ref": "#/$defs/ConsolidationControlKind"
+        }
+      },
+      "required": [
+        "workspaceId",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "ConsolidationEliminationRule": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "debitWorkspaceId": {
+          "type": "string",
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "debitAccountCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "creditWorkspaceId": {
+          "type": "string",
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "creditAccountCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "amount": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "debitWorkspaceId",
+        "debitAccountCode",
+        "creditWorkspaceId",
+        "creditAccountCode"
+      ],
+      "additionalProperties": false
+    },
+    "ConsolidationAccountOverride": {
+      "type": "object",
+      "properties": {
+        "sourceWorkspaceId": {
+          "type": "string",
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "sourceAccountCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "targetCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "targetName": {
+          "type": "string",
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "\\S"
+        }
+      },
+      "required": [
+        "sourceWorkspaceId",
+        "sourceAccountCode",
+        "targetCode",
+        "targetName"
+      ],
+      "additionalProperties": false
+    },
+    "ConsolidationGroup": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "currency": {
+          "type": "string",
+          "maxLength": 3
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConsolidationGroupMember"
+          },
+          "maxItems": 50
+        },
+        "eliminations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConsolidationEliminationRule"
+          },
+          "maxItems": 200
+        },
+        "accountOverrides": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConsolidationAccountOverride"
+          },
+          "maxItems": 500
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "currency",
+        "members",
+        "eliminations",
+        "accountOverrides",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    },
+    "ConsolidationGroupsInput": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "ConsolidationGroupsOutput": {
+      "type": "object",
+      "properties": {
+        "groups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConsolidationGroup"
+          },
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "groups"
+      ],
+      "additionalProperties": false
+    },
+    "ConsolidationSaveGroupInput": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "currency": {
+          "type": "string",
+          "maxLength": 3
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConsolidationGroupMember"
+          },
+          "maxItems": 50
+        },
+        "eliminations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConsolidationEliminationRule"
+          },
+          "maxItems": 200
+        },
+        "accountOverrides": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConsolidationAccountOverride"
+          },
+          "maxItems": 500
+        }
+      },
+      "required": [
+        "name",
+        "members"
+      ],
+      "additionalProperties": false
+    },
+    "ConsolidationDeleteGroupInput": {
+      "type": "object",
+      "properties": {
+        "groupId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        }
+      },
+      "required": [
+        "groupId"
+      ],
+      "additionalProperties": false
+    },
+    "ConsolidationDeleteGroupOutput": {
+      "type": "object",
+      "properties": {
+        "deleted": {
+          "type": "boolean"
+        },
+        "groupId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        }
+      },
+      "required": [
+        "deleted",
+        "groupId"
+      ],
+      "additionalProperties": false
+    },
+    "ConsolidationSourceInput": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "asOf": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        }
+      },
+      "required": [
+        "asOf"
+      ],
+      "additionalProperties": false
+    },
+    "ConsolidationSourceAccount": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "asset",
+            "liability",
+            "equity",
+            "income",
+            "expense",
+            "gain",
+            "unrealizedGain"
+          ]
+        },
+        "periodSigned": {
+          "type": "string",
+          "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{2}$"
+        },
+        "cumulativeSigned": {
+          "type": "string",
+          "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{2}$"
+        },
+        "samplePostingId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "code",
+        "name",
+        "role",
+        "periodSigned",
+        "cumulativeSigned",
+        "samplePostingId"
+      ],
+      "additionalProperties": false
+    },
+    "ConsolidationSourceOutput": {
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "currency": {
+          "type": "string",
+          "maxLength": 3
+        },
+        "from": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "asOf": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "bookRevision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,18})$"
+        },
+        "postingSequence": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,18})$"
+        },
+        "populationHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "accounts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConsolidationSourceAccount"
+          },
+          "maxItems": 1000
+        },
+        "netIncome": {
+          "type": "string",
+          "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{2}$"
+        },
+        "trialBalanceZero": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "workspaceId",
+        "name",
+        "currency",
+        "from",
+        "asOf",
+        "bookRevision",
+        "postingSequence",
+        "populationHash",
+        "accounts",
+        "netIncome",
+        "trialBalanceZero"
+      ],
+      "additionalProperties": false
+    },
+    "ConsolidationCompileInput": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "asOf": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "currency": {
+          "type": "string",
+          "maxLength": 3
+        },
+        "groupName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConsolidationSourceOutput"
+          },
+          "maxItems": 50
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConsolidationGroupMember"
+          },
+          "maxItems": 50
+        },
+        "eliminations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConsolidationEliminationRule"
+          },
+          "maxItems": 200
+        },
+        "accountOverrides": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConsolidationAccountOverride"
+          },
+          "maxItems": 500
+        }
+      },
+      "required": [
+        "from",
+        "asOf",
+        "sources"
+      ],
+      "additionalProperties": false
+    },
+    "ConsolidationEntityAmount": {
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "amount": {
+          "type": "string",
+          "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{2}$"
+        }
+      },
+      "required": [
+        "workspaceId",
+        "name",
+        "amount"
+      ],
+      "additionalProperties": false
+    },
+    "ConsolidationStatementRow": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "asset",
+            "liability",
+            "equity",
+            "income",
+            "expense",
+            "gain",
+            "unrealizedGain"
+          ]
+        },
+        "byEntity": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConsolidationEntityAmount"
+          },
+          "maxItems": 50
+        },
+        "elimination": {
+          "type": "string",
+          "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{2}$"
+        },
+        "consolidated": {
+          "type": "string",
+          "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{2}$"
+        }
+      },
+      "required": [
+        "code",
+        "name",
+        "role",
+        "byEntity",
+        "elimination",
+        "consolidated"
+      ],
+      "additionalProperties": false
+    },
+    "ConsolidationStatementSection": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConsolidationStatementRow"
+          },
+          "maxItems": 500
+        },
+        "byEntityTotal": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConsolidationEntityAmount"
+          },
+          "maxItems": 50
+        },
+        "eliminationTotal": {
+          "type": "string",
+          "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{2}$"
+        },
+        "consolidatedTotal": {
+          "type": "string",
+          "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{2}$"
+        }
+      },
+      "required": [
+        "label",
+        "rows",
+        "byEntityTotal",
+        "eliminationTotal",
+        "consolidatedTotal"
+      ],
+      "additionalProperties": false
+    },
+    "ConsolidationProfitLoss": {
+      "type": "object",
+      "properties": {
+        "income": {
+          "$ref": "#/$defs/ConsolidationStatementSection"
+        },
+        "expenses": {
+          "$ref": "#/$defs/ConsolidationStatementSection"
+        },
+        "netIncomeByEntity": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConsolidationEntityAmount"
+          },
+          "maxItems": 50
+        },
+        "netIncomeElimination": {
+          "type": "string",
+          "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{2}$"
+        },
+        "netIncomeConsolidated": {
+          "type": "string",
+          "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{2}$"
+        }
+      },
+      "required": [
+        "income",
+        "expenses",
+        "netIncomeByEntity",
+        "netIncomeElimination",
+        "netIncomeConsolidated"
+      ],
+      "additionalProperties": false
+    },
+    "ConsolidationBalanceSheet": {
+      "type": "object",
+      "properties": {
+        "assets": {
+          "$ref": "#/$defs/ConsolidationStatementSection"
+        },
+        "liabilities": {
+          "$ref": "#/$defs/ConsolidationStatementSection"
+        },
+        "equity": {
+          "$ref": "#/$defs/ConsolidationStatementSection"
+        },
+        "liabilitiesAndEquityByEntity": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConsolidationEntityAmount"
+          },
+          "maxItems": 50
+        },
+        "liabilitiesAndEquityElimination": {
+          "type": "string",
+          "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{2}$"
+        },
+        "liabilitiesAndEquityConsolidated": {
+          "type": "string",
+          "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{2}$"
+        },
+        "balances": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "assets",
+        "liabilities",
+        "equity",
+        "liabilitiesAndEquityByEntity",
+        "liabilitiesAndEquityElimination",
+        "liabilitiesAndEquityConsolidated",
+        "balances"
+      ],
+      "additionalProperties": false
+    },
+    "ConsolidationAppliedElimination": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "statement": {
+          "type": "string",
+          "enum": [
+            "profitLoss",
+            "balanceSheet"
+          ]
+        },
+        "debitWorkspaceName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "debitAccountName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "creditWorkspaceName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "creditAccountName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "amount": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        },
+        "autoMatched": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "statement",
+        "debitWorkspaceName",
+        "debitAccountName",
+        "creditWorkspaceName",
+        "creditAccountName",
+        "amount",
+        "autoMatched"
+      ],
+      "additionalProperties": false
+    },
+    "ConsolidationCompileOutput": {
+      "type": "object",
+      "properties": {
+        "groupName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "currency": {
+          "type": "string",
+          "maxLength": 3
+        },
+        "from": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "asOf": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "verified": {
+          "type": "boolean"
+        },
+        "compilationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "compilationHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "entities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConsolidationEntityRef"
+          },
+          "maxItems": 50
+        },
+        "profitLoss": {
+          "$ref": "#/$defs/ConsolidationProfitLoss"
+        },
+        "balanceSheet": {
+          "$ref": "#/$defs/ConsolidationBalanceSheet"
+        },
+        "appliedEliminations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConsolidationAppliedElimination"
+          },
+          "maxItems": 200
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "maxItems": 50
+        }
+      },
+      "required": [
+        "groupName",
+        "currency",
+        "from",
+        "asOf",
+        "verified",
+        "compilationId",
+        "compilationHash",
+        "entities",
+        "profitLoss",
+        "balanceSheet",
+        "appliedEliminations",
+        "diagnostics"
+      ],
+      "additionalProperties": false
+    },
     "JournalPostInput": {
       "type": "object",
       "properties": {
@@ -22024,6 +22891,966 @@
       ],
       "additionalProperties": false
     },
+    "ScheduleKind": {
+      "type": "string",
+      "enum": [
+        "prepaid",
+        "depreciation",
+        "deferredRevenue"
+      ]
+    },
+    "ScheduleFrequency": {
+      "type": "string",
+      "enum": [
+        "monthly",
+        "quarterly",
+        "annual"
+      ]
+    },
+    "ScheduleMethod": {
+      "type": "string",
+      "enum": [
+        "straightLine",
+        "decliningBalance"
+      ]
+    },
+    "ScheduleStatus": {
+      "type": "string",
+      "enum": [
+        "active",
+        "completed",
+        "revised",
+        "terminated",
+        "disposed"
+      ]
+    },
+    "ScheduleStatusFilter": {
+      "type": "string",
+      "enum": [
+        "active",
+        "completed",
+        "revised",
+        "all"
+      ]
+    },
+    "ScheduleInstallmentStatus": {
+      "type": "string",
+      "enum": [
+        "posted",
+        "due",
+        "upcoming",
+        "superseded"
+      ]
+    },
+    "ScheduleRevisionKind": {
+      "type": "string",
+      "enum": [
+        "estimateChange",
+        "impairment",
+        "disposal",
+        "termination"
+      ]
+    },
+    "ScheduleAccountRef": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "asset",
+            "liability",
+            "equity",
+            "income",
+            "expense",
+            "gain",
+            "unrealizedGain"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "code",
+        "name",
+        "role"
+      ],
+      "additionalProperties": false
+    },
+    "ScheduleInstallment": {
+      "type": "object",
+      "properties": {
+        "ordinal": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1200
+        },
+        "accountingDate": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "amount": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        },
+        "status": {
+          "$ref": "#/$defs/ScheduleInstallmentStatus"
+        },
+        "recognitionId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "journalId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "ordinal",
+        "accountingDate",
+        "amount",
+        "status",
+        "recognitionId",
+        "journalId"
+      ],
+      "additionalProperties": false
+    },
+    "ScheduleRevisionSummary": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "kind": {
+          "$ref": "#/$defs/ScheduleRevisionKind"
+        },
+        "effectiveOn": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "recognizedToDate": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        },
+        "carryingAmount": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        },
+        "revisedResidualValue": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        },
+        "adjustmentAmount": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{2}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "successorScheduleId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "journalId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "effectiveOn",
+        "recognizedToDate",
+        "carryingAmount",
+        "revisedResidualValue",
+        "adjustmentAmount",
+        "successorScheduleId",
+        "journalId"
+      ],
+      "additionalProperties": false
+    },
+    "ScheduleSummary": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "kind": {
+          "$ref": "#/$defs/ScheduleKind"
+        },
+        "status": {
+          "$ref": "#/$defs/ScheduleStatus"
+        },
+        "frequency": {
+          "$ref": "#/$defs/ScheduleFrequency"
+        },
+        "method": {
+          "$ref": "#/$defs/ScheduleMethod"
+        },
+        "currency": {
+          "type": "string",
+          "maxLength": 3
+        },
+        "startsOn": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "endsOn": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "sourceBasis": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        },
+        "residualValue": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        },
+        "allocableTotal": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        },
+        "recognizedAmount": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        },
+        "remainingAmount": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        },
+        "installmentAmount": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        },
+        "installmentCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "recognizedCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dueCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dueAmount": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        },
+        "nextDueDate": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "allocationAccount": {
+          "$ref": "#/$defs/ScheduleAccountRef"
+        },
+        "contraAccount": {
+          "$ref": "#/$defs/ScheduleAccountRef"
+        },
+        "sourceJournalId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sourcePostingId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "notes": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 500
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "successorScheduleId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "predecessorScheduleId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "status",
+        "frequency",
+        "method",
+        "currency",
+        "startsOn",
+        "endsOn",
+        "sourceBasis",
+        "residualValue",
+        "allocableTotal",
+        "recognizedAmount",
+        "remainingAmount",
+        "installmentAmount",
+        "installmentCount",
+        "recognizedCount",
+        "dueCount",
+        "dueAmount",
+        "nextDueDate",
+        "allocationAccount",
+        "contraAccount",
+        "sourceJournalId",
+        "sourcePostingId",
+        "notes",
+        "successorScheduleId",
+        "predecessorScheduleId"
+      ],
+      "additionalProperties": false
+    },
+    "ScheduleListInput": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/ScheduleStatusFilter"
+        },
+        "throughOn": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "ScheduleListOutput": {
+      "type": "object",
+      "properties": {
+        "asOf": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "currency": {
+          "type": "string",
+          "maxLength": 3
+        },
+        "activeCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dueCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dueAmount": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        },
+        "totalRemaining": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        },
+        "schedules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScheduleSummary"
+          },
+          "maxItems": 500
+        }
+      },
+      "required": [
+        "asOf",
+        "currency",
+        "activeCount",
+        "dueCount",
+        "dueAmount",
+        "totalRemaining",
+        "schedules"
+      ],
+      "additionalProperties": false
+    },
+    "ScheduleGetInput": {
+      "type": "object",
+      "properties": {
+        "scheduleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "throughOn": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        }
+      },
+      "required": [
+        "scheduleId"
+      ],
+      "additionalProperties": false
+    },
+    "ScheduleDetailOutput": {
+      "type": "object",
+      "properties": {
+        "schedule": {
+          "$ref": "#/$defs/ScheduleSummary"
+        },
+        "installments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScheduleInstallment"
+          },
+          "maxItems": 1200
+        },
+        "revisions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScheduleRevisionSummary"
+          },
+          "maxItems": 50
+        }
+      },
+      "required": [
+        "schedule",
+        "installments",
+        "revisions"
+      ],
+      "additionalProperties": false
+    },
+    "SchedulePreviewInput": {
+      "type": "object",
+      "properties": {
+        "amount": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        },
+        "residualValue": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        },
+        "startsOn": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "endsOn": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "frequency": {
+          "$ref": "#/$defs/ScheduleFrequency"
+        },
+        "method": {
+          "$ref": "#/$defs/ScheduleMethod"
+        },
+        "decliningRate": {
+          "type": "string",
+          "maxLength": 20
+        }
+      },
+      "required": [
+        "amount",
+        "startsOn",
+        "endsOn"
+      ],
+      "additionalProperties": false
+    },
+    "SchedulePreviewRow": {
+      "type": "object",
+      "properties": {
+        "ordinal": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1200
+        },
+        "accountingDate": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "amount": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        },
+        "cumulative": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        },
+        "remaining": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        }
+      },
+      "required": [
+        "ordinal",
+        "accountingDate",
+        "amount",
+        "cumulative",
+        "remaining"
+      ],
+      "additionalProperties": false
+    },
+    "SchedulePreviewOutput": {
+      "type": "object",
+      "properties": {
+        "currency": {
+          "type": "string",
+          "maxLength": 3
+        },
+        "sourceBasis": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        },
+        "residualValue": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        },
+        "allocableTotal": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "installments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SchedulePreviewRow"
+          },
+          "maxItems": 1200
+        }
+      },
+      "required": [
+        "currency",
+        "sourceBasis",
+        "residualValue",
+        "allocableTotal",
+        "count",
+        "installments"
+      ],
+      "additionalProperties": false
+    },
+    "ScheduleCreateInput": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "kind": {
+          "$ref": "#/$defs/ScheduleKind"
+        },
+        "allocationAccountId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "contraAccountId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "startsOn": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "endsOn": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "residualValue": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        },
+        "frequency": {
+          "$ref": "#/$defs/ScheduleFrequency"
+        },
+        "method": {
+          "$ref": "#/$defs/ScheduleMethod"
+        },
+        "decliningRate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "sourceJournalId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "sourcePostingId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "sourceBasis": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        },
+        "basisAccountId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "counterpartyAccountId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "purchaseDate": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        }
+      },
+      "required": [
+        "name",
+        "kind",
+        "allocationAccountId",
+        "contraAccountId",
+        "startsOn",
+        "endsOn"
+      ],
+      "additionalProperties": false
+    },
+    "ScheduleRecognizeInput": {
+      "type": "object",
+      "properties": {
+        "scheduleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "ordinal": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1200
+        },
+        "throughOn": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "ScheduleRecognizedRow": {
+      "type": "object",
+      "properties": {
+        "scheduleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "scheduleName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "ordinal": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1200
+        },
+        "accountingDate": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "amount": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        },
+        "recognitionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "journalId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        }
+      },
+      "required": [
+        "scheduleId",
+        "scheduleName",
+        "ordinal",
+        "accountingDate",
+        "amount",
+        "recognitionId",
+        "journalId"
+      ],
+      "additionalProperties": false
+    },
+    "ScheduleSkippedRow": {
+      "type": "object",
+      "properties": {
+        "scheduleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "scheduleName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "ordinal": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1200
+        },
+        "accountingDate": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "code": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 500
+        }
+      },
+      "required": [
+        "scheduleId",
+        "scheduleName",
+        "ordinal",
+        "accountingDate",
+        "code",
+        "message"
+      ],
+      "additionalProperties": false
+    },
+    "ScheduleRecognizeOutput": {
+      "type": "object",
+      "properties": {
+        "throughOn": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "currency": {
+          "type": "string",
+          "maxLength": 3
+        },
+        "postedCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "totalAmount": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        },
+        "posted": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScheduleRecognizedRow"
+          },
+          "maxItems": 500
+        },
+        "skipped": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScheduleSkippedRow"
+          },
+          "maxItems": 500
+        }
+      },
+      "required": [
+        "throughOn",
+        "currency",
+        "postedCount",
+        "totalAmount",
+        "posted",
+        "skipped"
+      ],
+      "additionalProperties": false
+    },
+    "ScheduleReviseInput": {
+      "type": "object",
+      "properties": {
+        "scheduleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "kind": {
+          "$ref": "#/$defs/ScheduleRevisionKind"
+        },
+        "effectiveOn": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "revisedEndsOn": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "revisedResidualValue": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        },
+        "impairmentAmount": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 500
+        }
+      },
+      "required": [
+        "scheduleId",
+        "kind",
+        "effectiveOn"
+      ],
+      "additionalProperties": false
+    },
+    "ScheduleReviseOutput": {
+      "type": "object",
+      "properties": {
+        "schedule": {
+          "$ref": "#/$defs/ScheduleDetailOutput"
+        },
+        "revision": {
+          "$ref": "#/$defs/ScheduleRevisionSummary"
+        },
+        "successor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScheduleDetailOutput"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "schedule",
+        "revision",
+        "successor"
+      ],
+      "additionalProperties": false
+    },
     "OpeningSeverity": {
       "type": "string",
       "enum": [
@@ -32818,6 +34645,66 @@
       }
     },
     {
+      "name": "consolidation.source",
+      "description": "Export a pinned, balanced trial-balance and period-activity snapshot of this business for multi-company consolidation.",
+      "permission": "read",
+      "writes": false,
+      "input": {
+        "$ref": "#/$defs/ConsolidationSourceInput"
+      },
+      "output": {
+        "$ref": "#/$defs/ConsolidationSourceOutput"
+      }
+    },
+    {
+      "name": "consolidation.compile",
+      "description": "Compile verified consolidated Profit & Loss and Balance Sheet statements across multiple businesses with intercompany eliminations using the accounting kernel.",
+      "permission": "read",
+      "writes": false,
+      "input": {
+        "$ref": "#/$defs/ConsolidationCompileInput"
+      },
+      "output": {
+        "$ref": "#/$defs/ConsolidationCompileOutput"
+      }
+    },
+    {
+      "name": "consolidation.groups",
+      "description": "List saved multi-company consolidation groups and their intercompany elimination rules.",
+      "permission": "read",
+      "writes": false,
+      "input": {
+        "$ref": "#/$defs/ConsolidationGroupsInput"
+      },
+      "output": {
+        "$ref": "#/$defs/ConsolidationGroupsOutput"
+      }
+    },
+    {
+      "name": "consolidation.saveGroup",
+      "description": "Save or update a multi-company consolidation group, account mappings, and intercompany elimination rules.",
+      "permission": "configure",
+      "writes": true,
+      "input": {
+        "$ref": "#/$defs/ConsolidationSaveGroupInput"
+      },
+      "output": {
+        "$ref": "#/$defs/ConsolidationGroup"
+      }
+    },
+    {
+      "name": "consolidation.deleteGroup",
+      "description": "Delete a saved multi-company consolidation group.",
+      "permission": "configure",
+      "writes": true,
+      "input": {
+        "$ref": "#/$defs/ConsolidationDeleteGroupInput"
+      },
+      "output": {
+        "$ref": "#/$defs/ConsolidationDeleteGroupOutput"
+      }
+    },
+    {
       "name": "journal.post",
       "description": "Post an entry in one request: save the draft (or edit the one you hold), prepare its exact posting, and, when the plan is valid, commit it under that plan's own hash; a posting the books refuse reopens the draft for a second try. The same three steps as drafts.create or drafts.save, journal.prepare and operations.commit, by the same checks, under one operation identity (retry with the same one). Use it when the form you are posting from is already the review; an agent that shows the plan between preparing and committing keeps those operations. Needs both draft and post permission.",
       "permission": "post",
@@ -33958,6 +35845,78 @@
       }
     },
     {
+      "name": "schedules.list",
+      "description": "List monthly allocation schedules (prepaid expenses, depreciation, deferred revenue) with remaining balances and due counts.",
+      "permission": "read",
+      "writes": false,
+      "input": {
+        "$ref": "#/$defs/ScheduleListInput"
+      },
+      "output": {
+        "$ref": "#/$defs/ScheduleListOutput"
+      }
+    },
+    {
+      "name": "schedules.get",
+      "description": "Inspect one allocation schedule with its full installment table, linked posted entries, and revision history.",
+      "permission": "read",
+      "writes": false,
+      "input": {
+        "$ref": "#/$defs/ScheduleGetInput"
+      },
+      "output": {
+        "$ref": "#/$defs/ScheduleDetailOutput"
+      }
+    },
+    {
+      "name": "schedules.preview",
+      "description": "Preview exact cumulative penny-balanced installments for a schedule before creating it.",
+      "permission": "read",
+      "writes": false,
+      "input": {
+        "$ref": "#/$defs/SchedulePreviewInput"
+      },
+      "output": {
+        "$ref": "#/$defs/SchedulePreviewOutput"
+      }
+    },
+    {
+      "name": "schedules.create",
+      "description": "Create a verified allocation schedule linked to a posted source entry (or record the source entry and schedule together).",
+      "permission": "post",
+      "writes": true,
+      "input": {
+        "$ref": "#/$defs/ScheduleCreateInput"
+      },
+      "output": {
+        "$ref": "#/$defs/ScheduleDetailOutput"
+      }
+    },
+    {
+      "name": "schedules.recognize",
+      "description": "Post one scheduled installment or all due installments through a date into the ledger.",
+      "permission": "post",
+      "writes": true,
+      "input": {
+        "$ref": "#/$defs/ScheduleRecognizeInput"
+      },
+      "output": {
+        "$ref": "#/$defs/ScheduleRecognizeOutput"
+      }
+    },
+    {
+      "name": "schedules.revise",
+      "description": "Revise a schedule's remaining term or salvage value, record an impairment, or end it early on disposal or termination.",
+      "permission": "post",
+      "writes": true,
+      "input": {
+        "$ref": "#/$defs/ScheduleReviseInput"
+      },
+      "output": {
+        "$ref": "#/$defs/ScheduleReviseOutput"
+      }
+    },
+    {
       "name": "opening.review",
       "description": "Check opening balances without changing anything. Give the cutover date (the first day of the book) and the balance of each account, either as a list or as CSV text, and get back the one balanced entry that would start the book: each account stated as a debit or a credit, the calculated equity offset, the totals and every problem, each naming its account or row. Balances are in the account's normal orientation (a bank account holding 1,200.00 and a card owing 300.00 are both positive). Read this first, fix every error, then plan.",
       "permission": "read",
@@ -34543,6 +36502,11 @@
     "closePeriod": "close",
     "reopenPeriod": "close",
     "extendCalendar": "configure",
-    "changeYearStart": "configure"
+    "changeYearStart": "configure",
+    "postScheduleSource": "post",
+    "adoptAllocationPolicy": "post",
+    "createAllocationSchedule": "post",
+    "recognizeScheduledAllocation": "post",
+    "reviseAllocationSchedule": "post"
   }
 }

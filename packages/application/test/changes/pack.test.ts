@@ -128,7 +128,7 @@ describe("the pack", () => {
     expect(posted).toMatchObject({
       "Entry date": "2026-03-20",
       Amount: "20.00",
-      How: "Entered by hand and posted",
+      How: "Manual entry",
     });
     expect(posted.Accounts).toBe("6200 Software and subscriptions; 1000 Chase business checking");
     // A reference is the identifier the other files use.
@@ -199,7 +199,7 @@ describe("the pack", () => {
     const head = headOf(file.content);
     expect(head.get("Sources not read in full")).toBe("none");
     expect(head.get("Left out for this reader")).toBe(
-      "Who has access (Changes to agent keys are shown to the owner.)",
+      "Access (Changes to agent keys are shown to the owner.)",
     );
   });
 });

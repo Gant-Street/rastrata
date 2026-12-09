@@ -330,7 +330,14 @@ export function LedgerPage() {
           {cardOwed ? w.owedInBooks(formatMoney(bookDisplay)) : w.inBooks(formatMoney(bookDisplay))}
         </span>
         <Show when={saidDisplay}>
-          {(said) => <span>{w.bankSays(formatMoney(said()), when ? formatDate(when) : null)}</span>}
+          {(said) => (
+            <span>
+              {(isCard ? w.cardSays : w.bankSays)(
+                formatMoney(said()),
+                when ? formatDate(when) : null,
+              )}
+            </span>
+          )}
         </Show>
         <Show when={pending > 0 && Boolean(found.closedOn)}>
           <span class="rt-bank-row-waiting">{w.toReview(formatCount(pending))}</span>

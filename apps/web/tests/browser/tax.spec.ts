@@ -768,7 +768,7 @@ test("the accountant's pack is saved as a zip, and an adjusting-entry file is ch
   expect((await api(request, "reports.get", { asOf: "2026-12-31" })).bookRevision).toBe(before);
   await expect(page.getByRole("link", { name: "Open Transactions" })).toHaveAttribute(
     "href",
-    "/journal",
+    "/journal?status=Draft",
   );
 
   // The same file again is recognised: nothing new is offered.

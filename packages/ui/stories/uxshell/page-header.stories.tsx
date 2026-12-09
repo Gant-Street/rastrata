@@ -43,7 +43,7 @@ export const Default: Story = {
 export const WithAction: Story = {
   args: {
     title: "Rules",
-    description: "Rules suggest a category for each bank transaction.",
+    description: "Rules suggest a category for each imported transaction.",
     actions: <Button label="New rule" />,
   },
 };

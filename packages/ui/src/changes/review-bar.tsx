@@ -6,26 +6,23 @@ import { isCaller, makerName, type MarkVerdict } from "./logic";
 import type { LookRecordView, LookState, MakerView } from "./types";
 import { words } from "./words";
 
-/** The review status and follow-up controls (why the list cannot be marked as reviewed, or the result
- * of marking it). Rendered standalone or tucked inside `ChangesSummary`. */
+/** Review feedback and follow-up controls (explains why a filtered/partial list cannot be marked as
+ * reviewed, or confirms the saved review state). Renders nothing when idle and reviewable. */
 export function ReviewBar(props: {
   verdict: MarkVerdict;
   look: LookState;
   lastReview: LookRecordView | null;
-  /** The instant the list was read at: what the statement would cover. */
   asOf: string;
   caller?: MakerView | undefined;
   timeZone?: string | undefined;
-  /** Omit the last-reviewed line and Mark as reviewed button when `ChangesSummary` already renders them. */
   embedded?: boolean | undefined;
   onLook: () => void;
   onReload: () => void;
-  /** Put the choices back, so that the list is all there is. */
   onClear: () => void;
-  /** Start the list at the last look, so that it holds what has not been looked at. */
   onFromLastLook: () => void;
 }) {
-  const who = (maker: MakerView) => (isCaller(maker, props.caller) ? words.you : makerName(maker));
+  const who = (maker: MakerView) =>
+    isCaller(maker, props.caller) ? words.youLower : makerName(maker);
   const showButton = () =>
     !props.embedded &&
     props.verdict.ok &&
@@ -37,6 +34,7 @@ export function ReviewBar(props: {
   const hasNotice = () => props.look.kind !== "idle" && props.look.kind !== "saving";
   const hasContent = () =>
     (!props.embedded && props.lastReview !== null) || showButton() || why() !== null || hasNotice();
+
   return (
     <Show when={hasContent()}>
       <section
@@ -64,24 +62,30 @@ export function ReviewBar(props: {
             />
           </div>
         </Show>
-        <Show when={why()}>{(text) => <p class="rt-description">{text()}</p>}</Show>
-        <Show when={!props.verdict.ok && props.verdict.reason === "filtered"}>
-          <Button
-            type="button"
-            label={words.clear}
-            variant="secondary"
-            size="sm"
-            onClick={() => props.onClear()}
-          />
-        </Show>
-        <Show when={!props.verdict.ok && props.verdict.reason === "window"}>
-          <Button
-            type="button"
-            label={words.showWhatIsNew}
-            variant="secondary"
-            size="sm"
-            onClick={() => props.onFromLastLook()}
-          />
+        <Show when={why()}>
+          {(text) => (
+            <div class="rt-changes-why-row">
+              <p class="rt-description">{text()}</p>
+              <Show when={!props.verdict.ok && props.verdict.reason === "filtered"}>
+                <Button
+                  type="button"
+                  label={words.clear}
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => props.onClear()}
+                />
+              </Show>
+              <Show when={!props.verdict.ok && props.verdict.reason === "window"}>
+                <Button
+                  type="button"
+                  label={words.showWhatIsNew}
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => props.onFromLastLook()}
+                />
+              </Show>
+            </div>
+          )}
         </Show>
         <Switch>
           <Match when={props.look.kind === "saved" ? props.look : undefined}>

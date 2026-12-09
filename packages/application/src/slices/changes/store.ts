@@ -59,6 +59,7 @@ export interface TagRow {
   readonly accountId: string;
   readonly code: string;
   readonly name: string;
+  readonly openedOn: string;
   readonly tag: string;
   readonly effectiveOn: string;
   readonly value: string | null;

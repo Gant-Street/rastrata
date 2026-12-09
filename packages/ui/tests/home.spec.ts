@@ -18,12 +18,14 @@ test("the start is one thing to do: a title, a sentence, one button, and the oth
   page,
 }) => {
   await page.goto(start("connect-a-bank"));
-  await expect(page.getByRole("heading", { name: "Add your bank to start" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Connect a bank or card to start" }),
+  ).toBeVisible();
   await expect(page.getByText("Its transactions come in for you to review.")).toBeVisible();
-  const connect = page.getByRole("link", { name: "Connect a bank", exact: true });
+  const connect = page.getByRole("link", { name: "Connect account", exact: true });
   await expect(connect).toHaveAttribute("href", "#banks");
   await expect(connect).toHaveAttribute("data-variant", "primary");
-  const other = page.getByRole("link", { name: "Import a statement", exact: true });
+  const other = page.getByRole("link", { name: "Import statement", exact: true });
   await expect(other).toHaveAttribute("href", "#import");
   // The other way in is a second, quieter button on the main one's line: a way to do something is a button.
   await expect(page.locator(".rt-start .rt-button")).toHaveCount(2);
@@ -60,14 +62,16 @@ test("under the start, one row for each person it might be for, and the row is t
   );
   // With no line to say, there is no list and no rule over nothing.
   await page.goto(start("no-quiet-lines"));
-  await expect(page.getByRole("heading", { name: "Add your bank to start" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Connect a bank or card to start" }),
+  ).toBeVisible();
   await expect(page.locator(".rt-start-lines")).toHaveCount(0);
 });
 
 test("where no bank can be connected the statement file is the one way in", async ({ page }) => {
   await page.goto(start("import-a-statement"));
   await expect(page.getByRole("heading", { name: "Import a statement to start" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Import a statement", exact: true })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "Import statement", exact: true })).toHaveAttribute(
     "data-variant",
     "primary",
   );
@@ -77,9 +81,11 @@ test("where no bank can be connected the statement file is the one way in", asyn
 test("on a phone the start fits, with both ways in", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto(start("at-phone-width"));
-  await expect(page.getByRole("heading", { name: "Add your bank to start" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Connect a bank", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Import a statement", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Connect a bank or card to start" }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Connect account", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Import statement", exact: true })).toBeVisible();
   expect(await fits(page)).toBe(true);
 });
 
@@ -153,7 +159,7 @@ test("nothing to do is said once every check was read; a new book says nothing n
   await page.goto(needs("new-book"));
   await expect(page.getByText("Ready when you are")).toBeVisible();
   await expect(
-    page.getByText("Connect a bank or import a statement to get started."),
+    page.getByText("Connect a bank or card, or import a statement to get started."),
   ).toBeVisible();
   await page.goto(needs("checking"));
   await expect(page.getByRole("status").filter({ hasText: "Checking…" })).toBeVisible();
@@ -359,7 +365,9 @@ test("on a wide page what needs you and the money sit side by side, and on a pho
 test("a new book's page is the start alone: no section with nothing to say", async ({ page }) => {
   await page.goto(home("new-book"));
   await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Add your bank to start" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Connect a bank or card to start" }),
+  ).toBeVisible();
   await expect(page.getByRole("heading", { level: 2 })).toHaveCount(1);
   await expect(page.locator(".rt-needs, .rt-inout, .rt-tiles, .rt-need")).toHaveCount(0);
   await expect(page.getByText(/Nothing (needs you|recorded)/)).toHaveCount(0);
@@ -367,7 +375,9 @@ test("a new book's page is the start alone: no section with nothing to say", asy
   for (const width of [390, 360]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto(home("new-book-at-phone-width"));
-    await expect(page.getByRole("heading", { name: "Add your bank to start" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Connect a bank or card to start" }),
+    ).toBeVisible();
     expect(await fits(page)).toBe(true);
   }
 });

@@ -30,10 +30,10 @@ const hosted = (over: Record<string, boolean> = {}) =>
 test("a new book is one thing to do: add the bank, with a statement file as the other way in", () => {
   hosted();
   expect(homeStart(fresh())).toEqual({
-    title: "Add your bank to start",
+    title: "Connect a bank or card to start",
     text: "Its transactions come in for you to review.",
-    action: { label: "Connect a bank", href: "/settings/banks" },
-    alt: { label: "Import a statement", href: "/import" },
+    action: { label: "Connect account", href: "/settings/banks" },
+    alt: { label: "Import statement", href: "/import" },
     lines: [
       {
         id: "mover",
@@ -56,7 +56,7 @@ test("where no bank can be connected, the statement file is the way in and there
   const start = homeStart(fresh());
   expect(start).toMatchObject({
     title: "Import a statement to start",
-    action: { label: "Import a statement", href: "/import" },
+    action: { label: "Import statement", href: "/import" },
   });
   expect(start?.alt).toBeUndefined();
 });
@@ -64,7 +64,7 @@ test("where no bank can be connected, the statement file is the way in and there
 test("a service that keeps a bank's credential itself connects the bank on its own page", () => {
   // The installed application: no accounts, a credential can be kept.
   expect(homeStart(fresh())?.action).toEqual({
-    label: "Connect a bank",
+    label: "Connect account",
     href: "/settings/bankfeed",
   });
 });

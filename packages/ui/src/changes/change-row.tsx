@@ -1,35 +1,45 @@
 import { createContext, createUniqueId, Show, useContext } from "solid-js";
+import { formatDate } from "../format";
+import { ChevronRight } from "../icons";
 import { UiLink } from "../kit/link";
-import { byWords, timeOf } from "./logic";
+import { Money } from "../money";
+import { byWords, dayOf, timeOf } from "./logic";
 import type { ChangeView, MakerView, SubjectView } from "./types";
 import { kindWords, openWords, words } from "./words";
 
-/** Opens a journal entry beside the list (the host's transaction sheet) instead of leading to its page. Given the
- * entry, the change's sentence, and the button that was pressed, for focus to go back to. */
+/** Opens a journal entry in the slide-over transaction drawer instead of navigating away. */
 export type ChangeOpenEntry = (
   journalId: string,
   summary: string,
   trigger: HTMLElement | null,
 ) => void;
 
-/** How a row opens an entry in place, provided once by the workspace for every row of the list. */
 export const ChangeOpenEntryContext = createContext<ChangeOpenEntry | undefined>(undefined);
 
-/** One change: when, what happened in the service's one sentence, what it is about, who made it and how,
- * and a link to the thing itself. The sentence and everything inside it that came from outside (a bank's
- * description, the name of a rule or an agent) is plain text: it is never read as a command, a link or
- * markup. Who made it is said in words, and "not recorded" is said as it is: it never reads as a person. */
+/** Subtle semantic tone for destructive or reversal events; normal activity stays neutral. */
+function kindTone(kind: ChangeView["kind"]): "danger" | "muted" {
+  if (
+    kind === "entry.reversed" ||
+    kind === "reconciliation.voided" ||
+    kind === "access.revoked" ||
+    kind === "period.reopened" ||
+    kind === "account.closed"
+  )
+    return "danger";
+  return "muted";
+}
+
+/** One activity row: timestamp on the left; event badge, description, and compact metadata in the
+ * center; tabular amount (for entries) or subtle View link (for non-entries) on the right. */
 export function ChangeRow(props: {
   change: ChangeView;
   caller?: MakerView | undefined;
   timeZone?: string | undefined;
   hrefFor: (subject: SubjectView) => string | undefined;
-  /** Opens a journal entry in place; left out, the one the workspace provides, if any. */
   onOpenEntry?: ChangeOpenEntry | undefined;
 }) {
   const id = createUniqueId();
   const provided = useContext(ChangeOpenEntryContext);
-  /** A journal entry opens in the sheet when the page has one; anything else is a link to its place. */
   const openInPlace = () => {
     const open = props.onOpenEntry ?? provided;
     return props.change.subject.kind === "journal" ? open : undefined;
@@ -37,9 +47,27 @@ export function ChangeRow(props: {
   const by = () => byWords(props.change.by, props.caller);
   const href = () => props.hrefFor(props.change.subject);
   const open = () => openWords[props.change.subject.kind];
-  const accounts = () => props.change.entry?.accounts ?? [];
-  const moreAccounts = () =>
-    Math.max(0, (props.change.entry?.accountCount ?? 0) - accounts().length);
+  const entry = () => props.change.entry;
+  const accounts = () => entry()?.accounts ?? [];
+  const moreAccounts = () => Math.max(0, (entry()?.accountCount ?? 0) - accounts().length);
+
+  // For posted entries, render the clean description directly instead of the verbose
+  // "Posted No. 509 on Dec 7, 2026 for 1,379.07: ..." CLI sentence; keep summary for reversals.
+  const headline = () => {
+    const e = entry();
+    if (e && props.change.kind === "entry.posted" && e.description.trim() !== "")
+      return e.description;
+    return props.change.summary;
+  };
+
+  // Show the accounting date beside the entry number when an entry was posted for a different day.
+  const differentEntryDate = () => {
+    const e = entry();
+    if (!e || props.change.kind !== "entry.posted") return null;
+    const postedDay = dayOf(props.change.at, props.timeZone);
+    return e.date !== postedDay ? formatDate(e.date) : null;
+  };
+
   return (
     <li
       class="rt-change"
@@ -50,22 +78,68 @@ export function ChangeRow(props: {
       <time class="rt-change-time" datetime={props.change.at} title={props.change.at}>
         {timeOf(props.change.at, props.timeZone)}
       </time>
+
       <div class="rt-change-main">
-        <p class="rt-change-summary" id={`${id}-summary`}>
-          <bdi>{props.change.summary}</bdi>
-        </p>
-        <ul class="rt-change-meta">
-          <li class="rt-change-kind">{kindWords[props.change.kind]}</li>
-          <Show when={by().text !== ""}>
-            <li class="rt-change-by">
-              {by().text}
-              <Show when={by().name}>
-                {(name) => (
-                  <>
-                    {" "}
-                    <bdi class="rt-change-name">{name()}</bdi>
-                  </>
+        <div class="rt-change-head">
+          <span class="rt-change-kind" data-tone={kindTone(props.change.kind)}>
+            {kindWords[props.change.kind]}
+          </span>
+          <Show
+            when={entry() !== undefined && openInPlace()}
+            fallback={
+              <Show
+                when={entry() !== undefined && href()}
+                fallback={
+                  <p class="rt-change-summary" id={`${id}-summary`}>
+                    <bdi>{headline()}</bdi>
+                  </p>
+                }
+              >
+                {(link) => (
+                  <UiLink
+                    class="rt-change-summary rt-change-title-link"
+                    id={`${id}-summary`}
+                    href={link()}
+                  >
+                    <bdi>{headline()}</bdi>
+                  </UiLink>
                 )}
+              </Show>
+            }
+          >
+            {(openEntry) => (
+              <button
+                type="button"
+                class="rt-register-entry-button rt-change-summary rt-change-title-btn"
+                id={`${id}-summary`}
+                data-entry-id={props.change.subject.id}
+                onClick={(event) =>
+                  openEntry()(props.change.subject.id, props.change.summary, event.currentTarget)
+                }
+              >
+                <bdi>{headline()}</bdi>
+              </button>
+            )}
+          </Show>
+        </div>
+
+        <ul class="rt-change-meta">
+          <Show when={entry()}>
+            {(e) => (
+              <li class="rt-change-num">
+                {words.entryNumber(e().number)}
+                <Show when={differentEntryDate()}>
+                  {(dated) => <span class="rt-change-dated"> {dated()}</span>}
+                </Show>
+              </li>
+            )}
+          </Show>
+          <Show when={by().text !== "" || by().name}>
+            <li class="rt-change-by">
+              <Show when={by().text !== ""}>{by().text}</Show>
+              <Show when={by().name}>{(name) => <bdi class="rt-change-name">{name()}</bdi>}</Show>
+              <Show when={by().agentBadge}>
+                <span class="rt-change-role-tag">{words.agentRole}</span>
               </Show>
             </li>
           </Show>
@@ -74,41 +148,33 @@ export function ChangeRow(props: {
               <bdi>{props.change.how}</bdi>
             </li>
           </Show>
+          <Show when={accounts().length > 0}>
+            <li class="rt-change-accounts">
+              <span class="rt-sr-only">{words.accountsLabel}: </span>
+              <bdi>{accounts().join(", ")}</bdi>
+              <Show when={moreAccounts() > 0}> {words.moreAccounts(moreAccounts())}</Show>
+            </li>
+          </Show>
         </ul>
-        <Show when={accounts().length > 0}>
-          <p class="rt-change-meta rt-change-accounts">
-            <span class="rt-sr-only">{words.accountsLabel}: </span>
-            <bdi>{accounts().join(", ")}</bdi>
-            <Show when={moreAccounts() > 0}> {words.moreAccounts(moreAccounts())}</Show>
-          </p>
+      </div>
+
+      <div class="rt-change-end">
+        <Show
+          when={entry()}
+          fallback={
+            <Show when={open() !== null && href()}>
+              {(link) => (
+                <UiLink class="rt-change-link" href={link()} aria-describedby={`${id}-summary`}>
+                  {open()}
+                  <ChevronRight aria-hidden="true" class="rt-change-chevron rt-dir-icon" />
+                </UiLink>
+              )}
+            </Show>
+          }
+        >
+          {(e) => <Money value={e().amount} class="rt-change-amount" />}
         </Show>
       </div>
-      <Show
-        when={open() !== null ? openInPlace() : undefined}
-        fallback={
-          <Show when={open() !== null && href()}>
-            {(link) => (
-              <UiLink class="rt-change-link" href={link()} aria-describedby={`${id}-summary`}>
-                {open()}
-              </UiLink>
-            )}
-          </Show>
-        }
-      >
-        {(openEntry) => (
-          <button
-            type="button"
-            class="rt-register-entry-button rt-change-link"
-            data-entry-id={props.change.subject.id}
-            aria-describedby={`${id}-summary`}
-            onClick={(event) =>
-              openEntry()(props.change.subject.id, props.change.summary, event.currentTarget)
-            }
-          >
-            {open()}
-          </button>
-        )}
-      </Show>
     </li>
   );
 }

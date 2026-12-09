@@ -14,8 +14,23 @@ const ownerKeyFile = process.env.RASTRATA_OWNER_KEY_FILE;
 // Off unless asked for: the book in a log (packages/booklog) instead of a file, for the hosting
 // experiments. The local product is the other branch and is not changed by it. See hosted.ts.
 const bookStore = process.env.RASTRATA_BOOK_STORE;
+const localWorkspaces = process.env.RASTRATA_LOCAL_WORKSPACES;
 
-if (bookStore) {
+if (localWorkspaces) {
+  const { startLocalMultiBusinessServer } = await import("./local-multi.ts");
+  const multi = await startLocalMultiBusinessServer({
+    directory: resolve(localWorkspaces),
+    port: Number(port),
+    ...(ownerKeyFile ? { ownerKey: loadOrCreateOwnerKey(ownerKeyFile) } : {}),
+  });
+  console.info(
+    `Rastrata local multi-business preview: ${multi.server.url} (${resolve(localWorkspaces)})`,
+  );
+  for (const signal of ["SIGINT", "SIGTERM"] as const)
+    process.on(signal, () => {
+      void multi.stop().then(() => process.exit(0));
+    });
+} else if (bookStore) {
   const { kindOf, parseBookStore, startHostedApplicationServer } = await import("./hosted.ts");
   const config = parseBookStore(bookStore);
   const control = process.env.RASTRATA_BOOK_CONTROL === "1";

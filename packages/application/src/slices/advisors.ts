@@ -1,12 +1,14 @@
 // One line per lane. Lanes edit their own folder, not this registry.
 import { calendarAdvisor } from "./calendar/advisor.ts";
 import { reconcileAdvisor } from "./reconcile/advisor.ts";
+import { schedulesAdvisor } from "./schedules/advisor.ts";
 import type { Advisor, AdvisorContext, PlanWarning } from "./types.ts";
 
 /** Consulted in this order each time a plan is prepared. */
 export const advisors: readonly (readonly [string, Advisor])[] = [
   ["calendar", calendarAdvisor],
   ["reconcile", reconcileAdvisor],
+  ["schedules", schedulesAdvisor],
 ];
 
 /** The most warnings a plan carries and the longest one, matching the contract. */

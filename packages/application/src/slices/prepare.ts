@@ -24,8 +24,13 @@ import { stripeStore } from "./stripe/store.ts";
 import { taxRuntime } from "./tax/store.ts";
 
 /** Make the tables of every slice that keeps any. Idempotent: a slice already at its latest step
- * does nothing. A slice added later must be added here (test/slices.test.ts checks that no
- * operation creates a table afterwards). */
+ * does nothing. A slice added later must be added here (test/local-options.test.ts checks that no
+ * read operation creates a table afterwards).
+ *
+ * Note: `schedules` (`app_schedule_meta`) and `consolidation` (`app_consolidation_groups`) are
+ * intentionally created lazily on first write (`schedules.create` / `consolidation.saveGroup`)
+ * while their read operations check `sqlite_master` without DDL, so opening or reading an existing
+ * schema-7 book during a rolling deploy never writes a schema-8 entry. */
 export function prepareSlices(service: ApplicationService): void {
   chartState(service);
   reconcileState(service);

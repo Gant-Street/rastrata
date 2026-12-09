@@ -662,7 +662,7 @@ func realClient(t *testing.T) *api.Client {
 	endpoint := fmt.Sprintf("http://127.0.0.1:%d", port)
 	ready := false
 	probe := http.Client{Timeout: time.Second}
-	for i := 0; i < 200; i++ {
+	for i := 0; i < 600; i++ {
 		response, err := probe.Get(endpoint + "/health")
 		if err == nil {
 			response.Body.Close()

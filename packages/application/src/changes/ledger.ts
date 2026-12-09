@@ -80,18 +80,18 @@ export function howCommitted(operation: string | null): string {
     case "operations.commit":
       return "";
     case "journal.post":
-      return "Entered by hand and posted";
+      return "Manual entry";
     case "inbox.post":
-      return "Posted after review";
+      return "From review";
     case "inbox.undo":
-      return "Sent back for review";
+      return "Returned to review";
     case "inbox.recategorize":
-      return "Moved to another account";
+      return "Recategorized";
     case "periods.commitYearEnd":
-      return "Closed as part of a year-end";
+      return "Year-end close";
     case "book.setup":
     case "book.configure":
-      return "Set up the book";
+      return "Book setup";
     default:
       return operation.startsWith("legacy.") ? "Committed from an older screen" : "";
   }
@@ -219,20 +219,20 @@ function configParts(revision: RevisionRecord): ConfigPart[] {
       parts.push({
         kind: "account.added",
         subject,
-        sentence: () => `Added the ${account.role} account ${code} ${name}.`,
+        sentence: () => `Added ${account.role} account ${code} ${name}.`,
       });
     } else if (!was.closedOn && account.closedOn) {
       parts.push({
         kind: "account.closed",
         subject,
         sentence: () =>
-          `Closed account ${code} ${name}, so nothing more can be posted to it from ${shortDate(account.closedOn as string)}.`,
+          `Closed account ${code} ${name} (effective ${shortDate(account.closedOn as string)}).`,
       });
     } else if (was.closedOn && !account.closedOn) {
       parts.push({
         kind: "account.reopened",
         subject,
-        sentence: () => `Reopened account ${code} ${name}, so entries can be posted to it again.`,
+        sentence: () => `Reopened account ${code} ${name}.`,
       });
     } else if (
       was.name !== account.name ||
@@ -247,7 +247,7 @@ function configParts(revision: RevisionRecord): ConfigPart[] {
         sentence: () =>
           was.name !== account.name
             ? `Renamed account ${code} from "${text(was.name, 120)}" to "${name}".`
-            : `Changed account ${code} ${name}.`,
+            : `Updated account ${code} ${name}.`,
       });
     }
   }
@@ -286,7 +286,7 @@ function configParts(revision: RevisionRecord): ConfigPart[] {
     parts.push({
       kind: "book.changed",
       subject: { kind: "book", id: "book" },
-      sentence: () => "The book's settings changed.",
+      sentence: () => "Updated book settings.",
     });
   return parts;
 }
@@ -399,6 +399,72 @@ export function partsOf(revision: RevisionRecord): LedgerPart[] {
     case "replaceConfiguration": {
       for (const [number, part] of configParts(revision).entries())
         make(number, part.kind, part.subject, (context) => part.sentence(context));
+      break;
+    }
+    case "createAllocationSchedule": {
+      make(
+        0,
+        "book.changed",
+        { kind: "book", id: "book" },
+        () => "Created a monthly allocation schedule.",
+      );
+      break;
+    }
+    case "recognizeScheduledAllocation": {
+      const booked = effectsOf(revision, "journal")[0]?.booked;
+      if (booked) {
+        const id = booked.journal.id as string;
+        make(
+          0,
+          "entry.posted",
+          { kind: "journal", id },
+          (context) => {
+            const entry = entryOf(context, booked);
+            return `Posted scheduled entry No. ${entry.number} on ${shortDate(entry.date)} for ${groupedAmount(entry.amount)}.`;
+          },
+          (context) => entryOf(context, booked),
+        );
+      } else {
+        make(
+          0,
+          "book.changed",
+          { kind: "book", id: "book" },
+          () => "Posted a scheduled allocation entry.",
+        );
+      }
+      break;
+    }
+    case "reviseAllocationSchedule": {
+      const booked = effectsOf(revision, "journal")[0]?.booked;
+      if (booked) {
+        const id = booked.journal.id as string;
+        make(
+          0,
+          "entry.posted",
+          { kind: "journal", id },
+          (context) => {
+            const entry = entryOf(context, booked);
+            return `Revised a schedule with adjustment No. ${entry.number} on ${shortDate(entry.date)} for ${groupedAmount(entry.amount)}.`;
+          },
+          (context) => entryOf(context, booked),
+        );
+      } else {
+        make(
+          0,
+          "book.changed",
+          { kind: "book", id: "book" },
+          () => "Revised a monthly allocation schedule.",
+        );
+      }
+      break;
+    }
+    case "compileConsolidation": {
+      make(
+        0,
+        "book.changed",
+        { kind: "book", id: "book" },
+        () => "Compiled a multi-company consolidation.",
+      );
       break;
     }
     default:

@@ -77,7 +77,7 @@ describe("who may say they have looked", () => {
     const refused = await accountant.call("changes.review", {});
     expect(refused.status).toBe(409);
     expect(refused.body.error.code).toBe("review_incomplete");
-    expect(refused.body.error.message).toMatch(/Who has access\) is shown only to the owner/);
+    expect(refused.body.error.message).toMatch(/Access\) is shown only to the owner/);
     expect(reviews().n).toBe(0);
     const listed = await m.owner.ok("changes.list", { pageSize: 1 });
     expect(listed.lastReview).toBeNull();
@@ -106,7 +106,7 @@ describe("what a review covers", () => {
     // Everything up to the review was looked at: the book has not changed since.
     expect(listed.changes).toEqual([]);
     expect(listed.count).toBe(0);
-    expect(listed.window.since).toMatch(/^your last review \(Apr 2, 2026\)$/);
+    expect(listed.window.since).toMatch(/^last review \(Apr 2, 2026\)$/);
     m.advance();
     await post(agent, "Agent entry after the look", "21.00");
     await post(m.owner, "Owner entry after the look", "22.00");

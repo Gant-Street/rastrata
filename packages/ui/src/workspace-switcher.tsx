@@ -30,7 +30,7 @@ export function WorkspaceSwitcher(props: {
   /** Switch to an existing ready workspace. */
   onSelect: (workspaceId: string) => void;
   /** Open the in-place dialog to create a new workspace. */
-  onCreate: () => void;
+  onCreate?: (() => void) | undefined;
   /** Optional link to the full workspace management view (`/start?choose=1`). */
   manageHref?: string | undefined;
 }): JSX.Element {
@@ -57,7 +57,7 @@ export function WorkspaceSwitcher(props: {
         }}
         onSelect={(detail) => {
           if (detail.value === "__create__") {
-            setTimeout(() => props.onCreate(), 0);
+            setTimeout(() => props.onCreate?.(), 0);
             return;
           }
           if (detail.value === "__manage__") return;
@@ -112,14 +112,16 @@ export function WorkspaceSwitcher(props: {
                 </Show>
               </ArkMenu.ItemGroup>
               <ArkMenu.Separator class="rt-ws-separator" />
-              <ArkMenu.Item value="__create__" class="rt-ws-item rt-ws-create">
-                <span class="rt-ws-item-check" aria-hidden="true">
-                  <Plus />
-                </span>
-                <span class="rt-ws-item-body">
-                  <span class="rt-ws-item-name">{words.create}</span>
-                </span>
-              </ArkMenu.Item>
+              <Show when={props.onCreate}>
+                <ArkMenu.Item value="__create__" class="rt-ws-item rt-ws-create">
+                  <span class="rt-ws-item-check" aria-hidden="true">
+                    <Plus />
+                  </span>
+                  <span class="rt-ws-item-body">
+                    <span class="rt-ws-item-name">{words.create}</span>
+                  </span>
+                </ArkMenu.Item>
+              </Show>
               <Show when={props.manageHref}>
                 {(href) => (
                   <ArkMenu.Item

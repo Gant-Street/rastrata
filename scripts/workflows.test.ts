@@ -90,3 +90,15 @@ test("every workflow declares explicit least-privilege permissions and never use
     );
   }
 });
+
+test("release-hosted rolls back by explicit digest rewrite and never runs git revert on a shallow checkout", () => {
+  const release = workflowFiles().find((file) => file.name === "release-hosted.yml");
+  // The public export strips private hosted CD workflows alongside deploy/hosted.
+  if (!release && !existsSync(join(ROOT, "deploy/hosted"))) return;
+  expect(release).toBeDefined();
+  const stripped = (release?.content ?? "").replace(/#.*$/gm, "");
+  expect(stripped).not.toMatch(/\bgit\s+revert\b/);
+  expect(stripped).toMatch(
+    /bump-platform-image\.ts "platform\/\$\{MANIFEST\}" "\$\{IMAGE\}" "\$\{PREVIOUS\}"/,
+  );
+});

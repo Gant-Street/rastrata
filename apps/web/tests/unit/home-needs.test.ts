@@ -673,15 +673,19 @@ test("changes by an agent and another person since the last look are one line th
   expect(row).toEqual({
     id: "changes",
     tone: "info",
-    text: "7 changes were made by others since you last looked: 5 by the agent weekly-run, 2 by an accountant.",
-    verb: "Look at them",
+    text: "7 unreviewed changes: 5 by weekly-run, 2 by Accountant.",
+    verb: "Review",
     href: "/changes",
   });
   const one = rows(homeFacts({ changes: made([weekly, 1]) }))[0];
-  expect(one?.text).toBe(
-    "1 change was made by others since you last looked: 1 by the agent weekly-run.",
-  );
-  expect(one?.verb).toBe("Look at it");
+  expect(one?.text).toBe("1 unreviewed change by weekly-run.");
+  expect(one?.verb).toBe("Review");
+  const macbook = rows(
+    homeFacts({
+      changes: made([{ kind: "agent", label: "Agent on MacBook-Pro", id: "tok_m" }, 24]),
+    }),
+  )[0];
+  expect(macbook?.text).toBe("24 unreviewed changes by Agent on MacBook-Pro.");
 });
 
 test("a person's own changes are not a need, and neither are ones nobody can say who made", () => {
@@ -699,7 +703,7 @@ test("a person's own changes are not a need, and neither are ones nobody can say
     ],
   });
   expect(rows(homeFacts({ changes: forAccountant }))[0]?.text).toBe(
-    "2 changes were made by others since you last looked: 2 by the owner.",
+    "2 unreviewed changes by Owner.",
   );
 });
 
@@ -712,7 +716,7 @@ test("only the first three makers are named, and the rest are counted", () => {
     [{ kind: "agent", label: "other", id: "tok_3" }, 1],
   );
   expect(rows(homeFacts({ changes: many }))[0]?.text).toBe(
-    "11 changes were made by others since you last looked: 4 by the agent weekly-run, 3 by the agent helper, 2 by an accountant, and 2 others.",
+    "11 unreviewed changes: 4 by weekly-run, 3 by helper, 2 by Accountant, and 2 others.",
   );
 });
 
@@ -932,4 +936,17 @@ test("Home Needs you carries calm trial progression for the billing owner withou
   expect(
     needsYou(busyFacts, standing({ daysLeft: 2, billingOwner: false })).rows.map((r) => r.id),
   ).toEqual(["review"]);
+
+  // Monthly schedule entries due sit under close priority: strictly after urgent billing and review.
+  const withSchedules = needsYou(busyFacts, standing({ daysLeft: 2 }), 3);
+  expect(withSchedules.rows.map((r) => r.id)).toEqual(["billing-trial", "review", "schedules-due"]);
+  expect(withSchedules.rows[2]).toEqual({
+    id: "schedules-due",
+    tone: "attention",
+    text: "3 monthly schedule entries are due.",
+    verb: "Review",
+    href: "/schedules",
+  });
+  // A member (read + draft only, no post permission) is never prompted to post scheduled entries.
+  expect(needsYou(homeFacts({ role: "member" }), null, 3).rows.map((r) => r.id)).toEqual([]);
 });

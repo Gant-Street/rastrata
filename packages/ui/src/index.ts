@@ -132,3 +132,5 @@ export * from "./shadow/index";
 export * from "./statements/index";
 export * from "./stripe/index";
 export * from "./tax/index";
+export * from "./schedules/index";
+export * from "./reports/consolidated-view";

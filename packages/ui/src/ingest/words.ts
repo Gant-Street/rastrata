@@ -13,7 +13,7 @@ const transactions = (count: number) =>
 export const words = {
   /** The page: one list of transactions with two views, what waits for review and everything in the books. */
   title: "Transactions",
-  importStatement: "Import a statement",
+  importStatement: "Import statement",
   rules: "Rules",
   countsLive: (counts: { toReview: number; ready: number }) =>
     counts.ready > 0
@@ -128,14 +128,14 @@ export const words = {
   // Empty states: only what is true
   newBookTitle: "Ready for your transactions",
   newBookBody:
-    "Connect a bank or import a statement, and new transactions will arrive here ready to categorize.",
+    "Connect a bank or card, or import a statement, and new transactions will arrive here ready to categorize.",
   /** Where the service keeps no bank connection: only the import is offered. */
   newBookBodyImportOnly:
     "Import a statement, and new transactions will arrive here ready to categorize.",
-  connectBank: "Connect a bank",
+  connectBank: "Connect account",
   caughtUpTitle: "All caught up",
   caughtUpBody:
-    "Every transaction has been reviewed. New ones appear automatically as your bank sends them or when you import a statement.",
+    "Every transaction has been reviewed. New ones appear automatically as they post or when you import a statement.",
   noMatchesTitle: "No matching transactions",
   noMatchesBody: "Try a different search, or clear the filters.",
   tabEmpty: {
@@ -383,7 +383,7 @@ export const words = {
 
   // Sources
   unmappedTitle: (count: number) =>
-    `${count} bank ${plural(count, "account is", "accounts are")} not in your books yet`,
+    `${count} connected ${plural(count, "account is", "accounts are")} not in your books yet`,
   unmappedBody: "Their transactions wait here until you choose where they go.",
   chooseSource: "Choose accounts",
   sourceDialogTitle: "Account in your books",

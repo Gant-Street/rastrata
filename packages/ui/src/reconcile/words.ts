@@ -8,7 +8,7 @@ const transactions = (count: number) => `${count} ${plural(count, "transaction",
 
 export const words = {
   // The page
-  pageLine: "Check an account against the statement your bank sent.",
+  pageLine: "Check an account against its statement.",
 
   // Columns and transactions
   date: "Date",
@@ -80,13 +80,14 @@ export const words = {
   startAction: "Reconcile an account",
   startTitle: "Reconcile an account",
   startTitleFor: (account: string) => `Reconcile ${account}`,
-  startIntro: "Enter the ending date and balance from your bank statement.",
+  startIntro: "Enter the ending date and balance from your statement.",
   account: "Account",
   required: "required",
   statementDate: "Statement end date",
   statementDateHint: "The last day the statement covers.",
   statementBalanceField: "Statement ending balance",
-  statementBalanceHint: "Use two decimal places; negative for an overdrawn bank account.",
+  statementBalanceHint:
+    "Enter the balance shown on your statement (negative if overdrawn or a credit balance).",
   start: "Start reconciling",
   starting: "Starting…",
   startErrors: "Check the statement details",
@@ -113,7 +114,7 @@ export const words = {
   continueDraft: "Continue",
   noAccountsTitle: "No accounts to reconcile yet",
   noAccountsBody:
-    "Import a statement or connect a bank, and its account is listed here to check against its statement.",
+    "Import a statement or connect an account, and it is listed here to check against its statement.",
   importStatement: "Import statement",
   unavailableTitle: "Reconciliation is unavailable",
   unavailableBody: "The accounts could not be read. Your books have not been changed.",

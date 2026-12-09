@@ -455,11 +455,17 @@ test("a payee's transactions are one click away, each leads to its entry, and th
   await shot(page, "sheet-payee-1440");
   // The address names the payee, so the sheet can be linked to.
   await expect(page).toHaveURL(/payee=/);
-  // Each date leads to the entry.
+  // Each date opens the entry in place, with a link to its full page.
   const first = sheet.getByRole("link", { name: /^Open the entry of / }).first();
   const entry = await first.getAttribute("href");
   expect(entry).toMatch(/^\/journal\/[^/]+$/);
   await first.click();
+  const entrySheet = page.getByRole("dialog").filter({
+    has: page.getByRole("link", { name: "Open full page" }),
+  });
+  await expect(entrySheet).toBeVisible();
+  await expect(page).toHaveURL(/payee=/);
+  await entrySheet.getByRole("link", { name: "Open full page" }).click();
   await expect(page).toHaveURL(new RegExp(`${entry?.replaceAll("/", "\\/")}`));
   await page.goBack();
   // Back on the report, the sheet is open again: the address said which payee.

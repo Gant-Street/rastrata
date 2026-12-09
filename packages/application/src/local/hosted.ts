@@ -40,8 +40,9 @@ export const APPLICATION_DERIVED = ["app_read_snapshots"] as const;
  * 6: the tables `banks_accounts` and `banks_held` (the banks slice: the accounts a bank connection has brought and where each is booked): a process that has not got
  *    them cannot replay an account being booked.
  * 7: the table `book_access` (the members slice: the book is read-only, because its workspace has no subscription): a process that has not got it cannot replay a book being made
- *    read-only. */
-export const APPLICATION_SCHEMA = 7;
+ *    read-only.
+ * 8: the tables `app_schedule_meta` (the schedules slice) and `app_consolidation_groups` (the consolidation slice). */
+export const APPLICATION_SCHEMA = 8;
 
 /** The header with which the process that serves the book tells the application who is calling, when it has checked that itself (a
  * member's signed token, the control plane's key). The application believes it only with the process's secret in it, a random value
