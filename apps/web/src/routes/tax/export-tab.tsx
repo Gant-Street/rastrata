@@ -4,6 +4,7 @@ import {
   TaxExportPanel,
   taxWords,
   zipFiles,
+  type PlainProblem,
   type TaxFormId,
   type TaxPackView,
 } from "@rastrata/ui";
@@ -16,7 +17,7 @@ import {
   type MealsPercent,
 } from "./controller";
 import { saveBytes, saveCsv } from "./download";
-import { failureText } from "./failure";
+import { failureText, taxProblem } from "./failure";
 
 type Preview = ApplicationOutputs["taxAdjustments.preview"];
 type Imported = ApplicationOutputs["taxAdjustments.import"];
@@ -43,11 +44,15 @@ export function ExportTab(props: {
   meals: Accessor<MealsPercent>;
   /** The revision of the books as the page last read them. */
   bookRevision: Accessor<string | undefined>;
+  /** A download refused for its year: open the year's field. */
+  onChooseYear?: (() => void) | undefined;
 }) {
   // ---- What goes out -----------------------------------------------------------------------------
   const [building, setBuilding] = createSignal<"cpa" | "pack" | "accountant" | null>(null);
   const [last, setLast] = createSignal<TaxPackView | null>(null);
-  const [failure, setFailure] = createSignal<string | undefined>();
+  const [failure, setFailure] = createSignal<PlainProblem | undefined>();
+  // The books do not cover the year asked for: the way forward is another year.
+  const [yearRefused, setYearRefused] = createSignal(false);
   const [message, setMessage] = createSignal("");
   const stale = () => {
     const built = last();
@@ -82,6 +87,7 @@ export function ExportTab(props: {
     if (taxYear === undefined || building() !== null) return;
     setBuilding(kind);
     setFailure(undefined);
+    setYearRefused(false);
     setMessage("");
     try {
       const built: TaxPackView =
@@ -94,7 +100,11 @@ export function ExportTab(props: {
       setLast(built);
     } catch (cause) {
       setFailure(
-        failureText(cause, kind === "cpa" ? taxWords.cpaPacketFailed : taxWords.packFailed),
+        taxProblem(cause, kind === "cpa" ? taxWords.cpaPacketFailed : taxWords.packFailed),
+      );
+      setYearRefused(
+        cause instanceof ApplicationRequestError &&
+          (cause.code === "calendar_not_configured" || cause.code === "tax_year_unsupported"),
       );
     } finally {
       setBuilding(null);
@@ -103,6 +113,7 @@ export function ExportTab(props: {
 
   function downloadTemplate() {
     setFailure(undefined);
+    setYearRefused(false);
     setMessage(
       taxWords.packSaved(
         saveCsv("adjusting-entries-template.csv", "text/csv; charset=utf-8", ADJUSTMENTS_TEMPLATE),
@@ -242,6 +253,7 @@ export function ExportTab(props: {
         ]}
         message={building() !== null && building() !== "cpa" ? taxWords.exporting : message()}
         failure={failure()}
+        onChooseYear={yearRefused() ? props.onChooseYear : undefined}
         pack={last()}
         stale={stale()}
       />

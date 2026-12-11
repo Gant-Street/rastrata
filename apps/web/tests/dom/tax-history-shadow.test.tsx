@@ -911,7 +911,7 @@ describe("Wave 3 & 4 polish: Tax", () => {
     expect(container.querySelector(".rt-tax-payeetable")).toBeNull();
     fireEvent.click(payees);
     await waitFor(() => expect(container.querySelector(".rt-tax-payeetable")).toBeTruthy());
-    expect(screen.getByRole("button", { name: "Make ACME DESIGN a vendor" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add a vendor: ACME DESIGN" })).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Add a vendor" }).length).toBeGreaterThan(0);
   });
 

@@ -25,15 +25,12 @@ test("each account is a cell: its name, the books' balance and one line, and the
   await expect(tiles(page)).toHaveCount(4);
   await expect(page.getByRole("heading", { level: 3 })).toHaveCount(4);
 
-  // What the bank says is said because it is not what the books hold, and what waits sits on its own line below.
+  // This account's other balance is a statement's, a figure from the past, so the tile leaves it out (only a bank
+  // feed's balance of today is said on a tile); what waits is its one line.
   const checking = tile(page, "Business checking");
   await expect(checking).toContainText(shown.money("20729.65"));
-  await expect(checking.locator(".rt-bank-tile-line")).toHaveText(
-    new RegExp(`^Bank says ${shown.money("21004.15").replace(".", "\\.")},\\s*8 to review$`),
-  );
-  const saidBox = await checking.locator(".rt-bank-tile-said").boundingBox();
-  const waitBox = await checking.locator(".rt-bank-tile-waiting").boundingBox();
-  expect(waitBox?.y).toBeGreaterThanOrEqual((saidBox?.y ?? 0) + (saidBox?.height ?? 0) - 1);
+  await expect(checking.locator(".rt-bank-tile-line")).toHaveText(/^8 to review$/);
+  await expect(checking.locator(".rt-bank-tile-said")).toHaveCount(0);
   await expect(checking.locator(".rt-acct-mark")).toHaveAttribute("data-mark-variant", "cash");
   const open = checking.getByRole("link", { name: "Business checking", exact: true });
   await expect(open).toHaveAttribute("href", "#account-acc_1000");

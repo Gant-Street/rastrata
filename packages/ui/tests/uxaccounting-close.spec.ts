@@ -127,7 +127,7 @@ test("a member who may not close sees what is left and who closes, and no button
   await expect(october).toContainText(
     "An owner or an administrator of the business closes the books.",
   );
-  await page.getByRole("tab", { name: "Closed months (9)" }).click();
+  await page.getByRole("tab", { name: "Closed months 9" }).click();
   await expect(page.getByRole("link", { name: "Closing report" })).toHaveCount(9);
   await expect(page.getByRole("button", { name: /^Reopen/ })).toHaveCount(0);
 });
@@ -136,7 +136,7 @@ test("closed months are a view with Reopen, which opens first when a close no lo
   page,
 }) => {
   await page.goto(story("ready-to-close"));
-  const tab = page.getByRole("tab", { name: "Closed months (9)" });
+  const tab = page.getByRole("tab", { name: "Closed months 9" });
   await expect(tab).toHaveAttribute("aria-selected", "false");
   await expect(page.getByRole("button", { name: "Reopen September 2026" })).toBeHidden();
   await tab.click();
@@ -149,7 +149,7 @@ test("closed months are a view with Reopen, which opens first when a close no lo
   await expect(page.getByRole("status").filter({ hasText: "Reopening period-9" })).toBeVisible();
 
   await page.goto(story("year-to-close-again"));
-  await expect(page.getByRole("tab", { name: "Closed months (12)" })).toHaveAttribute(
+  await expect(page.getByRole("tab", { name: "Closed months 12" })).toHaveAttribute(
     "aria-selected",
     "true",
   );
@@ -159,7 +159,7 @@ test("closed months are a view with Reopen, which opens first when a close no lo
   ).toContainText("Its close no longer matches the books");
 });
 
-const yearTab = (page: Page) => page.getByRole("tab", { name: "Fiscal year & history" });
+const yearTab = (page: Page) => page.getByRole("tab", { name: "Fiscal years" });
 
 test("the fiscal year is a view that says when the year ends, and holds the way into closing it", async ({
   page,

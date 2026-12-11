@@ -6,8 +6,10 @@ import {
   ImportLineTable,
   ImportReview,
   ImportSummary,
+  type ImportFailure,
   type ImportPreviewData,
   type ImportSampleFilter,
+  previewFailure,
 } from "../../src";
 import {
   agreeingPreview,
@@ -32,7 +34,7 @@ import { Frame } from "./frame";
 function Review(props: {
   preview: ImportPreviewData;
   refreshing?: boolean;
-  failed?: string;
+  failed?: ImportFailure;
   committing?: boolean;
   presetId?: string;
   /** Open the column editor, which a preview that was read without trouble leaves closed. */
@@ -64,6 +66,7 @@ function Review(props: {
           preview={props.preview}
           refreshing={props.refreshing}
           failed={props.failed}
+          onRetry={() => {}}
           committing={props.committing}
           filter={filter()}
           page={page()}
@@ -118,10 +121,39 @@ export const OfxWithSeveralAccounts: Story = { args: { preview: ofxPreview } };
 export const ManyLines: Story = { args: { preview: longPreview } };
 export const Refreshing: Story = { args: { preview: chasePreview, refreshing: true } };
 export const Committing: Story = { args: { preview: chasePreview, committing: true } };
+/** A failure as the service sends one: its code, and its text for programs. */
+const serviceFailure = (code: string, message: string) =>
+  Object.assign(new Error(message), { code, details: [] });
+
+/** Rastrata could not be reached: the file is fine, so the page says so alone and offers to ask again. */
 export const PreviewFailed: Story = {
   args: {
     preview: chasePreview,
-    failed: "The application could not be read. Nothing was imported.",
+    failed: previewFailure(serviceFailure("service_unavailable", "Service unavailable")),
+  },
+};
+
+/** The file itself is at fault: only then does the page say the file could not be read, and why. */
+export const PreviewFailedForTheFile: Story = {
+  args: {
+    preview: chasePreview,
+    failed: previewFailure(
+      serviceFailure(
+        "upload_not_found",
+        "That file is not stored, or was never uploaded. Upload it again.",
+      ),
+    ),
+  },
+};
+
+/** A code the page has no words for: one plain sentence, the service's text in a quiet Details fold, and a
+ * way to ask again. */
+export const PreviewFailedForAnUnknownReason: Story = {
+  args: {
+    preview: chasePreview,
+    failed: previewFailure(
+      serviceFailure("statement_parser_exhausted", "The statement parser ran out of memory."),
+    ),
   },
 };
 

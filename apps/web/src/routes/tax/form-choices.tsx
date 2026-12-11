@@ -21,7 +21,8 @@ const MEALS_ITEMS = [
 
 /** The two choices that decide what the worksheet (and the packs that carry it) is built from: which form
  * (the one the book's tax-line tags point at until a person chooses another), with where the form comes
- * from one help button away, and, for Schedule C, the share of business meals that goes on line 24b. They
+ * from one help button away, and, for Schedule C with an account on line 24b, the share of business meals
+ * that goes on that line. They
  * sit in the row of choices beside the year, so the table comes straight after them, and they are kept in
  * the address. */
 export function TaxFormChoices(props: {
@@ -32,6 +33,8 @@ export function TaxFormChoices(props: {
   /** Where the form the service read comes from: the IRS pages, with the day each was read. */
   sources: Accessor<readonly TaxSourceView[]>;
   meals: Accessor<MealsPercent>;
+  /** Whether an account is on line 24b: the share of meals is offered only when it changes a figure. */
+  mealsUsed: Accessor<boolean>;
   onForm: (form: TaxFormId) => void;
   onMeals: (meals: MealsPercent) => void;
 }) {
@@ -48,20 +51,22 @@ export function TaxFormChoices(props: {
         items={FORM_ITEMS}
         value={shownForm()}
         onChange={(value) => props.onForm(value as TaxFormId)}
+        aside={
+          props.sources().length > 0 ? (
+            <HelpTip topic={taxWords.formSources} title={taxWords.formSources}>
+              <TaxSourceList sources={props.sources()} />
+            </HelpTip>
+          ) : undefined
+        }
       />
-      <Show when={props.sources().length > 0}>
-        <HelpTip topic={taxWords.formSources} title={taxWords.formSources}>
-          <TaxSourceList sources={props.sources()} />
-        </HelpTip>
-      </Show>
-      <Show when={shownForm() === "scheduleC"}>
+      <Show when={shownForm() === "scheduleC" && props.mealsUsed()}>
         <SelectField
           label={taxWords.mealsLabel}
           items={MEALS_ITEMS}
           value={String(props.meals())}
           onChange={(value) => props.onMeals(value === "80" ? 80 : 50)}
+          aside={<HelpTip topic={taxWords.mealsLabel}>{taxWords.mealsHint}</HelpTip>}
         />
-        <HelpTip topic={taxWords.mealsLabel}>{taxWords.mealsHint}</HelpTip>
       </Show>
     </>
   );

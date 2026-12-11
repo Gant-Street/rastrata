@@ -39,7 +39,23 @@ export {
   InboxUncertain,
   type BulkAbilities,
 } from "./bulk";
-export { CategorizeDialog, PostDialog, ReasonDialog, SourceDialog } from "./dialogs";
+export {
+  CategorizeDialog,
+  PostDialog,
+  ReasonDialog,
+  SourceDialog,
+  SourceNameView,
+} from "./dialogs";
+export {
+  firstDayFor,
+  likelyFirst,
+  likelyKind,
+  likelyKindOf,
+  likelyPlace,
+  sourceName,
+  type NewAccountRequest,
+  type SourceName,
+} from "./new-account";
 export { InboxEmpty } from "./states";
 export {
   BankTileBand,
@@ -68,6 +84,15 @@ export { tileWords } from "./tile-words";
 export type { AccountChoiceItem } from "./bank-tile-types";
 export { parseAmount as parseInboxAmount } from "./cents";
 export { words as inboxWords } from "./words";
+export {
+  failureGroups,
+  failureSummary,
+  postRefusal,
+  type FailedRowFacts,
+  type FailureGroup,
+  type FailureSummary,
+  type InboxFailure,
+} from "./failures";
 export { emptyFilters as emptyInboxFilters } from "./types";
 export type {
   AcceptMode,

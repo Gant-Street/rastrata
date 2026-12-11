@@ -116,10 +116,11 @@ test("a statement is reconciled from the keyboard, finished, then voided with a 
   );
   await form.getByLabel("Statement end date").fill("2026-01-31");
   await form.getByLabel("Statement ending balance").click();
-  await page.keyboard.type("1209.9");
+  // A third decimal is a slip (1209.9 alone would be read as 1,209.90): it is refused, never rounded.
+  await page.keyboard.type("1209.905");
   await page.keyboard.press("Enter");
   await expect(form.getByRole("heading", { name: "Check the statement details" })).toBeVisible();
-  await expect(form.getByLabel("Statement ending balance")).toHaveValue("1209.9");
+  await expect(form.getByLabel("Statement ending balance")).toHaveValue("1209.905");
   // The statement shows 1,209.90: it leaves out the software subscription still outstanding.
   await form.getByLabel("Statement ending balance").fill("1209.90");
   await form.getByLabel("Statement ending balance").press("Enter");
@@ -377,7 +378,7 @@ test("a second window that changed the draft is a conflict, not a silent overwri
   await expect(other.getByText("All changes saved.")).toBeVisible();
   await page.getByRole("checkbox", { name: /Software subscription/ }).focus();
   await page.keyboard.press("Space");
-  await expect(page.getByText(/Your last change was not saved/)).toBeVisible();
+  await expect(page.getByText(/Your last tick was not saved/)).toBeVisible();
   // The screen shows what the service holds: the other window's choice.
   await expect(page.getByRole("checkbox", { name: /Invoice 1042 paid/ })).not.toBeChecked();
   await other.close();

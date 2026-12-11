@@ -11,6 +11,7 @@ import type {
   PayeeUnnamedView,
 } from "./types";
 import { words } from "./words";
+import { scrollEdges } from "../scroll-edges";
 
 /** An amount, or a dash where the row has none of it: most payees have money on one side only, and a
  * column of 0.00 hides the figures that matter. A screen reader still hears the amount. */
@@ -33,7 +34,12 @@ export function Figure(props: { value: string }): JSX.Element {
 /** A table that scrolls inside its own region when it is wider than the screen, so the page never does. */
 function Scroll(props: { label: string; children: JSX.Element }): JSX.Element {
   return (
-    <section class="rt-table-scroll" tabindex={0} aria-label={words.tableScroll(props.label)}>
+    <section
+      class="rt-table-scroll"
+      tabindex={0}
+      aria-label={words.tableScroll(props.label)}
+      ref={scrollEdges}
+    >
       {props.children}
     </section>
   );
@@ -123,7 +129,7 @@ export function PayeeTable(props: {
 }): JSX.Element {
   return (
     <Scroll label={words.payeesTitle}>
-      <table class="rt-table rt-payees-table">
+      <table class="rt-table rt-payees-table" data-pinned="">
         <caption class="rt-sr-only">{words.payeesTitle}</caption>
         <Head first={words.columnPayee} net />
         <tbody>

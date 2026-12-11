@@ -1,10 +1,10 @@
 import { For, Show } from "solid-js";
 import { Check, Minus, X } from "../icons";
-import { checkLabel, words } from "./words";
+import { checkLine, words } from "./words";
 import type { CheckView } from "./types";
 
-/** What was checked and what each check found. A status is a word and an icon, never colour alone;
- * the service's own message sits under the label because it carries the numbers and the reason. */
+/** What was checked and what each check found, one plain line each. A status is a word and an icon,
+ * never colour alone. The service's own message is not shown (see `checkLine`). */
 export function CheckList(props: { checks: readonly CheckView[]; label?: string }) {
   return (
     <ul class="rt-safe-checks" aria-label={props.label ?? words.checksTitle}>
@@ -23,8 +23,8 @@ export function CheckList(props: { checks: readonly CheckView[]; label?: string 
               </Show>
             </span>
             <span class="rt-safe-check-body">
-              <strong>
-                {checkLabel(check)}
+              <span>
+                {checkLine(check)}
                 <span class="rt-sr-only">
                   {": "}
                   {check.status === "passed"
@@ -33,7 +33,7 @@ export function CheckList(props: { checks: readonly CheckView[]; label?: string 
                       ? words.checkFailed
                       : words.checkSkipped}
                 </span>
-              </strong>
+              </span>
               <span class="rt-safe-check-word" aria-hidden="true">
                 {check.status === "passed"
                   ? words.checkPassed
@@ -41,7 +41,6 @@ export function CheckList(props: { checks: readonly CheckView[]; label?: string 
                     ? words.checkFailed
                     : words.checkSkipped}
               </span>
-              <small>{check.message}</small>
             </span>
           </li>
         )}

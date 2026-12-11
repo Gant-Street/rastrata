@@ -52,6 +52,20 @@ export default definePlugin({
 });
 ```
 
+## Amounts are `Money`
+
+Every amount is a `Money` value: a signed two-decimal string such as `"93.31"` or `"-5.00"`. TypeScript checks a literal where you write it, so `"93.3"` does not compile, and neither does a plain `string`. An amount computed at run time comes from a `money` helper, which does exact integer-cent arithmetic and never uses floating point.
+
+```ts
+money.fromCents(9331);              // "93.31" from integer cents (Stripe-style)
+money.fromMinorUnits(9331, "usd");  // the same, refusing zero-decimal currencies such as JPY
+money.parse(tx.amountText);         // a provider's "93.31", checked; "93.3" throws invalid_money
+money.add("93.31", "-5.00");        // "88.31"
+if (money.isMoney(value)) { ... }   // narrows a string to Money
+```
+
+`emit` still validates every amount at run time, so a plugin written in JavaScript gets the same check when it runs.
+
 ## Multi-leg payouts (`LedgerEvent`)
 
 Declare account `roles` in `manifest.roles` — TypeScript automatically infers `emit.event({ legs: [{ role }] })` so a typo in a role key is a compile error, and `emit.event()` verifies every entry balances to `0.00` to the cent.

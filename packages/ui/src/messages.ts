@@ -31,7 +31,6 @@ export const defaultMessages = {
     label: "Account",
     placeholder: "Search by name or code",
     show: "Show accounts",
-    choose: "Choose a posting account. Group accounts cannot receive entries.",
     unavailable: (_id?: string) => "Unavailable account. Choose a replacement account.",
     loading: "Loading accounts…",
     loadError: "Accounts could not be loaded. Try again.",
@@ -39,7 +38,10 @@ export const defaultMessages = {
     // The kit's picker (kit/account-picker.tsx) adds these.
     none: "There are no accounts yet.",
     create: "New account…",
-    chooseAny: "Choose an account.",
+    /** The entry that adds an account, once something was typed: it is added with that name. */
+    createNamed: (typed: string) => `Add "${typed}"`,
+    /** Nothing matches, where the entry under the words adds what was typed. */
+    noMatchNamed: (typed: string) => `No account called "${typed}".`,
     closed: "Closed account",
     /** The heading each kind of account is listed under. */
     headings: {

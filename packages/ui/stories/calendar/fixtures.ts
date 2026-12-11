@@ -1,12 +1,14 @@
-import type {
-  CalendarFiscalYear,
-  CalendarPeriod,
-  CalendarView,
-  PeriodHistoryEntry,
-  YearEndChecklistItem,
-  YearEndPlanView,
-  YearEndStatementsView,
-  YearEndStepView,
+import {
+  type CalendarFiscalYear,
+  type CalendarPeriod,
+  type CalendarView,
+  calendarWords,
+  type PeriodHistoryEntry,
+  plainProblem,
+  type YearEndChecklistItem,
+  type YearEndPlanView,
+  type YearEndStatementsView,
+  type YearEndStepView,
 } from "../../src";
 
 /** Fictional data only. An October fiscal year: fiscal year 2027 runs 2027-10-01 to 2028-09-30. */
@@ -299,12 +301,22 @@ export const planWithReclose: YearEndPlanView = {
   steps: monthSteps({ keep: 3, reclose: 2, warn: true }),
 };
 
+/** The books refused a step of the year-end, as the app says it (`toYearEndPlan`): by the refusal's code,
+ * with the period's name. The service's own words name the period by its id, and are never shown. */
 export const planInvalid: YearEndPlanView = {
   ...plan,
   valid: false,
   problems: [
-    "Fiscal period period-2027-06 is closed",
-    "The book changed after the plan was prepared. Prepare it again.",
+    plainProblem(
+      {
+        code: "fiscal_period_admission",
+        message: "Close requires one currently open fiscal period",
+      },
+      {
+        fallback: calendarWords.yearEndStepFailed("March 2028"),
+        words: calendarWords.yearEndProblems("close", "March 2028"),
+      },
+    ),
   ],
 };
 

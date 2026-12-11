@@ -4,6 +4,7 @@ import {
   type GuardedHttp,
   isPluginError,
   type LineAttachment,
+  type Money,
   money,
   type PendingLine,
   PluginError,
@@ -116,7 +117,7 @@ function parseIsoDate(iso: string | null | undefined): string | null {
 
 /** Convert Ramp's decimal dollar amount (positive = spend, negative = refund) into exact integer
  * cents in Rastrata's BankLine sign convention (negative = money out, positive = money in). */
-function rampAmountToBankLineMoney(amount: number | string, txId: string): string {
+function rampAmountToBankLineMoney(amount: number | string, txId: string): Money {
   let decimal: string;
   if (typeof amount === "string") {
     const trimmed = amount.trim();

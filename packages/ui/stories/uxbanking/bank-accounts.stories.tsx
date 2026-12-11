@@ -64,7 +64,58 @@ const justConnected: BankGroup = {
       ledger: null,
       review: null,
       balance: null,
-      question: { account: "Business savings", onYes: () => undefined, onNo: () => undefined },
+      choose: {
+        options: [
+          { value: "new", label: words.newAccount("Reserve 0960") },
+          { value: "acc_savings", label: "1010  Business savings 0960" },
+          { value: "acc_old", label: "1020  Old checking" },
+        ],
+        suggested: "acc_savings",
+        onSave: () => undefined,
+      },
+    },
+  ],
+};
+/** Two cards the bank names after the cardholder. One carries digits an account in the books has, and is chosen
+ * already; nothing tells the other apart, so nothing is chosen for it. */
+const cardOptions = (ending: string) => [
+  { value: "new", label: words.newAccount(`J. SMITH ${ending}`) },
+  { value: "acc_united", label: "2000  United Club Business 5134" },
+  { value: "acc_ink", label: "2010  Ink Business" },
+  { value: "acc_amex", label: "2030  Amex Business" },
+];
+const twoCards: BankGroup = {
+  institution: "Chase",
+  dateline: words.waiting,
+  accounts: [
+    {
+      id: "fca_5",
+      name: "J. SMITH",
+      ending: "5134",
+      ledger: null,
+      review: null,
+      balance: null,
+      actions,
+      choose: {
+        options: [...cardOptions("5134"), { value: "skip", label: words.skip }],
+        suggested: "acc_united",
+        hint: (value: string) => (value === "acc_united" ? "From Nov 12, 2026" : null),
+        onSave: () => undefined,
+      },
+    },
+    {
+      id: "fca_6",
+      name: "J. SMITH",
+      ending: "3441",
+      ledger: null,
+      review: null,
+      balance: null,
+      actions,
+      choose: {
+        options: [...cardOptions("3441"), { value: "skip", label: words.skip }],
+        suggested: "",
+        onSave: () => undefined,
+      },
     },
   ],
 };
@@ -98,8 +149,11 @@ type Story = StoryObj<typeof meta>;
 
 /** One bank, working: where each account goes in the books, what waits and what the books hold. */
 export const Working: Story = { args: { groups: [ramp] } };
-/** Just back from the bank: one account is in the books already; the other could be one the books hold, and asks. */
+/** Just back from the bank: one account is in the books already; the other is one the books hold, by its last
+ * digits, and that account is chosen already. */
 export const JustConnected: Story = { args: { groups: [justConnected] } };
+/** Two cards named after the cardholder: one is matched by its digits, the other waits for the person to choose. */
+export const TwoCards: Story = { args: { groups: [twoCards, ramp] } };
 /** A bank that wants the person to sign in again: its rule is orange, and it holds the one action. */
 export const NeedsSignIn: Story = { args: { groups: [chase, ramp] } };
 /** No bank yet: one sentence and the two ways to bring transactions in. */

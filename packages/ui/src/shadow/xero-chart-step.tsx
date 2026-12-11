@@ -1,9 +1,11 @@
+// biome-ignore-all lint/a11y/noRedundantRoles: on a phone each row is laid out as a block, and a table whose elements are not laid out as a table stops being read as one in Safari and older Chromium; the roles are said outright to keep it one
 import {
   createMemo,
   createSignal,
   createUniqueId,
   For,
   Index,
+  onCleanup,
   Show,
   type Accessor,
   type JSX,
@@ -18,6 +20,7 @@ import { SelectField } from "../select-field";
 import type { ChartStepView, MappingChoiceView, XeroAccountView } from "./xero-types";
 import { ColumnsRead, FileChoice, SkipUnreadable } from "./xero-file";
 import { xeroWords as words } from "./xero-words";
+import { scrollEdges } from "../scroll-edges";
 
 type GroupKey = "decide" | "likely" | "certain" | "left";
 const GROUP_KEYS: readonly GroupKey[] = ["decide", "likely", "certain", "left"];
@@ -75,12 +78,29 @@ function AccountRow(props: {
       ...props.choices.filter((choice) => !possible.has(choice.value)),
     ];
   };
+  // What to do about the row: shown under its name, and on a phone under its picker (one of the two is shown).
+  const hint = (where: "beside" | "under") => (
+    <>
+      <Show when={row().suggestion}>
+        <small class={`rt-xero-hint-${where}`}>
+          <bdi>{row().suggestion}</bdi>
+        </small>
+      </Show>
+      <For each={row().problems}>
+        {(problem) => (
+          <small class={`rt-xero-hint-${where}`}>
+            <bdi>{problem}</bdi>
+          </small>
+        )}
+      </For>
+    </>
+  );
   return (
-    <tr>
-      <th scope="row">
+    <tr role="row">
+      <th scope="row" role="rowheader">
         <bdi>{row().code}</bdi>
       </th>
-      <td>
+      <td role="cell" class="rt-xero-name">
         <bdi>{row().name}</bdi>{" "}
         <small>
           <bdi>{row().type}</bdi>
@@ -105,20 +125,9 @@ function AccountRow(props: {
             <Money value={row().balance as string} />
           </small>
         </Show>
-        <Show when={row().suggestion}>
-          <small>
-            <bdi>{row().suggestion}</bdi>
-          </small>
-        </Show>
-        <For each={row().problems}>
-          {(problem) => (
-            <small>
-              <bdi>{problem}</bdi>
-            </small>
-          )}
-        </For>
+        {hint("beside")}
       </td>
-      <td>
+      <td role="cell" class="rt-xero-pick">
         <SelectField
           class="rt-row-select"
           label={words.chooseFor(row().code)}
@@ -127,8 +136,9 @@ function AccountRow(props: {
           items={options()}
           onChange={props.onChoose}
         />
+        {hint("under")}
       </td>
-      <td>
+      <td role="cell" class="rt-xero-how">
         <ConfidenceTag row={row()} />
         <Show when={row().value !== ""}>
           {" "}
@@ -151,6 +161,18 @@ function GroupedAccounts(props: {
     GROUP_KEYS.filter((key) => props.rows.some((row) => groupOf(row) === key)),
   );
   const [chosen, setChosen] = createSignal<GroupKey | null>(null);
+  // Four long names do not fit a phone side by side: below 40rem (the styles' phone width) the groups are a
+  // list to choose from. The width is read as the table is made, so the first draw is the right one.
+  const narrowQuery =
+    typeof window !== "undefined" && window.matchMedia
+      ? window.matchMedia("(max-width: 40rem)")
+      : undefined;
+  const [narrow, setNarrow] = createSignal(narrowQuery?.matches ?? false);
+  if (narrowQuery) {
+    const change = (event: MediaQueryListEvent) => setNarrow(event.matches);
+    narrowQuery.addEventListener("change", change);
+    onCleanup(() => narrowQuery.removeEventListener("change", change));
+  }
   const shown = (): GroupKey => {
     const pick = chosen();
     return pick !== null && present().includes(pick) ? pick : (present()[0] ?? "decide");
@@ -169,27 +191,57 @@ function GroupedAccounts(props: {
   return (
     <Show when={present().length > 0}>
       <Show when={present().length > 1} fallback={<p class="rt-xero-group">{label(shown())}</p>}>
-        <div class="rt-xero-groups">
-          <Segment
+        <Show
+          when={narrow()}
+          fallback={
+            <div class="rt-xero-groups">
+              <Segment
+                label={words.chartTitle}
+                value={shown()}
+                options={present().map((key) => ({ value: key, label: label(key) }))}
+                onChange={setChosen}
+              />
+            </div>
+          }
+        >
+          <SelectField
+            class="rt-xero-groups-narrow"
             label={words.chartTitle}
+            hideLabel
             value={shown()}
-            options={present().map((key) => ({ value: key, label: label(key) }))}
-            onChange={setChosen}
+            items={present().map((key) => ({ value: key, label: label(key) }))}
+            onChange={(value) => setChosen(value as GroupKey)}
           />
-        </div>
+        </Show>
       </Show>
-      <section class="rt-table-scroll" tabindex="0" aria-label={GROUP_NAMES[shown()]}>
-        <table class="rt-table rt-xero-table">
+      <section
+        class="rt-table-scroll"
+        tabindex="0"
+        aria-label={GROUP_NAMES[shown()]}
+        ref={scrollEdges}
+      >
+        {/* On a phone each account is a block (xero.css): its code and name with how sure the match is beside
+            them, then its picker across the width, then what to do about it. The roles are said outright
+            because the table is then not laid out as one. */}
+        <table class="rt-table rt-xero-table rt-xero-mapping" role="table">
           <caption class="rt-sr-only">{GROUP_NAMES[shown()]}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{words.colXeroCode}</th>
-              <th scope="col">{words.colXeroName}</th>
-              <th scope="col">{words.colMapsTo}</th>
-              <th scope="col">{words.colHow}</th>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">
+                {words.colXeroCode}
+              </th>
+              <th scope="col" role="columnheader">
+                {words.colXeroName}
+              </th>
+              <th scope="col" role="columnheader">
+                {words.colMapsTo}
+              </th>
+              <th scope="col" role="columnheader">
+                {words.colHow}
+              </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             <Index each={rows()}>
               {(row) => (
                 <AccountRow

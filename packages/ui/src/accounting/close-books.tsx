@@ -438,7 +438,8 @@ export function CloseTabs(props: {
       ? [
           {
             value: "closed",
-            label: w.tabs.closed(props.closedCount, props.unit),
+            label: w.tabs.closed(props.unit),
+            count: props.closedCount,
             content: closed(),
           },
         ]

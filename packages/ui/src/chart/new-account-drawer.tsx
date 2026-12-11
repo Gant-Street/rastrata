@@ -1,10 +1,12 @@
-import { createEffect, createMemo, createSignal, For, Show, type JSX } from "solid-js";
+import { createEffect, createMemo, createSignal, For, on, Show, type JSX } from "solid-js";
 import { chartWords } from "../accounting/chart-words";
+import { Refusal } from "../accounting/reverse-dialog";
 import { Button } from "../button";
 import { Dialog } from "../dialog";
 import { Details } from "../kit/details";
 import { Notice } from "../notice";
 import { DateField } from "../date-field";
+import type { PlainProblem } from "../problem-words";
 import { TextField } from "../text-field";
 import { ACCOUNT_KINDS, type AccountKind, kindFacts } from "./account-kinds";
 import {
@@ -27,13 +29,22 @@ export interface NewAccountDrawerProps {
   taxLines: (role: string) => readonly { value: string; label: string }[];
   /** The code the form offers for the kind chosen (said in the hint). */
   suggestedCode: string;
+  /** `review`: the service has something to say first (a warning, or why it cannot be added). The fields
+   * stay open in review: an edit is a new request, and the host drops what was said about the old one. */
   stage: "compose" | "working" | "review";
   /** What the service says to read before the account is added; it waits for a decision. */
   warnings: readonly string[];
   /** Why the service refused it. */
-  problems: readonly string[];
+  problems: readonly (string | PlainProblem)[];
+  /** What the service refused, said on the field it is about (a code already used, a date in a closed
+   * month). Adding waits until the field is changed. */
+  faults?:
+    | { readonly code?: string | undefined; readonly effectiveOn?: string | undefined }
+    | undefined;
+  /** A warning is about the start date, which is under Advanced: the fold opens so it can be changed. */
+  dateWarned?: boolean | undefined;
   /** A failure with no plan to read (the request could not be made). */
-  error?: string | undefined;
+  error?: string | PlainProblem | undefined;
   /** A request was sent and not answered: it is resumed, never replaced. */
   uncertain?: boolean | undefined;
   onResume?: (() => void) | undefined;
@@ -58,7 +69,8 @@ const CLASS_NAMES: Readonly<Record<string, string>> = {
 /** "New account": a drawer that asks for a name, a type in plain English and a code (offered), and holds the
  * rest under Advanced. The form is the review: its footer says what adding will do ("This adds 6300 Software
  * as an Expense, starting Mar 21, 2026") and its button does it. The ledger may still have something to say
- * (an account already used, a date it cannot take); that is read here, and the person decides. */
+ * (an account already used, a date it cannot take); that is read here, and the person decides. A refusal
+ * leaves every field open: the field it is about says why, and the button waits until it is changed. */
 export function NewAccountDrawer(props: NewAccountDrawerProps): JSX.Element {
   const w = chartWords.add;
   const v = () => props.values;
@@ -66,6 +78,11 @@ export function NewAccountDrawer(props: NewAccountDrawerProps): JSX.Element {
   const review = () => props.stage === "review";
   const locked = () => working() || review();
   const problems = createMemo(() => newAccountProblems(v(), props.accounts));
+  /** The first field the service refused, if any. */
+  const faulted = () =>
+    props.faults?.code ? "new-account-code" : props.faults?.effectiveOn ? "new-account-date" : null;
+  /** The request cannot go as it is: the button keeps its first name and waits for an edit. */
+  const refused = () => (review() && props.problems.length > 0) || faulted() !== null;
   // Said after the first try, then kept up to date as the fields are fixed.
   const [asked, setAsked] = createSignal(false);
   const [advancedOpen, setAdvancedOpen] = createSignal(false);
@@ -75,9 +92,23 @@ export function NewAccountDrawer(props: NewAccountDrawerProps): JSX.Element {
       setAdvancedOpen(false);
     }
   });
+  // What the service said about a field under Advanced opens it; the cursor goes to the field refused.
+  createEffect(() => {
+    if (props.faults?.effectiveOn || props.dateWarned) setAdvancedOpen(true);
+  });
+  createEffect(
+    on(faulted, (id) => {
+      if (id) queueMicrotask(() => document.getElementById(id)?.focus());
+    }),
+  );
   const dirty = () => v().name.trim() !== "" || review();
   let nameInput: HTMLInputElement | undefined;
   const submit = () => {
+    const fault = faulted();
+    if (fault) {
+      document.getElementById(fault)?.focus();
+      return;
+    }
     const found = problems();
     if (hasAccountProblems(found)) {
       setAsked(true);
@@ -93,7 +124,8 @@ export function NewAccountDrawer(props: NewAccountDrawerProps): JSX.Element {
     props.onSubmit();
   };
   const said = (field: "name" | "code" | "effectiveOn") =>
-    asked() ? problems()[field] : undefined;
+    (asked() ? problems()[field] : undefined) ??
+    (field === "name" ? undefined : props.faults?.[field]);
   return (
     <Dialog
       open={props.open}
@@ -105,7 +137,10 @@ export function NewAccountDrawer(props: NewAccountDrawerProps): JSX.Element {
       onOpenChange={(open) => {
         if (!open && !working()) props.onCancel();
       }}
-      initialFocusEl={() => nameInput ?? null}
+      initialFocusEl={() => {
+        const fault = faulted();
+        return (fault ? document.getElementById(fault) : null) ?? nameInput ?? null;
+      }}
       {...(props.returnFocus ? { finalFocusEl: props.returnFocus } : {})}
       footer={
         <div class="rt-account-drawer-foot">
@@ -116,24 +151,13 @@ export function NewAccountDrawer(props: NewAccountDrawerProps): JSX.Element {
               disabled={working()}
               onClick={props.onCancel}
             />
-            <Show
-              when={review()}
-              fallback={
-                <Button
-                  label={w.submit}
-                  pending={working()}
-                  pendingLabel={w.working}
-                  disabled={props.uncertain === true}
-                  onClick={submit}
-                />
-              }
-            >
-              <Button
-                label={w.confirm}
-                disabled={props.problems.length > 0 || props.uncertain === true}
-                onClick={props.onConfirm}
-              />
-            </Show>
+            <Button
+              label={review() && !refused() ? w.confirm : w.submit}
+              pending={working()}
+              pendingLabel={w.working}
+              disabled={props.uncertain === true || refused()}
+              onClick={() => (review() ? props.onConfirm() : submit())}
+            />
           </div>
         </div>
       }
@@ -158,7 +182,7 @@ export function NewAccountDrawer(props: NewAccountDrawerProps): JSX.Element {
           required
           maxLength={120}
           autocomplete="off"
-          disabled={locked()}
+          disabled={working()}
           value={v().name}
           onInput={(event) => props.onChange({ name: event.currentTarget.value })}
           {...(said("name") ? { error: said("name") as string } : {})}
@@ -168,7 +192,7 @@ export function NewAccountDrawer(props: NewAccountDrawerProps): JSX.Element {
           label={w.type}
           hint={chartWords.kindHints[v().kind] ?? ""}
           value={v().kind}
-          disabled={locked()}
+          disabled={working()}
           items={ACCOUNT_KINDS.map((kind) => ({
             value: kind,
             label: chartWords.kinds[kind] ?? kind,
@@ -182,7 +206,7 @@ export function NewAccountDrawer(props: NewAccountDrawerProps): JSX.Element {
           maxLength={20}
           autocomplete="off"
           spellcheck={false}
-          disabled={locked()}
+          disabled={working()}
           value={v().code}
           onInput={(event) => props.onChange({ code: event.currentTarget.value })}
           {...(said("code") ? { error: said("code") as string } : {})}
@@ -192,7 +216,7 @@ export function NewAccountDrawer(props: NewAccountDrawerProps): JSX.Element {
             id="new-account-tax-line"
             label={w.taxLine}
             value={v().taxLine}
-            disabled={locked()}
+            disabled={working()}
             items={[{ value: "", label: w.noTaxLine }, ...props.taxLines(kindFacts(v().kind).role)]}
             onChange={(taxLine) => props.onChange({ taxLine })}
           />
@@ -203,7 +227,7 @@ export function NewAccountDrawer(props: NewAccountDrawerProps): JSX.Element {
               id="new-account-parent"
               label={w.parent}
               value={v().parentId}
-              disabled={locked()}
+              disabled={working()}
               items={[
                 { value: "", label: w.parentNone },
                 ...props.accounts.map((account) => ({
@@ -218,7 +242,7 @@ export function NewAccountDrawer(props: NewAccountDrawerProps): JSX.Element {
                 id="new-account-cash-flow"
                 label={w.cashFlow}
                 value={v().cashFlowClass || (kindFacts(v().kind).cashFlowClass ?? "")}
-                disabled={locked()}
+                disabled={working()}
                 items={[
                   { value: "", label: w.notSet },
                   ...CLASSES.filter(
@@ -232,7 +256,7 @@ export function NewAccountDrawer(props: NewAccountDrawerProps): JSX.Element {
               id="new-account-date"
               label={w.effective}
               required
-              disabled={locked()}
+              disabled={working()}
               value={v().effectiveOn}
               onChange={(value) => props.onChange({ effectiveOn: value })}
               {...(said("effectiveOn") ? { error: said("effectiveOn") as string } : {})}
@@ -250,14 +274,20 @@ export function NewAccountDrawer(props: NewAccountDrawerProps): JSX.Element {
       <Show when={props.problems.length > 0}>
         <Notice title={w.problemTitle} tone="problem" role="alert">
           <ul>
-            <For each={props.problems}>{(problem) => <li>{problem}</li>}</For>
+            <For each={props.problems}>
+              {(problem) => (
+                <li>
+                  <Refusal problem={problem} />
+                </li>
+              )}
+            </For>
           </ul>
         </Notice>
       </Show>
       <Show when={!props.uncertain ? props.error : undefined}>
         {(message) => (
           <Notice title={w.problemTitle} tone="problem" role="alert">
-            <p>{message()}</p>
+            <Refusal problem={message()} block />
           </Notice>
         )}
       </Show>

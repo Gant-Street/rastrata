@@ -1,6 +1,14 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { ExportMenu, TaxReadiness, TaxYearBar } from "../../src";
-import { allClear, checks, normalMidYear } from "./fixtures";
+import {
+  ExportMenu,
+  HelpTip,
+  SelectField,
+  TaxReadiness,
+  TaxSourceList,
+  TaxYearBar,
+  taxWords,
+} from "../../src";
+import { allClear, checks, normalMidYear, scheduleCSources } from "./fixtures";
 import { Frame } from "./frame";
 
 const meta = {
@@ -103,6 +111,52 @@ export const YearBar: Story = {
           />
         }
       />
+    </Frame>
+  ),
+};
+
+/** The row of choices as the tax page draws it: the year, the form with where it comes from one help button away
+ * beside its label, the share of business meals with its own help button, and Export. On a phone each choice takes
+ * a row and its help button stays beside its label. */
+export const YearBarWithFormChoices: Story = {
+  name: "Year bar: the form and business meals, each help button beside its label",
+  render: () => (
+    <Frame>
+      <TaxYearBar
+        years={[2025, 2026]}
+        year={2026}
+        onYear={noop}
+        actions={
+          <ExportMenu
+            label="Export"
+            actions={[{ id: "worksheet", label: "Worksheet (CSV)", onSelect: noop }]}
+          />
+        }
+      >
+        <SelectField
+          label={taxWords.formLabel}
+          items={[
+            { value: "scheduleC", label: taxWords.formScheduleC },
+            { value: "form1120S", label: taxWords.form1120S },
+            { value: "form1065", label: taxWords.form1065 },
+          ]}
+          value="scheduleC"
+          aside={
+            <HelpTip topic={taxWords.formSources} title={taxWords.formSources}>
+              <TaxSourceList sources={scheduleCSources} />
+            </HelpTip>
+          }
+        />
+        <SelectField
+          label={taxWords.mealsLabel}
+          items={[
+            { value: "50", label: taxWords.meals50 },
+            { value: "80", label: taxWords.meals80 },
+          ]}
+          value="50"
+          aside={<HelpTip topic={taxWords.mealsLabel}>{taxWords.mealsHint}</HelpTip>}
+        />
+      </TaxYearBar>
     </Frame>
   ),
 };

@@ -3,6 +3,8 @@
  * Line shapes (`BankLine`, `LedgerEvent`, `BalanceCheck`) are wire-compatible with Rastrata's
  * ingestion pipeline (`packages/application/src/ingest-types.ts`). */
 
+import type { Money } from "./money.ts";
+
 export type PluginCapability = "ingest";
 
 export type AccountRoleKind = "asset" | "liability" | "equity" | "income" | "expense";
@@ -165,13 +167,13 @@ export interface BankLine extends LineOrigin {
   /** YYYY-MM-DD */
   readonly postedOn: string;
   /** Signed two-decimal string. Positive is money into the account. */
-  readonly amount: string;
+  readonly amount: Money;
   /** ISO 4217 currency code, e.g. "USD". */
   readonly currency: string;
   readonly description: string;
   readonly counterparty?: string;
   readonly reference?: string;
-  readonly runningBalance?: string;
+  readonly runningBalance?: Money;
   /** Optional provider memo, cardholder note, or OCR summary carried onto the posted entry. */
   readonly memo?: string;
   /** Optional content-addressed receipt/invoice attachments carried onto the posted entry. */
@@ -181,7 +183,7 @@ export interface BankLine extends LineOrigin {
 export interface EventLeg<Role extends string = string> {
   readonly role: Role;
   /** Signed from the book's view: positive is a debit, negative is a credit. All legs sum to 0.00. */
-  readonly amount: string;
+  readonly amount: Money;
   readonly memo?: string;
 }
 
@@ -192,7 +194,7 @@ export interface LedgerEvent<Role extends string = string> extends LineOrigin {
   readonly eventOn: string;
   readonly summary: string;
   readonly currency: string;
-  readonly amount?: string;
+  readonly amount?: Money;
   readonly legs: readonly EventLeg<Role>[];
   readonly links?: Readonly<Record<string, string>>;
   readonly coveredBy?: string;
@@ -210,7 +212,7 @@ export interface PendingLine {
   /** YYYY-MM-DD */
   readonly date: string;
   /** Signed two-decimal string. Negative is money out, positive is money in. */
-  readonly amount: string;
+  readonly amount: Money;
   /** ISO 4217 currency code, e.g. "USD". */
   readonly currency: string;
   readonly description: string;
@@ -221,7 +223,7 @@ export interface PendingLineInput {
   readonly accountKey: string;
   readonly providerId: string;
   readonly date: string;
-  readonly amount: string;
+  readonly amount: Money;
   readonly currency: string;
   readonly description: string;
   readonly counterparty?: string;
@@ -232,7 +234,7 @@ export interface BalanceCheck {
   /** YYYY-MM-DD */
   readonly asOf: string;
   /** Signed two-decimal string, positive for a debit balance. */
-  readonly balance: string;
+  readonly balance: Money;
 }
 
 export interface OfferedAccount {
@@ -293,12 +295,12 @@ export interface BankLineInput {
   readonly accountKey: string;
   readonly providerId?: string;
   readonly postedOn: string;
-  readonly amount: string;
+  readonly amount: Money;
   readonly currency: string;
   readonly description: string;
   readonly counterparty?: string;
   readonly reference?: string;
-  readonly runningBalance?: string;
+  readonly runningBalance?: Money;
   readonly memo?: string;
   readonly attachments?: readonly LineAttachment[];
   readonly rawIndex?: number;
@@ -311,7 +313,7 @@ export interface LedgerEventInput<Role extends string> {
   readonly eventOn: string;
   readonly summary: string;
   readonly currency: string;
-  readonly amount?: string;
+  readonly amount?: Money;
   readonly legs: readonly EventLeg<Role>[];
   readonly links?: Readonly<Record<string, string>>;
   readonly coveredBy?: string;

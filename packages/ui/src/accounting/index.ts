@@ -1,7 +1,12 @@
 // Components for the accounting lane (Transactions, the entry, the Chart of accounts and its register,
 // Close the books). The register and the inspector are in ../journal-register.tsx and
 // ../entry-inspector.tsx, where the core UI already exports them.
-export { ReverseDialog, type ReverseDialogProps, type ReverseStage } from "./reverse-dialog";
+export {
+  dateFault,
+  ReverseDialog,
+  type ReverseDialogProps,
+  type ReverseStage,
+} from "./reverse-dialog";
 export { registerActionsId, RowMenu } from "./row-menu";
 export { accountingWords } from "./words";
 export { EntryBar, type EntryBarProps } from "./entry-bar";

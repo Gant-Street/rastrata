@@ -14,6 +14,7 @@ import { formatCount } from "./format";
 import { ChevronDown } from "./icons";
 import { UiLink } from "./kit/link";
 import type { NavLinkEntry, NavTab } from "./nav-types";
+import { scrollEdges } from "./scroll-edges";
 
 export interface TabLinkExtras {
   readonly class: string;
@@ -118,7 +119,12 @@ export function SectionTabs(props: {
   const [opened, setOpened] = createSignal(false);
   createEffect(on(here, () => setOpened(false), { defer: true }));
   const list = (): JSX.Element => (
-    <ul ref={row}>
+    <ul
+      ref={(element) => {
+        row = element;
+        scrollEdges(element);
+      }}
+    >
       <Index each={props.tabs}>
         {(tab, index) => (
           <>

@@ -1,3 +1,4 @@
+// biome-ignore-all lint/a11y/noRedundantRoles: on a phone each vendor and payee is laid out as a card, and a table whose elements are not laid out as a table stops being read as one in Safari and older Chromium; the roles are said outright to keep it one
 import { createEffect, createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import { CheckField } from "../accounting-controls";
 import { Button } from "../button";
@@ -8,6 +9,7 @@ import { UiLink } from "../kit/link";
 import { Money } from "../money";
 import { Notice, Status } from "../notice";
 import { ReportBusy } from "../reports/report-state";
+import { scrollEdges } from "../scroll-edges";
 import { Segment } from "../segment";
 import type {
   TaxPayeeRowView,
@@ -142,8 +144,8 @@ function VendorRow(props: {
 }) {
   const vendor = () => props.row.vendor;
   return (
-    <tr data-attention={props.row.attention.length > 0 ? "" : undefined}>
-      <th scope="row">
+    <tr role="row" data-attention={props.row.attention.length > 0 ? "" : undefined}>
+      <th scope="row" role="rowheader">
         <button
           type="button"
           class="rt-tax-linkbutton"
@@ -176,8 +178,10 @@ function VendorRow(props: {
           )}
         </Show>
       </th>
-      <td>{REPORTING_WORD[vendor().reporting]}</td>
-      <td>
+      <td role="cell" data-heading={words.vendorReporting}>
+        {REPORTING_WORD[vendor().reporting]}
+      </td>
+      <td role="cell" data-heading={words.vendorW9}>
         {W9_WORD[vendor().w9]}
         <Show when={vendor().w9On}>
           {(date) => (
@@ -188,16 +192,20 @@ function VendorRow(props: {
           )}
         </Show>
       </td>
-      <td class="rt-number">
+      <td role="cell" class="rt-number" data-cell="counted">
         <Money value={props.row.counted} />
       </td>
-      <td class="rt-number">
+      <td role="cell" class="rt-number" data-heading={words.vendorCard}>
         <Money value={props.row.card} />
       </td>
-      <td class="rt-number">
+      <td role="cell" class="rt-number" data-heading={words.vendorOther}>
         <Money value={props.row.other} />
       </td>
-      <td>
+      <td
+        role="cell"
+        data-cell="needs"
+        data-empty={props.row.attention.length === 0 ? "" : undefined}
+      >
         <Show when={props.row.attention.length > 0} fallback={<span class="rt-hint">—</span>}>
           <ul class="rt-tax-attention">
             <For each={props.row.attention}>
@@ -216,26 +224,30 @@ function VendorRow(props: {
 
 function PayeeRow(props: { row: TaxPayeeRowView; onMake: (payee: string) => void }) {
   return (
-    <tr>
-      <th scope="row">
+    <tr role="row">
+      <th scope="row" role="rowheader">
         <span class="rt-tax-payee">{props.row.payee}</span>
         <Show when={props.row.ambiguous}>
           {" "}
           <small>{words.payeeAmbiguous}</small>
         </Show>
       </th>
-      <td class="rt-number">{formatCount(props.row.payments)}</td>
-      <td>{formatDateRange(props.row.firstOn, props.row.lastOn)}</td>
-      <td class="rt-number">
+      <td role="cell" class="rt-number" data-heading={words.payeePayments}>
+        {formatCount(props.row.payments)}
+      </td>
+      <td role="cell" data-heading={words.payeeDates}>
+        {formatDateRange(props.row.firstOn, props.row.lastOn)}
+      </td>
+      <td role="cell" class="rt-number" data-cell="counted">
         <Money value={props.row.counted} />
       </td>
-      <td class="rt-number">
+      <td role="cell" class="rt-number" data-heading={words.vendorCard}>
         <Money value={props.row.card} />
       </td>
-      <td class="rt-number">
+      <td role="cell" class="rt-number" data-heading={words.vendorOther}>
         <Money value={props.row.other} />
       </td>
-      <td>
+      <td role="cell" data-cell="add">
         <Button
           variant="quiet"
           size="sm"
@@ -366,26 +378,35 @@ export function TaxVendorsView(props: {
                 class="rt-table-scroll"
                 tabindex={0}
                 aria-label={words.tableScroll(words.vendorsList)}
+                ref={scrollEdges}
               >
-                <table class="rt-table rt-tax-vendortable">
-                  <thead>
-                    <tr>
-                      <th scope="col">{words.vendorColumn}</th>
-                      <th scope="col">{words.vendorReporting}</th>
-                      <th scope="col">{words.vendorW9}</th>
-                      <th scope="col" class="rt-number">
+                <table class="rt-table rt-tax-vendortable" role="table">
+                  <thead role="rowgroup">
+                    <tr role="row">
+                      <th scope="col" role="columnheader">
+                        {words.vendorColumn}
+                      </th>
+                      <th scope="col" role="columnheader">
+                        {words.vendorReporting}
+                      </th>
+                      <th scope="col" role="columnheader">
+                        {words.vendorW9}
+                      </th>
+                      <th scope="col" role="columnheader" class="rt-number">
                         {words.vendorCounted}
                       </th>
-                      <th scope="col" class="rt-number">
+                      <th scope="col" role="columnheader" class="rt-number">
                         {words.vendorCard}
                       </th>
-                      <th scope="col" class="rt-number">
+                      <th scope="col" role="columnheader" class="rt-number">
                         {words.vendorOther}
                       </th>
-                      <th scope="col">{words.vendorAttention}</th>
+                      <th scope="col" role="columnheader">
+                        {words.vendorAttention}
+                      </th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody role="rowgroup">
                     <For each={props.data.vendors}>
                       {(row) => (
                         <VendorRow
@@ -405,30 +426,35 @@ export function TaxVendorsView(props: {
               class="rt-table-scroll"
               tabindex={0}
               aria-label={words.tableScroll(words.payeesTab(props.data.payees.length))}
+              ref={scrollEdges}
             >
-              <table class="rt-table rt-tax-payeetable">
-                <thead>
-                  <tr>
-                    <th scope="col">{words.payeeColumn}</th>
-                    <th scope="col" class="rt-number">
+              <table class="rt-table rt-tax-payeetable" role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th scope="col" role="columnheader">
+                      {words.payeeColumn}
+                    </th>
+                    <th scope="col" role="columnheader" class="rt-number">
                       {words.payeePayments}
                     </th>
-                    <th scope="col">{words.payeeDates}</th>
-                    <th scope="col" class="rt-number">
+                    <th scope="col" role="columnheader">
+                      {words.payeeDates}
+                    </th>
+                    <th scope="col" role="columnheader" class="rt-number">
                       {words.vendorCounted}
                     </th>
-                    <th scope="col" class="rt-number">
+                    <th scope="col" role="columnheader" class="rt-number">
                       {words.vendorCard}
                     </th>
-                    <th scope="col" class="rt-number">
+                    <th scope="col" role="columnheader" class="rt-number">
                       {words.vendorOther}
                     </th>
-                    <th scope="col">
+                    <th scope="col" role="columnheader">
                       <span class="rt-sr-only">{words.vendorAdd}</span>
                     </th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   <For each={props.data.payees}>
                     {(row) => <PayeeRow row={row} onMake={props.onMakeVendor} />}
                   </For>

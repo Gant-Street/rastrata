@@ -10,6 +10,7 @@ import type { AccountStatusRow, ReconciliationRow } from "./types";
 import { words } from "./words";
 import { formatDate, formatMoney } from "../format";
 import { DateValue } from "../date-value";
+import { scrollEdges } from "../scroll-edges";
 
 type ListState = "ready" | "loading" | "error";
 
@@ -80,7 +81,7 @@ export function ReconcileStatusTable(props: {
             </EmptyState>
           }
         >
-          <div class="rt-table-scroll">
+          <div class="rt-table-scroll" ref={scrollEdges}>
             <table class="rt-table">
               <caption class="rt-sr-only">{words.statusCaption}</caption>
               <thead>
@@ -232,7 +233,7 @@ export function ReconcileHistory(props: {
             </EmptyState>
           }
         >
-          <div class="rt-table-scroll">
+          <div class="rt-table-scroll" ref={scrollEdges}>
             <table class="rt-table">
               <caption class="rt-sr-only">{words.historyCaption}</caption>
               <thead>

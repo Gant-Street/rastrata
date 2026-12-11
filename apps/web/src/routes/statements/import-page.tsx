@@ -3,6 +3,7 @@ import {
   AccountPicker,
   Button,
   EmptyState,
+  ImportFailureNotice,
   ImportFileDrop,
   ImportHistoryList,
   type ImportHistoryRow,
@@ -318,9 +319,9 @@ export function ImportPage() {
               </p>
             </Show>
             <Show when={!controller.shown() && controller.failed()}>
-              <Notice title={words.previewFailed} tone="error" role="alert">
-                {controller.failed()}
-              </Notice>
+              {(failure) => (
+                <ImportFailureNotice failure={failure()} onRetry={controller.retryPreview} />
+              )}
             </Show>
 
             <Show when={controller.shown()}>
@@ -337,7 +338,8 @@ export function ImportPage() {
                   <ImportReview
                     preview={preview()}
                     refreshing={controller.refreshing()}
-                    failed={controller.failed() || undefined}
+                    failed={controller.failed() ?? undefined}
+                    onRetry={controller.retryPreview}
                     filter={controller.filter()}
                     page={controller.page()}
                     startOn={controller.startOn()}

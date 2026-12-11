@@ -24,6 +24,8 @@ const server = Bun.serve({
     if (pathname === "/api/journal") return Response.json({ book: null });
     if (pathname === "/api/accounts") return Response.json({ accounts: null });
     if (pathname === "/api/periods") return Response.json({ periods: null });
+    // One book, as the installed service answers (apps/api/src/server.ts): no others to switch to.
+    if (pathname === "/api/local/businesses") return Response.json({ businesses: [] });
     const file = assets.get(pathname) ?? (isDocumentRequest(request) ? index : undefined);
     return file
       ? new Response(file, {

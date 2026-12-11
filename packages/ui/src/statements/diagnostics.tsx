@@ -3,14 +3,14 @@ import { Button } from "../button";
 import { TriangleAlert } from "../icons";
 import { safeText } from "./format";
 import type { Diagnostic } from "./types";
-import { words } from "./words";
+import { rowProblem, words } from "./words";
 
 const COLLAPSED = 6;
 
 /** Everything the reader noticed in the file, errors first, each with the row it is about as a
  * spreadsheet numbers rows. Severity is a word and an icon as well as a place in the list. Messages
- * come from the service already bounded and with any quoted cell made safe; they are shown as
- * plain text. */
+ * come from the service already bounded and with any quoted cell made safe; a row's is said plainly
+ * (`rowProblem`), and all are shown as plain text. */
 export function ImportDiagnostics(props: {
   diagnostics: readonly Diagnostic[];
   errors: number;
@@ -45,7 +45,7 @@ export function ImportDiagnostics(props: {
                   <Show when={item.row !== undefined}>
                     <strong class="rt-imp-problem-row">{words.row(item.row as number)}</strong>{" "}
                   </Show>
-                  {safeText(item.message)}
+                  {safeText(item.row !== undefined ? rowProblem(item.message) : item.message)}
                 </span>
               </li>
             )}

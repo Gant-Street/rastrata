@@ -2,6 +2,7 @@ import { For, type JSX, Show } from "solid-js";
 import { EmptyState } from "../kit";
 import { useUi } from "../locale";
 import { Status } from "../notice";
+import { scrollEdges } from "../scroll-edges";
 import { Amount } from "./amount";
 import { Share } from "./share";
 
@@ -37,7 +38,8 @@ export interface StatementLine {
 
 /** A financial statement as a table: account names down the side, amounts right-aligned in tabular
  * figures, groups with their own headings, and the total under a double rule. It scrolls inside its
- * own region on a narrow screen and never carries a figure it was not given. */
+ * own region on a narrow screen, with the account names kept in view and a shade at the edge that has
+ * more, and never carries a figure it was not given. */
 export function StatementTable(props: {
   /** The statement and its period, shown above the table. */
   caption: string;
@@ -109,7 +111,7 @@ export function StatementTable(props: {
       <Show when={line.code}>
         <span class="rt-code">{line.code}</span>{" "}
       </Show>
-      {line.label}
+      <span class="rt-statement-name">{line.label}</span>
       <Show when={line.flag}>
         {" "}
         <Status tone="attention">{line.flag}</Status>
@@ -124,10 +126,16 @@ export function StatementTable(props: {
       when={props.lines.length > 0}
       fallback={props.empty ?? <EmptyState>{t().nothing}</EmptyState>}
     >
-      <section class="rt-table-scroll" tabindex={0} aria-label={t().scroll(props.caption)}>
+      <section
+        class="rt-table-scroll"
+        tabindex={0}
+        aria-label={t().scroll(props.caption)}
+        ref={scrollEdges}
+      >
         <table
           class="rt-table rt-statement"
           data-columns={props.columns.length}
+          data-pinned=""
           data-wide={props.wide ? "" : undefined}
           style={props.wide ? { "--rt-columns": String(props.columns.length) } : undefined}
         >
@@ -154,7 +162,7 @@ export function StatementTable(props: {
                   {(heading) => (
                     <tr class="rt-statement-heading">
                       <th scope="rowgroup" colspan={span()}>
-                        {heading().label}
+                        <span class="rt-pinned-label">{heading().label}</span>
                       </th>
                     </tr>
                   )}
@@ -166,7 +174,7 @@ export function StatementTable(props: {
                       fallback={
                         <tr class="rt-statement-subheading">
                           <th scope="row" colspan={span()}>
-                            {line.label}
+                            <span class="rt-pinned-label">{line.label}</span>
                           </th>
                         </tr>
                       }

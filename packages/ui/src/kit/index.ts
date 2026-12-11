@@ -36,6 +36,7 @@ export {
   type DetailsItem,
   type DetailsProps,
 } from "./details";
+export { ProblemText } from "./problem-text";
 export { writeToClipboard, type CopyResult } from "./copy";
 export { EmptyState, type EmptyStateProps } from "./empty-state";
 export {

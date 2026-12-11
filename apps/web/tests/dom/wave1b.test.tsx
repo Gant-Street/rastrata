@@ -234,8 +234,7 @@ describe("Wave 1B: TaxExportPanel and ExportTab surface errors even with an earl
       read: async (name: string, input: unknown) => {
         reads.push(`${name} ${JSON.stringify(input)}`);
         if (name === "taxPack.build" || name === "taxAccountant.build") {
-          if (failPack)
-            throw new ApplicationRequestError("Rebuild exploded", "service_unavailable");
+          if (failPack) throw new ApplicationRequestError("Rebuild exploded", "pack_build_failed");
           return samplePack;
         }
         if (name === "taxCpaPacket.build") {
@@ -269,11 +268,12 @@ describe("Wave 1B: TaxExportPanel and ExportTab surface errors even with an earl
       // No Build step stands before the download.
       expect(screen.queryByRole("button", { name: /Build/ })).toBeNull();
 
-      // The CPA packet's failure, before anything was downloaded, is surfaced.
+      // The CPA packet's failure, before anything was downloaded, is surfaced in the app's words.
       fireEvent.click(screen.getByRole("button", { name: "Download CPA packet (zip)" }));
       await waitFor(() =>
-        expect(screen.getByRole("alert").textContent).toContain("CPA packet failed"),
+        expect(screen.getByRole("alert").textContent).toContain("Rastrata could not be reached."),
       );
+      expect(screen.getByRole("alert").textContent).not.toContain("CPA packet failed");
       expect(reads.at(-1)).toContain('"mealsPercent":50');
 
       // The year-end summary pack, from the menu, downloads in one press and is listed.
@@ -286,7 +286,7 @@ describe("Wave 1B: TaxExportPanel and ExportTab surface errors even with an earl
       // The CPA packet failing again is said beside the files of the last download.
       fireEvent.click(screen.getByRole("button", { name: "Download CPA packet (zip)" }));
       await waitFor(() =>
-        expect(screen.getByRole("alert").textContent).toContain("CPA packet failed"),
+        expect(screen.getByRole("alert").textContent).toContain("Rastrata could not be reached."),
       );
       expect(screen.getByText("README.txt")).toBeTruthy();
 
@@ -296,8 +296,9 @@ describe("Wave 1B: TaxExportPanel and ExportTab surface errors even with an earl
       fireEvent.click(
         await screen.findByRole("menuitem", { name: "Accountant workpapers pack (zip)" }),
       );
+      // A failure the app has no words for says so plainly, with the service's text kept under Details.
       await waitFor(() =>
-        expect(screen.getByRole("alert").textContent).toContain("Rebuild exploded"),
+        expect(screen.getByRole("alert").textContent).toContain("The pack could not be built."),
       );
       expect(reads.at(-1)).toBe('taxAccountant.build {"taxYear":2026}');
 
@@ -1137,7 +1138,7 @@ describe("Wave 1B: mutually exclusive uncertain and error banners", () => {
         statements={null}
         reason=""
         onReason={() => undefined}
-        error="Year-end error hidden"
+        error={{ text: "Year-end error hidden" }}
         plan={null}
         planCurrent={false}
         receipt={null}

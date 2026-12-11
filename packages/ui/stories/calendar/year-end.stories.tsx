@@ -1,7 +1,9 @@
 import { createSignal } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import {
+  calendarWords,
   PeriodChangePanel,
+  plainProblem,
   YearEndFlow,
   type PeriodChangeStage,
   type YearEndStage,
@@ -172,7 +174,7 @@ export const Done: Story = {
     checklist: checklistReady,
     reason: "Reviewed with my bookkeeper",
     plan,
-    receipt: { disposition: "committed", closed: 7, total: 7, message: "" },
+    receipt: { disposition: "committed", closed: 7, total: 7 },
   },
 };
 
@@ -182,12 +184,13 @@ export const OnlyPartlyDone: Story = {
     checklist: checklistReady,
     reason: "Reviewed with my bookkeeper",
     plan,
+    // The books changed after the review, so the close stopped at June: said once, with what to do.
     receipt: {
       disposition: "rejected",
       closed: 3,
       total: 7,
-      message:
-        "Closed 3 of 7 periods; the book rejected the next command: Command was evaluated against a stale book revision. The periods already closed stay closed. Review the year again before closing the rest.",
+      stoppedAt: "June 2028",
+      changed: true,
     },
   },
 };
@@ -221,6 +224,8 @@ function Change(props: {
   const periods = monthlyYear(2027, { closed: props.closed ?? 9 });
   const period = periods[5];
   if (!period) throw new Error("fixture");
+  // The period by name, as the app names it ("March 2028"), never by its id.
+  const name = `${period.label} ${period.startsOn.slice(0, 4)}`;
   return (
     <Frame>
       <PeriodChangePanel
@@ -236,7 +241,20 @@ function Change(props: {
                 bookRevision: "412",
                 valid: props.valid ?? true,
                 problems:
-                  props.valid === false ? ["Close requires one currently open fiscal period"] : [],
+                  props.valid === false
+                    ? [
+                        plainProblem(
+                          {
+                            code: "fiscal_period_admission",
+                            message: "Close requires one currently open fiscal period",
+                          },
+                          {
+                            fallback: calendarWords.changeFailed(props.operation, name),
+                            words: calendarWords.changeProblems(props.operation, name),
+                          },
+                        ),
+                      ]
+                    : [],
                 warnings: props.warnings ?? [],
                 supersedes: props.operation === "reopen" ? period.supersedes : [],
                 reportHref: props.operation === "close" ? "/reports?asOf=2028-03-31" : undefined,

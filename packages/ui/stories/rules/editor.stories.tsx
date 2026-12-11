@@ -1,4 +1,4 @@
-import { createSignal, type JSX } from "solid-js";
+import { createSignal, For, type JSX } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import {
   blankRuleCondition,
@@ -12,6 +12,7 @@ import {
   type RuleSplitPreview,
   type RuleTryResult,
   RuleTryLine,
+  ruleNotes,
   rulesWords as words,
   Tabs,
   UiProvider,
@@ -327,17 +328,29 @@ export const Retired: Story = {
   ),
 };
 
+/** The notes as the service sends them with a suggested rule; the page says them in its own words. */
+const suggestionNotes = [
+  "Numbers, dates, reference ids, payment-rail words and locations were left out, so the rule keeps matching next month's lines.",
+  "Limited to money going out, so a refund from the same name is not caught.",
+  "Applies to every account. Limit it to one account if the same name means different things in different accounts.",
+  "12 of the 14 earlier lines like this were booked to 6100 Software, so the rule books to it. Check that it is right.",
+];
+
 export const StartedFromInboxLine: Story = {
   render: () => (
     <Frame>
       <Editor
         initial={githubDraft}
         banner={
-          <Notice title="Started from a transaction" tone="info" role="status">
-            <p>
-              This rule was drafted from “GITHUB, INC. SAN FRANCISCO CA 4829104”. Check it before
-              saving.
-            </p>
+          <Notice title={words.fromItemTitle} tone="info" role="status">
+            <For
+              each={[
+                words.fromItemBody("GITHUB, INC. SAN FRANCISCO CA 4829104"),
+                ...ruleNotes(suggestionNotes),
+              ]}
+            >
+              {(text) => <p>{text}</p>}
+            </For>
           </Notice>
         }
       />

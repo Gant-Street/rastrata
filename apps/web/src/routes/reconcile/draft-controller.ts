@@ -1,5 +1,5 @@
 import type { Reconciliation } from "@rastrata/application/client-contracts";
-import type { SaveState } from "@rastrata/ui";
+import { reconcileWords as words, type SaveState } from "@rastrata/ui";
 import { createMemo, createSignal, onCleanup } from "solid-js";
 import { ApplicationRequestError, BrowserApplicationClient } from "../../application-client";
 import { centsOf, columnTotals, figuresFor } from "./figures";
@@ -72,17 +72,14 @@ export function createDraft(id: string, initial?: Reconciliation) {
   }
 
   /** A write that did not succeed. A lost reply is uncertain; anything else is a plain
-   * refusal, after which the screen shows what the service actually holds. */
-  async function failed(cause: unknown) {
+   * refusal, after which the screen shows what the service actually holds. The service's reason names
+   * postings by their ids, so the screen says only what happened: `tick` when it was a tick. */
+  async function failed(cause: unknown, tick: boolean) {
     if (cause instanceof ApplicationRequestError && cause.uncertain) {
       setSaveState("uncertain");
       return;
     }
-    setNotice(
-      cause instanceof Error
-        ? `Your last change was not saved: ${cause.message}`
-        : "Your last change was not saved.",
-    );
+    setNotice(tick ? words.tickNotSaved : words.changeNotSaved);
     await load();
     setSaveState(retained() ? "uncertain" : "saved");
   }
@@ -139,7 +136,7 @@ export function createDraft(id: string, initial?: Reconciliation) {
           }
         }
       } catch (cause) {
-        if (!gone) await failed(cause);
+        if (!gone) await failed(cause, true);
       } finally {
         running = null;
       }
@@ -216,7 +213,7 @@ export function createDraft(id: string, initial?: Reconciliation) {
       try {
         await client.resume(key);
       } catch (cause) {
-        await failed(cause);
+        await failed(cause, false);
         return;
       }
       await load();

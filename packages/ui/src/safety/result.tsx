@@ -96,7 +96,7 @@ export function BackupResult(props: {
             <Show when={result.drill.mismatches.length > 0}>
               <p>
                 {result.drill.mismatches.length} account balance
-                {result.drill.mismatches.length === 1 ? "" : "s"} differ:{" "}
+                {result.drill.mismatches.length === 1 ? " differs" : "s differ"}:{" "}
                 {result.drill.mismatches
                   .slice(0, 5)
                   .map((item) => {

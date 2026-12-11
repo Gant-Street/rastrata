@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { BankfeedSyncPanel } from "../../src";
+import { BankfeedSyncPanel, problemWords } from "../../src";
 import { failedRun, requests, run, scheduledRun } from "./fixtures";
 import { Frame } from "./frame";
 
@@ -63,7 +63,7 @@ export const CallFailed: Story = {
       <BankfeedSyncPanel
         {...base}
         state="failed"
-        failure="The application could not be read."
+        failure={problemWords.unreachable}
         lastRun={run}
       />
     </Frame>

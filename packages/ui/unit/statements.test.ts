@@ -12,7 +12,9 @@ import {
   withAmountKind,
   withOptional,
 } from "../src/statements/mapping-model";
+import { previewFailure } from "../src/statements/failure";
 import type { ColumnInfo, ImportMapping } from "../src/statements/types";
+import { rowProblem } from "../src/statements/words";
 
 const columns: ColumnInfo[] = [
   { index: 1, header: "Posting Date", samples: ["01/02/2026"] },
@@ -131,4 +133,69 @@ test("text from a bank file is shown with its control and direction characters m
   expect(safeText("zero\u200bwidth\ufeff")).toBe("zero\\u200bwidth\\ufeff");
   expect(safeText("line one\nline two")).toBe("line one\u21b5 line two");
   expect(safeText("\u{1F600} ok")).toBe("\u{1F600} ok");
+});
+
+// A row's problem says what is wrong in the row and what to do, once: "Row" is the label's, and the
+// service's clauses joined with semicolons become whole sentences.
+test("a row's problem is said plainly", () => {
+  expect(
+    rowProblem(
+      'Row skipped: the amount "1.005" has more than two decimal places, which are never rounded',
+    ),
+  ).toBe("1.005 has three decimal places. Fix it in the file, or leave the row out.");
+  expect(
+    rowProblem(
+      "The description is longer than 1000 characters and was cut; the raw file keeps all of it",
+    ),
+  ).toBe("The description was shortened to 1,000 characters.");
+  expect(
+    rowProblem(
+      "The description starts with a character a spreadsheet treats as a formula; it is kept as plain text and exported with a leading quote",
+    ),
+  ).toBe("The description starts like a spreadsheet formula. It is kept as plain text.");
+  expect(rowProblem("Row skipped: it has no date")).toBe(
+    "It has no date. Fix it in the file, or leave the row out.",
+  );
+  expect(
+    rowProblem(
+      "The amount is negative and the direction column also says which way; the sign was ignored",
+    ),
+  ).toBe(
+    "The amount is negative and the direction column also says which way. The sign was ignored.",
+  );
+  for (const message of [
+    'Row skipped: the date "13/45/2026" is not a date in month/day/year order',
+    'Row skipped: the amount "abc" is not an amount',
+  ]) {
+    expect(rowProblem(message)).not.toContain("Row");
+    expect(rowProblem(message)).not.toContain(";");
+  }
+});
+
+// A preview that could not be had blames the file only when the file is at fault. When Rastrata could not
+// be reached, that is said alone, with a way to ask again.
+test("a failed preview says whose fault it is", () => {
+  const failure = (code: string, message = "service text") =>
+    Object.assign(new Error(message), { code, details: [] });
+  expect(previewFailure(failure("service_unavailable"))).toEqual({
+    title: "Rastrata could not be reached. Check your connection and try again.",
+    again: true,
+  });
+  expect(previewFailure(failure("upload_not_found"))).toEqual({
+    title: "The file could not be read.",
+    text: "It is no longer stored. Upload it again.",
+    again: false,
+  });
+  expect(
+    previewFailure(failure("account_closed", "That account was closed on Jan 5, 2026.")),
+  ).toEqual({ title: "That account is closed. Choose an open one.", again: false });
+  expect(previewFailure(failure("brand_new", "The parser gave up."))).toEqual({
+    title: "That did not go through. Try again.",
+    raw: "The parser gave up.",
+    again: true,
+  });
+  expect(previewFailure(new TypeError("x is undefined"))).toEqual({
+    title: "That did not go through. Try again.",
+    again: true,
+  });
 });

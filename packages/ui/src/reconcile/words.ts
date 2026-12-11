@@ -40,8 +40,8 @@ export const words = {
   figures: "Reconciliation figures",
   balanced: "Balanced. Ready to finish.",
   balancedRecord: "Balanced: the transactions add up to the statement exactly.",
-  higher: (amount: string) => `The statement is ${amount} higher than your selected transactions.`,
-  lower: (amount: string) => `The statement is ${amount} lower than your selected transactions.`,
+  higher: (amount: string) => `The statement is ${amount} higher than your cleared balance.`,
+  lower: (amount: string) => `The statement is ${amount} lower than your cleared balance.`,
 
   // Workspace
   find: "Find a transaction",
@@ -63,6 +63,9 @@ export const words = {
     "We could not confirm whether your last change saved. Check its status before making another change; nothing will be saved twice.",
   resume: "Check status",
   failed: "The last change could not be saved. Reload this reconciliation to see what is stored.",
+  /** A tick the service refused: the screen then shows what is stored. */
+  tickNotSaved: "Your last tick was not saved. We reloaded what is stored.",
+  changeNotSaved: "Your last change was not saved. We reloaded what is stored.",
   staleTitle: "The books changed after these transactions were loaded",
   staleBody:
     "New entries may be missing from the lists. Refresh the transactions; your cleared selections are kept.",
@@ -82,12 +85,15 @@ export const words = {
   startTitleFor: (account: string) => `Reconcile ${account}`,
   startIntro: "Enter the ending date and balance from your statement.",
   account: "Account",
+  /** Under the account field while none is chosen: what to pick, plainly. */
+  accountHint: "The bank or card account on the statement.",
   required: "required",
   statementDate: "Statement end date",
   statementDateHint: "The last day the statement covers.",
   statementBalanceField: "Statement ending balance",
   statementBalanceHint:
     "Enter the balance shown on your statement (negative if overdrawn or a credit balance).",
+  statementBalanceInvalid: "Enter an amount like 1,190.00.",
   start: "Start reconciling",
   starting: "Starting…",
   startErrors: "Check the statement details",
@@ -177,4 +183,46 @@ export const words = {
   keepEditing: "Keep editing",
   discarding: "Discarding…",
   dialogError: "It could not be done",
+  finishFailed: "The reconciliation was not finished. Try again.",
+  discardFailed: "The draft was not discarded. Try again.",
+  refreshFailed: "The transactions were not refreshed. Try again.",
+  statementFailed: "The statement was not saved. Try again.",
+  voidFailed: "The reconciliation was not voided. Try again.",
+  voidUnconfirmed:
+    "We could not confirm whether it was voided. Reload this page to check before you try again.",
+
+  /** What a refusal of the service says, by its code. The service's own message names postings and
+   * reconciliations by their ids, which a person never sees. */
+  problems: {
+    reconcile_version_conflict:
+      "This reconciliation changed somewhere else. Reload it and check it before you go on.",
+    reconcile_stale:
+      "Your books changed after these transactions were loaded. Refresh the transactions and try again.",
+    reconcile_selection_stale:
+      "Some transactions you checked off changed in your books. Refresh the transactions and check them again.",
+    reconcile_line_unavailable:
+      "Some transactions you checked off are no longer on this reconciliation. Refresh the transactions.",
+    reconcile_line_conflict:
+      "Some of these transactions were reconciled somewhere else. Refresh the transactions.",
+    reconcile_difference:
+      "The difference is not 0.00 yet. Check off what is on the statement, or fix the statement balance.",
+    reconcile_not_open: "This reconciliation is already finished.",
+    reconcile_not_completed: "Only a finished reconciliation can be voided.",
+    reconcile_already_voided: "This reconciliation is already voided.",
+    reconcile_void_out_of_order:
+      "A later reconciliation continues from this one. Void the later one first.",
+    reconcile_not_found: "This reconciliation is no longer there. Reload the page.",
+    reconcile_too_many_lines:
+      "Too many transactions are on or before this date for one reconciliation. Choose an earlier statement date.",
+    reconcile_integrity:
+      "The transactions on earlier reconciliations no longer match your books. Ask for help before you reconcile this account again.",
+    reconcile_report_mismatch:
+      "The transactions on this record no longer match your books. Ask for help before you reconcile this account again.",
+    statement_date_in_future: "The statement date is after today. Check the date.",
+    statement_date_not_after_last:
+      "A new statement must end after the last finished one. To redo an earlier one, void the later ones first.",
+    statement_date_invalid: "Enter the statement date as a real date.",
+    statement_balance_invalid: "Enter the balance as printed, with two decimal places.",
+    fiscal_period_admission: "The statement date is in a closed month. Reopen that month first.",
+  },
 } as const;

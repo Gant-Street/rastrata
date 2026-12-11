@@ -177,6 +177,10 @@ export interface InboxSourceView {
   readonly counts: InboxCountsView;
   /** Bank lines are waiting and there is no chart account to book them to. */
   readonly needsAccount?: boolean;
+  /** The day of its last line, and how many batches brought lines: where another account placed in the same
+   * chart account starts, so nothing comes in twice. */
+  readonly lastLineOn?: string | null;
+  readonly batches?: number;
 }
 
 /** A chart account a person can choose: what the kit's account picker takes (the name as `label`, the number
@@ -270,6 +274,10 @@ export interface InboxActionNote {
   readonly tone: "info" | "calm" | "attention" | "problem" | "review" | "error";
   readonly title: string;
   readonly lines: readonly string[];
+  /** The transactions the action could not do, so the note can offer to show just them. */
+  readonly failed?: readonly string[];
+  /** The service's own words for a reason the app had no words for, kept in a quiet Details fold. */
+  readonly raw?: readonly string[];
 }
 
 /** What accepting a suggestion does: post it to the books, or save it as a draft in Ready to post. */

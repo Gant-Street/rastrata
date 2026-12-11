@@ -178,7 +178,7 @@ test("a book with no backup says so; backing up, checking, testing a restore and
   await expect(
     checked.getByRole("list", { name: "What was checked" }).getByRole("listitem"),
   ).toHaveCount(6);
-  await expect(checked).toContainText("Every entry replays to the result it had");
+  await expect(checked).toContainText("Every entry is there, in order.");
   expect(asked).toBeGreaterThanOrEqual(3);
   await page.unroute("**/v1/backup.verify");
   await expect(
@@ -193,7 +193,7 @@ test("a book with no backup says so; backing up, checking, testing a restore and
   const drilled = page.getByRole("region", { name: /The restore test passed/ });
   await expect(drilled).toBeVisible({ timeout: 60_000 });
   await expect(drilled).toContainText("Compared 3 accounts with your books");
-  await expect(drilled).toContainText("Every account balance matches your books");
+  await expect(drilled).toContainText("Every restored balance matches your books");
   await expect(page.getByText("Passed just now")).toBeVisible();
 
   // The export names where the files are.

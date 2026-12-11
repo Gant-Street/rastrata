@@ -10,6 +10,8 @@ export interface TaxToolbar {
   readonly periods?: boolean | undefined;
   /** Where the form on screen comes from, for the help beside the form's choice. */
   readonly sources?: readonly TaxSourceView[] | undefined;
+  /** An account is on Schedule C's line 24b, so the share of business meals changes a figure. */
+  readonly meals?: boolean | undefined;
 }
 
 /** What the Tax screen keeps in its address, and the small pure helpers around it: so a reload, a link and the

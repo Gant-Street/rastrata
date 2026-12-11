@@ -134,7 +134,7 @@ const openView = async (page: Page, name: string | RegExp) => {
   if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
 };
 const openNow = (page: Page) => openView(page, "Close now");
-const openCalendar = (page: Page) => openView(page, "Fiscal year & history");
+const openCalendar = (page: Page) => openView(page, "Fiscal years");
 const openClosedMonths = (page: Page) => openView(page, /^Closed months/);
 const closedMonth = (page: Page, label: string): Locator =>
   page.locator(".rt-close-closed-list li").filter({ hasText: label });
@@ -311,7 +311,7 @@ test("a fiscal year is closed in order from a checklist, with a reason, and show
   await expect(
     page.getByText(new RegExp(`^Books are closed through ${shown.date("2025-09-30")}\\.?$`)),
   ).toBeVisible();
-  await page.getByRole("tab", { name: "Closed months (12)" }).click();
+  await page.getByRole("tab", { name: "Closed months 12" }).click();
   for (const label of ["October 2024", "January 2025", "September 2025"])
     await expect(closedMonth(page, label)).toBeVisible();
   await expect(page.getByRole("link", { name: "Closing report" })).toHaveCount(12);

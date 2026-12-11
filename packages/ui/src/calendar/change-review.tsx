@@ -3,6 +3,7 @@ import { Button } from "../button";
 import { ErrorSummary } from "../error-summary";
 import { formatDateRange, formatFiguresInText } from "../format";
 import { UiLink } from "../kit/link";
+import { ProblemText } from "../kit/problem-text";
 import { Notice } from "../notice";
 import { TextField } from "../text-field";
 import type { ChangePlanView, ChangeStage, PeriodView } from "./types";
@@ -121,7 +122,13 @@ export function PeriodChangePanel(props: {
             <Show when={!plan().valid}>
               <Notice title={words.invalidTitle} tone="error" role="alert">
                 <ul>
-                  <For each={plan().problems}>{(problem) => <li>{problem}</li>}</For>
+                  <For each={plan().problems}>
+                    {(problem) => (
+                      <li>
+                        <ProblemText problem={problem} />
+                      </li>
+                    )}
+                  </For>
                 </ul>
               </Notice>
             </Show>

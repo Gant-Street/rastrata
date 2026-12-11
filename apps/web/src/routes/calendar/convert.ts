@@ -5,6 +5,8 @@ import type {
   YearEndReceipt,
   YearEndReview,
 } from "@rastrata/application/client-contracts";
+import { words } from "@rastrata/ui/calendar/words";
+import { type PlainProblem, plainProblem } from "@rastrata/ui/problem-words";
 import type {
   CalendarView,
   ChangePlanView as PeriodChangePlan,
@@ -99,19 +101,58 @@ export function toHistory(list: PeriodList): PeriodHistoryEntry[] {
   }));
 }
 
+/** The words for refusals, each said once: the same sentence for two refusals is one line. */
+const once = (problems: readonly PlainProblem[]): PlainProblem[] => {
+  const seen = new Set<string>();
+  return problems.filter((problem) => {
+    const key = `${problem.text}\n${problem.raw ?? ""}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
+
+/** What the books said against closing or reopening one period, in words a person reads: the service
+ * names the period by its id and in its own terms, so each refusal is said by its code, with the period's
+ * name (`period`, "March 2028"). */
+export function changeProblems(
+  problems: readonly { code: string; message: string }[],
+  operation: "close" | "reopen",
+  period: string,
+): PlainProblem[] {
+  const options = {
+    fallback: words.changeFailed(operation, period),
+    words: words.changeProblems(operation, period),
+  };
+  return once(
+    problems.length > 0
+      ? problems.map((problem) => plainProblem(problem, options))
+      : [{ text: options.fallback }],
+  );
+}
+
 /** The facts of a prepared close or reopening for the review panel. `list` names the periods the
- * plan supersedes; `asOf` is where the report of the closing figures is, for a close. */
+ * plan supersedes; `asOf` is where the report of the closing figures is, for a close; `subject` is the
+ * period and what is done to it, which name a refusal. */
 export function toChangePlan(
   plan: PreparedOperation,
   list: PeriodList,
   asOf: string | null,
+  subject?: { readonly periodId: string; readonly operation: "close" | "reopen" },
 ): PeriodChangePlan {
   const byId = new Map(list.periods.map((period) => [period.id, period]));
   const superseded = plan.effects.periods.flatMap((effect) => effect.supersededPeriodIds ?? []);
+  const named = subject ? byId.get(subject.periodId) : undefined;
   return {
     bookRevision: plan.bookRevision,
     valid: plan.valid,
-    problems: plan.diagnostics,
+    problems: plan.valid
+      ? []
+      : changeProblems(
+          plan.problems,
+          subject?.operation ?? "close",
+          named ? nameOf(named) : words.thisPeriod,
+        ),
     // The consequence of a reopening is shown on its own, from the same plan, so its warning is not
     // shown twice.
     warnings: (plan.warnings ?? [])
@@ -144,6 +185,38 @@ export function toStatements(
   };
 }
 
+/** Why a prepared year-end cannot be closed, at the period it stops at: the step whose command the books
+ * would not take, said by the refusal's code with the period's name. */
+function yearEndProblems(plan: YearEndPlan): PlainProblem[] {
+  if (plan.valid) return [];
+  const found: PlainProblem[] = [];
+  for (const step of plan.steps)
+    for (const command of step.plans) {
+      if (command.valid) continue;
+      const kind = command.kind === "reopenPeriod" ? "reopen" : "close";
+      const period = nameOf(step);
+      const options = {
+        fallback: words.yearEndStepFailed(period),
+        words: words.yearEndProblems(kind, period),
+      };
+      found.push(
+        ...(command.problems.length > 0
+          ? command.problems.map((problem) => plainProblem(problem, options))
+          : [{ text: options.fallback }]),
+      );
+    }
+  if (found.length > 0) return once(found);
+  return once(
+    plan.problems.length > 0
+      ? plan.problems.map((problem) =>
+          plainProblem(problem, {
+            fallback: words.yearEndInvalid,
+          }),
+        )
+      : [{ text: words.yearEndInvalid }],
+  );
+}
+
 export function toYearEndPlan(plan: YearEndPlan): YearEndPlanView {
   return {
     fiscalYear: plan.fiscalYear,
@@ -151,7 +224,7 @@ export function toYearEndPlan(plan: YearEndPlan): YearEndPlanView {
     closes: plan.openCount,
     superseded: plan.supersededCount,
     reason: plan.reason,
-    problems: plan.diagnostics,
+    problems: yearEndProblems(plan),
     steps: plan.steps.map((step) => ({
       order: step.order,
       label: step.label,
@@ -169,11 +242,33 @@ export function toYearEndPlan(plan: YearEndPlan): YearEndPlanView {
   };
 }
 
-export function toReceipt(receipt: YearEndReceipt): YearEndReceiptView {
+/** The refusals a stop of the year-end is read as "the books changed after the review": the book moved on,
+ * or the period was no longer open, which is the same thing seen from the period. */
+const CHANGED = new Set(["stale_book_revision", "fiscal_period_admission"]);
+
+/** What a year-end's commit did. A stop names the period it stopped at (`nameOfPeriod` names one by its id,
+ * from the plan or the list) and whether the books changed; the service's own words are kept only when it
+ * stopped for another reason, for a quiet fold. */
+export function toReceipt(
+  receipt: YearEndReceipt,
+  nameOfPeriod: (periodId: string) => string | null = () => null,
+): YearEndReceiptView {
+  if (receipt.disposition === "committed")
+    return {
+      disposition: "committed",
+      closed: receipt.closedCount,
+      total: receipt.totalCount,
+    };
+  const stop = (receipt.steps ?? []).find((step) => step.disposition === "rejected");
+  const problems = stop?.problems ?? receipt.problems ?? [];
+  const changed = problems.length === 0 || problems.every((problem) => CHANGED.has(problem.code));
+  const raw = (stop?.diagnostics ?? []).join(" ").trim();
   return {
-    disposition: receipt.disposition === "committed" ? "committed" : "rejected",
+    disposition: "rejected",
     closed: receipt.closedCount,
     total: receipt.totalCount,
-    message: receipt.disposition === "committed" ? "" : receipt.diagnostics.join(" "),
+    stoppedAt: stop ? nameOfPeriod(stop.periodId) : null,
+    changed,
+    ...(changed || raw === "" ? {} : { raw }),
   };
 }

@@ -19,6 +19,7 @@ import {
   planReconciled,
   planSome,
 } from "./fixtures";
+import { createNewAccountDemo } from "../ingest/new-account-demo";
 
 function Frame(props: { children: JSX.Element }): JSX.Element {
   return (
@@ -50,6 +51,8 @@ function Changing(props: Preview) {
   const [account, setAccount] = createSignal(props.startAccount ?? "");
   const [reason, setReason] = createSignal(props.startReason ?? "");
   const [said, setSaid] = createSignal("");
+  // "New account…" at the foot of the list opens the New account form; the account it adds is chosen.
+  const demo = createNewAccountDemo(chart);
   return (
     <Frame>
       {/* Out of the tab order: while the dialog is open the page behind it is hidden from assistive
@@ -68,11 +71,14 @@ function Changing(props: Preview) {
         count={props.count ?? props.rows?.length ?? 3}
         capped={props.capped}
         stage={props.stage ?? "choose"}
-        accounts={chart}
+        accounts={demo.accounts()}
         accountsState={props.accountsState ?? "ready"}
         onRetryAccounts={() => setSaid("Read again in this preview.")}
         accountId={account()}
         onAccount={setAccount}
+        onCreateAccount={(typed) =>
+          demo.request({ name: typed, kind: "expense", chosen: setAccount })
+        }
         accountError={props.accountError}
         reason={reason()}
         onReason={setReason}
@@ -88,6 +94,7 @@ function Changing(props: Preview) {
         onCancel={() => setOpen(false)}
         returnFocus={() => document.querySelector<HTMLElement>("button.rt-button")}
       />
+      <demo.Drawer />
     </Frame>
   );
 }

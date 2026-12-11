@@ -5,6 +5,7 @@ import {
   type ClassifierView,
   RuleDeleteDialog,
   RuleHistory,
+  rulesWords,
   UiProvider,
 } from "../../src";
 import {
@@ -118,7 +119,7 @@ export const Trained: Story = {
     <Frame>
       <Card
         view={classifierReady}
-        message={{ tone: "ok", text: "Trained again on the book as it is now." }}
+        message={{ tone: "ok", text: rulesWords.classifierTrainedDone }}
       />
     </Frame>
   ),
@@ -129,10 +130,7 @@ export const TrainingFailed: Story = {
     <Frame>
       <Card
         view={classifierReady}
-        message={{
-          tone: "error",
-          text: "The classifier could not be trained. Nothing has been changed.",
-        }}
+        message={{ tone: "error", text: rulesWords.classifierTrainFailed }}
       />
     </Frame>
   ),

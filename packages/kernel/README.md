@@ -7,6 +7,12 @@ Canonical hashing uses synchronous native `node:crypto` in Bun and in Workers
 with Node compatibility; the ledger integration suite verifies matching bytes and
 hashes. This portability change does not change the canonical encoding or version.
 
+`src/` compiles without Bun's or Node's types: `environment.d.ts` declares the only host
+features the kernel uses (`createHash` and `TextEncoder`), so a network, file, process,
+console or timer call there does not compile. `test/purity.test.ts` refuses the clock,
+randomness, the host's locale and time zone, and any other import, which the language itself
+would allow. Together they keep every kernel function deterministic, as the Lean model assumes.
+
 | Directory | Responsibility |
 |---|---|
 | `src/` | Accounting implementation |

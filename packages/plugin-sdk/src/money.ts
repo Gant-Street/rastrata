@@ -7,6 +7,16 @@ import { PluginError } from "./errors.ts";
 
 const MONEY_PATTERN = /^-?(?:0|[1-9]\d*)\.\d{2}$/;
 
+type Digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
+
+/** A signed two-decimal money string, such as `"93.31"`, `"-5.00"` or `"0.00"`.
+ *
+ * TypeScript checks a literal where you write it: `"93.3"`, `"93"` and `"1e3.00"` do not compile.
+ * A plain `string` does not compile either, so an amount computed at run time comes from a `money`
+ * helper (`fromCents`, `fromMinorUnits`, `parse`, `add`, ...) or is narrowed with `isMoney`.
+ * The SDK still validates every amount when it is emitted. */
+export type Money = `${bigint}.${Digit}${Digit}` & {};
+
 /** Currencies whose minor unit is 1/100 (two decimal places). Explicitly checked so zero-decimal
  * currencies like JPY are never silently scaled by 100x. */
 const TWO_DECIMAL_CURRENCIES = new Set([
@@ -26,7 +36,7 @@ const TWO_DECIMAL_CURRENCIES = new Set([
 ]);
 
 /** True when `value` is a canonical signed two-decimal money string (never `"-0.00"`). */
-export function isMoney(value: unknown): value is string {
+export function isMoney(value: unknown): value is Money {
   return typeof value === "string" && MONEY_PATTERN.test(value) && value !== "-0.00";
 }
 
@@ -50,7 +60,7 @@ export function toCents(value: string, field?: string): bigint {
 }
 
 /** Format exact integer cents (`bigint` or safe integer `number`) into a canonical money string. */
-export function fromCents(cents: bigint | number, field?: string): string {
+export function fromCents(cents: bigint | number, field?: string): Money {
   let value: bigint;
   if (typeof cents === "bigint") {
     value = cents;
@@ -70,12 +80,12 @@ export function fromCents(cents: bigint | number, field?: string): string {
   const abs = negative ? -value : value;
   const whole = abs / 100n;
   const frac = (abs % 100n).toString().padStart(2, "0");
-  return `${negative ? "-" : ""}${whole.toString()}.${frac}`;
+  return `${negative ? "-" : ""}${whole.toString()}.${frac}` as Money;
 }
 
 /** Convert a provider's minor-unit integer (such as Stripe's `amount: 9331` in `"usd"`) into a
  * canonical money string, refusing currencies whose minor unit is not 1/100. */
-export function fromMinorUnits(minor: bigint | number, currency: string, field?: string): string {
+export function fromMinorUnits(minor: bigint | number, currency: string, field?: string): Money {
   const upper = currency.trim().toUpperCase();
   if (!TWO_DECIMAL_CURRENCIES.has(upper)) {
     throw new PluginError({
@@ -88,13 +98,19 @@ export function fromMinorUnits(minor: bigint | number, currency: string, field?:
   return fromCents(minor, field);
 }
 
+/** Check a provider's two-decimal string, such as `"93.31"` or `"-5.00"`, and return it as `Money`
+ * (`"-0.00"` becomes `"0.00"`). Throws `invalid_money` for anything else, such as `"93.3"` or `"$93.31"`. */
+export function parse(value: string, field?: string): Money {
+  return fromCents(toCents(value, field), field);
+}
+
 /** Negate a money string cleanly (`"-0.00"` is normalized to `"0.00"`). */
-export function negate(value: string, field?: string): string {
+export function negate(value: string, field?: string): Money {
   return fromCents(-toCents(value, field), field);
 }
 
 /** Return the unsigned magnitude of a money string. */
-export function abs(value: string, field?: string): string {
+export function abs(value: string, field?: string): Money {
   const cents = toCents(value, field);
   return fromCents(cents < 0n ? -cents : cents, field);
 }
@@ -107,12 +123,12 @@ export function sumCents(values: readonly string[], field?: string): bigint {
 }
 
 /** Add any number of money strings and return the formatted total. */
-export function add(...values: readonly string[]): string {
+export function add(...values: readonly string[]): Money {
   return fromCents(sumCents(values));
 }
 
 /** Subtract `b` from `a` and return the formatted difference. */
-export function subtract(a: string, b: string): string {
+export function subtract(a: string, b: string): Money {
   return fromCents(toCents(a) - toCents(b));
 }
 
@@ -121,6 +137,7 @@ export const money = {
   toCents,
   fromCents,
   fromMinorUnits,
+  parse,
   negate,
   abs,
   sumCents,

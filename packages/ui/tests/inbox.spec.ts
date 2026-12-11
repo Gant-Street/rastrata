@@ -152,10 +152,36 @@ test("a post refused for its date says why, and nothing beside it asks for a ste
   await expect(note(page)).toContainText(
     "Posted 11 transactions. 2 could not be posted and are still drafts.",
   );
-  await expect(note(page)).toContainText("is past the last fiscal year Rastrata supports");
+  await expect(note(page)).toContainText(
+    "2 are dated Feb 3, 2101, past the last day your books can hold. Check the date.",
+  );
   // The calendar grows by itself up to that year, so there is no button to extend it.
   await expect(page.locator(".rt-inbox-note-extra")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Extend the calendar/ })).toHaveCount(0);
+});
+
+test("a result groups what could not be done by reason, and shows just those transactions", async ({
+  page,
+}) => {
+  await page.goto(story("result-with-skipped-lines"));
+  await expect(note(page)).toContainText(
+    "14 are in euros. Rastrata does not convert currencies, so book them by hand or exclude them.",
+  );
+  await expect(note(page)).toContainText(
+    "9 come from an account that is not in your books yet. Choose where it goes first.",
+  );
+  await page.getByRole("button", { name: "Show these 23" }).click();
+  await expect(rows(page)).toHaveCount(23);
+  await page.getByRole("button", { name: "Show all" }).click();
+  await expect(rows(page).filter({ hasText: "GITHUB INC" }).first()).toBeVisible();
+});
+
+test("a closed month is named, never the period's id", async ({ page }) => {
+  await page.goto(story("result-failed"));
+  await expect(note(page)).toContainText(
+    "2 are dated in March 2026, which is closed. Reopen March or change their dates.",
+  );
+  await expect(page.getByText(/period-2026-03|ledger refused/)).toHaveCount(0);
 });
 
 test("the list has Spent and Received columns, a Category, and no confidence percentage", async ({

@@ -64,6 +64,7 @@ export const ingestTools: Readonly<Record<string, OperationMetadata>> = {
     title: "Return Inbox items to review",
     description:
       "Return excluded items to the review queue, or discard the draft of a drafted item so it can be categorized again. A posted item cannot be restored: correct it with a linked reversal.",
+    destructive: true,
   },
   "inbox.post": {
     name: "rastrata_post_inbox_items",

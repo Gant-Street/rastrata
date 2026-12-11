@@ -5,6 +5,7 @@ import { FieldError } from "../field";
 import type { ColumnView, FileStepView, KeepView } from "./xero-types";
 import { columnLabel, xeroWords as words } from "./xero-words";
 import { Details } from "../kit/details";
+import { scrollEdges } from "../scroll-edges";
 
 /** Choose one export from Xero. The file is read in the browser and shown before anything is kept. It is the
  * browser's own file input, so it opens from the keyboard and works with a screen reader; what is seen is the
@@ -68,7 +69,12 @@ export function ColumnsRead(props: { columns: readonly ColumnView[] }): JSX.Elem
     <Show when={props.columns.length > 0}>
       <Details flush summary={words.columnsRead(props.columns.length)}>
         <p class="rt-hint">{words.columnsHint}</p>
-        <section class="rt-table-scroll" tabindex="0" aria-label={words.columnsCaption}>
+        <section
+          class="rt-table-scroll"
+          tabindex="0"
+          aria-label={words.columnsCaption}
+          ref={scrollEdges}
+        >
           <table class="rt-table rt-xero-table">
             <caption class="rt-sr-only">{words.columnsCaption}</caption>
             <thead>

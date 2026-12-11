@@ -10,11 +10,11 @@ Connect your US bank and credit card accounts through Stripe Financial Connectio
 
 ## Connect a bank or card account
 
-1. Go to **Accounts** (or **Settings → Banks and cards**) and click **Connect account**.
+1. Go to **Accounts** (or **Settings → Banks and cards**), click **Connect account**, then **Continue**.
 2. Sign in to your bank or card issuer in the Stripe Financial Connections dialog and select the accounts to sync.
-3. Return to Rastrata. Each selected bank or card account is created in your chart and starts importing transactions from your books' start date.
+3. Back in Rastrata, choose where each account goes in your books, then click **Save**. When Rastrata can tell from the last four digits or an earlier connection, the account is already chosen. When nothing matches, it offers a new account.
 
-If your chart already contains a matching bank or card account, click **Yes** when prompted (**Is this the same account?**) to link the feed to your existing account, or **No** to create a separate one.
+Transactions start the day after the last one already in that account, so nothing comes in twice. If you click **Later**, the accounts wait on **Banks and cards**, each with its choice in the **In your books** column.
 
 To remap an account or adjust its sync start date later, open the row menu and select **Change account in books**.
 

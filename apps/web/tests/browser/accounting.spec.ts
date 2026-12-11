@@ -442,12 +442,19 @@ test("a reversal dated in a closed month is refused in words, and the screens pa
   await expect(dialog.getByRole("textbox", { name: /Reversal date/ })).not.toHaveValue(
     "2026-03-20",
   );
-  // Typing the closed date anyway: the service refuses, and the dialog says why in words.
+  // Typing the closed date anyway: the service refuses, and the date field says why in words. The form
+  // stays open to fix it, and the button waits until the date is changed.
   await dialog.getByRole("textbox", { name: /Reversal date/ }).fill("2026-03-20");
   await dialog.getByRole("textbox", { name: /Reason/ }).fill("Personal");
   await dialog.getByRole("button", { name: "Reverse transaction" }).click();
-  await expect(dialog.getByRole("alert")).toContainText(/March|closed/i);
-  await expect(dialog.getByRole("button", { name: "Reverse anyway" })).toBeDisabled();
+  await expect(dialog).toContainText("March 2026 is closed. Pick a date in an open month.");
+  await expect(dialog.getByRole("textbox", { name: /Reversal date/ })).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  await expect(dialog.getByRole("button", { name: "Reverse anyway" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Reverse transaction" })).toBeDisabled();
+  await expect(dialog.getByRole("textbox", { name: /Reason/ })).toHaveValue("Personal");
   await scan(page, "the reverse dialog");
   await page.keyboard.press("Escape");
   // The list and an entry are accessible, and both fit a phone.
@@ -761,7 +768,7 @@ test("Close the books says how far, has one card with what is left, and closes t
   await expect(through).toBeFocused();
   await expect(through).toContainText(`Books are closed through ${shown.date("2026-03-31")}`);
   await expect(card).toHaveCount(0);
-  await page.getByRole("tab", { name: "Closed months (3)" }).click();
+  await page.getByRole("tab", { name: "Closed months 3" }).click();
   for (const month of ["January", "February", "March"])
     await expect(page.getByRole("button", { name: `Reopen ${month} 2026` })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("closed-1440.png"), fullPage: true });

@@ -31,7 +31,13 @@ import {
 } from "./bulk";
 import { categoryOf, hasCategoryField, nameOfAccount, suggestedCategory } from "./category";
 import { type CategorizeChoice, InboxDetail, type InboxLinks } from "./detail";
-import { CategorizeDialog, PostDialog, ReasonDialog, SourceDialog } from "./dialogs";
+import {
+  CategorizeDialog,
+  PostDialog,
+  ReasonDialog,
+  SourceDialog,
+  SourceNameView,
+} from "./dialogs";
 import {
   AccountSelect,
   CoveredChip,
@@ -41,6 +47,13 @@ import {
   narrowed,
 } from "./filters";
 import { InboxList, type RowAction } from "./list";
+import {
+  likelyFirst,
+  likelyKind,
+  likelyKindOf,
+  type NewAccountRequest,
+  sourceName,
+} from "./new-account";
 import { InboxEmpty } from "./states";
 import {
   emptyFilters,
@@ -132,6 +145,10 @@ export function InboxWorkspace(props: {
   progress?: InboxProgress | null;
   note?: InboxActionNote | null;
   onDismissNote: () => void;
+  /** Show just the transactions the last action could not do (`true`), or every transaction again. */
+  onShowFailed?: ((show: boolean) => void) | undefined;
+  /** The list shows just the transactions the last action could not do. */
+  showingFailed?: boolean | undefined;
   /** Something the screen offers beside the note. The page supplies it; the workspace only places it. */
   noteExtra?: JSX.Element;
   uncertain?: boolean;
@@ -141,6 +158,16 @@ export function InboxWorkspace(props: {
     source: InboxSourceView,
     change: { ledgerAccountId?: string; startOn?: string },
   ) => Promise<string | null>;
+  /** The day the books start (the cutover date where there is one): the first day a connected account is read
+   * from when nothing else is in the account it goes to. */
+  firstDay?: string | undefined;
+  /** Add an account from a field ("New category…" on a row, in the pane, a split or Categorize; "New account"
+   * where a connected account goes): the host opens its New account form with the name and the kind, and calls
+   * `chosen` with the account's id once it is saved, so the field holds it. Left out (a role that cannot add
+   * accounts), no field offers one. */
+  onNewAccount?: ((request: NewAccountRequest) => void) | undefined;
+  /** The host's New account form, shown over the page while `onNewAccount` has it open. */
+  newAccountForm?: JSX.Element;
   links: InboxLinks & {
     importHref: string;
     rulesHref: string;
@@ -218,10 +245,14 @@ export function InboxWorkspace(props: {
 
   const accountName = (id: string | null): string | undefined =>
     id === null ? undefined : nameOfAccount(props.accounts, id);
+  // An account not in the books yet is named as its file names it ("Bank account 4417"), never by its key.
   const sourceLabel = (source: InboxSourceView): string => {
     const name = accountName(source.ledgerAccountId);
-    return name ? `${name} (${source.provider})` : `${source.accountKey} (${source.provider})`;
+    return name ? `${name} (${source.provider})` : sourceName(source).text;
   };
+  /** Ask the host for a new category for money going the way `amount` goes, chosen where it was asked. */
+  const newCategory = (amount: string, typed: string, chosen: (accountId: string) => void) =>
+    props.onNewAccount?.({ name: typed, kind: likelyKind(amount), chosen });
   const accountLabel = (item: InboxItemView): string => {
     const name = accountName(item.ledgerAccountId);
     if (name && item.ledgerAccountId !== null) return name;
@@ -382,6 +413,12 @@ export function InboxWorkspace(props: {
       busy={props.busy ?? false}
       focusCategory={wantCategory()}
       onCategoryFocused={() => setWantCategory(false)}
+      onCreateCategory={
+        props.onNewAccount
+          ? (typed, chosen) =>
+              newCategory(current().value?.item.line.amount ?? "-0.01", typed, chosen)
+          : undefined
+      }
       {...(activeField()
         ? {
             category: choices().get(activeField()?.id ?? "") ?? "",
@@ -493,6 +530,17 @@ export function InboxWorkspace(props: {
     const current = dialogue();
     return current && "target" in current ? current.target : { kind: "items", ids: [] };
   };
+  /** The kind of category the ticked transactions Categorize is about most likely go to: expenses when they all
+   * went out, income when they all came in. None when they went both ways, or when every match is meant (most of
+   * them are not on the page, so their way is not known). */
+  const categorizeKind = () => {
+    const what = dialogTarget();
+    if (what.kind !== "items") return undefined;
+    const ids = new Set(what.ids);
+    return likelyKindOf(
+      props.items.filter((item) => ids.has(item.id)).map((item) => item.line.amount),
+    );
+  };
   /** A view of this page, chosen from a link without leaving the page. */
   const showView = (event: MouseEvent, tab: InboxTab) => {
     if (browserKeeps(event)) return;
@@ -537,7 +585,7 @@ export function InboxWorkspace(props: {
             <For each={unmapped()}>
               {(source) => (
                 <li>
-                  <bdi>{sourceLabel(source)}</bdi>
+                  <SourceNameView source={source} />
                   <Button
                     size="sm"
                     variant="secondary"
@@ -561,7 +609,14 @@ export function InboxWorkspace(props: {
         {(progress) => <InboxProgressBar progress={progress()} onStop={props.actions.stop} />}
       </Show>
       <Show when={props.note}>
-        {(note) => <InboxNote note={note()} onDismiss={props.onDismissNote} />}
+        {(note) => (
+          <InboxNote
+            note={note()}
+            onDismiss={props.onDismissNote}
+            onShowFailed={props.onShowFailed}
+            showing={props.showingFailed}
+          />
+        )}
       </Show>
       <Show when={extra()}>
         <div class="rt-inbox-note-extra">{extra()}</div>
@@ -649,6 +704,7 @@ export function InboxWorkspace(props: {
           >
             <InboxSelectionBar
               pageCount={props.selected.size}
+              pageRows={props.items.length}
               matchingCount={props.matching}
               allMatching={props.allMatching}
               postCount={
@@ -673,6 +729,7 @@ export function InboxWorkspace(props: {
             totalCount={props.matching}
             activeId={props.activeId}
             selected={props.selected}
+            allMatching={props.allMatching}
             state={props.state}
             stale={props.refreshing ?? false}
             disabled={props.busy ?? false}
@@ -683,6 +740,12 @@ export function InboxWorkspace(props: {
             accounts={props.accounts}
             choices={choices()}
             onChoose={choose}
+            onCreateCategory={
+              props.onNewAccount
+                ? (item, typed) =>
+                    newCategory(item.line.amount, typed, (accountId) => choose(item.id, accountId))
+                : undefined
+            }
             accountLabel={accountLabel}
             pendingAccountLabel={pendingAccountLabel}
             categoryOf={categoryFor}
@@ -783,7 +846,17 @@ export function InboxWorkspace(props: {
       <CategorizeDialog
         open={dialogue()?.kind === "categorize"}
         count={targetCount(dialogTarget())}
-        accounts={props.accounts}
+        accounts={likelyFirst(props.accounts, categorizeKind())}
+        onCreate={
+          props.onNewAccount
+            ? (typed, chosen) =>
+                props.onNewAccount?.({
+                  name: typed,
+                  kind: categorizeKind() ?? "expense",
+                  chosen,
+                })
+            : undefined
+        }
         mode={props.mode}
         {...(scopeNote(dialogTarget()) ? { scope: scopeNote(dialogTarget()) as string } : {})}
         busy={props.busy ?? false}
@@ -816,6 +889,13 @@ export function InboxWorkspace(props: {
         }
         sourceLabel={sourceLabel}
         accounts={props.accounts}
+        sources={props.sources}
+        firstDay={props.firstDay}
+        onCreate={
+          props.onNewAccount
+            ? (name, kind, chosen) => props.onNewAccount?.({ name, kind, chosen })
+            : undefined
+        }
         error={sourceError()}
         onClose={() => setDialogue(null)}
         onSave={async (change) => {
@@ -826,6 +906,7 @@ export function InboxWorkspace(props: {
           else setDialogue(null);
         }}
       />
+      {props.newAccountForm}
     </div>
   );
 }

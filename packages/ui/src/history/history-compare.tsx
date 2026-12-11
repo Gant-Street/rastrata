@@ -8,6 +8,7 @@ import type { ButtonLinkProps } from "../settings/button-link";
 import { ImportFileDrop } from "../statements/file-drop";
 import type { TieOutView } from "./types";
 import { historyWords } from "./words";
+import { scrollEdges } from "../scroll-edges";
 
 const w = historyWords.compare;
 const ZERO = "0.00";
@@ -251,7 +252,12 @@ export function HistoryCompare(props: {
                 <Show
                   when={!result().tied && result().accounts.some((row) => row.difference !== ZERO)}
                 >
-                  <section class="rt-table-scroll" tabindex="0" aria-label={w.differTable}>
+                  <section
+                    class="rt-table-scroll"
+                    tabindex="0"
+                    aria-label={w.differTable}
+                    ref={scrollEdges}
+                  >
                     <table class="rt-table">
                       <thead>
                         <tr>

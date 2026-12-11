@@ -20,9 +20,9 @@ export const bankWords = {
     count === 1
       ? `1 transaction to review in ${name}`
       : `${count} transactions to review in ${name}`,
-  same: (account: string) => `Your books already have ${account}. Is this the same account?`,
-  yesUse: (account: string) => `Yes, use ${account}`,
-  noSeparate: "No, keep it separate",
+  choiceLabel: (account: string) => `Account in your books for ${account}`,
+  choicePlaceholder: "Choose an account",
+  save: "Save",
   actionsFor: (name: string) => `Actions for ${name}`,
   actions: {
     change: "Change account in books",
@@ -37,6 +37,14 @@ export const bankWords = {
   signInAgain: "Needs you to sign in again",
   signIn: (bank: string) => `Sign in to ${bank}`,
   newAccount: (name: string) => `New account: ${name}`,
+  skip: "Skip",
+  /** The review after a bank is connected. */
+  review: {
+    titleOne: "Where does this account go?",
+    title: "Where do these accounts go?",
+    later: "Later",
+    save: "Save",
+  },
   change: {
     title: (name: string) => `Change where ${name} goes`,
     account: "Account in your books",

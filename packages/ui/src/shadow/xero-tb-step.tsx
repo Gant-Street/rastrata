@@ -1,3 +1,4 @@
+// biome-ignore-all lint/a11y/noRedundantRoles: on a phone each row is laid out as a block, and a table whose elements are not laid out as a table stops being read as one in Safari and older Chromium; the roles are said outright to keep it one
 import { createUniqueId, For, Show, type JSX } from "solid-js";
 import { CheckField } from "../accounting-controls";
 import { Button } from "../button";
@@ -8,6 +9,7 @@ import { SelectField } from "../select-field";
 import type { DateOrder, TbStepView } from "./xero-types";
 import { ColumnsRead, FileChoice, SkipUnreadable } from "./xero-file";
 import { xeroWords as words } from "./xero-words";
+import { scrollEdges } from "../scroll-edges";
 
 const ORDERS: readonly { value: DateOrder; label: string }[] = [
   { value: "mdy", label: words.tbOrderMdy },
@@ -59,44 +61,58 @@ export function TrialBalanceStep(props: { step: TbStepView }): JSX.Element {
             </Show>
             <ColumnsRead columns={preview().columns} />
             <IssueList issues={preview().issues} />
-            <section class="rt-table-scroll" tabindex="0" aria-label={words.tbCaption}>
-              <table class="rt-table rt-xero-table">
+            <section
+              class="rt-table-scroll"
+              tabindex="0"
+              aria-label={words.tbCaption}
+              ref={scrollEdges}
+            >
+              {/* On a phone each account is a block (shadow.css): its name with what it is used as beside it,
+                  then each figure as a label and a value. The roles are said outright because the table is
+                  then not laid out as one. */}
+              <table class="rt-table rt-xero-table rt-shadow-stack" role="table">
                 <caption class="rt-sr-only">{words.tbCaption}</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">{words.colTbAccount}</th>
-                    <th scope="col" class="rt-number">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th scope="col" role="columnheader">
+                      {words.colTbAccount}
+                    </th>
+                    <th scope="col" role="columnheader" class="rt-number">
                       {words.colTbNet}
                     </th>
-                    <th scope="col">{words.colTbStatus}</th>
-                    <th scope="col">{words.colTbMapsTo}</th>
-                    <th scope="col" class="rt-number">
+                    <th scope="col" role="columnheader">
+                      {words.colTbStatus}
+                    </th>
+                    <th scope="col" role="columnheader">
+                      {words.colTbMapsTo}
+                    </th>
+                    <th scope="col" role="columnheader" class="rt-number">
                       {words.colTbBalance}
                     </th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   <For each={preview().rows}>
                     {(row) => (
-                      <tr data-status={row.status}>
-                        <th scope="row">
+                      <tr role="row" data-status={row.status}>
+                        <th scope="row" role="rowheader">
                           <bdi>
                             {row.xeroCode ? `${row.xeroCode} ` : ""}
                             {row.name}
                           </bdi>
                         </th>
-                        <td class="rt-number">
+                        <td role="cell" class="rt-number" data-label={words.colTbNet}>
                           <Money value={row.net} />
                         </td>
-                        <td>
+                        <td role="cell">
                           <Status tone={row.status === "unmapped" ? "review" : "neutral"}>
                             {words.status[row.status]}
                           </Status>
                         </td>
-                        <td>
+                        <td role="cell" data-label={words.colTbMapsTo}>
                           <bdi>{row.mapsTo ?? "—"}</bdi>
                         </td>
-                        <td class="rt-number">
+                        <td role="cell" class="rt-number" data-label={words.colTbBalance}>
                           <Show when={row.balance !== null} fallback={"—"}>
                             <Money value={row.balance as string} />
                           </Show>

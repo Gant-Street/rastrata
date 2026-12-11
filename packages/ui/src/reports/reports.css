@@ -463,7 +463,8 @@
 }
 
 /* A report with a column for each month is wider than the page: the account names stay where they
-   are while the figures scroll sideways inside the table's own region. */
+   are (every statement pins its account column: `data-pinned`, base.css) while the figures scroll
+   sideways inside the table's own region. */
 .rt-statement[data-wide] {
   width: 100%;
   /* Room for the account names and every column: narrower than that and the region scrolls. */
@@ -480,20 +481,6 @@
   padding-inline: 0.5rem;
 }
 
-.rt-statement[data-wide] thead th:first-child,
-.rt-statement[data-wide] tbody th,
-.rt-statement[data-wide] tfoot th {
-  position: sticky;
-  inset-inline-start: 0;
-  z-index: 1;
-  background: var(--rt-paper);
-}
-
-.rt-statement[data-wide] thead th:first-child,
-.rt-statement[data-wide] tfoot th {
-  background: var(--rt-well);
-}
-
 .rt-statement[data-wide] tbody th[scope="row"],
 .rt-statement[data-wide] tfoot th[scope="row"],
 .rt-statement[data-wide] thead th:first-child {
@@ -501,17 +488,49 @@
   box-shadow: 1px 0 0 var(--rt-divider);
 }
 
-.rt-statement[data-wide] tbody tr:hover th {
-  background: var(--rt-hover);
-}
-
+/* On a phone the figures get the room: the cells sit closer, an account's code is a small line of its
+   own over its name, and a name takes at most two lines (a long one ends in an ellipsis; the code still
+   says which account it is). Two columns of figures, as a trial balance has, fit at 360 pixels. */
 @media (max-width: 40rem) {
-  .rt-statement[data-wide] tbody th[scope="row"],
-  .rt-statement[data-wide] tfoot th[scope="row"],
+  :is(.rt-statement, .rt-ledger) {
+    --rt-pin-inset: 0.5rem;
+  }
+
+  :is(.rt-statement, .rt-ledger) th,
+  :is(.rt-statement, .rt-ledger) td {
+    padding-inline: 0.5rem;
+  }
+
+  .rt-statement thead th.rt-number {
+    min-width: 5rem;
+  }
+
+  :is(.rt-statement, .rt-ledger) tbody th[scope="row"],
+  :is(.rt-statement, .rt-ledger) tfoot th[scope="row"],
   .rt-statement[data-wide] thead th:first-child {
-    min-width: 8.5rem;
-    max-width: 10.5rem;
+    min-width: 7rem;
     overflow-wrap: anywhere;
+  }
+
+  .rt-ledger-lines tbody th[scope="row"] {
+    min-width: 9rem;
+  }
+
+  :is(.rt-statement, .rt-ledger) th[scope="row"] > .rt-code {
+    display: block;
+  }
+
+  .rt-statement-name {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  .rt-table.rt-statement tfoot th,
+  .rt-table.rt-statement tfoot td {
+    font-size: 1rem;
   }
 }
 
@@ -642,9 +661,20 @@
 
   .rt-statement[data-wide] thead th:first-child,
   .rt-statement[data-wide] tbody th,
-  .rt-statement[data-wide] tfoot th {
+  .rt-statement[data-wide] tfoot th,
+  .rt-table[data-pinned] > * > tr > :first-child {
     position: static;
     box-shadow: none;
+  }
+
+  .rt-table[data-pinned] > * > tr > :first-child::after,
+  .rt-table-scroll[data-edges]::before,
+  .rt-table-scroll[data-edges]::after {
+    display: none;
+  }
+
+  .rt-statement-name {
+    display: inline;
   }
 
   .rt-table thead {

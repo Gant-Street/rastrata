@@ -809,6 +809,7 @@ test("hosted bank connections needing re-auth, booking, or with held items appea
             },
             lastReceivedAt: null,
             queuedLines: 0,
+            match: null,
           },
         ],
         held: [],
@@ -820,8 +821,8 @@ test("hosted bank connections needing re-auth, booking, or with held items appea
     {
       id: "banks",
       tone: "problem",
-      text: "Your bank connection needs attention.",
-      verb: "Fix it",
+      text: "Chase needs you to sign in again.",
+      verb: "Sign in",
       href: "/settings/banks",
     },
   ]);
@@ -837,10 +838,11 @@ test("hosted bank connections needing re-auth, booking, or with held items appea
             last4: "1234",
             kind: "checking",
             state: "active",
-            attention: null,
+            attention: "Choose which account in your books these transactions belong to.",
             booking: null,
             lastReceivedAt: null,
             queuedLines: 0,
+            match: null,
           },
         ],
         held: [],
@@ -848,9 +850,70 @@ test("hosted bank connections needing re-auth, booking, or with held items appea
       }),
     }),
   );
-  expect(unbooked[0]?.id).toBe("banks");
-  expect(unbooked[0]?.tone).toBe("attention");
-  expect(unbooked[0]?.href).toBe("/settings/banks");
+  expect(unbooked).toEqual([
+    {
+      id: "banks",
+      tone: "attention",
+      text: "Mercury Checking 1234 is not in your books yet.",
+      verb: "Choose an account",
+      href: "/settings/banks",
+    },
+  ]);
+
+  // The same bank account connected again while its earlier connection still feeds the books: the book has nothing
+  // to say about it, Banks and cards shows it once, and Home does not call it a need.
+  const again = rows(
+    homeFacts({
+      banks: ok({
+        accounts: [
+          {
+            id: "fca_old",
+            institution: "Ramp",
+            name: "Checking Account",
+            last4: "0730",
+            kind: "checking",
+            state: "active",
+            attention: null,
+            booking: {
+              ledgerAccountId: "acct-1",
+              ledgerAccount: "1000 Checking Account 0730",
+              startOn: "2026-11-21",
+              bookedAt: "2026-11-21T00:00:00Z",
+            },
+            lastReceivedAt: "2026-12-09T00:00:00Z",
+            queuedLines: 4,
+            match: null,
+          },
+          {
+            id: "fca_new",
+            institution: "Ramp",
+            name: "Checking Account",
+            last4: "0730",
+            kind: "checking",
+            state: "active",
+            attention: null,
+            booking: null,
+            lastReceivedAt: null,
+            queuedLines: 0,
+            match: {
+              ledgerAccountId: "acct-1",
+              ledgerAccount: "1000 Checking Account 0730",
+              reason: "same_account",
+              sameAs: "fca_old",
+              startOn: "2026-12-10",
+              after: "2026-12-09",
+            },
+          },
+        ],
+        held: [],
+        heldCount: 0,
+      }),
+    }),
+  );
+  expect(again).toEqual([]);
+
+  const held = rows(homeFacts({ banks: ok({ accounts: [], held: [], heldCount: 2 }) }));
+  expect(held[0]?.text).toBe("2 bank transactions could not be read exactly.");
 });
 
 test("Home Needs you carries calm trial progression for the billing owner without duplicating read-only or past-due banners", () => {

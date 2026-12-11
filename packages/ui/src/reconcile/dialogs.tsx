@@ -1,7 +1,9 @@
 import { createSignal, createUniqueId, Show } from "solid-js";
 import { Button } from "../button";
 import { Dialog, DialogClose } from "../dialog";
+import { ProblemText } from "../kit/problem-text";
 import { Notice } from "../notice";
+import type { PlainProblem } from "../problem-words";
 import { TextArea } from "../text-field";
 import { words } from "./words";
 import { formatMoney } from "../format";
@@ -16,7 +18,8 @@ export function ReconcileFinishDialog(props: {
   lineCount: number;
   statementBalance: string;
   pending?: boolean;
-  error?: string | undefined;
+  /** Why it could not be done: a sentence, or the app's words for a refusal (`plainProblem`). */
+  error?: string | PlainProblem | undefined;
   onConfirm: () => void;
 }) {
   let cancel: HTMLButtonElement | undefined;
@@ -57,7 +60,7 @@ export function ReconcileFinishDialog(props: {
       <p>{words.finishBody}</p>
       <Show when={props.error}>
         <Notice title={words.dialogError} tone="error" role="alert">
-          {props.error}
+          <DialogProblem error={props.error} />
         </Notice>
       </Show>
     </Dialog>
@@ -71,7 +74,8 @@ export function ReconcileVoidDialog(props: {
   account: string;
   statementDate: string;
   pending?: boolean;
-  error?: string | undefined;
+  /** Why it could not be done: a sentence, or the app's words for a refusal (`plainProblem`). */
+  error?: string | PlainProblem | undefined;
   onConfirm: (reason: string) => void;
 }) {
   const reasonId = `${createUniqueId()}-reason`;
@@ -121,7 +125,7 @@ export function ReconcileVoidDialog(props: {
       />
       <Show when={props.error}>
         <Notice title={words.dialogError} tone="error" role="alert">
-          {props.error}
+          <DialogProblem error={props.error} />
         </Notice>
       </Show>
     </Dialog>
@@ -133,7 +137,8 @@ export function ReconcileDiscardDialog(props: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   pending?: boolean;
-  error?: string | undefined;
+  /** Why it could not be done: a sentence, or the app's words for a refusal (`plainProblem`). */
+  error?: string | PlainProblem | undefined;
   onConfirm: () => void;
 }) {
   let keep: HTMLButtonElement | undefined;
@@ -169,9 +174,21 @@ export function ReconcileDiscardDialog(props: {
     >
       <Show when={props.error}>
         <Notice title={words.dialogError} tone="error" role="alert">
-          {props.error}
+          <DialogProblem error={props.error} />
         </Notice>
       </Show>
     </Dialog>
+  );
+}
+
+/** A dialog's failure: a sentence as it is, or the app's words for a refusal with its quiet fold. */
+function DialogProblem(props: { error: string | PlainProblem | undefined }) {
+  return (
+    <Show
+      when={typeof props.error === "object" ? props.error : undefined}
+      fallback={typeof props.error === "string" ? props.error : undefined}
+    >
+      {(problem) => <ProblemText problem={problem()} />}
+    </Show>
   );
 }

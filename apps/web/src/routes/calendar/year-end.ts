@@ -4,7 +4,7 @@ import type {
   YearEndPlan,
   YearEndReceipt,
 } from "@rastrata/application/client-contracts";
-import { calendarWords, type YearEndStage } from "@rastrata/ui";
+import { calendarWords, type PlainProblem, plainCause, type YearEndStage } from "@rastrata/ui";
 import { type Accessor, createEffect, createMemo, createSignal, untrack } from "solid-js";
 import { ApplicationRequestError, type BrowserApplicationClient } from "../../application-client";
 import { createKeyedLoader, createLoader, type Loader } from "../../loader";
@@ -29,8 +29,10 @@ function readOf<T>(loader: Loader<T>): Read<T> {
   return { state: "loading" };
 }
 
-const messageOf = (cause: unknown): string =>
-  cause instanceof Error ? cause.message : "The request did not go through. Try again.";
+/** What a person reads about a failed year-end request: the words for its code, never the service's
+ * message as it is (it names periods by their ids and the book by its revision). */
+const messageOf = (cause: unknown): PlainProblem =>
+  plainCause(cause, calendarWords.yearEndRequestFailed, calendarWords.yearEndRequestProblems);
 
 /** A year-end write that was sent and never answered, found when the screen opens: whether there is
  * one, and the fiscal year it was for when the request says (a commit names only its plan). */
@@ -108,7 +110,7 @@ export function createYearEndController(options: {
   const [reason, setReason] = createSignal("");
   const [reasonError, setReasonError] = createSignal<string | undefined>(undefined);
   const [attempt, setAttempt] = createSignal(0);
-  const [error, setError] = createSignal<string | undefined>(undefined);
+  const [error, setError] = createSignal<PlainProblem | undefined>(undefined);
   const [plan, setPlan] = createSignal<YearEndPlan | null>(null);
   const [receipt, setReceipt] = createSignal<YearEndReceipt | null>(null);
   const [uncertain, setUncertain] = createSignal(false);
@@ -138,9 +140,16 @@ export function createYearEndController(options: {
     const current = plan();
     return current !== null && current.reason === reason().trim();
   });
+  /** A period named for a person by its id: from the plan when there is one, else from the list. */
+  const nameOfPeriod = (periodId: string): string | null => {
+    const step = plan()?.steps.find((item) => item.periodId === periodId);
+    if (step) return nameOf(step);
+    const period = options.list()?.periods.find((item) => item.id === periodId);
+    return period ? nameOf(period) : null;
+  };
   const receiptView = createMemo(() => {
     const current = receipt();
-    return current ? toReceipt(current) : null;
+    return current ? toReceipt(current, nameOfPeriod) : null;
   });
   /** How many periods the year-end would close, once the year has been read. */
   const periodsToClose = createMemo(() => review.value()?.openCount ?? null);
@@ -224,7 +233,7 @@ export function createYearEndController(options: {
         setReason(done.data.reason);
         setStage("plan");
       } else if (done.name === "periods.commitYearEnd") await finish(done.data);
-      else setError("An unexpected request was retained. Nothing was changed.");
+      else setError({ text: "An unexpected request was retained. Nothing was changed." });
     } catch (cause) {
       failure(cause, plan() ? "plan" : "reason");
     } finally {

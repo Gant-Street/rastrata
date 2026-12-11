@@ -128,6 +128,9 @@ function Shell() {
   const [creatingWorkspace, setCreatingWorkspace] = createSignal(false);
   const [localBusinesses, setLocalBusinesses] = createSignal<readonly BusinessChoice[]>([]);
   const [localActiveId, setLocalActiveId] = createSignal<string | null>(null);
+  // Whether to show the local switcher at all. A memo, so that reloading the list when the switcher
+  // opens (a new array of the same businesses) does not make the header build a new, closed switcher.
+  const manyLocalBusinesses = createMemo(() => localBusinesses().length > 1);
   const loadLocalBusinesses = async () => {
     if (account) return;
     const dir = await listAvailableBusinesses();
@@ -140,7 +143,7 @@ function Shell() {
     if (id === localActiveId()) return;
     const ok = await selectLocalBusiness(id);
     if (!ok) {
-      toast.show({ message: "Could not switch business." });
+      toast.show({ message: "Could not switch business. Try again.", tone: "problem" });
       return;
     }
     clearMemory();
@@ -298,7 +301,7 @@ function Shell() {
       window.location.assign("/");
       return;
     }
-    toast.show({ message: "Could not sign out. Try again in a moment." });
+    toast.show({ message: "Could not sign out. Try again in a moment.", tone: "problem" });
   }
   // The installed service reads the book once each time it starts. While it does, a banner at the top says so,
   // and asks again every two seconds so that the time counts down and the banner goes when it is done. The
@@ -582,7 +585,7 @@ function Shell() {
                 onCreate={() => setCreatingWorkspace(true)}
                 manageHref="/start?choose=1"
               />
-            ) : localBusinesses().length > 1 ? (
+            ) : manyLocalBusinesses() ? (
               <WorkspaceSwitcher
                 currentName={bookName() ?? "Business"}
                 currentId={localActiveId()}

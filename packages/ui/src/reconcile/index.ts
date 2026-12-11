@@ -4,6 +4,7 @@ export { ReconcileRecordLines } from "./record-lines";
 export { ReconcileOutstanding, ReconcileReportButton, ReconcileReportStatus } from "./report";
 export { ReconcileSummary } from "./summary";
 export { ReconcileWorkspace, type ReconcileWorkspaceProps } from "./workspace";
+export { reconcilableAccounts } from "./accounts";
 export {
   ReconcileStartDialog,
   type StartFormErrors,

@@ -4,6 +4,7 @@ import { words } from "./words";
 import { formatMoney, formatMoneyAbsolute } from "../format";
 import { DateValue } from "../date-value";
 import { UiLink } from "../kit/link";
+import { scrollEdges } from "../scroll-edges";
 
 /** A line and the entry it belongs to, when the page can open that entry beside the list. */
 export type ReconcileEntryLine = ReconcileLine & { readonly journalId?: string | undefined };
@@ -94,7 +95,7 @@ export function ReconcileRecordLines(props: {
         when={props.lines.length > 0}
         fallback={<p class="rt-recon-state">{words.recordNone(props.noun)}</p>}
       >
-        <div class="rt-table-scroll rt-recon-scroll">
+        <div class="rt-table-scroll rt-recon-scroll" ref={scrollEdges}>
           <table class="rt-table rt-recon-table">
             <caption class="rt-sr-only">
               {words.tableCaption(props.title, props.lines.length)}

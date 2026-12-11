@@ -69,6 +69,9 @@ export function SplitEditor(props: {
   parts: readonly SplitPart[];
   onChange: (parts: readonly SplitPart[]) => void;
   disabled?: boolean;
+  /** Add a category from a part's list ("New category…"): the host opens its form with what was typed, and
+   * calls `chosen` with the new account's id once it is saved, which that part then holds. */
+  onCreate?: ((typed: string, chosen: (accountId: string) => void) => void) | undefined;
 }) {
   const check = createMemo(() => checkSplit(props.total, props.parts));
   const set = (index: number, patch: Partial<SplitPart>) =>
@@ -89,6 +92,13 @@ export function SplitEditor(props: {
                 accounts={props.accounts}
                 value={part.accountId}
                 onChange={(id) => set(index(), { accountId: id })}
+                createLabel={words.newCategory}
+                noMatchLabel={words.noCategoryCalled}
+                onCreate={
+                  props.onCreate
+                    ? (typed) => props.onCreate?.(typed, (id) => set(index(), { accountId: id }))
+                    : undefined
+                }
               />
               <TextField
                 label={words.splitAmount(index() + 1)}

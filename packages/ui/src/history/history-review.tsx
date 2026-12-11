@@ -7,6 +7,7 @@ import { Segment } from "../segment";
 import { SelectField } from "../select-field";
 import { HISTORY_ROLES, type HistoryPreviewView, type HistoryStage } from "./types";
 import { historyWords as w } from "./words";
+import { scrollEdges } from "../scroll-edges";
 
 /** How many of a file's problems are listed; the rest are counted. */
 const SHOWN_PROBLEMS = 8;
@@ -74,7 +75,12 @@ export function HistoryReview(props: {
     needsLook().length === 0 ? "auto" : autoMatched().length === 0 ? "needs" : chosenView();
 
   const accountRows = (rows: () => HistoryPreviewView["accounts"], showStatus: boolean) => (
-    <section class="rt-table-scroll rt-history-accounts" tabindex="0" aria-label={w.accounts}>
+    <section
+      class="rt-table-scroll rt-history-accounts"
+      tabindex="0"
+      aria-label={w.accounts}
+      ref={scrollEdges}
+    >
       <table class="rt-table">
         <thead>
           <tr>
@@ -303,7 +309,7 @@ export function HistoryReview(props: {
       <Show when={preview().years.length > 1}>
         <section class="rt-history-block" aria-labelledby="rt-history-years">
           <h2 id="rt-history-years">{w.years}</h2>
-          <section class="rt-table-scroll" tabindex="0" aria-label={w.years}>
+          <section class="rt-table-scroll" tabindex="0" aria-label={w.years} ref={scrollEdges}>
             <table class="rt-table">
               <thead>
                 <tr>

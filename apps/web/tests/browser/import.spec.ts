@@ -518,7 +518,7 @@ test("files that cannot be statements are turned away in plain words, before and
   // The columns were only guessed from the header, so the columns and options opened by themselves.
   await expect(page.getByRole("dialog", { name: "Columns & options" })).toBeVisible();
   await closeDetails(page);
-  await expect(page.getByText("has more than two decimal places")).toBeVisible();
+  await expect(page.getByText("1.234 has three decimal places")).toBeVisible();
   await expect(page.getByRole("button", { name: "Import 1 transaction" })).toBeDisabled();
   await page.getByText(/Leave out the 1 row that cannot be read/).click();
   await expect(

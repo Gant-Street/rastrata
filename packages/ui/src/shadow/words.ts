@@ -79,6 +79,9 @@ export const words = {
   balance: "Balance",
   debit: "Debit",
   credit: "Credit",
+  /** The totals on a phone, one line each: "Debits 15,800.75". */
+  debits: "Debits",
+  credits: "Credits",
   balanceFor: (account: string) => `Balance for ${account}`,
   amountProblem:
     "Enter an amount such as 1,234.56. Use a minus sign or brackets for the unusual side. Amounts are never rounded: use two decimal places at most.",

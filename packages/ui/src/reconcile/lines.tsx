@@ -17,6 +17,7 @@ import {
   type ReconcileEntryLine,
   type ReconcileOpenEntry,
 } from "./record-lines";
+import { scrollEdges } from "../scroll-edges";
 
 const VIRTUAL_THRESHOLD = 150;
 const ROW_HEIGHT_PX = 44;
@@ -189,6 +190,7 @@ export function ReconcileLines(props: {
             class="rt-table-scroll rt-recon-scroll"
             ref={(element) => {
               scroller = element;
+              scrollEdges(element);
               if (element.clientHeight > 0) setViewportHeight(element.clientHeight);
             }}
             onScroll={(event) => {

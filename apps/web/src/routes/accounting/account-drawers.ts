@@ -2,7 +2,11 @@ import type { ApplicationOutputs, PeriodList } from "@rastrata/application/clien
 import {
   type AccountView,
   chartWords,
+  dateFault,
   newAccountRequest,
+  type PlainProblem,
+  plainCause,
+  plainProblem,
   newAccountTags,
   type EditAccountValues,
   type NewAccountValues,
@@ -167,6 +171,46 @@ export function createAccountDrawers(options: {
     return plan && !plan.valid ? [...plan.diagnostics] : [];
   };
 
+  // New account: what the books refused is said on the field it is about, and the rest in the app's words.
+  /** The field a refusal is about, and what the field says. */
+  const faultOf = (code: string): { code?: string; effectiveOn?: string } | undefined => {
+    if (code === "account_code_exists") return { code: w.add.codeTaken(values().code.trim()) };
+    const date = dateFault(code, values().effectiveOn);
+    return date === undefined ? undefined : { effectiveOn: date };
+  };
+  const createFaults = () => {
+    const found: { code?: string | undefined; effectiveOn?: string | undefined } = {};
+    for (const problem of workflow.refusals()) {
+      const fault = faultOf(problem.code);
+      found.code ??= fault?.code;
+      found.effectiveOn ??= fault?.effectiveOn;
+    }
+    return found;
+  };
+  const faulted = () => Object.values(createFaults()).some((said) => said !== undefined);
+  const createProblems = (): PlainProblem[] => {
+    const plan = workflow.plan();
+    if (!plan || plan.valid) return [];
+    const said = plan.problems
+      .filter((problem) => faultOf(problem.code) === undefined)
+      .map((problem) => plainProblem(problem, { fallback: w.add.refused }));
+    // A plan that cannot be committed always says why, here or on a field.
+    return said.length === 0 && !faulted() ? [{ text: w.add.refused }] : said;
+  };
+  const createError = (): string | PlainProblem => {
+    if (workflow.plan() || faulted()) return "";
+    const failure = workflow.failure();
+    if (failure === null) return workflow.error();
+    if ("cause" in failure) return plainCause(failure.cause, w.add.refused);
+    const first = failure.problems[0];
+    return first ? plainProblem(first, { fallback: w.add.refused }) : w.add.refused;
+  };
+  /** A warning about the start date, which is under Advanced. */
+  const dateWarned = () =>
+    (workflow.plan()?.warnings ?? []).some(
+      (warning) => faultOf(warning.code)?.effectiveOn !== undefined,
+    );
+
   function openNew(from: string, prefill: { name?: string; kind?: NewAccountValues["kind"] } = {}) {
     if (workflow.blocked() && mode() === "") return;
     workflow.discard();
@@ -185,6 +229,8 @@ export function createAccountDrawers(options: {
   }
 
   function change(patch: Partial<NewAccountValues>) {
+    // An edit after the service answered is a new account: what it said about the old one goes.
+    if (workflow.plan() || workflow.failure()) workflow.discard();
     setValues((previous) => {
       const next = { ...previous, ...patch };
       if (patch.code !== undefined) setCodeTyped(true);
@@ -313,6 +359,12 @@ export function createAccountDrawers(options: {
     blocked: workflow.blocked,
     /** What went wrong when there is no plan to read. */
     error: () => (workflow.plan() ? "" : workflow.error()),
+    /** New account: why the books refused it, what each field it is about says, what went wrong with no
+     * plan to read, and whether a warning is about the start date. */
+    createProblems,
+    createFaults,
+    createError,
+    dateWarned,
   };
 }
 

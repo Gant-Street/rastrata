@@ -1,8 +1,9 @@
 import { Tabs } from "@ark-ui/solid/tabs";
-import { createMemo, For, type JSX, Show } from "solid-js";
+import { createEffect, createMemo, For, type JSX, on, Show } from "solid-js";
 import { formatCount, isZeroMoney } from "../format";
 import { UiLink } from "../kit/link";
 import { Money } from "../money";
+import { revealSelected, scrollEdges } from "../scroll-edges";
 import {
   type ChartGroup,
   type ChartGroupId,
@@ -74,6 +75,9 @@ export function ChartGroups(props: ChartGroupsProps): JSX.Element {
     if (available.some((item) => item.id === requested)) return requested;
     return available[0]?.id ?? "all";
   });
+  // On a phone the row of kinds scrolls sideways: the chosen one is kept in view.
+  let tabList: HTMLDivElement | undefined;
+  createEffect(on(currentTab, () => requestAnimationFrame(() => revealSelected(tabList))));
 
   interface VisibleChartGroup {
     readonly id: ChartGroupId;
@@ -216,7 +220,14 @@ export function ChartGroups(props: ChartGroupsProps): JSX.Element {
           value={currentTab()}
           onValueChange={(detail) => props.onTabChange?.(detail.value as ChartTabId)}
         >
-          <Tabs.List class="rt-chart-tabs" aria-label={m().tabsLabel}>
+          <Tabs.List
+            class="rt-chart-tabs"
+            aria-label={m().tabsLabel}
+            ref={(element: HTMLDivElement) => {
+              tabList = element;
+              scrollEdges(element);
+            }}
+          >
             <For each={tabs()}>
               {(item) => (
                 <Tabs.Trigger class="rt-chart-tab" value={item.id}>

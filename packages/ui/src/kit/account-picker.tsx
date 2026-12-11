@@ -44,12 +44,18 @@ export interface AccountPickerProps {
   label?: string | undefined;
   /** What is wrong with the choice, in words: shown beside the field and said with it. */
   error?: string | undefined;
-  /** What to choose, in one sentence in the page's own words, while nothing is chosen; the kit's words otherwise. */
+  /** What to choose, in one sentence in the page's own words, while nothing is chosen. Left out, nothing is
+   * said under the box: the list itself shows what can be chosen. */
   hint?: string | undefined;
   /** Offer "New account…" at the foot of the list. It is called with what was typed, so the form it opens
    * can start with that as the name. Nothing is chosen; the screen adds the account and passes its id in as
    * the new `value`. */
   onCreate?: ((typed: string) => void) | undefined;
+  /** What the entry that adds one says, from what was typed ("" when nothing was): a screen that calls its
+   * accounts something else ("New category…", `Add "Coffee"`). The kit's words otherwise. */
+  createLabel?: ((typed: string) => string) | undefined;
+  /** What the list says when nothing matches what was typed, in the screen's own words. */
+  noMatchLabel?: ((typed: string) => string) | undefined;
   /** Offer group accounts too (for a report filter, say, where a group stands for all it holds). */
   allowGroups?: boolean | undefined;
   /** For a filter: "All accounts". The list starts with this as its first entry; choosing it calls
@@ -61,9 +67,8 @@ export interface AccountPickerProps {
   disabled?: boolean | undefined;
   /** Keep the label for assistive technology only, where a column heading or a row already names it. */
   hideLabel?: boolean | undefined;
-  /** For a dense row (a line of a journal): no line under the box saying where the chosen account sits,
-   * and the box fills its cell. The code is still muted inside each option. A chosen account that no longer
-   * exists is still said, because that is not a detail. */
+  /** For a dense row (a line of a journal): nothing under the box, and the box fills its cell. A chosen
+   * account that no longer exists is still said, because that is not a detail. */
   compact?: boolean | undefined;
   /** For a row of a list (a transaction's category): what is chosen reads as text with a chevron, and the box
    * is a field only while nothing is chosen or while it is being changed. A click opens the list, the text is
@@ -77,10 +82,11 @@ export interface AccountPickerProps {
   state?: "ready" | "loading" | "error" | undefined;
 }
 
-/** The one account picker for the whole application. A combobox that matches what is typed against the
- * name, the code and where the account sits, in any order ("bus chec" finds "Business checking", "6100"
- * finds the account numbered 6100), shows the name first and the code muted after it, never offers a group
- * account, and can end with "New account…".
+/** The one account picker for the whole application. A combobox that opens on a click, as every account
+ * field in QuickBooks and Xero does, and matches what is typed against the name, the code and where the
+ * account sits, in any order ("bus chec" finds "Business checking", "6100" finds the account numbered 6100).
+ * It shows the name first and the code muted after it, in the list and in the box once one is chosen, never
+ * offers a group account, and can end with "New account…".
  *
  * It keeps everything the three pickers it replaces did well: Ark owns the keyboard (type to filter, the
  * arrows to move, Enter to choose, Escape to close), the option ids come from position so an account id with
@@ -91,6 +97,9 @@ export function AccountPicker(props: AccountPickerProps): JSX.Element {
   const m = () => ui.messages.account;
   const id = createUniqueId();
   const [query, setQuery] = createSignal("");
+  /** What the box holds now, typed or put there: the chosen account's code follows its name only while the
+   * box says that name. */
+  const [boxValue, setBoxValue] = createSignal("");
   const [selected, setSelected] = createSignal(props.value ?? "");
   // An external change (a form reset, a different saved draft, an account just created) must reach the
   // control, and so must one made in the same tick the picker was created: a parent that sets the value as it
@@ -126,6 +135,22 @@ export function AccountPicker(props: AccountPickerProps): JSX.Element {
     const entry: Entry = { value: ALL, label, all: true };
     return query() === "" || matchAccounts([entry], query()).length > 0 ? entry : undefined;
   });
+  /** What was typed, as the name of an account to add: nothing when an account already has that name, so the
+   * entry never offers to add a second "Meals" (it is then the plain "New account…"). */
+  const newName = () => {
+    const typed = query().trim();
+    const same = typed.toLocaleLowerCase();
+    return matches().some((item) => item.label.trim().toLocaleLowerCase() === same) ? "" : typed;
+  };
+  /** The words of the entry that adds an account, from what was typed. */
+  const createText = () => {
+    const typed = newName();
+    return props.createLabel
+      ? props.createLabel(typed)
+      : typed === ""
+        ? m().create
+        : m().createNamed(typed);
+  };
   const entries = createMemo<Entry[]>(() => {
     if (!open()) {
       const chosen = current();
@@ -136,7 +161,7 @@ export function AccountPicker(props: AccountPickerProps): JSX.Element {
     const first = allEntry();
     // The accounts in the order the list shows them (see groupedInOrder), so the arrow keys follow the screen.
     const list: Entry[] = [...(first ? [first] : []), ...groupedInOrder(matches())];
-    if (props.onCreate && ready()) list.push({ value: CREATE, label: m().create, create: true });
+    if (props.onCreate && ready()) list.push({ value: CREATE, label: createText(), create: true });
     return list;
   });
   /** What the box says for the choice: the account's name, or "All accounts" while a filter has none. */
@@ -170,10 +195,13 @@ export function AccountPicker(props: AccountPickerProps): JSX.Element {
     return map;
   });
   const headings = () => [...groupedMatches().keys()];
-  const detail = () => {
+  /** The chosen account's code, muted after its name in the box as it is in the list, while the box says
+   * that name (not while something else is typed in it). A row's quiet picker reads as text and has none. */
+  const chosenCode = () => {
     const account = current();
-    if (!account) return undefined;
-    return [account.code, account.path].filter(Boolean).join(" — ");
+    return props.quiet !== true && account?.code && boxValue() === account.label
+      ? account.code
+      : undefined;
   };
   // Ark gives the box focus from a frame of its own, when the list opens and when it closes. Focus is settled
   // here instead, when the choice is made, and a late call from Ark is dropped when a person (or a test) has
@@ -197,16 +225,24 @@ export function AccountPicker(props: AccountPickerProps): JSX.Element {
           ? ""
           : props.accounts.length === 0
             ? m().none
-            : m().noMatch;
+            : noMatchText();
+  /** No match for what was typed: where an account can be added, the words name what was typed, since the
+   * entry under them adds it. */
+  const noMatchText = () => {
+    const typed = query().trim();
+    if (props.noMatchLabel && typed !== "") return props.noMatchLabel(typed);
+    return props.onCreate && typed !== "" ? m().noMatchNamed(typed) : m().noMatch;
+  };
+  // Nothing is said under an empty box unless the screen asks (the list leaves out what cannot be chosen), and
+  // nothing under a chosen one: its code is in the box. A chosen account that is gone is always said.
   const hint = () =>
-    unavailable()
-      ? m().unavailable(selected())
-      : selected() === ""
-        ? (props.hint ??
-          (props.allLabel !== undefined ? "" : props.allowGroups ? m().chooseAny : m().choose))
-        : (detail() ?? "");
+    unavailable() ? m().unavailable(selected()) : selected() === "" ? (props.hint ?? "") : "";
   const dense = () => props.compact === true || props.quiet === true;
   const showHint = () => (!dense() || unavailable()) && hint() !== "";
+  /** Where a chosen account sits in the chart, said to a screen reader and not shown: two accounts can share a
+   * name, and the line under the box that used to tell them apart is gone. */
+  const chosenPath = () =>
+    selected() !== "" && !unavailable() ? current()?.path || undefined : undefined;
 
   return (
     <Combobox.Root
@@ -221,7 +257,9 @@ export function AccountPicker(props: AccountPickerProps): JSX.Element {
       // Every picker builds its list on open and drops it on close, so pages with many pickers pay nothing at rest.
       lazyMount
       unmountOnExit
-      {...(props.quiet === true ? { openOnClick: true } : {})}
+      // A click in the box opens the list, as in every account field of QuickBooks and Xero and as the
+      // kit's ComboField does: someone who does not know the account's name sees the choices at once.
+      openOnClick
       positioning={{ strategy: "fixed", gutter: 6, flip: true, hideWhenDetached: true }}
       disabled={props.disabled ?? false}
       invalid={Boolean(props.error)}
@@ -229,7 +267,8 @@ export function AccountPicker(props: AccountPickerProps): JSX.Element {
       // Ark would build option ids from the account ID itself; position-based ids stay valid however an
       // account is named.
       ids={{
-        item: (_value, index) => `${id}-item-${index ?? 0}`,
+        // By the entry's place in the list, so no two options share an id when Ark gives no index.
+        item: (value, index) => `${id}-item-${entryIndexByValue().get(value) ?? index ?? 0}`,
         // A screen that links to the field by id (an error summary) sets it here, so the input's id and the
         // label's `for` move together and the label keeps naming the field.
         ...(props.id ? { input: props.id } : {}),
@@ -249,7 +288,7 @@ export function AccountPicker(props: AccountPickerProps): JSX.Element {
         settleFocus();
         const value = detail.value[0] ?? "";
         if (value === CREATE) {
-          props.onCreate?.(query().trim());
+          props.onCreate?.(newName());
           return;
         }
         // "All accounts" is no account: choosing it clears the choice.
@@ -272,6 +311,8 @@ export function AccountPicker(props: AccountPickerProps): JSX.Element {
               },
             ),
           );
+          // What the box holds, however it got there (typed, chosen, set as it was made).
+          createEffect(() => setBoxValue(api().inputValue));
           return null;
         }}
       </Combobox.Context>
@@ -291,11 +332,37 @@ export function AccountPicker(props: AccountPickerProps): JSX.Element {
             if (props.quiet) event.currentTarget.select();
           }}
           aria-describedby={
-            [showHint() ? `${id}-context` : undefined, props.error ? `${id}-error` : undefined]
+            [
+              chosenCode() ? `${id}-code` : undefined,
+              chosenPath() ? `${id}-path` : undefined,
+              showHint() ? `${id}-context` : undefined,
+              props.error ? `${id}-error` : undefined,
+            ]
               .filter(Boolean)
               .join(" ") || undefined
           }
         />
+        <Show when={chosenPath()}>
+          {(path) => (
+            <span id={`${id}-path`} class="rt-sr-only">
+              {path()}
+            </span>
+          )}
+        </Show>
+        {/* The chosen account's code, muted right after its name as the list shows it. An unseen copy of the
+            name, set exactly as the box sets it, puts the code where the name ends. */}
+        <Show when={chosenCode()}>
+          {(code) => (
+            <span class="rt-input rt-account-chosen" aria-hidden="true">
+              <span class="rt-account-chosen-line">
+                <span class="rt-account-chosen-name">{boxValue()}</span>
+                <span id={`${id}-code`} class="rt-account-code">
+                  {code()}
+                </span>
+              </span>
+            </span>
+          )}
+        </Show>
         <Combobox.Trigger
           {...buttonAttrs({ variant: "secondary", iconOnly: true })}
           aria-label={m().show}
@@ -383,7 +450,7 @@ export function AccountPicker(props: AccountPickerProps): JSX.Element {
                   <Combobox.Item class="rt-item rt-account-create" item={entries().at(-1) as Entry}>
                     <span>
                       <Plus aria-hidden="true" />
-                      <Combobox.ItemText>{m().create}</Combobox.ItemText>
+                      <Combobox.ItemText>{createText()}</Combobox.ItemText>
                     </span>
                   </Combobox.Item>
                 </Show>

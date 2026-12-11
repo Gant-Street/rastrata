@@ -49,5 +49,8 @@ export function brandFiles(): BrandFile[] {
   // The web application's tab and touch icons.
   files.push({ path: "apps/web/favicon.svg", content: tileSvg("orange") });
   files.push({ path: "apps/web/apple-touch-icon.png", content: tilePng("orange", 180) });
+  // The portable agent plugin icons (OpenAI / Codex Plugins Directory: square PNG >= 48x48).
+  files.push({ path: "plugins/rastrata/assets/logo.png", content: tilePng("orange", 256) });
+  files.push({ path: "plugins/rastrata/assets/icon.png", content: tilePng("orange", 128) });
   return files;
 }

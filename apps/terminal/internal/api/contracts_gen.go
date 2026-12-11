@@ -831,6 +831,15 @@ type BankBooking struct {
 	BookedAt        string  `json:"bookedAt"`
 }
 
+type BankMatch struct {
+	LedgerAccountID string  `json:"ledgerAccountId"`
+	LedgerAccount   *string `json:"ledgerAccount"`
+	Reason          string  `json:"reason"`
+	SameAs          *string `json:"sameAs"`
+	StartOn         string  `json:"startOn"`
+	After           *string `json:"after"`
+}
+
 type BankAccount struct {
 	ID             string       `json:"id"`
 	Institution    string       `json:"institution"`
@@ -842,6 +851,7 @@ type BankAccount struct {
 	Booking        *BankBooking `json:"booking"`
 	LastReceivedAt *string      `json:"lastReceivedAt"`
 	QueuedLines    int          `json:"queuedLines"`
+	Match          *BankMatch   `json:"match"`
 }
 
 type BankHeld struct {

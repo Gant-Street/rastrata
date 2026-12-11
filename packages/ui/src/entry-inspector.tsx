@@ -17,6 +17,7 @@ import type {
   RowAction,
 } from "./accounting-types";
 import { DateValue } from "./date-value";
+import { scrollEdges } from "./scroll-edges";
 
 /**
  * Displays supplied accounting facts. Persistence and audit history belong to the caller.
@@ -322,7 +323,12 @@ export function EntryInspector(props: {
                       <h3>{linesTitle()}</h3>
                       <span class="rt-inspector-section-note">{m().selectAccount}</span>
                     </div>
-                    <section class="rt-table-scroll" tabindex={0} aria-label={m().linesScroll}>
+                    <section
+                      class="rt-table-scroll"
+                      tabindex={0}
+                      aria-label={m().linesScroll}
+                      ref={scrollEdges}
+                    >
                       <table class="rt-table">
                         <caption class="rt-sr-only">{linesTitle()}</caption>
                         <thead>

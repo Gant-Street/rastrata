@@ -2,11 +2,14 @@ import { createUniqueId, For, Show } from "solid-js";
 import { Button } from "../button";
 import { DateValue } from "../date-value";
 import { Money } from "../money";
+import { ProblemText } from "../kit/problem-text";
 import { Notice } from "../notice";
+import type { PlainProblem } from "../problem-words";
 import { PageSkeleton } from "../skeleton";
 import { ReconcileEntryLink, type ReconcileOpenEntry } from "./record-lines";
 import type { ReconcileOutstandingView, ReportFileState } from "./types";
 import { words } from "./words";
+import { scrollEdges } from "../scroll-edges";
 
 type OutstandingState = "ready" | "loading" | "error";
 
@@ -18,8 +21,8 @@ type OutstandingState = "ready" | "loading" | "error";
 export function ReconcileOutstanding(props: {
   view?: ReconcileOutstandingView | undefined;
   state?: OutstandingState;
-  /** Why it could not be worked out, in the service's words, when it could not. */
-  error?: string | undefined;
+  /** Why it could not be worked out, in the app's words (`plainProblem`), when it could not. */
+  error?: PlainProblem | undefined;
   onRetry?: () => void;
   /** Opens a line's entry beside the record instead of leading to its page. The view's lines carry their
    * `journalId` for it. */
@@ -49,12 +52,7 @@ export function ReconcileOutstanding(props: {
         fallback={
           props.state === "error" ? (
             <Notice title={words.outstandingFailedTitle} tone="error" role="alert">
-              <Show when={props.error}>
-                <p>
-                  <bdi>{props.error}</bdi>
-                </p>
-              </Show>
-              <p>{words.outstandingFailedBody}</p>
+              <FailureWords problem={props.error} body={words.outstandingFailedBody} />
               <Show when={props.onRetry}>
                 <Button
                   variant="secondary"
@@ -98,7 +96,7 @@ export function ReconcileOutstanding(props: {
                   <p class="rt-recon-state">{words.outstandingNone(view().statementDate)}</p>
                 }
               >
-                <div class="rt-table-scroll rt-recon-scroll">
+                <div class="rt-table-scroll rt-recon-scroll" ref={scrollEdges}>
                   <table class="rt-table rt-recon-table">
                     <caption class="rt-sr-only">
                       {words.outstandingCaption(view().lines.length)}
@@ -163,8 +161,8 @@ export function ReconcileReportStatus(props: {
   state: ReportFileState;
   /** The file's name, once it is saved. */
   fileName?: string | undefined;
-  /** Why the file could not be made, in words. */
-  error?: string | undefined;
+  /** Why the file could not be made, in the app's words (`plainProblem`). */
+  error?: PlainProblem | undefined;
 }) {
   const saved = () => (props.state === "saved" && props.fileName ? props.fileName : undefined);
   const announcement = () =>
@@ -187,14 +185,22 @@ export function ReconcileReportStatus(props: {
       </Show>
       <Show when={props.state === "failed"}>
         <Notice title={words.reportFailedTitle} tone="error" role="alert">
-          <Show when={props.error}>
-            <p>
-              <bdi>{props.error}</bdi>
-            </p>
-          </Show>
-          <p>{words.reportFailedBody}</p>
+          <FailureWords problem={props.error} body={words.reportFailedBody} />
         </Notice>
       </Show>
     </div>
+  );
+}
+
+/** Why something failed, then that nothing in the books changed, each said once: a failure with no words
+ * of its own is the body sentence alone, with the service's text in its quiet fold. */
+function FailureWords(props: { problem: PlainProblem | undefined; body: string }) {
+  return (
+    <>
+      <ProblemText problem={props.problem ?? { text: props.body }} />
+      <Show when={props.problem && props.problem.text !== props.body}>
+        <p>{props.body}</p>
+      </Show>
+    </>
   );
 }

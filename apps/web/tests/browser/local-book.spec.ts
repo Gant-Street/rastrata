@@ -398,7 +398,7 @@ test("a fresh local book is created through the browser and remains after reload
   await expect(
     page.getByRole("status").filter({ hasText: "January 2026 is open again." }),
   ).toBeVisible();
-  await page.getByRole("tab", { name: "Fiscal year & history" }).click();
+  await page.getByRole("tab", { name: "Fiscal years" }).click();
   await expect(page.getByRole("list", { name: "Period change history" })).toContainText(
     "Late receipt found",
   );

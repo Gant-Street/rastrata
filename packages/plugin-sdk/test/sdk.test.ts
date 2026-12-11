@@ -3,6 +3,7 @@ import {
   createGuardedHttp,
   definePlugin,
   isPluginError,
+  type Money,
   money,
   PluginError,
   redact,
@@ -44,6 +45,44 @@ describe("money helpers", () => {
         expect(error.hint).toContain("two-decimal");
       }
     }
+  });
+
+  test("parse checks a provider's two-decimal string and returns it as Money", () => {
+    expect(money.parse("93.31")).toBe("93.31");
+    expect(money.parse("-0.00")).toBe("0.00");
+    for (const bad of ["93.3", "93", "$93.31", " 93.31", "0x10.00"]) {
+      expect(() => money.parse(bad, "amount")).toThrow(PluginError);
+    }
+  });
+
+  test("the Money type refuses a malformed literal or an unchecked string at compile time", () => {
+    // `bun run typecheck` fails if a line marked @ts-expect-error compiles cleanly.
+    const literal: Money = "93.31";
+    const negative: Money = "-0.50";
+    const computed: Money = money.add(literal, money.fromCents(-500n));
+    // @ts-expect-error a third decimal place is not money
+    const tooPrecise: Money = "93.310";
+    // @ts-expect-error a missing decimal place is not money
+    const tooShort: Money = "93.3";
+    expect([tooPrecise, tooShort].some((value) => money.isMoney(value))).toBe(false);
+
+    const fromProvider: string = "12.30";
+    // @ts-expect-error a provider's string is checked with money.parse or money.isMoney first
+    const unparsed: Money = fromProvider;
+    // @ts-expect-error a float formatted at run time is an unchecked string
+    const unchecked: Money = (0.1 + 0.2).toFixed(2);
+    // Both happen to be valid here, which is why only a check, not the type, can say so.
+    expect([unparsed, unchecked].every((value) => money.isMoney(value))).toBe(true);
+
+    const parsed: Money = money.parse(fromProvider);
+    const narrowed: Money = money.isMoney(fromProvider) ? fromProvider : "0.00";
+    expect([literal, negative, computed, parsed, narrowed]).toEqual([
+      "93.31",
+      "-0.50",
+      "88.31",
+      "12.30",
+      "12.30",
+    ]);
   });
 });
 

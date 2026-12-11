@@ -1,3 +1,4 @@
+// biome-ignore-all lint/a11y/noRedundantRoles: on a phone each row is laid out as a block, and a table whose elements are not laid out as a table stops being read as one in Safari and older Chromium; the roles are said outright to keep it one
 import { createSignal, createUniqueId, For, Show, type JSX } from "solid-js";
 import { Button } from "../button";
 import { Dialog } from "../dialog";
@@ -10,6 +11,7 @@ import { SelectField } from "../select-field";
 import type { AtBlockView, AtStepView, DateOrder } from "./xero-types";
 import { ColumnsRead, FileChoice, SkipUnreadable } from "./xero-file";
 import { xeroWords as words } from "./xero-words";
+import { scrollEdges } from "../scroll-edges";
 
 const ORDERS: readonly { value: DateOrder; label: string }[] = [
   { value: "mdy", label: words.tbOrderMdy },
@@ -34,6 +36,7 @@ function SampleSheet(props: { block: AtBlockView }): JSX.Element {
           class="rt-table-scroll"
           tabindex="0"
           aria-label={`${words.atSample}: ${block().heading}`}
+          ref={scrollEdges}
         >
           <table class="rt-table rt-xero-table">
             <caption class="rt-sr-only">{`${words.atSample}: ${block().heading}`}</caption>
@@ -91,30 +94,39 @@ function BlockTable(props: { blocks: readonly AtBlockView[] }): JSX.Element {
   let opener: HTMLButtonElement | undefined;
   return (
     <>
-      <section class="rt-table-scroll" tabindex="0" aria-label={words.atTitle}>
-        <table class="rt-table rt-xero-table">
+      <section class="rt-table-scroll" tabindex="0" aria-label={words.atTitle} ref={scrollEdges}>
+        {/* On a phone each account is a block (shadow.css): its name with whether its total row agrees beside
+            it, then what it maps to and each figure as a label and a value. The roles are said outright
+            because the table is then not laid out as one. */}
+        <table class="rt-table rt-xero-table rt-shadow-stack" role="table">
           <caption class="rt-sr-only">{words.atTitle}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{words.colAtAccount}</th>
-              <th scope="col">{words.colTbMapsTo}</th>
-              <th scope="col" class="rt-number">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">
+                {words.colAtAccount}
+              </th>
+              <th scope="col" role="columnheader">
+                {words.colTbMapsTo}
+              </th>
+              <th scope="col" role="columnheader" class="rt-number">
                 {words.colAtLines}
               </th>
-              <th scope="col" class="rt-number">
+              <th scope="col" role="columnheader" class="rt-number">
                 {words.colAtDebit}
               </th>
-              <th scope="col" class="rt-number">
+              <th scope="col" role="columnheader" class="rt-number">
                 {words.colAtCredit}
               </th>
-              <th scope="col">{words.colAtTotals}</th>
+              <th scope="col" role="columnheader">
+                {words.colAtTotals}
+              </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             <For each={props.blocks}>
               {(block) => (
-                <tr>
-                  <th scope="row">
+                <tr role="row">
+                  <th scope="row" role="rowheader">
                     <button
                       type="button"
                       class="rt-xero-row-button"
@@ -127,7 +139,7 @@ function BlockTable(props: { blocks: readonly AtBlockView[] }): JSX.Element {
                       <bdi>{block.heading}</bdi>
                     </button>
                   </th>
-                  <td>
+                  <td role="cell" data-label={words.colTbMapsTo}>
                     <Show
                       when={block.status !== "mapped"}
                       fallback={<bdi>{block.mapsTo ?? DASH}</bdi>}
@@ -137,14 +149,16 @@ function BlockTable(props: { blocks: readonly AtBlockView[] }): JSX.Element {
                       </Status>
                     </Show>
                   </td>
-                  <td class="rt-number">{block.lines}</td>
-                  <td class="rt-number">
+                  <td role="cell" class="rt-number" data-label={words.colAtLines}>
+                    {block.lines}
+                  </td>
+                  <td role="cell" class="rt-number" data-label={words.colAtDebit}>
                     <Money value={block.debit} />
                   </td>
-                  <td class="rt-number">
+                  <td role="cell" class="rt-number" data-label={words.colAtCredit}>
                     <Money value={block.credit} />
                   </td>
-                  <td>
+                  <td role="cell">
                     {block.agrees === null
                       ? words.atTotalsNone
                       : block.agrees

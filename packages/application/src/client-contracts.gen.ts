@@ -671,6 +671,14 @@ export type BankBooking = {
   readonly startOn: string;
   readonly bookedAt: string;
 };
+export type BankMatch = {
+  readonly ledgerAccountId: string;
+  readonly ledgerAccount: string | null;
+  readonly reason: "same_account" | "last4" | "name";
+  readonly sameAs: string | null;
+  readonly startOn: string;
+  readonly after: string | null;
+};
 export type BankAccount = {
   readonly id: string;
   readonly institution: string;
@@ -682,6 +690,7 @@ export type BankAccount = {
   readonly booking: BankBooking | null;
   readonly lastReceivedAt: string | null;
   readonly queuedLines: number;
+  readonly match: BankMatch | null;
 };
 export type BankHeld = {
   readonly accountId: string;

@@ -1,9 +1,11 @@
+// biome-ignore-all lint/a11y/noRedundantRoles: on a phone each row is laid out as a block, and a table whose elements are not laid out as a table stops being read as one in Safari and older Chromium; the roles are said outright to keep it one
 import { Index, Show } from "solid-js";
 import { Check, ChevronDown, ChevronRight } from "../icons";
 import { formatMoney } from "../format";
 import { accountLabel, balanceInputId, sideAmount } from "./labels";
 import type { BalanceSection, OffsetView, TotalsView } from "./types";
 import { words } from "./words";
+import { scrollEdges } from "../scroll-edges";
 
 /** The table where each account's opening balance is typed. Controlled: the parent keeps what was
  * typed and works out, in exact cents, what each amount means as a debit or a credit, the totals
@@ -44,28 +46,38 @@ export function BalanceTable(props: {
   // Both sides are exact decimal strings of the same form, so equal text is equal money.
   const agree = () => props.totals.debit === props.totals.credit;
   return (
-    <section class="rt-table-scroll" tabindex="0" aria-label={words.balancesCaption}>
-      <table class="rt-table rt-shadow-balances" ref={table}>
+    <section
+      class="rt-table-scroll"
+      tabindex="0"
+      aria-label={words.balancesCaption}
+      ref={scrollEdges}
+    >
+      {/* On a phone each account is a block (shadow.css): its name, its field across the width, and the side the
+          balance lands on under it in small type; the totals are a debits line and a credits line. The roles are
+          said outright because the table is then not laid out as one. */}
+      <table class="rt-table rt-shadow-balances rt-shadow-stack" ref={table} role="table">
         <caption class="rt-sr-only">{words.balancesCaption}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{words.account}</th>
-            <th scope="col" class="amount">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader">
+              {words.account}
+            </th>
+            <th scope="col" role="columnheader" class="amount">
               {words.balance}
             </th>
-            <th scope="col" class="amount">
+            <th scope="col" role="columnheader" class="amount">
               {words.debit}
             </th>
-            <th scope="col" class="amount">
+            <th scope="col" role="columnheader" class="amount">
               {words.credit}
             </th>
           </tr>
         </thead>
         <Index each={props.sections}>
           {(section) => (
-            <tbody>
-              <tr class="rt-shadow-group">
-                <th scope="colgroup" colspan="4">
+            <tbody role="rowgroup">
+              <tr role="row" class="rt-shadow-group">
+                <th scope="colgroup" colspan="4" data-full="">
                   <Show when={section().collapsible} fallback={section().title}>
                     <button
                       type="button"
@@ -90,11 +102,11 @@ export function BalanceTable(props: {
               <Show when={!section().collapsed}>
                 <Index each={section().rows}>
                   {(row) => (
-                    <tr>
-                      <th scope="row">
+                    <tr role="row">
+                      <th scope="row" role="rowheader">
                         <bdi>{accountLabel(row())}</bdi>
                       </th>
-                      <td class="amount">
+                      <td role="cell" class="amount" data-full="">
                         <input
                           id={balanceInputId(row().id)}
                           class="rt-input rt-shadow-amount"
@@ -120,8 +132,22 @@ export function BalanceTable(props: {
                           </small>
                         </Show>
                       </td>
-                      <td class="amount">{sideAmount(row().debit)}</td>
-                      <td class="amount">{sideAmount(row().credit)}</td>
+                      <td
+                        role="cell"
+                        class="amount"
+                        data-label={words.debit}
+                        data-empty={sideAmount(row().debit) === "" ? "" : undefined}
+                      >
+                        {sideAmount(row().debit)}
+                      </td>
+                      <td
+                        role="cell"
+                        class="amount"
+                        data-label={words.credit}
+                        data-empty={sideAmount(row().credit) === "" ? "" : undefined}
+                      >
+                        {sideAmount(row().credit)}
+                      </td>
                     </tr>
                   )}
                 </Index>
@@ -129,16 +155,20 @@ export function BalanceTable(props: {
             </tbody>
           )}
         </Index>
-        <tfoot>
-          <tr class="rt-shadow-entered">
-            <th scope="row" colspan="2">
+        <tfoot role="rowgroup">
+          <tr role="row" class="rt-shadow-entered">
+            <th scope="row" role="rowheader" colspan="2" data-full="">
               {words.entered}
             </th>
-            <td class="amount">{formatMoney(props.entered.debit)}</td>
-            <td class="amount">{formatMoney(props.entered.credit)}</td>
+            <td role="cell" class="amount" data-label={words.debits}>
+              {formatMoney(props.entered.debit)}
+            </td>
+            <td role="cell" class="amount" data-label={words.credits}>
+              {formatMoney(props.entered.credit)}
+            </td>
           </tr>
-          <tr class="rt-shadow-offset">
-            <th scope="row" colspan="2">
+          <tr role="row" class="rt-shadow-offset">
+            <th scope="row" role="rowheader" colspan="2" data-full="">
               <Show when={props.offset} fallback={words.offsetMissing}>
                 {(offset) => (
                   <>
@@ -148,19 +178,33 @@ export function BalanceTable(props: {
                 )}
               </Show>
             </th>
-            <td class="amount">
+            <td
+              role="cell"
+              class="amount"
+              data-label={words.debit}
+              data-empty={props.offset?.side === "debit" ? undefined : ""}
+            >
               {props.offset?.side === "debit" ? formatMoney(props.offset.amount) : ""}
             </td>
-            <td class="amount">
+            <td
+              role="cell"
+              class="amount"
+              data-label={words.credit}
+              data-empty={props.offset?.side === "credit" ? undefined : ""}
+            >
               {props.offset?.side === "credit" ? formatMoney(props.offset.amount) : ""}
             </td>
           </tr>
-          <tr class="rt-shadow-total">
-            <th scope="row" colspan="2">
+          <tr role="row" class="rt-shadow-total">
+            <th scope="row" role="rowheader" colspan="2" data-full="">
               {words.total}
             </th>
-            <td class="amount">{formatMoney(props.totals.debit)}</td>
-            <td class="amount">{formatMoney(props.totals.credit)}</td>
+            <td role="cell" class="amount" data-label={words.debits}>
+              {formatMoney(props.totals.debit)}
+            </td>
+            <td role="cell" class="amount" data-label={words.credits}>
+              {formatMoney(props.totals.credit)}
+            </td>
           </tr>
         </tfoot>
       </table>

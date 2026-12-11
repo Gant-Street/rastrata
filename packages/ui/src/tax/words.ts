@@ -39,10 +39,17 @@ export const words = {
   noBookBody:
     "Set up a book first. The tax tools read a book's accounts, tags and postings, so there is nothing for them to work from until one exists.",
   noBookLink: "Go to Home",
-  calendarTitle: "The calendar does not cover this tax year",
-  calendarBody:
-    "The tax tools work on a whole calendar year that the book's calendar covers. Choose another year; a later one is covered once something is recorded in it.",
-  calendarChoose: "Let Rastrata choose the year",
+  /** A year the books do not cover is a fact about the books, said in one sentence with one way forward. */
+  calendarStarts: (year: number) => `Your books start in ${year}.`,
+  calendarStartsOn: (day: string) => `Your books start on ${day}.`,
+  calendarNothingYet: (year: number) => `Nothing is recorded in ${year} yet.`,
+  calendarOutside: (year: number | undefined) =>
+    year === undefined ? "Your books do not cover this year." : `Your books do not cover ${year}.`,
+  calendarShow: (year: number) => `Show ${year}`,
+  /** When the year to show cannot be named: the service chooses the latest year the books cover. */
+  calendarChoose: "Show the latest year",
+  chooseAnotherYear: "Choose another year",
+  yearUnsupported: "Rastrata cannot prepare taxes for this year yet. Choose another year.",
   checksStale:
     "The checks could not be read again, so what is listed is from the last time they were read.",
 
@@ -232,7 +239,7 @@ export const words = {
   payeePayments: "Payments",
   payeeDates: "Dates",
   payeeAmbiguous: "Matches more than one vendor, so it is given to none",
-  payeeMakeVendor: (payee: string) => `Make ${payee} a vendor`,
+  payeeMakeVendor: (payee: string) => `Add a vendor: ${payee}`,
   totalsLine: (counted: string, card: string, other: string) =>
     `In the marked accounts, counted ${counted}. By card or payment app ${card}, which the processor reports. Other ${other}.`,
   exportVendors: "Vendor list (CSV)",

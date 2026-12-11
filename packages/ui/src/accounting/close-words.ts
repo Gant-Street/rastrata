@@ -22,8 +22,9 @@ export const closeWords = {
   tabs: {
     label: "Close the books",
     now: "Close now",
-    closed: (count: number, unit: PeriodUnit = "month") => `Closed ${unit}s (${count})`,
-    year: "Fiscal year & history",
+    /** Its count is set after it as a small figure, as every tab's is: "Closed months 9". */
+    closed: (unit: PeriodUnit = "month") => `Closed ${unit}s`,
+    year: "Fiscal years",
   },
   /** Said while nothing is closed, with what closing is: the one time a person needs telling. */
   nothingClosed: "Nothing is closed yet.",

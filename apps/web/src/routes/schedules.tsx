@@ -4,6 +4,7 @@ import {
   Loading,
   NewScheduleDrawer,
   Notice,
+  plainCause,
   ScheduleDetailDrawer,
   SchedulesView,
   useToast,
@@ -53,6 +54,9 @@ function readCreateParams(): Partial<ScheduleCreateFormValues> | undefined {
     ...(postingId ? { sourcePostingId: postingId } : {}),
   };
 }
+
+/** Posting the due scheduled entries failed. */
+const POST_DUE_FAILED = "The scheduled entries were not posted. Try again.";
 
 export function SchedulesPage() {
   const toast = useToast();
@@ -197,9 +201,10 @@ export function SchedulesPage() {
             : `Posted ${result.postedCount} scheduled ${result.postedCount === 1 ? "entry" : "entries"}.`,
       });
     } catch (cause) {
-      const msg = cause instanceof Error ? cause.message : "Could not post scheduled entries.";
-      setDetailError(msg);
-      toast.show({ message: msg });
+      // Said in words, where the button is and in a toast that stays until it is dismissed: never the
+      // service's message as it is.
+      setDetailError(plainCause(cause, POST_DUE_FAILED).text);
+      toast.show({ message: POST_DUE_FAILED, tone: "problem" });
     } finally {
       setBusy(false);
     }

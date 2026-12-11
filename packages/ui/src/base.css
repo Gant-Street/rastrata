@@ -142,6 +142,8 @@
     0 1px 2px color-mix(in srgb, #000 22%, transparent),
     inset 0 1px 0 color-mix(in srgb, #fff 18%, transparent);
   --rt-shadow-inset: inset 0 1px 2px color-mix(in srgb, #000 5%, transparent);
+  /* The shade at the edge of a region that scrolls sideways, while more of it sits past that edge. */
+  --rt-shadow-edge: color-mix(in srgb, #000 17%, transparent);
   --rt-shadow-md: 0 4px 12px color-mix(in srgb, #000 12%, transparent);
   --rt-shadow-lg: 0 10px 28px color-mix(in srgb, #000 14%, transparent);
   --rt-shadow-xl: 0 24px 64px color-mix(in srgb, #000 22%, transparent);
@@ -194,6 +196,7 @@
     inset 0 1px 0 color-mix(in srgb, #fff 8%, transparent);
   --rt-shadow-control-primary: 0 1px 3px color-mix(in srgb, #000 40%, transparent);
   --rt-shadow-inset: inset 0 1px 2px color-mix(in srgb, #000 38%, transparent);
+  --rt-shadow-edge: color-mix(in srgb, #000 62%, transparent);
   --rt-shadow-popup:
     0 16px 40px -6px color-mix(in srgb, #000 68%, transparent),
     0 2px 8px color-mix(in srgb, #000 45%, transparent);
@@ -243,6 +246,7 @@
       inset 0 1px 0 color-mix(in srgb, #fff 8%, transparent);
     --rt-shadow-control-primary: 0 1px 3px color-mix(in srgb, #000 40%, transparent);
     --rt-shadow-inset: inset 0 1px 2px color-mix(in srgb, #000 38%, transparent);
+    --rt-shadow-edge: color-mix(in srgb, #000 62%, transparent);
     --rt-shadow-popup:
       0 16px 40px -6px color-mix(in srgb, #000 68%, transparent),
       0 2px 8px color-mix(in srgb, #000 45%, transparent);
@@ -524,6 +528,17 @@
     border-color var(--rt-motion),
     box-shadow var(--rt-motion),
     background-color var(--rt-motion);
+}
+
+/* iPhone Safari zooms into a text box whose text is under 16px when it is tapped, and stays zoomed. On a
+ * touch screen every text box is 16px; a mouse keeps the 15px of the type scale. */
+@media (pointer: coarse) {
+  .rt-input,
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 
 .rt-input::placeholder {
@@ -837,6 +852,11 @@
 }
 
 /* A place to drop or click to choose a file (Ark FileUpload.Dropzone). */
+/* The words on a drop zone name it; their wrapper takes no part in the layout. */
+.rt-file-drop-words {
+  display: contents;
+}
+
 .rt-file-drop {
   display: grid;
   justify-items: center;
@@ -1475,6 +1495,43 @@
   overflow-x: auto;
 }
 
+/* A row of tabs (or anything else that is not a table) wider than its place scrolls sideways (`scrollEdges`,
+   scroll-edges.ts): while more of it sits past an edge, that edge fades out, so the tab cut there reads as one of more
+   and not as the last. A tab reached with the keyboard is scrolled clear of the fade. */
+[data-edges]:not(.rt-table-scroll) {
+  --rt-fade-start: 0px;
+  --rt-fade-end: 0px;
+  scroll-padding-inline: 2.5rem;
+}
+
+[data-edges]:not(.rt-table-scroll)[data-more-start] {
+  --rt-fade-start: 2.5rem;
+}
+
+[data-edges]:not(.rt-table-scroll)[data-more-end] {
+  --rt-fade-end: 2.5rem;
+}
+
+[data-edges]:not(.rt-table-scroll):is([data-more-start], [data-more-end]) {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--rt-fade-start),
+    #000 calc(100% - var(--rt-fade-end)),
+    transparent
+  );
+}
+
+[data-edges]:not(.rt-table-scroll):is([data-more-start], [data-more-end]):dir(rtl) {
+  mask-image: linear-gradient(
+    to left,
+    transparent,
+    #000 var(--rt-fade-start),
+    #000 calc(100% - var(--rt-fade-end)),
+    transparent
+  );
+}
+
 .rt-tabs [data-scope="tabs"][data-part="indicator"] {
   position: absolute;
   bottom: 0;
@@ -1513,6 +1570,14 @@
   border-bottom-color: var(--rt-ink);
   color: var(--rt-ink);
   font-weight: 600;
+}
+
+/* A tab's count is a small figure after its label, written the same in every row of tabs ("Assets 4",
+   "Closed months 9"). */
+.rt-tabs .rt-tab-count {
+  color: var(--rt-muted);
+  font: 500 0.75rem / 1 var(--rt-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .rt-tabs [data-scope="tabs"][data-part="content"] {
@@ -1819,6 +1884,116 @@
   overflow-x: auto;
   max-width: 100%;
   border-radius: var(--rt-radius);
+}
+
+/* A table wider than its sheet scrolls sideways in its own region, and says so (`scrollEdges`, scroll-edges.ts): while
+   more columns sit past an edge, that edge carries a soft shade over the cells, and it goes when there is no more that
+   way. Phones and Macs hide scrollbars, and a column past the edge must never read as a row with no amount. The region
+   is a grid of one cell, so the two shades stay on its edges (sticky) down the whole height of the table. */
+.rt-table-scroll[data-edges] {
+  display: grid;
+}
+
+/* The cell is as wide as the table it holds, never narrower, so the shade at the far edge can travel with the scroll. */
+.rt-table-scroll[data-edges] > :first-child {
+  grid-area: 1 / 1;
+  min-width: min-content;
+}
+
+.rt-table-scroll[data-edges]::before,
+.rt-table-scroll[data-edges]::after {
+  content: "";
+  grid-area: 1 / 1;
+  position: sticky;
+  z-index: 3;
+  width: 1rem;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--rt-motion);
+}
+
+.rt-table-scroll[data-edges]::before {
+  justify-self: start;
+  inset-inline-start: 0;
+  background: linear-gradient(to right, var(--rt-shadow-edge), transparent);
+}
+
+.rt-table-scroll[data-edges]::after {
+  justify-self: end;
+  inset-inline-end: 0;
+  background: linear-gradient(to left, var(--rt-shadow-edge), transparent);
+}
+
+.rt-table-scroll[data-edges]:dir(rtl)::before {
+  background: linear-gradient(to left, var(--rt-shadow-edge), transparent);
+}
+
+.rt-table-scroll[data-edges]:dir(rtl)::after {
+  background: linear-gradient(to right, var(--rt-shadow-edge), transparent);
+}
+
+.rt-table-scroll[data-more-start]::before,
+.rt-table-scroll[data-more-end]::after {
+  opacity: 1;
+}
+
+/* A table whose first column names its rows (an account, a vendor) keeps that column in view while the rest scroll
+   under it, as QuickBooks' and Xero's reports do. Once scrolled, the shade sits on that column's edge, not over it.
+   The pinned cells must cover what passes under them, so the table is paper, as everything read is. */
+.rt-table[data-pinned] {
+  background: var(--rt-paper);
+}
+
+.rt-table[data-pinned] > * > tr > :first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--rt-paper);
+}
+
+.rt-table[data-pinned] > thead > tr > :first-child,
+.rt-table[data-pinned] > tfoot > tr > :first-child {
+  background: var(--rt-well);
+}
+
+.rt-table[data-pinned] > tbody > tr:hover > :first-child {
+  background: var(--rt-hover);
+}
+
+.rt-table[data-pinned] > * > tr > :first-child::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 100%;
+  width: 1rem;
+  pointer-events: none;
+  background: linear-gradient(to right, var(--rt-shadow-edge), transparent);
+  opacity: 0;
+  transition: opacity var(--rt-motion);
+}
+
+.rt-table[data-pinned] > * > tr > :first-child:dir(rtl)::after {
+  background: linear-gradient(to left, var(--rt-shadow-edge), transparent);
+}
+
+.rt-table-scroll[data-more-start] > .rt-table[data-pinned] > * > tr > :first-child::after {
+  opacity: 1;
+}
+
+/* A heading row that spans the table has nothing beside it to shade. */
+.rt-table[data-pinned] > * > tr > :only-child::after {
+  content: none;
+}
+
+/* A heading row that spans the table cannot stay in place itself; its words do, beside the pinned column. */
+.rt-table[data-pinned] .rt-pinned-label {
+  display: inline-block;
+  position: sticky;
+  inset-inline-start: var(--rt-pin-inset, 0.875rem);
+}
+
+.rt-table-scroll[data-edges]:has(> .rt-table[data-pinned])::before {
+  content: none;
 }
 
 .rt-table {

@@ -10,6 +10,7 @@ import { Money } from "../money";
 import { Notice, Status } from "../notice";
 import { PageSkeleton } from "../skeleton";
 import { accountingWords } from "./words";
+import { scrollEdges } from "../scroll-edges";
 
 // The look of this sheet is in ./transaction-drawer.css, bundled through ../styles.css. Until that sheet is listed
 // there, the drawer is drawn by the kit's own side sheet (`rt-inspector`), table and notice, and reads whole.
@@ -283,7 +284,12 @@ export function TransactionDetailDrawer(props: TransactionDrawerProps) {
           </Show>
         }
       >
-        <section class="rt-table-scroll rt-txn-lines" tabindex={0} aria-label={w.linesLabel}>
+        <section
+          class="rt-table-scroll rt-txn-lines"
+          tabindex={0}
+          aria-label={w.linesLabel}
+          ref={scrollEdges}
+        >
           <table class="rt-table">
             <caption class="rt-sr-only">{w.linesLabel}</caption>
             <thead>

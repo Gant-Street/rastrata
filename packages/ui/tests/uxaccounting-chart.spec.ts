@@ -27,7 +27,7 @@ const tab = (page: Page, name: string | RegExp) => page.getByRole("tab", { name 
 const fits = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
-test("a bank or card account is a row: its name, what the bank says, its balance and Reconcile", async ({
+test("a bank or card account is a row: its name, its statement balance, its balance and Reconcile", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -47,9 +47,9 @@ test("a bank or card account is a row: its name, what the bank says, its balance
     "#account-acc_1000",
   );
   await expect(checking.locator(".rt-bank-row-line")).toHaveText(
-    /^Bank says 21,004\.15 as of Mar 20, 2026,\s*8 to review$/,
+    /^Statement balance 21,004\.15 on Mar 20, 2026,\s*8 to review$/,
   );
-  // "to review" sits cleanly on its own line below "Bank says ...".
+  // "to review" sits cleanly on its own line below the statement balance (the fixture's balance is a statement's, so it is named for what it is).
   const saidBox = await checking.locator(".rt-bank-row-said").boundingBox();
   const waitBox = await checking.locator(".rt-bank-row-waiting").boundingBox();
   expect(waitBox?.y).toBeGreaterThanOrEqual((saidBox?.y ?? 0) + (saidBox?.height ?? 0) - 1);
@@ -253,19 +253,42 @@ test("Enter in the name adds the account, Escape closes the drawer and focus goe
   await expect(page.getByRole("button", { name: "New account" })).toBeFocused();
 });
 
-test("a warning is read before the account is added, and a refusal cannot be passed", async ({
+test("a warning is read before the account is added, and the form stays open to fix it", async ({
   page,
 }) => {
   await page.goto(story("new-account-warning"));
   const dialog = page.getByRole("dialog", { name: "New account" });
   await expect(dialog.getByText("Check before you add")).toBeVisible();
   await expect(dialog).toContainText("already closed");
-  await expect(dialog.getByRole("textbox", { name: /^Name/ })).toBeDisabled();
+  // The warning is about the start date: Advanced is open on it, and every field can be changed.
+  await expect(dialog.getByRole("textbox", { name: /Starts on/ })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Add anyway" })).toBeEnabled();
+  await dialog.getByRole("textbox", { name: /^Name/ }).fill("Software and apps");
+  await expect(dialog.getByText("Check before you add")).toBeHidden();
+  await expect(dialog.getByRole("button", { name: "Add account" })).toBeEnabled();
+});
+
+test("a refused code is said on its field, and adding waits until it changes", async ({ page }) => {
   await page.goto(story("new-account-refused"));
-  const refused = page.getByRole("dialog", { name: "New account" });
-  await expect(refused.getByRole("alert")).toContainText("already used");
-  await expect(refused.getByRole("button", { name: "Add anyway" })).toBeDisabled();
+  const dialog = page.getByRole("dialog", { name: "New account" });
+  const code = dialog.getByRole("textbox", { name: /^Code/ });
+  await expect(code).toHaveAttribute("aria-invalid", "true");
+  await expect(code).toBeFocused();
+  await expect(dialog).toContainText("6200 is already used. Choose another code.");
+  await expect(dialog.getByRole("button", { name: "Add anyway" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Add account" })).toBeDisabled();
+  await code.fill("6250");
+  await expect(dialog.getByRole("button", { name: "Add account" })).toBeEnabled();
+});
+
+test("a refused start date opens Advanced and is said on the date", async ({ page }) => {
+  await page.goto(story("new-account-date-refused"));
+  const dialog = page.getByRole("dialog", { name: "New account" });
+  const date = dialog.getByRole("textbox", { name: /Starts on/ });
+  await expect(date).toBeVisible();
+  await expect(date).toHaveAttribute("aria-invalid", "true");
+  await expect(dialog).toContainText("March 2026 is closed. Pick a date in an open month.");
+  await expect(dialog.getByRole("button", { name: "Add account" })).toBeDisabled();
 });
 
 test("the edit drawer renames or closes, and says which", async ({ page }) => {

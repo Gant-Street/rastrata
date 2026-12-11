@@ -119,11 +119,14 @@ function BankTile(props: {
     const bal = displayBalance();
     return card() && bal !== null && !isZeroMoney(bal) && !bal.startsWith("-");
   };
-  /** What the bank (or Stripe) last said, when it is not what the books hold. The same figure twice
-   * would say nothing. */
+  /** What the bank (or Stripe) says now, when it is not what the books hold. The same figure twice would
+   * say nothing, and a figure from the past (a statement's, or the last reconciliation's) is not what the
+   * bank says now: beside today's balance it reads as a difference that is not there, so a glance does not
+   * show it (the Accounts page says it with its day). */
   const reported = () => {
     const said = tile().statementBalance;
-    return said !== undefined && said !== tile().bookBalance ? shown(said) : undefined;
+    const now = (tile().statementSource ?? "feed") === "feed";
+    return now && said !== undefined && said !== tile().bookBalance ? shown(said) : undefined;
   };
   return (
     <article

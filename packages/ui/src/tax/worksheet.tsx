@@ -18,6 +18,7 @@ import type {
 } from "./types";
 import { TaxWarnings } from "./warnings";
 import { reasonText, words } from "./words";
+import { scrollEdges } from "../scroll-edges";
 
 /** Whether any line differs between what is booked and what goes on the form (Schedule C line 24b).
  * Only then does the table carry two columns of figures; otherwise one says it all. */
@@ -254,8 +255,17 @@ export function TaxWorksheetTable(props: {
         </div>
       </div>
       <ReportBusy busy={props.busy ?? false}>
-        <section class="rt-table-scroll" tabindex={0} aria-label={words.tableScroll(title())}>
-          <table class="rt-table rt-statement rt-tax-worksheet" data-columns={span() - 1}>
+        <section
+          class="rt-table-scroll"
+          tabindex={0}
+          aria-label={words.tableScroll(title())}
+          ref={scrollEdges}
+        >
+          <table
+            class="rt-table rt-statement rt-tax-worksheet"
+            data-columns={span() - 1}
+            data-pinned=""
+          >
             <caption class="rt-sr-only">
               {title()}: {formatDateRange(props.worksheet.from, props.worksheet.to)}
             </caption>
@@ -345,6 +355,7 @@ export function TaxUnmapped(props: {
           class="rt-table-scroll"
           tabindex={0}
           aria-label={words.tableScroll(words.unmappedTitle)}
+          ref={scrollEdges}
         >
           <table class="rt-table">
             <thead>

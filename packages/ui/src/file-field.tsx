@@ -1,5 +1,5 @@
 import { FileUpload, useFileUpload } from "@ark-ui/solid/file-upload";
-import { type JSX, Show } from "solid-js";
+import { createUniqueId, type JSX, Show } from "solid-js";
 import { buttonAttrs } from "./button";
 
 /** Ark UI trigger for callers embedding a custom trigger inside `FileField`. */
@@ -64,6 +64,9 @@ export function FileField(props: {
     const file = all[0];
     if (file) props.onFile(file);
   };
+  // The words shown on the drop zone, which name it.
+  const leadId = createUniqueId();
+  const labelWordsId = createUniqueId();
   const upload = useFileUpload(() => ({
     maxFiles: props.multiple ? 24 : 1,
     disabled: props.disabled ?? false,
@@ -103,12 +106,22 @@ export function FileField(props: {
           <Show when={props.drop} fallback={buttonMode(dragging)}>
             <FileUpload.Dropzone
               class="rt-file-drop"
-              aria-label={props.label}
+              // Named by the words on it, then the field's label, so a person can say what they see
+              // (WCAG 2.5.3). Without words of its own, the label alone names it.
+              aria-label={props.lead ? undefined : props.label}
+              aria-labelledby={props.lead ? `${leadId} ${labelWordsId}` : undefined}
               aria-describedby={props.describedBy}
               data-dragging={dragging() ? "" : undefined}
               data-invalid={props.invalid ? "" : undefined}
             >
-              {props.lead?.(dragging)}
+              <Show when={props.lead}>
+                <span id={leadId} class="rt-file-drop-words">
+                  {props.lead?.(dragging)}
+                </span>
+                <span id={labelWordsId} class="rt-sr-only">
+                  {props.label}
+                </span>
+              </Show>
             </FileUpload.Dropzone>
             {props.beside}
             {props.children}

@@ -12,6 +12,7 @@ import { TextField } from "../text-field";
 import { doneSplit, leftWords, moving, planSentence } from "./logic";
 import type { ChangeAccountStage, MoveRow } from "./types";
 import { catchallWords } from "./words";
+import { scrollEdges } from "../scroll-edges";
 
 export interface ChangeAccountDialogProps {
   open: boolean;
@@ -26,6 +27,9 @@ export interface ChangeAccountDialogProps {
   onRetryAccounts?: (() => void) | undefined;
   accountId: string;
   onAccount: (id: string) => void;
+  /** Add an account from the list ("New account…", with what was typed): the host opens its New account form
+   * and, once the account is saved, chooses it through `onAccount`. Left out, the list offers none. */
+  onCreateAccount?: ((typed: string) => void) | undefined;
   /** Said under the account field when nothing was chosen. */
   accountError?: string | undefined;
   reason: string;
@@ -160,6 +164,7 @@ export function ChangeAccountDialog(props: ChangeAccountDialogProps): JSX.Elemen
             accounts={props.accounts}
             value={props.accountId}
             onChange={props.onAccount}
+            onCreate={props.onCreateAccount}
             state={props.accountsState}
             required
             disabled={planning()}
@@ -280,7 +285,12 @@ function Result(props: { row: MoveRow }): JSX.Element {
 function PlanTable(props: { rows: readonly MoveRow[] }): JSX.Element {
   const w = catchallWords.change.plan;
   return (
-    <section class="rt-table-scroll rt-change-scroll" tabindex="0" aria-label={w.scroll}>
+    <section
+      class="rt-table-scroll rt-change-scroll"
+      tabindex="0"
+      aria-label={w.scroll}
+      ref={scrollEdges}
+    >
       <table class="rt-table rt-change-table">
         <caption class="rt-sr-only">{w.caption}</caption>
         <thead>

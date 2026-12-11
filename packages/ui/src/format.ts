@@ -303,6 +303,24 @@ export function formatCount(value: number, locale = "en-US"): string {
   return cached(countFormatters, tag, () => new Intl.NumberFormat(tag)).format(value);
 }
 
+/** A currency named as a person says it of more than one of its units: "EUR" is "euros", "GBP" is
+ * "British pounds". A code the runtime does not know is returned as it came. */
+export function formatCurrencyName(code: string, locale = "en-US"): string {
+  try {
+    return (
+      new Intl.NumberFormat(usableLocale(locale), {
+        style: "currency",
+        currency: code,
+        currencyDisplay: "name",
+      })
+        .formatToParts(2)
+        .find((part) => part.type === "currency")?.value ?? code
+    );
+  } catch {
+    return code;
+  }
+}
+
 /** A whole percentage: 20 is "20%". Not rounded here; the caller decides how much precision it can
  * honestly claim. */
 export function formatPercent(value: number, locale = "en-US"): string {

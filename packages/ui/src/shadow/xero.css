@@ -132,8 +132,9 @@
   font-weight: 600;
 }
 
-/* The segment of the chart step's groups, over the one table; a lone group is named in its place. A long
-   row of groups scrolls sideways on a phone rather than widening the page. */
+/* The segment of the chart step's groups, over the one table; a lone group is named in its place. On a phone
+   the groups are a list to choose from instead (xero-chart-step.tsx); a row that is still too long for its
+   place scrolls sideways rather than widening the page. */
 .rt-xero-groups {
   display: flex;
   max-width: 100%;
@@ -143,6 +144,11 @@
 .rt-xero-group {
   margin: 0;
   font-weight: 600;
+}
+
+/* What to do about an account is under its name; on a phone it is under its picker (below). */
+.rt-xero-table .rt-xero-hint-under {
+  display: none;
 }
 
 /* A row that opens its account's transactions beside the table. */
@@ -163,9 +169,10 @@
   text-underline-offset: 0.2em;
 }
 
+/* A name wraps between its words; a word is broken only when it is longer than the line. */
 .rt-xero-table th[scope="row"] {
   font-weight: 600;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .rt-xero-table td,
@@ -230,4 +237,81 @@
 
 .rt-step-body > .rt-shadow-step > h2 {
   display: none;
+}
+
+/* ---- Narrow screens ------------------------------------------------------------------------------- */
+
+@media (max-width: 40rem) {
+  /* The chart step's accounts, one block each (shadow.css has the rest of the pattern): the code, the name
+     and how sure the match is on the first line, the picker across the width under them, then what to do. */
+  .rt-xero-mapping,
+  .rt-xero-mapping > tbody {
+    display: block;
+  }
+
+  .rt-xero-mapping > thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .rt-xero-mapping > tbody > tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, max-content);
+    gap: 0.5rem 0.75rem;
+    padding-block: 0.875rem;
+    border-bottom: 1px solid var(--rt-divider);
+  }
+
+  .rt-xero-mapping > tbody > tr > th,
+  .rt-xero-mapping > tbody > tr > td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .rt-xero-mapping .rt-xero-pick {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .rt-xero-mapping .rt-xero-how {
+    max-width: 9.5rem;
+    text-align: end;
+  }
+
+  .rt-xero-table.rt-xero-mapping .rt-row-select {
+    min-width: 0;
+  }
+
+  .rt-xero-table .rt-xero-hint-beside {
+    display: none;
+  }
+
+  .rt-xero-table .rt-xero-hint-under {
+    display: block;
+    margin-top: 0.375rem;
+  }
+
+  /* The comparison: a result that is not comparable says why at length, so it takes the width under the name. */
+  .rt-xero-compared > tbody > tr[data-status="not_comparable"] > .rt-xero-result {
+    grid-column: 1 / -1;
+  }
+
+  .rt-xero-compared > tbody > tr > .rt-xero-result {
+    text-align: end;
+  }
+
+  .rt-xero-compared > tbody > tr[data-status="not_comparable"] > .rt-xero-result {
+    text-align: start;
+  }
+
+  /* No figure to compare is not a line of dashes. */
+  .rt-xero-compared > tbody > tr[data-status="not_comparable"] > .rt-xero-figure-cell,
+  .rt-xero-compared > tbody > tr:not([data-status="differs"]) > .rt-xero-unexplained {
+    display: none;
+  }
 }

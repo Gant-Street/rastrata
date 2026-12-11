@@ -13,6 +13,9 @@ import {
   Notice,
   PageHeader,
   PageSkeleton,
+  type PlainProblem,
+  plainCause,
+  ProblemText,
   ReconcileDiscardDialog,
   ReconcileFinishDialog,
   type ReconcileLine,
@@ -60,8 +63,11 @@ function toLine(line: Reconciliation["lines"][number], revision: string): EntryL
   };
 }
 
-const message = (cause: unknown, fallback: string) =>
-  cause instanceof Error ? cause.message : fallback;
+/** What a person reads about a failure: the reconcile words for the service's code, the words every screen
+ * shares, or `fallback` with the service's text in a quiet fold. Never the service's message as it is: it
+ * names postings and reconciliations by their ids. */
+const plain = (cause: unknown, fallback: string): PlainProblem =>
+  plainCause(cause, fallback, words.problems);
 
 /** The way back to every account's reconciliations, in the head of each state of this page: a draft is kept as it
  * is, so stepping back loses nothing. */
@@ -199,7 +205,7 @@ function DraftScreen(props: {
   const [discardOpen, setDiscardOpen] = createSignal(false);
   const [editOpen, setEditOpen] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
-  const [dialogError, setDialogError] = createSignal<string | undefined>();
+  const [dialogError, setDialogError] = createSignal<PlainProblem | undefined>();
   let heading: HTMLHeadingElement | undefined;
   onMount(() => heading?.focus());
   // A reversal posted from the sheet changes the books under the lines: they are read again.
@@ -230,13 +236,13 @@ function DraftScreen(props: {
           ? words.finishNeedsSave
           : words.finishReady;
 
-  async function run(work: () => Promise<void>) {
+  async function run(work: () => Promise<void>, fallback: string) {
     setBusy(true);
     setDialogError(undefined);
     try {
       await work();
     } catch (cause) {
-      setDialogError(message(cause, "It could not be done."));
+      setDialogError(plain(cause, fallback));
     } finally {
       setBusy(false);
     }
@@ -307,7 +313,10 @@ function DraftScreen(props: {
             setEditOpen(true);
           }}
           onRefresh={() =>
-            void run(() => draft.restate(view().statementDate, view().statementBalance))
+            void run(
+              () => draft.restate(view().statementDate, view().statementBalance),
+              words.refreshFailed,
+            )
           }
           onResume={() => void draft.resume()}
           onDiscard={() => {
@@ -332,7 +341,7 @@ function DraftScreen(props: {
             const done = await draft.finish();
             setFinishOpen(false);
             props.onCompleted(done);
-          })
+          }, words.finishFailed)
         }
       />
       <ReconcileDiscardDialog
@@ -344,7 +353,7 @@ function DraftScreen(props: {
           void run(async () => {
             await draft.discard();
             goTo("/reconcile");
-          })
+          }, words.discardFailed)
         }
       />
       <EditStatement
@@ -358,7 +367,7 @@ function DraftScreen(props: {
           void run(async () => {
             await draft.restate(date, balance);
             setEditOpen(false);
-          })
+          }, words.statementFailed)
         }
       />
     </>
@@ -371,7 +380,7 @@ function EditStatement(props: {
   date: string;
   balance: string;
   pending: boolean;
-  error: string | undefined;
+  error: PlainProblem | undefined;
   onSave: (date: string, balance: string) => void;
 }) {
   const [date, setDate] = createSignal(props.date);
@@ -428,9 +437,11 @@ function EditStatement(props: {
         {...(problem() ? { error: problem() } : {})}
       />
       <Show when={props.error}>
-        <Notice title={words.dialogError} tone="error" role="alert">
-          {props.error}
-        </Notice>
+        {(error) => (
+          <Notice title={words.dialogError} tone="error" role="alert">
+            <ProblemText problem={error()} />
+          </Notice>
+        )}
       </Show>
     </Dialog>
   );
@@ -476,10 +487,10 @@ function RecordScreen(props: {
         : "loading";
   const [fileState, setFileState] = createSignal<ReportFileState>("idle");
   const [fileName, setFileName] = createSignal<string | undefined>();
-  const [fileError, setFileError] = createSignal<string | undefined>();
+  const [fileError, setFileError] = createSignal<PlainProblem | undefined>();
   const [voidOpen, setVoidOpen] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
-  const [error, setError] = createSignal<string | undefined>();
+  const [error, setError] = createSignal<PlainProblem | undefined>();
   let heading: HTMLHeadingElement | undefined;
   onMount(() => heading?.focus());
 
@@ -508,7 +519,7 @@ function RecordScreen(props: {
       setFileName(name);
       setFileState("saved");
     } catch (cause) {
-      setFileError(message(cause, "The service could not be reached."));
+      setFileError(plain(cause, words.reportFailedBody));
       setFileState("failed");
     }
   }
@@ -527,8 +538,8 @@ function RecordScreen(props: {
     } catch (cause) {
       setError(
         cause instanceof ApplicationRequestError && cause.uncertain
-          ? `${cause.message} Reload this page to check its status.`
-          : message(cause, "It could not be voided."),
+          ? { text: words.voidUnconfirmed }
+          : plain(cause, words.voidFailed),
       );
     } finally {
       setBusy(false);
@@ -612,7 +623,11 @@ function RecordScreen(props: {
       <ReconcileOutstanding
         view={outstanding()}
         state={outstandingState()}
-        error={report.error() === undefined ? undefined : message(report.error(), "")}
+        error={
+          report.error() === undefined
+            ? undefined
+            : plain(report.error(), words.outstandingFailedBody)
+        }
         onRetry={() => void report.reload()}
         onOpenEntry={sheet.opener(report.value()?.bookRevision)}
       />

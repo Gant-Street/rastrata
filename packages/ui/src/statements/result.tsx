@@ -1,3 +1,4 @@
+// biome-ignore-all lint/a11y/noRedundantRoles: on a phone each row is laid out as a block, and a table whose elements are not laid out as a table stops being read as one in Safari and older Chromium; the roles are said outright to keep it one
 import { DateValue } from "../date-value";
 import { listAccountLabel } from "../entries/display";
 import { For, type JSX, onMount, Show } from "solid-js";
@@ -7,6 +8,7 @@ import { Notice } from "../notice";
 import { PageSkeleton } from "../skeleton";
 import type { HistoryRow, ImportCommitData } from "./types";
 import { words } from "./words";
+import { scrollEdges } from "../scroll-edges";
 
 /** What the import did, in the one sentence the person came for: how many transactions are waiting. The
  * For review link is a slot because the page owns the router. A result that is not known is said to be
@@ -102,39 +104,67 @@ export function ImportHistoryList(props: {
         <PageSkeleton shape="rows" label="Loading recent imports…" />
       </Show>
       <Show when={props.rows.length > 0}>
-        <section class="rt-table-scroll" tabindex={0} aria-label={words.historyScroll}>
-          <table class="rt-table rt-imp-table">
+        <section
+          class="rt-table-scroll"
+          tabindex={0}
+          aria-label={words.historyScroll}
+          ref={scrollEdges}
+        >
+          {/* On a phone each import is a block (statements.css): its date and file, then its account and its
+              counts in one line. The roles are said outright because the table is then not laid out as one. */}
+          <table class="rt-table rt-imp-table rt-imp-history-table" role="table">
             <caption class="rt-sr-only">{words.historyCaption}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{words.historyDate}</th>
-                <th scope="col">{words.historyFile}</th>
-                <th scope="col">{words.historyAccount}</th>
-                <th scope="col" class="amount">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader">
+                  {words.historyDate}
+                </th>
+                <th scope="col" role="columnheader">
+                  {words.historyFile}
+                </th>
+                <th scope="col" role="columnheader">
+                  {words.historyAccount}
+                </th>
+                <th scope="col" role="columnheader" class="amount rt-imp-count">
                   {words.historyNew}
                 </th>
-                <th scope="col" class="amount">
+                <th scope="col" role="columnheader" class="amount rt-imp-count">
                   {words.historyAlready}
                 </th>
-                <th scope="col" class="amount">
+                <th scope="col" role="columnheader" class="amount rt-imp-count">
                   {words.historyKept}
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               <For each={props.rows}>
                 {(row) => (
-                  <tr>
-                    <td class="rt-imp-date">
+                  <tr role="row">
+                    <td role="cell" class="rt-imp-date">
                       <DateValue value={row.on} />
                     </td>
-                    <td class="rt-imp-text">
+                    <td role="cell" class="rt-imp-text">
                       <span class="rt-imp-description">{row.file.name ?? words.unnamedFile}</span>
                     </td>
-                    <td>{listAccountLabel(row.account.name, row.account.code)}</td>
-                    <td class="amount">{row.counts.new}</td>
-                    <td class="amount">{row.counts.duplicate + row.counts.overlap}</td>
-                    <td class="amount">{row.counts.excluded}</td>
+                    <td role="cell" class="rt-imp-account">
+                      {listAccountLabel(row.account.name, row.account.code)}
+                      <small class="rt-imp-counts-under">
+                        {words.historyCounts(
+                          row.counts.new,
+                          row.counts.duplicate + row.counts.overlap,
+                          row.counts.excluded,
+                        )}
+                      </small>
+                    </td>
+                    <td role="cell" class="amount rt-imp-count">
+                      {row.counts.new}
+                    </td>
+                    <td role="cell" class="amount rt-imp-count">
+                      {row.counts.duplicate + row.counts.overlap}
+                    </td>
+                    <td role="cell" class="amount rt-imp-count">
+                      {row.counts.excluded}
+                    </td>
                   </tr>
                 )}
               </For>

@@ -3,6 +3,8 @@ import { createMemo, onMount } from "solid-js";
 import { AppLink } from "../../app-link";
 import { acceptMode, bookSettingsNow } from "../../book-settings";
 import { capabilities } from "../../capabilities";
+import { createKeyedLoader } from "../../loader";
+import { createPickerNewAccount } from "../accounting/picker-new-account";
 import { undoMessage } from "../entries/undo";
 import { loadEvidenceFile } from "../evidence";
 import { uploadEvidence } from "../statements/upload";
@@ -45,6 +47,30 @@ export function InboxPage() {
   // triggers redundant reconcile/bankfeed/stripe/balanceChecks requests alongside `inbox.list`.
   onMount(() => void banking.reload(30_000));
   const accountChoices = createMemo(() => accountChoicesOf(banking.tiles()));
+  // A category, or the account a connected account goes to, can be added from its field with the Chart of
+  // accounts' own New account form; the account it adds is chosen there.
+  const newAccount = createPickerNewAccount({
+    client: inbox.client,
+    tagsWorkflow: "inbox:account-tags",
+    reload: inbox.reloadAccounts,
+  });
+  // A connected account not in the books yet starts, as on Banks and cards, on the cutover date, else the day
+  // the books start. Read only while there is one to place.
+  const placing = createMemo(() =>
+    inbox.sources().some((source) => source.ledgerAccountId == null) ? true : undefined,
+  );
+  const firstDay = createKeyedLoader(placing, async () => {
+    const [cutover, book] = await Promise.all([
+      inbox.client.read("cutover.get", {}).catch(() => null),
+      inbox.client.read("book.get", {}).catch(() => null),
+    ]);
+    const setup = book?.setup;
+    const month = String(setup?.fiscalYearStartMonth ?? 1).padStart(2, "0");
+    return (
+      cutover?.cutover?.cutoverDate ??
+      (setup ? (setup.booksStartOn ?? `${setup.fiscalYear}-${month}-01`) : undefined)
+    );
+  });
   return (
     <InboxWorkspace
       state={inbox.state()}
@@ -83,9 +109,14 @@ export function InboxPage() {
       progress={inbox.progress()}
       note={inbox.note()}
       onDismissNote={inbox.dismissNote}
+      onShowFailed={inbox.showFailed}
+      showingFailed={inbox.showingFailed()}
       uncertain={inbox.uncertain()}
       onResume={inbox.resume}
       onSaveSource={inbox.saveSource}
+      firstDay={firstDay.value()}
+      onNewAccount={newAccount.mayMake() ? newAccount.open : undefined}
+      newAccountForm={<newAccount.Drawer />}
       onRetry={inbox.retry}
       // The view that is another page ("All") opens the way every page of the application does.
       renderViewLink={(view, extras) => (

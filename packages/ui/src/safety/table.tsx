@@ -7,6 +7,7 @@ import { CheckList } from "./checks";
 import { exactTime, relativeTime, sizeText } from "./format";
 import { words } from "./words";
 import type { BackupView, SafetyClock } from "./types";
+import { scrollEdges } from "../scroll-edges";
 
 /** Newest backups shown before "show all": a person looks at the last few, and a long history is
  * one button away. */
@@ -85,6 +86,7 @@ export function BackupTable(props: {
           aria-label={words.scrollLabel}
           // The region scrolls sideways on a narrow screen, so a keyboard user must be able to focus it.
           tabindex="0"
+          ref={scrollEdges}
         >
           <table class="rt-table rt-safe-table">
             <caption class="rt-sr-only">{words.caption}</caption>

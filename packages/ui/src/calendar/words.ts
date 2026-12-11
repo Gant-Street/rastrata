@@ -2,6 +2,7 @@
  * to do next, and never claim an outcome that is not confirmed. Data (period labels, dates, amounts,
  * reasons a person typed) is never in this file. */
 import { formatDate, formatDateRange, monthName } from "../format";
+import type { ProblemWording } from "../problem-words";
 
 export { monthName };
 
@@ -23,6 +24,11 @@ export const words = {
     "What you see is from the last successful read and may be out of date. Your books have not been changed.",
   noBookTitle: "No book connected",
   noBookBody: "Set up a book first.",
+
+  /** Posting the scheduled entries that are due failed: said where the button is, and in a toast that stays. */
+  schedulesFailedTitle: "The scheduled entries were not posted",
+  schedulesFailed: "The scheduled entries were not posted. Try again.",
+  schedulesTryAgain: "Try again.",
 
   // Calendar
   calendar: "Calendar",
@@ -103,6 +109,23 @@ export const words = {
   inputsChanged: "Inputs changed. Review the updated plan before saving.",
   recorded: "Period updated.",
   recordedAfterResume: "Your previous change went through and is recorded in the book.",
+  /** A close or reopening of one period the books refused, by the refusal's code. `period` is its name
+   * ("March 2028"): the service names a period by its id, which a person never sees. */
+  changeProblems: (
+    operation: "close" | "reopen",
+    period: string,
+  ): Readonly<Record<string, ProblemWording>> => ({
+    fiscal_period_admission:
+      operation === "close"
+        ? `${period} is not open now. Reload and try again.`
+        : `${period} is not closed now. Reload and try again.`,
+  }),
+  /** A period's name when the book no longer has it. */
+  thisPeriod: "This period",
+  changeFailed: (operation: "close" | "reopen", period: string) =>
+    operation === "close"
+      ? `${period} could not be closed. Try again.`
+      : `${period} could not be reopened. Try again.`,
 
   // Year-end flow
   yearEndTitle: (year: number) => `Close fiscal year ${year}`,
@@ -159,14 +182,52 @@ export const words = {
   planNotes: (count: number) =>
     `${count} ${plural(count, "period has", "periods have")} notes from the books or from other parts of Rastrata. Open a row's notes to read them before you close. None of them blocks the close.`,
   planInvalid: "This plan cannot be saved",
+  /** Why a prepared year-end cannot be closed, at the period it stops at, by the refusal's code. */
+  yearEndProblems: (
+    kind: "close" | "reopen",
+    period: string,
+  ): Readonly<Record<string, ProblemWording>> => ({
+    fiscal_period_admission:
+      kind === "close"
+        ? `${period} is already closed. Prepare the year-end again.`
+        : `${period} is already open. Prepare the year-end again.`,
+    stale_book_revision: "Your books changed after the year-end was prepared. Prepare it again.",
+  }),
+  yearEndInvalid: "This year-end can no longer be closed as prepared. Prepare it again.",
+  yearEndStepFailed: (period: string) =>
+    `${period} cannot be closed as planned. Prepare the year-end again.`,
+  /** A year-end request the service refused, by its code. */
+  yearEndRequestProblems: {
+    year_already_closed: "Every period of this year is already closed.",
+    plan_hash_conflict: "The year-end changed after you reviewed it. Prepare it again.",
+    plan_invalid: "This year-end can no longer be closed as prepared. Prepare it again.",
+    year_end_plan_not_found: "This year-end is no longer there. Prepare it again.",
+    calendar_not_configured: "This year is outside the years your books cover.",
+  } as Readonly<Record<string, ProblemWording>>,
+  yearEndRequestFailed: "The year-end did not go through. Try again.",
   confirmClose: (year: number) => `Close fiscal year ${year}`,
   committing: "Closing the periods in order…",
   doneTitle: (year: number) => `Fiscal year ${year} is closed`,
   doneBody: (closed: number) =>
     `${closed} ${plural(closed, "period", "periods")} closed, each with its own record of the figures at that moment.`,
   partialTitle: "The year was not closed completely",
-  partialBody: (closed: number, total: number) =>
-    `${closed} of ${total} ${plural(total, "period", "periods")} closed before the book rejected the next. The periods that closed stay closed. Review the year again to see what is left.`,
+  /** A year-end that stopped part way, said once: how many closed, where it stopped and why, and what to
+   * do. `stoppedAt` names the period ("April 2028") when it is known; `changed` is a stop because the books
+   * changed after the review. */
+  partialBody: (closed: number, total: number, stoppedAt: string | null, changed: boolean) =>
+    [
+      `${closed} of ${total} ${plural(total, "period", "periods")} closed.`,
+      stoppedAt === null
+        ? changed
+          ? "The books changed before the rest could close."
+          : ""
+        : changed
+          ? `The books changed before ${stoppedAt} could close.`
+          : `${stoppedAt} could not close.`,
+      "Review the year again to close the rest.",
+    ]
+      .filter((sentence) => sentence !== "")
+      .join(" "),
   reviewAgain: "Review the year again",
   retained:
     "We could not confirm whether your last change saved. Check its status before making another change.",

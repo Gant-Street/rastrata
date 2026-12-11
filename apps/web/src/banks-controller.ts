@@ -54,6 +54,16 @@ const MAY_SEE_CONNECTIONS: ReadonlySet<Role> = new Set(["owner", "admin"]);
 /** The choice that is not an account in the books yet: the one the bank names, made when the booking is made. */
 export const NEW_ACCOUNT = "new";
 
+/** The choice not to bring an account in at all: its connection is stopped (an owner's choice; it can be connected again). */
+export const SKIP = "skip";
+
+/** One answer to "which account in your books is this?". */
+export interface BankChoice {
+  readonly account: string;
+  /** An account in the books, `NEW_ACCOUNT` or `SKIP`. */
+  readonly choice: string;
+}
+
 /** The account the books would get for a connected bank account: the bank's own name for it, with the last digits
  * when the bank gives them, and what it is (a checking or savings account is a bank account, a credit card a
  * card, a line of credit or a mortgage a loan). */
@@ -160,6 +170,21 @@ export interface BankRow {
    * savings account) or card (for a credit card) that no other connection feeds. With none, nothing is asked: the
    * account is added to the books as the bank names it (`settle`). With one or more, the page asks one question. */
   readonly candidates: readonly ChartOption[];
+  /** The account the book says this one is, from evidence (an earlier connection of the same bank account, its last
+   * digits in an account's name, the bank's own name for it), preselected in the question; "" when the owner chooses. */
+  readonly suggested: string;
+  /** Why the book suggests `suggested`, or null when it suggests nothing. */
+  readonly reason: "same_account" | "last4" | "name" | null;
+  /** The first day booking it to `suggested` starts on, and the last day already in that account which it follows
+   * (null when nothing is there yet). Both null when nothing is suggested. */
+  readonly startsOn: string | null;
+  readonly after: string | null;
+  /** The same bank account connected again while its earlier connection still feeds the books: nothing to ask, the
+   * page shows the account once, and for an owner the extra connection is stopped (`settle`). */
+  readonly standby: boolean;
+  /** The same bank account connected again after its earlier connection stopped: it carries on in the same account in
+   * the books, by itself (`settle`), from the day after the earlier connection's last line. */
+  readonly carryOn: boolean;
   readonly state: BankAccount["state"];
   /** What the owner is asked to do, in a sentence, or null. */
   readonly attention: string | null;
@@ -328,6 +353,12 @@ export class BanksController {
       const controlled = byId.get(account.id);
       const booked = account.booking !== null;
       const live = account.state !== "disconnected";
+      const match = booked ? null : (account.match ?? null);
+      const earlier =
+        match?.reason === "same_account" && match.sameAs
+          ? status.accounts.find((other) => other.id === match.sameAs)
+          : undefined;
+      const again = match?.reason === "same_account" && earlier !== undefined;
       return {
         id: account.id,
         institution: account.institution,
@@ -336,6 +367,12 @@ export class BanksController {
         ending: account.last4,
         ledgerAccountId: account.booking?.ledgerAccountId ?? null,
         candidates: booked ? [] : sameAccountCandidates(account.kind, chart, taken),
+        suggested: match?.ledgerAccountId ?? "",
+        reason: match?.reason ?? null,
+        startsOn: match?.startOn ?? null,
+        after: match?.after ?? null,
+        standby: again && earlier?.state === "active" && account.state === "active",
+        carryOn: again && earlier?.state !== "active" && account.state === "active",
         state: account.state,
         attention: account.attention,
         booking: account.booking
@@ -406,13 +443,60 @@ export class BanksController {
     if (id !== null) this.#options.go(this.#options.control.bankLinkPath(id));
   }
 
-  /** Book an account to a chart account, from a first day (the book's cutover date when none is given); the transactions Stripe already holds for it are read at once. The choice
-   * `NEW_ACCOUNT` makes the account first, named as the bank names it, and books into that. */
+  /** Book an account to a chart account, from a first day (when none is given the book starts the day after the last
+   * line already in that account, else on the cutover date); the transactions Stripe already holds for it are read at
+   * once. The choice `NEW_ACCOUNT` makes the account first, named as the bank names it, and books into that; `SKIP`
+   * stops the connection instead. */
   async book(account: string, choice: string, startOn: string): Promise<boolean> {
     if (choice === "") {
       await this.#after(null, "Choose which account in your books this one belongs to.");
       return false;
     }
+    return this.save([{ account, choice }], startOn);
+  }
+
+  /** Save the answers to "which account in your books is this?" for one account or several at once (the review after
+   * a bank is connected): each is booked, made and booked, or not brought in, and the page says what happened once. */
+  async save(choices: readonly BankChoice[], startOn = ""): Promise<boolean> {
+    const chosen = choices.filter((item) => item.choice !== "");
+    let notes: readonly string[] = [];
+    let saved = 0;
+    let skipped = 0;
+    let error: string | null = null;
+    for (const item of chosen) {
+      const done =
+        item.choice === SKIP
+          ? await this.#skip(item.account)
+          : await this.#bookOne(item.account, item.choice, startOn);
+      if (!done.ok) {
+        error ??= done.message;
+        continue;
+      }
+      notes = [...notes, ...done.notes];
+      if (item.choice === SKIP) skipped += 1;
+      else saved += 1;
+    }
+    // The transactions that are waiting at Stripe are read now and not at the next reading; the book has the accounts booked either way.
+    const id = this.#options.control.scope();
+    if (saved > 0 && id !== null) await this.#options.control.bankReadNow(id);
+    await this.#after(saved + skipped > 0 ? "Saved." : null, error, notes);
+    return error === null;
+  }
+
+  async #skip(
+    account: string,
+  ): Promise<{ ok: true; notes: readonly string[] } | { ok: false; message: string }> {
+    const id = this.#options.control.scope();
+    if (id === null) return { ok: false, message: "No business is open." };
+    const done = await this.#options.control.bankDisconnect(id, account);
+    return done.ok ? { ok: true, notes: [] } : { ok: false, message: done.message };
+  }
+
+  async #bookOne(
+    account: string,
+    choice: string,
+    startOn: string,
+  ): Promise<{ ok: true; notes: readonly string[] } | { ok: false; message: string }> {
     let notes: readonly string[] = [];
     let ledgerAccountId = choice;
     if (choice === NEW_ACCOUNT) {
@@ -420,17 +504,14 @@ export class BanksController {
         this.#state.step === "ready"
           ? this.#state.view.rows.find((item) => item.id === account)
           : undefined;
-      if (!row) {
-        await this.#after(null, "That bank account is no longer here. Read the page again.");
-        return false;
-      }
+      if (!row)
+        return { ok: false, message: "That bank account is no longer here. Read the page again." };
       try {
         const made = await this.#options.book.createAccount({ ...row.newAccount, account });
         ledgerAccountId = made.id;
         notes = made.warnings;
       } catch (cause) {
-        await this.#after(null, messageOf(cause, "The account could not be made."));
-        return false;
+        return { ok: false, message: messageOf(cause, "The account could not be made.") };
       }
     }
     try {
@@ -439,37 +520,46 @@ export class BanksController {
         ledgerAccountId,
         ...(startOn.trim() === "" ? {} : { startOn: startOn.trim() }),
       });
-      notes = [...notes, ...done.notes];
+      // The book chose the first day itself (the day after the last line already there, so nothing comes in twice): that is the normal case, and what it says about it is for an agent, not
+      // for the page. Only a first day the person chose can need a word from the book (it would bring in lines already there).
+      if (startOn.trim() !== "") notes = [...notes, ...done.notes];
     } catch (cause) {
-      await this.#after(null, messageOf(cause, "That account could not be booked."));
-      return false;
+      return { ok: false, message: messageOf(cause, "That account could not be booked.") };
     }
-    // The transactions that are waiting at Stripe are read now and not at the next reading; the book has the account booked either way.
-    const id = this.#options.control.scope();
-    if (id !== null) await this.#options.control.bankReadNow(id);
-    await this.#after(
-      "Booked. New transactions are imported as your bank posts them.",
-      null,
-      notes,
-    );
-    return true;
+    return { ok: true, notes };
   }
 
-  /** Put in the books every connected account about which there is nothing to ask: one that works, is not booked,
-   * and that the books hold no bank account or card it could be. Each gets an account named as the bank names it and
-   * is read from the day the books start. Run after the page is read; it does nothing for a person who may not book,
-   * and nothing a second time. Gives back how many were added. */
+  /** Put in the books every connected account about which there is nothing to ask. One that is the same bank account
+   * connected again after its earlier connection stopped carries on in the same account in the books (the book starts
+   * it the day after the earlier connection's last line). One that the books hold nothing it could be, by kind or by
+   * evidence, gets an account named as the bank names it, read from the day the books start. One that is the same bank
+   * account connected again while its earlier connection still works is a copy: for an owner its connection is stopped,
+   * the way a bank feed refuses an account that is already connected, and the books do not change. Run after the page
+   * is read; it does nothing for a person who may not book, and nothing a second time. Gives back how many it handled. */
   async settle(): Promise<number> {
     if (this.#settling || this.#state.step !== "ready") return 0;
-    const waiting = this.#state.view.rows.filter(
-      (row) => row.canBook && row.candidates.length === 0,
+    const rows = this.#state.view.rows;
+    const waiting = rows.filter(
+      (row) =>
+        row.canBook &&
+        !row.standby &&
+        (row.carryOn || (row.candidates.length === 0 && row.suggested === "")),
     );
-    if (waiting.length === 0) return 0;
+    const copies = rows.filter((row) => row.standby && row.canDisconnect);
+    if (waiting.length === 0 && copies.length === 0) return 0;
     this.#settling = true;
     let added = 0;
+    let carried = 0;
+    const dropped: BankRow[] = [];
+    const id = this.#options.control.scope();
     try {
       for (const row of waiting) {
         try {
+          if (row.carryOn) {
+            await this.#options.book.book({ account: row.id, ledgerAccountId: row.suggested });
+            carried += 1;
+            continue;
+          }
           const made = await this.#options.book.createAccount({
             ...row.newAccount,
             account: row.id,
@@ -477,24 +567,38 @@ export class BanksController {
           await this.#options.book.book({ account: row.id, ledgerAccountId: made.id });
           added += 1;
         } catch {
-          // What could not be added stays on the page with its question, and the next reading tries again.
+          // What could not be put in stays on the page with its question, and the next reading tries again.
         }
       }
-      if (added > 0) {
-        const id = this.#options.control.scope();
-        if (id !== null) await this.#options.control.bankReadNow(id);
+      for (const row of copies) {
+        if (id === null) break;
+        const done = await this.#options.control.bankDisconnect(id, row.id);
+        if (done.ok) dropped.push(row);
       }
+      if (added + carried > 0 && id !== null) await this.#options.control.bankReadNow(id);
     } finally {
       this.#settling = false;
     }
     const bank = waiting[0]?.institution ?? "Your bank";
-    await this.#after(
-      added === 0
-        ? null
-        : `${bank} is connected. ${added === 1 ? "1 account was" : `${added} accounts were`} added to your books.`,
-      null,
-    );
-    return added;
+    const said: string[] = [];
+    if (added > 0)
+      said.push(
+        `${bank} is connected. ${added === 1 ? "1 account was" : `${added} accounts were`} added to your books.`,
+      );
+    else if (carried > 0) said.push(`${bank} is connected again.`);
+    if (dropped.length === 1) {
+      const [copy] = dropped as [BankRow];
+      said.push(
+        `${copy.institution} ${copy.name}${copy.ending ? ` ${copy.ending}` : ""} was connected twice, so the extra connection was removed.`,
+      );
+    } else if (dropped.length > 1) {
+      const banks = [...new Set(dropped.map((row) => row.institution))];
+      said.push(
+        `${dropped.length} ${banks.length === 1 ? `${banks[0]} accounts` : "accounts"} were connected twice, so the extra connections were removed.`,
+      );
+    }
+    await this.#after(said.length > 0 ? said.join(" ") : null, null);
+    return added + carried + dropped.length;
   }
 
   /** Move a booked account to another account in the books, or to a new one, from a first day: it stops being read

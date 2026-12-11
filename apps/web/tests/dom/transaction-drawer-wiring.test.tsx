@@ -342,7 +342,7 @@ bunTest("a year-end that closed only part of the year can be left with Done", ()
         onReason={() => {}}
         plan={null}
         planCurrent={false}
-        receipt={{ disposition: "rejected", closed: 3, total: 12, message: "" }}
+        receipt={{ disposition: "rejected", closed: 3, total: 12 }}
         uncertain={false}
         periodsToClose={12}
         onPrepare={() => {}}

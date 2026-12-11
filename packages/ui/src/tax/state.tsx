@@ -1,6 +1,5 @@
 import { type JSX, Show } from "solid-js";
 import { Button, buttonAttrs } from "../button";
-import { formatFiguresInText } from "../format";
 import { EmptyState } from "../kit";
 import { UiLink } from "../kit/link";
 import { Notice } from "../notice";
@@ -12,9 +11,12 @@ import { words } from "./words";
  * state, one sentence and the one place to go. */
 export function TaxState(props: {
   state: "noBook" | "calendar";
-  /** The service's own words about the calendar (it names the date and the range the book covers). */
-  detail?: string | undefined;
-  /** What the screen can do about it, when it can: "Let Rastrata choose the year". */
+  /** For a year the books do not cover: what is true, in one sentence ("Your books start in 2026."), from
+   * `calendarProblem`. */
+  message?: string | undefined;
+  /** The year the button shows, when it can be named ("Show 2026"). */
+  show?: number | undefined;
+  /** What the screen can do about it, when it can: show the year the books cover. */
   onChooseYear?: (() => void) | undefined;
   /** A link, so the application can use its router. */
   renderLink?: ((href: string, children: JSX.Element) => JSX.Element) | undefined;
@@ -40,21 +42,32 @@ export function TaxState(props: {
         </EmptyState>
       }
     >
-      <Notice title={words.calendarTitle} tone="attention" role="status">
-        <Show when={props.detail}>
-          <p>{formatFiguresInText(props.detail ?? "")}</p>
-        </Show>
-        <p>{words.calendarBody}</p>
-        <Show when={props.onChooseYear}>
+      <Show
+        when={props.onChooseYear}
+        fallback={
+          <Notice
+            title={props.message ?? words.calendarOutside(undefined)}
+            tone="attention"
+            role="status"
+          />
+        }
+      >
+        <Notice
+          title={props.message ?? words.calendarOutside(undefined)}
+          tone="attention"
+          role="status"
+        >
           <p class="rt-tax-state-actions">
             <Button
               variant="secondary"
-              label={words.calendarChoose}
+              label={
+                props.show !== undefined ? words.calendarShow(props.show) : words.calendarChoose
+              }
               onClick={() => props.onChooseYear?.()}
             />
           </p>
-        </Show>
-      </Notice>
+        </Notice>
+      </Show>
     </Show>
   );
 }

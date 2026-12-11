@@ -11,6 +11,7 @@ import { whoWrote } from "./logic";
 import { Figure } from "./tables";
 import type { PayeeDetailData, PayeeRefView, PayeeSubject, PayeeTransactionView } from "./types";
 import { words } from "./words";
+import { scrollEdges } from "../scroll-edges";
 
 /** One transaction's text and where it came from, with its account. The text is what the bank wrote, shown
  * as the text it is. */
@@ -196,6 +197,7 @@ export function PayeeSheet(props: {
                     class="rt-table-scroll"
                     tabindex={0}
                     aria-label={words.tableScroll(title())}
+                    ref={scrollEdges}
                   >
                     <table class="rt-table rt-payees-table rt-payees-transactions">
                       <caption class="rt-sr-only">{title()}</caption>

@@ -4,12 +4,15 @@ import {
   formatDate,
   Notice,
   PageHeader,
+  type PlainProblem,
+  plainProblem,
   ReconcileOutstanding,
   type ReconcileOutstandingView,
   ReconcileRecordLines,
   ReconcileReportButton,
   ReconcileReportStatus,
   ReconcileSummary,
+  reconcileWords,
   type ReportFileState,
   Status,
   UiProvider,
@@ -61,9 +64,9 @@ function RecordPage(props: {
   voided?: boolean;
   outstanding?: ReconcileOutstandingView | undefined;
   state?: "ready" | "loading" | "error";
-  error?: string;
+  error?: PlainProblem;
   file?: ReportFileState;
-  fileError?: string;
+  fileError?: PlainProblem;
   interactive?: boolean;
   card?: boolean;
 }) {
@@ -131,6 +134,11 @@ function RecordPage(props: {
   );
 }
 
+/** A refusal of the service as the page says it: the reconcile words for its code, or the fallback with the
+ * service's text in a quiet fold, exactly as the application puts it (`plainCause` in the detail route). */
+const refusal = (code: string, message: string, fallback: string): PlainProblem =>
+  plainProblem({ code, message }, { fallback, words: reconcileWords.problems });
+
 const meta = {
   title: "Lanes/Reconcile/Report",
   parameters: { layout: "padded", a11y: { test: "error" } },
@@ -165,13 +173,36 @@ export const WorkingItOut: Story = {
   ),
 };
 
-/** The list could not be worked out. The service's own words say why; the record above is still true. */
+/** The list could not be worked out, because the record no longer matches the books. It says so in plain
+ * words and what to do; the service's message, which names postings and reconciliations by their ids, is
+ * never shown. The record above is still true. */
 export const CouldNotBeWorkedOut: Story = {
   render: () => (
     <Frame>
       <RecordPage
         state="error"
-        error="Posting p4 on reconciliation r1 is not in the books as they stood at revision 19."
+        error={refusal(
+          "reconcile_report_mismatch",
+          "Posting p4 on reconciliation r1 is not in the books as they stood at revision 19. The report was not made, because its figures could not be trusted.",
+          reconcileWords.outstandingFailedBody,
+        )}
+      />
+    </Frame>
+  ),
+};
+
+/** The list could not be worked out for a reason the app has no words for: one plain sentence, and the
+ * service's own text in a quiet Details fold, for support. */
+export const CouldNotBeWorkedOutForAnotherReason: Story = {
+  render: () => (
+    <Frame>
+      <RecordPage
+        state="error"
+        error={refusal(
+          "report_engine_failed",
+          "The report engine stopped while reading the books.",
+          reconcileWords.outstandingFailedBody,
+        )}
       />
     </Frame>
   ),
@@ -217,7 +248,11 @@ export const FileCouldNotBeMade: Story = {
     <Frame>
       <RecordPage
         file="failed"
-        fileError="The service could not be reached."
+        fileError={refusal(
+          "service_unavailable",
+          "The service could not be reached.",
+          reconcileWords.reportFailedBody,
+        )}
         outstanding={outstandingOf("2026-01-31", "1209.90", SOFTWARE)}
       />
     </Frame>

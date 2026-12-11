@@ -19,7 +19,13 @@ import type {
   InboxTarget,
 } from "@rastrata/ui/ingest/types";
 import { accountOptions } from "@rastrata/ui";
+import {
+  type FailedRowFacts,
+  failureSummary,
+  type InboxFailure,
+} from "@rastrata/ui/ingest/failures";
 import { words } from "@rastrata/ui/ingest/words";
+import { plainCause } from "@rastrata/ui/problem-words";
 import { batch, createEffect, createSignal, on, onCleanup, onMount } from "solid-js";
 import { ApplicationRequestError, BrowserApplicationClient } from "../../application-client";
 import { onChanged, same, settled } from "../../held";
@@ -198,6 +204,9 @@ export function createInbox(options: InboxOptions = {}) {
   const [progress, setProgress] = createSignal<InboxProgress | null>(null);
   const [note, setNote] = createSignal<InboxActionNote | null>(null);
   const [uncertain, setUncertain] = createSignal(false);
+  /** The transactions the last action could not do, when the person asked to see just them; null shows
+   * the list as the tab and the filters say. */
+  const [only, setOnly] = createSignal<readonly string[] | null>(null);
 
   let generation = 0;
   let detailGeneration = 0;
@@ -237,7 +246,57 @@ export function createInbox(options: InboxOptions = {}) {
     }
   }
 
+  /** The transactions the last action could not do, a page at a time, each read as it is now. One that
+   * is no longer there is left out. */
+  async function loadOnly(ids: readonly string[], silent: boolean) {
+    const mine = ++generation;
+    if (!silent) setRefreshing(true);
+    try {
+      const shown = ids.slice((page() - 1) * PAGE_SIZE, page() * PAGE_SIZE);
+      const found = await Promise.all(
+        shown.map((itemId) =>
+          client.read("inbox.get", { itemId }).then(
+            (detail) => detail.item as InboxItemView,
+            (cause: unknown) => {
+              if (cause instanceof ApplicationRequestError && cause.code === "item_not_found")
+                return null;
+              throw cause;
+            },
+          ),
+        ),
+      );
+      if (mine !== generation) return;
+      const last = Math.max(1, Math.ceil(ids.length / PAGE_SIZE));
+      if (page() > last) {
+        setPageSignal(last);
+        return loadOnly(ids, silent);
+      }
+      const rows = found.filter((row): row is InboxItemView => row !== null);
+      batch(() => {
+        if (!same(rows, items())) setItems(rows);
+        setPending([]);
+        setMatching(ids.length);
+        setSuggestions(0);
+        setState("ready");
+      });
+      const current = activeId();
+      if (!current || (pinned === null && !rows.some((row) => row.id === current)))
+        setActiveId(rows[0]?.id ?? null);
+    } catch {
+      if (mine !== generation) return;
+      setNote({
+        tone: "problem",
+        title: words.results.refreshFailedTitle,
+        lines: [words.results.refreshFailedBody],
+      });
+    } finally {
+      if (mine === generation) setRefreshing(false);
+    }
+  }
+
   async function load(silent = false) {
+    const failedOnly = only();
+    if (failedOnly !== null) return loadOnly(failedOnly, silent);
     const mine = ++generation;
     const req = input();
     const askSuggestions = tab() === "review" && filters().coveredBy === "";
@@ -419,6 +478,10 @@ export function createInbox(options: InboxOptions = {}) {
 
   /** Apply a synchronously peeked view from `held` before confirming quietly behind it. */
   const loadFromHeldOrFetch = () => {
+    if (only() !== null) {
+      void load();
+      return;
+    }
     const peeked = client.peek("inbox.list", input());
     if (peeked !== undefined) {
       const nextCounts = { ...zero, ...peeked.counts };
@@ -450,6 +513,7 @@ export function createInbox(options: InboxOptions = {}) {
       () => {
         clearSelection();
         setPageSignal(1);
+        setOnly(null);
         loadFromHeldOrFetch();
       },
       { defer: true },
@@ -561,11 +625,23 @@ export function createInbox(options: InboxOptions = {}) {
           expectedCount: target.count,
         };
 
+  /** A call that failed as a whole, said in the app's words; the service's own text only for a failure
+   * the app has no words for, in the note's quiet Details fold. */
+  const failedNote = (cause: unknown): InboxActionNote => {
+    const plain = plainCause(cause, words.results.failedBody);
+    return {
+      tone: "problem",
+      title: words.results.failedTitle,
+      lines: [plain.text],
+      ...(plain.raw ? { raw: [plain.raw] } : {}),
+    };
+  };
+
   /** Post the transactions an action has just drafted, a step at a time. What it returns is exactly what
    * the service confirmed: the ones posted, and the ones the ledger refused with its reason. */
   async function postDrafted(ids: readonly string[]) {
     const posted: string[] = [];
-    const refused: { id: string; text: string; code?: string }[] = [];
+    const refused: InboxFailure[] = [];
     for (const group of chunks(ids, STEP.post)) {
       const report = (await client.write(
         "inbox.post",
@@ -574,14 +650,7 @@ export function createInbox(options: InboxOptions = {}) {
       )) as InboxActionReport;
       for (const result of report.results) {
         if (result.outcome === "applied") posted.push(result.itemId);
-        else {
-          const text = result.message ?? result.code ?? "Not done";
-          refused.push({
-            id: result.itemId,
-            text,
-            ...(result.code ? { code: result.code } : {}),
-          });
-        }
+        else refused.push(result);
       }
     }
     return { posted, refused };
@@ -610,9 +679,17 @@ export function createInbox(options: InboxOptions = {}) {
     chosen: ReadonlyMap<string, string> = new Map(),
   ) {
     if (busy()) return;
+    // Every match, while the list shows just the transactions that could not be done, is those.
+    const failedOnly = only();
+    if (target.kind === "matching" && failedOnly !== null)
+      target = { kind: "items", ids: [...failedOnly] };
     setBusy(true);
     setNote(null);
     stopped = false;
+    // What the page knows of each row before any leave: the date and currency a reason is said with.
+    const known = new Map<string, FailedRowFacts>(
+      items().map((item) => [item.id, { date: item.line.date, currency: item.line.currency }]),
+    );
     const optimisticSnapshot =
       target.kind === "items"
         ? { items: items(), matching: matching(), selected: selected() }
@@ -633,7 +710,7 @@ export function createInbox(options: InboxOptions = {}) {
     };
     const name = `inbox.${verb}` as const;
     const total = target.kind === "items" ? target.ids.length : target.count;
-    const messages = new Map<string, { tone: "skipped" | "failed"; count: number }>();
+    const failures: InboxFailure[] = [];
     let applied = 0;
     let skipped = 0;
     let failed = 0;
@@ -642,11 +719,6 @@ export function createInbox(options: InboxOptions = {}) {
     const savedIds: string[] = [];
     let notPosted = 0;
     const verbLabel = words.doing[verb];
-    const remember = (text: string, tone: "skipped" | "failed") => {
-      const known = messages.get(text);
-      if (known) known.count += 1;
-      else messages.set(text, { tone, count: 1 });
-    };
     /** Take in what one call did: the counts, the reason for each transaction it could not do, and (for
      * an accept or a categorize) the drafts it made, posted at once unless the book keeps drafts. */
     const absorb = async (report: InboxActionReport) => {
@@ -655,10 +727,8 @@ export function createInbox(options: InboxOptions = {}) {
       skipped += report.skipped;
       failed += report.failed;
       for (const result of report.results)
-        if (result.outcome !== "applied") {
-          const text = result.message ?? result.code ?? "Not done";
-          remember(text, result.outcome);
-        } else if (verb === "post") postedIds.push(result.itemId);
+        if (result.outcome !== "applied") failures.push(result);
+        else if (verb === "post") postedIds.push(result.itemId);
       const drafted = report.results
         .filter((result) => result.outcome === "applied" && result.status === "drafted")
         .map((result) => result.itemId);
@@ -667,7 +737,7 @@ export function createInbox(options: InboxOptions = {}) {
         const done = await postDrafted(drafted);
         postedIds.push(...done.posted);
         notPosted += done.refused.length;
-        for (const refusal of done.refused) remember(refusal.text, "failed");
+        failures.push(...done.refused);
       }
       setProgress({
         label: verbLabel,
@@ -739,13 +809,12 @@ export function createInbox(options: InboxOptions = {}) {
           });
         }
         if (cause instanceof ApplicationRequestError && cause.code === "selection_changed")
-          setNote({ tone: "attention", title: words.results.changedTitle, lines: [cause.message] });
-        else
           setNote({
-            tone: "problem",
-            title: words.results.failedTitle,
-            lines: [cause instanceof Error ? cause.message : words.results.failedBody],
+            tone: "attention",
+            title: words.results.changedTitle,
+            lines: [words.results.listChanged],
           });
+        else setNote(failedNote(cause));
       }
     } finally {
       if (!gone) {
@@ -758,9 +827,8 @@ export function createInbox(options: InboxOptions = {}) {
     if (!uncertain() && !note()) {
       const thenPost = await posts();
       const problems = skipped + failed + notPosted;
-      const lines = [...messages]
-        .slice(0, 4)
-        .map(([text, entry]) => words.results.reason(entry.count, text));
+      const reasons = failureSummary(failures, (id) => known.get(id));
+      const lines = [...reasons.lines];
       // A selection by filter only acts on the transactions the action can apply to. The rest are left
       // as they are, and the person should hear that rather than wonder.
       const untouched = target.kind === "matching" ? total - applied - skipped - failed : 0;
@@ -779,11 +847,13 @@ export function createInbox(options: InboxOptions = {}) {
             : verb === "exclude"
               ? words.results.excluded(count)
               : words.results.returned(count);
-      const title =
-        summary +
+      // "Posted 0 transactions." says nothing: when nothing was done, the note starts with what was not.
+      const title = (
+        (count === 0 && problems > 0 ? "" : summary) +
         (notPosted > 0 ? words.results.notPosted(notPosted) : "") +
         (skipped + failed > 0 ? words.results.couldNot(skipped + failed) : "") +
-        (stopped ? words.results.stopped : "");
+        (stopped ? words.results.stopped : "")
+      ).trim();
       const clean = problems === 0 && lines.length === 0 && !stopped && count > 0;
       if (clean && (thenPost || verb === "post") && options.onDone)
         options.onDone({ kind: "posted", ids: postedIds, count });
@@ -794,7 +864,15 @@ export function createInbox(options: InboxOptions = {}) {
           tone: failed > 0 || notPosted > 0 ? "problem" : problems > 0 ? "attention" : "info",
           title,
           lines,
+          ...(reasons.ids.length > 0 ? { failed: reasons.ids } : {}),
+          ...(reasons.raw.length > 0 ? { raw: reasons.raw } : {}),
         });
+    }
+    // While the list shows just the transactions that could not be done, it follows the latest action:
+    // what still could not be done, or every transaction once nothing is left.
+    if (only() !== null) {
+      const still = note()?.failed ?? [];
+      setOnly(still.length > 0 ? still : null);
     }
     await reload();
   }
@@ -833,6 +911,19 @@ export function createInbox(options: InboxOptions = {}) {
     },
   };
 
+  /** Show just the transactions the last action could not do, or every transaction again. */
+  function showFailed(show: boolean) {
+    const ids = show ? (note()?.failed ?? []) : [];
+    const from = page();
+    batch(() => {
+      clearSelection();
+      setOnly(ids.length > 0 ? ids : null);
+      setPageSignal(1);
+    });
+    // A change of page reads the list itself.
+    if (from === 1) void load();
+  }
+
   async function resume() {
     if (busy()) return;
     setBusy(true);
@@ -846,10 +937,12 @@ export function createInbox(options: InboxOptions = {}) {
       });
     } catch (cause) {
       if (!(cause instanceof ApplicationRequestError && cause.uncertain)) setUncertain(false);
+      const plain = plainCause(cause, words.results.tryAgain);
       setNote({
         tone: "problem",
         title: words.results.unconfirmedTitle,
-        lines: [cause instanceof Error ? cause.message : words.results.tryAgain],
+        lines: [plain.text],
+        ...(plain.raw ? { raw: [plain.raw] } : {}),
       });
     } finally {
       setBusy(false);
@@ -871,12 +964,7 @@ export function createInbox(options: InboxOptions = {}) {
       return summary;
     } catch (cause) {
       if (cause instanceof ApplicationRequestError && cause.uncertain) setUncertain(true);
-      else
-        setNote({
-          tone: "problem",
-          title: words.results.failedTitle,
-          lines: [cause instanceof Error ? cause.message : words.results.failedBody],
-        });
+      else setNote(failedNote(cause));
       return null;
     } finally {
       setBusy(false);
@@ -897,7 +985,7 @@ export function createInbox(options: InboxOptions = {}) {
       await reload();
       return null;
     } catch (cause) {
-      return cause instanceof Error ? cause.message : words.results.saveFailed;
+      return plainCause(cause, words.results.saveFailed).text;
     }
   }
 
@@ -950,7 +1038,11 @@ export function createInbox(options: InboxOptions = {}) {
         return next;
       });
     },
-    selectMatching: () => setAllMatching(true),
+    /** Every match is selected: the rows on this page are ticked too, so what an action touches shows. */
+    selectMatching: () => {
+      setSelected(new Set(items().map((item) => item.id)));
+      setAllMatching(true);
+    },
     clearSelection,
     detail,
     retryDetail: () => void loadDetail(activeId()),
@@ -958,11 +1050,19 @@ export function createInbox(options: InboxOptions = {}) {
     busy,
     progress,
     note,
-    dismissNote: () => setNote(null),
+    dismissNote: () => {
+      setNote(null);
+      if (only() !== null) showFailed(false);
+    },
+    /** The list shows just the transactions the last action could not do. */
+    showingFailed: () => only() !== null,
+    showFailed,
     client,
     uncertain,
     resume: () => void resume(),
     saveSource,
+    /** Read the accounts and the connected accounts again (an account was just added from a field). */
+    reloadAccounts: loadSides,
     undo,
     retry: () => void reload(),
   };

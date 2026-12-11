@@ -7,6 +7,12 @@ import {
   type ApplicationResponse,
 } from "@rastrata/application/client-contracts";
 import { formatFiguresInText } from "@rastrata/ui/format";
+import {
+  type PlainProblem,
+  plainProblem,
+  type ProblemWording,
+  problemWords,
+} from "@rastrata/ui/problem-words";
 import { ambientFetch, authorizationScope } from "./ambient.ts";
 import * as held from "./held.ts";
 import { reportHostedApiError } from "./observability-hook.ts";
@@ -127,8 +133,9 @@ function validPost(data: Record<string, unknown>): boolean {
 }
 
 /** A failure the service reported, or a request that did not complete. The message is the service's
- * own words, which a person reads, so the dates, instants and amounts in it are written as every other
- * is ("Oct 1, 2024", not "2024-10-01"). */
+ * own words, written for programs and agents, so the dates, instants and amounts in it are written as
+ * every other is ("Oct 1, 2024", not "2024-10-01"). A screen says it with `plain()` (or `plainCause` for
+ * anything a call threw): the app's own words for the code, never the message as it is. */
 export class ApplicationRequestError extends Error {
   constructor(
     message: string,
@@ -140,6 +147,12 @@ export class ApplicationRequestError extends Error {
     readonly again = false,
   ) {
     super(formatFiguresInText(message));
+  }
+
+  /** What a person reads about this failure: the area's `words` for its code, the words every screen
+   * shares, or `fallback` with the service's text kept for a quiet Details fold. */
+  plain(fallback?: string, words?: Readonly<Record<string, ProblemWording>>): PlainProblem {
+    return plainProblem(this, { fallback, words });
   }
 }
 
@@ -272,12 +285,7 @@ export class BrowserApplicationClient {
           asking,
           new Promise<never>((_, reject) => {
             const stop = () =>
-              reject(
-                new ApplicationRequestError(
-                  "The application could not be read.",
-                  "service_unavailable",
-                ),
-              );
+              reject(new ApplicationRequestError(problemWords.unreachable, "service_unavailable"));
             if (signal.aborted) stop();
             else signal.addEventListener("abort", stop, { once: true });
           }),
@@ -550,7 +558,7 @@ export class BrowserApplicationClient {
       throw new ApplicationRequestError(
         workflow
           ? "We could not confirm whether your last change saved. Check its status before making another change."
-          : "The application could not be read.",
+          : problemWords.unreachable,
         workflow ? "operation_unresolved" : "service_unavailable",
         !!workflow,
         [],

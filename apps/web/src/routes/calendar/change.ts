@@ -3,10 +3,12 @@ import {
   calendarWords as words,
   type PeriodChangePlan,
   type PeriodChangeStage,
+  type PlainProblem,
+  plainCause,
 } from "@rastrata/ui";
 import { type Accessor, createEffect, createMemo, createSignal } from "solid-js";
 import { createPostingWorkflow } from "../../posting-workflow";
-import { toChangePlan, toPeriod } from "./convert";
+import { changeProblems, nameOf, toChangePlan, toPeriod } from "./convert";
 
 /** What is being reviewed on the Periods screen: closing or reopening one period. (Extending the calendar
  * was a change here until 2026-11-06; a posting grows the calendar itself now.) */
@@ -133,7 +135,31 @@ export function createChangeController(options: {
       prepared,
       list,
       open.operation === "close" ? (shown?.endsOn ?? null) : null,
+      open,
     );
+  });
+
+  /** Why the change did not go through, with nothing to review, in words: the books' refusal or the
+   * failed request said by its code with the period's name, never the service's message as it is (it
+   * names the period by its id). */
+  const error = createMemo((): PlainProblem | null => {
+    if (workflow.plan() || !workflow.error()) return null;
+    const open = change();
+    const list = options.list();
+    const shown = open && list ? list.periods.find((item) => item.id === open.periodId) : undefined;
+    const name = shown ? nameOf(shown) : words.thisPeriod;
+    const operation = open?.operation ?? "close";
+    const failed = workflow.failure();
+    if (failed && "problems" in failed)
+      return changeProblems(failed.problems, operation, name)[0] ?? null;
+    if (failed && "cause" in failed)
+      return plainCause(
+        failed.cause,
+        words.changeFailed(operation, name),
+        words.changeProblems(operation, name),
+      );
+    // The browser could not read the request it keeps: its own words, written for a person.
+    return { text: workflow.error() };
   });
 
   async function prepare() {
@@ -219,8 +245,8 @@ export function createChangeController(options: {
     /** Something is retained, or a request is in flight: nothing else may start. */
     blocked: workflow.blocked,
     retained: () => workflow.pending() !== null,
-    /** The service refused or a request failed, with nothing to review. */
-    error: () => (workflow.plan() ? "" : workflow.error()),
+    /** The service refused or a request failed, with nothing to review, in words (null when nothing did). */
+    error,
     begin,
     closeNow,
     prepare,

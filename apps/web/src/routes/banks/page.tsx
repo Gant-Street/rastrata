@@ -5,6 +5,7 @@ import {
   bankWords,
   Button,
   buttonAttrs,
+  ConnectedReview,
   DateField,
   DateValue,
   Dialog,
@@ -14,7 +15,7 @@ import {
   PageSkeleton,
   SelectField,
 } from "@rastrata/ui";
-import { formatInstant } from "@rastrata/ui/format";
+import { formatDate, formatInstant } from "@rastrata/ui/format";
 import {
   type Accessor,
   createMemo,
@@ -24,6 +25,7 @@ import {
   onCleanup,
   onMount,
   Show,
+  untrack,
 } from "solid-js";
 import { AppLink, useGoTo } from "../../app-link";
 import { BrowserApplicationClient } from "../../application-client";
@@ -35,6 +37,7 @@ import {
   type BanksView,
   type BookCalls,
   NEW_ACCOUNT,
+  SKIP,
 } from "../../banks-controller";
 import { currentAccount } from "../../boot";
 import { createLoader } from "../../loader";
@@ -64,10 +67,12 @@ function bookCalls(client: BrowserApplicationClient): BookCalls {
 }
 
 /** Bank accounts: which bank accounts feed the books, and the two ways to bring transactions in. A bank that is
- * connected asks nothing: its accounts are added to the books and read from the day the books start (the
- * controller's `settle`). A row asks one yes-or-no only where the books already hold an account it could be. The
- * look and the rules are docs/reference/design-language.md. It exists only where the service can connect a bank; a
- * page opened by its address elsewhere says so. */
+ * connected asks nothing it need not: an account the books hold nothing like is added to them, one connected again
+ * carries on where it was, and a copy of one that is already connected is dropped (the controller's `settle`). Where
+ * the books already hold an account it could be, the person comes back from the bank's window to one review of
+ * every such account, each with the evidence's answer chosen and the first day it starts; Later leaves the question
+ * on its row. The look and the rules are docs/reference/design-language.md. It exists only where the service can
+ * connect a bank; a page opened by its address elsewhere says so. */
 export function BanksPage() {
   const account = currentAccount();
   return (
@@ -113,8 +118,25 @@ function BanksBody(props: {
     }
   });
   onCleanup(unsubscribe);
+  // Back from the bank's window (`?connected`): the review of what it brought opens once the page is read.
+  const [reviewing, setReviewing] = createSignal(false);
   // The page is read, and then whatever was just connected and needs no answer is put in the books.
-  onMount(() => void props.controller.load().then(() => props.controller.settle()));
+  onMount(() => {
+    const url = new URL(window.location.href);
+    const back = url.searchParams.has("connected");
+    if (back) {
+      url.searchParams.delete("connected");
+      window.history.replaceState(
+        window.history.state,
+        "",
+        `${url.pathname}${url.search}${url.hash}`,
+      );
+    }
+    void props.controller
+      .load()
+      .then(() => props.controller.settle())
+      .then(() => setReviewing(back));
+  });
   const view = createMemo<BanksView | null>(() => {
     const current = state();
     return current.step === "ready" ? current.view : null;
@@ -156,9 +178,51 @@ function BanksBody(props: {
         )}
       </Show>
       <Show when={view()}>
-        {(ready) => <Ready view={ready} controller={props.controller} client={props.client} />}
+        {(ready) => (
+          <Ready
+            view={ready}
+            controller={props.controller}
+            client={props.client}
+            reviewing={reviewing()}
+            onReviewed={() => setReviewing(false)}
+          />
+        )}
       </Show>
     </>
+  );
+}
+
+/** What a connected account can go into: a new account named as the bank names it, then each account in the books it
+ * could be. */
+function choicesFor(row: BankRow): { value: string; label: string }[] {
+  return [{ value: NEW_ACCOUNT, label: bankWords.newAccount(row.newAccount.name) }, ...row.options];
+}
+
+/** The answers to "which account in your books is this?": where it can go, and, for a person who may stop the
+ * connection, not at all. */
+function answersFor(row: BankRow): { value: string; label: string }[] {
+  return [
+    ...choicesFor(row),
+    ...(row.canDisconnect ? [{ value: SKIP, label: bankWords.skip }] : []),
+  ];
+}
+
+/** A word under an answer: the day it starts (the book's, for the account it suggests), or what skipping does. */
+function hintFor(row: BankRow, value: string): string | null {
+  if (value === SKIP) return words.skipHint;
+  if (value !== "" && value === row.suggested && row.startsOn !== null)
+    return words.from(formatDate(row.startsOn));
+  return null;
+}
+
+/** The accounts that wait for a person to say where they go: the ones the books already hold an account like. */
+function asked(view: BanksView): BankRow[] {
+  return view.rows.filter(
+    (row) =>
+      row.canBook &&
+      !row.carryOn &&
+      !row.standby &&
+      (row.candidates.length > 0 || row.suggested !== ""),
   );
 }
 
@@ -185,54 +249,57 @@ function groupsOf(
       .filter((at): at is string => at !== null)
       .sort()
       .at(-1);
-    const accounts: BankAccountLine[] = rows.map((row) => {
-      const tile = tiles.find((item) => item.accountId === row.ledgerAccountId);
-      const first = row.candidates[0];
-      return {
-        id: row.id,
-        name: row.name,
-        ending: row.ending,
-        ...(row.state === "disconnected" ? { note: bankWords.disconnected } : {}),
-        ledger:
-          row.booking && row.ledgerAccountId
+    // The same bank account connected again while its earlier connection still works is shown once: as that one.
+    const accounts: BankAccountLine[] = rows
+      .filter((row) => !row.standby)
+      .map((row) => {
+        const tile = tiles.find((item) => item.accountId === row.ledgerAccountId);
+        return {
+          id: row.id,
+          name: row.name,
+          ending: row.ending,
+          ...(row.state === "disconnected" ? { note: bankWords.disconnected } : {}),
+          ledger:
+            row.booking && row.ledgerAccountId
+              ? {
+                  label: tile?.name ?? row.booking.account,
+                  href: `/ledger?accountId=${encodeURIComponent(row.ledgerAccountId)}`,
+                }
+              : null,
+          review:
+            row.ledgerAccountId && tile
+              ? {
+                  count: tile.toReview,
+                  href: `/inbox?account=${encodeURIComponent(row.ledgerAccountId)}`,
+                }
+              : null,
+          balance: tile?.bookBalance ?? null,
+          ...(row.canBook && !row.carryOn && (row.candidates.length > 0 || row.suggested !== "")
             ? {
-                label: tile?.name ?? row.booking.account,
-                href: `/ledger?accountId=${encodeURIComponent(row.ledgerAccountId)}`,
-              }
-            : null,
-        review:
-          row.ledgerAccountId && tile
-            ? {
-                count: tile.toReview,
-                href: `/inbox?account=${encodeURIComponent(row.ledgerAccountId)}`,
-              }
-            : null,
-        balance: tile?.bookBalance ?? null,
-        ...(row.canBook && first
-          ? {
-              question: {
-                account: first.label,
-                onYes: () => act.answer(row, first.value),
-                onNo: () => act.answer(row, NEW_ACCOUNT),
-              },
-            }
-          : {}),
-        actions: [
-          ...(row.canUnbook
-            ? [{ id: "change", label: bankWords.actions.change, onSelect: () => act.change(row) }]
-            : []),
-          ...(row.canDisconnect
-            ? [
-                {
-                  id: "disconnect",
-                  label: bankWords.actions.disconnect,
-                  onSelect: () => act.disconnect(row),
+                choose: {
+                  options: answersFor(row),
+                  suggested: row.suggested,
+                  hint: (value: string) => hintFor(row, value),
+                  onSave: (value: string) => act.answer(row, value),
                 },
-              ]
-            : []),
-        ],
-      };
-    });
+              }
+            : {}),
+          actions: [
+            ...(row.canUnbook
+              ? [{ id: "change", label: bankWords.actions.change, onSelect: () => act.change(row) }]
+              : []),
+            ...(row.canDisconnect
+              ? [
+                  {
+                    id: "disconnect",
+                    label: bankWords.actions.disconnect,
+                    onSelect: () => act.disconnect(row),
+                  },
+                ]
+              : []),
+          ],
+        };
+      });
     const canSync =
       (view.role === "owner" || view.role === "admin") &&
       rows.some((row) => row.state === "active" && row.booking !== null);
@@ -263,6 +330,9 @@ function Ready(props: {
   readonly view: Accessor<BanksView>;
   readonly controller: Controller;
   readonly client: BrowserApplicationClient;
+  /** The person is back from the bank's window: show the review of what it brought. */
+  readonly reviewing: boolean;
+  readonly onReviewed: () => void;
 }) {
   const view = props.view;
   const goTo = useGoTo();
@@ -291,7 +361,8 @@ function Ready(props: {
   }
   const groups = createMemo(() =>
     groupsOf(view(), banking.tiles(), {
-      answer: (row, chosen) => void act(() => props.controller.book(row.id, chosen, "")),
+      answer: (row, chosen) =>
+        void act(() => props.controller.save([{ account: row.id, choice: chosen }])),
       change: (row) => {
         setChoice(row.ledgerAccountId ?? "");
         setStartOn(row.booking?.startOn ?? "");
@@ -307,10 +378,10 @@ function Ready(props: {
       syncing: syncing(),
     }),
   );
-  const changeItems = (row: BankRow) => [
-    { value: NEW_ACCOUNT, label: bankWords.newAccount(row.newAccount.name) },
-    ...row.options,
-  ];
+  const changeItems = choicesFor;
+  // The review shows the accounts as they were when it opened: the page reading itself again every few seconds does not
+  // redraw the lists under the person's hand.
+  const review = createMemo(() => (props.reviewing ? untrack(() => asked(view())) : []));
 
   return (
     <>
@@ -367,6 +438,30 @@ function Ready(props: {
             </For>
           </ul>
         </Notice>
+      </Show>
+
+      <Show when={review().length > 0 ? review() : null}>
+        {(rows) => (
+          <ConnectedReview
+            accounts={rows().map((row) => ({
+              id: row.id,
+              institution: row.institution,
+              name: row.name,
+              ending: row.ending,
+              options: answersFor(row),
+              suggested: row.suggested,
+              hint: (value: string) => hintFor(row, value),
+            }))}
+            busy={busy()}
+            onLater={props.onReviewed}
+            onSave={(choices) =>
+              void act(async () => {
+                await props.controller.save(choices);
+                props.onReviewed();
+              })
+            }
+          />
+        )}
       </Show>
 
       <Show when={changing()}>

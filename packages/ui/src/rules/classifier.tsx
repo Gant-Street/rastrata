@@ -3,7 +3,7 @@ import { Button } from "../button";
 import { Notice } from "../notice";
 import { SwitchField } from "../switch-field";
 import type { ClassifierConfigView, ClassifierView, RulesLoadState } from "./types";
-import { words } from "./words";
+import { ruleNotes, words } from "./words";
 
 /** Threshold limits kept for backwards-compatible exports; internal tuning stays in the API and CLI. */
 export const CLASSIFIER_LIMITS = {
@@ -75,6 +75,9 @@ export function ClassifierCard(props: {
                 </Show>
               </p>
               <Show when={view().heldBack > 0}>
+                <p class="rt-hint rt-rules-classifier-note" data-facts="">
+                  {words.classifierHeldBack(view().heldBack)}
+                </p>
                 <Button
                   variant="secondary"
                   size="sm"
@@ -84,7 +87,7 @@ export function ClassifierCard(props: {
                   onClick={() => props.onTrain()}
                 />
               </Show>
-              <For each={view().notes}>
+              <For each={ruleNotes(view().notes)}>
                 {(note) => (
                   <p class="rt-hint rt-rules-classifier-note" data-facts="">
                     {note}

@@ -4,6 +4,7 @@ import { UiLink } from "../kit/link";
 import { useUi } from "../locale";
 import { Amount } from "./amount";
 import { DateValue } from "../date-value";
+import { scrollEdges } from "../scroll-edges";
 
 /** One account of the general ledger: its balance before the range, what moved, and its balance after. */
 export interface LedgerAccountRow {
@@ -37,8 +38,9 @@ export function LedgerAccounts(props: {
         class="rt-table-scroll"
         tabindex={0}
         aria-label={ui.messages.reports.table.scroll(props.caption)}
+        ref={scrollEdges}
       >
-        <table class="rt-table rt-ledger">
+        <table class="rt-table rt-ledger" data-pinned="">
           <caption data-hidden={props.captionHidden ? "" : undefined}>{props.caption}</caption>
           <thead>
             <tr>
@@ -62,7 +64,8 @@ export function LedgerAccounts(props: {
               {(account) => (
                 <tr>
                   <th scope="row">
-                    <span class="rt-code">{account.code}</span> {account.name}
+                    <span class="rt-code">{account.code}</span>{" "}
+                    <span class="rt-statement-name">{account.name}</span>
                     <small>
                       {t().postings(account.lines)}
                       {account.balanceKind === "fiscalYearToDate"
@@ -139,6 +142,7 @@ export function LedgerLines(props: {
         class="rt-table-scroll"
         tabindex={0}
         aria-label={ui.messages.reports.table.scroll(props.caption)}
+        ref={scrollEdges}
       >
         <table class="rt-table rt-ledger rt-ledger-lines">
           <caption data-hidden={props.captionHidden ? "" : undefined}>{props.caption}</caption>

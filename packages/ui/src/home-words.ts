@@ -142,6 +142,24 @@ export const homeWords = {
       verb: "Fix it",
     },
 
+    /** Hosted bank connections: what exactly is waiting, and the one thing to do about it. */
+    banks: {
+      signIn: (banks: readonly string[]): string =>
+        banks.length === 1
+          ? `${banks[0]} needs you to sign in again.`
+          : `${banks.length} banks need you to sign in again.`,
+      signInVerb: "Sign in",
+      notBooked: (accounts: readonly string[]): string =>
+        accounts.length === 1
+          ? `${accounts[0]} is not in your books yet.`
+          : `${accounts.length} connected accounts are not in your books yet.`,
+      notBookedVerb: (accounts: number): string =>
+        accounts === 1 ? "Choose an account" : "Choose accounts",
+      held: (lines: number): string =>
+        `${count(lines, "bank transaction", "bank transactions")} could not be read exactly.`,
+      heldVerb: "Look at them",
+    },
+
     year: {
       toClose: (year: number): string => `${year} has ended and is not closed.`,
       verb: (year: number): string => `Close ${year}`,

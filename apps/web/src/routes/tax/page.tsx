@@ -102,6 +102,13 @@ export function TaxPage() {
   const uncovered = () =>
     summary.error() !== undefined && describeFailure(summary.error()).state === "calendar";
   const chooseAgain = () => update({ year: null });
+  // A download refused for its year: the way forward is the year's own field, opened.
+  let page: HTMLElement | undefined;
+  const chooseYear = () => {
+    const field = page?.querySelector<HTMLElement>(".rt-tax-yearbar .rt-select-trigger");
+    field?.focus();
+    field?.click();
+  };
 
   const tabs = createMemo<readonly NavTab[]>(() =>
     TAX_TABS.map((key) => {
@@ -155,11 +162,12 @@ export function TaxPage() {
         form={() => state().form}
         meals={() => state().meals}
         bookRevision={revision}
+        onChooseYear={chooseYear}
       />
     );
 
   return (
-    <section class="app-tax" aria-labelledby="tax-title">
+    <section ref={page} class="app-tax" aria-labelledby="tax-title">
       <PageHeader
         titleId="tax-title"
         title={PAGE_TITLE[state().tab]}
@@ -175,6 +183,7 @@ export function TaxPage() {
             <TaxFailure
               error={summary.error()}
               retry={() => void summary.reload()}
+              year={state().year ?? undefined}
               onChooseYear={state().year !== null ? chooseAgain : undefined}
             />
           </Show>
@@ -219,6 +228,7 @@ export function TaxPage() {
                   defaultForm={() => loaded().form.id}
                   sources={() => toolbar()?.sources ?? loaded().form.sources}
                   meals={() => state().meals}
+                  mealsUsed={() => toolbar()?.meals ?? false}
                   onForm={(form: TaxFormId) => update({ form })}
                   onMeals={(meals: MealsPercent) => update({ meals })}
                 />
@@ -260,7 +270,13 @@ export function TaxPage() {
             <div class="rt-tax-panel">
               <Show
                 when={!uncovered()}
-                fallback={<TaxFailure error={summary.error()} onChooseYear={chooseAgain} />}
+                fallback={
+                  <TaxFailure
+                    error={summary.error()}
+                    year={state().year ?? undefined}
+                    onChooseYear={chooseAgain}
+                  />
+                }
               >
                 {tabContent(tool())}
               </Show>

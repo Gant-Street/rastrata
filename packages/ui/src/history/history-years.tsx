@@ -4,6 +4,7 @@ import { formatCount, localToday } from "../format";
 import { Notice } from "../notice";
 import type { HistoryYearStatusView } from "./types";
 import { historyWords } from "./words";
+import { scrollEdges } from "../scroll-edges";
 
 const w = historyWords.ledger;
 
@@ -26,7 +27,12 @@ export function HistoryYears(props: {
       <Show when={props.closeError}>
         {(message) => <Notice title={message()} tone="problem" role="alert" />}
       </Show>
-      <section class="rt-table-scroll rt-history-ledger" tabindex="0" aria-label={w.title}>
+      <section
+        class="rt-table-scroll rt-history-ledger"
+        tabindex="0"
+        aria-label={w.title}
+        ref={scrollEdges}
+      >
         <table class="rt-table">
           <thead>
             <tr>

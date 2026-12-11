@@ -1,10 +1,11 @@
-import { For, type JSX, Show } from "solid-js";
+import { createSignal, For, type JSX, Show } from "solid-js";
 import { RowMenu } from "../accounting/row-menu";
 import type { RowAction } from "../accounting-types";
 import { Button } from "../button";
 import { UiLink } from "../kit/link";
 import { Money } from "../money";
 import { PageHeader } from "../page-header";
+import { SelectField, type SelectItem } from "../select-field";
 import { bankWords as words } from "./words";
 
 /** One account of a connected bank. */
@@ -22,12 +23,22 @@ export interface BankAccountLine {
   readonly review: { readonly count: number; readonly href: string } | null;
   /** What the books hold in it, a decimal; null when there is nothing to say yet. */
   readonly balance: string | null;
-  /** The one question: the books already hold an account this could be. Asked only then. */
-  readonly question?:
-    | { readonly account: string; readonly onYes: () => void; readonly onNo: () => void }
-    | undefined;
+  /** Where it goes, asked only when the books already hold an account this could be. The answer the evidence gives is
+   * chosen already (`suggested`); with none, nothing is. */
+  readonly choose?: BankAccountChoice | undefined;
   /** What can be done to it, for a person who may: change where it goes, disconnect. */
   readonly actions: readonly RowAction[];
+}
+
+/** Which account in the books a connected account is: the accounts it could be, a new one named as the bank names it,
+ * and the one the evidence points to. */
+export interface BankAccountChoice {
+  readonly options: readonly SelectItem[];
+  /** The value chosen when the row is first drawn; "" for none. */
+  readonly suggested: string;
+  /** A word under the choice (the day it starts, or that it is disconnected); null for none. */
+  readonly hint?: ((value: string) => string | null) | undefined;
+  readonly onSave: (value: string) => void;
 }
 
 /** A bank, with the accounts connected at it. */
@@ -178,7 +189,7 @@ export function BankAccounts(props: {
               <For each={group.accounts}>
                 {(account) => (
                   <li>
-                    <div class="rt-bankacct-row">
+                    <div class="rt-bankacct-row" data-choosing={account.choose ? "" : undefined}>
                       <div class="rt-bankacct-account">
                         <strong>{account.name}</strong>
                         <Show when={account.ending}>
@@ -191,48 +202,71 @@ export function BankAccounts(props: {
                           <span class="rt-bankacct-note">{account.note}</span>
                         </Show>
                       </div>
-                      <div class="rt-bankacct-books">
-                        <Show
-                          when={account.ledger}
-                          fallback={
-                            <span class="rt-bankacct-waiting">{words.waitingForAnswer}</span>
-                          }
-                        >
-                          {(ledger) => link(ledger().href, ledger().label)}
-                        </Show>
-                      </div>
-                      <div class="rt-bankacct-review">
-                        <Show when={account.review}>
-                          {(review) => (
-                            <Show
-                              when={review().count > 0}
-                              fallback={
-                                <span class="rt-bankacct-count">
-                                  <span class="rt-cell" aria-hidden="true" />0
-                                  <span class="rt-bankacct-count-words">{words.countWords}</span>
-                                </span>
-                              }
-                            >
-                              {link(
-                                review().href,
-                                <span class="rt-bankacct-count" data-waiting="">
-                                  <span class="rt-cell" data-tone="attention" aria-hidden="true" />
-                                  {review().count}
-                                  <span class="rt-bankacct-count-words" aria-hidden="true">
-                                    {words.countWords}
-                                  </span>
-                                </span>,
-                                words.toReview(review().count, account.name),
-                              )}
-                            </Show>
-                          )}
-                        </Show>
-                      </div>
-                      <div class="rt-bankacct-balance">
-                        <Show when={account.balance}>
-                          {(balance) => <Money value={balance()} />}
-                        </Show>
-                      </div>
+                      <Show
+                        when={account.choose}
+                        fallback={
+                          <>
+                            <div class="rt-bankacct-books">
+                              <Show
+                                when={account.ledger}
+                                fallback={
+                                  <span class="rt-bankacct-waiting">{words.waitingForAnswer}</span>
+                                }
+                              >
+                                {(ledger) => link(ledger().href, ledger().label)}
+                              </Show>
+                            </div>
+                            <div class="rt-bankacct-review">
+                              <Show when={account.review}>
+                                {(review) => (
+                                  <Show
+                                    when={review().count > 0}
+                                    fallback={
+                                      <span class="rt-bankacct-count">
+                                        <span class="rt-cell" aria-hidden="true" />0
+                                        <span class="rt-bankacct-count-words">
+                                          {words.countWords}
+                                        </span>
+                                      </span>
+                                    }
+                                  >
+                                    {link(
+                                      review().href,
+                                      <span class="rt-bankacct-count" data-waiting="">
+                                        <span
+                                          class="rt-cell"
+                                          data-tone="attention"
+                                          aria-hidden="true"
+                                        />
+                                        {review().count}
+                                        <span class="rt-bankacct-count-words" aria-hidden="true">
+                                          {words.countWords}
+                                        </span>
+                                      </span>,
+                                      words.toReview(review().count, account.name),
+                                    )}
+                                  </Show>
+                                )}
+                              </Show>
+                            </div>
+                            <div class="rt-bankacct-balance">
+                              <Show when={account.balance}>
+                                {(balance) => <Money value={balance()} />}
+                              </Show>
+                            </div>
+                          </>
+                        }
+                      >
+                        {(choose) => (
+                          <div class="rt-bankacct-books">
+                            <ChooseAccount
+                              choose={choose()}
+                              named={`${group.institution} ${account.name}${account.ending ? ` ${account.ending}` : ""}`}
+                              busy={props.busy ?? false}
+                            />
+                          </div>
+                        )}
+                      </Show>
                       <div class="rt-bankacct-menu">
                         <Show when={account.actions.length > 0}>
                           <RowMenu
@@ -243,29 +277,6 @@ export function BankAccounts(props: {
                         </Show>
                       </div>
                     </div>
-                    <Show when={account.question}>
-                      {(question) => (
-                        <div class="rt-bankacct-question">
-                          <span class="rt-cell" data-tone="attention" aria-hidden="true" />
-                          <p>{words.same(question().account)}</p>
-                          <div class="rt-bankacct-buttons">
-                            <Button
-                              size="sm"
-                              label={words.yesUse(question().account)}
-                              disabled={props.busy ?? false}
-                              onClick={() => question().onYes()}
-                            />
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              label={words.noSeparate}
-                              disabled={props.busy ?? false}
-                              onClick={() => question().onNo()}
-                            />
-                          </div>
-                        </div>
-                      )}
-                    </Show>
                   </li>
                 )}
               </For>
@@ -274,5 +285,43 @@ export function BankAccounts(props: {
         )}
       </For>
     </div>
+  );
+}
+
+/** Where an account that waits for an answer goes, in its "In your books" cell: the accounts it can go into, the
+ * evidence's answer chosen already, and Save. */
+function ChooseAccount(props: {
+  choose: BankAccountChoice;
+  named: string;
+  busy: boolean;
+}): JSX.Element {
+  const [value, setValue] = createSignal(props.choose.suggested);
+  return (
+    <>
+      <span class="rt-bankacct-pick-label" aria-hidden="true">
+        {words.columns.books}
+      </span>
+      <div class="rt-bankacct-pick">
+        <span class="rt-cell" data-tone="attention" aria-hidden="true" />
+        <SelectField
+          class="rt-bankacct-select"
+          label={words.choiceLabel(props.named)}
+          hideLabel
+          placeholder={words.choicePlaceholder}
+          items={props.choose.options}
+          value={value()}
+          onChange={setValue}
+        />
+        <Button
+          size="sm"
+          label={words.save}
+          disabled={props.busy || value() === ""}
+          onClick={() => props.choose.onSave(value())}
+        />
+        <Show when={props.choose.hint?.(value())}>
+          {(text) => <p class="rt-bankacct-hint">{text()}</p>}
+        </Show>
+      </div>
+    </>
   );
 }

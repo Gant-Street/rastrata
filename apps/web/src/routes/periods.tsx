@@ -35,6 +35,9 @@ import {
   PageHeader,
   PageSkeleton,
   PeriodChangePanel,
+  type PlainProblem,
+  plainCause,
+  ProblemText,
   unitOf,
   useToast,
 } from "@rastrata/ui";
@@ -121,10 +124,13 @@ export function PeriodsPage() {
     peek: () => client.peek("schedules.list", {}),
   });
   const [postingSchedules, setPostingSchedules] = createSignal(false);
+  /** Why posting the due scheduled entries failed, said next to the button until the next try. */
+  const [schedulesError, setSchedulesError] = createSignal<PlainProblem | null>(null);
   const mayPostSchedules = () => book.value()?.permissions.includes("post") ?? true;
   const postDueSchedules = async () => {
     const dueThrough = card()?.period.endsOn ?? schedules.value()?.asOf;
     setPostingSchedules(true);
+    setSchedulesError(null);
     try {
       const res = await client.write(
         "schedules.recognize",
@@ -142,9 +148,8 @@ export function PeriodsPage() {
             : `Posted ${res.postedCount} scheduled ${res.postedCount === 1 ? "entry" : "entries"}.`,
       });
     } catch (cause) {
-      toast.show({
-        message: cause instanceof Error ? cause.message : "Could not post scheduled entries.",
-      });
+      setSchedulesError(plainCause(cause, words.schedulesTryAgain));
+      toast.show({ message: words.schedulesFailed, tone: "problem" });
     } finally {
       setPostingSchedules(false);
     }
@@ -538,10 +543,10 @@ export function PeriodsPage() {
                     onResume={() => void changes.resume()}
                   />
                 </Show>
-                <Show when={!changes.retained() ? changes.error() : ""}>
-                  {(message) => (
+                <Show when={!changes.retained() ? changes.error() : null}>
+                  {(problem) => (
                     <Notice title={words.requestFailedTitle} tone="problem" role="alert">
-                      <p>{message()}</p>
+                      <ProblemText problem={problem()} />
                     </Notice>
                   )}
                 </Show>
@@ -579,6 +584,13 @@ export function PeriodsPage() {
                         </AppLink>
                       </div>
                     </section>
+                  )}
+                </Show>
+                <Show when={schedulesError()}>
+                  {(problem) => (
+                    <Notice title={words.schedulesFailedTitle} tone="problem" role="alert">
+                      <ProblemText problem={problem()} />
+                    </Notice>
                   )}
                 </Show>
                 <CloseTabs

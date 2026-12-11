@@ -271,6 +271,10 @@ export async function startLocalApplicationServer(options: {
               { status: 503, headers: { "cache-control": "no-store" } },
             );
           }
+        // A service of one book has no others to switch to. The app asks for the list on every page
+        // (apps/web/src/local-businesses.ts): it gets an empty one, not a 404 the browser logs as an error.
+        if (url.pathname === "/api/local/businesses" && request.method === "GET")
+          return Response.json({ businesses: [] }, { headers: { "cache-control": "no-store" } });
         return legacy(request);
       }
       if (url.pathname === "/health" && request.method === "GET")

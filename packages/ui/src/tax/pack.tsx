@@ -2,9 +2,11 @@ import { For, Show } from "solid-js";
 import { Button } from "../button";
 import { formatBytes, formatCount, formatFiguresInText } from "../format";
 import { Notice } from "../notice";
+import type { PlainProblem } from "../problem-words";
 import { type ExportAction, ExportMenu } from "../reports/export-menu";
 import type { TaxPackView } from "./types";
 import { words } from "./words";
+import { scrollEdges } from "../scroll-edges";
 
 /** What a zip the service built holds: each file, what it is and how big, and how final the books it was
  * built from are. Shown after a download, so a person can see what they are about to send. */
@@ -15,7 +17,12 @@ export function TaxPackFiles(props: { pack: TaxPackView; stale?: boolean | undef
       <p class="rt-tax-pack-facts" data-facts="">
         {words.exportFilesTitle(name())}: {words.packBuilt(formatCount(props.pack.files.length))}
       </p>
-      <section class="rt-table-scroll" tabindex={0} aria-label={words.tableScroll(name())}>
+      <section
+        class="rt-table-scroll"
+        tabindex={0}
+        aria-label={words.tableScroll(name())}
+        ref={scrollEdges}
+      >
         <table class="rt-table rt-tax-files">
           <thead>
             <tr>
@@ -74,7 +81,10 @@ export function TaxExportPanel(props: {
   busy?: boolean | undefined;
   /** Said politely after a download ("Saved rastrata-cpa-2026.zip."). */
   message?: string | undefined;
-  failure?: string | undefined;
+  /** What went wrong, in the app's words; `raw` is the service's own text for a code with no words. */
+  failure?: string | PlainProblem | undefined;
+  /** The failure is about the year: a way to choose another one. */
+  onChooseYear?: (() => void) | undefined;
   /** The zip last downloaded, listed under the buttons. */
   pack?: TaxPackView | null | undefined;
   /** The books have moved since that zip was built. */
@@ -102,7 +112,30 @@ export function TaxExportPanel(props: {
         </p>
       </Show>
       <Show when={props.failure}>
-        <Notice title={props.failure ?? words.packFailed} tone="problem" role="alert" />
+        {(failure) => {
+          const problem = (): PlainProblem => {
+            const said = failure();
+            return typeof said === "string" ? { text: said } : said;
+          };
+          return (
+            <Show
+              when={props.onChooseYear !== undefined}
+              fallback={<Notice title={problem().text} tone="problem" role="alert" />}
+            >
+              <Notice title={problem().text} tone="problem" role="alert">
+                <Show when={props.onChooseYear}>
+                  <p class="rt-tax-state-actions">
+                    <Button
+                      variant="secondary"
+                      label={words.chooseAnotherYear}
+                      onClick={() => props.onChooseYear?.()}
+                    />
+                  </p>
+                </Show>
+              </Notice>
+            </Show>
+          );
+        }}
       </Show>
       <Show when={props.pack}>
         {(built) => (

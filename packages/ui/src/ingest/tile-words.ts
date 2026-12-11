@@ -16,6 +16,11 @@ export const tileWords = {
   toReview: (count: string) => `${count} to review`,
   /** On the Accounts page the other figure says when it was said: "Bank says 5,411.40 as of Oct 29, 2026". */
   asOf: "as of",
+  /** A figure from the past is named for what it is, with its day, and never as what the bank says now:
+   * "Statement balance 2,483.73 on Sep 8, 2026", "Reconciled to 3,591.85 on Nov 28, 2026". */
+  statementBalance: "Statement balance",
+  reconciledTo: "Reconciled to",
+  on: "on",
 
   // The one thing to do on a bank or card account's row of the Accounts page.
   reconcile: "Reconcile",

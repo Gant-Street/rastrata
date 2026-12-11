@@ -2,13 +2,26 @@ import { createSignal, Show } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { CategorizeDialog, PostDialog, ReasonDialog, SourceDialog, UiProvider } from "../../src";
 import { accounts, sources } from "./fixtures";
+import { createNewAccountDemo } from "./new-account-demo";
+
+/** The chart with the checking account named with its last digits, as many owners name theirs. */
+const namedChart = accounts.map((account) =>
+  account.value === "1000" ? { ...account, label: "Operating checking 4417" } : account,
+);
+/** What is already in the checking account from a statement: the connected account starts the day after. */
+const covered = sources.map((source) =>
+  source.accountKey === "csv:1000" ? { ...source, lastLineOn: "2026-10-31", batches: 3 } : source,
+);
 
 function DialogHarness(props: {
   kind: "exclude" | "restore" | "categorize" | "post" | "source";
   scope?: string;
+  /** The connected account's place is shown in the chart by its last digits, and its account holds lines. */
+  placed?: boolean;
 }) {
   const [open, setOpen] = createSignal(true);
   const close = () => setOpen(false);
+  const demo = createNewAccountDemo(props.placed ? namedChart : accounts);
   return (
     <UiProvider locale="en-US">
       <div class="rt-theme rt-inbox-story">
@@ -46,7 +59,8 @@ function DialogHarness(props: {
           <CategorizeDialog
             open={open()}
             count={1621}
-            accounts={accounts}
+            accounts={demo.accounts()}
+            onCreate={(name, chosen) => demo.request({ name, kind: "expense", chosen })}
             {...(props.scope ? { scope: props.scope } : {})}
             onConfirm={close}
             onClose={close}
@@ -64,11 +78,15 @@ function DialogHarness(props: {
             open={open()}
             source={sources[2] ?? null}
             sourceLabel={(source) => `${source.accountKey} (${source.provider})`}
-            accounts={accounts}
+            accounts={demo.accounts()}
+            sources={props.placed ? covered : sources}
+            firstDay="2026-01-01"
+            onCreate={(name, kind, chosen) => demo.request({ name, kind, chosen })}
             onSave={close}
             onClose={close}
           />
         )}
+        <demo.Drawer />
       </div>
     </UiProvider>
   );
@@ -99,4 +117,10 @@ export const CategorizeMany: DialogStory = {
   },
 };
 export const PostConfirmation: DialogStory = { args: { kind: "post" } };
+/** A connected account that is not in the books yet, named as its file names it. Nothing in the chart holds its
+ * last digits, so nothing is chosen; it starts on the day the books start; the list ends with "New account: Bank
+ * account 4417", which opens the New account form on a bank account of that name. */
 export const ChooseSourceAccount: DialogStory = { args: { kind: "source" } };
+/** The checking account's name holds the connected account's last digits, so it is chosen already, and it
+ * starts the day after the last line already in that account. */
+export const PlacedByItsLastDigits: DialogStory = { args: { kind: "source", placed: true } };

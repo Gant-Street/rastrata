@@ -284,8 +284,11 @@ test("a file that could not be made says why, says nothing in the books changed,
   await page.goto(record("file-could-not-be-made"));
   const failed = page.getByRole("alert").filter({ hasText: "The report could not be made" });
   await expect(failed).toBeVisible();
-  await expect(failed).toContainText("The service could not be reached.");
+  await expect(failed).toContainText(
+    "Rastrata could not be reached. Check your connection and try again.",
+  );
   await expect(failed).toContainText("Nothing in your books has changed. Try again.");
+  await expect(failed).not.toContainText("The service could not be reached.");
   await expect(page.getByRole("button", { name: "Download report" })).toBeEnabled();
   await expect(page.locator(".rt-recon-report-saved")).toHaveCount(0);
 });
@@ -322,7 +325,12 @@ test("uncleared transactions have a tie-out summary above, a table under it, and
   const alert = page.getByRole("alert").filter({
     hasText: "Uncleared transactions could not be loaded",
   });
-  await expect(alert).toContainText("is not in the books as they stood at revision 19");
+  // Said in words, with what to do: never the service's message, which names postings, reconciliations and
+  // a book revision.
+  await expect(alert).toContainText("The transactions on this record no longer match your books.");
+  await expect(alert).toContainText("Nothing in your books has changed.");
+  await expect(alert).not.toContainText("revision 19");
+  await expect(alert.getByRole("button", { name: "Details" })).toHaveCount(0);
   await expect(alert.getByRole("button", { name: "Try again" })).toBeVisible();
 });
 

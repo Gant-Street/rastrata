@@ -494,20 +494,25 @@ test("a book that keeps drafts saves them in Ready to post, and a lost reply is 
     await settled(page);
     await expect(rows(page).first()).toBeVisible();
     // Post them all, after one plain confirmation.
-    await rows(page)
+    // Every match is offered once the whole page is ticked, as in Gmail.
+    await page
+      .locator(".rt-inbox-check input[type=checkbox]")
       .first()
-      .locator("input[type=checkbox]")
       .locator("xpath=ancestor::label[1]")
       .click();
     const total =
       (await view(page, /^Ready to post/).innerText()).match(/(\d[\d,]*)\s*$/)?.[1] ?? "0";
-    await page.getByRole("button", { name: /Select all .* matching/ }).click();
+    // When every match is already on the page, ticking the page selects them all and nothing more is offered.
+    const more = page.getByRole("button", { name: /Select all .* matching/ });
+    if ((await more.count()) > 0) await more.click();
     const posting = await postedEntries(request);
     await page
       .getByRole("button", { name: /^Post \d+ transactions?$/ })
       .first()
       .click();
-    await expect(page.getByRole("alertdialog")).toContainText("Each transaction becomes an entry");
+    await expect(page.getByRole("alertdialog")).toContainText(
+      "Each transaction is added to your books",
+    );
     await page
       .getByRole("alertdialog")
       .getByRole("button", { name: /^Post \d+ transactions?$/ })
@@ -633,9 +638,9 @@ test("a 2,000-transaction first import stays fast: a page at a time, filters and
     expectWithin("the first paint of a 2,000-transaction For review", painted, 8000);
     // Bulk: everything matching, saved as drafts in steps with progress and a plain note.
     await search(page, "");
-    await rows(page)
+    await page
+      .locator(".rt-inbox-check input[type=checkbox]")
       .first()
-      .locator("input[type=checkbox]")
       .locator("xpath=ancestor::label[1]")
       .click();
     await page.getByRole("button", { name: /Select all .* matching/ }).click();

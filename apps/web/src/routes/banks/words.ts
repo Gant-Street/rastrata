@@ -50,6 +50,9 @@ export const banksWords = {
   heldBody:
     "These were not brought in, because their figures could not be read exactly. Nothing was guessed.",
   notes: "Worth knowing",
+  /** Under the choice: the day the account starts, or what skipping it does. */
+  from: (day: string) => `From ${day}`,
+  skipHint: "It will be disconnected.",
   notHere: "Bank and card connections are not here",
   notHereBody: "Automatic bank and card connections are available on hosted Rastrata plans.",
   seeOnly: "You can see these accounts. An owner or an administrator chooses what happens to them.",

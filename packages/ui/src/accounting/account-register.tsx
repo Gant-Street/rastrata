@@ -8,6 +8,7 @@ import { Money } from "../money";
 import { Pager } from "../pager";
 import { chartGroupOf, normalBalance } from "../chart/chart-logic";
 import { chartWords } from "./chart-words";
+import { scrollEdges } from "../scroll-edges";
 
 export interface AccountRegisterRow {
   readonly journalId: string;
@@ -88,7 +89,7 @@ export function AccountRegister(props: AccountRegisterProps): JSX.Element {
     props.role ? normalBalance(value, chartGroupOf(props.role)) : value;
   return (
     <div class="rt-account-register rt-sheet">
-      <section class="rt-table-scroll" tabindex="0" aria-label={w.scroll(name())}>
+      <section class="rt-table-scroll" tabindex="0" aria-label={w.scroll(name())} ref={scrollEdges}>
         <table class="rt-table rt-account-register-table" role="table">
           <caption class="rt-sr-only">{w.caption(name())}</caption>
           <thead role="rowgroup">

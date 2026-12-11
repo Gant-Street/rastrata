@@ -14,6 +14,7 @@ import type {
   TaxAdjustmentStatus,
 } from "./types";
 import { words } from "./words";
+import { scrollEdges } from "../scroll-edges";
 
 const STATUS_WORD: Record<TaxAdjustmentStatus, string> = {
   new: words.statusNew,
@@ -160,6 +161,7 @@ export function TaxAdjustmentsPreview(props: {
           class="rt-table-scroll"
           tabindex={0}
           aria-label={words.tableScroll(words.previewTitle)}
+          ref={scrollEdges}
         >
           <table class="rt-table rt-tax-entrytable">
             <thead>

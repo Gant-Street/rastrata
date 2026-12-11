@@ -3,7 +3,7 @@ import { Button } from "../button";
 import { Notice, Status } from "../notice";
 import { RuleSelect } from "./fields";
 import type { RulePreviewState, RulePreviewData, RuleSampleRow, RuleSection } from "./types";
-import { words } from "./words";
+import { ruleNotes, words } from "./words";
 import { formatMoney } from "../format";
 import { DateValue } from "../date-value";
 
@@ -186,7 +186,9 @@ export function RulePreview(props: {
               <Show when={current().inbox.truncated || current().history.truncated}>
                 <p class="rt-hint">{words.samplesTruncated}</p>
               </Show>
-              <For each={current().notes}>{(note) => <p class="rt-hint">{note}</p>}</For>
+              <For each={ruleNotes(current().notes, { days: current().days })}>
+                {(note) => <p class="rt-hint">{note}</p>}
+              </For>
             </div>
           );
         }}

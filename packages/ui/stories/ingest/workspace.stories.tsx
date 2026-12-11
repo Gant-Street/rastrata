@@ -1,13 +1,15 @@
-import { createMemo, createSignal } from "solid-js";
+import { createMemo, createSignal, onMount } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import {
   type AcceptMode,
   type AccountChoiceItem,
   emptyInboxFilters,
+  failureSummary,
   type InboxActionNote,
   type InboxActions,
   type InboxCountsView,
   type InboxDetailView,
+  type InboxFailure,
   type InboxFilterState,
   type InboxItemView,
   type InboxPendingView,
@@ -22,6 +24,7 @@ import {
   counts,
   detailOf,
   emptyCounts,
+  item,
   lines,
   manyLines,
   payoutRows,
@@ -29,6 +32,7 @@ import {
   sources,
   stripeAccountChoices,
 } from "./fixtures";
+import { createNewAccountDemo } from "./new-account-demo";
 
 type Scenario = {
   items?: InboxItemView[];
@@ -64,6 +68,10 @@ type Scenario = {
   pinned?: boolean;
   /** Whether Undo is offered on posted transactions (the page always does; false shows the list without it). */
   undo?: boolean;
+  /** The list shows just the transactions the action in the note could not do, as "Show these" does. */
+  showingFailed?: boolean;
+  /** Open the New account form at once, as "Add" on a category field does with what was typed. */
+  asking?: { name: string; kind: "expense" | "income" };
 };
 
 /** The real workspace over fictional lines. Ticking, filtering by tab, choosing a line and the
@@ -82,7 +90,18 @@ function Harness(props: Scenario) {
   const [active, setActive] = createSignal<string | null>(all()[props.active ?? 0]?.id ?? null);
   const [message, setMessage] = createSignal<InboxActionNote | null>(props.note ?? null);
   const [page, setPage] = createSignal(1);
+  const [showingFailed, setShowingFailed] = createSignal(props.showingFailed ?? false);
+  // "New category…" opens the New account form; the account it adds joins the list and is chosen.
+  const demo = createNewAccountDemo(accounts);
+  onMount(() => {
+    if (props.asking) demo.request({ ...props.asking, chosen: () => undefined });
+  });
   const view = createMemo(() => {
+    // "Show these": just the transactions the action could not do, whatever their view.
+    if (showingFailed()) {
+      const failed = new Set(message()?.failed ?? []);
+      return all().filter((row) => failed.has(row.id));
+    }
     const status =
       props.listing === "everything"
         ? null
@@ -179,7 +198,10 @@ function Harness(props: Scenario) {
           onFilters={(patch) => setFilters({ ...filters(), ...patch })}
           accountChoices={props.accountChoices ?? accountChoices}
           sources={props.withSources === false ? [] : sources}
-          accounts={accounts}
+          accounts={demo.accounts()}
+          onNewAccount={demo.request}
+          newAccountForm={<demo.Drawer />}
+          firstDay="2026-01-01"
           items={pageItems()}
           pending={props.pending}
           matching={matching()}
@@ -214,7 +236,15 @@ function Harness(props: Scenario) {
           busy={props.busy ?? false}
           progress={props.progress ?? null}
           note={message()}
-          onDismissNote={() => setMessage(null)}
+          onDismissNote={() => {
+            setMessage(null);
+            setShowingFailed(false);
+          }}
+          onShowFailed={(show) => {
+            setShowingFailed(show);
+            setPage(1);
+          }}
+          showingFailed={showingFailed()}
           uncertain={props.uncertain ?? false}
           onResume={say("Resumed the original request")}
           onSaveSource={async () => null}
@@ -328,27 +358,130 @@ export const WorkingThroughABacklog: Story = {
   },
 };
 
-/** What an action did, with the reason for each transaction it could not do. */
+/** Transactions an action could not do, for the stories about what it did. Every name is invented. */
+const MERCHANTS = ["HOTEL LISBOA CENTRO", "CAFE MARGOT PARIS", "BAHNHOF KIOSK", "MUSEO DEL MAR"];
+const euroLines = Array.from({ length: 14 }, (_, index) =>
+  item({
+    date: `2026-09-${String(10 + index).padStart(2, "0")}`,
+    amount: `-${40 + index * 7}.00`,
+    description: `${MERCHANTS[index % MERCHANTS.length]} ${index + 1}`,
+    currency: "EUR",
+    flags: ["foreign_currency"],
+  }),
+);
+const unmappedLines = Array.from({ length: 9 }, (_, index) => {
+  const row = item({
+    date: `2026-09-${String(1 + index).padStart(2, "0")}`,
+    amount: `-${12 + index * 3}.50`,
+    description: `CORNER HARDWARE ${index + 1}`,
+  });
+  return {
+    ...row,
+    ledgerAccountId: null,
+    line: { ...row.line, provider: "ofx", accountKey: "ofx:011000138:4417-1c9a2b7e" },
+  };
+});
+const drafted = (date: string, description: string, amount: string, postError: string) =>
+  item({
+    date,
+    amount,
+    description,
+    status: "drafted",
+    extra: { draftId: `d_${description}`, postError },
+  });
+const CLOSED = "The ledger refused this entry: Fiscal period period-2026-03 is closed";
+const closedLines = [
+  drafted("2026-03-03", "NORTHWIND COFFEE ROASTERS", "-64.00", CLOSED),
+  drafted("2026-03-17", "BLUE HERON PRINTING", "-212.40", CLOSED),
+];
+const FAR =
+  "2101-02-03 is past the last fiscal year Rastrata supports. The book's fiscal calendar covers 2026-01-01 to 2100-12-31.";
+const farLines = [
+  drafted("2101-02-03", "PINE STREET STORAGE", "-95.00", FAR),
+  drafted("2101-02-03", "PINE STREET STORAGE", "-95.00", FAR),
+];
+const mixedLines = Array.from({ length: 16 }, (_, index) =>
+  item({
+    date: `2026-08-${String(1 + index).padStart(2, "0")}`,
+    amount: `-${10 + index}.00`,
+    description: `OAKWOOD SUPPLY ${index + 1}`,
+  }),
+);
+const STRANGE = "Journal line 2 has no amount.";
+const strangeLines = [
+  drafted("2026-09-08", "MAPLE LANE CATERING", "-140.00", STRANGE),
+  drafted("2026-09-09", "MAPLE LANE CATERING", "-60.00", STRANGE),
+];
+
+const failing = (
+  rows: readonly InboxItemView[],
+  failure: Omit<InboxFailure, "itemId">,
+): InboxFailure[] => rows.map((row) => ({ itemId: row.id, ...failure }));
+
+/** The note an action leaves, worded as the page words it: the reasons from what the service said. */
+function resultNote(
+  tone: InboxActionNote["tone"],
+  title: string,
+  failures: readonly InboxFailure[],
+  rows: readonly InboxItemView[],
+): InboxActionNote {
+  const facts = new Map(
+    rows.map((row) => [row.id, { date: row.line.date, currency: row.line.currency }]),
+  );
+  const summary = failureSummary(failures, (id) => facts.get(id));
+  return {
+    tone,
+    title,
+    lines: summary.lines,
+    failed: summary.ids,
+    ...(summary.raw.length > 0 ? { raw: summary.raw } : {}),
+  };
+}
+
+const skippedNote = resultNote(
+  "attention",
+  "Posted 1,598 transactions. 23 could not be done.",
+  [
+    ...failing(euroLines, {
+      code: "foreign_currency",
+      message:
+        "This line is in EUR and the book is in USD. Rastrata does not convert currencies. Exclude it, or book it by hand.",
+    }),
+    ...failing(unmappedLines, {
+      code: "source_unmapped",
+      message: "Choose which chart account this source belongs to first.",
+    }),
+  ],
+  [...euroLines, ...unmappedLines],
+);
+
+/** What an action did, with the reasons for the transactions it could not do, grouped and counted, and
+ * a way to show just those. Click "Show these 23" to see the list narrowed to them. */
 export const ResultWithSkippedLines: Story = {
+  args: { items: [...lines, ...euroLines, ...unmappedLines], note: skippedNote },
+};
+
+/** After "Show these 23": the list holds just the transactions that could not be done. "Show all" puts
+ * the list back. */
+export const ResultShowingTheOnesThatFailed: Story = {
   args: {
-    note: {
-      tone: "attention",
-      title: "Posted 1,598 transactions. 23 could not be done.",
-      lines: [
-        "14 transactions: This transaction is in EUR and the book is in USD. Rastrata does not convert currencies. Exclude it, or book it by hand.",
-        "9 transactions: Choose which chart account this provider account belongs to first.",
-      ],
-    },
+    items: [...lines, ...euroLines, ...unmappedLines],
+    note: skippedNote,
+    showingFailed: true,
   },
 };
 
+/** The books refused two postings because their month is closed. The month is named from the
+ * transactions' dates; the period's id the service names never shows. */
 export const ResultFailed: Story = {
   args: {
-    note: {
-      tone: "problem",
-      title: "Posted 12 transactions. 2 could not be posted and are still drafts.",
-      lines: ["2 transactions: The ledger refused this entry: Posting date is in a closed period."],
-    },
+    items: [...lines, ...closedLines],
+    note: resultNote(
+      "problem",
+      "Posted 12 transactions. 2 could not be posted and are still drafts.",
+      failing(closedLines, { code: "posting_rejected", message: CLOSED }),
+      closedLines,
+    ),
   },
 };
 
@@ -357,13 +490,48 @@ export const ResultFailed: Story = {
 export const PostingRefusedForItsDate: Story = {
   args: {
     tab: "ready",
-    note: {
-      tone: "problem",
-      title: "Posted 11 transactions. 2 could not be posted and are still drafts.",
-      lines: [
-        "2 transactions: 2101-02-03 is past the last fiscal year Rastrata supports. The book's fiscal calendar covers 2026-01-01 to 2100-12-31.",
+    items: [...lines, ...farLines],
+    note: resultNote(
+      "problem",
+      "Posted 11 transactions. 2 could not be posted and are still drafts.",
+      failing(farLines, { code: "calendar_not_configured", message: FAR }),
+      farLines,
+    ),
+  },
+};
+
+/** More reasons than a note lists: the largest four, and how many more there are. */
+export const ResultWithManyReasons: Story = {
+  args: {
+    items: [...lines, ...mixedLines],
+    note: resultNote(
+      "attention",
+      "Saved 40 transactions as drafts. 16 could not be done.",
+      [
+        ...failing(mixedLines.slice(0, 5), { code: "zero_amount", message: "" }),
+        ...failing(mixedLines.slice(5, 9), { code: "match_exists", message: "" }),
+        ...failing(mixedLines.slice(9, 12), { code: "proposal_stale", message: "" }),
+        ...failing(mixedLines.slice(12, 14), { code: "same_account", message: "" }),
+        ...failing(mixedLines.slice(14, 15), { code: "split_mismatch", message: "" }),
+        ...failing(mixedLines.slice(15), { code: "draft_missing", message: "" }),
       ],
-    },
+      mixedLines,
+    ),
+  },
+};
+
+/** A reason the app has no words for: one plain sentence, and the service's text in a quiet Details
+ * fold for support. Open Details to read it. */
+export const ResultWithAnUnknownReason: Story = {
+  args: {
+    tab: "ready",
+    items: [...lines, ...strangeLines],
+    note: resultNote(
+      "problem",
+      "Posted 6 transactions. 2 could not be posted and are still drafts.",
+      failing(strangeLines, { code: "posting_invalid", message: STRANGE }),
+      strangeLines,
+    ),
   },
 };
 
@@ -408,8 +576,16 @@ export const SuggestionWithProblems: Story = { args: { active: 1 } };
 /** The detail of a transaction that has a draft, and of one that was posted. */
 export const DraftedLine: Story = { args: { tab: "ready", active: 0 } };
 
-/** A provider account with no chart account: its transactions wait until one is chosen. */
+/** A provider account with no chart account: its transactions wait until one is chosen. It is named as its file
+ * names it ("Bank account 4417"), and Choose account asks where it goes. */
 export const AccountsNeedChoosing: Story = { args: {} };
+
+/** A category that is not in the books yet: a row's category field lists expenses first for money out, and
+ * typing a name that matches nothing offers to add it. This is the New account form that opens, with the name
+ * that was typed and the type the money suggests. */
+export const NewCategoryForm: Story = {
+  args: { asking: { name: "Coffee beans", kind: "expense" } },
+};
 
 /** A right-to-left locale mirrors the layout; the figures stay left to right. */
 export const RightToLeftLayout: Story = { args: { locale: "ar" } };

@@ -5,7 +5,9 @@ import { FloatingPortal } from "../portal";
 import { StepIndicator } from "../chart/step-indicator";
 import { ErrorSummary } from "../error-summary";
 import { UiLink } from "../kit/link";
+import { ProblemText } from "../kit/problem-text";
 import { Notice } from "../notice";
+import type { PlainProblem } from "../problem-words";
 import { TextField } from "../text-field";
 import { YearEndChecklist, YearStatements } from "./year-end-checklist";
 import type {
@@ -18,6 +20,7 @@ import type {
 } from "./types";
 import { words } from "./words";
 import { formatDateRange } from "../format";
+import { scrollEdges } from "../scroll-edges";
 
 const REASON_ID = "rt-cal-year-end-reason";
 
@@ -46,6 +49,7 @@ export function YearEndPlanTable(props: { plan: YearEndPlanView }) {
       class="rt-table-scroll rt-cal-scroll"
       tabindex="0"
       aria-label={`${words.planTitle}, scroll horizontally on narrow screens`}
+      ref={scrollEdges}
     >
       <table class="rt-table rt-cal-table rt-cal-plan">
         <caption class="rt-sr-only">{words.planTitle}</caption>
@@ -127,8 +131,8 @@ export function YearEndFlow(props: {
   reasonError?: string | undefined;
   /** Counts failed attempts, so the summary takes focus again each time. */
   attempt?: number;
-  /** A request failed in a way the person can act on. */
-  error?: string | undefined;
+  /** A request failed in a way the person can act on, in the app's words (`plainProblem`). */
+  error?: PlainProblem | undefined;
   plan: YearEndPlanView | null;
   /** The plan on screen was prepared for the reason as typed now. */
   planCurrent: boolean;
@@ -188,7 +192,7 @@ export function YearEndFlow(props: {
       <Show when={!props.uncertain ? props.error : undefined}>
         {(message) => (
           <Notice title={words.requestFailedTitle} tone="error" role="alert">
-            <p>{message()}</p>
+            <ProblemText problem={message()} />
           </Notice>
         )}
       </Show>
@@ -282,7 +286,13 @@ export function YearEndFlow(props: {
               <Show when={!plan().valid}>
                 <Notice title={words.planInvalid} tone="error" role="alert">
                   <ul>
-                    <For each={plan().problems}>{(problem) => <li>{problem}</li>}</For>
+                    <For each={plan().problems}>
+                      {(problem) => (
+                        <li>
+                          <ProblemText problem={problem} />
+                        </li>
+                      )}
+                    </For>
                   </ul>
                 </Notice>
               </Show>
@@ -320,12 +330,17 @@ export function YearEndFlow(props: {
             when={receipt().disposition === "committed"}
             fallback={
               <Notice title={words.partialTitle} tone="error" role="alert">
-                <Show when={receipt().message}>
-                  <p>
-                    <bdi>{receipt().message}</bdi>
-                  </p>
-                </Show>
-                <p>{words.partialBody(receipt().closed, receipt().total)}</p>
+                <ProblemText
+                  problem={{
+                    text: words.partialBody(
+                      receipt().closed,
+                      receipt().total,
+                      receipt().stoppedAt ?? null,
+                      receipt().changed ?? false,
+                    ),
+                    ...(receipt().raw ? { raw: receipt().raw } : {}),
+                  }}
+                />
                 <div class="rt-row">
                   <Button
                     label={words.reviewAgain}

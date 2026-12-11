@@ -24,8 +24,9 @@ import { ingestPort } from "../ingest/port.ts";
 import { ingestRuntime } from "../ingest/store.ts";
 import { callOperation } from "../shadow/operations.ts";
 import type { SliceContext, SliceHandlers } from "../types.ts";
+import { matchesFor } from "./match.ts";
 import { type BankAccountRow, banksStore } from "./store.ts";
-import { accountView, labelsOf } from "./view.ts";
+import { accountView, type BankMatchView, labelsOf } from "./view.ts";
 
 /** Roles whose accounts are Stripe's own: a bank connection does not feed them. */
 const STRIPE_ROLE_KEYS = new Set(["stripe.balance", "payouts.in-transit"]);
@@ -155,6 +156,74 @@ function receive(context: SliceContext, input: BankReceiveInput): BankReceiveRes
   });
 }
 
+/** What already covers some chart accounts: the Inbox's sources (another connection, a statement import), and the
+ * latest imported history entry on each account (by its identifier in lower case), read only when asked. */
+interface Coverage {
+  readonly sources: InboxSourceList | null;
+  readonly historyOn: ReadonlyMap<string, string>;
+}
+
+async function coverageOf(
+  context: SliceContext,
+  ledgerAccountIds: readonly string[],
+  history: boolean,
+): Promise<Coverage> {
+  const { service } = context;
+  const sources = await callOperation<InboxSourceList>(context, "inbox.sources").catch(() => null);
+  const historyOn = new Map<string, string>();
+  if (history && service.historyImported()) {
+    const wanted = new Set(ledgerAccountIds.map((id) => id.toLowerCase()));
+    const { aggregate } = await service.readAggregate();
+    for (const booked of aggregate.state.journals) {
+      const isHistory = booked.derivations.some((d) =>
+        d.evidence.some((e) => e.sourceRecordId.startsWith("history-")),
+      );
+      if (!isHistory) continue;
+      const day = booked.journal.accountingDate as string;
+      for (const posting of booked.journal.postings) {
+        const id = posting.accountId.toLowerCase();
+        if (!wanted.has(id)) continue;
+        const known = historyOn.get(id);
+        if (known === undefined || day > known) historyOn.set(id, day);
+      }
+    }
+  }
+  return { sources, historyOn };
+}
+
+/** The latest day already covered on a chart account by anything but this bank account itself: another source's last
+ * line, or the last imported history entry; null when nothing covers it. */
+function lastCoveredOn(coverage: Coverage, ledgerAccountId: string, key: string): string | null {
+  return (
+    [
+      ...(coverage.sources?.sources ?? [])
+        .filter(
+          (other) =>
+            other.accountKey !== key &&
+            other.ledgerAccountId === ledgerAccountId &&
+            other.batches > 0 &&
+            other.lastLineOn !== null,
+        )
+        .map((other) => other.lastLineOn as string),
+      coverage.historyOn.get(ledgerAccountId.toLowerCase()) ?? null,
+    ]
+      .filter((day): day is string => day !== null)
+      .sort()
+      .at(-1) ?? null
+  );
+}
+
+/** The first day when nothing covers the account yet: the cutover date, else the day the books start. */
+async function cutoverOrStart(
+  context: SliceContext,
+  setup: ReturnType<ApplicationService["setupState"]>,
+): Promise<string> {
+  const cutover = await callOperation<CutoverState>(context, "cutover.get", {}).catch(() => null);
+  return (
+    cutover?.cutover?.cutoverDate ?? (setup ? booksFirstDay(setup) : dayOf(context.service.now()))
+  );
+}
+
 async function status(context: SliceContext, books: boolean): Promise<BanksStatus> {
   const { service } = context;
   const store = banksStore(service);
@@ -164,8 +233,42 @@ async function status(context: SliceContext, books: boolean): Promise<BanksStatu
       : null;
   const labels = labelsOf(chart);
   const held = store.held(50);
+  const rows = store.accounts();
+  const matches = matchesFor(rows, chart);
+  // The first day each match would start on, so that the owner sees it before saving. Read only when there is a match
+  // to show it for: right after a bank is connected.
+  const setup = service.setupState();
+  const matched = [...matches.entries()].filter(([accountId]) => {
+    const row = rows.find((item) => item.accountId === accountId);
+    return row !== undefined && row.state === "active";
+  });
+  const coverage =
+    matched.length > 0 && setup
+      ? await coverageOf(
+          context,
+          matched.map(([, match]) => match.ledgerAccountId),
+          true,
+        )
+      : null;
+  let fallback: string | null = null;
+  const firstDay = async (lastCovered: string | null): Promise<string> => {
+    if (lastCovered !== null) return addDays(lastCovered, 1);
+    fallback ??= await cutoverOrStart(context, setup);
+    return fallback;
+  };
+  const dated = new Map<string, BankMatchView>();
+  for (const [accountId, match] of matched) {
+    if (coverage === null) break;
+    const key = accountKeyOf(accountId);
+    const after = key === null ? null : lastCoveredOn(coverage, match.ledgerAccountId, key);
+    dated.set(accountId, { ...match, startOn: await firstDay(after), after });
+  }
   return {
-    accounts: store.accounts().map((row) => accountView(row, labels)),
+    accounts: rows.map((row) => {
+      const match = dated.get(row.accountId) ?? null;
+      const earlier = match?.sameAs ? rows.find((other) => other.accountId === match.sameAs) : null;
+      return accountView(row, labels, { match, earlierWorks: earlier?.state === "active" });
+    }),
     held: held.map((item) => ({
       accountId: item.accountId,
       id: item.id,
@@ -267,46 +370,22 @@ async function book(
     // Earlier sources (a previous bank connection, statement imports) or imported history may
     // already cover this chart account up to a date. Unless the owner chooses an explicit first
     // day, start the day after the latest line already covered so nothing is queued twice.
-    const sources = await callOperation<InboxSourceList>(context, "inbox.sources").catch(
-      () => null,
-    );
-    const earlier = (sources?.sources ?? []).filter(
+    const coverage = await coverageOf(context, [target.id], input.startOn === undefined);
+    const sources = coverage.sources;
+    const earlierBank = (sources?.sources ?? []).filter(
       (other) =>
         other.accountKey !== key &&
         other.ledgerAccountId === target.id &&
         other.batches > 0 &&
-        other.lastLineOn !== null,
+        other.lastLineOn !== null &&
+        other.provider === PROVIDER,
     );
-    const earlierBank = earlier.filter((other) => other.provider === PROVIDER);
     const lastEarlierBank =
       earlierBank
         .map((other) => other.lastLineOn as string)
         .sort()
         .at(-1) ?? null;
-    const lastEarlierSource =
-      earlier
-        .map((other) => other.lastLineOn as string)
-        .sort()
-        .at(-1) ?? null;
-    let lastHistoryOn: string | null = null;
-    if (input.startOn === undefined && service.historyImported()) {
-      const { aggregate } = await service.readAggregate();
-      const targetId = target.id.toLowerCase();
-      for (const booked of aggregate.state.journals) {
-        const isHistory = booked.derivations.some((d) =>
-          d.evidence.some((e) => e.sourceRecordId.startsWith("history-")),
-        );
-        if (!isHistory) continue;
-        if (!booked.journal.postings.some((p) => p.accountId.toLowerCase() === targetId)) continue;
-        const day = booked.journal.accountingDate as string;
-        if (lastHistoryOn === null || day > lastHistoryOn) lastHistoryOn = day;
-      }
-    }
-    const lastCovered =
-      [lastEarlierSource, lastHistoryOn]
-        .filter((d): d is string => d !== null)
-        .sort()
-        .at(-1) ?? null;
+    const lastCovered = lastCoveredOn(coverage, target.id, key);
 
     // The first day: the owner's, else the day after the latest covered line (earlier connection,
     // imported statement, or imported history on this account), else cutover, else book start.
@@ -316,12 +395,7 @@ async function book(
       startOn = addDays(lastCovered, 1);
       afterEarlier = true;
     }
-    if (startOn === undefined) {
-      const cutover = await callOperation<CutoverState>(context, "cutover.get", {}).catch(
-        () => null,
-      );
-      startOn = cutover?.cutover?.cutoverDate ?? booksFirstDay(setup);
-    }
+    if (startOn === undefined) startOn = await cutoverOrStart(context, setup);
     if (!isCalendarDate(startOn))
       throw new ApplicationError(
         "invalid_date",

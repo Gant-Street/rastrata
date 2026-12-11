@@ -69,6 +69,19 @@ const definitions: Readonly<Record<string, Schema>> = {
     startOn: date,
     bookedAt: instant,
   }),
+  BankMatch: object({
+    ledgerAccountId: id,
+    /** "2000 United Club Business 5134"; null when the chart was not read. */
+    ledgerAccount: nullable(text(200)),
+    /** same_account: an earlier connection of the same bank account (same bank, last four digits and kind) is booked there. last4: the only chart account that could take it with the account's last four digits in its name. name: the only one named as the bank names the account. */
+    reason: oneOf(["same_account", "last4", "name"]),
+    /** The earlier connection of the same bank account (same_account only), else null. */
+    sameAs: nullable(stripeId),
+    /** The first day booking it there starts on when banks.book names none: the day after the last line already on that account, else the cutover date or the day the books start. */
+    startOn: date,
+    /** The last day already covered on that account (an earlier connection, a statement import or imported history), which startOn follows; null when nothing covers it yet. */
+    after: nullable(date),
+  }),
   BankAccount: object({
     id: stripeId,
     institution: text(BANK_WIRE.nameLength),
@@ -82,6 +95,8 @@ const definitions: Readonly<Record<string, Schema>> = {
     lastReceivedAt: nullable(instant),
     /** Lines this account has put in the Inbox, in all. */
     queuedLines: count,
+    /** Which account in the books this one is, when the evidence says so: an earlier connection of the same bank account, the last four digits in a chart account's name, or the bank's own name for it. Null when it is booked or the owner has to choose; never a guess. */
+    match: nullable(ref("BankMatch")),
   }),
   BankHeld: object({
     accountId: stripeId,
@@ -145,7 +160,7 @@ export const banksSchema: SliceSchema = {
     ),
     operation(
       "banks.book",
-      "Choose which chart account a bank connection's account is booked to, and the first day to read (it defaults to the recorded cutover date; no line before it is queued). Only booked accounts put lines in the Inbox. The chart account must be an open asset (for a checking or savings account) or liability (for a card, line of credit or mortgage) and not a Stripe account. The owner decides which account is which: show them the bank's account names and the chart's, and ask; never guess the pairing.",
+      "Choose which chart account a bank connection's account is booked to, and the first day to read (it defaults to the day after the last line already on that chart account, from an earlier connection, an imported statement or imported history, else the cutover date; no line before it is queued). Only booked accounts put lines in the Inbox. The chart account must be an open asset (for a checking or savings account) or liability (for a card, line of credit or mortgage) and not a Stripe account. The owner decides which account is which: show them the bank's account name and last four digits and the chart account banks.status names as its match, if any, and ask; never guess the pairing.",
       "configure",
       "BankBookInput",
       true,

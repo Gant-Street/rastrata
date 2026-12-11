@@ -16,6 +16,7 @@ import {
   RulePreview,
   type RulePreviewData,
   type RuleRevisionRow,
+  ruleNotes,
   rulesWords as words,
   RuleTryLine,
   type RuleTryResult,
@@ -105,7 +106,7 @@ async function begin(
         tone: "info",
         paragraphs: [
           words.fromItemBody(formatTransactionDescription(line.description)),
-          ...suggestion.notes,
+          ...ruleNotes(suggestion.notes),
         ],
       },
     };

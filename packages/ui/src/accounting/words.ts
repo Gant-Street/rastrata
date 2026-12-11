@@ -67,12 +67,22 @@ export const accountingWords = {
     cancel: "Cancel",
     checkTitle: "Check before you reverse",
     problemTitle: "This reversal cannot be posted",
+    /** Said for a refusal the app has no words of its own for. */
+    refused: "This reversal could not be posted. Try again.",
     waitingTitle: "Reversal needs confirmation",
     retained:
       "We could not confirm whether your last reversal saved. Check its status before making another change.",
     resume: "Check status",
     close: "Close",
     action: "Reverse",
+  },
+
+  /** What a date field says when the books refused its date, by the service's code. The month is named
+   * from the date that was typed, never from the books' own name for the period. */
+  dateFault: {
+    closed: (month: string) => `${month} is closed. Pick a date in an open month.`,
+    beforeBooks: "Your books start after this date. Pick a later date.",
+    outside: "Your books cannot hold this date. Check the date.",
   },
 };
 

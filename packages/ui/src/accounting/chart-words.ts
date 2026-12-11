@@ -75,6 +75,10 @@ export const chartWords = {
     checkTitle: "Check before you add",
     problemTitle: "This account cannot be added",
     confirm: "Add anyway",
+    /** Said on the code field when the books already have the code. */
+    codeTaken: (code: string) => `${code} is already used. Choose another code.`,
+    /** Said for a refusal the app has no words of its own for. */
+    refused: "This account could not be added. Try again.",
     waitingTitle: "Previous change needs confirmation",
     retained:
       "We could not confirm whether your last change saved. Check its status before making another change.",

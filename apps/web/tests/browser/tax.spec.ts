@@ -427,26 +427,23 @@ test("a year the book's calendar does not cover is said plainly, nothing of the 
   await expect(page.getByRole("table", { name: /Schedule C/ })).toBeVisible();
   await page.getByRole("combobox", { name: "Tax year" }).click();
   await page.getByRole("option", { name: "2025" }).click();
-  const notice = page.getByRole("status").filter({ hasText: "does not cover this tax year" });
+  // One sentence in the screen's words, never the service's: when the books start, and the year they do cover.
+  const notice = page.getByRole("status").filter({ hasText: "Your books start in 2026." });
   await expect(notice).toBeVisible();
-  // The service's own words say which date, and what range the book covers.
-  await expect(notice).toContainText("outside the book's fiscal calendar");
-  await expect(notice).toContainText(shown.date("2026-01-01"));
-  // The calendar grows with the entries, so the notice sends nobody to extend it: it says so, and offers the year.
-  await expect(notice).toContainText("a later one is covered once something is recorded in it");
+  await expect(notice).not.toContainText("fiscal calendar");
   await expect(notice.getByRole("link")).toHaveCount(0);
   await expect(page).toHaveURL(/year=2025/);
   // The 2026 figures are not left on the screen under a 2025 heading.
   await expect(page.getByRole("table", { name: /Schedule C/ })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Checks on these figures" })).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
-  await notice.getByRole("button", { name: "Let Rastrata choose the year" }).click();
+  await notice.getByRole("button", { name: "Show 2026" }).click();
   await expect(page.getByRole("table", { name: /Schedule C/ })).toBeVisible();
   await expect(page).not.toHaveURL(/year=/);
   // A link to a year the calendar does not cover lands on the same plain notice, not on an error.
   await page.goto("/tax?year=2025");
   await expect(
-    page.getByRole("status").filter({ hasText: "does not cover this tax year" }),
+    page.getByRole("status").filter({ hasText: "Your books start in 2026." }),
   ).toBeVisible();
   await page.goto("/tax");
 });

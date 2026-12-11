@@ -1,5 +1,6 @@
 import { Tabs as ArkTabs } from "@ark-ui/solid/tabs";
-import { For, type JSX, Show } from "solid-js";
+import { createEffect, For, type JSX, on, onMount, Show } from "solid-js";
+import { revealSelected, scrollEdges } from "../scroll-edges";
 
 export interface ReportTabItem {
   readonly value: string;
@@ -10,7 +11,8 @@ export interface ReportTabItem {
  * the first row of the toolbar and the dates, the comparison, how the figures are laid out and Export
  * are the second, so the table comes straight after them. Arrow keys move between the tabs, as they do
  * everywhere; the choices stay where they are while the tab changes, so what a person picked is still
- * picked on the next statement.
+ * picked on the next statement. On a phone the row scrolls sideways, fades at the edge that has more,
+ * and keeps the statement on screen in view.
  *
  * Only the statement on screen is built (`panel` is called for it alone), so the others are neither
  * read nor laid out. */
@@ -24,13 +26,26 @@ export function ReportTabs(props: {
   controls: JSX.Element;
   panel: (value: string) => JSX.Element;
 }) {
+  let list: HTMLDivElement | undefined;
+  const reveal = () => requestAnimationFrame(() => revealSelected(list));
+  onMount(() => {
+    reveal();
+    void document.fonts?.ready.then(reveal);
+  });
+  createEffect(on(() => props.value, reveal, { defer: true }));
   return (
     <ArkTabs.Root
       class="rt-tabs rt-report-tabs"
       value={props.value}
       onValueChange={(detail) => props.onChange(detail.value)}
     >
-      <ArkTabs.List aria-label={props.label}>
+      <ArkTabs.List
+        aria-label={props.label}
+        ref={(element: HTMLDivElement) => {
+          list = element;
+          scrollEdges(element);
+        }}
+      >
         <For each={props.items}>
           {(item) => <ArkTabs.Trigger value={item.value}>{item.label}</ArkTabs.Trigger>}
         </For>

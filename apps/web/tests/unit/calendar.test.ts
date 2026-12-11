@@ -205,12 +205,35 @@ test("a reopening's consequence is shown once, from the plan, and its warning is
   expect(view.reportHref).toBeUndefined();
   // A close points at the report of the figures it will record.
   expect(toChangePlan(plan(), list, "2026-01-31").reportHref).toBe("/reports?asOf=2026-01-31");
-  expect(toChangePlan(plan({ valid: false, diagnostics: ["Not now."] }), list, null)).toMatchObject(
-    {
-      valid: false,
-      problems: ["Not now."],
-    },
-  );
+  // A refusal is said by its code with the period's name, never in the service's words, which name the
+  // period by its id; a code with no words of its own keeps the service's text for a quiet fold.
+  const refused = (code: string, message: string) =>
+    plan({ valid: false, diagnostics: [message], problems: [{ code, message }] });
+  expect(
+    toChangePlan(
+      refused("fiscal_period_admission", "Close requires one currently open fiscal period"),
+      list,
+      null,
+      { periodId: "period-01", operation: "close" },
+    ).problems,
+  ).toEqual([{ text: "January 2026 is not open now. Reload and try again." }]);
+  expect(
+    toChangePlan(
+      refused("fiscal_period_admission", "Reopen requires one currently closed period"),
+      list,
+      null,
+      { periodId: "period-01", operation: "reopen" },
+    ).problems,
+  ).toEqual([{ text: "January 2026 is not closed now. Reload and try again." }]);
+  expect(
+    toChangePlan(refused("something_new", "Not now."), list, null, {
+      periodId: "period-01",
+      operation: "close",
+    }),
+  ).toMatchObject({
+    valid: false,
+    problems: [{ text: "January 2026 could not be closed. Try again.", raw: "Not now." }],
+  });
 });
 
 test("a year-end plan says per period whether it is closed, or reopened and then closed, or left alone", () => {
@@ -267,26 +290,90 @@ test("a year-end plan says per period whether it is closed, or reopened and then
     ["close"],
   ]);
   expect(view.steps[1]?.commands[1]?.warnings).toEqual(["Note."]);
+  // A step the books would not take is said by the refusal's code with the period's name, not by its id.
+  const refused = toYearEndPlan(
+    as<YearEndPlan>({
+      fiscalYear: 2026,
+      valid: false,
+      openCount: 1,
+      supersededCount: 0,
+      reason: "Reviewed",
+      diagnostics: ["Close requires one currently open fiscal period"],
+      problems: [
+        {
+          code: "fiscal_period_admission",
+          message: "Close requires one currently open fiscal period",
+        },
+      ],
+      steps: [
+        {
+          order: 1,
+          label: "March",
+          startsOn: "2026-03-01",
+          endsOn: "2026-03-31",
+          status: "open",
+          closeSuperseded: false,
+          plans: [
+            {
+              kind: "closePeriod",
+              valid: false,
+              diagnostics: ["Close requires one currently open fiscal period"],
+              problems: [
+                {
+                  code: "fiscal_period_admission",
+                  message: "Close requires one currently open fiscal period",
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    }),
+  );
+  expect(refused.problems).toEqual([
+    { text: "March 2026 is already closed. Prepare the year-end again." },
+  ]);
 });
 
-test("a receipt that stopped part way says how many closed, and what the book said", () => {
+test("a receipt that stopped part way says how many closed, where it stopped and why, once", () => {
   const receipt = (over: Record<string, unknown>) =>
-    as<YearEndReceipt>({ closedCount: 3, totalCount: 12, diagnostics: [], ...over });
-  expect(toReceipt(receipt({ disposition: "committed", closedCount: 12 }))).toEqual({
+    as<YearEndReceipt>({ closedCount: 3, totalCount: 12, diagnostics: [], steps: [], ...over });
+  const names = (id: string) => (id === "period-04" ? "April 2026" : null);
+  expect(toReceipt(receipt({ disposition: "committed", closedCount: 12 }), names)).toEqual({
     disposition: "committed",
     closed: 12,
     total: 12,
-    message: "",
   });
-  expect(
-    toReceipt(
-      receipt({ disposition: "rejected", diagnostics: ["Period 4 cannot close.", "Stopped."] }),
-    ),
-  ).toEqual({
+  const stoppedAt = (code: string) =>
+    receipt({
+      disposition: "rejected",
+      diagnostics: ["Closed 3 of 12 periods; the book rejected the next command: ..."],
+      steps: [
+        { periodId: "period-03", disposition: "committed", diagnostics: [], problems: [] },
+        {
+          periodId: "period-04",
+          disposition: "rejected",
+          diagnostics: ["Command was evaluated against a stale book revision"],
+          problems: [{ code, message: "Command was evaluated against a stale book revision" }],
+        },
+      ],
+    });
+  // The books changed after the review: no revision, no service sentence.
+  expect(toReceipt(stoppedAt("stale_book_revision"), names)).toEqual({
     disposition: "rejected",
     closed: 3,
     total: 12,
-    message: "Period 4 cannot close. Stopped.",
+    stoppedAt: "April 2026",
+    changed: true,
+  });
+  // Another refusal keeps the service's text for the quiet fold.
+  expect(toReceipt(stoppedAt("something_new"), names)).toEqual({
+    disposition: "rejected",
+    closed: 3,
+    total: 12,
+    stoppedAt: "April 2026",
+    changed: false,
+    raw: "Command was evaluated against a stale book revision",
   });
 });
 

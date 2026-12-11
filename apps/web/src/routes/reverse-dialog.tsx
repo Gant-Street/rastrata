@@ -30,7 +30,7 @@ export function ReverseEntryDialog(props: {
             onDate={c.setDate}
             reason={c.reason()}
             onReason={c.setReason}
-            dateError={c.errors().date}
+            dateError={c.dateError()}
             reasonError={c.errors().reason}
             stage={c.stage()}
             warnings={c.warnings()}

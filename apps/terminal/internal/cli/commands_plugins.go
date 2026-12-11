@@ -998,7 +998,7 @@ function parseCsvLine(line: string): string[] {
   return fields;
 }
 
-function parseAmountToMoney(raw: string, rowNum: number): string {
+function parseAmountToMoney(raw: string, rowNum: number) {
   const cleaned = raw.replace(/[$,\s]/g, "");
   const match = /^([+-]?)(\d+)(?:\.(\d{1,2}))?$/.exec(cleaned);
   if (!match) {

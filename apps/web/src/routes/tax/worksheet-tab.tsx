@@ -24,6 +24,9 @@ type WorksheetKey = ApplicationInputs["taxWorksheet.get"];
 const sameKey = (left: WorksheetKey | undefined, right: WorksheetKey | undefined) =>
   JSON.stringify(left) === JSON.stringify(right);
 
+/** Schedule C's line for business meals, the only line the meals share changes. */
+const MEALS_LINE = "24b";
+
 /** The worksheet for the year: your books totalled by the tax line each account is tagged with. The form and
  * the meals percentage are chosen here and kept in the address; the figures stay where they are while they are
  * read again. Nothing on it decides what is deductible or what is owed. */
@@ -73,6 +76,11 @@ export function WorksheetTab(props: {
       ? {
           busy: csv.exporting() !== null,
           sources: worksheet.value()?.form.sources,
+          meals: worksheet
+            .value()
+            ?.parts.some((part) =>
+              part.lines.some((line) => line.number === MEALS_LINE && line.accounts.length > 0),
+            ),
           exports: [
             {
               id: "worksheet",

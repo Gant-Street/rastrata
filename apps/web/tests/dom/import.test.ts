@@ -79,7 +79,7 @@ test("a first import on a book with no bank account makes the account from the p
   await expect(page.getByText("Chart of accounts")).toHaveCount(0);
   await scan(page, "import, no account yet");
 
-  // "New account…" is the only entry: the name typed is the account's, and it is a bank account from the start.
+  // Adding the account is the only entry: the name typed is the account's, and it is a bank account from the start.
   await picker(page).focus();
   await picker(page).fill("Chase checking");
   await picker(page).press("ArrowDown");

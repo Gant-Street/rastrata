@@ -2,6 +2,7 @@ import type {
   ApplicationInputs,
   MutationReceipt,
   PreparedOperation,
+  Problem,
 } from "@rastrata/application/client-contracts";
 import { createSignal, onMount } from "solid-js";
 import { BrowserApplicationClient, type PendingRequest } from "./application-client";
@@ -35,6 +36,11 @@ export function createPostingWorkflow(
   const [pending, setPending] = createSignal<PendingRequest | null>(null);
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal("");
+  /** What `error` was made from, so a screen can say it in its own words: what a request threw, or the
+   * problems of a commit the books refused. */
+  const [failure, setFailure] = createSignal<
+    { readonly cause: unknown } | { readonly problems: readonly Problem[] } | null
+  >(null);
   const [invalidJournal, setInvalidJournal] = createSignal(false);
   const sync = () => {
     try {
@@ -51,9 +57,11 @@ export function createPostingWorkflow(
     if (busy()) return;
     setBusy(true);
     setError("");
+    setFailure(null);
     try {
       await work();
     } catch (cause) {
+      setFailure({ cause });
       setError(cause instanceof Error ? cause.message : "Request unavailable");
     } finally {
       sync();
@@ -68,8 +76,10 @@ export function createPostingWorkflow(
   async function completed(receipt: MutationReceipt) {
     setPlan(null);
     await onReceipt(receipt);
-    if (receipt.disposition === "rejected")
+    if (receipt.disposition === "rejected") {
+      setFailure({ problems: receipt.problems });
       setError(receipt.diagnostics.join("; ") || "Change rejected. Review a new plan.");
+    }
   }
   /** A prepared plan is reviewed; when the screen chains the commit and there is nothing to read in the
    * plan (it is valid and has no warning), it is committed at once. */
@@ -89,6 +99,20 @@ export function createPostingWorkflow(
     pending,
     busy,
     error,
+    failure,
+    /** What the books refused, by code: the problems of a plan that cannot commit, of a refused commit, or
+     * the code of a request that threw. Empty when nothing was refused. */
+    refusals: (): readonly Problem[] => {
+      const prepared = plan();
+      if (prepared) return prepared.valid ? [] : prepared.problems;
+      const last = failure();
+      if (last === null) return [];
+      if ("problems" in last) return last.problems;
+      const code = (last.cause as { code?: unknown } | null)?.code;
+      return last.cause instanceof Error && typeof code === "string"
+        ? [{ code, message: last.cause.message }]
+        : [];
+    },
     blocked,
     current: (input: unknown) => reviewedInput() === JSON.stringify(input),
     /** Leave a review without sending anything: the plan and the message go, a retained request
@@ -97,6 +121,7 @@ export function createPostingWorkflow(
       setPlan(null);
       setReviewedInput("");
       setError("");
+      setFailure(null);
     },
     /** `chain` decides, for this one preparation, whether a clean plan is committed at once; left out, the
      * workflow's own choice stands. */

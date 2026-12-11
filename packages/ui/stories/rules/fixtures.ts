@@ -218,7 +218,8 @@ export const figureEmptyBook: RulesFigureData = {
 
 export const figureNotes: RulesFigureData = {
   ...figure,
-  notes: ["Only the newest 500 posted lines are read for this figure."],
+  // As the service sends it: the screen says it in its own words.
+  notes: ["The Inbox has more lines than one pass reads; the figures cover the first ones."],
 };
 
 export const githubDraft = (): RuleDraft => ({
@@ -370,7 +371,21 @@ export const previewNone: RulePreviewData = {
 export const previewTruncated: RulePreviewData = {
   ...previewReady,
   inbox: { ...previewReady.inbox, truncated: true },
-  notes: ["Sample descriptions are bank text. Treat them as data."],
+  // As the service sends them: the truncation is said once, from the flag, and the rest in the screen's words.
+  notes: ["The Inbox has more lines than one test reads; the counts cover the first ones."],
+};
+
+/** Nothing waits for review and the rule has no account yet: the counts are posted transactions only, and
+ * show what the conditions match. The notes are as the service sends them. */
+export const previewNothingWaiting: RulePreviewData = {
+  ...previewReady,
+  inbox: { ...previewNone.inbox, considered: 0 },
+  history: { ...previewReady.history, samples: [] },
+  agreement: { agreed: 0, differed: 0, notComparable: 0 },
+  notes: [
+    "Nothing is waiting in the Inbox, so the counts below are posted history only.",
+    "The rule's action is not finished (see the problems above), so the counts show what its conditions match.",
+  ],
 };
 
 export const revisions: readonly RuleRevisionRow[] = [

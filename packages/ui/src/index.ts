@@ -29,12 +29,22 @@ export {
 } from "./shortcuts-dialog";
 export { Segment, type SegmentOption } from "./segment";
 export { Tabs, type TabItem } from "./tabs";
+export { scrollEdges, revealSelected } from "./scroll-edges";
 export { Tooltip } from "./tooltip";
 export { Progress } from "./progress";
 export { Breadcrumbs, type Crumb } from "./breadcrumbs";
 export { ErrorSummary, type FormError } from "./error-summary";
 export { UiProvider, useUi, directionOf, type Direction } from "./locale";
 export { defaultMessages, mergeMessages, type Messages, type DeepPartial } from "./messages";
+export {
+  isServiceProblem,
+  plainCause,
+  plainProblem,
+  problemWords,
+  type PlainProblem,
+  type ProblemWording,
+  type ServiceProblem,
+} from "./problem-words";
 export { Logo, type LogoVariant } from "./brand/logo";
 export { AppHeader } from "./app-header";
 export { WorkspaceSwitcher, type WorkspaceOption } from "./workspace-switcher";

@@ -247,32 +247,52 @@ function bankfeedRow(facts: HomeFacts): Candidate | null {
   };
 }
 
-/** Hosted bank connections (Stripe Financial Connections): an inactive account that needs re-signing
- * in, a bank attention message, an active account not yet booked into the chart, or held transactions. */
+/** Hosted bank connections (Stripe Financial Connections), said exactly: a bank that needs the owner to sign in again,
+ * connected accounts that are not in the books yet, or transactions that could not be read exactly. An account the
+ * book has nothing to say about (the same bank account connected again while its earlier connection still feeds the
+ * books) is not a need: the book's `attention` is null for it, and Banks and cards shows it once. */
 function banksRow(facts: HomeFacts): Candidate | null {
   if (!facts.banks.ok) return null;
   const { accounts, heldCount } = facts.banks.value;
-  const hasProblem = accounts.some(
-    (account) =>
-      account.state === "inactive" ||
-      (account.state !== "disconnected" &&
-        account.attention !== null &&
-        account.attention.trim() !== ""),
-  );
-  const hasAttention =
-    heldCount > 0 ||
-    accounts.some((account) => account.state === "active" && account.booking === null);
-  if (!hasProblem && !hasAttention) return null;
-  const words = homeWords.needs.bankfeed;
-  return {
+  const words = homeWords.needs.banks;
+  const row = (tone: NeedRowView["tone"], text: string, verb: string): Candidate => ({
     id: "banks",
     kind: "problem",
     order: 20,
-    tone: hasProblem ? "problem" : "attention",
-    text: words.attention,
-    verb: words.verb,
+    tone,
+    text,
+    verb,
     href: "/settings/banks",
-  };
+  });
+  const stopped = [
+    ...new Set(
+      accounts
+        .filter((account) => account.state === "inactive")
+        .map((account) => account.institution),
+    ),
+  ];
+  if (stopped.length > 0) return row("problem", words.signIn(stopped), words.signInVerb);
+  const waiting = accounts
+    .filter(
+      (account) =>
+        account.state === "active" &&
+        account.booking === null &&
+        account.attention !== null &&
+        account.attention.trim() !== "",
+    )
+    .map((account) =>
+      [
+        account.institution,
+        account.name,
+        account.last4 && !account.name.endsWith(account.last4) ? account.last4 : "",
+      ]
+        .filter((part) => part !== "")
+        .join(" "),
+    );
+  if (waiting.length > 0)
+    return row("attention", words.notBooked(waiting), words.notBookedVerb(waiting.length));
+  if (heldCount > 0) return row("attention", words.held(heldCount), words.heldVerb);
+  return null;
 }
 
 /** A fiscal year that has ended and is not closed. Its months come first (the "Close" row), so this is

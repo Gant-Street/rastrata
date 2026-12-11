@@ -3,7 +3,9 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import {
   type AccountView,
   BankRows,
+  chartWords,
   ChartGroups,
+  dateFault,
   type ChartTabId,
   EditAccountDrawer,
   type EditAccountValues,
@@ -167,11 +169,17 @@ type NewPreview = Partial<NewAccountValues> & {
   stage?: "compose" | "working" | "review";
   warnings?: string[];
   problems?: string[];
+  faults?: { code?: string | undefined; effectiveOn?: string | undefined };
+  dateWarned?: boolean;
   error?: string;
 };
 
+/** The drawer as the page wires it: what the service said stays until a field is edited, and an edit drops
+ * it (the button goes back to Add account), as the page drops the plan. Nothing is sent. */
 function NewAccount(props: NewPreview) {
   const [open, setOpen] = createSignal(true);
+  const [answered, setAnswered] = createSignal(true);
+  const shown = <T,>(value: T, none: T): T => (answered() ? value : none);
   const [values, setValues] = createSignal<NewAccountValues>({
     name: props.name ?? "",
     kind: props.kind ?? "expense",
@@ -201,21 +209,24 @@ function NewAccount(props: NewPreview) {
       <NewAccountDrawer
         open={open()}
         values={values()}
-        onChange={(patch) =>
+        onChange={(patch) => {
+          setAnswered(false);
           setValues((previous) => {
             const next = { ...previous, ...patch };
             if (patch.code !== undefined) setTyped(true);
             if (patch.kind !== undefined && !typed()) next.code = suggestCode(accounts, patch.kind);
             return next;
-          })
-        }
+          });
+        }}
         accounts={accounts}
         taxLines={() => taxLines}
         suggestedCode={suggestCode(accounts, values().kind)}
-        stage={props.stage ?? "compose"}
-        warnings={props.warnings ?? []}
-        problems={props.problems ?? []}
-        error={props.error}
+        stage={shown(props.stage ?? "compose", "compose")}
+        warnings={shown(props.warnings ?? [], [])}
+        problems={shown(props.problems ?? [], [])}
+        faults={shown(props.faults, undefined)}
+        dateWarned={shown(props.dateWarned, undefined)}
+        error={shown(props.error, undefined)}
         onSubmit={() => {
           setSaid(`Adding ${values().code} ${values().name} in this preview.`);
           setOpen(false);
@@ -312,22 +323,33 @@ export const NewAccountDrawerOpen: StoryObj = {
 };
 export const NewAccountEmpty: StoryObj = { render: () => <NewAccount /> };
 export const NewBankAccount: StoryObj = { render: () => <NewAccount kind="bank" name="Savings" /> };
+/** A warning about the start date: Advanced opens on it, every field stays open, and Add anyway adds it as
+ * it is. Any edit drops the warning and the button goes back to Add account. */
 export const NewAccountWarning: StoryObj = {
   render: () => (
     <NewAccount
       name="Software"
       stage="review"
-      warnings={["The effective date is in a month that is already closed."]}
+      warnings={["The start date is in a month that is already closed."]}
+      dateWarned
     />
   ),
 };
+/** The books already have the code: the code field says so, the cursor is on it, and Add account waits
+ * until the code is changed. */
 export const NewAccountRefused: StoryObj = {
+  render: () => (
+    <NewAccount name="Software" code="6200" faults={{ code: chartWords.add.codeTaken("6200") }} />
+  ),
+};
+/** The start date is in a closed month: Advanced opens on the date, which says so, and Add account waits
+ * until the date is changed. */
+export const NewAccountDateRefused: StoryObj = {
   render: () => (
     <NewAccount
       name="Software"
-      code="6200"
       stage="review"
-      problems={["Account code 6200 is already used."]}
+      faults={{ effectiveOn: dateFault("fiscal_period_admission", "2026-03-21") }}
     />
   ),
 };

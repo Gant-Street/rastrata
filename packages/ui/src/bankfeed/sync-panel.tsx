@@ -12,6 +12,7 @@ import type {
   BankfeedSyncState,
 } from "./types";
 import { words } from "./words";
+import { scrollEdges } from "../scroll-edges";
 
 /** Run a sync and see what it did. A sync reads the posted transactions of the linked accounts and
  * queues them in the Inbox; it never posts. The result is always the service's own answer, and a lost
@@ -190,7 +191,7 @@ export function BankfeedSyncPanel(props: {
           closeLabel={words.historyClose}
           class="rt-bankfeed-history"
         >
-          <div class="rt-table-scroll">
+          <div class="rt-table-scroll" ref={scrollEdges}>
             <table class="rt-table">
               <caption class="rt-sr-only">{words.historyTitle}</caption>
               <thead>

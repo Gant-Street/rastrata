@@ -9,6 +9,11 @@ import { formatCount, formatDate } from "../format";
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
 const transactions = (count: number) =>
   `${formatCount(count)} ${plural(count, "transaction", "transactions")}`;
+/** "2 are", "1 is": the count of transactions a reason is about, said as the subject of its sentence. */
+const are = (count: number) => `${formatCount(count)} ${plural(count, "is", "are")}`;
+const them = (count: number) => plural(count, "it", "them");
+const their = (count: number) => plural(count, "its", "their");
+const dates = (count: number) => plural(count, "date", "dates");
 
 export const words = {
   /** The page: one list of transactions with two views, what waits for review and everything in the books. */
@@ -76,6 +81,10 @@ export const words = {
   /** What the category field of a row says while nothing is chosen, and what it is called. */
   chooseCategory: "Choose a category",
   categoryFor: (about: string) => `Category for ${about}`,
+  /** The entry at the foot of a category list that adds one, from what was typed ("" when nothing was). */
+  newCategory: (typed: string) => (typed === "" ? "New category…" : `Add "${typed}"`),
+  /** A category list with nothing that matches what was typed (the entry under it adds it). */
+  noCategoryCalled: (typed: string) => `No category called "${typed}".`,
   coveredBy: (_id?: string) => "Covered by payout",
   /** What a covered transaction says where a category would be: it follows what covers it. */
   nothingToDecide: "Nothing to decide",
@@ -173,7 +182,8 @@ export const words = {
   createRule: "Create a rule from this transaction",
   categorizeTitle: "Category",
   chooseAccount: "Category",
-  narration: "Description for the entry (optional)",
+  narration: "Description",
+  narrationHint: "Optional. Shown on the entry and in reports.",
   split: "Split between categories",
   recordDraftHint: "Saved as a draft, because that is how you chose to accept.",
   alreadyBooked:
@@ -326,11 +336,11 @@ export const words = {
     `Create ${formatCount(count)} draft ${plural(count, "entry", "entries")}`,
   postDialogTitle: (count: number) => `Post ${transactions(count)}`,
   postDialogBody:
-    "Each transaction becomes an entry in your books. Entries are never deleted, only corrected with a linked reversal.",
+    "Each transaction is added to your books. You can undo it later while the month is open.",
   postConfirm: (count: number) => `Post ${transactions(count)}`,
   close: "Close",
   allMatchingNote: (count: number) =>
-    `This applies to all ${transactions(count)} matching the current filter, in steps, and stops if the list changes.`,
+    `This changes all ${transactions(count)} that match your search and filters. It stops if the list changes.`,
 
   // Progress and results
   working: "Working…",
@@ -360,7 +370,6 @@ export const words = {
       `${transactions(count)} ${count === 1 ? "has" : "have"} no suggestion, so ${count === 1 ? "it is" : "they are"} still waiting for you.`,
     untouched: (count: number) =>
       `${transactions(count)} ${count === 1 ? "was" : "were"} left as ${count === 1 ? "it is" : "they are"}: this action did not apply to ${count === 1 ? "it" : "them"}.`,
-    reason: (count: number, text: string) => `${transactions(count)}: ${text}`,
     setupTitle: "Set up your book first",
     setupBody: "Your books have no chart of accounts yet.",
     refreshFailedTitle: "The list could not be refreshed",
@@ -373,6 +382,85 @@ export const words = {
     unconfirmedTitle: "Could not confirm your previous change",
     tryAgain: "Try again.",
     saveFailed: "That did not go through.",
+    listChanged: "The list changed since you looked. Look at it again, then try again.",
+    showThese: (count: number) => (count === 1 ? "Show it" : `Show these ${formatCount(count)}`),
+    showAll: "Show all",
+    showingThese: (count: number) =>
+      `Showing the ${count === 1 ? "transaction" : `${formatCount(count)} transactions`} that could not be done.`,
+  },
+  /** Why transactions could not be done, one sentence for each reason: what is wrong and what to do.
+   * The count is how many transactions it is about; dates and months are the transactions' own. */
+  failures: {
+    closedMonth: (count: number, month: string, name: string) =>
+      `${are(count)} dated in ${month}, which is closed. Reopen ${name} or change ${their(count)} ${dates(count)}.`,
+    closedMonths: (count: number, months: string) =>
+      `${are(count)} dated in ${months}, which are closed. Reopen them or change their dates.`,
+    closedSomewhere: (count: number) =>
+      `${are(count)} dated in a month that is closed. Reopen the month or change ${their(count)} ${dates(count)}.`,
+    pastEnd: (count: number, date?: string) =>
+      date === undefined
+        ? `${are(count)} dated past the last day your books can hold. Check ${their(count)} ${dates(count)}.`
+        : `${are(count)} dated ${formatDate(date)}, past the last day your books can hold. Check the date.`,
+    beforeStart: (count: number, date?: string) =>
+      date === undefined
+        ? `${are(count)} dated before your books begin. Check ${their(count)} ${dates(count)}.`
+        : `${are(count)} dated ${formatDate(date)}, before your books begin. Check the date.`,
+    outsideYears: (count: number) =>
+      `${are(count)} dated outside the years your books cover. Check ${their(count)} ${dates(count)}.`,
+    currency: (count: number, name?: string) =>
+      `${are(count)} in ${name ?? "another currency"}. Rastrata does not convert currencies, so book ${them(count)} by hand or exclude ${them(count)}.`,
+    unmapped: (count: number) =>
+      `${formatCount(count)} ${plural(count, "comes", "come")} from an account that is not in your books yet. Choose where it goes first.`,
+    zero: (count: number) => `${are(count)} for 0.00. Exclude ${them(count)}.`,
+    duplicate: (count: number) =>
+      `${formatCount(count)} ${plural(count, "matches", "match")} an entry already in your books. Accept the match so nothing is counted twice.`,
+    linked: (count: number) =>
+      `${formatCount(count)} ${plural(count, "matches", "match")} an entry that is already linked to another transaction. Choose a category instead.`,
+    stale: (count: number) =>
+      `${formatCount(count)} had a suggestion that no longer fits. Look at ${them(count)} again.`,
+    noSuggestion: (count: number) =>
+      `${formatCount(count)} ${plural(count, "has", "have")} nothing suggested. Choose a category, or write a rule.`,
+    account: (count: number) =>
+      `${formatCount(count)} ${plural(count, "goes", "go")} to an account that cannot take ${them(count)} on ${their(count)} ${dates(count)}. Choose another category.`,
+    sameAccount: (count: number) =>
+      `${formatCount(count)} ${plural(count, "was", "were")} put in ${their(count)} own account. To move money between your accounts, accept a transfer.`,
+    splits: (count: number) =>
+      `${formatCount(count)} ${plural(count, "has", "have")} splits that do not add up to the amount. Fix the splits and try again.`,
+    draftGone: (count: number) =>
+      `${formatCount(count)} lost ${their(count)} ${plural(count, "draft", "drafts")}. Return ${them(count)} to review and categorize ${them(count)} again.`,
+    changedAlready: (count: number) =>
+      `${formatCount(count)} had already changed, so ${plural(count, "it was", "they were")} left alone.`,
+    alreadyPosted: (count: number) => `${are(count)} already in your books.`,
+    busy: (count: number) =>
+      `${formatCount(count)} could not be posted because your books were busy. Post ${them(count)} again.`,
+    changedMeanwhile: (count: number) =>
+      `${formatCount(count)} changed while this was running. Try again.`,
+    uncertain: (count: number) =>
+      `${formatCount(count)} may not have posted. Post ${them(count)} again. Nothing posts twice.`,
+    refusedBefore: (count: number) =>
+      `${formatCount(count)} could not be posted last time, and nothing has changed since. Open ${them(count)} to see why.`,
+    providerEvent: (count: number) =>
+      `${formatCount(count)} ${plural(count, "comes", "come")} from a connected service, not a bank. Accept ${their(count)} suggestion instead.`,
+    pair: (count: number) =>
+      `${are(count)} part of a transfer whose other side cannot be booked yet. Look at the other side first.`,
+    gone: (count: number) => `${are(count)} no longer in the list.`,
+    other: (count: number) => `${formatCount(count)} could not be done for another reason.`,
+    moreReasons: (count: number) =>
+      `And ${formatCount(count)} more ${plural(count, "reason", "reasons")}.`,
+    /** What a transaction that could not be posted says on its own row and in its pane. */
+    row: {
+      closed: (name: string) => `${name} is closed. Reopen it or change the date.`,
+      closedSomewhere: "Its month is closed. Reopen the month or change the date.",
+      pastEnd: "Its date is past the last day your books can hold. Check the date.",
+      beforeStart: "Its date is before your books begin. Check the date.",
+      outsideYears: "Its date is outside the years your books cover. Check the date.",
+      account: "Its account cannot take it on this date. Choose another category.",
+      busy: "Your books were busy. Post it again.",
+      draftGone: "Its draft is gone. Return it to review and categorize it again.",
+      uncertain: "It may not have posted. Post it again. Nothing posts twice.",
+      other: "It could not be posted. Try again.",
+    },
+    details: "Details",
   },
   actionFailed: "That did not go through. Nothing was changed by the part that failed.",
   uncertainTitle: "Could not confirm your last action",
@@ -387,12 +475,15 @@ export const words = {
   unmappedBody: "Their transactions wait here until you choose where they go.",
   chooseSource: "Choose accounts",
   sourceDialogTitle: "Account in your books",
-  sourceDialogBody:
-    "Choose the account these transactions go into, and the first day to read. Earlier ones are set aside, not lost, and can be brought back.",
+  /** The dialog that places a connected account in the books, named as its file names it. */
+  sourceDialogTitleFor: (name: string) => `Where does ${name} go?`,
   sourceChartAccount: "Account in your books",
+  /** The entry at the foot of the list that adds the account to the books, named as its file names it. */
+  sourceNewAccount: (name: string) => `New account: ${name}`,
   sourceStartOn: "First day to read",
-  sourceStartHint:
-    "Earlier transactions are set aside, not lost. Leave it as it is to keep the day you set.",
+  sourceStartHint: "Earlier transactions are kept, not booked.",
+  /** Said before the ending of a connected account's number, for a screen reader. */
+  ending: "ending",
   sourceSave: "Save",
   sourceSaving: "Saving…",
 

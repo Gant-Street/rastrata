@@ -568,11 +568,12 @@ test("suggested accounts learned by itself and can be switched off and back on",
   await expect(learn).toBeChecked();
   await page.getByText("Learn from past decisions", { exact: true }).click();
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
-  await expect(page.getByText("Switched off", { exact: true }).first()).toBeVisible();
+  // Said once, beside the switch: no second note repeats it.
+  await expect(page.getByText("Suggestions are off.", { exact: true })).toHaveCount(1);
   await expect(learn).not.toBeChecked();
   await page.getByText("Learn from past decisions", { exact: true }).click();
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
-  await expect(page.getByText("Switched off", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Suggestions are off.", { exact: true })).toHaveCount(0);
 });
 
 test("a rule is deleted after a confirmation that names what it does", async ({

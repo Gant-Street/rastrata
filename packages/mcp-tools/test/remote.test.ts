@@ -8,6 +8,7 @@ import {
   hiddenOperations,
   mappedTools,
   remoteAvailableTools,
+  remoteBookkeepingGuideText,
   remoteMappedTools,
 } from "../src/index.ts";
 
@@ -72,6 +73,18 @@ test("remote server instructions only name tools present in the curated Auto rem
   expect(mentioned.length).toBeGreaterThanOrEqual(4);
   for (const name of mentioned) {
     expect(names.has(name), `Instruction mentions ${name} which is missing from remote set`).toBe(
+      true,
+    );
+  }
+});
+
+test("remote bookkeeping guide only names tools present in the curated Auto remote set", () => {
+  const names = new Set(remoteAvailableTools(AUTO).map((tool) => tool.name));
+  const guide = remoteBookkeepingGuideText();
+  const mentioned = [...guide.matchAll(/\brastrata_[a-z0-9_]+\b/g)].map((m) => m[0]);
+  expect(mentioned.length).toBeGreaterThanOrEqual(20);
+  for (const name of mentioned) {
+    expect(names.has(name), `Remote guide mentions ${name} which is missing from remote set`).toBe(
       true,
     );
   }

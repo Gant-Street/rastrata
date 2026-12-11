@@ -698,7 +698,7 @@ test("a business is set up, a statement imported and worked from the keyboard, r
     await page.getByRole("button", { name: "Test a restore", exact: true }).click();
     const drilled = page.getByRole("region", { name: /The restore test passed/ });
     await expect(drilled).toBeVisible({ timeout: 120_000 });
-    await expect(drilled).toContainText("Every account balance matches your books");
+    await expect(drilled).toContainText("Every restored balance matches your books");
     await scan(page, "backups");
     const status = await api(request, "backup.status");
     expect(status.latestVerified).not.toBeNull();

@@ -162,6 +162,7 @@ export function ReconcileStartDialog(props: {
         id={ids.account}
         label={words.account}
         required
+        hint={words.accountHint}
         accounts={props.accounts}
         value={account()}
         {...(shown().account ? { error: shown().account as string } : {})}

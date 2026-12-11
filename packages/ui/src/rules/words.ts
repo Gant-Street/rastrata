@@ -366,7 +366,10 @@ export const words = {
 
   // Suggested accounts learned from past transactions.
   classifierTitle: "Suggested accounts",
-  classifierOff: "Switched off",
+  classifierOff: "Suggestions are off.",
+  /** A history too long to learn from on its own: said from the count, with the one button beside it. */
+  classifierHeldBack: (count: number) =>
+    `You have ${grouped(count)} past ${plural(count, "transaction", "transactions")}. Update suggestions to learn from all of them.`,
   classifierLearnedNothing: "No suggestions learned yet.",
   classifierLearned: (examples: number, accounts: number) =>
     `Learned from ${grouped(examples)} ${plural(examples, "transaction", "transactions")} across ${accounts} ${plural(accounts, "account", "accounts")}.`,
@@ -404,3 +407,124 @@ export const words = {
 };
 
 export type RulesWords = typeof words;
+
+/** The words for the notes the service sends with a rule check, a suggested rule, the rules' figure and
+ * the suggestions card. The service writes them for programs and agents ("the Inbox", "lines", "the
+ * classifier", "train it"), and sends no code with them, so each is recognised here by its sentence and
+ * said in the app's words. A note that a screen already says from the response's own fields (the
+ * suggestions are off, a history too long to learn from, a check that read only the first transactions
+ * waiting for review) gives null and is not said twice. A note not known here is shown as the service wrote
+ * it, unless it speaks the API's words, which a person never reads: then it is left out. */
+const NOTES: readonly [RegExp, (found: RegExpExecArray, context: NoteContext) => string | null][] =
+  [
+    // A rule check (rules.test)
+    [/^The Inbox could not be read[,;] .*posted history only\.$/, () => notes.reviewUnread],
+    [/^The Inbox has more lines than one test reads/, () => null],
+    [
+      /^Nothing is waiting in the Inbox, so the counts below are posted history only\.$/,
+      () => notes.nothingWaiting,
+    ],
+    [/^The rule's action is not finished/, () => notes.chooseAccount],
+    [/^Fix the problems above to see what the rule matches\.$/, () => notes.finishRule],
+    [
+      /^(\d+) lines? (?:has|have) an unreadable date or amount and (?:was|were) skipped\.$/,
+      (found) => notes.unreadable(Number(found[1])),
+    ],
+    [/^No posted history falls in this window/, (_, context) => notes.noHistory(context.days)],
+    // The rules' figure (rules.list)
+    [/^The Inbox has more lines than one pass reads/, () => words.samplesTruncated],
+    [/^There are no lines in the window yet/, (_, context) => notes.nothingInWindow(context.days)],
+    // A rule suggested from a transaction (rules.suggest)
+    [
+      /^Numbers, dates, reference ids, payment-rail words and locations were left out/,
+      () => notes.leftOut,
+    ],
+    [/^The name is short, so it must match as a whole word/, () => notes.wholeWord],
+    [/^The account you named is not in the chart or is closed/, () => notes.accountClosed],
+    [
+      /^(\d+) of the (\d+) earlier lines like this were booked to (.+), so the rule books to it\. Check that it is right\.$/,
+      (found) => notes.chosenFromHistory(Number(found[1]), Number(found[2]), found[3] ?? ""),
+    ],
+    [
+      /^(\d+) of the (\d+) earlier lines like this were booked to (.+?)(?:; the others went elsewhere, most often to (.+))?\.$/,
+      (found) =>
+        notes.agreedWithHistory(Number(found[1]), Number(found[2]), found[3] ?? "", found[4]),
+    ],
+    [
+      /^(\d+) earlier lines look like this and they were booked to different accounts/,
+      (found) => notes.historyDiffers(Number(found[1])),
+    ],
+    [/^No earlier line looks like this one/, () => notes.nothingLikeIt],
+    // The suggestions card (classifier.status)
+    [/^The classifier is switched off/, () => null],
+    [/^It has \d+ transactions to learn from/, () => null],
+    [/^The last training found no posted lines to learn from\.$/, () => notes.learnedNothing],
+    [/^It learns from the transactions you post/, () => notes.howItLearns],
+    [/^No account has (\d+) earlier transactions yet/, (found) => notes.notReady(Number(found[1]))],
+    [/^The books have changed since it last learned/, () => notes.outOfDate],
+  ];
+
+/** Words the API uses that a person never reads. */
+const API_WORDS = /\b(Inbox|lines?|classifier|train(?:ed|ing)?|revision|chart account)\b/i;
+
+export interface NoteContext {
+  /** The days the check looks back over, when the screen knows them. */
+  readonly days?: number | undefined;
+}
+
+const notes = {
+  reviewUnread:
+    "Transactions waiting for review could not be read, so this counts posted transactions only.",
+  nothingWaiting: "Nothing is waiting for review, so this counts posted transactions only.",
+  chooseAccount: "Choose an account to see the full result.",
+  finishRule: "Finish the rule to see what it matches.",
+  unreadable: (count: number) =>
+    `${grouped(count)} ${plural(count, "transaction has", "transactions have")} a date or amount that cannot be read, so ${plural(count, "it was", "they were")} left out.`,
+  noHistory: (days: number | undefined) =>
+    days === undefined
+      ? "Nothing was posted in this time, so there is nothing to compare the rule with."
+      : `Nothing was posted in the last ${days} days, so there is nothing to compare the rule with.`,
+  nothingInWindow: (days: number | undefined) =>
+    days === undefined
+      ? "There are no transactions yet, so no rule has anything to match."
+      : `There are no transactions from the last ${days} days yet, so no rule has anything to match.`,
+  leftOut:
+    "Numbers, dates, references and places were left out, so the rule still matches next month.",
+  wholeWord: "The name is short, so it matches only as a whole word.",
+  accountClosed:
+    "The account this transaction was booked to is closed, so choose an account for the rule.",
+  chosenFromHistory: (times: number, seen: number, account: string) =>
+    `${grouped(times)} of ${grouped(seen)} similar transactions were booked to ${account}, so the rule suggests it. Check that it is right.`,
+  agreedWithHistory: (agreed: number, seen: number, account: string, other: string | undefined) =>
+    `${grouped(agreed)} of ${grouped(seen)} similar transactions were booked to ${account}.${other ? ` Most of the others went to ${other}.` : ""}`,
+  historyDiffers: (seen: number) =>
+    `${grouped(seen)} similar transactions were booked to different accounts, so choose the account yourself.`,
+  nothingLikeIt: "No earlier transaction looks like this one, so choose the account.",
+  learnedNothing: "The last update found no posted transactions to learn from.",
+  howItLearns:
+    "Suggestions learn from the transactions you post and the choices you make in review.",
+  notReady: (count: number) =>
+    `Suggestions start once an account has ${grouped(count)} past transactions.`,
+  outOfDate:
+    "Your books changed since suggestions last learned. They learn again when new transactions arrive for review.",
+};
+
+/** One note the service sent, in the app's words; null when it is not to be shown. */
+export function ruleNote(note: string, context: NoteContext = {}): string | null {
+  const text = note.trim();
+  for (const [pattern, say] of NOTES) {
+    const found = pattern.exec(text);
+    if (found) return say(found, context);
+  }
+  return text === "" || API_WORDS.test(text) ? null : text;
+}
+
+/** The notes the service sent, in the app's words, each said once. */
+export function ruleNotes(list: readonly string[], context: NoteContext = {}): string[] {
+  const said: string[] = [];
+  for (const note of list) {
+    const text = ruleNote(note, context);
+    if (text !== null && !said.includes(text)) said.push(text);
+  }
+  return said;
+}

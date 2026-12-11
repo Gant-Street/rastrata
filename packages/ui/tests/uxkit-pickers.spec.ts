@@ -131,8 +131,11 @@ test.describe("AccountPicker", () => {
     await expect(page.getByLabel("Chosen account")).toHaveText("Chosen: software");
     await expect(page.getByRole("listbox")).toBeHidden();
     await expect(input).toBeFocused();
-    // Under the box: the code and where it sits.
-    await expect(input).toHaveAccessibleDescription("6200 — Operating expenses");
+    // In the box, after the name: the code, muted, as the list shows it. Nothing under the box; a screen
+    // reader also hears where the account sits, which tells two accounts of one name apart.
+    await expect(input).toHaveAccessibleDescription("6200 Operating expenses");
+    await expect(page.locator(".rt-account-chosen .rt-account-code")).toHaveText("6200");
+    await expect(page.locator(".rt-account-picker > p.rt-hint")).toHaveCount(0);
 
     await page.keyboard.press("ArrowDown");
     await expect(page.getByRole("listbox")).toBeVisible();
@@ -160,6 +163,16 @@ test.describe("AccountPicker", () => {
     await expect(page.getByLabel("Chosen account")).toHaveText("Nothing chosen.");
   });
 
+  test("a click in the box opens the list, and nothing under an empty box tells a person what to pick", async ({
+    page,
+  }) => {
+    await page.goto(story("lanes-uxkit-accountpicker--default"));
+    await expect(page.locator(".rt-account-picker > p.rt-hint")).toHaveCount(0);
+    await picker(page).click();
+    await expect(page.getByRole("listbox")).toBeVisible();
+    await expect(option(page, "Software and subscriptions, 6200")).toBeVisible();
+  });
+
   test("New account… ends the list, and asks for the account with what was typed, choosing nothing", async ({
     page,
   }) => {
@@ -167,9 +180,9 @@ test.describe("AccountPicker", () => {
     const input = picker(page);
     await expect(input).toHaveValue("Business checking");
     await input.fill("Coffee");
-    // Nothing matches, and the way to add one is still there.
-    await expect(page.getByText("No matching accounts.")).toBeVisible();
-    const create = option(page, "New account…");
+    // Nothing matches, and the way to add one is still there, named with what was typed.
+    await expect(page.getByText('No account called "Coffee".')).toBeVisible();
+    const create = option(page, 'Add "Coffee"');
     await expect(create).toBeVisible();
     await page.keyboard.press("ArrowDown");
     await expect(create).toHaveAttribute("data-highlighted", "");
@@ -362,9 +375,9 @@ test.describe("AccountPicker", () => {
     await page.keyboard.press("Enter");
     await expect(second).toHaveValue("Office supplies");
     await expect(first).toHaveValue("Business checking");
-    // "New account…" is still at the foot.
+    // The way to add one is still at the foot, named with what was typed.
     await second.fill("zzz");
-    await expect(option(page, "New account…")).toBeVisible();
+    await expect(option(page, 'Add "zzz"')).toBeVisible();
   });
 
   // Ark gives the box focus from an animation frame of its own, when the list opens and when it closes.

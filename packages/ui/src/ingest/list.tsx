@@ -9,9 +9,11 @@ import { formatDate, formatMoneyAbsolute, isNegativeMoney } from "../format";
 import { Paperclip, TriangleAlert } from "../icons";
 import { AccountPicker } from "../kit/account-picker";
 import { acceptable, type Category, hasCategoryField, suggestedCategory } from "./category";
+import { likelyFirst, likelyKind } from "./new-account";
 import { Absolute, FlagList, ReconciledMark, StatusChip } from "./parts";
 import type { AccountOption, InboxItemView, InboxPendingView, InboxTab } from "./types";
 import { words } from "./words";
+import { postRefusal } from "./failures";
 import { DateValue } from "../date-value";
 
 export type RowAction = "accept" | "categorize" | "exclude" | "post" | "restore" | "undo";
@@ -139,6 +141,8 @@ export function InboxList(props: {
   totalCount: number;
   activeId: string | null;
   selected: ReadonlySet<string>;
+  /** Every transaction matching the filter is selected: every row shows as ticked. */
+  allMatching?: boolean;
   state?: "ready" | "loading" | "error";
   /** The list is being refreshed; what is shown may be about to change. */
   stale?: boolean;
@@ -155,6 +159,9 @@ export function InboxList(props: {
   /** The category a person chose on a row and has not accepted yet, by the transaction's id. */
   choices: ReadonlyMap<string, string>;
   onChoose: (id: string, accountId: string) => void;
+  /** Add a category from a row's list ("New category…", with what was typed): the host opens its form and
+   * chooses the new account on the row once it is saved. Left out, no row offers one. */
+  onCreateCategory?: ((item: InboxItemView, typed: string) => void) | undefined;
   /** Text for a transaction's account: a chart account's name, or the provider's own key. */
   accountLabel: (item: InboxItemView) => string;
   /** Text for a pending authorization's account, shown when more than one account appears. */
@@ -180,20 +187,26 @@ export function InboxList(props: {
     const index = props.items.findIndex((item) => item.id === props.activeId);
     return index >= 0 ? index : 0;
   });
+  const isSelected = (id: string) => (props.allMatching ?? false) || props.selected.has(id);
   const visibleSelected = createMemo(
-    () => props.items.filter((item) => props.selected.has(item.id)).length,
+    () => props.items.filter((item) => isSelected(item.id)).length,
   );
   const allSelected = () => props.items.length > 0 && visibleSelected() === props.items.length;
-  /** The categories a row offers: the chart without the transaction's own account. One list for each
-   * account the page holds, so fifty rows of one bank account share it. */
+  /** The categories a row offers: the chart without the transaction's own account, the likely kind first
+   * (expenses for money out, income for money in). One list for each account and direction the page holds, so
+   * fifty purchases on one bank account share it. */
   const offered = createMemo(() => {
     const all = props.accounts;
     const lists = new Map<string, readonly AccountOption[]>();
-    return (own: string | null): readonly AccountOption[] => {
-      const key = own ?? "";
+    return (own: string | null, amount: string): readonly AccountOption[] => {
+      const kind = likelyKind(amount);
+      const key = `${own ?? ""}\u0000${kind}`;
       let list = lists.get(key);
       if (!list) {
-        list = all.filter((account) => account.value !== own);
+        list = likelyFirst(
+          all.filter((account) => account.value !== own),
+          kind,
+        );
         lists.set(key, list);
       }
       return list;
@@ -470,7 +483,7 @@ export function InboxList(props: {
                         role="row"
                         data-index={index()}
                         data-active={props.activeId === item.id ? "" : undefined}
-                        data-selected={props.selected.has(item.id) ? "" : undefined}
+                        data-selected={isSelected(item.id) ? "" : undefined}
                         // The row the keyboard or the pointer is working in is the one the keyboard
                         // moves from: its controls become the tab stops.
                         onFocusIn={() => {
@@ -496,7 +509,7 @@ export function InboxList(props: {
                               formatMoneyAbsolute(item.line.amount),
                               out(),
                             )}
-                            checked={props.selected.has(item.id)}
+                            checked={isSelected(item.id)}
                             disabled={props.disabled}
                             input={{
                               class: "rt-inbox-checkbox",
@@ -565,7 +578,9 @@ export function InboxList(props: {
                             {(reason) => (
                               <span class="rt-inbox-refused" role="note">
                                 <TriangleAlert aria-hidden="true" />
-                                <span>{words.postRefused(reason())}</span>
+                                <span>
+                                  {words.postRefused(postRefusal(reason(), item.line.date).text)}
+                                </span>
                               </span>
                             )}
                           </Show>
@@ -583,11 +598,18 @@ export function InboxList(props: {
                               hideLabel
                               label={words.categoryFor(about())}
                               placeholder={words.chooseCategory}
-                              accounts={offered()(item.ledgerAccountId)}
+                              accounts={offered()(item.ledgerAccountId, item.line.amount)}
                               value={chosen() ?? suggestedCategory(item) ?? ""}
                               tabIndex={rowTab()}
                               disabled={props.disabled ?? false}
                               onChange={(id) => props.onChoose(item.id, id)}
+                              createLabel={words.newCategory}
+                              noMatchLabel={words.noCategoryCalled}
+                              onCreate={
+                                props.onCreateCategory
+                                  ? (typed) => props.onCreateCategory?.(item, typed)
+                                  : undefined
+                              }
                             />
                           </Show>
                         </td>

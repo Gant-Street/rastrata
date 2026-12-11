@@ -1,7 +1,8 @@
+import { normalizeMoney } from "@rastrata/application/money";
 import { canonicalStatementBalance, isCalendarDate } from "@rastrata/application/reconcile-engine";
 import {
-  accountOptions,
   formatDate,
+  reconcilableAccounts,
   ReconcileStartDialog,
   reconcileWords as words,
   type StartFormErrors,
@@ -67,8 +68,9 @@ export function StartReconciliation(props: {
   const [pending, setPending] = createSignal<PendingRequest | null>(null);
   const [chosen, setChosen] = createSignal(props.account ?? "");
 
+  // Bank and card accounts, and any other account reconciled or imported before: not every asset and liability.
   const accounts = createMemo(() =>
-    accountOptions((status.value()?.accounts ?? []).map((row) => row.account)),
+    reconcilableAccounts(status.value()?.accounts ?? [], props.account),
   );
   /** The newest imported statement balance for the chosen account (see `statementBalanceHint`: a
    * bank feed's balance is never offered as a statement's). */
@@ -92,12 +94,15 @@ export function StartReconciliation(props: {
   const open = (id: string) => goTo(`/reconcile/${encodeURIComponent(id)}`);
 
   async function start(values: StartFormValues) {
+    // A balance is read the way a person writes it ("1190", "1,190.00", "$1,190", "(12.00)"); the
+    // service is sent the exact two-place form.
+    const balance = normalizeMoney(values.balance.replace(/\u2212/g, "-"));
     const problems: StartFormErrors = {
       ...(isCalendarDate(values.date)
         ? {}
         : { date: `${formatDate(values.date)} is not a calendar date.` }),
-      ...(canonicalStatementBalance(values.balance) === null
-        ? { balance: words.statementBalanceHint }
+      ...(balance === null || canonicalStatementBalance(balance) === null
+        ? { balance: words.statementBalanceInvalid }
         : {}),
     };
     setErrors(problems);
@@ -109,7 +114,7 @@ export function StartReconciliation(props: {
         {
           accountId: values.account,
           statementDate: values.date,
-          statementBalance: values.balance,
+          statementBalance: balance ?? values.balance,
         },
         START,
       );

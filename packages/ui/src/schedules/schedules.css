@@ -93,7 +93,8 @@
 }
 
 .rt-schedules-kpi-value[data-attention="true"] {
-  color: var(--rt-penguin-orange);
+  /* Orange text on paper is 2.9:1; the figure stays ink and the sheet's orange rule says "needs you". */
+  color: var(--rt-text);
 }
 
 .rt-schedules-sheet {
@@ -195,7 +196,8 @@
   gap: 0.35rem;
   font-family: var(--rt-mono);
   font-size: 0.75rem;
-  color: var(--rt-penguin-orange);
+  /* Ink beside the orange square: orange is for the square, never for small text (2.9:1 on paper). */
+  color: var(--rt-text);
   font-weight: 600;
 }
 
@@ -299,8 +301,17 @@
 }
 
 .rt-schedule-status-due {
-  color: var(--rt-penguin-orange);
+  color: var(--rt-text);
   font-weight: 600;
+}
+
+.rt-schedule-status-due::before {
+  content: "";
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-inline-end: 0.35rem;
+  background: var(--rt-penguin-orange);
 }
 
 .rt-schedule-form {

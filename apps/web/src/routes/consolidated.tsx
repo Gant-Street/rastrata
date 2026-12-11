@@ -102,6 +102,10 @@ function buildConsolidatedCsv(
   return `${lines.join("\r\n")}\r\n`;
 }
 
+/** Saving the elimination rules failed: the toast says it whole, the drawer says it as a title over Try again. */
+const SAVE_FAILED = "Your elimination rules were not saved. Try again.";
+const SAVE_FAILED_TITLE = "Your elimination rules were not saved";
+
 export function ConsolidatedPage() {
   const toast = useToast();
   const today = localToday();
@@ -114,6 +118,8 @@ export function ConsolidatedPage() {
   const [ready, setReady] = createSignal(false);
   const [loading, setLoading] = createSignal(false);
   const [saving, setSaving] = createSignal(false);
+  /** Saving the elimination rules failed: said in the drawer, where they are added, until the next try. */
+  const [saveError, setSaveError] = createSignal<string | null>(null);
   const [error, setError] = createSignal<string | null>(null);
   const [periods, setPeriods] = createSignal<PeriodListOutput | null>(null);
   const [range, setRange] = createSignal<DateRangeValue>({
@@ -304,6 +310,7 @@ export function ConsolidatedPage() {
   const handleSaveEliminations = async (nextRules: readonly ConsolidatedEliminationRuleView[]) => {
     setEliminations(nextRules);
     setSaving(true);
+    setSaveError(null);
     try {
       const existingId = groupId();
       const saved = await client.write(
@@ -329,10 +336,11 @@ export function ConsolidatedPage() {
       );
       setGroupId(saved.id);
       toast.show({ message: "Saved intercompany eliminations." });
-    } catch (cause) {
-      toast.show({
-        message: cause instanceof Error ? cause.message : "Could not save elimination rules.",
-      });
+    } catch {
+      // Said in words, in the drawer and in a toast that stays until it is dismissed: a person who looks
+      // away must not think the rules were saved.
+      setSaveError(SAVE_FAILED_TITLE);
+      toast.show({ message: SAVE_FAILED, tone: "problem" });
     } finally {
       setSaving(false);
     }
@@ -360,6 +368,8 @@ export function ConsolidatedPage() {
         report={report()}
         loading={loading()}
         saving={saving()}
+        saveError={saveError()}
+        onRetrySave={() => void handleSaveEliminations(eliminations())}
         error={error()}
         onChangeRange={setRange}
         onToggleBusiness={handleToggleBusiness}

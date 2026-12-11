@@ -166,6 +166,8 @@ const SCHEDULE_C_SOURCES = [
   ),
   source("Schedule C (Form 1040) 2025", "https://www.irs.gov/pub/irs-pdf/f1040sc.pdf"),
 ];
+/** Where Schedule C comes from, for a story that shows the form's own help button. */
+export const scheduleCSources = SCHEDULE_C_SOURCES;
 
 const account = (code: string, name: string, amount: string, postings: number) => ({
   accountId: code,

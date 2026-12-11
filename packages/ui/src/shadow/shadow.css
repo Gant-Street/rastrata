@@ -362,29 +362,120 @@
   }
 }
 
+/* On a phone a moving-in table is not a table wider than the screen: each row is a block. Its name is the heading,
+   then each figure or date is a line with its column's name (the cell's `data-label`) at the start and the value at
+   the end, and a cell marked `data-full` (a field, a sentence) takes the whole width. Nothing is past the edge, so
+   nothing has to be found by scrolling. The tables say their roles outright, so a screen reader still reads a table
+   when it is not laid out as one; the column headings are kept for it, out of sight. The same as the trial balance
+   check when history is brought in (history.css). */
 @media (max-width: 40rem) {
-  /* The opening balances on a phone: the table scrolls sideways inside its own box and the account
-     name stays put beside its balance, so the debit and credit columns are never cut off at the edge
-     of the page. */
-  .rt-shadow-balances th,
-  .rt-shadow-balances td {
+  .rt-shadow-stack,
+  .rt-shadow-stack > tbody,
+  .rt-shadow-stack > tfoot {
+    display: block;
+  }
+
+  .rt-shadow-stack > thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  /* A cell that is neither a heading line nor a label line (a status) sits beside the row's name. */
+  .rt-shadow-stack > tbody > tr,
+  .rt-shadow-stack > tfoot > tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-auto-flow: row dense;
+    align-items: baseline;
+    gap: 0.375rem 0.75rem;
+    padding-block: 0.75rem;
+    border-bottom: 1px solid var(--rt-divider);
+  }
+
+  .rt-shadow-stack > * > tr > th,
+  .rt-shadow-stack > * > tr > td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    text-align: start;
+  }
+
+  .rt-shadow-stack > * > tr > [data-full] {
+    grid-column: 1 / -1;
+  }
+
+  .rt-shadow-stack > * > tr > [data-label] {
+    display: flex;
+    grid-column: 1 / -1;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    text-align: end;
+  }
+
+  .rt-shadow-stack > * > tr > [data-label]::before {
+    content: attr(data-label);
+    flex: none;
+    color: var(--rt-muted);
+    font-weight: 400;
+    text-align: start;
+  }
+
+  /* A side that holds nothing (the credit of a debit balance) is not a line of its own. */
+  .rt-shadow-stack > * > tr > [data-label][data-empty] {
+    display: none;
+  }
+
+  /* The opening balances: a group's heading keeps its rule; under an account's field, the side the balance
+     lands on is small and grey; the field and what is wrong with it take the width. */
+  .rt-shadow-balances > tbody > tr.rt-shadow-group {
+    padding-block: 0;
+    border-bottom: 0;
+  }
+
+  .rt-shadow-balances > tbody > tr > td[data-label] {
+    font-size: 0.8125rem;
+    color: var(--rt-muted);
+  }
+
+  .rt-shadow-balances .rt-shadow-amount {
+    width: 100%;
+    min-width: 0;
+  }
+
+  /* A group's name that wraps (the year to date) reads from the start, as every other heading does. */
+  .rt-shadow-disclosure {
+    text-align: start;
+  }
+
+  .rt-shadow-balances .rt-error {
+    max-width: none;
+    margin-inline-start: 0;
+  }
+
+  /* The totals are a debits line and a credits line under one rule, and the grand total under the double rule. */
+  .rt-shadow-balances.rt-shadow-stack > tfoot > tr > th,
+  .rt-shadow-balances.rt-shadow-stack > tfoot > tr > td {
+    border: 0;
+  }
+
+  .rt-shadow-balances > tfoot > tr.rt-shadow-total {
+    border-top: 1px solid var(--rt-ink);
+    border-bottom: 6px double var(--rt-ink);
+  }
+
+  /* The opening entry has three short columns: closer together, and its totals a size smaller, they fit a phone. */
+  .rt-shadow-entry .rt-table th,
+  .rt-shadow-entry .rt-table td {
     padding-inline: 0.5rem;
   }
 
-  .rt-shadow-balances th[scope="row"],
-  .rt-shadow-balances thead th:first-child {
-    position: sticky;
-    inset-inline-start: 0;
-    z-index: 1;
-    background: var(--rt-paper);
-  }
-
-  .rt-shadow-balances thead th:first-child {
-    z-index: 2;
-    background: var(--rt-well);
-  }
-
-  .rt-shadow-amount {
-    min-width: 6.5rem;
+  .rt-shadow-entry tfoot th,
+  .rt-shadow-entry tfoot td {
+    font-size: 1rem;
   }
 }

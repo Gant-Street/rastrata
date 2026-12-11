@@ -25,6 +25,7 @@ export {
   worksheetSummary,
 } from "./logic";
 export { TaxExportPanel, TaxPackFiles } from "./pack";
+export { type CalendarFacts, calendarFacts, calendarProblem, taxProblemWords } from "./problems";
 export { TaxReadiness } from "./readiness";
 export { SALES_PERIODS, TaxSalesView } from "./sales";
 export { TaxState } from "./state";

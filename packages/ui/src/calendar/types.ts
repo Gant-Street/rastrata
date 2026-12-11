@@ -2,6 +2,8 @@
  * the components never read a response and a story never needs a service. Money is an exact decimal
  * string and is only ever displayed; dates are `YYYY-MM-DD`. */
 
+import type { PlainProblem } from "../problem-words";
+
 export type YearStatus = "open" | "partlyClosed" | "closed";
 
 /** One period of the fiscal year being looked at. */
@@ -111,7 +113,8 @@ export interface YearEndPlanView {
   readonly closes: number;
   readonly superseded: number;
   readonly reason: string;
-  readonly problems: readonly string[];
+  /** Why it cannot be closed, in the app's words (`plainProblem`), named by period. */
+  readonly problems: readonly PlainProblem[];
   readonly steps: readonly YearEndStepView[];
 }
 
@@ -119,7 +122,12 @@ export interface YearEndReceiptView {
   readonly disposition: "committed" | "rejected";
   readonly closed: number;
   readonly total: number;
-  readonly message: string;
+  /** Where a rejected year-end stopped: the period, named for a person ("April 2028"), when it is known. */
+  readonly stoppedAt?: string | null;
+  /** It stopped because the books changed after the review (the usual reason), not for another refusal. */
+  readonly changed?: boolean;
+  /** The service's own words, kept for a quiet fold only when the app has no words for why it stopped. */
+  readonly raw?: string;
 }
 
 /** Where the guided year-end is. */
@@ -145,7 +153,8 @@ export type Uncertain = boolean;
 export interface ChangePlanView {
   readonly bookRevision: string;
   readonly valid: boolean;
-  readonly problems: readonly string[];
+  /** Why it cannot be made, in the app's words (`plainProblem`). */
+  readonly problems: readonly PlainProblem[];
   readonly warnings: readonly string[];
   /** For a reopening: the later periods whose closes it supersedes, named for a person. */
   readonly supersedes: readonly string[];

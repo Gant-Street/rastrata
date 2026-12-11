@@ -30,7 +30,7 @@ export { RuleHistory } from "./history";
 export { RulePreview } from "./preview";
 export { RuleList } from "./rule-list";
 export { RuleTryLine } from "./try-line";
-export { words as rulesWords } from "./words";
+export { type NoteContext, ruleNote, ruleNotes, words as rulesWords } from "./words";
 export type {
   ClassifierConfigView,
   ClassifierEvaluationView,

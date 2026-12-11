@@ -1,25 +1,46 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "rastrata",
-  "version": "0.1.0",
-  "description": "Draft and post manual journals, trace accounting reports, and correct and close books with Rastrata.",
-  "author": { "name": "Rastrata" },
+  "version": "0.5.0",
+  "description": "Small-business accounting for AI agents. Review bank feeds, draft and post balanced entries, reconcile accounts, and read financial reports.",
+  "author": {
+    "name": "Gant Street LLC",
+    "email": "support@rastrata.com",
+    "url": "https://gantstreet.com"
+  },
+  "homepage": "https://rastrata.com/",
   "repository": "https://github.com/Gant-Street/rastrata",
-  "keywords": ["accounting", "bookkeeping", "journals", "ledger"],
+  "license": "MIT",
+  "keywords": [
+    "accounting",
+    "bookkeeping",
+    "double-entry",
+    "ledger",
+    "reconciliation",
+    "financial-reports",
+    "small-business"
+  ],
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Rastrata",
-        "shortDescription": "Bookkeeping with a rigorous ledger",
-        "longDescription": "Prepare manual journals, review their accounting effects, post authorized changes, and trace trial balance, profit and loss, and balance sheet reports.",
-        "developerName": "Rastrata",
+        "shortDescription": "Accounting your agent runs",
+        "longDescription": "Rastrata is double-entry accounting built for AI agents. Connect your book to review bank and card feeds, categorize spending, and manage bank rules. Draft balanced journal entries, reconcile statements, and close accounting periods. Read profit and loss, balance sheet, cash flow, and tax reports on cash or accrual basis. Every change previews its accounting effect before you approve it. Rastrata records your books and never moves money.",
+        "developerName": "Gant Street LLC",
         "category": "Finance",
         "capabilities": ["Read", "Write"],
+        "websiteURL": "https://rastrata.com/",
+        "supportURL": "https://rastrata.com/help/connect-your-agent/",
+        "privacyPolicyURL": "https://rastrata.com/privacy/",
+        "termsOfServiceURL": "https://rastrata.com/terms/",
         "defaultPrompt": [
-          "Draft a journal for this receipt and show me its accounting effect.",
-          "Explain my latest profit and loss report.",
-          "Review my journal entries for possible duplicate sources."
-        ]
+          "Show what needs review in my bookkeeping inbox.",
+          "Explain my latest profit and loss statement.",
+          "Draft a journal entry for this receipt and show its effect."
+        ],
+        "brandColor": "#FF6600",
+        "logo": "./assets/logo.png",
+        "composerIcon": "./assets/icon.png"
       }
     }
   }

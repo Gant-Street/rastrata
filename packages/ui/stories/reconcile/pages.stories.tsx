@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import {
   accountOptions,
   type AccountStatusRow,
+  plainProblem,
   ReconcileDiscardDialog,
   ReconcileFinishDialog,
   ReconcileHistory,
@@ -13,6 +14,8 @@ import {
   ReconcileSummary,
   ReconcileVoidDialog,
   type ReconciliationRow,
+  reconcilableAccounts,
+  reconcileWords,
   UiProvider,
 } from "../../src";
 import { columnTotals, figuresFor, january, januaryBalance } from "./fixtures";
@@ -28,6 +31,20 @@ const accounts = accountOptions([
   { id: "1100", code: "1100", name: "Savings", role: "asset" },
   { id: "2000", code: "2000", name: "Card", role: "liability" },
 ]);
+
+/** A whole chart as `reconcile.status` lists it: the bank and card accounts are tracked (tagged, reconciled
+ * before, or brought in from a statement); the rest of the balance sheet is not. */
+const wholeChart = [
+  { id: "1000", code: "1000", name: "Operating checking", role: "asset", tracked: true },
+  { id: "1100", code: "1100", name: "Savings", role: "asset", tracked: true },
+  { id: "1200", code: "1200", name: "Accounts receivable", role: "asset", tracked: false },
+  { id: "1500", code: "1500", name: "Equipment", role: "asset", tracked: false },
+  { id: "1510", code: "1510", name: "Accumulated depreciation", role: "asset", tracked: false },
+  { id: "2000", code: "2000", name: "Business card", role: "liability", tracked: true },
+  { id: "2100", code: "2100", name: "Accounts payable", role: "liability", tracked: false },
+  { id: "2200", code: "2200", name: "Sales tax payable", role: "liability", tracked: false },
+  { id: "2500", code: "2500", name: "Equipment loan", role: "liability", tracked: false },
+].map(({ tracked, ...account }) => ({ account, tracked }));
 
 const statusRows: AccountStatusRow[] = [
   {
@@ -128,6 +145,23 @@ export const StartDialogChoosingAnAccount: Story = {
     <Frame>
       <p>The form is open over this page.</p>
       <ReconcileStartDialog open onOpenChange={() => {}} accounts={accounts} onSubmit={() => {}} />
+    </Frame>
+  ),
+};
+
+/** Opened on a whole chart: only the bank and card accounts are offered, and the field says plainly what to pick.
+ * The page passes every account `reconcile.status` lists; receivables, payables, loans and equipment are left
+ * out. */
+export const StartDialogOnAWholeChart: Story = {
+  render: () => (
+    <Frame>
+      <p>The form is open over this page.</p>
+      <ReconcileStartDialog
+        open
+        onOpenChange={() => {}}
+        accounts={reconcilableAccounts(wholeChart)}
+        onSubmit={() => {}}
+      />
     </Frame>
   ),
 };
@@ -376,7 +410,14 @@ export const FinishDialogFailed: Story = {
         statementDate="2026-01-31"
         lineCount={4}
         statementBalance="1190.00"
-        error="One of these lines was reconciled by another reconciliation while this one was being completed. Refresh the lines."
+        error={plainProblem(
+          {
+            code: "reconcile_line_conflict",
+            message:
+              "One of these lines was reconciled by another reconciliation while this one was being completed. Refresh the lines.",
+          },
+          { fallback: reconcileWords.finishFailed, words: reconcileWords.problems },
+        )}
         onConfirm={() => {}}
       />
     </Frame>

@@ -18,6 +18,7 @@ import {
   PageHeader,
   PageSkeleton,
   plainNarration,
+  scrollEdges,
   useToast,
   useUi,
 } from "@rastrata/ui";
@@ -314,7 +315,12 @@ export function JournalDetailPage() {
                     );
                   }}
                 </Show>
-                <section class="report-scroll" tabindex="0" aria-label={w.linesLabel}>
+                <section
+                  class="report-scroll rt-table-scroll"
+                  tabindex="0"
+                  aria-label={w.linesLabel}
+                  ref={scrollEdges}
+                >
                   <table>
                     <thead>
                       <tr>

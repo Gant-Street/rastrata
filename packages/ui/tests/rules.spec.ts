@@ -178,7 +178,8 @@ test("the classifier has nothing to press, except when a history is too long to 
   );
   await expect(page.getByText(/nothing to measure/)).toHaveCount(0);
   await page.goto(story("classifier--long-history"));
-  await expect(page.getByText(/more than it learns from on its own at once/)).toBeVisible();
+  await expect(page.getByText(/Update suggestions to learn from all of them/)).toBeVisible();
+  await expect(page.getByText(/the classifier|on its own at once/)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Update suggestions" })).toBeVisible();
   await expect(page.getByText(/trained/)).toHaveCount(0);
 });

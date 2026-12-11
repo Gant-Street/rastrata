@@ -428,6 +428,13 @@
   color: var(--rt-muted);
 }
 
+/* A line's status and an import's counts have a column of their own; on a phone they are a small line under the
+   description or the account instead (below). One of the two is shown. */
+.rt-imp-table .rt-imp-status-under,
+.rt-imp-table .rt-imp-counts-under {
+  display: none;
+}
+
 /* ---- Commit and result ------------------------------------------------------------------- */
 
 .rt-imp-commit {
@@ -497,24 +504,62 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* Recent imports on a phone: the table scrolls sideways inside its own box and the date stays put,
-     so a row is never cut off at the edge of the page. */
-  .rt-imp-history .rt-imp-table th,
-  .rt-imp-history .rt-imp-table td {
-    padding: 0.5rem 0.5rem;
+  /* Recent imports on a phone: each import is a block, its date and file on the first line, its account and its
+     counts ("6 new, 8 already imported, 0 skipped") under them, so no column is past the edge. The table says its
+     roles in the markup, so a screen reader still reads a table; the column headings are kept for it. */
+  .rt-imp-history-table,
+  .rt-imp-history-table > tbody {
+    display: block;
   }
 
-  .rt-imp-history .rt-imp-table th:first-child,
-  .rt-imp-history .rt-imp-table td:first-child {
-    position: sticky;
-    inset-inline-start: 0;
-    z-index: 1;
-    background: var(--rt-paper);
+  .rt-imp-history-table > thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
-  .rt-imp-history .rt-imp-table thead th:first-child {
-    z-index: 2;
-    background: var(--rt-well);
+  .rt-imp-history-table > tbody > tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0.25rem 0.75rem;
+    padding-block: 0.75rem;
+    border-bottom: 1px solid var(--rt-divider);
+  }
+
+  .rt-imp-history-table > tbody > tr > td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .rt-imp-history-table .rt-imp-account {
+    grid-column: 1 / -1;
+  }
+
+  .rt-imp-history-table .rt-imp-count {
+    display: none;
+  }
+
+  .rt-imp-table .rt-imp-counts-under {
+    display: block;
+  }
+
+  /* A line's status is a small mark under its description, so the amount is the last column and nothing is cut. */
+  .rt-imp-table .rt-imp-status {
+    display: none;
+  }
+
+  .rt-imp-table .rt-imp-status-under {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.5rem;
+    margin-top: var(--rt-space-1);
+    font-size: 0.8125rem;
   }
 
   .rt-imp-problem-list li {

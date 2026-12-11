@@ -8,6 +8,7 @@ import type { LinePreview, SampleFilter } from "./types";
 import { words } from "./words";
 import { formatMoney, isNegativeMoney } from "../format";
 import { DateValue } from "../date-value";
+import { scrollEdges } from "../scroll-edges";
 
 const FILTERS: readonly { value: SampleFilter; label: string }[] = [
   { value: "all", label: words.showAll_ },
@@ -68,6 +69,16 @@ export function ImportLineTable(props: {
   const states = () =>
     lines().some((line) => line.status !== "new") &&
     !lines().every((line) => line.status === "duplicate" || line.status === "overlap");
+  const status = (line: LinePreview) => (
+    <>
+      <Status tone={line.status === "invalid" ? "error" : "neutral"}>
+        {STATUS_WORDS[line.status]}
+      </Status>
+      <Show when={line.status === "invalid" && line.reason}>
+        <small class="rt-imp-reason">{safeText(line.reason ?? "")}</small>
+      </Show>
+    </>
+  );
   return (
     <section
       class="rt-imp-sample"
@@ -98,7 +109,12 @@ export function ImportLineTable(props: {
           </Show>
         }
       >
-        <section class="rt-table-scroll rt-imp-scroll" tabindex={0} aria-label={words.sampleScroll}>
+        <section
+          class="rt-table-scroll rt-imp-scroll"
+          tabindex={0}
+          aria-label={words.sampleScroll}
+          ref={scrollEdges}
+        >
           <table class="rt-table rt-imp-table">
             <caption class="rt-sr-only">{`${words.sample}, page ${props.page} of ${pages()}`}</caption>
             <thead>
@@ -112,7 +128,9 @@ export function ImportLineTable(props: {
                   {words.columnAmount}
                 </th>
                 <Show when={states()}>
-                  <th scope="col">{words.columnStatus}</th>
+                  <th scope="col" class="rt-imp-status">
+                    {words.columnStatus}
+                  </th>
                 </Show>
               </tr>
             </thead>
@@ -144,6 +162,11 @@ export function ImportLineTable(props: {
                           </For>
                         </span>
                       </Show>
+                      {/* On a phone the status is a small mark under the description, not a column of its
+                          own (statements.css): one of the two is shown. */}
+                      <Show when={states() && line.status !== "new"}>
+                        <span class="rt-imp-status-under">{status(line)}</span>
+                      </Show>
                     </td>
                     <td
                       class="amount rt-imp-money"
@@ -152,15 +175,8 @@ export function ImportLineTable(props: {
                       {formatMoney(line.amount)}
                     </td>
                     <Show when={states()}>
-                      <td>
-                        <Show when={line.status !== "new"}>
-                          <Status tone={line.status === "invalid" ? "error" : "neutral"}>
-                            {STATUS_WORDS[line.status]}
-                          </Status>
-                        </Show>
-                        <Show when={line.status === "invalid" && line.reason}>
-                          <small class="rt-imp-reason">{safeText(line.reason ?? "")}</small>
-                        </Show>
+                      <td class="rt-imp-status">
+                        <Show when={line.status !== "new"}>{status(line)}</Show>
                       </td>
                     </Show>
                   </tr>

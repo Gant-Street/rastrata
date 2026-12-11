@@ -106,8 +106,7 @@ export const words = {
   checkPassed: "Passed",
   checkFailed: "Failed",
   checkSkipped: "Skipped",
-  nextAfterFail:
-    "Make a new backup and check it. Keep the failed one until you have a good one: it may still hold something recoverable.",
+  nextAfterFail: "Your books are fine. Make a new backup now.",
   dismiss: "Dismiss",
 
   // The list
@@ -202,23 +201,81 @@ export const words = {
     "Then start the service. The first start may replay the whole ledger, which takes about as long as a check. If you changed your books after the backup was made, those changes are not in it, and an agent token you revoked since may be valid again: run rastrata tokens list.",
 } as const;
 
-/** What each check in a verification or a drill is, in a few words. The service's own message goes
- * under it; this is only the label. */
-export function checkLabel(check: CheckView): string {
-  return (
-    (
-      {
-        file_present: "The backup file is there",
-        file_sha256: "The file matches its record",
-        integrity: "The database structure is sound",
-        ledger_stored: "The ledger inside matches the record",
-        working_copy: "A working copy is identical",
-        restore_copy: "The restored copy is identical to the backup",
-        ledger_replay: "Every entry replays to the result it had",
-        ledger_head: "The replay ends where the record says",
-        kernel_chain: "The restored books are an earlier state of yours",
-        trial_balance: "Every account balance matches your books",
-      } as Record<string, string>
-    )[check.code] ?? check.code
-  );
+/** One plain line for each check of a check or a restore test: what it found, and for a failure what it
+ * means. The service's own message (a SHA-256, a manifest, a chain hash, an outcome or revision number, a
+ * file name) is never shown, not even folded away (rulings, 2026-11-28): it stays in the command line's
+ * output and the job log. */
+const checkLines: Readonly<
+  Record<string, { readonly passed: string; readonly failed: string; readonly skipped: string }>
+> = {
+  file_present: {
+    passed: "The backup file is in the backup folder.",
+    failed: "The backup file is missing from the backup folder.",
+    skipped: "The backup file was not looked for.",
+  },
+  file_sha256: {
+    passed: "The file is whole. Nothing has changed it since it was made.",
+    failed: "The file changed after it was made. This backup is damaged.",
+    skipped: "Whether the file is whole was not checked.",
+  },
+  integrity: {
+    passed: "The database inside it is sound.",
+    failed: "The database inside it is damaged.",
+    skipped: "The database inside it was not checked.",
+  },
+  ledger_stored: {
+    passed: "It holds every entry it should.",
+    failed: "It does not hold the entries it should. It is damaged, or it is from other books.",
+    skipped: "The entries inside it were not counted.",
+  },
+  working_copy: {
+    passed: "A copy of it matches the backup.",
+    failed: "A copy of it did not match. The disk may be faulty.",
+    skipped: "No copy of it was made.",
+  },
+  restore_copy: {
+    passed: "It restores into a temporary folder.",
+    failed: "It could not be restored.",
+    skipped: "It was not restored.",
+  },
+  ledger_replay: {
+    passed: "Every entry is there, in order.",
+    failed: "Some entries in it are damaged.",
+    skipped: "The entries inside it were not checked.",
+  },
+  ledger_head: {
+    passed: "It ends with the last entry it should.",
+    failed: "It does not end with the last entry it should.",
+    skipped: "Its last entry was not checked.",
+  },
+  kernel_chain: {
+    passed: "It is an earlier copy of these books.",
+    failed: "It is not an earlier copy of these books. It may be from other books.",
+    skipped: "Whether it is a copy of these books was not checked.",
+  },
+  trial_balance: {
+    passed: "Every restored balance matches your books at the time of the backup.",
+    failed: "Some restored balances differ from your books.",
+    skipped: "The balances were not compared.",
+  },
+};
+
+const otherCheck = {
+  passed: "This check passed.",
+  failed: "This check failed.",
+  skipped: "This check was not run.",
+} as const;
+
+/** Not enough room on the disk is not a damaged backup: the one failure said apart from the others. */
+const noSpace = "There is not enough free disk space to test it. Free some space and try again.";
+
+/** What one check found, in one plain line. */
+export function checkLine(check: CheckView): string {
+  if (
+    check.status === "failed" &&
+    (check.code === "restore_copy" || check.code === "ledger_replay") &&
+    /not enough free space/i.test(check.message)
+  )
+    return noSpace;
+  return (checkLines[check.code] ?? otherCheck)[check.status];
 }

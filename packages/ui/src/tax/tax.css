@@ -563,6 +563,11 @@
   overflow-wrap: anywhere;
 }
 
+/* A payee is a name: it wraps between its words, and inside one only when a word is wider than the line. */
+.rt-tax-payee {
+  overflow-wrap: break-word;
+}
+
 table.rt-tax-files td,
 table.rt-tax-files th {
   vertical-align: top;
@@ -709,6 +714,89 @@ table.rt-tax-files th {
   list-style: none;
 }
 
+/* On a phone each vendor, and each payee that is not a vendor yet, is a card, as the 1099 lists of the
+   QuickBooks and Xero apps are: the name and the amount that counts on the first line, then each other fact
+   under its own label, and what the vendor needs as a short list. Nothing is left off the side. The table
+   keeps its roles (set in the markup), so a screen reader still reads a table. */
+@media (max-width: 37.5rem) {
+  :is(.rt-tax-vendortable, .rt-tax-payeetable),
+  :is(.rt-tax-vendortable, .rt-tax-payeetable) tbody {
+    display: block;
+  }
+
+  :is(.rt-tax-vendortable, .rt-tax-payeetable) thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  :is(.rt-tax-vendortable, .rt-tax-payeetable) tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.375rem 1rem;
+    padding: 0.875rem 0;
+    border-block-end: 1px solid var(--rt-divider);
+  }
+
+  :is(.rt-tax-vendortable, .rt-tax-payeetable) :is(th, td) {
+    display: flex;
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+    align-items: baseline;
+    gap: 0.5rem;
+    padding: 0;
+    border: 0;
+    text-align: end;
+  }
+
+  :is(.rt-tax-vendortable, .rt-tax-payeetable) th[scope="row"] {
+    display: block;
+    grid-column: 1;
+    text-align: start;
+    overflow-wrap: break-word;
+  }
+
+  :is(.rt-tax-vendortable, .rt-tax-payeetable) td[data-cell="counted"] {
+    grid-column: 2;
+    grid-row: 1;
+    font-weight: 600;
+  }
+
+  :is(.rt-tax-vendortable, .rt-tax-payeetable) td[data-heading]::before {
+    content: attr(data-heading);
+    margin-inline-end: auto;
+    padding-inline-end: 0.5rem;
+    color: var(--rt-muted);
+    font-weight: 400;
+    text-align: start;
+  }
+
+  .rt-tax-vendortable td[data-heading] small {
+    margin: 0;
+  }
+
+  .rt-tax-vendortable td[data-cell="needs"] {
+    justify-content: flex-start;
+    text-align: start;
+  }
+
+  .rt-tax-vendortable td[data-cell="needs"][data-empty] {
+    display: none;
+  }
+
+  .rt-tax-payeetable td[data-cell="add"] {
+    justify-content: flex-start;
+  }
+
+  .rt-tax-vendortable td small,
+  .rt-tax-vendortable th small,
+  .rt-tax-payeetable th small {
+    max-width: none;
+  }
+}
+
 .rt-tax-totals,
 .rt-tax-vendors > .rt-tax-totals {
   margin: 0;
@@ -784,8 +872,8 @@ table.rt-tax-files th {
   font-weight: 700;
 }
 
-.rt-tax-salestable tr[data-differs] th,
-.rt-tax-salestable tr[data-differs] td {
+.rt-table.rt-tax-salestable tr[data-differs] th,
+.rt-table.rt-tax-salestable tr[data-differs] td {
   background: var(--rt-surface-subtle);
 }
 

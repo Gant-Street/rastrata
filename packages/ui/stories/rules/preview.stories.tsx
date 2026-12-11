@@ -8,7 +8,13 @@ import {
   RuleTryLine,
   UiProvider,
 } from "../../src";
-import { lineAccounts, previewNone, previewReady, previewTruncated } from "./fixtures";
+import {
+  lineAccounts,
+  previewNone,
+  previewNothingWaiting,
+  previewReady,
+  previewTruncated,
+} from "./fixtures";
 
 const Frame = (props: { children: JSX.Element }) => (
   <UiProvider>
@@ -119,6 +125,15 @@ export const TruncatedInbox: Story = {
   render: () => (
     <Frame>
       <Preview state="ready" data={previewTruncated} />
+    </Frame>
+  ),
+};
+
+/** Nothing is waiting for review and the rule has no account yet: both said in plain words, under the counts. */
+export const NothingWaiting: Story = {
+  render: () => (
+    <Frame>
+      <Preview state="ready" data={previewNothingWaiting} />
     </Frame>
   ),
 };

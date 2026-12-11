@@ -15,6 +15,7 @@ import { Money } from "../money";
 import { Notice } from "../notice";
 import { PageHeader } from "../page-header";
 import { FloatingPortal } from "../portal";
+import { scrollEdges } from "../scroll-edges";
 import { SelectField } from "../select-field";
 import { TextField } from "../text-field";
 import { ExportMenu } from "./export-menu";
@@ -119,6 +120,9 @@ export interface ConsolidatedReportViewProps {
   readonly report: ConsolidatedReportDataView | null;
   readonly loading?: boolean | undefined;
   readonly saving?: boolean | undefined;
+  /** Saving the elimination rules failed: said as a problem where they are added, with Try again. */
+  readonly saveError?: string | null | undefined;
+  readonly onRetrySave?: (() => void) | undefined;
   readonly error?: string | null | undefined;
   readonly onChangeRange: (range: DateRangeValue) => void;
   readonly onToggleBusiness: (businessId: string) => void;
@@ -236,7 +240,7 @@ export function ConsolidatedReportView(props: ConsolidatedReportViewProps): JSX.
       <>
         <tr class="rt-statement-heading">
           <th scope="colgroup" colspan={colSpan}>
-            {section.label}
+            <span class="rt-pinned-label">{section.label}</span>
           </th>
         </tr>
         <For each={section.rows}>
@@ -293,7 +297,7 @@ export function ConsolidatedReportView(props: ConsolidatedReportViewProps): JSX.
             {appliedForStatement().length} {appliedForStatement().length === 1 ? "pair" : "pairs"}
           </span>
         </div>
-        <div class="rt-table-scroll">
+        <div class="rt-table-scroll" ref={scrollEdges}>
           <table class="rt-table rt-cons-applied-table">
             <thead>
               <tr>
@@ -390,9 +394,10 @@ export function ConsolidatedReportView(props: ConsolidatedReportViewProps): JSX.
                     </Notice>
                   </Show>
 
-                  <div class="rt-table-scroll" tabindex={0}>
+                  <div class="rt-table-scroll" tabindex={0} ref={scrollEdges}>
                     <table
                       class="rt-table rt-statement rt-cons-table"
+                      data-pinned=""
                       data-wide={colCount() > 3 ? "" : undefined}
                       style={{ "--rt-columns": String(colCount()) }}
                     >
@@ -652,6 +657,22 @@ export function ConsolidatedReportView(props: ConsolidatedReportViewProps): JSX.
               </For>
             </Show>
           </div>
+
+          <Show when={props.saveError}>
+            {(message) => (
+              <Notice tone="problem" title={message()} role="alert">
+                <Show when={props.onRetrySave}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    label="Try again"
+                    disabled={props.saving}
+                    onClick={() => props.onRetrySave?.()}
+                  />
+                </Show>
+              </Notice>
+            )}
+          </Show>
 
           <form class="rt-cons-form" onSubmit={handleAddRule}>
             <strong>Add elimination pair</strong>

@@ -4139,6 +4139,71 @@
       ],
       "additionalProperties": false
     },
+    "BankMatch": {
+      "type": "object",
+      "properties": {
+        "ledgerAccountId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "ledgerAccount": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "same_account",
+            "last4",
+            "name"
+          ]
+        },
+        "sameAs": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_]{3,64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "startOn": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "after": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "ledgerAccountId",
+        "ledgerAccount",
+        "reason",
+        "sameAs",
+        "startOn",
+        "after"
+      ],
+      "additionalProperties": false
+    },
     "BankAccount": {
       "type": "object",
       "properties": {
@@ -4207,6 +4272,16 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 2147483647
+        },
+        "match": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BankMatch"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -4219,7 +4294,8 @@
         "attention",
         "booking",
         "lastReceivedAt",
-        "queuedLines"
+        "queuedLines",
+        "match"
       ],
       "additionalProperties": false
     },
@@ -34454,7 +34530,7 @@
     },
     {
       "name": "banks.book",
-      "description": "Choose which chart account a bank connection's account is booked to, and the first day to read (it defaults to the recorded cutover date; no line before it is queued). Only booked accounts put lines in the Inbox. The chart account must be an open asset (for a checking or savings account) or liability (for a card, line of credit or mortgage) and not a Stripe account. The owner decides which account is which: show them the bank's account names and the chart's, and ask; never guess the pairing.",
+      "description": "Choose which chart account a bank connection's account is booked to, and the first day to read (it defaults to the day after the last line already on that chart account, from an earlier connection, an imported statement or imported history, else the cutover date; no line before it is queued). Only booked accounts put lines in the Inbox. The chart account must be an open asset (for a checking or savings account) or liability (for a card, line of credit or mortgage) and not a Stripe account. The owner decides which account is which: show them the bank's account name and last four digits and the chart account banks.status names as its match, if any, and ask; never guess the pairing.",
       "permission": "configure",
       "writes": true,
       "input": {

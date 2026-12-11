@@ -4,7 +4,7 @@ import { formatCount } from "../format";
 import { FactsPopover } from "./facts-popover";
 import { percentOfCounts } from "./format";
 import type { RulesFigureData, RulesLoadState } from "./types";
-import { words } from "./words";
+import { ruleNotes, words } from "./words";
 
 /** What there is to say about the figure: nothing at all on a book with no rules (the list's empty state
  * says what to do) or with no transactions to measure (nothing waiting in For review, nothing posted in the
@@ -115,9 +115,11 @@ export function RulesFacts(props: { data?: RulesFigureData | null | undefined })
               </div>
             </dl>
             <p class="rt-rules-caveat">{words.figureCaveat}</p>
-            <Show when={data().notes.length > 0}>
+            <Show when={ruleNotes(data().notes, { days: data().window?.days }).length > 0}>
               <ul class="rt-rules-notes">
-                <For each={data().notes}>{(note) => <li>{note}</li>}</For>
+                <For each={ruleNotes(data().notes, { days: data().window?.days })}>
+                  {(note) => <li>{note}</li>}
+                </For>
               </ul>
             </Show>
           </FactsPopover>

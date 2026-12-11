@@ -31,6 +31,7 @@ import { AppLink, useGoTo } from "../app-link";
 import { BrowserApplicationClient } from "../application-client";
 import { createKeyedLoader, createLoader } from "../loader";
 import { createChangeAccountController } from "./accounting/change-account";
+import { createPickerNewAccount } from "./accounting/picker-new-account";
 import { filtersFromAddress } from "./accounting/journal-address";
 import { AppTransactionDrawer } from "./accounting/transaction-drawer";
 import { VIEW_HREFS } from "./ingest/view";
@@ -253,6 +254,12 @@ export function JournalPage() {
     () => client.read("accounts.list", {}),
     { peek: () => client.peek("accounts.list", {}) },
   );
+  // The account to move them to can be added from the list, with the Chart of accounts' own New account form.
+  const newAccount = createPickerNewAccount({
+    client,
+    tagsWorkflow: "journal:account-tags",
+    reload: () => chart.reload(),
+  });
   /** Changes when what was ticked has been dealt with, so the register lets go of its selection. */
   const [selectionReset, setSelectionReset] = createSignal(0);
   const change = createChangeAccountController({
@@ -441,6 +448,16 @@ export function JournalPage() {
                       onRetryAccounts={change.loadAccounts}
                       accountId={change.accountId()}
                       onAccount={change.setAccountId}
+                      onCreateAccount={
+                        newAccount.mayMake()
+                          ? (typed) =>
+                              newAccount.open({
+                                name: typed,
+                                kind: "expense",
+                                chosen: change.setAccountId,
+                              })
+                          : undefined
+                      }
                       accountError={change.accountError()}
                       reason={change.reason()}
                       onReason={change.setReason}
@@ -460,6 +477,7 @@ export function JournalPage() {
                       }
                     />
                   </Show>
+                  <newAccount.Drawer />
                   <JournalRegister
                     lead={
                       <TransactionViews

@@ -1,4 +1,4 @@
-import { formatDate } from "../format";
+import { formatCount, formatDate } from "../format";
 /** Every word the statements components say. Plain and specific: no marketing tone, no claim the
  * product cannot back. Text from a bank file is never in here; it is data and is always shown as
  * plain text by the component that shows it. */
@@ -89,7 +89,22 @@ export const words = {
   accountsInFile: "This file holds more than one account. Choose the one to import.",
   fileAccount: "Account in the file",
   refreshing: "Updating the preview…",
-  previewFailed: "The file could not be read. Nothing was imported. Try again.",
+  previewFailed: "The file could not be read.",
+  /** Why a preview could not be had, by the service's code (statements/failure.ts). A code not here is
+   * said with the words every screen shares. */
+  previewProblems: {
+    upload_not_found: "It is no longer stored. Upload it again.",
+    media_type_unsupported:
+      "Rastrata reads CSV, OFX, QFX, QBO and Excel files. Upload one of those.",
+    request_too_large: "It is too large to read. Split it into smaller files.",
+    invalid_mapping: "The columns you chose do not fit together. Check them and try again.",
+    unknown_preset: "That bank layout is not known. Choose another one.",
+    profile_not_found: "Those saved choices are gone. Choose the columns again.",
+    account_not_found: "That account is not in your books. Choose another one.",
+    account_not_importable: "A statement goes into a bank or card account. Choose one of those.",
+    account_closed: "That account is closed. Choose an open one.",
+  } as Record<string, string>,
+  previewAgain: "Try again",
   stale: "This preview is out of date. Updating…",
 
   newLines: "New transactions",
@@ -122,7 +137,7 @@ export const words = {
   severityError: "Error",
   severityWarning: "Warning",
   severityNote: "Note",
-  row: (row: number) => `Row ${row}`,
+  row: (row: number) => `Row ${row}:`,
   showAll: (count: number) => `Show all ${count} problems`,
   showFewer: "Show fewer",
   problemsLabel: "Problems found in the file",
@@ -251,6 +266,89 @@ export const words = {
   historyNew: "New",
   historyAlready: "Already imported",
   historyKept: "Skipped",
+  /** An import's counts in one line, under its account on a phone: "6 new, 8 already imported, 0 skipped". */
+  historyCounts: (fresh: number, already: number, skipped: number) =>
+    `${fresh} new, ${already} already imported, ${skipped} skipped`,
   unnamedFile: "(unnamed file)",
   historyFailed: "The import history could not be loaded.",
 };
+
+/** How many decimal places a figure has, said as a word up to nine: "1.005" has three. */
+const PLACES = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+
+/** A quoted figure is shown bare ("1.005"): it can hold nothing but digits and their marks. Any other
+ * quoted text keeps its quotes, which the service put there to show it is the file's own. */
+const bare = (quoted: string): string => {
+  const inner = quoted.slice(1, -1);
+  return /^[\d.,'()/$€£¥+\- ]+$/.test(inner) ? inner : quoted;
+};
+
+const fixIt = "Fix it in the file, or leave the row out.";
+
+/** What the service says about a row of a statement, said plainly: what is wrong in the row and what to do,
+ * once, in whole sentences. The service sends text only (no code), so its known sentences are matched here,
+ * in one place; anything else keeps its words, made into whole sentences. "Row" is said once, by the label. */
+export function rowProblem(message: string): string {
+  const skipped = /^(?:Row|Transaction) skipped: (.+)$/.exec(message);
+  if (skipped) {
+    const reason = skipped[1] as string;
+    const amount = /^the amount (".*") (.+)$/.exec(reason);
+    if (amount) {
+      const value = bare(amount[1] as string);
+      const problem = amount[2] as string;
+      if (problem.startsWith("has more than two decimal places")) {
+        const places = /[.,](\d+)"$/.exec(amount[1] as string)?.[1]?.length ?? 0;
+        return places > 2
+          ? `${value} has ${PLACES[places] ?? places} decimal places. ${fixIt}`
+          : `${value} has more than two decimal places. ${fixIt}`;
+      }
+      return `${value} ${problem}. ${fixIt}`;
+    }
+    const date = /^the date (".*") (is not a date in .+)$/.exec(reason);
+    if (date) return `${bare(date[1] as string)} ${date[2]}. ${fixIt}`;
+    if (/FITID is longer than/.test(reason))
+      return "Its bank ID is longer than OFX allows, so it was left out.";
+    return `${sentences(reason)} ${fixIt}`;
+  }
+  const cut =
+    /^The (description|counterparty|reference) is longer than (\d+) characters and was cut/.exec(
+      message,
+    );
+  if (cut) return `The ${cut[1]} was shortened to ${formatCount(Number(cut[2]))} characters.`;
+  const flagged =
+    /^The (description|counterparty|reference) (starts with a character a spreadsheet treats as a formula|contains control characters|contains text-direction or invisible characters|looks like HTML or script|contains a script or data link|reads like an instruction to an assistant|contains a line break)/.exec(
+      message,
+    );
+  if (flagged) {
+    const field = `The ${flagged[1]}`;
+    switch (flagged[2]) {
+      case "starts with a character a spreadsheet treats as a formula":
+        return `${field} starts like a spreadsheet formula. It is kept as plain text.`;
+      case "contains control characters":
+        return `${field} has hidden control characters. It is kept as plain text.`;
+      case "contains text-direction or invisible characters":
+        return `${field} has invisible characters that can hide what it says.`;
+      case "looks like HTML or script":
+      case "contains a script or data link":
+        return `${field} looks like web code. It is only shown as plain text.`;
+      case "reads like an instruction to an assistant":
+        return `${field} reads like an instruction to an AI assistant. Nothing in it is followed.`;
+      default:
+        return `${field} has a line break.`;
+    }
+  }
+  return sentences(message);
+}
+
+/** Text joined with semicolons, made into whole sentences: "a; b" is "A. B." */
+function sentences(text: string): string {
+  return text
+    .split(/;\s+/)
+    .map((part) => part.trim())
+    .filter((part) => part !== "")
+    .map((part) => {
+      const first = part.charAt(0).toUpperCase() + part.slice(1);
+      return /[.!?…]$/.test(first) ? first : `${first}.`;
+    })
+    .join(" ");
+}

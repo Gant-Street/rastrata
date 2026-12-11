@@ -407,3 +407,63 @@ test("a transaction dated after the fiscal calendar posts, and the calendar grow
   await expect(page.getByText("That date is outside your calendar")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("what could not be posted is said by reason, and the list can show just those", async ({
+  page,
+  request,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  // Two transactions in March, drafted, and then March is closed: posting them is refused.
+  const text = "PINE STREET STORAGE";
+  await importCsv(request, "2000", [
+    line(25, `${text} A`, "-95.00"),
+    line(26, `${text} B`, "-45.00"),
+  ]);
+  const listed = await api(request, "inbox.list", { filter: { text } });
+  expect(listed.count).toBe(2);
+  await api(
+    request,
+    "inbox.categorize",
+    { itemIds: listed.items.map((item: { id: string }) => item.id), accountId: "5200" },
+    crypto.randomUUID(),
+  );
+  const plan = await api(
+    request,
+    "periods.prepare",
+    { periodId: "period-03", operation: "close", reason: "Reviewed" },
+    crypto.randomUUID(),
+  );
+  await api(request, "operations.commit", { planId: plan.planId, planHash: plan.planHash });
+  const before = await postedEntries(request);
+
+  await page.goto("/inbox");
+  await view(page, /^Ready to post/).click();
+  await settled(page);
+  await search(page, "pine street");
+  await expect(rows(page)).toHaveCount(2);
+  await page.getByRole("checkbox", { name: "Select every transaction on this page" }).check();
+  await page.getByRole("button", { name: "Post 2 transactions" }).first().click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Post 2 transactions" }).click();
+  const note = page.locator(".rt-inbox-note");
+  // One line for the reason, with the count and the month, and nothing the service wrote for programs.
+  await expect(note).toContainText("2 could not be done.");
+  await expect(note).toContainText(
+    "2 are dated in March 2026, which is closed. Reopen March or change their dates.",
+  );
+  await expect(note).not.toContainText("period-03");
+  expect(await postedEntries(request)).toBe(before);
+
+  // Show these 2: the list holds just them, whatever the search said; Show all puts it back.
+  await search(page, "");
+  await note.getByRole("button", { name: "Show these 2" }).click();
+  await settled(page);
+  await expect(rows(page)).toHaveCount(2);
+  await expect(rows(page).first()).toContainText(text);
+  await expect(rows(page).first()).toContainText("March is closed. Reopen it or change the date.");
+  await expect(page.locator(".rt-inbox-table")).not.toContainText("period-03");
+  await note.getByRole("button", { name: "Show all" }).click();
+  await settled(page);
+  await expect(note.getByRole("button", { name: "Show these 2" })).toBeVisible();
+  expect(errors).toEqual([]);
+});

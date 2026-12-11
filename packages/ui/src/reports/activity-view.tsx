@@ -8,6 +8,7 @@ import { describeRange } from "./period";
 import { ReportContext } from "./report-context";
 import { ReportHero } from "./report-hero";
 import { DateValue } from "../date-value";
+import { scrollEdges } from "../scroll-edges";
 
 /** One account's postings for a range, with the balance before it, a running balance and the balance
  * after: the place every amount on a statement leads to. The balance is carried from the start of
@@ -56,6 +57,7 @@ export function AccountActivityView(props: {
         class="rt-table-scroll"
         tabindex={0}
         aria-label={m().table.scroll(m().activity.tableCaption)}
+        ref={scrollEdges}
       >
         <table class="rt-table rt-ledger rt-ledger-lines">
           <caption data-hidden="">{m().activity.tableCaption}</caption>

@@ -83,7 +83,7 @@ test("the fiscal year is changed in Settings, reviewed first, and is fixed once 
     "October",
   );
   await page.goto("/periods");
-  await page.getByRole("tab", { name: "Fiscal year & history" }).click();
+  await page.getByRole("tab", { name: "Fiscal years" }).click();
   await expect(page.getByText("Each fiscal year starts in October")).toBeVisible();
 
   // One entry fixes it: the choice is gone, and the facts still say October.

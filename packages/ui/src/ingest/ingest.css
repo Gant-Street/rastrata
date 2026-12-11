@@ -241,12 +241,29 @@
   overflow-wrap: anywhere;
 }
 
+/* Show these and Close, side by side, wrapping on a phone. */
+.rt-inbox-note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rt-space-2);
+  margin-block-start: var(--rt-space-2);
+}
+
 .rt-inbox-unmapped li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--rt-space-3);
   padding: var(--rt-space-1) 0;
+}
+
+/* A connected account's last digits, muted in mono after its name, as Banks and cards shows them. */
+.rt-inbox-ending {
+  color: var(--rt-muted);
+  font-family: var(--rt-mono);
+  font-size: 0.85em;
+  font-weight: 400;
 }
 
 .rt-inbox-progress {

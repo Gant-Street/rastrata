@@ -366,6 +366,12 @@
   padding-block: 0.375rem 0;
 }
 
+/* The service's own text under a failure the app had no words for: quiet, and wrapped anywhere. */
+.rt-problem-raw > .rt-details-body {
+  color: var(--rt-muted);
+  overflow-wrap: anywhere;
+}
+
 .rt-details-list {
   container-type: inline-size;
   margin: 0;
@@ -804,6 +810,40 @@
 .rt-account-picker .rt-control .rt-input {
   padding-inline-end: 2.75rem;
   text-overflow: ellipsis;
+}
+
+/* The chosen account's code, muted right after its name, as the list shows it. A layer over the box takes the
+   box's own type and padding (it is an .rt-input too); an unseen copy of the name puts the code where the name
+   ends, and a name too long for the box pushes the code out of sight rather than over its text. */
+.rt-account-picker .rt-control .rt-account-chosen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  min-height: 0;
+  padding-inline-end: 2.75rem;
+  overflow: hidden;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+  white-space: pre;
+  pointer-events: none;
+}
+
+/* One line: a code that does not fit beside the name wraps to a second line, which is cut off, so a code is
+   shown whole or not at all. */
+.rt-account-chosen-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  min-width: 0;
+  max-height: 1.5em;
+  overflow: hidden;
+  line-height: 1.5;
+}
+
+.rt-account-chosen-name {
+  visibility: hidden;
 }
 
 .rt-account-picker .rt-control .rt-button {

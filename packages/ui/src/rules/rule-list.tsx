@@ -11,6 +11,7 @@ import type { RulesLoadState, RuleRow } from "./types";
 import { words } from "./words";
 import { DateValue } from "../date-value";
 import { formatCount } from "../format";
+import { scrollEdges } from "../scroll-edges";
 
 type Direction = "up" | "down";
 
@@ -123,7 +124,7 @@ export function RuleList(props: {
           <p class="rt-sr-only" role="status" aria-live="polite">
             {props.saving ? words.savingOrder : announcement()}
           </p>
-          <div class="rt-table-scroll">
+          <div class="rt-table-scroll" ref={scrollEdges}>
             <table class="rt-table rt-rules-table">
               <caption class="rt-sr-only">{words.listLabel}</caption>
               <thead>

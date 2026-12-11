@@ -38,6 +38,8 @@ export function AcceptBar(props: { count: number; busy?: boolean; onAccept: () =
 export function InboxSelectionBar(props: {
   /** Transactions ticked on this page. */
   pageCount: number;
+  /** Rows shown on this page. Selecting every match is offered once all of them are ticked. */
+  pageRows?: number;
   /** Every transaction matching the filter. */
   matchingCount: number;
   allMatching: boolean;
@@ -105,7 +107,13 @@ export function InboxSelectionBar(props: {
             onClick={props.onRestore}
           />
         </Show>
-        <Show when={!props.allMatching && props.matchingCount > props.pageCount}>
+        <Show
+          when={
+            !props.allMatching &&
+            props.pageCount >= (props.pageRows ?? props.pageCount) &&
+            props.matchingCount > props.pageCount
+          }
+        >
           <Button
             size="sm"
             variant="quiet"
@@ -122,8 +130,15 @@ export function InboxSelectionBar(props: {
 
 /** What an action did, in words, with the reason for every transaction it could not do. It stays until it
  * is dismissed, so a person can read it, and it never says more than the service confirmed. */
-export function InboxNote(props: { note: InboxActionNote; onDismiss: () => void }) {
+export function InboxNote(props: {
+  note: InboxActionNote;
+  onDismiss: () => void;
+  /** Show just the transactions the action could not do, or (`showing`) every transaction again. */
+  onShowFailed?: ((show: boolean) => void) | undefined;
+  showing?: boolean | undefined;
+}) {
   const problem = () => props.note.tone === "problem" || props.note.tone === "error";
+  const failed = () => props.note.failed?.length ?? 0;
   return (
     <div class="rt-inbox-note">
       <Notice title={props.note.title} tone={props.note.tone} role={problem() ? "alert" : "status"}>
@@ -138,7 +153,17 @@ export function InboxNote(props: { note: InboxActionNote; onDismiss: () => void 
             </For>
           </ul>
         </Show>
-        <Button size="sm" variant="quiet" label={words.close} onClick={props.onDismiss} />
+        <div class="rt-inbox-note-actions">
+          <Show when={props.onShowFailed && failed() > 0}>
+            <Button
+              size="sm"
+              variant="secondary"
+              label={props.showing ? words.results.showAll : words.results.showThese(failed())}
+              onClick={() => props.onShowFailed?.(!props.showing)}
+            />
+          </Show>
+          <Button size="sm" variant="quiet" label={words.close} onClick={props.onDismiss} />
+        </div>
       </Notice>
     </div>
   );

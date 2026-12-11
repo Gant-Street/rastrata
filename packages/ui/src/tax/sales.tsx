@@ -11,6 +11,7 @@ import { salesPeriodLabel } from "./logic";
 import type { TaxSalesData, TaxSalesPeriodKind } from "./types";
 import { SAID_BY_THE_CHECKS, TaxWarnings } from "./warnings";
 import { words } from "./words";
+import { scrollEdges } from "../scroll-edges";
 
 /** The periods a sales tax year is read by: the segmented control in the row of choices. */
 export const SALES_PERIODS: readonly SegmentOption<TaxSalesPeriodKind>[] = [
@@ -117,8 +118,9 @@ export function TaxSalesView(props: {
             class="rt-table-scroll"
             tabindex={0}
             aria-label={words.tableScroll(words.salesTitle)}
+            ref={scrollEdges}
           >
-            <table class="rt-table rt-statement rt-tax-salestable">
+            <table class="rt-table rt-statement rt-tax-salestable" data-pinned="">
               <caption class="rt-sr-only">
                 {words.salesTitle}: {formatDateRange(props.data.from, props.data.to)}
               </caption>

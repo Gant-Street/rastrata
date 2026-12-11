@@ -4,6 +4,7 @@ import { formatMoney } from "../format";
 import { accountLabel, sideAmount } from "./labels";
 import type { EntryView } from "./types";
 import { words } from "./words";
+import { scrollEdges } from "../scroll-edges";
 
 /** The entry the balances make, line by line, as the ledger will see it: each account as a debit or
  * a credit, the calculated offset marked as such, and the totals under a double rule. It is the
@@ -20,6 +21,7 @@ export function EntryReview(props: { entry: EntryView }) {
           class="rt-table-scroll"
           tabindex="0"
           aria-label={words.entryCaption(props.entry.date)}
+          ref={scrollEdges}
         >
           <table class="rt-table">
             <caption>{words.entryCaption(props.entry.date)}</caption>

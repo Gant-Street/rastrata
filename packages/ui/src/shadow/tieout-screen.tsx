@@ -1,3 +1,4 @@
+// biome-ignore-all lint/a11y/noRedundantRoles: on a phone each row is laid out as a block, and a table whose elements are not laid out as a table stops being read as one in Safari and older Chromium; the roles are said outright to keep it one
 import { createSignal, createUniqueId, For, onMount, Show, type JSX } from "solid-js";
 import { PageSkeleton } from "../skeleton";
 import { Button, buttonAttrs } from "../button";
@@ -20,6 +21,7 @@ import type {
 import { NoBook } from "./no-book";
 import { xeroWords as words } from "./xero-words";
 import { PageHeader } from "../page-header";
+import { scrollEdges } from "../scroll-edges";
 
 const DASH = "—";
 
@@ -43,7 +45,7 @@ function Amount(props: { value: string | null }): JSX.Element {
 function LinesTable(props: { account: TieoutAccountView; period: string }): JSX.Element {
   const label = () => words.lineCaption(`${props.account.code}, ${props.period}`);
   return (
-    <section class="rt-table-scroll" tabindex="0" aria-label={label()}>
+    <section class="rt-table-scroll" tabindex="0" aria-label={label()} ref={scrollEdges}>
       <table class="rt-table rt-xero-table">
         <caption class="rt-sr-only">{label()}</caption>
         <thead>
@@ -165,33 +167,47 @@ function Period(props: { period: TieoutPeriodView }): JSX.Element {
         </ul>
       </Show>
       <Show when={props.period.accounts.length > 0}>
-        <section class="rt-table-scroll" tabindex="0" aria-label={words.accountsCaption(heading())}>
-          <table class="rt-table rt-xero-table">
+        <section
+          class="rt-table-scroll"
+          tabindex="0"
+          aria-label={words.accountsCaption(heading())}
+          ref={scrollEdges}
+        >
+          {/* On a phone each account is a block (shadow.css, xero.css): its name with the result beside it,
+              then how it was compared and each figure as a label and a value. The roles are said outright
+              because the table is then not laid out as one. */}
+          <table class="rt-table rt-xero-table rt-shadow-stack rt-xero-compared" role="table">
             <caption class="rt-sr-only">{words.accountsCaption(heading())}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{words.colAccount}</th>
-                <th scope="col">{words.colCompared}</th>
-                <th scope="col">{words.colResult}</th>
-                <th scope="col" class="rt-number">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader">
+                  {words.colAccount}
+                </th>
+                <th scope="col" role="columnheader">
+                  {words.colCompared}
+                </th>
+                <th scope="col" role="columnheader">
+                  {words.colResult}
+                </th>
+                <th scope="col" role="columnheader" class="rt-number">
                   {words.colXero}
                 </th>
-                <th scope="col" class="rt-number">
+                <th scope="col" role="columnheader" class="rt-number">
                   {words.colRastrata}
                 </th>
-                <th scope="col" class="rt-number">
+                <th scope="col" role="columnheader" class="rt-number">
                   {words.colDifference}
                 </th>
-                <th scope="col" class="rt-number">
+                <th scope="col" role="columnheader" class="rt-number">
                   {words.colUnexplained}
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               <For each={props.period.accounts}>
                 {(account) => (
-                  <tr data-status={account.status}>
-                    <th scope="row">
+                  <tr role="row" data-status={account.status}>
+                    <th scope="row" role="rowheader">
                       <Show
                         when={differing().includes(account)}
                         fallback={
@@ -215,8 +231,10 @@ function Period(props: { period: TieoutPeriodView }): JSX.Element {
                         </button>
                       </Show>
                     </th>
-                    <td>{words.comparedAs[account.basis]}</td>
-                    <td>
+                    <td role="cell" data-label={words.colCompared}>
+                      {words.comparedAs[account.basis]}
+                    </td>
+                    <td role="cell" class="rt-xero-result">
                       <Show
                         when={account.status === "differs"}
                         fallback={
@@ -238,16 +256,32 @@ function Period(props: { period: TieoutPeriodView }): JSX.Element {
                         <small>{account.explained ? words.explainedYes : words.explainedNo}</small>
                       </Show>
                     </td>
-                    <td class="rt-number">
+                    <td
+                      role="cell"
+                      class="rt-number rt-xero-figure-cell"
+                      data-label={words.colXero}
+                    >
                       <Amount value={account.xero} />
                     </td>
-                    <td class="rt-number">
+                    <td
+                      role="cell"
+                      class="rt-number rt-xero-figure-cell"
+                      data-label={words.colRastrata}
+                    >
                       <Amount value={account.rastrata} />
                     </td>
-                    <td class="rt-number">
+                    <td
+                      role="cell"
+                      class="rt-number rt-xero-figure-cell"
+                      data-label={words.colDifference}
+                    >
                       <Amount value={account.difference} />
                     </td>
-                    <td class="rt-number">
+                    <td
+                      role="cell"
+                      class="rt-number rt-xero-unexplained"
+                      data-label={words.colUnexplained}
+                    >
                       <Amount value={account.status === "differs" ? account.residual : null} />
                     </td>
                   </tr>

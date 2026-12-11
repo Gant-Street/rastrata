@@ -344,8 +344,10 @@ export function createAccountEditing(options: {
           suggestedCode={drawers.suggested()}
           stage={drawers.stage()}
           warnings={drawers.warnings()}
-          problems={drawers.problems()}
-          error={drawers.error()}
+          problems={drawers.createProblems()}
+          faults={drawers.createFaults()}
+          dateWarned={drawers.dateWarned()}
+          error={drawers.createError()}
           uncertain={drawers.pending() !== null}
           onResume={() => void drawers.resume()}
           onSubmit={() => void drawers.submitNew()}

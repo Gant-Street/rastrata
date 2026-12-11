@@ -17,8 +17,25 @@ import { ImportDiagnostics } from "./diagnostics";
 import { ImportLineTable } from "./line-table";
 import { ImportMappingEditor } from "./mapping-editor";
 import { ImportBalanceCheck, ImportSummary } from "./summary";
+import type { ImportFailure } from "./failure";
 import type { ImportMapping, ImportPreviewData, PresetInfo, SampleFilter } from "./types";
 import { words } from "./words";
+
+/** Why a preview could not be had, next to what it is about: the file is blamed only when the file is at
+ * fault, and when asking again may work there is a button that asks again. */
+export function ImportFailureNotice(props: {
+  failure: ImportFailure;
+  onRetry?: (() => void) | undefined;
+}) {
+  return (
+    <Notice title={props.failure.title} tone="error" role="alert">
+      <Show when={props.failure.text}>{(text) => <p>{text()}</p>}</Show>
+      <Show when={props.failure.again && props.onRetry}>
+        <Button variant="secondary" label={words.previewAgain} onClick={() => props.onRetry?.()} />
+      </Show>
+    </Notice>
+  );
+}
 
 /** The page's one decision point, in the order a person needs it: what was found, in one sentence, and the
  * balance check in one line when the file states a balance; what stands in the way, if anything does; the
@@ -31,7 +48,9 @@ export function ImportReview(props: {
   /** A newer preview is being fetched; the figures shown may change. */
   refreshing?: boolean | undefined;
   /** Why the latest preview could not be had, when what is shown is the one before it. */
-  failed?: string | undefined;
+  failed?: ImportFailure | undefined;
+  /** Ask for the preview again, after a failure that asking again may mend. */
+  onRetry?: (() => void) | undefined;
   filter: SampleFilter;
   page: number;
   startOn: string;
@@ -146,9 +165,7 @@ export function ImportReview(props: {
   return (
     <div class="rt-imp-review" aria-busy={props.refreshing ? true : undefined}>
       <Show when={props.failed}>
-        <Notice title={words.previewFailed} tone="error" role="alert">
-          {props.failed}
-        </Notice>
+        {(failure) => <ImportFailureNotice failure={failure()} onRetry={props.onRetry} />}
       </Show>
       <Show when={props.refreshing}>
         <p class="rt-sr-only" role="status">

@@ -42,6 +42,7 @@ import { FileField } from "../file-field";
 import { Ellipsis, FileText, X } from "../icons";
 import { Details } from "../kit";
 import { UiLink } from "../kit/link";
+import { ProblemText } from "../kit/problem-text";
 import { Notice } from "../notice";
 import { FloatingPortal } from "../portal";
 import { PageSkeleton } from "../skeleton";
@@ -51,7 +52,9 @@ import { undoWords } from "../entries/words";
 import { categorizable as canChooseCategory, effectOf, nameOfAccount } from "./category";
 import { parseAmount, withoutSign } from "./cents";
 import { FlagList, instant, proposerName, ReconciledMark, ruleIdOf, StatusChip } from "./parts";
+import { postRefusal } from "./failures";
 import { checkSplit, SplitEditor, type SplitPart } from "./split-editor";
+import { likelyFirst, likelyKind } from "./new-account";
 import type {
   AcceptMode,
   AccountOption,
@@ -523,6 +526,9 @@ export function InboxDetail(props: {
   /** The category chosen on the transaction's own row ("" when none). */
   category?: string;
   onCategory?: (accountId: string) => void;
+  /** Add a category from the field or a part of a split ("New category…"): the host opens its form with
+   * what was typed, and calls `chosen` with the new account's id once it is saved. */
+  onCreateCategory?: ((typed: string, chosen: (accountId: string) => void) => void) | undefined;
   onAccept: (proposalId?: string, allowDuplicate?: boolean) => void;
   onCategorize: (choice: CategorizeChoice) => void;
   onExclude: () => void;
@@ -661,8 +667,13 @@ export function InboxDetail(props: {
     (props.detail?.proposals ?? []).some((proposal) => proposal.kind === "match");
   const again = (proposal: InboxProposalView) =>
     booked() && proposal.kind !== "match" && proposal.kind !== "exclude";
-  const accountsForCategory = () =>
-    props.accounts.filter((account) => account.value !== item()?.ledgerAccountId);
+  // The likely kind first: a purchase sees its expenses before savings and sales.
+  const accountsForCategory = createMemo(() =>
+    likelyFirst(
+      props.accounts.filter((account) => account.value !== item()?.ledgerAccountId),
+      likelyKind(item()?.line.amount ?? "0.00"),
+    ),
+  );
 
   const usingSuggestion = () => {
     const first = top();
@@ -836,7 +847,7 @@ export function InboxDetail(props: {
             <Show when={detail().item.postError}>
               {(message) => (
                 <Notice title={words.postFailed} tone="problem" role="alert">
-                  <bdi>{message()}</bdi>
+                  <ProblemText problem={postRefusal(message(), detail().item.line.date)} />
                 </Notice>
               )}
             </Show>
@@ -974,7 +985,13 @@ export function InboxDetail(props: {
                         accounts={accountsForCategory()}
                         value={effectiveAccountId()}
                         onChange={setAccountId}
-                        hint=""
+                        createLabel={words.newCategory}
+                        noMatchLabel={words.noCategoryCalled}
+                        onCreate={
+                          props.onCreateCategory
+                            ? (typed) => props.onCreateCategory?.(typed, setAccountId)
+                            : undefined
+                        }
                       />
                     }
                   >
@@ -983,6 +1000,7 @@ export function InboxDetail(props: {
                       accounts={accountsForCategory()}
                       parts={parts()}
                       onChange={setParts}
+                      onCreate={props.onCreateCategory}
                     />
                   </Show>
                   <Show when={topReason()}>

@@ -1,6 +1,6 @@
 import { createSignal, type JSX } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { Button, ReverseDialog, type ReverseDialogProps, UiProvider } from "../../src";
+import { Button, dateFault, ReverseDialog, type ReverseDialogProps, UiProvider } from "../../src";
 
 /** The page the application puts the dialog on. */
 function Frame(props: { children: JSX.Element }): JSX.Element {
@@ -27,12 +27,16 @@ type Preview = Partial<
   >
 > & { startDate?: string; startReason?: string };
 
-/** The dialog with a button that opens it again, so Escape and Cancel can be tried. Nothing is sent. */
+/** The dialog with a button that opens it again, so Escape and Cancel can be tried. Nothing is sent. What
+ * the service said stays until the date or the reason is edited; an edit drops it, as the page drops the
+ * plan, and the button goes back to Reverse transaction. */
 function Reversing(props: Preview) {
   const [open, setOpen] = createSignal(true);
   const [date, setDate] = createSignal(props.startDate ?? "2026-03-20");
   const [reason, setReason] = createSignal(props.startReason ?? "");
   const [done, setDone] = createSignal("");
+  const [answered, setAnswered] = createSignal(true);
+  const said = <T,>(value: T, none: T): T => (answered() ? value : none);
   return (
     <Frame>
       {/* Out of the tab order: while the dialog is open the page behind it is hidden from assistive
@@ -53,15 +57,21 @@ function Reversing(props: Preview) {
         entryDate="2026-03-20"
         amount="19.00"
         date={date()}
-        onDate={setDate}
+        onDate={(value) => {
+          setAnswered(false);
+          setDate(value);
+        }}
         reason={reason()}
-        onReason={setReason}
-        dateError={props.dateError}
-        reasonError={props.reasonError}
-        stage={props.stage ?? "compose"}
-        warnings={props.warnings ?? []}
-        problems={props.problems ?? []}
-        error={props.error}
+        onReason={(value) => {
+          setAnswered(false);
+          setReason(value);
+        }}
+        dateError={said(props.dateError, undefined)}
+        reasonError={said(props.reasonError, undefined)}
+        stage={said(props.stage ?? "compose", "compose")}
+        warnings={said(props.warnings ?? [], [])}
+        problems={said(props.problems ?? [], [])}
+        error={said(props.error, undefined)}
         uncertain={props.uncertain}
         onResume={() => {
           setDone("Resumed in this preview.");
@@ -113,13 +123,26 @@ export const WarningsToRead: Story = {
     ],
   },
 };
+/** The date is in a closed month: the date field says so and has the cursor, the reason stays as typed,
+ * and Reverse transaction waits until the date is changed. */
 export const CannotBePosted: Story = {
   args: {
     stage: "review",
     startReason: "Entered twice",
     startDate: "2026-02-10",
+    dateError: dateFault("fiscal_period_admission", "2026-02-10"),
+  },
+};
+/** A refusal the app has no words for: one plain sentence, and the service's own text in a quiet fold. */
+export const RefusedForAnotherReason: Story = {
+  args: {
+    stage: "review",
+    startReason: "Entered twice",
     problems: [
-      "February 2026 is closed (Feb 1 to Feb 28, 2026). Reopen it on Close the books, post the reversal, then close it again.",
+      {
+        text: "This reversal could not be posted. Try again.",
+        raw: "The entry's commodity is not admitted on this account.",
+      },
     ],
   },
 };

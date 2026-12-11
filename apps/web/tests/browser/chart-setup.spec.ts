@@ -782,6 +782,6 @@ test("Close the books asks nothing of months that hold nothing", async ({ page, 
   );
   await expect(page.locator(".rt-close-card")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Close (through )?[A-Z]/ })).toHaveCount(0);
-  await expect(page.getByRole("tab", { name: "Closed months (1)" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Closed months 1" })).toBeVisible();
   await scan(page, "close the books, nothing to close");
 });

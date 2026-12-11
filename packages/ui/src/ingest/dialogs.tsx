@@ -1,4 +1,5 @@
-import { createEffect, createSignal, createUniqueId, For, on, Show } from "solid-js";
+import { createEffect, createSignal, createUniqueId, For, type JSX, on, Show } from "solid-js";
+import type { AccountKind } from "../chart/account-kinds";
 import { AccountPicker } from "../kit/account-picker";
 import { Button } from "../button";
 import { Dialog } from "../dialog";
@@ -7,6 +8,7 @@ import { Notice } from "../notice";
 import { DateField } from "../date-field";
 import { TextArea } from "../text-field";
 import { words } from "./words";
+import { firstDayFor, likelyPlace, sourceName } from "./new-account";
 import type { AcceptMode, AccountOption, InboxSourceView } from "./types";
 
 /** Ask why, then do it. Used to set lines aside and to return them to review: both keep the reason
@@ -114,6 +116,9 @@ export function CategorizeDialog(props: {
   mode?: AcceptMode;
   scope?: string;
   busy?: boolean;
+  /** Add a category from the list ("New category…"): the host opens its form with what was typed, and calls
+   * `chosen` with the new account's id once it is saved, which this then holds. */
+  onCreate?: ((typed: string, chosen: (accountId: string) => void) => void) | undefined;
   onConfirm: (choice: { accountId: string; narration?: string }) => void;
   onClose: () => void;
 }) {
@@ -169,9 +174,13 @@ export function CategorizeDialog(props: {
         accounts={props.accounts}
         value={accountId()}
         onChange={setAccountId}
+        createLabel={words.newCategory}
+        noMatchLabel={words.noCategoryCalled}
+        onCreate={props.onCreate ? (typed) => props.onCreate?.(typed, setAccountId) : undefined}
       />
       <TextArea
         label={words.narration}
+        hint={words.narrationHint}
         rows={2}
         value={narration()}
         onInput={(event) => setNarration(event.currentTarget.value)}
@@ -216,38 +225,109 @@ export function PostDialog(props: {
   );
 }
 
-/** A provider account's chart account and the first date that belongs in the books. */
+/** A connected account as its file names it: what it is, and its last digits muted in mono as Banks and cards
+ * shows them ("Bank account 4417"), never its key. */
+export function SourceNameView(props: {
+  source: Pick<InboxSourceView, "accountKey">;
+}): JSX.Element {
+  const name = () => sourceName(props.source);
+  return (
+    <bdi>
+      {name().name}
+      <Show when={name().ending}>
+        {(ending) => (
+          <>
+            {" "}
+            <span class="rt-inbox-ending">
+              <span class="rt-sr-only">{words.ending} </span>
+              {ending()}
+            </span>
+          </>
+        )}
+      </Show>
+    </bdi>
+  );
+}
+
+/** Where a connected account goes in the books, and the first day that belongs there, asked the way Banks and
+ * cards asks it: the account is chosen already where its name holds the last digits, the list ends with a new
+ * account named as the file names it, and the first day is the day after what that account already holds, or
+ * the day the books start. */
 export function SourceDialog(props: {
   open: boolean;
   source: InboxSourceView | null;
-  /** How the provider account is named to a person. */
+  /** How the provider account is named to a person, once it is in the books. */
   sourceLabel: (source: InboxSourceView) => string;
   accounts: readonly AccountOption[];
+  /** Every connected account: what is already in the account chosen decides the first day. */
+  sources?: readonly InboxSourceView[];
+  /** The day the books start (the cutover date where there is one): the first day of an account nothing
+   * else covers yet. */
+  firstDay?: string | undefined;
   busy?: boolean;
   error?: string;
+  /** Add the account to the books ("New account: Bank account 4417"): the host opens its form with this name
+   * and kind, and calls `chosen` with the new account's id once it is saved, which this then holds. */
+  onCreate?:
+    | ((name: string, kind: AccountKind, chosen: (accountId: string) => void) => void)
+    | undefined;
   onSave: (change: { ledgerAccountId?: string; startOn?: string }) => void;
   onClose: () => void;
 }) {
   const [accountId, setAccountId] = createSignal("");
   const [startOn, setStartOn] = createSignal("");
+  /** The first day was typed: a different account no longer moves it. */
+  const [dayTyped, setDayTyped] = createSignal(false);
+  const offered = () =>
+    props.accounts.filter((account) => account.role === "asset" || account.role === "liability");
+  // An account already in the books keeps the day it has; only one being placed is given a first day.
+  const dayFor = (source: InboxSourceView, account: string) =>
+    source.ledgerAccountId != null
+      ? (source.startOn ?? "")
+      : firstDayFor(source, account, props.sources ?? [], props.firstDay);
   createEffect(
     on(
       () => [props.open, props.source] as const,
       ([open, source]) => {
-        if (open) {
-          setAccountId(source?.ledgerAccountId ?? "");
-          setStartOn(source?.startOn ?? "");
+        if (open && source) {
+          const account = source.ledgerAccountId ?? likelyPlace(source, offered());
+          setAccountId(account);
+          setStartOn(dayFor(source, account));
+          setDayTyped(false);
+        } else if (open) {
+          setAccountId("");
+          setStartOn("");
         }
       },
     ),
   );
+  const choose = (account: string) => {
+    setAccountId(account);
+    const source = props.source;
+    if (source && !dayTyped()) setStartOn(dayFor(source, account));
+  };
+  // The day the books start may arrive after the dialog opened: it is used unless a day was typed.
+  createEffect(
+    on(
+      () => props.firstDay,
+      () => {
+        const source = props.source;
+        if (props.open && source && !dayTyped()) setStartOn(dayFor(source, accountId()));
+      },
+      { defer: true },
+    ),
+  );
   const mapped = () => props.source?.ledgerAccountId != null;
+  const name = () => (props.source ? sourceName(props.source) : undefined);
   return (
     <Dialog
       open={props.open}
       onOpenChange={(open) => !open && props.onClose()}
-      title={words.sourceDialogTitle}
-      description={words.sourceDialogBody}
+      title={
+        !mapped() && name()
+          ? words.sourceDialogTitleFor(name()?.text ?? "")
+          : words.sourceDialogTitle
+      }
       closeLabel={words.close}
       footer={
         <>
@@ -274,7 +354,7 @@ export function SourceDialog(props: {
       <Show when={props.error}>
         <Notice title={props.error ?? ""} tone="error" role="alert" />
       </Show>
-      <Show when={props.source}>
+      <Show when={mapped() ? props.source : undefined}>
         {(source) => (
           <p>
             <strong>
@@ -285,20 +365,28 @@ export function SourceDialog(props: {
       </Show>
       <AccountPicker
         label={words.sourceChartAccount}
-        accounts={props.accounts.filter(
-          (account) => account.role === "asset" || account.role === "liability",
-        )}
+        accounts={offered()}
         value={accountId()}
         disabled={
           mapped() && (props.source?.counts.drafted ?? 0) + (props.source?.counts.posted ?? 0) > 0
         }
-        onChange={setAccountId}
+        onChange={choose}
+        createLabel={(typed) => words.sourceNewAccount(typed || (name()?.text ?? ""))}
+        onCreate={
+          props.onCreate && !mapped()
+            ? (typed) =>
+                props.onCreate?.(typed || (name()?.text ?? ""), name()?.kind ?? "bank", choose)
+            : undefined
+        }
       />
       <DateField
         label={words.sourceStartOn}
         hint={words.sourceStartHint}
         value={startOn()}
-        onChange={(value) => setStartOn(value)}
+        onChange={(value) => {
+          setDayTyped(true);
+          setStartOn(value);
+        }}
       />
     </Dialog>
   );

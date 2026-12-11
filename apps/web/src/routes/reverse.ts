@@ -1,5 +1,12 @@
 import type { PeriodList } from "@rastrata/application/client-contracts";
-import { accountingWords, localToday } from "@rastrata/ui";
+import {
+  accountingWords,
+  dateFault,
+  localToday,
+  type PlainProblem,
+  plainCause,
+  plainProblem,
+} from "@rastrata/ui";
 import { type Accessor, createMemo, createSignal } from "solid-js";
 import { createPostingWorkflow } from "../posting-workflow";
 import { reversalDate } from "./journal-date";
@@ -19,8 +26,10 @@ export const REVERSAL_WORKFLOW = "reversal";
 
 /** Reversing an entry from the list or from its page: the dialog asks for a date and a reason, prepares the
  * reversal and, when the plan has nothing to read, posts it in the same click. A plan with a warning (an
- * account already reconciled) or a problem (a closed period) waits in the dialog for a decision. Every
- * write is retained before it is sent, so a lost reply is resumed and never repeated. */
+ * account already reconciled) or a problem (a closed period) waits in the dialog for a decision, with the
+ * form still open: an edit drops the plan, and the next click prepares the reversal as it now reads. A
+ * date the books refused is said on the date field. Every write is retained before it is sent, so a lost
+ * reply is resumed and never repeated. */
 export function createReverseController(options: {
   periods: Accessor<PeriodList | undefined>;
   /** The entry for a journal id the page knows, so a reversal resumed after a reload can say which entry
@@ -76,9 +85,33 @@ export function createReverseController(options: {
     phase() === "working" ? "working" : workflow.plan() ? "review" : "compose",
   );
   const warnings = () => (workflow.plan()?.warnings ?? []).map((warning) => warning.message);
-  const problems = () => {
+  /** The date the books refused, said on the date field. */
+  const dateRefused = () =>
+    workflow
+      .refusals()
+      .map((problem) => dateFault(problem.code, date()))
+      .find((said) => said !== undefined);
+  const problems = (): PlainProblem[] => {
     const plan = workflow.plan();
-    return plan && !plan.valid ? [...plan.diagnostics] : [];
+    if (!plan || plan.valid) return [];
+    const said = plan.problems
+      .filter((problem) => dateFault(problem.code, date()) === undefined)
+      .map((problem) => plainProblem(problem, { fallback: w.refused }));
+    // A plan that cannot be posted always says why, here or on the date.
+    return said.length === 0 && dateRefused() === undefined ? [{ text: w.refused }] : said;
+  };
+  /** What went wrong when there is no plan to read, in the app's words. A refused date is on its field. */
+  const error = (): string | PlainProblem => {
+    if (workflow.plan() || dateRefused() !== undefined) return "";
+    const failure = workflow.failure();
+    if (failure === null) return workflow.error();
+    if ("cause" in failure) return plainCause(failure.cause, w.refused);
+    const first = failure.problems[0];
+    return first ? plainProblem(first, { fallback: w.refused }) : w.refused;
+  };
+  /** An edit after the service answered is a new reversal: what it said about the old one goes. */
+  const edited = () => {
+    if (workflow.plan() || workflow.failure()) workflow.discard();
   };
 
   /** Open the dialog for an entry. */
@@ -144,10 +177,18 @@ export function createReverseController(options: {
   return {
     target,
     date,
-    setDate,
+    setDate: (value: string) => {
+      edited();
+      setDate(value);
+    },
     reason,
-    setReason,
+    setReason: (value: string) => {
+      edited();
+      setReason(value);
+    },
     errors,
+    /** What the date field says: what was left out, or the date the books refused. */
+    dateError: () => errors().date ?? dateRefused(),
     stage,
     warnings,
     problems,
@@ -160,6 +201,6 @@ export function createReverseController(options: {
     pending: workflow.pending,
     blocked: workflow.blocked,
     /** What went wrong when there is no plan to read. */
-    error: () => (workflow.plan() ? "" : workflow.error()),
+    error,
   };
 }

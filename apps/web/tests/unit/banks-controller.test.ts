@@ -11,6 +11,7 @@ import {
   NEW_ACCOUNT,
   newAccountFor,
   problemWords,
+  SKIP,
   sameAccountCandidates,
 } from "../../src/banks-controller";
 
@@ -54,6 +55,7 @@ const account = (overrides: Partial<BankAccount> = {}): BankAccount => ({
   booking: null,
   lastReceivedAt: null,
   queuedLines: 0,
+  match: null,
   ...overrides,
 });
 
@@ -400,14 +402,16 @@ test("booking sends the choice to the book, has the control plane read at once, 
   expect(await controller.book("fca_checking", "acc_savings", "2026-02-01")).toBe(true);
   expect(calls).toEqual(["book fca_checking acc_savings 2026-02-01", "read wsp_acme"]);
   const view = viewOf(controller.state);
-  expect(view.notice).toContain("Booked");
+  expect(view.notice).toBe("Saved.");
   expect(view.notes).toEqual(["Another source already feeds it."]);
   expect(view.rows[0]?.booking).not.toBeNull();
-  // No first day given: the book's cutover date is used.
+  // No first day given: the book chooses it, and what it says about its own choice is not put on the page.
   const again = harness();
   await again.controller.load();
   await again.controller.book("fca_checking", "acc_checking", "  ");
   expect(again.calls[0]).toBe("book fca_checking acc_checking -");
+  expect(viewOf(again.controller.state).notice).toBe("Saved.");
+  expect(viewOf(again.controller.state).notes).toEqual([]);
 });
 
 test("the account the books would get is named as the bank names it, with its last digits, and is what the account is", () => {
@@ -439,7 +443,7 @@ test("with no account in the books that fits, the bank's own is made and booked 
     "read wsp_acme",
   ]);
   const view = viewOf(controller.state);
-  expect(view.notice).toContain("Booked");
+  expect(view.notice).toBe("Saved.");
   expect(view.notes).toEqual(["Opens on Nov 5, 2026.", "Another source already feeds it."]);
 });
 
@@ -676,4 +680,117 @@ test("changing where an account goes stops the one and starts the other, from th
     "book fca_checking acc_made 2026-03-01",
     "read wsp_acme",
   ]);
+});
+
+test("the same bank account connected again while its earlier connection works asks nothing and is shown once; once that connection stops, it carries on in the same account by itself", async () => {
+  const again = account({
+    id: "fca_again",
+    match: {
+      ledgerAccountId: "acc_checking",
+      ledgerAccount: "1000 Business Checking",
+      reason: "same_account",
+      sameAs: "fca_checking",
+      startOn: "2026-10-19",
+      after: "2026-10-18",
+    },
+    attention: null,
+  });
+  const h = harness({ chart: BANKS_IN_BOOKS, accounts: [booked(), again] });
+  await h.controller.load();
+  const standing = viewOf(h.controller.state).rows.find((row) => row.id === "fca_again");
+  expect(standing?.standby).toBe(true);
+  expect(standing?.carryOn).toBe(false);
+  // For an owner the copy's connection is stopped, the books do not change, and the page says so once.
+  expect(await h.controller.settle()).toBe(1);
+  expect(h.calls).toEqual(["disconnect wsp_acme fca_again"]);
+  expect(viewOf(h.controller.state).notice).toBe(
+    "Test Bank Business Checking 6789 was connected twice, so the extra connection was removed.",
+  );
+  expect(viewOf(h.controller.state).rows.map((row) => row.id)).toEqual(["fca_checking"]);
+  // An administrator may not stop a connection: nothing is done, and the copy is still not shown or asked about.
+  const admin = harness({ role: "admin", chart: BANKS_IN_BOOKS, accounts: [booked(), again] });
+  await admin.controller.load();
+  expect(await admin.controller.settle()).toBe(0);
+  expect(admin.calls).toEqual([]);
+
+  const stopped = harness({
+    chart: BANKS_IN_BOOKS,
+    accounts: [booked({ state: "inactive" }), again],
+  });
+  await stopped.controller.load();
+  const carrying = viewOf(stopped.controller.state).rows.find((row) => row.id === "fca_again");
+  expect(carrying?.standby).toBe(false);
+  expect(carrying?.carryOn).toBe(true);
+  expect(await stopped.controller.settle()).toBe(1);
+  expect(stopped.calls).toEqual(["book fca_again acc_checking -", "read wsp_acme"]);
+  expect(viewOf(stopped.controller.state).notice).toBe("Test Bank is connected again.");
+});
+
+test("the account the book matched from evidence is chosen already, and an account the evidence points to is never added as a new one", async () => {
+  const card = account({
+    id: "fca_card",
+    name: "A. OWNER",
+    last4: "5134",
+    kind: "credit_card",
+    match: {
+      ledgerAccountId: "acc_card",
+      ledgerAccount: "2000 Company Card",
+      reason: "last4",
+      sameAs: null,
+      startOn: "2026-11-12",
+      after: "2026-11-11",
+    },
+  });
+  // The chart marks no account as a card, so nothing would be asked by kind: the match alone keeps it from being added.
+  const h = harness({ chart: CHART, accounts: [card] });
+  await h.controller.load();
+  const row = viewOf(h.controller.state).rows[0];
+  expect(row?.suggested).toBe("acc_card");
+  expect(row?.candidates).toEqual([]);
+  expect(await h.controller.settle()).toBe(0);
+  expect(h.calls).toEqual([]);
+  expect(await h.controller.book("fca_card", row?.suggested ?? "", "")).toBe(true);
+  expect(h.calls).toEqual(["book fca_card acc_card -", "read wsp_acme"]);
+});
+
+test("several answers are saved at once: one booked where the evidence points, one made new, one not brought in, and the page says so once", async () => {
+  const card = (id: string, last4: string, match: BankAccount["match"]) =>
+    account({ id, name: "A. OWNER", last4, kind: "credit_card", match });
+  const h = harness({
+    chart: BANKS_IN_BOOKS,
+    accounts: [
+      card("fca_a", "5134", {
+        ledgerAccountId: "acc_card",
+        ledgerAccount: "2000 Company Card",
+        reason: "last4",
+        sameAs: null,
+        startOn: "2026-11-12",
+        after: "2026-11-11",
+      }),
+      card("fca_b", "3441", null),
+      card("fca_c", "9999", null),
+    ],
+  });
+  await h.controller.load();
+  const first = viewOf(h.controller.state).rows[0] as BankRow;
+  expect(first).toMatchObject({ reason: "last4", startsOn: "2026-11-12", after: "2026-11-11" });
+  expect(
+    await h.controller.save([
+      { account: "fca_a", choice: "acc_card" },
+      { account: "fca_b", choice: NEW_ACCOUNT },
+      { account: "fca_c", choice: SKIP },
+      { account: "fca_d", choice: "" },
+    ]),
+  ).toBe(true);
+  expect(h.calls).toEqual([
+    "book fca_a acc_card -",
+    "create fca_b card A. OWNER 3441",
+    "book fca_b acc_made -",
+    "disconnect wsp_acme fca_c",
+    "read wsp_acme",
+  ]);
+  const view = viewOf(h.controller.state);
+  expect(view.notice).toBe("Saved.");
+  // What the book says about a first day it chose itself stays off the page; the made account's own warning is kept.
+  expect(view.notes).toEqual(["Opens on Nov 5, 2026."]);
 });

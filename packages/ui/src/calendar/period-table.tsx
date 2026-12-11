@@ -6,6 +6,7 @@ import { Status } from "../notice";
 import type { PeriodView } from "./types";
 import { words } from "./words";
 import { formatDateRange } from "../format";
+import { scrollEdges } from "../scroll-edges";
 
 /** The id of a period's action button, so a screen can return focus to it when a review closes. */
 export const periodActionId = (periodId: string): string => `rt-cal-act-${periodId}`;
@@ -31,6 +32,7 @@ export function PeriodTable(props: {
         class="rt-table-scroll rt-cal-scroll"
         tabindex="0"
         aria-label={`${words.periodsOf(props.fiscalYear)}, scroll horizontally on narrow screens`}
+        ref={scrollEdges}
       >
         <table class="rt-table rt-cal-table">
           <caption class="rt-sr-only">{words.periodsOf(props.fiscalYear)}</caption>

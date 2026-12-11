@@ -73,6 +73,13 @@ reachable through Secure MCP Tunnel; follow the
 After registration, `--app-id` binds the package to that actual connection instead
 of bundling the local URL. Registration IDs and credentials are not committed.
 
+To build the hosted OpenAI Plugins Directory archive targeting `https://app.rastrata.com/mcp`
+with OAuth 2.1 CIMD, icons, curated remote skill, and review test cases:
+
+```sh
+bun run --cwd apps/mcp package:plugin --out /tmp/rastrata-remote-plugin --remote [--demo-url https://...]
+```
+
 The skill is also available as a read tool, MCP resource, prompt and the
 `io.modelcontextprotocol/skills` discovery extension. Tools-only clients can read
 the guide without implementing the extension. ChatGPT's imported skills are static

@@ -151,7 +151,7 @@ test("reads reached together share one request, and a read that is abandoned sto
     client.read("accounts.list", {}, { signal: stop.signal }),
   ];
   stop.abort();
-  await expect(all[2]).rejects.toThrow("could not be read");
+  await expect(all[2]).rejects.toThrow("could not be reached");
   world.release();
   expect(await all[0]).toEqual({ name: "accounts.list", n: 0 });
   expect(await all[1]).toEqual({ name: "accounts.list", n: 0 });
@@ -251,7 +251,7 @@ test("an asking again that fails lets go of what was held: the next read asks, a
   up = false;
   expect(await client.read("periods.list", {})).toEqual({ n: 1 });
   await settled();
-  await expect(client.read("periods.list", {})).rejects.toThrow("could not be read");
+  await expect(client.read("periods.list", {})).rejects.toThrow("could not be reached");
   expect(asked).toHaveLength(3);
 });
 

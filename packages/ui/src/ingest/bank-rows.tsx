@@ -156,17 +156,22 @@ function BankRow(props: {
           <Show when={reported()}>
             {(said) => (
               <span class="rt-bank-row-said">
-                {stripe()
-                  ? words.stripeSays
-                  : tile().kind === "card"
-                    ? words.cardSays
-                    : words.bankSays}{" "}
+                {tile().statementSource === "reconciliation"
+                  ? words.reconciledTo
+                  : tile().statementSource === "statement"
+                    ? words.statementBalance
+                    : stripe()
+                      ? words.stripeSays
+                      : tile().kind === "card"
+                        ? words.cardSays
+                        : words.bankSays}{" "}
                 <Money value={said()} />
                 <Show when={tile().statementAsOf}>
                   {(when) => (
                     <>
                       {" "}
-                      {words.asOf} {formatDate(when())}
+                      {(tile().statementSource ?? "feed") === "feed" ? words.asOf : words.on}{" "}
+                      {formatDate(when())}
                     </>
                   )}
                 </Show>

@@ -1,5 +1,5 @@
 import type { ApplicationInputs, ApplicationOutputs } from "@rastrata/application/client-contracts";
-import type { ImportSampleFilter } from "@rastrata/ui";
+import { type ImportFailure, type ImportSampleFilter, previewFailure } from "@rastrata/ui";
 import { batch, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
 import { ApplicationRequestError, type BrowserApplicationClient } from "../../application-client";
 import { refuseFile, type UploadReceipt, uploadStatement } from "./upload";
@@ -54,7 +54,7 @@ export function createImportController(client: BrowserApplicationClient) {
   const [saveError, setSaveError] = createSignal("");
   /** The last preview that was read, kept while a newer one is fetched so nothing flashes away. */
   const [shown, setShown] = createSignal<Preview | null>(null);
-  const [failed, setFailed] = createSignal("");
+  const [failed, setFailed] = createSignal<ImportFailure | null>(null);
   /** Additional statements waiting in a multi-file drop queue (processed one by one). */
   const [queue, setQueue] = createSignal<readonly File[]>([]);
   const [queueTotal, setQueueTotal] = createSignal(0);
@@ -86,33 +86,34 @@ export function createImportController(client: BrowserApplicationClient) {
    * resource, so a slow preview never suspends the router's boundary and takes the focus. */
   const [previewing, setPreviewing] = createSignal(false);
   let latestPreview = 0;
-  createEffect(
-    on(request, (input) => {
-      const mine = ++latestPreview;
-      if (!input) {
-        setPreviewing(false);
-        return;
-      }
-      setPreviewing(true);
-      client
-        .read("import.preview", input)
-        .then(
-          (data) => {
-            if (mine === latestPreview)
-              batch(() => {
-                setShown(data);
-                setFailed("");
-              });
-          },
-          (cause) => {
-            if (mine === latestPreview) setFailed(messageOf(cause, "The file could not be read."));
-          },
-        )
-        .finally(() => {
-          if (mine === latestPreview) setPreviewing(false);
-        });
-    }),
-  );
+  const askPreview = (input: PreviewInput | null) => {
+    const mine = ++latestPreview;
+    if (!input) {
+      setPreviewing(false);
+      return;
+    }
+    setPreviewing(true);
+    client
+      .read("import.preview", input)
+      .then(
+        (data) => {
+          if (mine === latestPreview)
+            batch(() => {
+              setShown(data);
+              setFailed(null);
+            });
+        },
+        (cause) => {
+          if (mine === latestPreview) setFailed(previewFailure(cause));
+        },
+      )
+      .finally(() => {
+        if (mine === latestPreview) setPreviewing(false);
+      });
+  };
+  createEffect(on(request, askPreview));
+  /** Ask for the same preview again, after a failure that asking again may mend. */
+  const retryPreview = () => askPreview(request());
   const refreshing = () => previewing() && shown() !== null;
 
   /** A change to how the file is read starts the sample again from its first page. */
@@ -133,7 +134,7 @@ export function createImportController(client: BrowserApplicationClient) {
       setFilterRaw("all");
       setPage(1);
       setShown(null);
-      setFailed("");
+      setFailed(null);
       setSaved("");
       setSaveError("");
       setProfileName("");
@@ -353,6 +354,7 @@ export function createImportController(client: BrowserApplicationClient) {
     clearQueue,
     shown,
     failed,
+    retryPreview,
     refreshing,
     loadingFirst: () => previewing() && shown() === null && request() !== null,
     filter,
