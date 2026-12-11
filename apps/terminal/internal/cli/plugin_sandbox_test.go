@@ -370,6 +370,7 @@ func TestPluginReadablePathsFollowOnlyGenuinePackageLinks(t *testing.T) {
 }
 
 func TestSeatbeltProfileDeniesByDefault(t *testing.T) {
+	requireUnixPaths(t)
 	profile := seatbeltProfile(pluginSandboxSpec{
 		Bun:        "/opt/bun/bin/bun",
 		Dir:        "/plugins/demo",
@@ -398,6 +399,7 @@ func TestSeatbeltProfileDeniesByDefault(t *testing.T) {
 }
 
 func TestBwrapArgsGiveThePluginNoNetworkOfItsOwn(t *testing.T) {
+	requireUnixPaths(t)
 	args := bwrapArgs(pluginSandboxSpec{
 		Bun:          "/home/owner/.bun/bin/bun",
 		TempDir:      "/tmp/rastrata-plugin-1",
@@ -443,5 +445,14 @@ func TestPluginAutoInstallsOnlyWithoutNodeModules(t *testing.T) {
 	}
 	if pluginAutoInstalls(plugin) {
 		t.Fatalf("a plugin with node_modules above it is not auto-installed")
+	}
+}
+
+// requireUnixPaths skips a test of the macOS and Linux sandboxes' settings, which are written with
+// Unix paths, on Windows, where there is no sandbox and paths are joined with backslashes.
+func requireUnixPaths(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("the sandbox settings are for macOS and Linux")
 	}
 }
