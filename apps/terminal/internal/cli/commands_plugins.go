@@ -892,7 +892,7 @@ SOFTWARE.
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@gantstreet/rastrata-plugin-sdk": "^0.1.0"
+    "@gantstreet/rastrata-plugin-sdk": "^0.3.0"
   },
   "scripts": {
     "test": "bun test",
