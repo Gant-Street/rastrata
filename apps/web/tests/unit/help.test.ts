@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { helpHref, helpPages } from "../../src/routes/help/pages";
+import { helpHref, helpPages, helpTopicHref } from "../../src/routes/help/pages";
 import {
   type HelpAudience,
   type HelpTopic,
@@ -77,6 +77,7 @@ describe("the manifest", () => {
       "how-to/install-rastrata.md",
       "how-to/connect-your-bank-through-simplefin.md",
       "how-to/back-up-and-restore.md",
+      "how-to/restore-a-backup.md",
       "how-to/develop-repository.md",
       "how-to/operate-production-ledger.md",
     ])
@@ -219,7 +220,7 @@ describe("what Help says", () => {
       [
         // An installed copy came with the guide these name.
         "installed back-up-and-restore: install-rastrata.md",
-        "installed back-up-and-restore: install-rastrata.md",
+        "installed restore-a-backup: install-rastrata.md",
         "installed your-first-month: ../how-to/install-rastrata.md",
       ].sort(),
     );
@@ -369,6 +370,8 @@ describe("the topic of each page", () => {
     // A topic these readers do not have is not offered: the list is.
     expect(helpHref("/settings/backups", "", "hosted")).toBe("https://rastrata.com/help/");
     expect(helpHref("/settings/backups", "", "installed")).toBe("/help/back-up-and-restore");
+    // The Backups page's "How to restore" opens its own topic.
+    expect(helpTopicHref("restore-a-backup", "installed")).toBe("/help/restore-a-backup");
     // The same address is each reader's own document.
     expect(topicFor("connect-stripe", "hosted")?.file).toBe(
       "how-to/connect-stripe-in-a-hosted-workspace.md",

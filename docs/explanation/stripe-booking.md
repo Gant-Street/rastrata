@@ -30,7 +30,7 @@ Keeping one entry per payout rather than one per charge also keeps the ledger co
 
 ## Account mapping
 
-Rastrata maps Stripe activity to eight chart roles. The online business template tags these accounts automatically, or you can assign custom accounts in **Settings → Stripe**.
+Rastrata maps Stripe activity to eight chart roles. The online business template tags these accounts automatically. Where your chart has no account for a role, Rastrata makes one with a plain name rather than ask, and you can change where any role goes on the Stripe settings page.
 
 | Role | Account type | Purpose |
 | --- | --- | --- |
@@ -43,7 +43,7 @@ Rastrata maps Stripe activity to eight chart roles. The online business template
 | Other Stripe adjustments (`stripe.adjustments`) | Expense or income | Optional account for reserves, top-ups, and miscellaneous adjustments |
 | Stripe balance (`stripe.balance`) | Asset | Account used for manual payouts that require manual categorization |
 
-If a required role has no active account (or maps ambiguously), Rastrata pauses syncing and prompts you to select the account instead of guessing.
+Stripe, Stripe sales, Stripe fees and Stripe payouts on the way are made the first time Stripe is read, and Sales tax collected, Disputes and Other Stripe adjustments the first time a payout needs one. Refunds are booked against sales unless you choose an account for them. Making an account posts nothing. If an account Stripe uses is closed or deleted, Rastrata stops reading and asks where that money goes now, because the account was your choice.
 
 ## Example payout entry
 

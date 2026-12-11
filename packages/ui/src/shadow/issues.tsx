@@ -1,4 +1,6 @@
 import { For, Show } from "solid-js";
+import { buttonAttrs } from "../button";
+import { UiLink } from "../kit/link";
 import { Notice } from "../notice";
 import { balanceInputId } from "./labels";
 import type { IssueView } from "./types";
@@ -30,6 +32,18 @@ function Items(props: { issues: readonly IssueView[] }) {
                 </a>
               )}
             </Show>
+            <Show when={issue.action}>
+              {(action) => (
+                <span class="rt-shadow-issue-action">
+                  <UiLink
+                    {...buttonAttrs({ variant: "secondary", size: "sm" })}
+                    href={action().href}
+                  >
+                    {action().label}
+                  </UiLink>
+                </span>
+              )}
+            </Show>
           </li>
         )}
       </For>
@@ -37,30 +51,33 @@ function Items(props: { issues: readonly IssueView[] }) {
   );
 }
 
-/** What a review found, grouped by how much it matters: errors stop the entry, warnings ask a
- * person to look, notes only explain. An error that names an account links to its field, so the
- * fix is one keystroke away. All text is data from the service or from a file, shown as text. */
-export function IssueList(props: { issues: readonly IssueView[] }) {
+/** What a review found that a person acts on: errors stop the entry, and an error that names an account links to
+ * its field, so the fix is one keystroke away; warnings ask a person to look, each with a button to what it is
+ * about when there is one. A note that only explains is not shown: the entry already says it (the offset is its own
+ * line). `only` shows one kind, where a screen puts errors by the balances and warnings by the entry. All text is
+ * data from the service or from a file, shown as text. */
+export function IssueList(props: {
+  issues: readonly IssueView[];
+  only?: "error" | "warning" | undefined;
+}) {
   const of = (severity: IssueView["severity"]) =>
-    props.issues.filter((issue) => issue.severity === severity);
+    props.only !== undefined && props.only !== severity
+      ? []
+      : props.issues.filter((issue) => issue.severity === severity);
   return (
-    <div class="rt-shadow-issue-groups">
-      <Show when={of("error").length > 0}>
-        <Notice title={words.errorsTitle} tone="error" role="alert">
-          <Items issues={of("error")} />
-        </Notice>
-      </Show>
-      <Show when={of("warning").length > 0}>
-        <Notice title={words.warningsTitle} tone="review">
-          <Items issues={of("warning")} />
-        </Notice>
-      </Show>
-      <Show when={of("info").length > 0}>
-        <section class="rt-shadow-notes" aria-label={words.notesTitle}>
-          <h3>{words.notesTitle}</h3>
-          <Items issues={of("info")} />
-        </section>
-      </Show>
-    </div>
+    <Show when={of("error").length > 0 || of("warning").length > 0}>
+      <div class="rt-shadow-issue-groups">
+        <Show when={of("error").length > 0}>
+          <Notice title={words.errorsTitle} tone="error" role="alert">
+            <Items issues={of("error")} />
+          </Notice>
+        </Show>
+        <Show when={of("warning").length > 0}>
+          <Notice title={words.warningsTitle} tone="review">
+            <Items issues={of("warning")} />
+          </Notice>
+        </Show>
+      </div>
+    </Show>
   );
 }

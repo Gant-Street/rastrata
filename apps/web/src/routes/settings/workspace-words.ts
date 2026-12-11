@@ -1,7 +1,7 @@
 /** The words of the two blocks about the workspace itself, at the foot of Business (workspace.tsx): Export
  * your books, and the danger zone. */
 export const workspaceWords = {
-  failed: "The business could not be read",
+  failed: "We could not load your business",
   retry: "Try again",
   exportEyebrow: "Export",
   exportBody: "Everything in your books as one file you can keep and open without Rastrata.",

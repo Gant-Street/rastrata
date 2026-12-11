@@ -1,4 +1,5 @@
 import { createMemo, createUniqueId, For, type JSX, Show } from "solid-js";
+import { Button } from "../button";
 import { formatCount, formatFiguresInText, moneyDifference } from "../format";
 import { EmptyState } from "../kit";
 import { Money } from "../money";
@@ -12,9 +13,13 @@ import { AmbiguousTable, NoPayeeTable, Part, PayeeTable, UnnamedTable } from "./
 import type { PayeeReportData, PayeeSubject, PayeeUnnamedView, PayeeWarningView } from "./types";
 import { words } from "./words";
 
-/** The warnings the service attached. The one about the bank's text is said in the words of the screen;
- * any other is shown as the service wrote it. */
-function Warnings(props: { warnings: readonly PayeeWarningView[] }): JSX.Element {
+/** The warnings the service attached. The one about the bank's text is said in the words of the screen, as a
+ * fact with the one thing to do about it, which is to read the report again; any other is shown as the
+ * service wrote it. */
+function Warnings(props: {
+  warnings: readonly PayeeWarningView[];
+  onReload?: (() => void) | undefined;
+}): JSX.Element {
   return (
     <Show when={props.warnings.length > 0}>
       <div class="rt-report-warnings">
@@ -28,8 +33,16 @@ function Warnings(props: { warnings: readonly PayeeWarningView[] }): JSX.Element
                 </Notice>
               }
             >
-              <Notice title={words.warningInboxTitle} tone="attention" role="status">
+              <Notice title={words.warningInboxTitle} tone="calm" role="status">
                 <p>{words.warningInboxBody}</p>
+                <Show when={props.onReload}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    label={words.retry}
+                    onClick={() => props.onReload?.()}
+                  />
+                </Show>
               </Notice>
             </Show>
           )}
@@ -112,11 +125,13 @@ function Proof(props: {
   data: PayeeReportData;
   proof: ReturnType<typeof proofOf>;
   where: "head" | "foot";
+  onReload?: (() => void) | undefined;
 }): JSX.Element {
   const result = {
     holds: words.tieHolds,
     broken: words.tieBroken,
     brokenBody: words.tieBrokenBody,
+    offBy: words.tieOffBy,
   };
   return (
     <Show when={!props.proof.holds === (props.where === "head")}>
@@ -135,6 +150,16 @@ function Proof(props: {
           difference={props.proof.expensesDifference}
           result={result}
         />
+        <Show when={!props.proof.holds && props.onReload}>
+          <p class="rt-payees-sheetactions rt-report-no-print">
+            <Button
+              variant="secondary"
+              size="sm"
+              label={words.reload}
+              onClick={() => props.onReload?.()}
+            />
+          </p>
+        </Show>
       </div>
     </Show>
   );
@@ -153,6 +178,10 @@ export function PayeesReportView(props: {
   /** Start changing the name or words of a payee, by its id. */
   onChange: (payeeId: string) => void;
   onPage: (page: number) => void;
+  /** Another page of the texts not named yet. */
+  onUnnamedPage: (page: number) => void;
+  /** Read the report again: offered when the bank's text could not be read, or the figures do not add up. */
+  onReload?: (() => void) | undefined;
   /** The report is being read again; what is shown stays until the new figures arrive. */
   busy?: boolean | undefined;
 }): JSX.Element {
@@ -161,19 +190,26 @@ export function PayeesReportView(props: {
   const empty = () => props.data.totals.transactions === 0;
   const proof = createMemo(() => proofOf(props.data));
   const noPayee = () =>
-    props.data.noPayee.byHand.transactions + props.data.noPayee.noBankText.transactions;
+    props.data.noPayee.byHand.transactions +
+    props.data.noPayee.noBankText.transactions +
+    props.data.noPayee.madeByBooks.reduce((sum, made) => sum + made.transactions, 0) +
+    props.data.noPayee.madeByBooksRest.transactions;
   const paged = () => props.data.rowCount > props.data.pageSize;
+  const unnamedPaged = () => props.data.unnamedCount > props.data.unnamedPageSize;
   return (
     <ReportBusy busy={props.busy ?? false}>
       <div class="rt-report rt-payees">
+        {/* The page's own title names the report, so the line under the controls says only whose books,
+            which dates and which basis, as the statements' does. */}
         <ReportContext
           title={words.reportTitle}
           period={period()}
           basis={props.data.basis}
           bookName={props.bookName}
           headingId={headingId}
+          hideTitle
         />
-        <Warnings warnings={props.data.warnings} />
+        <Warnings warnings={props.data.warnings} onReload={props.onReload} />
         <Show
           when={!empty()}
           fallback={
@@ -183,7 +219,7 @@ export function PayeesReportView(props: {
           }
         >
           <Summary data={props.data} holds={proof().holds} />
-          <Proof data={props.data} proof={proof()} where="head" />
+          <Proof data={props.data} proof={proof()} where="head" onReload={props.onReload} />
 
           <Part title={words.payeesTitle} marker="payees">
             <Show
@@ -213,7 +249,7 @@ export function PayeesReportView(props: {
 
           {/* A part is on the page when something is in it: a book whose every transaction has a payee
               has no "Not named yet". */}
-          <Show when={props.data.unnamed.length > 0 || props.data.unnamedRest.groups > 0}>
+          <Show when={props.data.unnamedCount > 0}>
             <Part title={words.unnamedTitle} intro={words.unnamedIntro} marker="unnamed">
               <Show when={props.data.unnamed.length > 0}>
                 <UnnamedTable
@@ -222,15 +258,18 @@ export function PayeesReportView(props: {
                   onOpen={props.onOpen}
                 />
               </Show>
-              <Show when={props.data.unnamedRest.groups > 0}>
-                <p class="rt-hint" role="status" data-facts>
-                  {words.unnamedRest(
-                    props.data.unnamedRest.groups,
-                    props.data.unnamedRest.received,
-                    props.data.unnamedRest.spent,
-                    props.data.unnamedRest.transactions,
-                  )}
-                </p>
+              <Show when={unnamedPaged()}>
+                <div class="rt-payees-pager rt-report-no-print">
+                  <Pager
+                    count={props.data.unnamedCount}
+                    page={props.data.unnamedPage}
+                    pageSize={props.data.unnamedPageSize}
+                    onPageChange={props.onUnnamedPage}
+                  />
+                  <span class="rt-hint">
+                    {words.unnamedShown(props.data.unnamed.length, props.data.unnamedCount)}
+                  </span>
+                </div>
               </Show>
             </Part>
           </Show>
@@ -254,12 +293,21 @@ export function PayeesReportView(props: {
           </Show>
 
           <Show when={noPayee() > 0}>
-            <Part title={words.noPayeeTitle} intro={words.noPayeeIntro} marker="no-payee">
+            <Part title={words.noPayeeTitle} marker="no-payee">
               <NoPayeeTable
                 byHand={props.data.noPayee.byHand}
                 noBankText={props.data.noPayee.noBankText}
+                madeByBooks={props.data.noPayee.madeByBooks}
                 onOpen={props.onOpen}
               />
+              <Show when={props.data.noPayee.madeByBooksRest.groups > 0}>
+                <p class="rt-hint" role="status">
+                  {words.madeRest(
+                    props.data.noPayee.madeByBooksRest.groups,
+                    props.data.noPayee.madeByBooksRest.transactions,
+                  )}
+                </p>
+              </Show>
             </Part>
           </Show>
 

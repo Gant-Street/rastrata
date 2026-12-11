@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -45,7 +47,7 @@ func init() {
 	Register(Command{Name: "plugin token-create", Local: true, Summary: "Plugins: create a least-privilege rsp_ token bound strictly to one plugin (shown once) <id> --label TEXT [--expires-in-days N]", Run: runPluginTokenCreate})
 	Register(Command{Name: "plugin token-list", Local: true, Summary: "Plugins: list plugin rsp_ tokens and their status without revealing secrets [<id>]", Run: runPluginTokenList})
 	Register(Command{Name: "plugin token-revoke", Local: true, Summary: "Plugins: revoke a plugin rsp_ token immediately <token-id> [--reason TEXT]", Run: runPluginTokenRevoke})
-	Register(Command{Name: "plugin sync", Summary: "Plugins: run a plugin out-of-process with stripped env, preview with --dry-run, or push to Rastrata <dir> [--dry-run] [--file PATH] [--token-env VAR] [--book-currency USD] [--time-zone UTC] [--cursor C] [--config K=V,...]", Run: runPluginSync})
+	Register(Command{Name: "plugin sync", Summary: "Plugins: run a plugin in a sandbox, reaching only its approved domains; preview with --dry-run, or push to Rastrata <dir> [--dry-run] [--file PATH] [--token-env VAR] [--book-currency USD] [--time-zone UTC] [--cursor C] [--config K=V,...]", Run: runPluginSync})
 }
 
 var (
@@ -533,14 +535,16 @@ try {
   let fixtures;
   const filePath = process.env.RASTRATA_PLUGIN_FILE;
   if (filePath) {
-    const ext = extname(filePath).toLowerCase();
+    // The file's own name, which can differ from the path the plugin is given in a sandbox.
+    const fileName = process.env.RASTRATA_PLUGIN_FILE_NAME || basename(filePath);
+    const ext = extname(fileName).toLowerCase();
     const mediaType =
       ext === ".csv" ? "text/csv" :
       ext === ".tsv" ? "text/tab-separated-values" :
       ext === ".json" ? "application/json" :
       ext === ".ofx" || ext === ".qfx" ? "application/x-ofx" :
       "application/octet-stream";
-    fixtures = [{ bytes: new Uint8Array(readFileSync(filePath)), mediaType, name: basename(filePath) }];
+    fixtures = [{ bytes: new Uint8Array(readFileSync(filePath)), mediaType, name: fileName }];
   }
 
   const result = await runPluginSync(plugin, {
@@ -657,20 +661,32 @@ func runPluginSync(r Runner, ctx context.Context, o Options, c *api.Client) int 
 
 	dryRun := o.Flags["dry-run"] == "true"
 	pluginToken := ""
+	// pluginTokenGiven is a plugin token from --token-env or RASTRATA_PLUGIN_TOKEN, rather than the
+	// command's own credential.
+	pluginTokenGiven := false
 	if !dryRun {
 		if varName, given := o.Flags["token-env"]; given {
 			pluginToken = strings.TrimSpace(os.Getenv(varName))
 			if pluginToken == "" {
 				return r.localError(o, "credentials_missing", "Environment variable "+varName+" is empty; export your rsp_ plugin token first.", 2)
 			}
+			pluginTokenGiven = true
 		} else if envTok := strings.TrimSpace(os.Getenv("RASTRATA_PLUGIN_TOKEN")); envTok != "" {
 			pluginToken = envTok
+			pluginTokenGiven = true
 		} else if c != nil && c.Credential != "" {
 			pluginToken = c.Credential
 		}
 		if strings.HasPrefix(pluginToken, "rso_") {
 			fmt.Fprintf(r.Diagnostics, "Note: syncing with an owner key. For least privilege, create a plugin-scoped token with: rastrata plugin token-create %s --label \"Local sync\"\n", manifest.ID)
 		}
+	} else if varName, given := o.Flags["token-env"]; given {
+		// A dry run sends nothing to Rastrata, but asks it, if it can, which domains were approved.
+		pluginToken = strings.TrimSpace(os.Getenv(varName))
+		pluginTokenGiven = pluginToken != ""
+	} else if envTok := strings.TrimSpace(os.Getenv("RASTRATA_PLUGIN_TOKEN")); envTok != "" {
+		pluginToken = envTok
+		pluginTokenGiven = true
 	}
 
 	bunPath, err := exec.LookPath("bun")
@@ -687,47 +703,134 @@ func runPluginSync(r Runner, ctx context.Context, o Options, c *api.Client) int 
 		tz = "UTC"
 	}
 
+	endpoint := o.Endpoint
+	bookID := o.BookID
+	if c != nil {
+		endpoint = c.Endpoint
+		bookID = c.BookID
+	}
+	var upstream *url.URL
+	if parsed, err := url.Parse(endpoint); err == nil && parsed.Scheme != "" && parsed.Host != "" {
+		upstream = parsed
+	} else if !dryRun {
+		return r.localError(o, "invalid_input", "plugin sync needs the Rastrata endpoint; set it with --endpoint or rastrata connect", 2)
+	}
+
+	// Every request the plugin makes leaves through egress: to the provider only at the domains the
+	// owner approved, and to Rastrata only as this plugin, with a token the plugin never sees.
+	reachable := append([]string{}, manifest.Domains...)
+	if pluginAutoInstalls(dir) {
+		reachable = append(reachable, pluginAutoInstallRegistry)
+	}
+	egress := newPluginEgress(manifest.ID, bookID, reachable, upstream, pluginToken, dryRun)
+	ask := egress.approval
+	if !pluginTokenGiven && c != nil {
+		ask = clientPluginApproval(c, manifest.ID)
+	}
+	if code, message, exit := checkPluginApproval(ctx, ask, manifest, o.Args[2], dryRun); code != "" {
+		return r.localError(o, code, message, exit)
+	}
+
+	sandbox, sandboxProgram, sandboxNote := choosePluginSandbox(ctx)
+	tempDir, err := os.MkdirTemp("", "rastrata-plugin-")
+	if err != nil {
+		return r.localError(o, "plugin_sync_failed", "Could not create a temporary folder for the plugin: "+err.Error(), 4)
+	}
+	defer os.RemoveAll(tempDir)
+	if real, err := filepath.EvalSymlinks(tempDir); err == nil {
+		tempDir = real
+	}
+	spec := pluginSandboxSpec{Bun: bunPath, Dir: dir, InputFile: inputFile, TempDir: tempDir}
+	if sandbox != pluginSandboxNone {
+		if real, err := filepath.EvalSymlinks(bunPath); err == nil {
+			spec.Bun = real
+		}
+		spec.Readable = pluginReadablePaths(dir)
+	}
+	if sandbox == pluginSandboxBwrap {
+		if spec.Relay, err = os.Executable(); err == nil {
+			spec.Relay, err = filepath.EvalSymlinks(spec.Relay)
+		}
+		if err != nil {
+			return r.localError(o, "plugin_sync_failed", "Could not find this program to relay the plugin's network: "+err.Error(), 4)
+		}
+	}
+	var listener net.Listener
+	proxyPort := 0
+	if sandbox == pluginSandboxBwrap {
+		spec.EgressSocket = filepath.Join(tempDir, "egress.sock")
+		listener, err = net.Listen("unix", spec.EgressSocket)
+		proxyPort = pluginRelayPort
+	} else {
+		listener, err = net.Listen("tcp", "127.0.0.1:0")
+		if err == nil {
+			proxyPort = listener.Addr().(*net.TCPAddr).Port
+			spec.EgressPort = proxyPort
+		}
+	}
+	if err != nil {
+		return r.localError(o, "plugin_sync_failed", "Could not start the plugin's network proxy: "+err.Error(), 4)
+	}
+	egress.start(listener)
+	defer egress.close()
+	cmd, childDir, childInput := pluginSandboxCommand(ctx, sandbox, sandboxProgram, spec, pluginSyncRunnerJS)
+	proxyURL := pluginLoopbackURL(proxyPort)
+
 	// Out-of-process isolation: pass ONLY the minimum stripped environment to the plugin subprocess.
-	childEnv := append(strippedBaseEnv(),
-		"RASTRATA_PLUGIN_ENTRY="+entry,
+	childEnv := strippedBaseEnv()
+	if sandbox != pluginSandboxNone {
+		// Home and temporary files are the sandbox's own folder.
+		kept := childEnv[:0]
+		for _, entry := range childEnv {
+			if !strings.HasPrefix(entry, "HOME=") && !strings.HasPrefix(entry, "TMPDIR=") {
+				kept = append(kept, entry)
+			}
+		}
+		childEnv = append(kept, "HOME="+tempDir, "TMPDIR="+tempDir)
+	}
+	childEnv = append(childEnv,
+		"RASTRATA_PLUGIN_ENTRY="+filepath.Join(childDir, strings.TrimPrefix(entry, dir+string(filepath.Separator))),
 		"RASTRATA_PLUGIN_AUTH_KIND="+manifest.AuthKind,
 		"RASTRATA_PLUGIN_AUTH_SECRET="+secret,
 		"RASTRATA_PLUGIN_CONFIG_JSON="+string(configJSON),
 		"RASTRATA_PLUGIN_CURRENCY="+currency,
 		"RASTRATA_PLUGIN_TZ="+tz,
 	)
+	childEnv = append(childEnv, pluginProxyEnv(proxyURL)...)
 	if dryRun {
 		childEnv = append(childEnv, "RASTRATA_PLUGIN_DRY_RUN=1")
 	} else {
-		endpoint := o.Endpoint
-		bookID := o.BookID
-		if c != nil {
-			endpoint = c.Endpoint
-			bookID = c.BookID
-		}
 		childEnv = append(childEnv,
 			"RASTRATA_PLUGIN_DRY_RUN=0",
-			"RASTRATA_API_URL="+endpoint,
+			"RASTRATA_API_URL="+proxyURL,
 			"RASTRATA_BOOK_ID="+bookID,
 		)
-		if pluginToken != "" {
-			childEnv = append(childEnv, "RASTRATA_PLUGIN_TOKEN="+pluginToken)
-		}
 	}
 	if cursor, given := o.Flags["cursor"]; given {
 		childEnv = append(childEnv, "RASTRATA_PLUGIN_CURSOR="+cursor)
 	}
 	if inputFile != "" {
-		childEnv = append(childEnv, "RASTRATA_PLUGIN_FILE="+inputFile)
+		childEnv = append(childEnv,
+			"RASTRATA_PLUGIN_FILE="+childInput,
+			"RASTRATA_PLUGIN_FILE_NAME="+filepath.Base(inputFile),
+		)
 	}
+	childEnv = append(childEnv, pluginChildEnvHook...)
 
-	cmd := exec.CommandContext(ctx, bunPath, "-e", pluginSyncRunnerJS)
-	cmd.Dir = dir
 	cmd.Env = childEnv
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
+	runErr := cmd.Run()
+	egress.close()
+	if sandboxNote != "" {
+		fmt.Fprintf(r.Diagnostics, "Note: %s\n", sandboxNote)
+	}
+	blocked := egress.blockedHosts()
+	if len(blocked) > 0 {
+		fmt.Fprintf(r.Diagnostics, "Rastrata blocked the plugin from reaching %s: not approved for %s.\n", strings.Join(blocked, ", "), manifest.Name)
+	}
+	if err := runErr; err != nil {
 		msg := strings.TrimSpace(stderr.String())
 		if msg == "" {
 			msg = err.Error()

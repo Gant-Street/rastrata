@@ -4,16 +4,25 @@ import {
   hasErrors,
   keyLength,
   keyOf,
+  likelyPayee,
   nameFormValues,
   nameFromWords,
   parseWords,
   payeeFormValues,
+  payeeNamed,
   saveFields,
   testSentences,
+  whatChanged,
   whoWrote,
+  wordsAddedTo,
   wouldRefuse,
 } from "../src/payees/logic";
-import type { PayeeTallyView, PayeeTestData, PayeeView } from "../src/payees/types";
+import type {
+  PayeeTallyView,
+  PayeeTestData,
+  PayeeVersionView,
+  PayeeView,
+} from "../src/payees/types";
 import { words } from "../src/payees/words";
 
 const nothing: PayeeTallyView = { received: "0.00", spent: "0.00", transactions: 0 };
@@ -92,6 +101,53 @@ describe("the words a person types", () => {
   });
 });
 
+describe("a payee the person already has", () => {
+  const payee = (name: string, wordsOf: readonly string[] = [], retired = false) => ({
+    name,
+    words: wordsOf,
+    retired,
+  });
+  const have = [
+    payee("Blue Bottle Coffee", ["blue bottle cafe"]),
+    payee("Amazon", ["amazon com"]),
+    payee("Amazon Web Services", ["aws"]),
+    payee("Studio Space Co", ["studio space"], true),
+  ];
+
+  test("is the one whose name is the name typed, whatever the capitals and punctuation", () => {
+    expect(payeeNamed("blue bottle coffee", have)?.name).toBe("Blue Bottle Coffee");
+    expect(payeeNamed("  Blue Bottle, Coffee ", have)?.name).toBe("Blue Bottle Coffee");
+    expect(payeeNamed("Blue Bottle", have)).toBeUndefined();
+    expect(payeeNamed("", have)).toBeUndefined();
+    expect(payeeNamed("***", have)).toBeUndefined();
+  });
+
+  test("is offered for a bank text when exactly one name and the text's words start the same, word for word", () => {
+    expect(likelyPayee("blue bottle", have)?.name).toBe("Blue Bottle Coffee");
+    expect(likelyPayee("blue bottle coffee", have)?.name).toBe("Blue Bottle Coffee");
+    expect(likelyPayee("amazon mktplace", have)?.name).toBe("Amazon");
+    // Part of a word is not a word.
+    expect(likelyPayee("blue bot", have)).toBeUndefined();
+    // Two payees that both start that way are a guess.
+    expect(likelyPayee("amazon", have)).toBeUndefined();
+    // A retired payee is not offered, nor anything for words too short to tell.
+    expect(likelyPayee("studio space rent", have)).toBeUndefined();
+    expect(likelyPayee("", have)).toBeUndefined();
+    expect(nameFormValues("blue bottle", have).name).toBe("Blue Bottle Coffee");
+    expect(nameFormValues("chipotle", have).name).toBe("Chipotle");
+  });
+
+  test("gets the words typed after its own, each once", () => {
+    expect(
+      wordsAddedTo(
+        payee("Blue Bottle Coffee", ["blue bottle cafe"]),
+        "Blue Bottle\nblue bottle cafe;blue  bottle",
+      ),
+    ).toEqual(["blue bottle cafe", "Blue Bottle"]);
+    expect(wordsAddedTo(payee("Uber"), "")).toEqual([]);
+  });
+});
+
 describe("what is wrong with a form before it is sent", () => {
   const form = (name: string, text: string) => ({ name, words: text, note: "", retired: false });
 
@@ -104,6 +160,9 @@ describe("what is wrong with a form before it is sent", () => {
     expect(formErrors(form("Stripe", ""), false)).toEqual({});
     expect(formErrors(form("   ", "stripe"), false)).toEqual({ name: words.nameRequired });
     expect(hasErrors(formErrors(form("Stripe", "stripe"), true))).toBe(false);
+    // The payee of a check is set on the check: a name is all it needs.
+    expect(formErrors(form("Dunmore Law", ""), true, true)).toEqual({});
+    expect(formErrors(form("", ""), true, true)).toEqual({ name: words.nameRequired });
   });
 
   test("words are held to the service's limits so the form can say so first", () => {
@@ -188,7 +247,7 @@ describe("what some words would find, said in order of what a person needs to kn
       "1 transaction matches more than one payee equally now. These words would settle it.",
       "1 transaction is an entry with no bank text to tell it apart by.",
       "1 transaction that belongs to this payee now would no longer, because the words changed.",
-      "2 transactions match these words as well as Amazon and AWS. They would be given to none of them. Make one set of words longer.",
+      "2 transactions also match Amazon and AWS, so they go to none of them. Add a word to tell them apart.",
       "3 transactions contain these words but stay with Blue Bottle Coffee Roasters, whose words are longer.",
     ]);
     // What moves away from another payee, what is lost and what is tied are for a person to weigh.
@@ -200,6 +259,36 @@ describe("what some words would find, said in order of what a person needs to kn
     expect(said[0]?.text).toBe("These words find 2 transactions: 300.00 received.");
     const both = testSentences({ ...test0, matches: tally("12.00", 3, "300.00") });
     expect(both[0]?.text).toBe("These words find 3 transactions: 12.00 spent and 300.00 received.");
+  });
+});
+
+describe("what a version changed", () => {
+  const version = (patch: Partial<PayeeVersionView> = {}): PayeeVersionView => ({
+    version: 1,
+    name: "Stripe",
+    words: ["stripe"],
+    note: "",
+    retired: false,
+    recordedAt: "2026-03-10T10:00:00.000Z",
+    principal: "owner",
+    via: "payees.save",
+    ...patch,
+  });
+
+  test("is said in a sentence, and the first one made the payee", () => {
+    expect(whatChanged(version(), undefined)).toBe("Created.");
+    expect(whatChanged(version({ via: "migration" }), undefined)).toBe(
+      "Created from your 1099 vendors.",
+    );
+    expect(whatChanged(version({ name: "Stripe" }), version({ name: "Stripe Inc" }))).toBe(
+      "Renamed from Stripe Inc.",
+    );
+    expect(
+      whatChanged(version({ words: ["stripe", "stripe payments"], note: "Shop" }), version()),
+    ).toBe("Changed the words and the note.");
+    expect(whatChanged(version({ retired: true }), version())).toBe("Retired.");
+    expect(whatChanged(version(), version({ retired: true }))).toBe("No longer retired.");
+    expect(whatChanged(version(), version())).toBe("Saved with no changes.");
   });
 });
 

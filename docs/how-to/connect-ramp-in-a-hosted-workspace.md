@@ -18,9 +18,11 @@ If you self-host Rastrata or prefer a private Ramp Developer App key, install th
    - `business:read`: business name and identifier.
 3. Ramp redirects you back to Rastrata.
 
-## 2. Select your credit card account
+## 2. Say where your Ramp transactions go
 
-Select the liability account in your chart of accounts that tracks your Ramp card balance (for example, **Ramp Corporate Card**) and click **Save account**. Rastrata starts importing cleared transactions and receipts immediately.
+Rastrata asks once where your Ramp transactions go in your books, with the answer chosen already: the card account named for Ramp, or your only card account. When your books have no card account, the answer is a new one, **Ramp card**, which Rastrata makes for you when you save. When two card accounts could be it, nothing is chosen and you pick. Press **Save**, and Rastrata starts importing cleared transactions and receipts immediately.
+
+Afterwards the account shows where Ramp goes in your books and how many of its transactions wait for review; the number opens them. **Change account in books**, in its menu, asks again.
 
 ## 3. Review and post
 

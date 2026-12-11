@@ -160,6 +160,21 @@ const live = await runPluginSync(plugin, {
 console.log(live.totals);
 ```
 
+## Where your plugin runs
+
+`rastrata plugin sync` runs your plugin in a sandbox on macOS and Linux. Write it as you would anyway and it runs the
+same:
+
+- It can read its own folder, its installed packages (including ones linked from a workspace or with `bun link`),
+  and the file passed with `--file`. It can write only a temporary folder (`os.tmpdir()`), which is deleted afterward.
+- It reaches the network only through `ctx.http`, at the hosts in `manifest.domains`. Adding a domain in an update
+  means the owner has to install the plugin again to approve it.
+- It never receives a Rastrata token: the command adds that itself when it passes on your plugin's pushes and
+  uploads.
+- If its folder has no `node_modules` (nobody ran `bun install`), Bun installs its packages from the npm registry as
+  it runs, as it always has: the sandbox lets it reach `registry.npmjs.org` for that, and keeps Bun's download cache
+  in the temporary folder.
+
 ## Official reference plugin
 
 - [`packages/plugin-stripe`](../plugin-stripe): MIT `LedgerEvent` + clearing plugin (A2X payout summary, Stripe Tax / Checkout / Invoice support, `coveredBy` evidence, 1-to-1 bank deposit clearing).

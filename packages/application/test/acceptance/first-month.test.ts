@@ -39,6 +39,7 @@ import {
   BANK_AND_CARD,
   RENAMED,
   type Row,
+  MADE_STRIPE_ACCOUNT,
   STRIPE_ACCOUNT,
   aprilFileOpening,
   booked,
@@ -582,7 +583,7 @@ describe("the founder's first month: March 2026, a one-person online business, c
   step(
     "c. Stripe: one summary journal per payout, its transactions covered, the deposits matched",
     async () => {
-      const oracle = payoutEntries(w.scenario);
+      const oracle = payoutEntries(w.scenario, MADE_STRIPE_ACCOUNT);
       expect(oracle.map((p) => p.label)).toEqual(["P1", "P2", "P3", "P4", "P5", "P6"]);
       // The oracle's own tie-out: what Stripe says each payout was is what its transactions net to.
       for (const payout of oracle)
@@ -629,42 +630,33 @@ describe("the founder's first month: March 2026, a one-person online business, c
       }
       expect((await w.ok("inbox.summary")).counts.covered).toBe(covered.length);
 
-      // P2 holds an adjustment, which the chart has no account for yet: shown, not guessed.
-      const p2 = oracle.find((p) => p.label === "P2") as (typeof oracle)[number];
-      const p2Item = payoutItems.find((i) => i.line.providerId === p2.id) as Json;
-      expect(p2Item.proposalCount).toBe(0);
+      // P2 holds an adjustment, which the chart has no account for: Rastrata made one with a plain name when that
+      // payout first needed it, and asked nothing (until 2026-12-11 the payout waited for the founder to add it).
       const status = await w.ok("stripe.status");
       expect(status.held.adjustments).toBe(1);
-      expect(sync.run.notes.join(" ")).toMatch(/adjustments account/);
-
-      // The founder adds the account at the date the Accounts screen suggests, and tags it with the role key.
-      const when = (await w.ok("accounts.list")).suggestedEffectiveOn;
-      expect(when).toBe("2026-03-01"); // the day after the latest entry (the opening balances, 2026-02-28)
-      const prepared = await w.ok("accounts.prepareCreate", {
-        code: STRIPE_ACCOUNT["stripe.adjustments"],
-        name: "Other Stripe adjustments",
+      expect(sync.run.notes.join(" ")).toMatch(/booked to other Stripe adjustments/);
+      const made = (await w.ok("accounts.list")).accounts.find(
+        (a: Json) => a.name === "Other Stripe adjustments",
+      ) as Json;
+      expect(made).toMatchObject({
+        id: MADE_STRIPE_ACCOUNT["stripe.adjustments"],
+        code: MADE_STRIPE_ACCOUNT["stripe.adjustments"],
         role: "expense",
-        effectiveOn: when,
+        openedOn: "2026-03-01",
       });
-      expect(prepared.valid).toBe(true);
-      const created = await w.ok("operations.commit", {
-        planId: prepared.planId,
-        planHash: prepared.planHash,
+      expect(made.tags.roleKey).toBe("stripe.adjustments");
+      expect(status.roles.find((r: Json) => r.role === "stripe.adjustments")).toMatchObject({
+        state: "chosen",
+        accountId: made.id,
+        removed: false,
       });
-      expect(created.disposition).toBe("committed");
+      // The founder gives it the tax line it belongs on, which is a choice about taxes and not about Stripe.
       const tagged = await w.ok("accounts.setTags", {
-        accountId: STRIPE_ACCOUNT["stripe.adjustments"],
-        effectiveOn: when,
-        tags: { roleKey: "stripe.adjustments", taxLine: "scheduleC.line27b" },
+        accountId: made.id,
+        effectiveOn: made.openedOn,
+        tags: { taxLine: "scheduleC.line27b" },
       });
       expect(tagged.changed).toBe(true);
-      expect(
-        (await w.ok("stripe.status")).roles.find((r: Json) => r.role === "stripe.adjustments"),
-      ).toMatchObject({
-        state: "tagged",
-        code: STRIPE_ACCOUNT["stripe.adjustments"],
-      });
-
       // Each payout is proposed as one entry whose legs are exactly the oracle's, and add up to the
       // payout amount on Payouts in transit and to nothing overall.
       for (const payout of oracle) {
@@ -882,7 +874,7 @@ describe("the founder's first month: March 2026, a one-person online business, c
     "e. the Inbox: accept, categorize, split, exclude, post; the classifier's turn; provenance",
     async () => {
       const rows = bookedRows();
-      const oracle = payoutEntries(w.scenario);
+      const oracle = payoutEntries(w.scenario, MADE_STRIPE_ACCOUNT);
       const get = async (row: Row) =>
         (await w.ok("inbox.get", { itemId: (itemOf.get(row) as Json).id })).item as Json;
       const equal = rows.filter(
@@ -1212,7 +1204,7 @@ describe("the founder's first month: March 2026, a one-person online business, c
   step("f. reconcile every account to its statement at exactly 0.00", async () => {
     const rows = bookedRows();
     const personal = rows.find(({ row }) => "personal" in row.dest) as (typeof rows)[number];
-    const oracle = payoutEntries(w.scenario);
+    const oracle = payoutEntries(w.scenario, MADE_STRIPE_ACCOUNT);
     const files = { chase: CHASE, rho: rho(), card: CARD };
     const march = (await w.ok("periods.list")).periods.find((p: Json) => p.startsOn === MONTH.from);
     const unreconciled = async (): Promise<Map<string, string>> => {
@@ -1456,7 +1448,7 @@ describe("the founder's first month: March 2026, a one-person online business, c
 
   // =============================================================================================
   step("g. profit and loss, balance sheet, cash flow and the CSV export, to the cent", async () => {
-    const oracle = payoutEntries(w.scenario);
+    const oracle = payoutEntries(w.scenario, MADE_STRIPE_ACCOUNT);
     const ledger = expectedLedger({ chase: CHASE, rho: rho(), card: CARD }, oracle);
     const figures = profitLoss(ledger);
     const report = await w.ok("reports.get", { from: MONTH.from, asOf: MONTH.to });
@@ -1599,18 +1591,20 @@ describe("the founder's first month: March 2026, a one-person online business, c
   step(
     "h. back up and prove it, close the month, back up again, export, restart",
     async () => {
-      const oracle = payoutEntries(w.scenario);
+      const oracle = payoutEntries(w.scenario, MADE_STRIPE_ACCOUNT);
       const ledger = expectedLedger({ chase: CHASE, rho: rho(), card: CARD }, oracle);
       const liveJournals = (await allJournals(w)).length;
       const march = (await w.ok("periods.list")).periods.find(
         (p: Json) => p.startsOn === MONTH.from,
       );
 
-      // Reconciled, the only thing in the way of closing is a backup that has been proved.
+      // Reconciled, nothing stands in the way of closing: no backup has been made, and a close never
+      // waits on one or asks for one (rulings, 2026-12-10).
       const asked = await w.ok("cutover.checklist");
-      expect(asked.verdict.state).toBe("not_yet");
-      expect(asked.verdict.blocking.map((b: Json) => b.code)).toEqual(["no_verified_backup"]);
-      expect(asked.verdict.attention.map((b: Json) => b.code)).toContain("drill_never_run");
+      expect(asked.verdict).toMatchObject({ state: "ready", blocking: [] });
+      expect(
+        [...asked.verdict.blocking, ...asked.verdict.attention].map((b: Json) => b.section),
+      ).not.toContain("backups");
 
       // A backup is a whole copy of the book, taken while it is in use; the file on disk is the one the
       // record describes (its SHA-256 is computed here, not read back), and it holds no secret.
@@ -1667,7 +1661,7 @@ describe("the founder's first month: March 2026, a one-person online business, c
       expect(status.latestVerified.id).toBe(first.backup.id);
       expect(status.warnings.filter((x: Json) => x.tone === "error")).toEqual([]);
 
-      // Now nothing blocks the close, and the checklist says so.
+      // Backed up and proved, nothing blocks the close still, and the checklist says so.
       const ready = await w.ok("cutover.checklist");
       expect(ready.verdict).toMatchObject({ state: "ready", blocking: [] });
       seen.readyAttention = ready.verdict.attention.map((b: Json) => b.code);
@@ -1757,7 +1751,7 @@ describe("the founder's first month: March 2026, a one-person online business, c
       const afterProof = await w.ok("backup.status");
       expect(afterProof.latestVerified.id).toBe(second.backup.id);
       expect(afterProof.lastDrill).toMatchObject({ passed: true, backupId: second.backup.id });
-      // The checklist (now about April, which has not ended) no longer says a drill was never run.
+      // The checklist (now about April, which has not ended) says nothing about a drill.
       expect(
         (await w.ok("cutover.checklist")).verdict.attention.map((b: Json) => b.code),
       ).not.toContain("drill_never_run");
@@ -2114,7 +2108,7 @@ describe("known issues", () => {
     const flow = await w.ok("reports.cashFlow", { from: MONTH.from, asOf: MONTH.to });
     const ledger = expectedLedger(
       { chase: CHASE, rho: rho(), card: CARD },
-      payoutEntries(w.scenario),
+      payoutEntries(w.scenario, MADE_STRIPE_ACCOUNT),
     );
     const opening = cents(OPENING["1000"] as string) + cents(OPENING["1010"] as string);
     const closingCash = CASH_CODES.reduce((sum, code) => sum + (ledger.get(code) ?? 0n), 0n);

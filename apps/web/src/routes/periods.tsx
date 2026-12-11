@@ -28,7 +28,6 @@ import {
   CloseYear,
   defaultCalendarYear,
   formatDate,
-  Money,
   monthRange,
   type NoteLinks,
   Notice,
@@ -76,7 +75,6 @@ function leftLinks(): CloseLinks {
     inbox: first("/inbox"),
     opening: first("/opening"),
     stripe: first("/accounts/stripe", "/settings/stripe", "/stripe"),
-    backups: first("/settings/backups", "/settings/backup", "/backups"),
   };
 }
 
@@ -297,6 +295,28 @@ export function PeriodsPage() {
       return { period: first, read: { state: "checking" } };
     return { period: first, read: checklists.read(first.id) };
   }, null);
+  /** The latest month cannot close yet, so the card is about an earlier one: its name, for the line that says
+   * months close in order. Only once the latest has been read, so the line never flashes while it is checked. */
+  const fellBack = () => {
+    const shown = card();
+    const last = targets().last;
+    if (!shown || !last || shown.period.id === last.id) return undefined;
+    const latest = checklists.read(last.id);
+    return latest.state === "ready" || latest.state === "failed" ? shown.period.label : undefined;
+  };
+  /** The scheduled entries due through the card's month, as the card's one line about them. */
+  const due = () => {
+    const value = schedules.value();
+    if (!value || value.dueCount <= 0) return null;
+    return {
+      count: value.dueCount,
+      amount: value.dueAmount,
+      mayPost: mayPostSchedules(),
+      posting: postingSchedules(),
+      onPost: () => void postDueSchedules(),
+      schedulesHref: "/schedules",
+    };
+  };
   const cardState = () => {
     const state = card()?.read.state;
     return state === "ready" || state === "failed" ? state : "checking";
@@ -550,42 +570,6 @@ export function PeriodsPage() {
                     </Notice>
                   )}
                 </Show>
-                <Show when={(schedules.value()?.dueCount ?? 0) > 0 ? schedules.value() : undefined}>
-                  {(due) => (
-                    <section class="rt-schedules-due" aria-label="Due scheduled entries">
-                      <div class="rt-schedules-due-left">
-                        <span class="rt-schedules-due-cell" aria-hidden="true">
-                          {due().dueCount}
-                        </span>
-                        <p class="rt-schedules-due-text">
-                          {due().dueCount === 1
-                            ? "1 scheduled entry is due ("
-                            : `${due().dueCount} scheduled entries are due (`}
-                          <Money value={due().dueAmount} /> {due().currency}).
-                        </p>
-                      </div>
-                      <div class="rt-schedule-actions-bar">
-                        <Show when={mayPostSchedules()}>
-                          <Button
-                            variant="primary"
-                            size="sm"
-                            label={postingSchedules() ? "Posting…" : "Post scheduled entries"}
-                            disabled={postingSchedules()}
-                            onClick={() => void postDueSchedules()}
-                          />
-                        </Show>
-                        <AppLink
-                          class="rt-button"
-                          data-variant="secondary"
-                          data-size="sm"
-                          href="/schedules"
-                        >
-                          Open schedules
-                        </AppLink>
-                      </div>
-                    </section>
-                  )}
-                </Show>
                 <Show when={schedulesError()}>
                   {(problem) => (
                     <Notice title={words.schedulesFailedTitle} tone="problem" role="alert">
@@ -615,6 +599,9 @@ export function PeriodsPage() {
                           variance={cardVariance()}
                           closing={running()}
                           blocked={changes.blocked() || running()}
+                          blockedReason={changes.retained() ? w.lastChange : undefined}
+                          inOrder={fellBack()}
+                          due={due()}
                           mayClose={mayClose()}
                           stopped={stopped()}
                           buttonId={CLOSE_BUTTON_ID}
@@ -684,6 +671,7 @@ export function PeriodsPage() {
                   onYear={setChosen}
                   onChanged={() => list.reload()}
                   onBack={closeYearEnd}
+                  links={links}
                 />
               </>
             )}

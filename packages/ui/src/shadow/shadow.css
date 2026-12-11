@@ -479,3 +479,58 @@
     font-size: 1rem;
   }
 }
+
+/* ---- Opening balances in two steps ----------------------------------------------------------------- */
+
+/* A step's body is one sheet: the start date and its accounts, then the balances, then the one button. */
+.rt-shadow-stepbody {
+  gap: var(--rt-space-5);
+}
+
+.rt-shadow-start,
+.rt-shadow-part {
+  display: grid;
+  gap: var(--rt-space-3);
+  min-width: 0;
+}
+
+.rt-shadow-start {
+  max-width: 48rem;
+}
+
+/* Under a ticked account, what the date does to its statements: a sentence a line. */
+.rt-shadow-effect {
+  display: block;
+}
+
+/* A warning's way to look at what it is about sits under its sentence. */
+.rt-shadow-issue-action {
+  display: block;
+  margin-top: var(--rt-space-2);
+}
+
+.rt-shadow-source-kind {
+  display: block;
+  font-weight: 400;
+  color: var(--rt-muted);
+}
+
+a.rt-shadow-menu-link,
+a.rt-shadow-menu-link:hover,
+a.rt-shadow-menu-link:visited {
+  text-decoration: none;
+  color: inherit;
+}
+
+/* Nothing in a step runs past its sheet: the warning, the entry and its table stay inside on a phone. */
+.rt-shadow-stepbody > *,
+.rt-shadow-posted > * {
+  min-width: 0;
+}
+
+/* The one sentence over the balances: what to type, for which day. It is the step's instruction, not a hint. */
+.rt-shadow-instruction {
+  margin-top: var(--rt-space-3);
+  padding-top: var(--rt-space-4);
+  border-top: 1px solid var(--rt-divider);
+}

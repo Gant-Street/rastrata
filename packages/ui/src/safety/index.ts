@@ -1,8 +1,6 @@
 // Components for this lane. Export them here; the package index re-exports this file.
-export { BackupActions } from "./actions";
 export { CheckList } from "./checks";
-export { ExportSection, RestoreHelp } from "./export-section";
-export { BackupFacts } from "./facts";
+export { ExportSection } from "./export-section";
 export {
   countText as safetyCount,
   durationText,
@@ -10,9 +8,13 @@ export {
   percent,
   relativeTime,
   sizeText,
+  spokenDuration,
+  untilTime,
 } from "./format";
+export { backupHealth, type BackupHealth, type HealthLine, type HealthTone } from "./health";
 export { BackupJobProgress } from "./job";
 export { BackupResult } from "./result";
+export { scheduleItems, scheduleOf, withSchedule } from "./schedule";
 export { BackupSettingsForm, type SettingsFormState } from "./settings-form";
 export { BackupSummary, overallTone, type SummaryState } from "./summary";
 export { BackupTable } from "./table";

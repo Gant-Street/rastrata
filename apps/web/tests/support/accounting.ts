@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /** What a spec does on the accounting screens, said once: the row of the Transactions list that says
  * some text, and reversing its transaction (the menu at the end of the row, then the dialog). When a
@@ -23,25 +23,6 @@ export async function chooseRadio(scope: Page | Locator, name: string | RegExp):
   const radio = scope.getByRole("radio", { name });
   if (!(await radio.isChecked())) await radio.locator("xpath=ancestor::label[1]").click();
   await expect(radio).toBeChecked();
-}
-
-/** A backup that has been taken and checked, as the Close the books checklist asks for before a month can
- * close ("Verify a backup"): the service answers each of the two with a job, and asking again with the same
- * operation id reads it until it is done. */
-export async function takeVerifiedBackup(request: APIRequestContext): Promise<void> {
-  for (const name of ["backup.create", "backup.verify"] as const) {
-    const operationId = crypto.randomUUID();
-    for (let attempt = 0; attempt < 240; attempt += 1) {
-      const response = await request.post(`/v1/${name}`, {
-        data: { version: "rastrata-application-v1", bookId: "local-book", input: {}, operationId },
-      });
-      expect(response.ok(), `${name}: ${await response.text()}`).toBe(true);
-      const job = (await response.json()).data as { state: string };
-      if (job.state === "done") break;
-      expect(job.state, `${name} did not finish`).toBe("running");
-      await new Promise((resolve) => setTimeout(resolve, 500));
-    }
-  }
 }
 
 /** The row of the Transactions list that says `text`. */

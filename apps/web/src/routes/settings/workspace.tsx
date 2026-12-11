@@ -35,7 +35,7 @@ function openWorkspace(account: Account) {
   );
 }
 
-/** "The workspace could not be read", with the way to read it again. */
+/** "We could not load your business", with the way to load it again. */
 function Unread(props: { readonly error: unknown; readonly onRetry: () => void }) {
   return (
     <Notice title={words.failed} tone="problem" role="alert">

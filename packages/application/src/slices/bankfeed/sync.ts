@@ -88,7 +88,7 @@ export const DEFAULT_BUDGET_SECONDS = 6;
 /** A listing made this recently is not asked for again by the next call of the same sync. */
 const LISTING_FRESH_MS = 30 * 60 * 1000;
 const RATE_PAUSE =
-  "The Bridge said Rastrata is asking too often. Rastrata has stopped asking for 24 hours so the Bridge does not disable its access.";
+  "SimpleFIN Bridge said Rastrata is asking too often. Rastrata has stopped asking for 24 hours so SimpleFIN Bridge does not disable its access.";
 
 /** One sync at a time per book: two at once would race on the cursors and spend the quota twice. */
 function claim(service: ApplicationService): () => void {
@@ -116,7 +116,7 @@ export function readAccess(service: ApplicationService): AccessUrl {
   if (read === null)
     throw new ApplicationError(
       "bankfeed_not_connected",
-      "The bank feed is not connected. Create a setup token at the SimpleFIN Bridge and connect first.",
+      "Your bank is not connected. Create a setup token at SimpleFIN Bridge and connect first.",
       409,
     );
   if (isCredentialProblem(read))
@@ -266,7 +266,7 @@ async function execute(
     if (links.length === 0)
       throw new ApplicationError(
         "bankfeed_account_not_linked",
-        "That Bridge account is not linked to a chart account, so it is never fetched. Link it first.",
+        "That account has no place in your books yet, so it is never read. Choose where it goes first.",
         404,
       );
   }
@@ -407,7 +407,7 @@ async function execute(
       if (row === null || !row.listed || row.support !== "ok" || key === null) {
         const message =
           row === null || !row.listed
-            ? "The Bridge no longer lists this account, so nothing was read."
+            ? "SimpleFIN Bridge no longer lists this account, so nothing was read."
             : "This account cannot be read (its id or currency cannot be used).";
         store.recordSync(link.accountId, {
           at: runtime.now(),
@@ -429,7 +429,7 @@ async function execute(
     }
     if (links.length === 0 && input.accountId === undefined)
       totals.notes.push(
-        "No Bridge account is linked to a chart account yet, so nothing was read. Link an account first.",
+        "No account has a place in your books yet, so nothing was read. Choose where an account goes first.",
       );
 
     // ---- 3. How it ended -----------------------------------------------------------------------
@@ -442,7 +442,7 @@ async function execute(
         `${plural(totals.pendingSkipped, "pending transaction was", "pending transactions were")} not imported. Rastrata imports a transaction when the bank has posted it.`,
       );
     for (const message of store.connection().messages.slice(0, 2))
-      totals.notes.push(`The Bridge says: "${message}"`);
+      totals.notes.push(`SimpleFIN Bridge says: "${message}"`);
 
     if (stop !== null && stop.kind === "fatal") {
       finish("failed", stop.error);
@@ -455,8 +455,8 @@ async function execute(
             until: stop.until === null ? null : new Date(stop.until).toISOString(),
             message:
               stop.kind === "budget"
-                ? "The day's request budget for the Bridge is spent (it expects about 24 requests a day, and Rastrata stops at 20 so the access is never disabled). The sync carries on when a request frees up."
-                : "The Bridge asked Rastrata to slow down, so no request is made until the pause ends.",
+                ? "The day's request budget for SimpleFIN Bridge is spent (it expects about 24 requests a day, and Rastrata stops at 20 so the access is never disabled). The sync carries on when a request frees up."
+                : "SimpleFIN Bridge asked Rastrata to slow down, so no request is made until the pause ends.",
           }
         : null;
     const more = stop !== null && stop.kind === "time";
@@ -571,7 +571,7 @@ async function syncAccount(
         incomplete = window.facts.missing
           ? OTHER(
               accountName,
-              "The Bridge no longer lists this account in its answer, so nothing more was read for it. Check that the bank connection is still there at the Bridge.",
+              "SimpleFIN Bridge no longer lists this account in its answer, so nothing more was read for it. Check that the bank connection is still there at SimpleFIN Bridge.",
             )
           : window.facts.moved
             ? OTHER(
@@ -582,7 +582,7 @@ async function syncAccount(
               described[0] ??
               OTHER(
                 accountName,
-                "The Bridge's answer for this account was incomplete, so Rastrata did not move forward from that point. It reads the period again at the next sync.",
+                "SimpleFIN Bridge's answer for this account was incomplete, so Rastrata did not move forward from that point. It reads the period again at the next sync.",
               ));
       if (described.some((problem) => problem.kind === "rate_limit")) {
         stopped = slowDown(env, env.clock() + QUOTA_WINDOW_MS, RATE_PAUSE);
@@ -663,9 +663,9 @@ function applyWindow(env: Env, link: LinkRow, window: PulledWindow, names: Names
   totals.heldLines += window.facts.counts.held;
   if (report.invalidCount > 0)
     totals.notes.push(
-      `${plural(report.invalidCount, "line", "lines")} of ${names.account(link.accountId) ?? "an account"} ${report.invalidCount === 1 ? "was" : "were"} reported by the Bridge with different figures than before. The originals are flagged in the Inbox; nothing was overwritten.`,
+      `${plural(report.invalidCount, "line", "lines")} of ${names.account(link.accountId) ?? "an account"} ${report.invalidCount === 1 ? "was" : "were"} reported by SimpleFIN Bridge with different figures than before. The originals are flagged in the Inbox; nothing was overwritten.`,
     );
   for (const text of window.facts.messages.slice(0, 2))
-    totals.notes.push(`The Bridge says: "${note(text)}"`);
+    totals.notes.push(`SimpleFIN Bridge says: "${note(text)}"`);
   return report;
 }

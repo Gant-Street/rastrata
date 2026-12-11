@@ -2,20 +2,22 @@ import type {
   AccountRow,
   BankfeedAccount,
   BankfeedAttention,
-  BankfeedProblem,
   BankfeedRun,
   BankfeedStatus,
   BankfeedSyncResult,
 } from "@rastrata/application/client-contracts";
-import type {
-  BankfeedAccountView,
-  BankfeedAttentionView,
-  BankfeedCardSummary,
-  BankfeedChartOption,
-  BankfeedPauseView,
-  BankfeedRunView,
+import type { BankfeedOverlap } from "@rastrata/ui";
+import {
+  BANKFEED_NEW_ACCOUNT,
+  type BankfeedAccountView,
+  type BankfeedAttentionView,
+  type BankfeedCardSummary,
+  type BankfeedChartOption,
+  type BankfeedPauseView,
+  type BankfeedRunView,
 } from "@rastrata/ui/bankfeed/types";
 import { formatInstant } from "@rastrata/ui/format";
+import type { NewBankAccount } from "../accounting/create-bank-account";
 
 /** Pure translation between what the bank feed operations return and what the screen shows. No
  * fetching, no state: so every rule here (which chart accounts may take a feed, why syncing is
@@ -29,6 +31,8 @@ export const SETTINGS = "bankfeed:settings";
 export const REFRESH = "bankfeed:accounts";
 export const DISCONNECT = "bankfeed:disconnect";
 export const linkKey = (accountId: string): string => `bankfeed:link:${accountId}`;
+/** The workflow under which a new account for a bank account is made (its plan, commit and tags). */
+export const createKey = (accountId: string): string => `bankfeed:create:${accountId}`;
 export const unlinkKey = (accountId: string): string => `bankfeed:unlink:${accountId}`;
 
 /** Roles whose accounts are Stripe's own: a bank feed does not feed them. */
@@ -50,13 +54,87 @@ export function chartOptions(accounts: readonly AccountRow[]): BankfeedChartOpti
 const UNSUPPORTED: Readonly<Record<string, string>> = {
   custom_currency:
     "This account is in a custom currency (an address, not a national currency), which Rastrata cannot book.",
-  bad_id: "This account's id from the Bridge cannot be used as a key, so it cannot be linked.",
+  bad_id: "SimpleFIN Bridge gives this account an id Rastrata cannot keep, so it cannot be read.",
   ambiguous:
-    "Another account in the Bridge's list has the same id, so Rastrata cannot ask for this one on its own and will not link it.",
+    "SimpleFIN Bridge lists another account with the same id, so Rastrata cannot tell them apart and will not read this one.",
 };
 
-export function accountView(account: BankfeedAccount): BankfeedAccountView {
+/** The accounts the books already hold that a bank account could be: an open account the chart marks as a bank
+ * account or a card (or as cash), not one of Stripe's, and not one another bank account is read into. With none, the
+ * answer chosen already is a new account named as the bank names it. */
+export function sameAccountCandidates(
+  chart: readonly AccountRow[],
+  taken: ReadonlySet<string>,
+): AccountRow[] {
+  return chart.filter(
+    (account) =>
+      (account.role === "asset" || account.role === "liability") &&
+      account.closedOn === null &&
+      (account.tags?.kind === "bank" ||
+        account.tags?.kind === "card" ||
+        account.tags?.cashFlowClass === "cash") &&
+      !STRIPE_ROLE_KEYS.has(account.tags?.roleKey ?? "") &&
+      !taken.has(account.id),
+  );
+}
+
+/** The chart accounts another bank account is read into already. */
+export function takenAccounts(accounts: readonly BankfeedAccount[]): ReadonlySet<string> {
+  return new Set(
+    accounts.flatMap((account) => (account.link ? [account.link.ledgerAccountId] : [])),
+  );
+}
+
+/** The answer chosen already for an account that waits: the account the service's evidence points to, a new account
+ * when the books hold nothing it could be, or "" for the owner to choose. Nothing for an account that does not wait. */
+export function suggestionOf(
+  account: BankfeedAccount,
+  chart: readonly AccountRow[],
+  taken: ReadonlySet<string>,
+): string | undefined {
+  if (account.state !== "unlinked" || account.skipped) return undefined;
+  if (account.match?.ledgerAccountId) return account.match.ledgerAccountId;
+  return sameAccountCandidates(chart, taken).length === 0 ? BANKFEED_NEW_ACCOUNT : "";
+}
+
+const CARD_NAME = /\b(card|credit|visa|mastercard|amex|american express|discover)\b/i;
+
+/** The account the books get for a bank account that has none: named as the bank names it, and a card when its name
+ * says so or the bank shows money owed on it; otherwise a bank account. */
+export function newAccountFor(account: Pick<BankfeedAccount, "name" | "balance">): NewBankAccount {
+  const owed = account.balance?.trim().startsWith("-") ?? false;
+  return {
+    name: account.name.trim(),
+    kind: CARD_NAME.test(account.name) || owed ? "card" : "bank",
+  };
+}
+
+/** What the books hold in an account, and how many of its transactions wait for review: the tiles of Banks and cards. */
+export interface BooksFigures {
+  readonly bookBalance: string | null;
+  readonly toReview: number;
+}
+
+/** Statement files that still cover the first days of each linked account, by account. */
+export function overlapsOf(
+  accounts: readonly BankfeedAccount[],
+): Readonly<Record<string, BankfeedOverlap>> {
+  return Object.fromEntries(
+    accounts.flatMap((account) =>
+      account.link?.overlap ? [[account.id, account.link.overlap] as const] : [],
+    ),
+  );
+}
+
+export function accountView(
+  account: BankfeedAccount,
+  chart: readonly AccountRow[] = [],
+  taken: ReadonlySet<string> = new Set(),
+  figures: (ledgerAccountId: string) => BooksFigures | null = () => null,
+): BankfeedAccountView {
   const link = account.link;
+  const suggested = suggestionOf(account, chart, taken);
+  const books = link ? figures(link.ledgerAccountId) : null;
   return {
     id: account.id,
     name: account.name,
@@ -78,6 +156,16 @@ export function accountView(account: BankfeedAccount): BankfeedAccountView {
           feedBalance: link.feedBalance,
         }
       : null,
+    ...(suggested === undefined ? {} : { suggested, startsOn: account.match?.startOn ?? null }),
+    skipped: account.skipped,
+    bookBalance: books?.bookBalance ?? null,
+    review:
+      link && books
+        ? {
+            count: books.toReview,
+            href: `/inbox?account=${encodeURIComponent(link.ledgerAccountId)}`,
+          }
+        : null,
   };
 }
 
@@ -103,23 +191,18 @@ export function attentionView(items: readonly BankfeedAttention[]): BankfeedAtte
   return items.map((item) => ({ code: item.code, severity: item.severity, message: item.message }));
 }
 
-/** The Bridge's own words, each once, for the "what the Bridge said" disclosure. */
-export function saidBy(problems: readonly BankfeedProblem[]): string[] {
-  return [...new Set(problems.map((problem) => problem.said).filter((text) => text !== ""))];
-}
-
 /** Why a sync is paused, from the result of a sync. */
 export function pauseOf(result: BankfeedSyncResult): BankfeedPauseView | null {
   return result.paused ? { message: result.paused.message, until: result.paused.until } : null;
 }
 
-/** Why requests are held back right now, from the status: the Bridge asked Rastrata to slow down. */
+/** Why requests are held back right now, from the status: SimpleFIN Bridge asked Rastrata to slow down. */
 export function pauseFromStatus(status: BankfeedStatus, now: Date): BankfeedPauseView | null {
   const until = status.requests.pausedUntil;
   if (until === null || Date.parse(until) <= now.getTime()) return null;
   return {
     message:
-      "The Bridge asked Rastrata to slow down, so no request is made until the pause ends. Asking sooner would only risk the access.",
+      "SimpleFIN Bridge asked Rastrata to slow down, so nothing is asked of it until the pause ends.",
     until,
   };
 }
@@ -127,10 +210,10 @@ export function pauseFromStatus(status: BankfeedStatus, now: Date): BankfeedPaus
 /** Why syncing is not possible right now, in words; null when it is. */
 export function syncBlocked(status: BankfeedStatus, now: Date): string | null {
   if (!status.connected) return "Connect your bank first.";
-  if (status.linked === 0) return "Link an account first: nothing is read until you do.";
+  if (status.linked === 0) return "Choose where an account goes first.";
   const pause = pauseFromStatus(status, now);
   if (pause?.until)
-    return `Paused: the Bridge asked Rastrata to slow down. It carries on after ${formatInstant(pause.until)}.`;
+    return `Paused until ${formatInstant(pause.until)}. SimpleFIN Bridge limits how often Rastrata can ask.`;
   return null;
 }
 

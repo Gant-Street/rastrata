@@ -142,7 +142,9 @@ export const words = {
   back: "Done",
   checklist: "Before you close",
   checklistLead:
-    "Each item is a fact the books or another part of Rastrata can state. None of them blocks the close: you decide.",
+    "Each item is a fact the books or another part of Rastrata can state. A year waits only for what a month waits for, and that is listed above the button when anything is left.",
+  /** What is left before the year can close, above the button it keeps waiting: the same lines a month has. */
+  yearBefore: (year: number) => `Before fiscal year ${year} can close`,
   checking: "Checking…",
   ready: "Ready",
   attention: "Needs attention",

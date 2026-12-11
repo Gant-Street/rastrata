@@ -8,17 +8,20 @@ import {
   PageHeader,
   PageSkeleton,
   RowMenu,
+  STRIPE_NEW_ACCOUNT,
   StripeAccount,
+  StripeAppConnect,
   type StripeAttention,
+  StripeBlock,
   StripeConnection,
+  StripeKeyForm,
   type StripePayoutView,
-  type StripeSettingsErrors,
-  StripeSettingsForm,
-  type StripeSettingsValues,
+  type StripeRoleKey,
   type StripeSyncState,
   stripeWords as words,
 } from "@rastrata/ui";
 import {
+  formatDate,
   formatInstant,
   formatMoneyAbsolute,
   isNegativeMoney,
@@ -40,16 +43,28 @@ import { createKeyedLoader, createLoader } from "../../loader";
 import {
   accountOptions,
   balanceView,
-  fiscalYearStart,
-  openRoles,
+  mappingWith,
   payoutView,
   roleView,
   runView,
   SETTINGS,
-  settingsErrors,
-  settingsValues,
+  stripeToReview,
   SYNC,
 } from "./controller";
+import { keyRefusal } from "./key";
+import { createStripeAccount } from "./new-account";
+
+/** A client that keeps nothing it sends beyond the page: the ordinary client keeps every write in the browser's
+ * storage until it is answered, so that a lost reply can be resumed. A Stripe key must never sit there, so it goes
+ * through this one, and a lost reply is answered by reading the status again (it says how the key it holds ends). */
+function clientThatKeepsNothing(): BrowserApplicationClient {
+  const held = new Map<string, string>();
+  return new BrowserApplicationClient({
+    getItem: (key) => held.get(key) ?? null,
+    setItem: (key, value) => void held.set(key, value),
+    removeItem: (key) => void held.delete(key),
+  });
+}
 
 /** Each call to the service works within a few seconds so the browser's own reply timeout is never
  * the limit; a long first sync is simply several calls. */
@@ -70,16 +85,17 @@ export function StripePayoutsPage() {
   return <StripeScreen show="payouts" />;
 }
 
-/** Stripe: the way to connect it, and once it is connected the account and its payouts as one block, with the
- * options folded under it (docs/reference/design-language.md; the block is Bank accounts' block). The page says what
+/** Stripe: the way to connect it, and once it is connected the account drawn as a bank is on Banks and cards (the
+ * block, with where each kind of Stripe money goes in the books folded under it), or its payouts. The page says what
  * needs the person and nothing about what works: when Stripe was read and what that booked, a balance that agrees and
- * a payout that is in the books are the normal state. Where the service is given a Stripe key (one a person runs
- * themselves) the same block has a Sync button, and the key is spoken of only when it is missing or cannot be used.
- * A write whose reply is lost is "uncertain; resume", never a silent retry or a pretend success.
+ * a payout that is in the books are the normal state. Nothing about accounts is asked: Rastrata uses the accounts the
+ * chart names and makes the ones it lacks, and the one question left is an account Stripe used that is no longer in
+ * the books. Where the service is given a Stripe key (one a person runs themselves) the key is pasted here, checked
+ * with Stripe and kept by the service; the block says only how it ends. A write whose reply is lost is "uncertain;
+ * resume", never a silent retry or a pretend success.
  *
- * It is one screen drawn two ways, so the two pages cannot disagree about what Stripe says: `connection` is the
- * account without its list (and the options, the start date and disconnecting); `payouts` is the account with its
- * list. */
+ * It is one screen drawn two ways, so the two pages cannot disagree about what Stripe says: `connection` is the block
+ * (and the key, the start date and disconnecting); `payouts` is the account with its list. */
 function StripeScreen(props: { readonly show: "connection" | "payouts" }) {
   const payoutsShown = props.show === "payouts";
   const goTo = useGoTo();
@@ -95,9 +111,12 @@ function StripeScreen(props: { readonly show: "connection" | "payouts" }) {
   const chart = createLoader(() => client.read("accounts.list", {}), {
     peek: () => client.peek("accounts.list", {}),
   });
-  const book = createLoader(() => client.read("book.get", {}), {
-    peek: () => client.peek("book.get", {}),
-  });
+  // What of Stripe waits for review, for the block's count; the payouts page does not need it.
+  const inbox = createKeyedLoader(
+    () => (payoutsShown ? undefined : {}),
+    () => client.read("inbox.summary", {}),
+    { peek: () => client.peek?.("inbox.summary", {}) },
+  );
   /** Only the payouts that do not add up, which is where the page sends a person who is told of them. */
   const [onlyOff, setOnlyOff] = createSignal(false);
   const [page, setPage] = createSignal(1);
@@ -109,15 +128,19 @@ function StripeScreen(props: { readonly show: "connection" | "payouts" }) {
     (query) => client.read("stripe.payouts", query),
     { peek: (query) => client.peek?.("stripe.payouts", query) },
   );
-  const [errors, setErrors] = createSignal<StripeSettingsErrors>({});
+  const [savingRole, setSavingRole] = createSignal<StripeRoleKey | null>(null);
+  const [roleErrors, setRoleErrors] = createSignal<Partial<Record<StripeRoleKey, string>>>({});
   const [saving, setSaving] = createSignal(false);
-  const [saved, setSaved] = createSignal(false);
   const [editingStart, setEditingStart] = createSignal(false);
   const [draftStart, setDraftStart] = createSignal("");
   const [startError, setStartError] = createSignal<string | undefined>(undefined);
   const [syncState, setSyncState] = createSignal<StripeSyncState>("idle");
   const [failure, setFailure] = createSignal<string | null>(null);
   const [progress, setProgress] = createSignal<number | null>(null);
+  // The key: sent from the page before Stripe is connected, or from the dialog that changes it.
+  const [connecting, setConnecting] = createSignal(false);
+  const [refused, setRefused] = createSignal<string | null>(null);
+  const [changingKey, setChangingKey] = createSignal(false);
   let heading: HTMLHeadingElement | undefined;
 
   const app: StripeApp | null = account
@@ -132,7 +155,7 @@ function StripeScreen(props: { readonly show: "connection" | "payouts" }) {
         onChanged: () => {
           // A reading the control plane made (it ended, or the connection changed) booked payouts behind the page's own requests: what the page holds is let go, so that the books are read and not remembered.
           forgetHeld();
-          void Promise.all([status.reload(), payouts.reload()]);
+          void Promise.all([status.reload(), payouts.reload(), chart.reload(), inbox.reload()]);
         },
       })
     : null;
@@ -150,70 +173,20 @@ function StripeScreen(props: { readonly show: "connection" | "payouts" }) {
     heading?.focus();
   });
 
-  const initial = createMemo(() => {
-    const current = status.value();
-    const setup = book.value()?.setup;
-    if (!current || !setup) return null;
-    return settingsValues(current, current.defaultSyncFrom ?? fiscalYearStart(setup));
-  });
-  /** What the book holds of the options, as one value: the form is made again when it changes, and only then. */
-  const savedKey = createMemo(() => {
-    const start = initial();
-    return start ? JSON.stringify(start.values) : null;
-  });
   const options = createMemo(() => accountOptions(chart.value()?.accounts ?? []));
   const roles = createMemo(() => (status.value()?.roles ?? []).map(roleView));
+  /** An account every payout books was closed or taken out of the chart: nothing is read until the person answers. */
+  const blocked = () => roles().some((role) => role.removed === true && role.required);
+  const removed = () => roles().some((role) => role.removed === true);
   // What the latest reading did as a whole, which is what a person asks, and not what the last of its calls did.
   const lastRun = createMemo(() => {
     const last = status.value()?.lastRead ?? status.value()?.lastSync;
     return last ? runView(last) : null;
   });
-  /** The accounts Stripe needs and has none for, by name: the one thing the options ask of a person. */
-  const unsettled = createMemo(() => {
-    const current = status.value();
-    return current ? openRoles(current) : [];
-  });
   const keyInfo = () => status.value()?.key ?? null;
   const keyWorks = () => keyInfo()?.present === true && keyInfo()?.problem === null;
-
-  async function save(values: StripeSettingsValues) {
-    setErrors({});
-    setSaved(false);
-    setSaving(true);
-    try {
-      await client.write(
-        "stripe.configure",
-        {
-          // Only the accounts chosen here. A role left out uses its chart role key, and an empty
-          // list clears an earlier choice.
-          mapping: Object.entries(values.mapping).flatMap(([role, accountId]) =>
-            accountId ? [{ role: role as never, accountId }] : [],
-          ),
-          // Before anything is saved the first day is the book's own default (the day the books begin, or the cutover): it is sent only when the person chose another.
-          ...(initial()?.saved === false && values.syncFrom === initial()?.values.syncFrom
-            ? {}
-            : { syncFrom: values.syncFrom }),
-          timeZone: values.timeZone,
-          salesTax: values.salesTax,
-          overlapDays: Number(values.overlapDays),
-          matchWindowDays: Number(values.matchWindowDays),
-        },
-        SETTINGS,
-      );
-      setSaved(true);
-      await status.reload();
-    } catch (cause) {
-      if (cause instanceof ApplicationRequestError) {
-        setErrors(
-          cause.uncertain
-            ? { form: words.saveUncertain }
-            : settingsErrors(cause.message, status.value()?.roles ?? []),
-        );
-      } else setErrors({ form: words.saveNothing });
-    } finally {
-      setSaving(false);
-    }
-  }
+  /** The key is the one pasted here, so it can be changed here; one set where Rastrata runs wins, and is not. */
+  const keyChangeable = () => !connectedByButton && keyInfo()?.source !== "environment";
 
   async function sync(resumeFirst: boolean) {
     setFailure(null);
@@ -239,13 +212,77 @@ function StripeScreen(props: { readonly show: "connection" | "payouts" }) {
       setSyncState("idle");
     } catch (cause) {
       if (cause instanceof ApplicationRequestError && cause.uncertain) setSyncState("uncertain");
+      else if (cause instanceof ApplicationRequestError && cause.code === "stripe_account_removed")
+        // The block says it, on the row that asks.
+        setSyncState("idle");
       else {
         setFailure(cause instanceof Error ? cause.message : words.syncFailed);
         setSyncState("failed");
       }
     } finally {
       setProgress(null);
-      await Promise.all([status.reload(), payouts.reload()]);
+      // A reading may have made accounts: the chart is read again with the rest.
+      await Promise.all([status.reload(), payouts.reload(), chart.reload(), inbox.reload()]);
+    }
+  }
+
+  /** Send the key once, through a client that keeps nothing. A key Stripe accepted is the service's to keep; the page
+   * reads the status again and starts the first reading. */
+  async function connectKey(key: string) {
+    setRefused(null);
+    setConnecting(true);
+    try {
+      await clientThatKeepsNothing().write("stripe.connectKey", { key }, "stripe:connect-key");
+      setChangingKey(false);
+      await status.reload();
+      void sync(false);
+    } catch (cause) {
+      setRefused(
+        cause instanceof ApplicationRequestError
+          ? keyRefusal({ code: cause.code, uncertain: cause.code === "operation_unresolved" })
+          : words.keyRefusal(null),
+      );
+      await status.reload();
+    } finally {
+      setConnecting(false);
+    }
+  }
+
+  /** Put one kind of Stripe money in another account. A new account is made first, with its plain name; then the
+   * Stripe settings name it, with every other choice kept. */
+  async function changeAccount(role: StripeRoleKey, chosen: string) {
+    const current = status.value();
+    if (!current) return;
+    setRoleErrors({});
+    setSavingRole(role);
+    try {
+      let accountId = chosen;
+      if (chosen === STRIPE_NEW_ACCOUNT) {
+        const list = chart.value() ?? (await client.read("accounts.list", {}, { fresh: true }));
+        accountId = (await createStripeAccount(client, list, role, `stripe:new-account:${role}`))
+          .id;
+      }
+      await client.write(
+        "stripe.configure",
+        { mapping: mappingWith(current, role, accountId) },
+        SETTINGS,
+      );
+      forgetHeld();
+      await Promise.all([status.reload(), chart.reload()]);
+    } catch (cause) {
+      setRoleErrors({
+        [role]:
+          cause instanceof ApplicationRequestError
+            ? cause.uncertain
+              ? words.saveUncertain
+              : cause.message
+            : cause instanceof Error
+              ? cause.message
+              : words.changeFailed,
+      });
+      await Promise.all([status.reload(), chart.reload()]);
+    } finally {
+      setSavingRole(null);
     }
   }
 
@@ -284,26 +321,30 @@ function StripeScreen(props: { readonly show: "connection" | "payouts" }) {
     return practice ? words.practice : undefined;
   };
 
-  /** What needs the person, most pressing first. Nothing here is said while things work. */
+  /** What needs the person, most pressing first. Nothing here is said while things work. The account that is gone is
+   * said by the block itself, on its row. */
   const attention = (): StripeAttention[] => {
     const current = status.value();
     const list: StripeAttention[] = [];
     const asked = app?.ready()?.error;
     if (asked) list.push({ text: asked });
-    const open = unsettled();
-    if (open.length > 0) list.push({ text: words.needAccountsNamed(open.join(", ")) });
     const problem = view()?.problem ?? null;
-    if (problem !== null && !(open.length > 0 && problem === words.needAccounts))
-      list.push({ text: problem });
+    if (problem !== null && problem !== words.removedAttention) list.push({ text: problem });
     if (syncState() === "uncertain")
       list.push({
         text: words.syncUncertain,
         action: { label: words.resume, onSelect: () => void sync(true) },
       });
     if (syncState() === "failed") list.push({ text: failure() ?? words.syncFailed });
-    const off = current?.payouts.mismatched ?? 0;
     // What is said of the payouts themselves is said where they are listed.
     if (!payoutsShown) return list;
+    // Beside the payouts, the account that is gone is said with the way to where it is answered.
+    if (removed())
+      list.unshift({
+        text: words.removedAttention,
+        action: { label: words.connection, onSelect: () => goTo("/settings/stripe") },
+      });
+    const off = current?.payouts.mismatched ?? 0;
     if (off > 0)
       list.push({
         text: words.offPayouts(off),
@@ -364,14 +405,14 @@ function StripeScreen(props: { readonly show: "connection" | "payouts" }) {
   }
 
   const openChangeStart = () => {
-    setDraftStart(
-      status.value()?.settings?.syncFrom ??
-        status.value()?.defaultSyncFrom ??
-        initial()?.values.syncFrom ??
-        "",
-    );
+    setDraftStart(status.value()?.settings?.syncFrom ?? status.value()?.defaultSyncFrom ?? "");
     setStartError(undefined);
     setEditingStart(true);
+  };
+
+  const openChangeKey = () => {
+    setRefused(null);
+    setChangingKey(true);
   };
 
   const overflowActions = () => {
@@ -406,6 +447,8 @@ function StripeScreen(props: { readonly show: "connection" | "payouts" }) {
       return list;
     }
     if (hasAccount()) {
+      if (keyChangeable())
+        list.push({ id: "change-key", label: words.changeKey, onSelect: openChangeKey });
       list.push({
         id: "change-start",
         label: words.changeStartDate,
@@ -432,7 +475,8 @@ function StripeScreen(props: { readonly show: "connection" | "payouts" }) {
     />
   );
 
-  /** The page's top actions: Sync now + clean overflow menu (Change start date, Disconnect), or Connect Stripe. */
+  /** The page's top actions: Sync now and the menu, or Connect Stripe where a connection was stopped. Before anything
+   * is connected the page has none: the way to connect is the page itself. */
   const headerAction = () => {
     if (connectedByButton) {
       const current = view();
@@ -469,24 +513,18 @@ function StripeScreen(props: { readonly show: "connection" | "payouts" }) {
     }
     const actions = overflowActions();
     return (
-      <Show
-        when={keyWorks()}
-        fallback={
-          // No key that works yet: the page's one button asks the service again, once the key is where the steps say.
-          <Show when={!payoutsShown && keyInfo()}>
-            <Button label={words.checkAgain} onClick={() => void status.reload()} />
-          </Show>
-        }
-      >
+      <Show when={hasAccount()}>
         <div class="rt-stripe-head-actions">
-          <Button
-            variant="secondary"
-            label={words.syncNow}
-            pendingLabel={words.syncing}
-            pending={syncState() === "running"}
-            disabled={unsettled().length > 0 || syncState() === "uncertain"}
-            onClick={() => void sync(false)}
-          />
+          <Show when={keyWorks()}>
+            <Button
+              variant="secondary"
+              label={words.syncNow}
+              pendingLabel={words.syncing}
+              pending={syncState() === "running"}
+              disabled={blocked() || syncState() === "uncertain" || connecting()}
+              onClick={() => void sync(false)}
+            />
+          </Show>
           <Show when={actions.length > 0}>
             <RowMenu id="rt-stripe-page-actions" label={words.actionsLabel} actions={actions} />
           </Show>
@@ -496,6 +534,52 @@ function StripeScreen(props: { readonly show: "connection" | "payouts" }) {
   };
 
   const appState = () => app?.state() ?? null;
+
+  /** The connected block: the account, Stripe balance with what waits for review and what Stripe holds, and folded
+   * under it where each kind of Stripe money goes. It is drawn once and its figures follow the status, so a fold the
+   * person opened stays open when a change they saved is read back. */
+  const block = () => (
+    <Show when={status.value()}>
+      {(current) => (
+        <StripeBlock
+          name={current().account?.displayName ?? null}
+          keyEnding={!connectedByButton && keyWorks() ? (current().key.ending ?? null) : null}
+          keyCanWrite={!connectedByButton && keyWorks() && current().key.restricted === false}
+          note={note()}
+          dateline={dateline()}
+          progress={
+            syncState() === "running" && progress() !== null
+              ? progress() === 0 && current().through === null
+                ? current().settings?.syncFrom
+                  ? words.importingFrom(formatDate(current().settings?.syncFrom ?? ""))
+                  : words.importingGeneric
+                : words.syncProgress(progress() ?? 0)
+              : null
+          }
+          attention={attention()}
+          currency={current().bookCurrency}
+          balance={current().balance.snapshot?.total ?? null}
+          review={(() => {
+            const count = stripeToReview(inbox.value());
+            return count === null ? null : { count, href: "/inbox?provider=stripe" };
+          })()}
+          roles={roles()}
+          accounts={options()}
+          salesTax={current().settings?.salesTax ?? "stripe"}
+          accountHref={(id) => `/ledger?accountId=${encodeURIComponent(id)}`}
+          saving={savingRole()}
+          errors={roleErrors()}
+          onChangeAccount={
+            view()?.stage === "stopped"
+              ? undefined
+              : (role, accountId) => void changeAccount(role, accountId)
+          }
+          onViewPayouts={() => goTo("/accounts/stripe")}
+          renderLink={(href, children) => <AppLink href={href}>{children}</AppLink>}
+        />
+      )}
+    </Show>
+  );
 
   return (
     <section class="rt-stripe-page" aria-labelledby="stripe-title">
@@ -565,28 +649,40 @@ function StripeScreen(props: { readonly show: "connection" | "payouts" }) {
                   when={keyInfo()}
                   fallback={<PageSkeleton shape="statement" label={words.checking} />}
                 >
-                  {(info) => <StripeConnection keyInfo={info()} />}
+                  {(info) => (
+                    <StripeConnection
+                      keyInfo={info()}
+                      onConnect={(key) => void connectKey(key)}
+                      connecting={connecting()}
+                      refused={refused()}
+                    />
+                  )}
                 </Show>
               }
             >
               <Show when={appState()?.step === "ready"}>
-                <div class="rt-stripe-empty">
-                  <p class="rt-stripe-empty-lead">
-                    {view()?.stage === "unavailable"
-                      ? words.appUnavailable
-                      : view()?.canConnect
-                        ? words.empty
-                        : words.emptyMember}
-                  </p>
-                  <Show when={view()?.canConnect}>{connectButton()}</Show>
-                </div>
+                <StripeAppConnect
+                  canConnect={view()?.canConnect === true}
+                  unavailable={view()?.stage === "unavailable"}
+                  connecting={app?.ready()?.busy === "connect"}
+                  onConnect={() => app?.connect()}
+                />
               </Show>
             </Show>
           </Show>
-          <Show when={hasAccount()}>
-            <Show when={!payoutsShown && !connectedByButton && keyInfo() && !keyWorks()}>
-              <StripeConnection keyInfo={keyInfo() as NonNullable<ReturnType<typeof keyInfo>>} />
+          <Show when={hasAccount() && !payoutsShown}>
+            {/* A key that was kept and stopped working: the way to paste a new one, above what it read. */}
+            <Show when={!connectedByButton && keyInfo() && !keyWorks()}>
+              <StripeConnection
+                keyInfo={keyInfo() as NonNullable<ReturnType<typeof keyInfo>>}
+                onConnect={(key) => void connectKey(key)}
+                connecting={connecting()}
+                refused={refused()}
+              />
             </Show>
+            {block()}
+          </Show>
+          <Show when={hasAccount() && payoutsShown}>
             <StripeAccount
               accountId={
                 view()?.accountId ??
@@ -607,7 +703,6 @@ function StripeScreen(props: { readonly show: "connection" | "payouts" }) {
                   ? words.syncProgress(progress() ?? 0)
                   : null
               }
-              payoutsHref={payoutsShown ? undefined : "/accounts/stripe"}
               rows={(payouts.value()?.payouts ?? []).map(payoutView)}
               count={payouts.value()?.count ?? 0}
               page={page()}
@@ -628,37 +723,25 @@ function StripeScreen(props: { readonly show: "connection" | "payouts" }) {
               renderLink={(href, children) => <AppLink href={href}>{children}</AppLink>}
             />
           </Show>
-          {/* Account mapping is resolved automatically from the chart's role keys; only ask the owner if a required account is missing. */}
-          <Show
-            when={
-              !payoutsShown &&
-              unsettled().length > 0 &&
-              (connectedByButton ? hasAccount() && view()?.stage !== "stopped" : true)
-            }
-          >
-            <Show
-              when={initial()}
-              fallback={<PageSkeleton shape="form" label={words.optionsLoading} />}
-            >
-              <section class="rt-stripe-section" aria-labelledby="stripe-accounts-title">
-                <h2 id="stripe-accounts-title">{words.rolesTitle}</h2>
-                <Show when={savedKey()} keyed>
-                  {(_key) => (
-                    <StripeSettingsForm
-                      accounts={options()}
-                      initial={(initial() as NonNullable<ReturnType<typeof initial>>).values}
-                      roles={roles()}
-                      errors={errors()}
-                      pending={saving()}
-                      saved={saved()}
-                      onSubmit={(values) => void save(values)}
-                    />
-                  )}
-                </Show>
-              </section>
-            </Show>
-          </Show>
         </Show>
+      </Show>
+      <Show when={changingKey()}>
+        <Dialog
+          open={true}
+          title={words.changeKey}
+          description={words.changeKeyLead}
+          onOpenChange={(open) => {
+            if (!open && !connecting()) setChangingKey(false);
+          }}
+        >
+          <StripeKeyForm
+            onConnect={(key) => void connectKey(key)}
+            connecting={connecting()}
+            error={refused()}
+            submitLabel={words.save}
+            pendingLabel={words.saving}
+          />
+        </Dialog>
       </Show>
       <Show when={editingStart()}>
         <Dialog

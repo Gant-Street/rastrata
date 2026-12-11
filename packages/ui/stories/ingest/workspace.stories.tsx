@@ -24,9 +24,11 @@ import {
   counts,
   detailOf,
   emptyCounts,
+  findEntries,
   item,
   lines,
   manyLines,
+  matchLines,
   payoutRows,
   postedLines,
   sources,
@@ -72,6 +74,10 @@ type Scenario = {
   showingFailed?: boolean;
   /** Open the New account form at once, as "Add" on a category field does with what was typed. */
   asking?: { name: string; kind: "expense" | "income" };
+  /** Open the search for a match in the pane at once, as "Find a match" does. */
+  finding?: boolean;
+  /** How the search for a match answers: with the entries (the default), never, or with a failure. */
+  findState?: "ready" | "loading" | "error";
 };
 
 /** The real workspace over fictional lines. Ticking, filtering by tab, choosing a line and the
@@ -151,6 +157,7 @@ function Harness(props: Scenario) {
     categorize: say("Recorded the transactions"),
     exclude: say("Excluded the transactions"),
     restore: say("Returned the transactions to review"),
+    match: say("Matched the transaction to the entry"),
     post: say("Posted the transactions"),
     stop: () => setMessage({ tone: "info", title: "Stopped.", lines: [] }),
   };
@@ -232,6 +239,19 @@ function Harness(props: Scenario) {
           onRetryDetail={() => undefined}
           actions={actions}
           onLoadEvidence={demoEvidence}
+          onFindMatches={(itemId, query) =>
+            props.findState === "loading"
+              ? new Promise(() => undefined)
+              : props.findState === "error"
+                ? Promise.reject(new Error("unavailable"))
+                : Promise.resolve(
+                    findEntries(
+                      all().find((row) => row.id === itemId),
+                      query,
+                    ),
+                  )
+          }
+          findingMatch={props.finding ?? false}
           {...(props.undo === false ? {} : { onUndo: undo })}
           busy={props.busy ?? false}
           progress={props.progress ?? null}
@@ -324,6 +344,9 @@ export const PostedNotYetReconciled: Story = {
   args: { items: postedLines, listing: "posted", counts: counts({ posted: 2 }), active: 1 },
 };
 export const Excluded: Story = { args: { tab: "excluded", active: 0 } };
+/** A transaction set aside as it came in, because it is from before the day the books start. Its row and
+ * its pane say so in the app's words, with the date written out, and offer to return it. */
+export const ExcludedBeforeStart: Story = { args: { tab: "excluded", active: 16 } };
 
 /** Every transaction is decided: a calm state, with what is left offered once. */
 export const CaughtUp: Story = {
@@ -571,6 +594,71 @@ export const MatchSuggestion: Story = { args: { active: 3 } };
 /** Entered by hand before the bank's transaction arrived: the entry comes first, and recording another
  * has to be chosen as a second payment. */
 export const AlreadyInTheBooks: Story = { args: { active: 17 } };
+
+/** The transactions of the stories about finding a match by hand, after a few of the usual ones. */
+const withMatchLines = [...lines.slice(0, 5), ...matchLines];
+
+/** Nothing was suggested: the category is asked for, and Find a match is beside it, for a payment that was
+ * typed in by hand before the bank's transaction arrived. */
+export const NothingSuggested: Story = {
+  args: { items: withMatchLines, counts: counts({ toReview: 7 }), active: 5 },
+};
+
+/** Find a match, by hand: the entries on this account for exactly this amount that no other transaction is
+ * linked to, the closest first and chosen. Match links the transaction to the one chosen and books nothing.
+ * Type in the search, or widen the dates. */
+export const FindAMatch: Story = {
+  args: { items: withMatchLines, counts: counts({ toReview: 7 }), active: 5, finding: true },
+};
+
+/** Nothing for this amount within two weeks: one button looks at every date. Press Search all dates to see
+ * the check written six weeks before it cleared. */
+export const FindAMatchNothingNear: Story = {
+  args: { items: withMatchLines, counts: counts({ toReview: 7 }), active: 6, finding: true },
+};
+
+/** While the entries are being looked for. */
+export const FindAMatchLoading: Story = {
+  args: {
+    items: withMatchLines,
+    counts: counts({ toReview: 7 }),
+    active: 5,
+    finding: true,
+    findState: "loading",
+  },
+};
+
+/** The entries could not be read: say so, and try again. */
+export const FindAMatchFailed: Story = {
+  args: {
+    items: withMatchLines,
+    counts: counts({ toReview: 7 }),
+    active: 5,
+    finding: true,
+    findState: "error",
+  },
+};
+
+/** Match was pressed and the link is being made. */
+export const FindAMatchMatching: Story = {
+  args: {
+    items: withMatchLines,
+    counts: counts({ toReview: 7 }),
+    active: 5,
+    finding: true,
+    busy: true,
+  },
+};
+
+/** A transaction matched to an entry already in the books shows that entry, and the row is the way to it. */
+export const MatchAccepted: Story = {
+  args: {
+    items: [...postedLines, ...matchLines],
+    listing: "posted",
+    counts: counts({ posted: 3 }),
+    active: 4,
+  },
+};
 export const SuggestionWithProblems: Story = { args: { active: 1 } };
 
 /** The detail of a transaction that has a draft, and of one that was posted. */
@@ -693,7 +781,8 @@ export const PendingAuthorizations: Story = {
   },
 };
 
-/** When all settled transactions have been reviewed, pending holds remain visible without checkboxes or empty states. */
+/** When all settled transactions have been reviewed, "All caught up" still says so, and says the pending hold under
+ * it will come here once the bank settles it. The hold stays visible, read-only, without a checkbox. */
 export const PendingOnly: Story = {
   args: {
     items: lines.filter((row) => row.status !== "new" && row.status !== "proposed"),

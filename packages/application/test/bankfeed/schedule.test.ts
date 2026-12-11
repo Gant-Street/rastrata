@@ -147,17 +147,23 @@ async function until(check: () => Promise<boolean>, limitMs = 5_000): Promise<vo
   }
 }
 
-test("a connection starts with the daily sync off, and nothing is asked of the Bridge until it is on", async () => {
+test("a new connection syncs daily by itself; turned off, nothing is asked of the Bridge, and connecting again keeps it off", async () => {
   const w = await world({ connected: true });
   await linkByCode(w, "ACT-checking-0001", "1000", "2026-09-01");
   expect((await w.ok("bankfeed.status", {})).settings).toEqual({
-    dailySync: false,
+    dailySync: true,
     dailyAt: "06:17",
   });
+  await w.ok("bankfeed.settings", { dailySync: false });
   const before = w.bridge.log.length;
   const now = setClock(w, at(14, 20));
   expect(await runScheduledSync(w.service, now)).toEqual({ ran: false, reason: "off" });
   expect(w.bridge.log).toHaveLength(before);
+  // The owner's choice outlives a new setup token.
+  await w.ok("bankfeed.disconnect", {});
+  w.bridge.claimed = false;
+  await w.ok("bankfeed.connect", { setupToken: w.bridge.setupToken() });
+  expect((await w.ok("bankfeed.status", {})).settings.dailySync).toBe(false);
   // The time is a local time of day, and the setting refuses anything else.
   const bad = await w.call("bankfeed.settings", { dailyAt: "25:00" }, uuid());
   expect(bad.status).toBe(400);

@@ -37,10 +37,12 @@ Two properties matter more than any feature:
 - **It ties, or it is not shown.** The net on the worksheet, plus the income and less the expenses of accounts with no
   line from this form, is the profit and loss's net income. Every term is exact cents. If it does not tie, the
   service refuses to answer; it never shows a worksheet with a difference in it.
-- **It never guesses a line.** An account with activity and no line from the form is listed with its amount and why
-  it has no line (no tag, a tag of another form, a line this year's form does not have). Nothing is put on a line
-  to make the totals look complete. Which line an account belongs on is a decision for the owner and whoever
-  prepares the return.
+- **It never puts an account on a line by itself.** An account with activity and no line from the form is listed
+  with its amount and why it has no line (no tag, a tag of another form, a line this year's form does not have).
+  Where the account's name matches a line in the chart template for the form, or the form's own wording, that line
+  is shown as a suggestion; it counts only once a person, or an agent the owner allows to change the chart, saves
+  it. Nothing is put on a line to make the totals look complete. Which line an account belongs on is a decision
+  for the owner and whoever prepares the return.
 
 Where the form itself asks for something the books do not hold, the worksheet says so rather than approximating:
 inventory (Schedule C lines 35 and 41, Form 1125-A lines 1 and 7) shows 0.00 and a note says the books do not know

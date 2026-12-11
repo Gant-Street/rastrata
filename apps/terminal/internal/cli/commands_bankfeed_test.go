@@ -20,7 +20,7 @@ import (
 const fixtureSetupToken = "aHR0cHM6Ly9iZXRhLWJyaWRnZS5zaW1wbGVmaW4ub3JnL3NpbXBsZWZpbi9jbGFpbS9GSVhUVVJFLTIwMjYtQTFCMkMzRDQ="
 
 const bankfeedRequestsJSON = `{"used":3,"limit":24,"budget":20,"freesAt":"2026-10-05T13:00:00.000Z","pausedUntil":null}`
-const bankfeedAccountJSON = `{"id":"ACT-1","name":"Business Checking","bank":"Example Bank","currency":"USD","isoCurrency":"USD","foreignCurrency":false,"balance":"4021.35","balanceOn":"2026-10-04","support":"ok","state":"unlinked","link":null}`
+const bankfeedAccountJSON = `{"id":"ACT-1","name":"Business Checking","bank":"Example Bank","currency":"USD","isoCurrency":"USD","foreignCurrency":false,"balance":"4021.35","balanceOn":"2026-10-04","support":"ok","state":"unlinked","skipped":false,"match":null,"link":null}`
 const bankfeedSettingsJSON = `{"dailySync":false,"dailyAt":"06:17"}`
 
 func bankfeedRunJSON(id string, disposition string, newLines int) string {
@@ -29,9 +29,9 @@ func bankfeedRunJSON(id string, disposition string, newLines int) string {
 }
 
 const bankfeedStatusJSON = `{"connected":true,"credential":{"present":true,"host":"beta-bridge.simplefin.org","problem":null},"bookCurrency":"USD",` +
-	`"accounts":[{"id":"ACT-1","name":"Business \u001b[31mChecking","bank":"Example Bank","currency":"USD","isoCurrency":"USD","foreignCurrency":false,"balance":"4021.35","balanceOn":"2026-10-04","support":"ok","state":"linked",` +
+	`"accounts":[{"id":"ACT-1","name":"Business \u001b[31mChecking","bank":"Example Bank","currency":"USD","isoCurrency":"USD","foreignCurrency":false,"balance":"4021.35","balanceOn":"2026-10-04","support":"ok","state":"linked","skipped":false,"match":null,` +
 	`"link":{"ledgerAccountId":"1000","ledgerAccount":"1000 Business Checking","startOn":"2026-09-01","sourceStartOn":"2026-09-01","linkedAt":"2026-10-04T13:00:00.000Z","through":"2026-10-04","lastSyncAt":null,"lastOkAt":null,"lastError":null,` +
-	`"feedBalance":{"asOf":"2026-10-04","reported":"4021.35","ledger":"2798.00","waiting":"1223.35","excluded":"0.00","difference":"0.00"}}}],` +
+	`"feedBalance":{"asOf":"2026-10-04","reported":"4021.35","ledger":"2798.00","waiting":"1223.35","excluded":"0.00","difference":"0.00"},"overlap":null}}],` +
 	`"linked":1,"unlinked":0,"attention":[{"code":"stale","severity":"warning","message":"The last successful sync was 4 days ago."}],"problems":[],"messages":[],` +
 	`"requests":` + bankfeedRequestsJSON + `,"settings":` + bankfeedSettingsJSON + `,"lastSync":null,"history":[],"held":[],"heldCount":0,"scheduler":false}`
 

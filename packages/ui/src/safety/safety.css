@@ -12,20 +12,6 @@
   min-width: 0;
 }
 
-.rt-safe-head {
-  display: grid;
-  gap: var(--rt-space-2);
-}
-
-.rt-safe-head h1 {
-  margin: 0;
-}
-
-.rt-safe-head p {
-  margin: 0;
-  max-width: 46rem;
-}
-
 .rt-safe-workspace h2 {
   margin: 0;
   font-size: 1.25rem;
@@ -49,134 +35,138 @@
   margin: 0;
 }
 
-.rt-safe-loading {
-  padding: var(--rt-space-4) 0;
-  border-top: var(--rt-rule);
-}
-
 .rt-safe-path {
   font: 0.8125rem / 1.5 var(--rt-mono);
   overflow-wrap: anywhere;
   word-break: break-all;
 }
 
-/* ---- Summary ---------------------------------------------------------------------------------- */
+/* ---- The status ------------------------------------------------------------------------------ */
 
-.rt-safe-summary {
-  border-top: var(--rt-rule);
-}
-
-.rt-safe-summary[data-tone="review"] {
+/* One block: ink when the books are safe, orange when something needs the person, red when something failed. */
+.rt-safe-status[data-tone="attention"] {
   border-top-color: var(--rt-tone-attention);
 }
 
-.rt-safe-summary[data-tone="error"] {
+.rt-safe-status[data-tone="problem"] {
   border-top-color: var(--rt-tone-problem);
 }
 
-.rt-safe-summary h2 {
+.rt-safe-status-head {
+  display: grid;
+  gap: var(--rt-space-1);
+}
+
+.rt-safe-status h2 {
   display: flex;
   align-items: center;
   gap: var(--rt-space-2);
 }
 
+.rt-safe-status-head p {
+  color: var(--rt-muted);
+}
+
 .rt-safe-summary-icon {
+  flex: none;
   color: var(--rt-error);
 }
 
-.rt-safe-warnings {
+/* What is wrong: a cell and a sentence a line, the line's one button at its end, as on Stripe and Banks. */
+.rt-safe-lines {
   display: grid;
-  gap: var(--rt-space-3);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.rt-safe-warnings li {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  align-items: start;
-  gap: var(--rt-space-3);
-}
-
-/* What is only good to know: a quiet section of its own, with a hairline for a rule, no bar and no chip. */
-.rt-safe-workspace > .rt-safe-notes {
-  border-top: 1px solid var(--rt-divider);
-}
-
-.rt-safe-notelist {
-  display: grid;
-  gap: var(--rt-space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: var(--rt-muted);
-}
-
-/* ---- Two columns: what to do, where you stand ---------------------------------------------------- */
-
-.rt-safe-columns {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--rt-space-8);
-}
-
-@media (max-width: 52rem) {
-  .rt-safe-columns {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--rt-space-6);
-  }
-}
-
-.rt-safe-actions ul {
-  display: grid;
-  gap: var(--rt-space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.rt-safe-actions li {
-  display: grid;
-  justify-items: start;
-  gap: var(--rt-space-2);
-}
-
-.rt-safe-actions .rt-hint,
-.rt-safe-export .rt-hint {
-  margin: 0;
-}
-
-.rt-safe-facts dl {
-  display: grid;
-  margin: 0;
-}
-
-.rt-safe-facts dl > div {
-  display: grid;
-  gap: var(--rt-space-1);
+.rt-safe-lines li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rt-space-2) var(--rt-space-3);
   padding: var(--rt-space-3) 0;
+  border-top: 1px solid var(--rt-divider);
+  font-weight: 500;
+}
+
+.rt-safe-lines li:last-child {
   border-bottom: 1px solid var(--rt-divider);
 }
 
-.rt-safe-facts dt {
-  font-size: 0.8125rem;
-  color: var(--rt-muted);
+.rt-safe-lines p {
+  flex: 1 1 16rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-.rt-safe-facts dd {
+/* The facts: the rows of a Settings page, under a hairline. */
+.rt-safe-workspace .rt-facts {
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-safe-lines + .rt-facts {
+  border-top: 0;
+}
+
+.rt-safe-workspace .rt-facts dd {
   display: grid;
   gap: var(--rt-space-1);
-  margin: 0;
-  font-weight: 600;
 }
 
-.rt-safe-facts small,
-.rt-safe-table small,
-.rt-safe-exports small {
+.rt-safe-workspace .rt-facts dd.rt-fact-action {
+  display: block;
+}
+
+.rt-safe-workspace .rt-facts small {
   font-size: 0.8125rem;
   font-weight: 400;
   color: var(--rt-muted);
+}
+
+/* ---- Export ------------------------------------------------------------------------------------ */
+
+.rt-safe-export-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--rt-space-3) var(--rt-space-6);
+}
+
+.rt-safe-export-head > div {
+  display: grid;
+  flex: 1 1 20rem;
+  gap: var(--rt-space-1);
+}
+
+.rt-safe-export-head p {
+  max-width: 46rem;
+  color: var(--rt-muted);
+}
+
+/* ---- The folds: the list and the schedule ---------------------------------------------------------- */
+
+.rt-safe-workspace > .rt-safe-more {
+  gap: 0;
+  padding-block: var(--rt-space-2);
+}
+
+.rt-safe-more > .rt-details:first-child {
+  border-top: 0;
+}
+
+.rt-safe-more .rt-safe-list {
+  display: grid;
+  gap: var(--rt-space-3);
+  padding-bottom: var(--rt-space-3);
+}
+
+.rt-safe-more-foot {
+  padding-block: var(--rt-space-2) var(--rt-space-1);
+  border-top: 1px solid var(--rt-divider);
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
 /* ---- A job ------------------------------------------------------------------------------------ */
@@ -278,10 +268,17 @@
 
 .rt-safe-table th[scope="row"] {
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .rt-safe-table th[scope="row"] small {
   display: block;
+}
+
+.rt-safe-table small {
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--rt-muted);
 }
 
 .rt-safe-table td,
@@ -323,15 +320,13 @@
   gap: var(--rt-space-2);
 }
 
-.rt-safe-unrecorded h3,
-.rt-safe-export h3 {
+.rt-safe-unrecorded h3 {
   margin: 0;
   font-size: 1rem;
   font-weight: 700;
 }
 
-.rt-safe-unrecorded ul,
-.rt-safe-exports {
+.rt-safe-unrecorded ul {
   display: grid;
   gap: var(--rt-space-2);
   margin: 0;
@@ -339,54 +334,13 @@
   list-style: none;
 }
 
-.rt-safe-exports li {
-  display: grid;
-  gap: var(--rt-space-1);
-  padding: var(--rt-space-3) 0;
-  border-bottom: 1px solid var(--rt-divider);
-}
-
 /* ---- Settings --------------------------------------------------------------------------------- */
 
-.rt-safe-settings form {
+.rt-safe-settings {
   display: grid;
-  gap: var(--rt-space-6);
-}
-
-.rt-safe-fieldset {
-  display: grid;
-  gap: var(--rt-space-3);
-  min-inline-size: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.rt-safe-fieldset > legend {
-  padding: 0;
-  margin-bottom: var(--rt-space-2);
-  font-weight: 700;
-}
-
-.rt-safe-fieldset > .rt-hint,
-.rt-safe-settings .rt-hint {
-  margin: 0;
-}
-
-.rt-safe-keep {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--rt-space-4);
-}
-
-@media (max-width: 40rem) {
-  .rt-safe-keep {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.rt-safe-fewer {
-  font-weight: 600;
+  max-width: 24rem;
+  padding: var(--rt-space-2) 0 var(--rt-space-4);
 }
 
 .rt-safe-form-actions {
@@ -399,19 +353,4 @@
 .rt-safe-form-error {
   color: var(--rt-error);
   font-weight: 600;
-}
-
-/* ---- Code and restore ------------------------------------------------------------------------- */
-
-.rt-safe-code {
-  margin: 0;
-  padding: var(--rt-space-3) var(--rt-space-4);
-  overflow-x: auto;
-  border: 1px solid var(--rt-ink);
-  background: var(--rt-surface-subtle);
-  font: 0.8125rem / 1.6 var(--rt-mono);
-}
-
-.rt-safe-code code {
-  font: inherit;
 }

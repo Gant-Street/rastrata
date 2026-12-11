@@ -2,8 +2,8 @@ import { createUniqueId, onMount, Show } from "solid-js";
 import { Button } from "../button";
 import { TriangleAlert } from "../icons";
 import { CheckList } from "./checks";
-import { durationText, exactTime, sizeText } from "./format";
-import { words } from "./words";
+import { exactTime, sizeText, spokenDuration } from "./format";
+import { spaceNeeded, words } from "./words";
 import type { JobResultView, SafetyClock } from "./types";
 
 const passed = (result: JobResultView): boolean | null =>
@@ -16,7 +16,7 @@ const passed = (result: JobResultView): boolean | null =>
         : null;
 
 const title = (result: JobResultView): string => {
-  if (result.state === "failed") return words.jobFailed(result.message);
+  if (result.state === "failed") return words.jobFailed;
   switch (result.kind) {
     case "backup":
       return words.resultBackup;
@@ -30,10 +30,11 @@ const title = (result: JobResultView): string => {
 };
 
 /**
- * What a finished job found. It takes focus when it appears, because the person asked for it and
- * is waiting for it: a keyboard or screen-reader user lands on the answer, which is announced by the
- * move itself rather than by a live region that would read the whole list again. A failure or a
- * check that did not pass says what to do next.
+ * What a finished job found. It takes focus when it appears, because the person asked for it and is waiting
+ * for it: a keyboard or screen-reader user lands on the answer, which is announced by the move itself rather
+ * than by a live region that would read the whole list again. It says what happened in the page's words (the
+ * service's own message is never shown), and for a failure what to do next. A backup that was made asks for
+ * nothing more: it is checked in the background.
  */
 export function BackupResult(props: {
   result: JobResultView;
@@ -54,62 +55,35 @@ export function BackupResult(props: {
       </h2>
       {(() => {
         const result = props.result;
-        if (result.state === "failed") return <p class="rt-hint">{words.nextAfterFail}</p>;
+        if (result.state === "failed") {
+          const space = spaceNeeded(result.message);
+          return (
+            <p>{space ? words.jobFailedNoSpace(space.needed, space.free) : words.jobFailedOther}</p>
+          );
+        }
         if (result.kind === "backup")
           return (
             <p>
-              {exactTime(props.clock, result.backup.createdAt)}, {sizeText(result.backup.bytes)},{" "}
-              {words.reasonLabel(result.backup.reason)}. Check it next: a backup that has not been
-              checked may not restore.
+              {exactTime(props.clock, result.backup.createdAt)}, {sizeText(result.backup.bytes)}.
             </p>
           );
         if (result.kind === "export")
-          return (
-            <>
-              <p>{words.resultExportBody(result.export.location)}</p>
-              <p class="rt-hint">{words.exportNotEncrypted}</p>
-            </>
-          );
+          return <p>{words.resultExportBody(result.export.location)}</p>;
         if (result.kind === "verify")
           return (
             <>
-              <p>
-                {result.replayMs !== null
-                  ? words.replayTook(durationText(result.replayMs))
-                  : durationText(result.durationMs)}
-              </p>
-              <CheckList checks={result.checks} />
-              <Show when={!result.passed}>
-                <p class="rt-hint">{words.nextAfterFail}</p>
+              <Show when={result.replayMs !== null}>
+                <p>{words.checkTook(spokenDuration(result.replayMs ?? 0))}</p>
               </Show>
+              <CheckList checks={result.checks} />
             </>
           );
         return (
           <>
-            <p>
-              {words.testCompared(result.drill.accountsCompared, result.drill.changesSince)}.{" "}
-              {result.drill.replayMs !== null
-                ? words.replayTook(durationText(result.drill.replayMs))
-                : ""}
-            </p>
+            <Show when={result.drill.passed}>
+              <p>{words.resultDrillPassedBody}</p>
+            </Show>
             <CheckList checks={result.drill.checks} />
-            <Show when={result.drill.mismatches.length > 0}>
-              <p>
-                {result.drill.mismatches.length} account balance
-                {result.drill.mismatches.length === 1 ? " differs" : "s differ"}:{" "}
-                {result.drill.mismatches
-                  .slice(0, 5)
-                  .map((item) => {
-                    const label = item.accountName ?? item.accountCode ?? "Account";
-                    return `${label} (yours ${item.live}, restored ${item.restored})`;
-                  })
-                  .join("; ")}
-                .
-              </p>
-            </Show>
-            <Show when={!result.drill.passed}>
-              <p class="rt-hint">{words.nextAfterFail}</p>
-            </Show>
           </>
         );
       })()}

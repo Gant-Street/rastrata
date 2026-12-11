@@ -1,5 +1,7 @@
 import { Popover } from "@ark-ui/solid/popover";
-import { createEffect, For, on, Show, type JSX } from "solid-js";
+import { createEffect, createUniqueId, For, on, Show, type JSX } from "solid-js";
+import { CloseLeftBlock } from "../accounting/close-books";
+import type { CloseLine } from "../accounting/close-logic";
 import { Button, buttonAttrs } from "../button";
 import { FloatingPortal } from "../portal";
 import { StepIndicator } from "../chart/step-indicator";
@@ -143,6 +145,9 @@ export function YearEndFlow(props: {
   busy?: boolean;
   /** The periods the year-end would close, before a plan exists; null until the year is read. */
   periodsToClose: number | null;
+  /** What is left before the year can close: a year waits for what a month waits for (transactions to review,
+   * reconciliation), said in the same lines as the month's card. Empty or absent when nothing is left. */
+  left?: readonly CloseLine[] | undefined;
   onPrepare: () => void;
   onCommit: () => void;
   onResume: () => void;
@@ -168,6 +173,10 @@ export function YearEndFlow(props: {
   const finished = () => props.stage === "done" && props.receipt !== null;
   /** The year has been read and every period already has a current close. */
   const nothing = () => props.plan === null && props.periodsToClose === 0;
+  const leftId = createUniqueId();
+  const listId = createUniqueId();
+  const waiting = () => (props.left ?? []).length > 0;
+  const describedBy = () => (waiting() ? `${leftId} ${listId}` : undefined);
   return (
     <section class="rt-cal-flow" aria-labelledby="rt-cal-flow-title">
       <h2 id="rt-cal-flow-title" tabindex="-1" ref={heading}>
@@ -255,6 +264,14 @@ export function YearEndFlow(props: {
             onInput={(event) => props.onReason(event.currentTarget.value)}
             {...(props.reasonError ? { error: props.reasonError } : {})}
           />
+          <Show when={waiting()}>
+            <CloseLeftBlock
+              heading={words.yearBefore(props.fiscalYear)}
+              headingId={leftId}
+              listId={listId}
+              lines={props.left ?? []}
+            />
+          </Show>
           <div class="rt-cal-actions">
             <Button
               type="submit"
@@ -262,7 +279,8 @@ export function YearEndFlow(props: {
               variant={props.plan && props.planCurrent ? "secondary" : "primary"}
               pending={props.stage === "preparing"}
               pendingLabel={words.preparing}
-              disabled={props.uncertain || props.stage === "committing"}
+              disabled={props.uncertain || props.stage === "committing" || waiting()}
+              aria-describedby={describedBy()}
             />
             <Button
               label={words.cancel}
@@ -314,8 +332,10 @@ export function YearEndFlow(props: {
                     !props.planCurrent ||
                     props.uncertain ||
                     props.stage === "committing" ||
-                    (props.busy ?? false)
+                    (props.busy ?? false) ||
+                    waiting()
                   }
+                  aria-describedby={describedBy()}
                   onClick={props.onCommit}
                 />
               </div>

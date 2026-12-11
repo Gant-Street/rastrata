@@ -10,7 +10,6 @@ import {
   failed,
   homeFacts,
   inbox,
-  NOW,
   ok,
   period,
   periods,
@@ -282,46 +281,45 @@ test("when every ended month is closed the month today falls in is asked about, 
   expect(closingTarget(none.ok ? none.value : (null as never), "2026-10-05")).toBeNull();
 });
 
-test("a book that has never been backed up says so, once there is something to protect", () => {
+// Backups run in the background, so Home names them only when something failed (rulings, 2026-12-10): a book not
+// backed up yet, a backup not checked yet and a check that is not recent are said on Backups and export.
+test("a book not backed up yet, a backup not checked yet and an old check are not needs", () => {
   const never = backup({
     latest: null,
     latestVerified: null,
     backupCount: 0,
     warnings: [{ code: "never_backed_up", tone: "error", message: "x" }],
   });
-  const [row] = rows(homeFacts({ backup: never }));
-  expect(row).toEqual({
-    id: "backup",
-    tone: "attention",
-    text: "Your books have never been backed up.",
-    verb: "Back up now",
-    href: "/settings/backups",
-  });
-});
-
-test("a backup nobody has checked, a stale one and a failed one are three different sentences", () => {
   const notVerified = backup({
     latestVerified: null,
     warnings: [{ code: "never_verified", tone: "review", message: "x" }],
   });
-  expect(rows(homeFacts({ backup: notVerified }))[0]?.text).toBe(
-    "No backup of your books has been checked yet.",
-  );
   const stale = backup({
     latestVerified: verified("2026-10-02T12:00:00Z"),
     warnings: [{ code: "stale_verification", tone: "review", message: "x" }],
   });
-  const [staleRow] = rows(homeFacts({ backup: stale }));
-  expect(staleRow?.text).toBe(
-    `Your last checked backup was ${shown.age("2026-10-02T12:00:00Z", NOW)}.`,
-  );
-  expect(staleRow?.tone).toBe("attention");
-  const broken = backup({
-    warnings: [{ code: "verification_failed", tone: "error", message: "x" }],
-  });
-  const [brokenRow] = rows(homeFacts({ backup: broken }));
-  expect(brokenRow?.text).toBe("Your newest backup did not pass its check.");
-  expect(brokenRow?.tone).toBe("problem");
+  for (const facts of [never, notVerified, stale])
+    expect(ids(homeFacts({ backup: facts }))).toEqual([]);
+});
+
+test("each kind of backup failure is one red row that leads to Backups and export", () => {
+  for (const code of [
+    "verification_failed",
+    "backup_file_missing",
+    "automatic_failed",
+    "drill_failed",
+  ]) {
+    const [row] = rows(
+      homeFacts({ backup: backup({ warnings: [{ code, tone: "error", message: "x" }] }) }),
+    );
+    expect(row).toEqual({
+      id: "backup",
+      tone: "problem",
+      text: "Your books are not safely backed up.",
+      verb: "See why",
+      href: "/settings/backups",
+    });
+  }
 });
 
 test("a backup setting or a note is not a need", () => {
@@ -524,8 +522,7 @@ test("the rows run: what blocks closing first, then what is wrong, then what is 
     closing: closing("not_yet", 3),
     stripe: stripe({}, { mismatched: 1 }),
     backup: backup({
-      latestVerified: null,
-      warnings: [{ code: "never_verified", tone: "review", message: "x" }],
+      warnings: [{ code: "verification_failed", tone: "error", message: "x" }],
     }),
     periods: periods([], { lastDate: "2026-10-20" }),
     tokens: ok({
@@ -542,8 +539,7 @@ test("the rows run: what blocks closing first, then what is wrong, then what is 
 test("a failure leads the problems, because it stays wrong until it is fixed", () => {
   const facts = homeFacts({
     backup: backup({
-      latestVerified: null,
-      warnings: [{ code: "never_verified", tone: "review", message: "x" }],
+      warnings: [{ code: "verification_failed", tone: "error", message: "x" }],
     }),
     stripe: stripe({}, { mismatched: 1 }),
   });
@@ -570,8 +566,7 @@ test("at most five rows are shown, and the rest are counted and said", () => {
       lastSync: null,
     } as never),
     backup: backup({
-      latestVerified: null,
-      warnings: [{ code: "never_verified", tone: "review", message: "x" }],
+      warnings: [{ code: "verification_failed", tone: "error", message: "x" }],
     }),
     periods: periods([], { lastDate: "2026-10-20" }),
     tokens: ok({
@@ -588,8 +583,8 @@ test("at most five rows are shown, and the rest are counted and said", () => {
     "review",
     "close",
     "stripe",
-    "bankfeed",
     "backup",
+    "bankfeed",
   ]);
 });
 
@@ -770,8 +765,7 @@ test("it comes after what is wrong and before what is coming due, and a new book
   const facts = homeFacts({
     changes: made([weekly, 2]),
     backup: backup({
-      latestVerified: null,
-      warnings: [{ code: "never_verified", tone: "review", message: "x" }],
+      warnings: [{ code: "verification_failed", tone: "error", message: "x" }],
     }),
     tokens: ok({
       tokens: [{ id: "t", status: "active", expiresAt: "2026-10-08T00:00:00Z" }],

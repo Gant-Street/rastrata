@@ -57,6 +57,7 @@ export const sources: CutoverSourceView[] = [
     key: "csv:1000",
     provider: "csv",
     accountKey: "csv:1000",
+    accountId: "1000",
     account: "1000 Business checking",
     startOn: null,
     after: "2026-11-01",
@@ -69,6 +70,7 @@ export const sources: CutoverSourceView[] = [
     key: "csv:1010",
     provider: "csv",
     accountKey: "csv:1010",
+    accountId: "1010",
     account: "1010 Business savings",
     startOn: "2026-10-15",
     after: "2026-11-01",
@@ -81,6 +83,7 @@ export const sources: CutoverSourceView[] = [
     key: "csv:2000",
     provider: "csv",
     accountKey: "csv:2000",
+    accountId: "2000",
     account: "2000 Business credit card",
     startOn: null,
     after: "2026-11-01",
@@ -93,6 +96,7 @@ export const sources: CutoverSourceView[] = [
     key: "ofx:acct-88",
     provider: "ofx",
     accountKey: "ofx:acct-88",
+    accountId: "1000",
     account: "1000 Business checking",
     startOn: "2026-11-01",
     after: null,
@@ -105,6 +109,7 @@ export const sources: CutoverSourceView[] = [
     key: "ofx:acct-90",
     provider: "ofx",
     accountKey: "ofx:acct-90",
+    accountId: "1010",
     account: "1010 Business savings",
     startOn: "2026-12-01",
     after: "2026-11-01",
@@ -117,6 +122,7 @@ export const sources: CutoverSourceView[] = [
     key: "stripe:acct_1:usd",
     provider: "stripe",
     accountKey: "stripe:acct_1:usd",
+    accountId: "1100",
     account: "1100 Stripe balance",
     startOn: "2026-06-01",
     after: null,
@@ -130,6 +136,7 @@ export const sources: CutoverSourceView[] = [
     key: "ofx:unmapped",
     provider: "ofx",
     accountKey: "ofx:unmapped",
+    accountId: null,
     account: null,
     startOn: null,
     after: null,
@@ -236,8 +243,8 @@ export const issues: OpeningIssueView[] = [
   {
     severity: "warning",
     code: "journals_before_cutover",
-    message:
-      "The book already has 3 entries dated before Nov 1, 2026. Opening balances are the balances at the start of Nov 1, 2026, so those entries would be counted twice.",
+    message: "Your books already have 3 entries before Nov 1, 2026. They would count twice.",
+    action: { label: "Show these 3 entries", href: "/transactions?to=2026-10-31" },
   },
   {
     severity: "info",
@@ -255,12 +262,11 @@ const base: OpeningScreenProps = {
     date: "2026-11-01",
     accounts,
     sources,
+    firstDay: "2026-01-01",
     recorded: { date: "2026-11-01", recordedAt: "2026-11-02T09:15:00.000Z", by: "owner" },
     locked: false,
-    unchanged: true,
     onDate: noop,
     onToggle: noop,
-    onSubmit: noop,
   },
   balances: {
     sections: sections(),
@@ -281,16 +287,6 @@ const base: OpeningScreenProps = {
     onClear: noop,
   },
   review: { stage: "none", stale: false, entry: null, issues: [], valid: false, onReview: noop },
-  plan: {
-    stage: "none",
-    entry: null,
-    valid: false,
-    revision: "",
-    hash: "",
-    warnings: [],
-    problems: [],
-    onPrepare: noop,
-  },
   post: { pending: false, done: false, onPost: noop },
   nextSteps: [
     {
@@ -351,19 +347,14 @@ export const reviewed: OpeningScreenProps = {
   },
 };
 
+/** The one review, with nothing to look at: the exact entry and the button that posts it. */
 export const prepared: OpeningScreenProps = {
   ...reviewed,
-  plan: {
-    stage: "prepared",
-    entry,
-    valid: true,
-    revision: "27",
-    hash: "9f2c1d7a4be08c3e5a61d0f4b7a8c9d2e1f30a4b5c6d7e8f9012a3b4c5d6e7f8",
-    warnings: [],
-    problems: [],
-    onPrepare: noop,
-  },
+  review: { ...reviewed.review, issues: [] },
 };
+
+/** Posted: the balances the entry holds, read from the ledger. */
+export const postedEntry: OpeningEntryView = entry;
 
 // ---- The checklist ---------------------------------------------------------------------------
 
@@ -418,9 +409,11 @@ export const readyChecklist: ChecklistView = {
     blocking: [],
     attention: [
       {
-        code: "drill_never_run",
-        section: "backups",
-        message: "A restore drill has not been run. It proves a backup restores to the same books.",
+        code: "uncleared_before_statement",
+        section: "accounts",
+        message:
+          "1000 Business checking has postings dated as early as Oct 28, 2026 that are not on a reconciliation, though it is reconciled through Oct 31, 2026. They are fine only if they are outstanding, such as a check not yet cashed.",
+        accountId: "1000",
       },
     ],
   },
@@ -506,10 +499,9 @@ export const notYetChecklist: ChecklistView = {
           "12 transactions for review dated through Oct 31, 2026 still need a decision or a posting (oldest Oct 2, 2026).",
       },
       {
-        code: "no_verified_backup",
-        section: "backups",
-        message:
-          "No backup of your books has been verified. Back up and verify before closing a month.",
+        code: "stripe_differs",
+        section: "stripe",
+        message: "Stripe holds 5.00 that has not been imported.",
       },
     ],
     attention: [],

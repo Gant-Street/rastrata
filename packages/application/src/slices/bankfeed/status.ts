@@ -44,7 +44,7 @@ export async function bankfeedStatus(
     bookCurrency: setup.currency,
     accounts,
     linked: accounts.filter((account) => account.link !== null).length,
-    unlinked: accounts.filter((account) => account.state === "unlinked").length,
+    unlinked: accounts.filter((account) => account.state === "unlinked" && !account.skipped).length,
     attention: attentionOf({
       credential,
       connection,

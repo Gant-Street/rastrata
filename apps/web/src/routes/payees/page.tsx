@@ -1,4 +1,4 @@
-import type { ApplicationOutputs } from "@rastrata/application/client-contracts";
+import type { ApplicationInputs, ApplicationOutputs } from "@rastrata/application/client-contracts";
 import {
   Button,
   defaultPayeesState,
@@ -25,6 +25,8 @@ import {
   payeeNameFormValues,
   payeeSaveFields,
   payeesWords,
+  type PayeeView,
+  payeeWordsAddedTo,
   ReportState,
   serializePayeesState,
   type DateRangeValue,
@@ -46,6 +48,11 @@ import { createKeyedLoader, createLoader } from "../../loader";
 import { AppTransactionDrawer } from "../accounting/transaction-drawer";
 import { Failure } from "../reports/failure";
 import {
+  addToInput,
+  allPayees,
+  annotateWorkflow,
+  checkPayeeInput,
+  checkPayeeOnEntry,
   detailInput,
   entryHref,
   payeeInput,
@@ -53,6 +60,7 @@ import {
   safeDownloadName,
   saveInput,
   saveWorkflow,
+  scheduleHref,
   testInput,
   totalsInput,
   vendorsHref,
@@ -77,12 +85,24 @@ function isSubjectOf(subject: PayeeSubject, detail: Detail | undefined): boolean
       return read.kind === "ambiguous" && read.key === subject.key;
     case "no_payee":
       return read.kind === "no_payee" && read.why === subject.why;
+    case "made_by_books":
+      return (
+        read.kind === "no_payee" &&
+        read.why === "made_by_books" &&
+        (read.scheduleId ?? null) === subject.scheduleId
+      );
   }
 }
 
-/** What the person is doing with the form: naming a payee out of a text nobody has named, or changing one. */
+/** What the person is doing with the form: naming a payee out of a text nobody has named (for a check, the
+ * entry its payee is set on), or changing one. */
 type Editing =
-  | { readonly mode: "name"; readonly from: string; readonly initial: PayeeFormValues }
+  | {
+      readonly mode: "name";
+      readonly from: string;
+      readonly check: string | null;
+      readonly initial: PayeeFormValues;
+    }
   | {
       readonly mode: "edit";
       readonly payee: Payee;
@@ -138,6 +158,8 @@ export function PayeesPage(): JSX.Element {
       : null,
   );
   const [sheetPage, setSheetPage] = createSignal(1);
+  /** The page of the texts not named yet: back to the first whenever the dates or the side change. */
+  const [unnamedPage, setUnnamedPage] = createSignal(1);
   const [editing, setEditing] = createSignal<Editing | null>(null);
   const [message, setMessage] = createSignal("");
   /** The button that opened a sheet, so focus goes back to it when the sheet closes. */
@@ -201,7 +223,7 @@ export function PayeesPage(): JSX.Element {
   const reportKey = createMemo(
     () => {
       const dates = shared();
-      return dates && totalsInput(state(), dates);
+      return dates && totalsInput(state(), dates, unnamedPage());
     },
     undefined,
     { equals: sameContent },
@@ -228,10 +250,15 @@ export function PayeesPage(): JSX.Element {
     return open && isSubjectOf(open, read) ? read : undefined;
   };
 
+  /** The payees the person has, retired ones too, offered when a text is named: a name they already have is
+   * that payee. */
+  const payees = createLoader(() => allPayees((input) => client.read("payees.list", input)));
+
   const reloadAll = () => {
     void calendar.refresh();
     void report.refresh();
     void detail.refresh();
+    void payees.refresh();
   };
 
   // ---- Opening a row ---------------------------------------------------------------------------
@@ -266,11 +293,12 @@ export function PayeesPage(): JSX.Element {
   };
   onCleanup(stopChecking);
   /** What these words find, asked after a pause in typing: a request for each keystroke would be many
-   * and the answer to the last is the only one wanted. */
-  function wordsChanged(text: string): void {
+   * and the answer to the last is the only one wanted. Added to a payee the person already has, they are
+   * tried with that payee's own. */
+  function wordsChanged(text: string, into?: PayeeView): void {
     stopChecking();
-    const sets = parsePayeeWords(text);
-    if (sets.length === 0) {
+    const typed = parsePayeeWords(text);
+    if (typed.length === 0) {
       setTest(undefined);
       setChecking(false);
       setCheckFailed(false);
@@ -283,14 +311,10 @@ export function PayeesPage(): JSX.Element {
       const current = editing();
       if (!dates) return;
       asking = new AbortController();
+      const sets = into ? payeeWordsAddedTo(into, text) : typed;
+      const payeeId = into ? into.id : current?.mode === "edit" ? current.payee.id : undefined;
       client
-        .read(
-          "payees.test",
-          testInput(sets, dates, current?.mode === "edit" ? current.payee.id : undefined),
-          {
-            signal: asking.signal,
-          },
-        )
+        .read("payees.test", testInput(sets, dates, payeeId), { signal: asking.signal })
         .then((found) => {
           if (mine !== turn) return;
           setTest(found);
@@ -342,7 +366,8 @@ export function PayeesPage(): JSX.Element {
       setEditing({
         mode: "name",
         from: row.text,
-        initial: payeeNameFormValues(row.suggestedWords),
+        check: row.check && row.journalId !== undefined ? row.journalId : null,
+        initial: payeeNameFormValues(row.suggestedWords, payees.value() ?? []),
       });
       setUncertain(waiting(null));
     });
@@ -369,35 +394,65 @@ export function PayeesPage(): JSX.Element {
     setEditing(null);
   };
 
-  async function save(values: PayeeFormValues): Promise<void> {
+  /** Send a save: again as it was, when the answer to the last one was lost; otherwise as the form says. */
+  const send = async (
+    input: ApplicationInputs["payees.save"],
+    changing: { id: string } | null,
+  ): Promise<ApplicationOutputs["payees.save"]> => {
+    const workflow = saveWorkflow(changing);
+    return uncertain() && waiting(changing)
+      ? ((await client.resume(workflow)).data as ApplicationOutputs["payees.save"])
+      : client.write("payees.save", input, workflow);
+  };
+
+  /** Save the form: a new payee, a change to one, the words added to a payee the person already has (`into`),
+   * or a check given its payee, made first when it is new. */
+  async function save(values: PayeeFormValues, into?: PayeeView): Promise<void> {
     const current = editing();
     if (!current) return;
-    const changing = current.mode === "edit" ? current.payee : null;
-    const workflow = saveWorkflow(changing);
     stopChecking();
     setFailure(undefined);
     setSaving(true);
     try {
-      const done = uncertain()
-        ? (await client.resume(workflow)).data
-        : await client.write("payees.save", saveInput(payeeSaveFields(values), changing), workflow);
-      const saved = (done as ApplicationOutputs["payees.save"]).payee;
-      const moved = test()?.matches.transactions ?? 0;
-      setMessage(
-        current.mode === "edit"
-          ? payeesWords.savedChanged(saved.name)
-          : moved > 0
-            ? payeesWords.savedMoved(saved.name, moved)
-            : payeesWords.saved(saved.name),
-      );
+      let saved: { readonly id: string; readonly name: string };
+      if (current.mode === "name" && current.check !== null) {
+        saved = into ?? (await send(checkPayeeInput(payeeSaveFields(values).name), null)).payee;
+        // The payee is in the list from now on, so a second try gives the check to it and makes no other.
+        if (!into) void payees.refresh();
+        await client.write(
+          "entries.annotate",
+          checkPayeeOnEntry(current.check, saved.id),
+          annotateWorkflow(current.check),
+        );
+        setMessage(payeesWords.savedCheck(saved.name));
+      } else if (current.mode === "name" && into) {
+        saved = (await send(addToInput(into, payeeWordsAddedTo(into, values.words)), into)).payee;
+        setMessage(payeesWords.savedAdded(saved.name));
+      } else {
+        const changing = current.mode === "edit" ? current.payee : null;
+        saved = (await send(saveInput(payeeSaveFields(values), changing), changing)).payee;
+        const moved = test()?.matches.transactions ?? 0;
+        setMessage(
+          current.mode === "edit"
+            ? payeesWords.savedChanged(saved.name)
+            : moved > 0
+              ? payeesWords.savedMoved(saved.name, moved)
+              : payeesWords.saved(saved.name),
+        );
+      }
       resetForm();
       setEditing(null);
+      void payees.refresh();
       await Promise.all([report.reload(), subject() ? detail.reload() : Promise.resolve()]);
       focusPayee(saved.id);
     } catch (cause) {
       if (cause instanceof ApplicationRequestError && cause.uncertain) setUncertain(true);
       else {
         setUncertain(false);
+        // A payee of that name was made meanwhile (in another tab, say): once the list is read again the
+        // form offers it, and saving adds to it.
+        if (cause instanceof ApplicationRequestError && cause.code === "payee_name_in_use")
+          void payees.refresh();
         setFailure(failureText(cause, payeesWords.saveFailed));
       }
     } finally {
@@ -512,9 +567,15 @@ export function PayeesPage(): JSX.Element {
             <PayeeControls
               calendar={fiscal()}
               range={state().range}
-              onRange={(range: DateRangeValue) => update({ range, page: 1 })}
+              onRange={(range: DateRangeValue) => {
+                setUnnamedPage(1);
+                update({ range, page: 1 });
+              }}
               direction={state().direction}
-              onDirection={(direction: PayeeDirection) => update({ direction, page: 1 })}
+              onDirection={(direction: PayeeDirection) => {
+                setUnnamedPage(1);
+                update({ direction, page: 1 });
+              }}
             >
               <ExportMenu
                 label={payeesWords.export}
@@ -554,6 +615,8 @@ export function PayeesPage(): JSX.Element {
                       onName={startNaming}
                       onChange={(payeeId) => void startChanging(payeeId)}
                       onPage={(page) => update({ page })}
+                      onUnnamedPage={setUnnamedPage}
+                      onReload={() => void report.reload()}
                     />
                   )}
                 </Show>
@@ -588,6 +651,7 @@ export function PayeesPage(): JSX.Element {
                       : undefined
                   }
                   taxHref={vendorsHref(taxYearOf(shared()))}
+                  scheduleHref={scheduleHref}
                   onClose={closeSheet}
                   returnFocus={() => trigger}
                 />
@@ -598,6 +662,8 @@ export function PayeesPage(): JSX.Element {
                 <PayeeDrawer
                   mode={form.mode}
                   from={form.mode === "name" ? form.from : undefined}
+                  payees={form.mode === "name" ? (payees.value() ?? []) : undefined}
+                  check={form.mode === "name" && form.check !== null}
                   initial={form.initial}
                   hasTaxDetails={form.mode === "edit" ? form.payee.hasTaxDetails : false}
                   test={test()}
@@ -607,7 +673,7 @@ export function PayeesPage(): JSX.Element {
                   saving={saving()}
                   failure={failure()}
                   uncertain={uncertain()}
-                  onSave={(values) => void save(values)}
+                  onSave={(values, into) => void save(values, into)}
                   onClose={closeForm}
                   returnFocus={() => trigger}
                 />

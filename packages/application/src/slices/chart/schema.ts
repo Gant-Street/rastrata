@@ -69,6 +69,28 @@ export const chartSchema: SliceSchema = {
       tagsHash: hash,
       warnings: array(text(600), 20),
     }),
+    AccountTaxLineChoice: object(
+      {
+        accountId: id,
+        taxLine,
+        /** From when the line applies. Leave it out for an account that has never had a tax line: it then
+         * applies from the day the account opened. An account that has had one needs a date. */
+        effectiveOn: date,
+      },
+      ["accountId", "taxLine"],
+    ),
+    AccountSetTaxLinesInput: object({
+      lines: { ...array(ref("AccountTaxLineChoice"), 200), minItems: 1 },
+    }),
+    AccountSetTaxLinesResult: object({
+      /** One result per account, in the order given. */
+      accounts: array(ref("AccountSetTagsResult"), 200),
+      /** How many accounts' tax lines changed. */
+      changed: { type: "integer", minimum: 0, maximum: 200 },
+      tagsRevision: revision,
+      tagsHash: hash,
+      warnings: array(text(600), 40),
+    }),
     AccountTagHistoryInput: object({ accountId: id }),
     AccountTagEvent: object(
       {
@@ -193,6 +215,14 @@ export const chartSchema: SliceSchema = {
       "AccountSetTagsInput",
       true,
       "AccountSetTagsResult",
+    ),
+    operation(
+      "accounts.setTaxLines",
+      "Give several accounts their tax line at once, all or nothing: either every line is saved or none is. Each applies from the day its account opened, or from the date given. Use it to save the lines a person chose, or approved, for the accounts the tax worksheet lists with no line; the worksheet's suggestedLine is a suggestion and is never saved by itself.",
+      "configure",
+      "AccountSetTaxLinesInput",
+      true,
+      "AccountSetTaxLinesResult",
     ),
     operation(
       "accounts.tagHistory",

@@ -89,7 +89,15 @@ export const formShortName = (form: { id: string; name: string }): string =>
 export function formatTaxLineId(id: string): string {
   const match = /^([a-zA-Z0-9]+)\.line([0-9a-zA-Z]+)$/.exec(id);
   if (match) {
-    const form = FORM_SHORT[match[1] as string] ?? (match[1] as string);
+    const id = match[1] as string;
+    // A form the chart does not list by name ("form8829") is still said the way the form is printed.
+    const form =
+      FORM_SHORT[id] ??
+      id.replace(
+        /^form(\d+)([A-Z-]*)$/,
+        (_, number: string, suffix: string) =>
+          `Form ${number}${suffix ? `-${suffix.replace(/^-/, "")}` : ""}`,
+      );
     return `${form} line ${match[2]}`;
   }
   return id;

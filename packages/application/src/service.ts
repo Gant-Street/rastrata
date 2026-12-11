@@ -3324,7 +3324,7 @@ export class ApplicationService {
 
   /** What a person typed as the reference of one posted entry, from the same table and by the same rule as
    * `postedReferences`, found by the indexes of the table and not by reading it. */
-  private postedReference(booked: BookedJournal): string | undefined {
+  postedReference(booked: BookedJournal): string | undefined {
     return this.postedDraftData(booked)?.reference;
   }
 

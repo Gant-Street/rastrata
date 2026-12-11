@@ -428,7 +428,7 @@ function Ready(props: {
                     {(on) => (
                       <>
                         <DateValue value={on()} />
-                        {" — "}
+                        {": "}
                       </>
                     )}
                   </Show>

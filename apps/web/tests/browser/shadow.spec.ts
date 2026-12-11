@@ -10,9 +10,9 @@ declare global {
 }
 
 // The move from another system, driven the way a person would, against a fresh book on the real
-// local API: the cutover date is recorded, the opening balances are typed from the keyboard,
-// reviewed, prepared and posted, and the checklist then says why the month cannot close yet. The
-// entry the ledger holds is compared with the figures typed, to the cent.
+// local API: the opening balances are typed from the keyboard, "Review the entry" saves the start date
+// and shows the exact entry, "Post opening balances" posts it, and the checklist then says why the month
+// cannot close yet. The entry the ledger holds is compared with the figures typed, to the cent.
 const version = "rastrata-application-v1";
 test.describe.configure({ mode: "serial" });
 
@@ -56,6 +56,8 @@ const MONTH_NAMES = [
   "December",
 ];
 const dayBefore = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), 0));
+/** The day the balances are for: the end of the day before the start date. */
+const DAY_BEFORE = dayBefore.toISOString().slice(0, 10);
 const XERO_AS_AT = `${dayBefore.getUTCDate()} ${MONTH_NAMES[dayBefore.getUTCMonth()]} ${dayBefore.getUTCFullYear()}`;
 const XERO_CHART = [
   "*Code,*Name,*Type,*Tax Code,Description,Dashboard,Expense Claims,Enable Payments,Balance",
@@ -177,7 +179,7 @@ test("before there is a book, every screen of the move says so in plain words an
   expect(errors).toEqual([]);
 });
 
-test("a fresh book: Home offers the opening balances, and the cutover date is recorded", async ({
+test("a fresh book: Home offers the opening balances, and the review saves the start date", async ({
   page,
   request,
 }) => {
@@ -200,20 +202,32 @@ test("a fresh book: Home offers the opening balances, and the cutover date is re
   const heading = page.getByRole("heading", { level: 1, name: "Opening balances" });
   await expect(heading).toBeVisible();
 
-  // Nothing can be reviewed before the cutover date is recorded, and the screen says why.
-  await expect(page.getByRole("button", { name: "Review the entry" })).toBeDisabled();
-  await expect(page.getByText(/Record the start date first/)).toBeVisible();
+  // Nothing can be reviewed before there is a start date and a balance, and the screen says which is missing.
+  const review = page.getByRole("button", { name: "Review the entry" });
+  await expect(review).toBeDisabled();
+  const balancesStep = page.getByRole("region", { name: "1 Balances" });
+  await expect(balancesStep.getByText("Choose the start date.")).toBeVisible();
 
+  // The date is typed with the balances and names the day they are for. Typing it saves nothing, and there
+  // is no button of its own to save it: the review does.
   await page.getByLabel("Start date", { exact: true }).fill(CUTOVER);
-  await page.getByRole("button", { name: "Record start date" }).focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByText(`Start date recorded: ${shown.date(CUTOVER)}.`)).toBeVisible();
-  // Recording it again is not offered as the main action: nothing has changed.
-  await expect(page.getByRole("button", { name: "Record start date" })).toBeDisabled();
+  await expect(
+    page.getByText(`Enter each account's balance at the end of ${shown.date(DAY_BEFORE)}`),
+  ).toBeVisible();
+  await expect(balancesStep.getByText("Enter at least one balance to review.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /start date/i })).toHaveCount(0);
+  expect((await api(request, "cutover.get", {})).cutover).toBeNull();
 
-  // The service holds the date, not only the page.
+  await balance(page, "Operating account").fill("100.00");
+  await review.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("table", { name: `Opening entry dated ${shown.date(CUTOVER)}` }),
+  ).toBeVisible();
+  // The one press saved the start date: the service holds it, not only the page. Nothing was posted.
   const state = await api(request, "cutover.get", {});
   expect(state.cutover.cutoverDate).toBe(CUTOVER);
+  expect((await api(request, "journal.list", { status: "Posted" })).entries).toEqual([]);
 
   // With the date recorded the books are still not in: only a posted entry takes the line away.
   await page.goto("/");
@@ -333,7 +347,10 @@ test("balances are typed from the keyboard and the entry balances to the cent", 
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/opening");
-  await expect(page.getByText(`Start date recorded: ${shown.date(CUTOVER)}.`)).toBeVisible();
+  // The saved start date is the one the page holds, and the balances are for the day before it.
+  await expect(
+    page.getByText(`Enter each account's balance at the end of ${shown.date(DAY_BEFORE)}`),
+  ).toBeVisible();
 
   const checking = balance(page, "Operating account");
   const equipment = balance(page, "Equipment");
@@ -357,10 +374,11 @@ test("balances are typed from the keyboard and the entry balances to the cent", 
   // The totals follow while typing, in exact cents: 13,300.50 owned, 523.10 owed, and the rest is equity.
   await expect(tableRow(page, /^Entered balances/)).toContainText("13,300.50");
   await expect(tableRow(page, /^Entered balances/)).toContainText("523.10");
-  const offset = tableRow(page, /Opening balance equity \(offset, calculated\)/);
+  const offset = tableRow(page, /Opening balance equity.*Takes the difference/);
   await expect(offset).toContainText("12,777.40");
   await expect(tableRow(page, /^Total/)).toContainText("13,300.50");
-  await expect(page.getByText("Debits and credits agree.")).toBeVisible();
+  // The two sides agree, so nothing is said about it: only a difference is.
+  await expect(page.getByText("Debits and credits do not agree.")).toHaveCount(0);
 
   // An amount that is not an amount says so beside the field, blocks the review, and is not added.
   // Income and expense accounts are folded away until they are asked for.
@@ -370,31 +388,46 @@ test("balances are typed from the keyboard and the entry balances to the cent", 
   await owner.fill("12.345");
   await expect(page.getByText(/Enter an amount such as 1,234.56/).first()).toBeVisible();
   await expect(owner).toHaveAttribute("aria-invalid", "true");
-  await expect(page.getByText("Fix 1 amount before reviewing.")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "1 Balances" }).getByText("Fix 1 amount before reviewing."),
+  ).toBeVisible();
   await expect(page.getByRole("button", { name: "Review the entry" })).toBeDisabled();
   await scanBothThemes(page, "the opening balances with an amount that cannot be read");
-  await owner.fill("0");
+  await owner.fill("");
   await owner.press("Tab");
   await expect(page.getByRole("button", { name: "Review the entry" })).toBeEnabled();
 
-  // Review shows the exact entry: the typed lines and the calculated offset, balanced.
+  // Review shows the exact entry the ledger will post, once: the typed lines and the offset, balanced. The
+  // balances fold to one line that says what they hold, and the entry takes the focus.
   await page.getByRole("button", { name: "Review the entry" }).focus();
   await page.keyboard.press("Enter");
   const entry = page.getByRole("table", { name: `Opening entry dated ${shown.date(CUTOVER)}` });
   await expect(entry).toBeVisible();
   await expect(entry.getByRole("row", { name: /Operating account/ })).toContainText("12,000.00");
   await expect(entry.getByRole("row", { name: /Card balance/ })).toContainText("523.10");
-  await expect(entry.getByRole("row", { name: /Offset/ })).toContainText("12,777.40");
-  await expect(page.getByText("Balanced: debits and credits agree exactly.")).toBeVisible();
+  await expect(entry.getByRole("row", { name: /Opening balance equity/ })).toContainText(
+    "12,777.40",
+  );
+  await expect(page.getByText("Debits and credits do not agree.")).toHaveCount(0);
+  await expect(entry.locator("caption")).toBeFocused();
+  const balancesStep = page.getByRole("button", { name: /Balances.*accounts, starting/ });
+  await expect(balancesStep).toContainText(`3 accounts, starting ${shown.date(CUTOVER)}`);
+  await expect(page.getByRole("button", { name: "Post opening balances" })).toBeEnabled();
   await scanBothThemes(page, "the reviewed entry");
 
-  // Changing a balance after the review makes the review stale: it must be done again.
+  // Changing a balance after the review takes the review away: the balances open again, and the main
+  // button is Review once more.
+  await balancesStep.click();
   await checking.fill("12,000.01");
-  await expect(page.getByText(/The balances changed after this review/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Prepare the entry" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Post opening balances" })).toBeHidden();
+  // The review step keeps its own Review button while it folds away, so ask the open step for it.
+  const reviewInBalances = page
+    .getByRole("region", { name: /Balances/ })
+    .getByRole("button", { name: "Review the entry" });
+  await expect(reviewInBalances).toBeVisible();
   await checking.fill("12,000.00");
-  await page.getByRole("button", { name: "Review the entry" }).click();
-  await expect(page.getByRole("button", { name: "Prepare the entry" })).toBeEnabled();
+  await reviewInBalances.click();
+  await expect(page.getByRole("button", { name: "Post opening balances" })).toBeEnabled();
   expect(errors).toEqual([]);
 
   // Nothing has been posted: reviewing and typing wrote no journal.
@@ -402,7 +435,7 @@ test("balances are typed from the keyboard and the entry balances to the cent", 
   expect(page1.entries).toEqual([]);
 });
 
-test("the entry is prepared, posted and held by the ledger exactly as typed", async ({
+test("opening balances are posted in two presses, and the ledger holds them exactly as typed", async ({
   page,
   request,
 }) => {
@@ -415,24 +448,31 @@ test("the entry is prepared, posted and held by the ledger exactly as typed", as
     "Card balance": "523.10",
   };
   for (const [account, amount] of Object.entries(typed)) await balance(page, account).fill(amount);
+  // Press one prepares the entry (the start date was saved by the first review, and has not changed); press
+  // two posts exactly that entry.
   await page.getByRole("button", { name: "Review the entry" }).click();
-  await page.getByRole("button", { name: "Prepare the entry" }).click();
   await expect(
-    page.getByText("Prepared. This is the exact entry the ledger will post."),
+    page.getByRole("table", { name: `Opening entry dated ${shown.date(CUTOVER)}` }),
   ).toBeVisible();
   // No internal revision or plan hash is shown in the UI.
   await expect(page.getByText("Book revision", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Details", exact: true })).toHaveCount(0);
   await expect(page.getByText(/^[0-9a-f]{64}$/)).toHaveCount(0);
-  // Prepared is not posted.
+  // Reviewed is not posted.
   expect((await api(request, "journal.list", { status: "Posted" })).entries).toEqual([]);
 
+  // Press two.
   await page.getByRole("button", { name: "Post opening balances" }).click();
   // The button that had the focus is gone: the confirmation takes it.
-  const confirmed = page.getByRole("heading", { name: "Opening balances posted." });
+  const confirmed = page.getByRole("heading", { name: "Opening balances are posted." });
   await expect(confirmed).toBeVisible();
   await expect(confirmed).toBeFocused();
-  await expect(page.getByText(`The entry is dated ${shown.date(CUTOVER)}.`)).toBeVisible();
+  // The page shows the balances the entry holds.
+  const held = page.getByRole("table", { name: `Balances on ${shown.date(CUTOVER)}` });
+  await expect(held.getByRole("row", { name: /Operating account/ })).toContainText("12,000.00");
+  await expect(held.getByRole("row", { name: /Opening balance equity/ })).toContainText(
+    "12,777.40",
+  );
 
   // The ledger holds one entry, dated on the cutover date, with exactly the typed figures and the
   // offset that makes the two sides agree.
@@ -460,14 +500,16 @@ test("once posted, the screen says so, the date is fixed, and the next steps are
   page,
 }) => {
   await page.goto("/opening");
-  await expect(
-    page.getByRole("heading", { name: "Opening balances are already posted." }),
-  ).toBeVisible();
-  await expect(page.getByRole("link", { name: "Open the entry" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Opening balances are posted." })).toBeVisible();
+  // The entry is opened, or reversed to start again, from the page's menu.
+  await page.getByRole("button", { name: "More actions" }).click();
+  await expect(page.getByRole("menuitem", { name: "Open the entry" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Reverse and start again" })).toBeVisible();
+  await page.keyboard.press("Escape");
   // The date is read, not edited: it cannot move once the entry is posted, so there is no field to leave
-  // disabled, only what was recorded.
-  await expect(page.getByText(/^Start date recorded:/)).toBeVisible();
-  await expect(page.getByLabel("Start date", { exact: true })).toHaveCount(0);
+  // disabled, only what was saved.
+  await expect(page.getByText(`Your books start on ${shown.date(CUTOVER)}.`)).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Start date" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Post opening balances" })).toHaveCount(0);
   const next = page.getByRole("region", { name: "What to do next" });
   await expect(
@@ -505,11 +547,8 @@ test("Close the books says why the month cannot close, and Home agrees", async (
     "href",
     /^\/reconcile/,
   );
-  // The backup that has not been checked leads to the safety lane's screen.
-  await expect(card.getByRole("link", { name: "Back up now" })).toHaveAttribute(
-    "href",
-    "/settings/backups",
-  );
+  // Nothing has been backed up, and the card does not ask for it: a close never waits on a backup.
+  await expect(card).not.toContainText(/backup|back up|backed up/i);
   await expect(card.getByRole("button", { name: /^Close through / })).toBeDisabled();
   // An account with a balance and no statement that is not a bank or a card is not asked for.
   await expect(card).not.toContainText("Equipment");
@@ -517,6 +556,11 @@ test("Close the books says why the month cannot close, and Home agrees", async (
   // What the page says is what the service says: the same verdict, the same reasons, one source.
   const checklist = await api(request, "cutover.checklist", {});
   expect(checklist.verdict.state).toBe("not_yet");
+  expect(
+    checklist.verdict.blocking.filter(
+      (reason: { section: string }) => reason.section === "backups",
+    ),
+  ).toEqual([]);
   expect(checklist.opening.status).toBe("posted");
   expect(checklist.accounts.map((account: { code: string }) => account.code)).toEqual([
     "1000",
@@ -528,14 +572,14 @@ test("Close the books says why the month cannot close, and Home agrees", async (
 
   await scanBothThemes(page, "Close the books with things left");
 
-  // Home says the same thing as rows a person can act on (the accounts to reconcile, the backup to make),
-  // and does not name the month a second time for them.
+  // Home says the same thing as rows a person can act on (the accounts to reconcile), and does not name the
+  // month a second time for them. Backups run on their own, so a book never backed up is not a need.
   await page.goto("/");
   const reconcile = page.locator('[data-need="reconcile"]');
   await expect(reconcile).toContainText(
     /ready to check against (its|their) [A-Z][a-z]+ statements?\./,
   );
-  await expect(page.locator('[data-need="backup"]')).toBeVisible();
+  await expect(page.locator('[data-need="backup"]')).toHaveCount(0);
   await expect(page.locator('[data-need="close"]')).toHaveCount(0);
   await scanBothThemes(page, "Home with the month's accounts to reconcile");
   await reconcile.getByRole("link", { name: "Reconcile", exact: true }).click();

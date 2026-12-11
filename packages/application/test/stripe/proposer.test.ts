@@ -459,11 +459,12 @@ test("the proposer is registered with the Inbox registry and its revision tracks
   expect(synced).not.toBe(configured);
   expect(registration?.revision?.(w.service)).toBe(synced);
   // So does a change to a role key: the account an entry uses can be a different one now.
-  await w.call(
+  const moved = await w.call(
     "accounts.setTags",
-    { accountId: "6050", effectiveOn: "2026-01-01", tags: { roleKey: "stripe.adjustments" } },
+    { accountId: "4000", effectiveOn: "2026-03-10", tags: { roleKey: null } },
     uuid(),
   );
+  expect(moved.body.ok).toBe(true);
   expect(registration?.revision?.(w.service)).not.toBe(synced);
   // The proposer reads the saved settings and the payouts it learned.
   const store = stripeStore(w.service);

@@ -59,7 +59,7 @@ const invalidToken = (): SetupToken => ({
   ok: false,
   code: "bankfeed_token_invalid",
   message:
-    "That is not a SimpleFIN setup token. A setup token is one long line of letters and digits that the SimpleFIN Bridge shows when you create a connection for an application. Copy all of it, with nothing before or after it.",
+    "That is not a SimpleFIN setup token. A setup token is one long line of letters and digits that SimpleFIN Bridge shows when you create a connection for an application. Copy all of it, with nothing before or after it.",
 });
 
 /** Read a setup token. It is base64 of the claim URL; the URL is checked (HTTPS, a simplefin.org host,
@@ -90,7 +90,7 @@ export function parseSetupToken(text: string, policy: HostPolicy): SetupToken {
       ok: false,
       code: "bankfeed_host_refused",
       message:
-        "This setup token points to a server that is not the SimpleFIN Bridge (an address under simplefin.org). Rastrata only sends your bank connection to the Bridge, so nothing was sent. If it did not come from the Bridge, do not use it.",
+        "This setup token points to a server that is not SimpleFIN Bridge (an address under simplefin.org). Rastrata only sends your bank connection to SimpleFIN Bridge, so nothing was sent. If it did not come from SimpleFIN Bridge, do not use it.",
     };
   return { ok: true, claimUrl: url.toString(), token };
 }
@@ -227,7 +227,7 @@ export function describeCredential(
       present: false,
       host: null,
       problem:
-        "The saved access URL is not usable (it is not an HTTPS address of the SimpleFIN Bridge with a user and password). Disconnect and connect again with a new setup token.",
+        "The saved access URL is not usable (it is not an HTTPS address of SimpleFIN Bridge with a user and password). Disconnect and connect again with a new setup token.",
     };
   return { present: true, host: access.host, problem: null };
 }

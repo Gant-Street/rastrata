@@ -130,19 +130,30 @@ test("a press with Shift held ticks every transaction from the last press to thi
   for (const index of [0, 1, 2]) await expect(boxes.nth(index)).not.toBeChecked();
 });
 
-test("the exclude key opens a dialog that Escape closes, and focus goes back to the transaction", async ({
+test("the exclude key sets one transaction aside at once, and asks first for several, in a dialog that Escape closes", async ({
   page,
 }) => {
   await page.goto(story("default"));
   const first = page.locator(".rt-inbox-table tbody .rt-inbox-checkbox").first();
+  const dialog = page.getByRole("dialog");
+  // One transaction: no dialog, it is excluded (what is said afterwards offers Undo in the app).
   await first.focus();
   await page.keyboard.press("e");
-  const dialog = page.getByRole("dialog");
+  await expect(note(page)).toContainText("Excluded the transactions");
+  await expect(dialog).toHaveCount(0);
+  // Several ticked: the dialog asks, with a reason if one is wanted.
+  await page.goto(story("default"));
+  await first.focus();
+  await page.keyboard.press("x");
+  await page.keyboard.press("j");
+  await page.keyboard.press("x");
+  await page.keyboard.press("e");
   await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("Exclude 2 transactions");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   // Focus returns to the transaction that was being worked on.
-  await expect(first).toBeFocused();
+  await expect(page.locator(".rt-inbox-table tbody .rt-inbox-checkbox").nth(1)).toBeFocused();
 });
 
 test("a post refused for its date says why, and nothing beside it asks for a step the book takes itself", async ({
@@ -189,7 +200,7 @@ test("the list has Spent and Received columns, a Category, and no confidence per
 }) => {
   await page.goto(story("default"));
   const head = page.locator(".rt-inbox-table thead");
-  for (const name of ["Date", "Description", "Category", "Spent", "Received"])
+  for (const name of ["Date", "Description", "Category", "Spent, USD", "Received, USD"])
     await expect(head.getByRole("columnheader", { name, exact: true })).toBeVisible();
   // Money out is in Spent and money in is in Received, each as a plain figure without a sign.
   const github = rows(page).filter({ hasText: "GITHUB INC" }).first();
@@ -299,10 +310,11 @@ test("the switch says what waits, and Ready to post and Excluded show only while
     "aria-expanded",
     "false",
   );
+  // A book with nothing in it has nothing to search or narrow: no Search, no Filter.
   await page.goto(story("empty-inbox"));
   await expect(views.getByRole("link", { name: /^Ready to post/ })).toHaveCount(0);
-  await page.getByRole("button", { name: /^Filter/ }).click();
-  await expect(page.getByRole("link", { name: "Show excluded" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Filter/ })).toHaveCount(0);
+  await expect(page.getByRole("searchbox")).toHaveCount(0);
   // The header has the two things to do beside the list: the rules, and a statement to import.
   await expect(page.getByRole("link", { name: "Rules" })).toHaveAttribute("href", "#rules");
   await expect(page.getByRole("link", { name: "Import statement" })).toHaveAttribute(
@@ -522,9 +534,64 @@ test("pending authorizations sit read-only above settled rows and stay visible w
     page.getByRole("region", { name: "Actions for the selected transactions" }),
   ).toContainText(`${settledCount} transactions selected on this page.`);
 
-  // Pending-only state keeps pending rows visible without a dead header checkbox or caught-up state.
+  // Pending-only state keeps pending rows visible without a dead header checkbox, and says it is caught up
+  // and that the hold comes here once it settles.
   await page.goto(story("pending-only"));
   await expect(page.locator(".rt-inbox-table tbody tr[data-pending]")).toHaveCount(1);
   await expect(page.locator(".rt-inbox-table thead .rt-inbox-checkbox")).toHaveCount(0);
-  await expect(page.getByText("All caught up")).toHaveCount(0);
+  await expect(page.getByText("All caught up")).toBeVisible();
+  await expect(
+    page.getByText("1 pending transaction will show up here once the bank settles it.", {
+      exact: false,
+    }),
+  ).toBeVisible();
+});
+
+test("Find a match is reached, worked and left from the keyboard, and focus goes back to the menu that opened it", async ({
+  page,
+}) => {
+  await page.goto(story("match-suggestion"));
+  // The match is shown as the entry it is, with its number, before anything is pressed.
+  await expect(pane(page)).toContainText("Already in your books");
+  await expect(pane(page)).toContainText("No. 41");
+  const more = pane(page).getByRole("button", { name: "More actions" });
+  await more.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Find a match" })).toBeVisible();
+  await expect(page.getByRole("menu")).toBeFocused();
+  await page.keyboard.press("Enter");
+  // The search is where the keys are, and the closest entry is chosen already.
+  const searchBox = pane(page).getByRole("searchbox", { name: "Search entries" });
+  await expect(searchBox).toBeFocused();
+  const choices = pane(page).getByRole("radiogroup", {
+    name: "Entries that could be this transaction",
+  });
+  await expect(choices.getByRole("radio").first()).toBeChecked();
+  // Escape puts the search away, and the pane is as it was, with the keys on the menu that opened it.
+  await page.keyboard.press("Escape");
+  await expect(choices).toHaveCount(0);
+  await expect(pane(page)).toContainText("Already in your books");
+  await expect(more).toBeFocused();
+});
+
+test("with nothing suggested, Find a match is a button of its own, and Match links the one chosen from the keyboard", async ({
+  page,
+}) => {
+  await page.goto(story("nothing-suggested"));
+  await pane(page).getByRole("button", { name: "Find a match" }).click();
+  const choices = pane(page).getByRole("radiogroup", {
+    name: "Entries that could be this transaction",
+  });
+  await expect(choices.getByRole("radio")).toHaveCount(2);
+  await expect(choices.getByRole("radio").first()).toBeChecked();
+  // The arrow keys move the choice; the one main button links it.
+  await choices.getByRole("radio").first().focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(choices.getByRole("radio").nth(1)).toBeChecked();
+  await pane(page).getByRole("button", { name: "Match", exact: true }).press("Enter");
+  await expect(note(page)).toContainText("Matched the transaction to the entry");
+  // Search all dates widens a search that found nothing near.
+  await page.goto(story("find-a-match-nothing-near"));
+  await pane(page).getByRole("button", { name: "Search all dates" }).click();
+  await expect(choices.getByRole("radio").first()).toBeChecked();
 });

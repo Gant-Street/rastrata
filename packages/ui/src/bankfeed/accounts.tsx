@@ -1,242 +1,66 @@
-import { createSignal, createUniqueId, For, Show } from "solid-js";
+import { createSignal, For, type JSX, Show } from "solid-js";
+import type { RowAction } from "../accounting-types";
+import { BankBlock, type BankAccountLine, type BankGroup, ConnectedReview } from "../banks";
+import { Button, buttonAttrs } from "../button";
 import { DateField } from "../date-field";
-import { SelectField } from "../select-field";
-import { Button } from "../button";
-import { formatDate, formatFiguresInText, formatInstant, transactionsIn } from "../format";
-import { Check, TriangleAlert } from "../icons";
-import { Money } from "../money";
+import { Dialog, DialogClose } from "../dialog";
+import { formatMoneyAbsolute, isNegativeMoney } from "../format";
+import { UiLink } from "../kit/link";
 import { Notice } from "../notice";
+import { SelectField } from "../select-field";
 import { PageSkeleton } from "../skeleton";
-import type {
-  BankfeedAccountView,
-  BankfeedBalanceView,
-  BankfeedChartOption,
-  BankfeedListState,
-} from "./types";
+import {
+  type BankfeedOffers,
+  type BankfeedOverlap,
+  bankfeedChoices,
+  bankfeedHint,
+  waitingAccounts,
+} from "./choices";
+import type { BankfeedAccountView, BankfeedChartOption, BankfeedListState } from "./types";
 import { words } from "./words";
 
-/** The accounts the Bridge lists, and which of them are read. An account is read only when the owner
- * links it to a chart account: one that appears at the bank later is shown as not linked and left
- * alone. Each row says what the Bridge reports for the account, set against the books, and says that
- * a feed balance is not a statement balance. */
+/** The accounts SimpleFIN Bridge lists, drawn as Banks and cards draws a connected bank (banks/bank-accounts.tsx), so
+ * that the page a person runs themselves looks and works like the hosted one: a block for each bank, a row for each
+ * account with where it goes in the books, what waits for review and what the books hold, and the change of a row at
+ * its end. An account that is not read yet asks one thing in its "In your books" cell, with the evidence's answer
+ * chosen already (an account the books hold, or a new one named as the bank names it) and the day it starts. Nothing is
+ * read until the owner saves that answer; an account they skip is listed and asks nothing more. */
 
-function FeedBalance(props: { balance: BankfeedBalanceView; currency: string }) {
-  return (
-    <div class="rt-bankfeed-balance">
-      <h4>{words.feedBalanceTitle(props.balance.asOf)}</h4>
-      <dl class="rt-bankfeed-facts">
-        <div>
-          <dt>{words.feedReported}</dt>
-          <dd>
-            <Money value={props.balance.reported} /> <bdi>{props.currency}</bdi>
-          </dd>
-        </div>
-        <Show when={props.balance.ledger !== null}>
-          <div>
-            <dt>{words.feedBooks}</dt>
-            <dd>
-              <Money value={props.balance.ledger as string} />
-            </dd>
-          </div>
-        </Show>
-        <Show when={props.balance.waiting !== null}>
-          <div>
-            <dt>{words.feedWaiting}</dt>
-            <dd>
-              <Money value={props.balance.waiting as string} />
-            </dd>
-          </div>
-        </Show>
-        <Show when={props.balance.excluded !== null && props.balance.excluded !== "0.00"}>
-          <div>
-            <dt>{words.feedAside}</dt>
-            <dd>
-              <Money value={props.balance.excluded as string} />
-            </dd>
-          </div>
-        </Show>
-        <Show when={props.balance.difference !== null}>
-          <div data-difference>
-            <dt>{words.feedDifference}</dt>
-            <dd>
-              <Money value={props.balance.difference as string} />
-            </dd>
-          </div>
-        </Show>
-      </dl>
-      <p class="rt-hint">{words.feedNotStatement}</p>
-    </div>
-  );
-}
+const bankOf = (account: BankfeedAccountView): string => account.bank?.trim() || words.unnamedBank;
 
-function AccountRow(props: {
-  account: BankfeedAccountView;
-  chart: readonly BankfeedChartOption[];
-  bookCurrency: string;
-  busy: boolean;
-  error: string | null;
-  notes: readonly string[];
-  onLink: (accountId: string, ledgerAccountId: string, startOn: string) => void;
-  onUnlink: (accountId: string) => void;
-}) {
-  const uid = createUniqueId();
-  const [target, setTarget] = createSignal("");
-  const [startOn, setStartOn] = createSignal("");
-  const [missing, setMissing] = createSignal(false);
-  const account = () => props.account;
-
-  const link = (event: SubmitEvent) => {
-    event.preventDefault();
-    if (target() === "") {
-      setMissing(true);
-      return;
-    }
-    setMissing(false);
-    props.onLink(account().id, target(), startOn());
-  };
-
-  return (
-    <li class="rt-bankfeed-account" data-state={account().state}>
-      <div class="rt-bankfeed-account-head">
-        <h3>
-          <bdi>{account().name}</bdi>
-        </h3>
-        <Show when={account().balance !== null}>
-          <p class="rt-bankfeed-figure">
-            <Money value={account().balance as string} /> <bdi>{account().currency}</bdi>
-          </p>
-        </Show>
-      </div>
-      <p class="rt-hint">
-        <Show when={account().bank}>
-          <bdi>{account().bank}</bdi>
-          {" — "}
-        </Show>
-        <Show when={account().balanceOn} fallback={words.stateLabels[account().state]}>
-          {words.balanceAsOf(account().balanceOn as string)}
-        </Show>
-      </p>
-      <p class="rt-bankfeed-state" data-state={account().state === "linked" ? "ok" : "attention"}>
-        <Show when={account().state === "linked"} fallback={<TriangleAlert aria-hidden="true" />}>
-          <Check aria-hidden="true" />
-        </Show>{" "}
-        <span>{words.stateLabels[account().state]}</span>
-      </p>
-
-      <Show when={account().state === "unsupported" || account().state === "gone"}>
-        <p>
-          {account().state === "gone"
-            ? words.stateLabels.gone
-            : (account().unsupported ?? words.stateLabels.unsupported)}
-        </p>
-      </Show>
-
-      <Show when={account().link}>
-        {(link) => (
-          <>
-            <dl class="rt-bankfeed-facts">
-              <div>
-                <dt>{words.bookedTo}</dt>
-                <dd>
-                  <Show when={link().ledgerAccount} fallback={words.linkedToUnknown}>
-                    <bdi>{link().ledgerAccount}</bdi>
-                  </Show>
-                </dd>
-              </div>
-              <div>
-                <dt>{words.readFrom}</dt>
-                <dd>{formatDate(link().startOn)}</dd>
-              </div>
-              <div>
-                <dt>{words.readThrough}</dt>
-                <dd>{link().through ? formatDate(link().through as string) : words.notReadYet}</dd>
-              </div>
-              <Show when={link().lastSyncAt}>
-                <div>
-                  <dt>{words.lastRead}</dt>
-                  <dd>{formatInstant(link().lastSyncAt as string)}</dd>
-                </div>
-              </Show>
-            </dl>
-            <Show when={link().lastError}>
-              <Notice title={words.syncFailed} tone="review">
-                <bdi>{link().lastError}</bdi>
-              </Notice>
-            </Show>
-            <Show when={link().feedBalance}>
-              {(balance) => <FeedBalance balance={balance()} currency={account().currency} />}
-            </Show>
-            <div class="rt-bankfeed-actions">
-              <Button
-                variant="secondary"
-                label={words.unlink}
-                pendingLabel={words.unlinking}
-                pending={props.busy}
-                onClick={() => props.onUnlink(account().id)}
-              />
-              <p class="rt-hint">{words.unlinkNote}</p>
-            </div>
-          </>
-        )}
-      </Show>
-
-      <Show when={account().state === "unlinked"}>
-        <Show when={account().foreignCurrency}>
-          <Notice title={words.foreignTitle} tone="review">
-            {words.foreign(account().currency, props.bookCurrency)}
-          </Notice>
-        </Show>
-        <form class="rt-bankfeed-link" onSubmit={link} noValidate>
-          <SelectField
-            id={`${uid}-to`}
-            label={words.linkAccount}
-            placeholder={words.chooseAccount}
-            items={props.chart}
-            value={target()}
-            error={missing() ? words.chooseFirst : undefined}
-            onChange={(value) => {
-              setTarget(value);
-              if (value !== "") setMissing(false);
-            }}
-          />
-          <DateField
-            id={`${uid}-from`}
-            label={words.firstDay}
-            hint={words.firstDayHint}
-            value={startOn()}
-            onChange={setStartOn}
-          />
-          <div class="rt-bankfeed-actions">
-            <Button
-              type="submit"
-              label={words.link}
-              pendingLabel={words.linking}
-              pending={props.busy}
-            />
-          </div>
-        </form>
-      </Show>
-
-      <Show when={props.error}>
-        <Notice
-          title={account().state === "linked" ? words.unlinkFailed : words.linkFailed}
-          tone="error"
-          role="alert"
-        >
-          <bdi>{props.error}</bdi>
-        </Notice>
-      </Show>
-      <Show when={props.notes.length > 0}>
-        <Notice title={words.notes} tone="review" role="status">
-          <ul class="rt-bankfeed-notes">
-            <For each={props.notes}>
-              {(note) => <li>{formatFiguresInText(transactionsIn(note))}</li>}
-            </For>
-          </ul>
-        </Notice>
-      </Show>
-    </li>
-  );
+/** The most pressing thing a bank's block says, with its one button: an account that could not be read, an overlap
+ * with statement files, a balance the books do not explain, then what the service said after a link. */
+function attentionOf(
+  accounts: readonly BankfeedAccountView[],
+  overlaps: Readonly<Record<string, BankfeedOverlap>>,
+  notes: Readonly<Record<string, readonly string[]>>,
+  onStart: (account: BankfeedAccountView, startOn: string) => void,
+): BankGroup["attention"] {
+  const failed = accounts.find((account) => account.link?.lastError);
+  if (failed) return { text: failed.link?.lastError ?? "" };
+  for (const account of accounts) {
+    const overlap = overlaps[account.id];
+    if (overlap && account.link)
+      return {
+        text: words.overlap(account.name, overlap.through),
+        action: {
+          label: words.startAfter(overlap.startOn),
+          onSelect: () => onStart(account, overlap.startOn),
+        },
+      };
+  }
+  for (const account of accounts) {
+    const difference = account.link?.feedBalance?.difference;
+    if (difference && difference !== "0.00")
+      return {
+        text: (isNegativeMoney(difference) ? words.moreInRastrata : words.moreAtBank)(
+          formatMoneyAbsolute(difference),
+          account.name,
+        ),
+      };
+  }
+  const said = accounts.flatMap((account) => notes[account.id] ?? []);
+  return said[0] ? { text: said[0] } : undefined;
 }
 
 export function BankfeedAccounts(props: {
@@ -244,72 +68,304 @@ export function BankfeedAccounts(props: {
   accounts: readonly BankfeedAccountView[];
   chart: readonly BankfeedChartOption[];
   bookCurrency: string;
-  /** The account being linked or unlinked right now. */
+  /** The account being saved or stopped right now. */
   busy: string | null;
   refreshing: boolean;
-  /** A failed link or unlink, by account. */
+  /** A refused answer, by account, in the service's words. */
   errors: Readonly<Record<string, string>>;
   /** What the service said to know after a link, by account. */
   notes: Readonly<Record<string, readonly string[]>>;
+  /** Statement files that already cover an account's first days, by account. */
+  overlaps?: Readonly<Record<string, BankfeedOverlap>> | undefined;
+  /** What the pickers offer besides the books' accounts; nothing more when absent. */
+  offers?: BankfeedOffers | undefined;
   /** Without a connection there is nothing to list or refresh. */
   connected: boolean;
+  /** Ask SimpleFIN Bridge for its accounts again. */
   onRefresh: () => void;
+  /** Read the list again after it could not be loaded; asks for the accounts again when absent. */
+  onRetry?: (() => void) | undefined;
+  /** Save where an account goes: an account in the books, `BANKFEED_NEW_ACCOUNT` or `BANKFEED_SKIP`, and the first day
+   * ("" for the book's own default). */
   onLink: (accountId: string, ledgerAccountId: string, startOn: string) => void;
   onUnlink: (accountId: string) => void;
+  /** How a link is drawn (the application's router). */
+  renderLink?: ((href: string, children: JSX.Element, label?: string) => JSX.Element) | undefined;
 }) {
+  const [changing, setChanging] = createSignal<BankfeedAccountView | null>(null);
+  const [stopping, setStopping] = createSignal<BankfeedAccountView | null>(null);
+  const [reopened, setReopened] = createSignal<ReadonlySet<string>>(new Set());
+  const link = (href: string, children: JSX.Element, label?: string) =>
+    props.renderLink ? (
+      props.renderLink(href, children, label)
+    ) : (
+      <UiLink href={href} aria-label={label}>
+        {children}
+      </UiLink>
+    );
+
+  const save = (account: BankfeedAccountView, value: string, startOn: string) =>
+    props.onLink(account.id, value, startOn);
+
+  const lineOf = (account: BankfeedAccountView): BankAccountLine => {
+    const base = { id: account.id, name: account.name, ending: null };
+    const linked = account.link;
+    if (linked) {
+      const actions: RowAction[] = [
+        ...(account.state === "linked"
+          ? [{ id: "change", label: words.changeAccount, onSelect: () => setChanging(account) }]
+          : []),
+        { id: "stop", label: words.stopReading, onSelect: () => setStopping(account) },
+      ];
+      return {
+        ...base,
+        ...(account.state === "gone" ? { note: words.gone } : {}),
+        ledger: linked.ledgerAccount
+          ? {
+              label: linked.ledgerAccount,
+              href: `/ledger?accountId=${encodeURIComponent(linked.ledgerAccountId)}`,
+            }
+          : null,
+        unplaced: words.linkedToUnknown,
+        review: account.review ?? null,
+        balance: account.bookBalance ?? null,
+        actions,
+      };
+    }
+    if (account.state === "unsupported" || account.state === "gone")
+      return {
+        ...base,
+        ...(account.state === "gone" ? { note: words.gone } : {}),
+        ledger: null,
+        unplaced: account.state === "gone" ? words.notRead : words.cannotRead,
+        review: null,
+        balance: null,
+        actions: [],
+      };
+    if (account.skipped && !reopened().has(account.id))
+      return {
+        ...base,
+        ledger: null,
+        unplaced: words.notRead,
+        review: null,
+        balance: null,
+        actions: [
+          {
+            id: "start",
+            label: words.startReading,
+            onSelect: () => setReopened(new Set([...reopened(), account.id])),
+          },
+        ],
+      };
+    return {
+      ...base,
+      ledger: null,
+      review: null,
+      balance: null,
+      choose: {
+        options: bankfeedChoices(account, props.chart, props.offers ?? {}),
+        suggested: account.skipped ? "" : (account.suggested ?? ""),
+        hint: (value) => bankfeedHint(account, value),
+        error: props.errors[account.id],
+        onSave: (value) =>
+          save(account, value, value === account.suggested ? (account.startsOn ?? "") : ""),
+      },
+      actions: [],
+    };
+  };
+
+  const groups = (): BankGroup[] => {
+    const byBank = new Map<string, BankfeedAccountView[]>();
+    for (const account of props.accounts)
+      byBank.set(bankOf(account), [...(byBank.get(bankOf(account)) ?? []), account]);
+    return [...byBank].map(([institution, accounts]) => {
+      const last = accounts
+        .map((account) => account.link?.lastSyncAt ?? null)
+        .filter((at): at is string => at !== null)
+        .sort()
+        .at(-1);
+      const reading = accounts.some((account) => account.state === "linked");
+      return {
+        institution,
+        dateline: last ? words.updated(last) : reading ? words.waiting : null,
+        attention: attentionOf(accounts, props.overlaps ?? {}, props.notes, (account, startOn) =>
+          save(account, account.link?.ledgerAccountId ?? "", startOn),
+        ),
+        accounts: accounts.map(lineOf),
+      };
+    });
+  };
+
   return (
-    <section class="rt-bankfeed-section" aria-labelledby="rt-bankfeed-accounts">
-      <h2 id="rt-bankfeed-accounts" tabindex="-1">
-        {words.accountsTitle}
-      </h2>
-      <p class="rt-hint">{words.accountsIntro}</p>
-      <Show
-        when={props.state === "ready"}
-        fallback={
-          props.state === "error" ? (
-            <Notice title={words.accountsFailed} tone="error" role="alert" />
-          ) : (
-            <PageSkeleton shape="table" label={words.accountsLoading} />
-          )
-        }
-      >
-        <Show when={props.connected}>
-          <div class="rt-bankfeed-actions">
+    <Show
+      when={props.state === "ready"}
+      fallback={
+        props.state === "error" ? (
+          <Notice title={words.accountsFailed} tone="error" role="alert">
             <Button
               variant="secondary"
-              label={words.refresh}
-              pendingLabel={words.refreshing}
-              pending={props.refreshing}
-              onClick={props.onRefresh}
+              label={words.tryAgain}
+              onClick={() => (props.onRetry ?? props.onRefresh)()}
             />
-            <p class="rt-hint">{words.refreshNote}</p>
-          </div>
-        </Show>
-        <Show when={props.connected && props.chart.length === 0}>
-          <Notice title={words.noChart} tone="review" />
-        </Show>
+          </Notice>
+        ) : (
+          <PageSkeleton shape="table" label={words.accountsLoading} />
+        )
+      }
+    >
+      <Show when={props.connected || props.accounts.length > 0}>
         <Show
           when={props.accounts.length > 0}
-          fallback={<p>{props.connected ? words.accountsNone : words.notConnected}</p>}
+          fallback={
+            <section class="rt-bankacct-empty" aria-label={words.accountsTitle}>
+              <p class="rt-bankacct-empty-lead">{words.accountsNone}</p>
+              <Button
+                variant="secondary"
+                label={words.checkAgain}
+                pendingLabel={words.checkingAccounts}
+                pending={props.refreshing}
+                onClick={props.onRefresh}
+              />
+            </section>
+          }
         >
-          <ul class="rt-bankfeed-accounts" aria-label={words.accountsTitle}>
-            <For each={props.accounts}>
-              {(account) => (
-                <AccountRow
-                  account={account}
-                  chart={props.chart}
-                  bookCurrency={props.bookCurrency}
-                  busy={props.busy === account.id}
-                  error={props.errors[account.id] ?? null}
-                  notes={props.notes[account.id] ?? []}
-                  onLink={props.onLink}
-                  onUnlink={props.onUnlink}
+          <div class="rt-bankfeed-banks">
+            <For each={groups()}>
+              {(group) => (
+                <BankBlock
+                  group={group}
+                  currency={props.bookCurrency}
+                  busy={props.busy !== null}
+                  link={link}
                 />
               )}
             </For>
-          </ul>
+          </div>
         </Show>
       </Show>
-    </section>
+
+      <Show when={changing()}>
+        {(account) => (
+          <ChangeDialog
+            account={account()}
+            chart={props.chart}
+            newAccount={props.offers?.newAccount ?? false}
+            busy={props.busy === account().id}
+            onClose={() => setChanging(null)}
+            onSave={(value, startOn) => {
+              save(account(), value, startOn);
+              setChanging(null);
+            }}
+          />
+        )}
+      </Show>
+      <Show when={stopping()}>
+        {(account) => (
+          <Dialog
+            open={true}
+            role="alertdialog"
+            title={words.stopTitle(account().name)}
+            description={words.stopBody}
+            onOpenChange={(open) => {
+              if (!open) setStopping(null);
+            }}
+            footer={
+              <>
+                <DialogClose {...buttonAttrs({ variant: "secondary" })}>
+                  {words.stopKeep}
+                </DialogClose>
+                <Button
+                  variant="danger"
+                  label={words.stopReading}
+                  pendingLabel={words.stopping}
+                  pending={props.busy === account().id}
+                  onClick={() => {
+                    props.onUnlink(account().id);
+                    setStopping(null);
+                  }}
+                />
+              </>
+            }
+          />
+        )}
+      </Show>
+    </Show>
+  );
+}
+
+/** Change where a linked account goes, and from which day: Banks and cards' dialog, word for word. */
+function ChangeDialog(props: {
+  account: BankfeedAccountView;
+  chart: readonly BankfeedChartOption[];
+  newAccount: boolean;
+  busy: boolean;
+  onClose: () => void;
+  onSave: (value: string, startOn: string) => void;
+}) {
+  const [value, setValue] = createSignal(props.account.link?.ledgerAccountId ?? "");
+  const [startOn, setStartOn] = createSignal(props.account.link?.startOn ?? "");
+  return (
+    <Dialog
+      open={true}
+      title={words.change.title(props.account.name)}
+      onOpenChange={(open) => {
+        if (!open) props.onClose();
+      }}
+      footer={
+        <>
+          <DialogClose {...buttonAttrs({ variant: "secondary" })}>
+            {words.change.cancel}
+          </DialogClose>
+          <Button
+            label={words.change.save}
+            pending={props.busy}
+            disabled={value() === ""}
+            onClick={() => props.onSave(value(), startOn())}
+          />
+        </>
+      }
+    >
+      <div class="rt-bankfeed-change">
+        <SelectField
+          label={words.change.account}
+          items={bankfeedChoices(props.account, props.chart, { newAccount: props.newAccount })}
+          value={value()}
+          onChange={setValue}
+        />
+        <DateField label={words.change.from} value={startOn()} onChange={setStartOn} />
+      </div>
+    </Dialog>
+  );
+}
+
+/** The review after the bank is connected, as Banks and cards does it: every account SimpleFIN Bridge brought, each
+ * with its place in the books chosen already and the day it starts, and one Save. Later leaves the questions on the
+ * rows. */
+export function BankfeedReview(props: {
+  accounts: readonly BankfeedAccountView[];
+  chart: readonly BankfeedChartOption[];
+  /** What the pickers offer besides the books' accounts; nothing more when absent. */
+  offers?: BankfeedOffers | undefined;
+  busy?: boolean | undefined;
+  onSave: (choices: readonly { readonly account: string; readonly choice: string }[]) => void;
+  onLater: () => void;
+}): JSX.Element {
+  // The review shows the accounts as they were when it opened.
+  const asked = waitingAccounts(props.accounts);
+  return (
+    <ConnectedReview
+      accounts={asked.map((account) => ({
+        id: account.id,
+        institution: bankOf(account),
+        name: account.name,
+        ending: null,
+        options: bankfeedChoices(account, props.chart, props.offers ?? {}),
+        suggested: account.suggested ?? "",
+        hint: (value: string) => bankfeedHint(account, value),
+      }))}
+      busy={props.busy}
+      onSave={props.onSave}
+      onLater={props.onLater}
+    />
   );
 }

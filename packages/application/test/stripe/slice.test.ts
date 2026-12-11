@@ -20,6 +20,9 @@ async function fresh(options: Parameters<typeof world>[0] = {}): Promise<World> 
   return w;
 }
 
+/** The roles every payout books: their accounts are made on the first reading when the chart names none. */
+const EAGER = ["stripe.balance", "revenue.sales", "stripe.fees", "payouts.in-transit"];
+
 const CONTRACT_ROLES = [
   "stripe.balance",
   "stripe.fees",
@@ -64,6 +67,7 @@ test("before anything is configured, status resolves each role from the chart's 
   expect(data.key).toEqual({
     present: true,
     source: "environment",
+    ending: KEY.slice(-4),
     mode: "live",
     restricted: true,
     problem: null,
@@ -73,21 +77,24 @@ test("before anything is configured, status resolves each role from the chart's 
   expect(roles).toHaveLength(8);
   for (const role of CONTRACT_ROLES) {
     expect(roleOf(roles, role)).toMatchObject({
-      required: true,
+      // Every payout books these; the rest only some payouts do.
+      required: EAGER.includes(role),
       state: "tagged",
       accountId: ACCOUNT_OF[role],
       code: ACCOUNT_OF[role],
       problem: null,
+      removed: false,
     });
   }
-  // The eighth is optional, and with nothing carrying its key it says what to do.
+  // The eighth has no account in this chart, so it says what Rastrata does about that.
   expect(roleOf(roles, "stripe.adjustments")).toMatchObject({
     required: false,
     state: "missing",
     accountId: null,
+    removed: false,
   });
-  expect(roleOf(roles, "stripe.adjustments").problem).toMatch(
-    /No account is chosen for Other Stripe adjustments/,
+  expect(roleOf(roles, "stripe.adjustments").problem).toBe(
+    "No account in the chart carries the role key for Other Stripe adjustments. Rastrata makes an account named Other Stripe adjustments the first time a payout needs it.",
   );
   expect(data.account).toBeNull();
   expect(data.balance.snapshot).toBeNull();
@@ -115,8 +122,9 @@ test("the first configure keeps nothing the owner did not choose, says which acc
   const notes = first.body.data.notes.join(" ");
   expect(notes).toMatch(/Matched from your chart of accounts/);
   expect(notes).toMatch(/Refunds \(4100\)/);
-  expect(notes).toMatch(/You can sync now/);
-  expect(notes).toMatch(/No account is chosen for other Stripe adjustments/);
+  expect(notes).toMatch(
+    /Rastrata makes these accounts when Stripe first needs them: Other Stripe adjustments\. /,
+  );
   const second = await w.call(
     "stripe.configure",
     { timeZone: "America/Denver", salesTax: "none", syncFrom: "2026-03-01" },
@@ -130,7 +138,7 @@ test("the first configure keeps nothing the owner did not choose, says which acc
   const status = await w.call("stripe.status");
   expect(status.body.data.configured).toBe(true);
   expect(status.body.data.settings.timeZone).toBe("America/Denver");
-  // Sales tax is no longer split, so the sales tax account is no longer needed.
+  // Sales tax is never needed before a payout carries some.
   expect(roleOf(status.body.data.roles, "tax.sales").required).toBe(false);
 });
 
@@ -211,39 +219,140 @@ test("configure refuses a choice that cannot work, naming the account by code an
   expect((await w.call("stripe.status")).body.data.settings).toBeNull();
 });
 
-test("a book whose accounts carry no role keys is told which roles are missing, and syncs once they are chosen", async () => {
+// Until 2026-12-11 a book whose chart named no account for a role was refused (stripe_not_configured) and the owner
+// was asked to choose; now Rastrata makes the account, with a plain name, and asks nothing.
+test("a book whose accounts carry no role keys is asked nothing: the first reading makes what every payout books, and a payout makes the rest when it first needs it", async () => {
   const w = await fresh({ book: UNTAGGED_BOOK });
   const configured = await w.call("stripe.configure", {}, uuid());
   expect(configured.body.ok).toBe(true);
-  expect(configured.body.data.ready).toBe(false);
+  expect(configured.body.data.ready).toBe(true);
   const roles = configured.body.data.roles as RoleStatus[];
-  for (const role of CONTRACT_ROLES) {
+  for (const role of CONTRACT_ROLES.filter((r) => r !== "refunds"))
     expect(roleOf(roles, role)).toMatchObject({
       state: "missing",
       accountId: null,
-      required: true,
+      removed: false,
     });
-    expect(roleOf(roles, role).problem).toContain("Choose one in Stripe settings");
-  }
-  const notes = configured.body.data.notes.join(" ");
-  expect(notes).toMatch(
-    /No account is chosen for Stripe fees\. Choose one in Stripe settings or assign that role in your chart of accounts\./,
+  expect(roleOf(roles, "stripe.fees").problem).toBe(
+    "No account in the chart carries the role key for Stripe fees. Rastrata makes an account named Stripe fees the first time it reads Stripe.",
   );
-  expect(notes).toMatch(/Stripe cannot sync until these accounts are chosen/);
-  // The sync says the same, and asks Stripe nothing.
-  const blocked = await w.call("stripe.sync", {}, uuid());
-  expect(blocked.status).toBe(409);
-  expect(blocked.body.error.code).toBe("stripe_not_configured");
-  expect(blocked.body.error.message).toContain("Stripe fees");
-  expect(w.stripe.seen).toEqual([]);
-  // Choosing the accounts here settles it; the chart's keys were never needed.
-  const choose = await w.call(
+  expect(roleOf(roles, "tax.sales").problem).toBe(
+    "No account in the chart carries the role key for Sales tax payable. Rastrata makes an account named Sales tax collected the first time a payout needs it.",
+  );
+  expect(configured.body.data.notes.join(" ")).toMatch(
+    /Rastrata makes these accounts when Stripe first needs them: Stripe \(for Stripe balance\); /,
+  );
+  const charted = (await w.call("accounts.list", {})).body.data.accounts.length;
+
+  const sync = await w.call("stripe.sync", {}, uuid());
+  expect(sync.body.ok, JSON.stringify(sync.body.error ?? null)).toBe(true);
+  expect(sync.body.data.run.payouts).toBe(6);
+  const accounts = (await w.call("accounts.list", {})).body.data.accounts as {
+    id: string;
+    code: string;
+    name: string;
+    role: string;
+    tags: { roleKey: string | null; cashFlowClass: string | null };
+  }[];
+  const named = (name: string) => accounts.find((a) => a.name === name);
+  // Made, with the plain names, each after the highest code of its kind. The chart's own "Stripe fees" is the same
+  // name on the right kind of account, so it is used rather than made twice.
+  expect(named("Stripe")).toMatchObject({
+    code: "1120",
+    role: "asset",
+    tags: { roleKey: "stripe.balance", cashFlowClass: "cash" },
+  });
+  expect(named("Stripe payouts on the way")).toMatchObject({
+    role: "asset",
+    tags: { roleKey: "payouts.in-transit", cashFlowClass: "cash" },
+  });
+  expect(named("Stripe sales")).toMatchObject({ code: "4110", role: "income" });
+  expect(named("Sales tax collected")).toMatchObject({ code: "2510", role: "liability" });
+  expect(named("Disputes")).toMatchObject({ role: "expense" });
+  expect(named("Other Stripe adjustments")).toMatchObject({ role: "expense" });
+  expect(accounts.filter((a) => a.name === "Stripe fees")).toHaveLength(1);
+  // Refunds have no account of their own: they are booked against sales.
+  expect(named("Refunds")).toBeUndefined();
+  expect(accounts).toHaveLength(charted + 6);
+
+  const status = (await w.call("stripe.status")).body.data;
+  expect(status.configured).toBe(true);
+  expect(roleOf(status.roles, "refunds")).toMatchObject({
+    state: "default",
+    accountId: named("Stripe sales")?.id,
+    problem: null,
+    removed: false,
+  });
+  expect(roleOf(status.roles, "stripe.fees")).toMatchObject({ state: "chosen", code: "6025" });
+  expect(
+    (status.roles as RoleStatus[]).every((r) => r.state === "chosen" || r.role === "refunds"),
+  ).toBe(true);
+  // Every payout is queued as one entry, with its transactions as evidence.
+  expect(payoutEntries(w)).toHaveLength(6);
+  // A second reading makes nothing more.
+  expect((await w.call("stripe.sync", {}, uuid())).body.ok).toBe(true);
+  expect((await w.call("accounts.list", {})).body.data.accounts).toHaveLength(charted + 6);
+});
+
+test("an account Stripe used that is closed or taken out of the chart is the one thing asked: the sync stops before reading Stripe until the owner chooses another", async () => {
+  const w = await fresh();
+  await w.call(
     "stripe.configure",
-    { mapping: CONTRACT_ROLES.map((role) => ({ role, accountId: ACCOUNT_OF[role] })) },
+    { mapping: [{ role: "stripe.fees", accountId: "6025" }] },
     uuid(),
   );
-  expect(choose.body.data.ready).toBe(true);
-  expect((choose.body.data.roles as RoleStatus[]).every((r) => r.state !== "tagged")).toBe(true);
+  // The owner closes the fees account.
+  const close = (
+    await w.call(
+      "accounts.prepareChange",
+      { accountId: "6025", name: "Stripe fees", close: true, effectiveOn: "2026-02-01" },
+      uuid(),
+    )
+  ).body.data;
+  expect(close.valid).toBe(true);
+  const closed = await w.call(
+    "operations.commit",
+    { planId: close.planId, planHash: close.planHash },
+    uuid(),
+  );
+  expect(closed.body.ok, JSON.stringify(closed.body.error ?? null)).toBe(true);
+  const status = (await w.call("stripe.status")).body.data;
+  expect(roleOf(status.roles, "stripe.fees")).toMatchObject({ state: "unusable", removed: true });
+  expect(roleOf(status.roles, "stripe.fees").problem).toBe(
+    "Account 6025, chosen for Stripe fees, is closed. Choose another account.",
+  );
+  const blocked = await w.call("stripe.sync", {}, uuid());
+  expect(blocked.status).toBe(409);
+  expect(blocked.body.error.code).toBe("stripe_account_removed");
+  expect(blocked.body.error.message).toContain("Stripe fees");
+  expect(w.stripe.seen).toEqual([]);
+  // Nothing was made in its place.
+  expect(
+    (await w.call("accounts.list", {})).body.data.accounts.filter(
+      (a: { name: string }) => a.name === "Stripe fees",
+    ),
+  ).toHaveLength(1);
+  // A configure that keeps the closed choice is not refused for it (it was not made now), and one that answers it settles it.
+  expect(
+    (
+      await w.call(
+        "stripe.configure",
+        { timeZone: "UTC", mapping: [{ role: "stripe.fees", accountId: "6025" }] },
+        uuid(),
+      )
+    ).body.ok,
+  ).toBe(true);
+  const answered = await w.call(
+    "stripe.configure",
+    { mapping: [{ role: "stripe.fees", accountId: "6050" }] },
+    uuid(),
+  );
+  expect(answered.body.ok).toBe(true);
+  expect(roleOf(answered.body.data.roles, "stripe.fees")).toMatchObject({
+    state: "chosen",
+    code: "6050",
+    removed: false,
+  });
   expect((await w.call("stripe.sync", {}, uuid())).body.ok).toBe(true);
 });
 
@@ -306,7 +415,7 @@ test("configure needs the configure permission and sync needs draft; status need
 });
 
 // Until 2026-11-22 a book refused to read Stripe until its settings had been saved once, though it knew every one of them: the owner connected Stripe and was then told to press Save.
-test("a book that was never told otherwise reads Stripe with the defaults, and the first reading saves them with the time zone of the Stripe account; a book whose chart does not name an account is the one that is asked", async () => {
+test("a book that was never told otherwise reads Stripe with the defaults, and the first reading saves them with the time zone of the Stripe account", async () => {
   const w = await fresh();
   const early = await w.call("stripe.sync", {}, uuid());
   expect(early.status).toBe(200);
@@ -315,8 +424,9 @@ test("a book that was never told otherwise reads Stripe with the defaults, and t
   const settled = (await w.call("stripe.status")).body.data;
   expect(settled.configured).toBe(true);
   // Saved now, as they were used: each movement is dated in the zone the Stripe dashboard reports in.
+  // The chart named an account for every role but one; the first payout to need that one made it.
   expect(settled.settings).toMatchObject({
-    mapping: [],
+    mapping: [{ role: "stripe.adjustments", accountId: expect.any(String) }],
     timeZone: "America/Denver",
     salesTax: "stripe",
   });
@@ -325,14 +435,6 @@ test("a book that was never told otherwise reads Stripe with the defaults, and t
   const moved = await w.call("stripe.configure", { syncFrom: "2026-01-15" }, uuid());
   expect(moved.status).toBe(200);
   expect(moved.body.data.settings.syncFrom).toBe("2026-01-15");
-  // What a book cannot know is still asked: an account for a role its chart does not name.
-  const bare = await fresh({ book: UNTAGGED_BOOK });
-  const asked = await bare.call("stripe.sync", {}, uuid());
-  expect(asked.status).toBe(409);
-  expect(asked.body.error.code).toBe("stripe_not_configured");
-  expect(asked.body.error.message).toContain("Stripe fees");
-  expect(bare.stripe.seen).toEqual([]);
-  expect((await bare.call("stripe.status")).body.data.configured).toBe(false);
 });
 
 test("a sync without a key says exactly what to do", async () => {
@@ -365,7 +467,7 @@ test("a first sync queues one entry per payout with its transactions as evidence
   expect(covered(w)).toHaveLength(24);
   const notes = data.run.notes.join(" ");
   expect(notes).toMatch(/6 payouts booked, each as one entry/);
-  expect(notes).toMatch(/Choose an adjustments account/);
+  expect(notes).toMatch(/1 movement Stripe made that is not a sale, a refund, a dispute or a fee/);
   expect(notes).toMatch(/2 charges had no sales tax figure/);
   // Each covered transaction names the payout that books it, and each payout is named by its id.
   const entries = new Set(payoutEntries(w).map((e) => e.providerId));

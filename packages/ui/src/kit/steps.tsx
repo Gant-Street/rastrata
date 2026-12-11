@@ -1,5 +1,5 @@
 import { Accordion } from "@ark-ui/solid/accordion";
-import { Index, type JSX, Show } from "solid-js";
+import { createMemo, Index, type JSX, Show } from "solid-js";
 import { Check } from "../icons";
 
 /** One step of a task that is done a step at a time. */
@@ -10,6 +10,14 @@ export interface StepItem {
   readonly done?: boolean | undefined;
   /** What came of it, in a few words made of the book's own figures ("42 accounts, all matched"). */
   readonly said?: string | undefined;
+}
+
+/** A step's body, drawn once for its id. The step itself is a new object whenever what it says changes (a step is
+ * done, a count moves), and drawing the body again then would make every field in it anew, taking the focus and the
+ * typing out from under the person. */
+function StepBody(props: { id: string; children: (id: string) => JSX.Element }): JSX.Element {
+  const id = createMemo(() => props.id);
+  return <>{props.children(id())}</>;
 }
 
 /**
@@ -64,7 +72,7 @@ export function Steps(props: {
               </Accordion.ItemTrigger>
             </h2>
             <Accordion.ItemContent class="rt-step-body">
-              {props.children(step().id)}
+              <StepBody id={step().id}>{props.children}</StepBody>
             </Accordion.ItemContent>
           </Accordion.Item>
         )}

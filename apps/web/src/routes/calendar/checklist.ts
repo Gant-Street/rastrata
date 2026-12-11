@@ -4,14 +4,20 @@ import type {
   ReconcileStatus,
   YearEndReview,
 } from "@rastrata/application/client-contracts";
+import { type CloseLine, type CloseLinks, closeLeft } from "@rastrata/ui/accounting/close-logic";
 import type { ChecklistItem as YearEndChecklistItem } from "@rastrata/ui/calendar/types";
 import { formatDate } from "@rastrata/ui/format";
 import { listAccountLabel } from "@rastrata/ui/entries/display";
+import { checklistView } from "../shadow/logic";
 
 /** The year-end checklist. The books' own checks come with the review; reconciliation, the month-end
  * checklist and the Inbox belong to other parts of Rastrata and are read through their own
  * operations, so this screen states nothing about them that they have not said. A read that failed or
- * has not arrived is shown as exactly that: never as fine. */
+ * has not arrived is shown as exactly that: never as fine.
+ *
+ * A year closes on the month's rule: it waits for what its last month waits for (transactions to review,
+ * reconciliation, Stripe, the opening balances) and for nothing else, never a backup. What is left is said in
+ * the month card's own lines, above the button it keeps waiting (`yearLeft`). */
 export type Read<T> =
   | { readonly state: "loading" }
   | { readonly state: "failed" }
@@ -103,23 +109,45 @@ function reconciliation(read: Read<ReconcileStatus>, endsOn: string): YearEndChe
   };
 }
 
+/** Whether the year's last month could close, said in a line: what is left is listed above the button in the
+ * month card's own words, so the service's sentences are not repeated here. */
 function monthEnd(read: Read<CutoverChecklist>, lastPeriodLabel: string): YearEndChecklistItem {
   const label = `The month-end checklist for ${lastPeriodLabel}`;
   if (read.state !== "ready") return unread("month-end", label, read, "The month-end checklist");
   const verdict = read.value.verdict;
-  const reasons = verdict.blocking
-    .slice(0, 3)
-    .map((reason) => reason.message)
-    .join(" ");
+  const count = verdict.blocking.length;
   return {
     id: "month-end",
     label,
     detail:
       verdict.state === "not_yet"
-        ? `${verdict.summary}${reasons ? ` ${reasons}` : ""}`
-        : verdict.summary,
+        ? `${count} ${plural(count, "thing is", "things are")} left. ${plural(count, "It is", "They are")} listed above the button.`
+        : verdict.state === "nothing_to_close"
+          ? "It is already closed."
+          : "Nothing is left.",
     state: verdict.state === "not_yet" ? "attention" : "ready",
   };
+}
+
+/** Said when the last month's checklist could not be read: a check that is missing is never a pass. */
+export const YEAR_LEFT_UNREAD =
+  "We could not check what is left before the year can close. Reload the page to try again.";
+
+/**
+ * What is left before a fiscal year can close, in the month card's own lines. A year closes on the month's rule:
+ * it waits for what its last month waits for (transactions to review, reconciliation, Stripe, the opening
+ * balances), and never for a backup (rulings, 2026-12-10). A year that ends before the books began holds none of
+ * their own activity and waits for nothing. While the checklist is being read nothing is said; a checklist that
+ * could not be read keeps the year waiting, as it keeps a month.
+ */
+export function yearLeft(
+  read: Read<CutoverChecklist>,
+  last: { readonly beforeBooks: boolean } | undefined,
+  links: CloseLinks,
+): CloseLine[] {
+  if (!last || last.beforeBooks || read.state === "loading") return [];
+  if (read.state === "failed") return [{ id: "unread", text: YEAR_LEFT_UNREAD }];
+  return read.value.verdict.state === "not_yet" ? closeLeft(checklistView(read.value), links) : [];
 }
 
 function inbox(read: Read<InboxSummary>, endsOn: string): YearEndChecklistItem {

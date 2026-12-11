@@ -10,8 +10,10 @@ import type {
   InboxActions,
   InboxCountsView,
   InboxDetailView,
+  InboxEntryView,
   InboxFilterState,
   InboxItemView,
+  InboxMatchQuery,
   InboxPendingView,
   InboxProgress,
   InboxSourceView,
@@ -40,7 +42,14 @@ const PAGE_SIZE = 50;
 const LIVE_REFRESH_MS = 60_000;
 /** Transactions per call: drafting is quick, posting goes through the ledger and is not. A call is one entry of the log, which the hosted tail holds to a megabyte as stored: accepting a payout
  * of Stripe's comes to about three kilobytes of it, so a hundred leave room to spare. */
-const STEP = { accept: 100, categorize: 100, exclude: 500, restore: 200, post: 25 } as const;
+const STEP = {
+  accept: 100,
+  categorize: 100,
+  exclude: 500,
+  restore: 200,
+  post: 25,
+  match: 1,
+} as const;
 const zero: InboxCountsView = {
   total: 0,
   new: 0,
@@ -54,7 +63,7 @@ const zero: InboxCountsView = {
   beforeCutover: 0,
 };
 
-type Verb = "accept" | "categorize" | "exclude" | "restore" | "post";
+type Verb = "accept" | "categorize" | "exclude" | "restore" | "post" | "match";
 type Choice = {
   accountId?: string;
   splits?: readonly { accountId: string; amount: string }[];
@@ -88,7 +97,9 @@ const chunks = <T>(items: readonly T[], size: number): T[][] => {
  * saved as drafts, which ones, and how many. Both can be taken back (a draft returns to For review; a posted
  * entry is reversed, with a linked entry). */
 export interface RecordedResult {
-  readonly kind: "posted" | "saved";
+  /** Posted to the books, saved as drafts, or linked to entries already in the books (a match books
+   * nothing new). */
+  readonly kind: "posted" | "saved" | "matched" | "excluded";
   readonly ids: readonly string[];
   readonly count: number;
 }
@@ -412,6 +423,9 @@ export function createInbox(options: InboxOptions = {}) {
               confidence: item.suggestion.confidence,
               reasons: [item.suggestion.reason],
               ...(item.suggestion.legs ? { legs: item.suggestion.legs } : {}),
+              ...(item.suggestion.entry
+                ? { matchJournalId: item.suggestion.entry.journalId, entry: item.suggestion.entry }
+                : {}),
             },
           ]
         : [],
@@ -717,6 +731,9 @@ export function createInbox(options: InboxOptions = {}) {
     let first = true;
     const postedIds: string[] = [];
     const savedIds: string[] = [];
+    /** Linked to an entry already in the books: in the books at once, with nothing to post. */
+    const matchedIds: string[] = [];
+    const excludedIds: string[] = [];
     let notPosted = 0;
     const verbLabel = words.doing[verb];
     /** Take in what one call did: the counts, the reason for each transaction it could not do, and (for
@@ -729,6 +746,8 @@ export function createInbox(options: InboxOptions = {}) {
       for (const result of report.results)
         if (result.outcome !== "applied") failures.push(result);
         else if (verb === "post") postedIds.push(result.itemId);
+        else if (result.status === "posted") matchedIds.push(result.itemId);
+        else if (verb === "exclude") excludedIds.push(result.itemId);
       const drafted = report.results
         .filter((result) => result.outcome === "applied" && result.status === "drafted")
         .map((result) => result.itemId);
@@ -770,10 +789,11 @@ export function createInbox(options: InboxOptions = {}) {
       if (rest.kind === "items") {
         for (const group of chunks(rest.ids, STEP[verb])) {
           if (stopped) break;
-          const body = {
-            ...selectionOf({ kind: "items", ids: group }, suggestionsOnly),
-            ...extra,
-          };
+          // A match names one transaction and the entry it is.
+          const body =
+            verb === "match"
+              ? { itemId: group[0], ...extra }
+              : { ...selectionOf({ kind: "items", ids: group }, suggestionsOnly), ...extra };
           const report = (await client.write(name, body as never, WORKFLOW)) as InboxActionReport;
           await absorb(report);
         }
@@ -838,9 +858,17 @@ export function createInbox(options: InboxOptions = {}) {
             ? words.results.noSuggestion(untouched)
             : words.results.untouched(untouched),
         );
-      const count = thenPost || verb === "post" ? postedIds.length : applied;
-      const summary =
-        thenPost || verb === "post"
+      // Every one done was linked to an entry already in the books: that is what is said, and posting
+      // does not come into it.
+      const onlyMatched = matchedIds.length > 0 && matchedIds.length === applied;
+      const count = onlyMatched
+        ? matchedIds.length
+        : thenPost || verb === "post"
+          ? postedIds.length + matchedIds.length
+          : applied;
+      const summary = onlyMatched
+        ? words.results.matched(count)
+        : thenPost || verb === "post"
           ? words.results.posted(count)
           : verb === "accept" || verb === "categorize"
             ? words.results.saved(count)
@@ -855,8 +883,12 @@ export function createInbox(options: InboxOptions = {}) {
         (stopped ? words.results.stopped : "")
       ).trim();
       const clean = problems === 0 && lines.length === 0 && !stopped && count > 0;
-      if (clean && (thenPost || verb === "post") && options.onDone)
-        options.onDone({ kind: "posted", ids: postedIds, count });
+      if (clean && onlyMatched && options.onDone)
+        options.onDone({ kind: "matched", ids: matchedIds, count });
+      else if (clean && verb === "exclude" && options.onDone)
+        options.onDone({ kind: "excluded", ids: excludedIds, count });
+      else if (clean && (thenPost || verb === "post") && options.onDone)
+        options.onDone({ kind: "posted", ids: [...postedIds, ...matchedIds], count });
       else if (clean && savedIds.length > 0 && options.onDone)
         options.onDone({ kind: "saved", ids: savedIds, count: savedIds.length });
       else
@@ -906,6 +938,8 @@ export function createInbox(options: InboxOptions = {}) {
     exclude: (target, reason) => void run("exclude", target, { reason }),
     restore: (target, reason) => void run("restore", target, { reason }),
     post: (target) => void run("post", target, {}),
+    match: (itemId, journalId) =>
+      void run("match", { kind: "items", ids: [itemId] }, { journalId }),
     stop: () => {
       stopped = true;
     },
@@ -1047,6 +1081,19 @@ export function createInbox(options: InboxOptions = {}) {
     detail,
     retryDetail: () => void loadDetail(activeId()),
     actions,
+    /** The entries already in the books one transaction could be, for "Find a match". */
+    findMatches: async (
+      itemId: string,
+      query: InboxMatchQuery,
+    ): Promise<readonly InboxEntryView[]> =>
+      (
+        await client.read("inbox.findMatches", {
+          itemId,
+          ...(query.text.trim() !== "" ? { text: query.text.trim() } : {}),
+          ...(query.from ? { from: query.from } : {}),
+          ...(query.to ? { to: query.to } : {}),
+        })
+      ).entries,
     busy,
     progress,
     note,

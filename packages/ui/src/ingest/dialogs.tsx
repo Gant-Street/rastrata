@@ -3,7 +3,6 @@ import type { AccountKind } from "../chart/account-kinds";
 import { AccountPicker } from "../kit/account-picker";
 import { Button } from "../button";
 import { Dialog } from "../dialog";
-import { ErrorSummary } from "../error-summary";
 import { Notice } from "../notice";
 import { DateField } from "../date-field";
 import { TextArea } from "../text-field";
@@ -11,13 +10,18 @@ import { words } from "./words";
 import { firstDayFor, likelyPlace, sourceName } from "./new-account";
 import type { AcceptMode, AccountOption, InboxSourceView } from "./types";
 
-/** Ask why, then do it. Used to set lines aside and to return them to review: both keep the reason
- * with the lines, and both can be undone, so the dialog is a question and not a warning. */
+/** Set lines aside, or return them to review, with a reason if the person wants to give one. Both keep
+ * the reason with the lines and both can be undone, so the dialog is a question and not a warning, and
+ * the reason is never demanded: left empty, `fallback` is what is kept. */
 export function ReasonDialog(props: {
   open: boolean;
   title: string;
   body: string;
   confirm: string;
+  /** What the reason field says under it. */
+  hint?: string;
+  /** Kept as the reason when none is typed. */
+  fallback?: string;
   quick?: readonly string[];
   /** Said when the action applies to everything matching the filter. */
   scope?: string;
@@ -29,28 +33,16 @@ export function ReasonDialog(props: {
   // would leave a label pointing at the wrong one.
   const REASON_FIELD = `${createUniqueId()}-reason`;
   const [reason, setReason] = createSignal("");
-  const [attempt, setAttempt] = createSignal(0);
-  const [error, setError] = createSignal("");
   createEffect(
     on(
       () => props.open,
       (open) => {
-        if (open) {
-          setReason("");
-          setError("");
-        }
+        if (open) setReason("");
       },
     ),
   );
-  const submit = () => {
-    if (reason().trim() === "") {
-      setError(words.reasonRequired);
-      setAttempt(attempt() + 1);
-      return;
-    }
-    setError("");
-    props.onConfirm(reason().trim());
-  };
+  const submit = () =>
+    props.onConfirm(reason().trim() || (props.fallback ?? words.excludedDefault));
   return (
     <Dialog
       open={props.open}
@@ -70,9 +62,6 @@ export function ReasonDialog(props: {
         </>
       }
     >
-      <Show when={error()}>
-        <ErrorSummary errors={[{ id: REASON_FIELD, message: error() }]} attempt={attempt()} />
-      </Show>
       <Show when={props.scope}>
         <Notice title={props.scope ?? ""} tone="review" />
       </Show>
@@ -95,11 +84,9 @@ export function ReasonDialog(props: {
       <TextArea
         id={REASON_FIELD}
         label={words.excludeReason}
-        hint={words.excludeReasonHint}
+        hint={props.hint ?? words.excludeReasonHint}
         rows={3}
-        required
         value={reason()}
-        error={error()}
         onInput={(event) => setReason(event.currentTarget.value)}
       />
     </Dialog>

@@ -35,6 +35,7 @@ Documentation is organized by the reader's need following [Diátaxis](https://di
 - [Financial statements](how-to/read-financial-statements.md)
 - [Reconcile a bank or card account](how-to/reconcile-an-account.md)
 - [Record manual transactions](how-to/record-money-in-and-out.md)
+- [Restore a backup](how-to/restore-a-backup.md)
 - [Activity log](how-to/see-what-changed-in-your-books.md)
 - [Income and expenses by payee](how-to/see-who-you-paid-and-who-paid-you.md)
 - [Set up your books](how-to/set-up-your-books.md)

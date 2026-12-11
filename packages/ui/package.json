@@ -34,6 +34,7 @@
     "./stripe/words": "./src/stripe/words.ts",
     "./calendar/types": "./src/calendar/types.ts",
     "./calendar/words": "./src/calendar/words.ts",
+    "./accounting/close-logic": "./src/accounting/close-logic.ts",
     "./catchall/logic": "./src/catchall/logic.ts",
     "./catchall/types": "./src/catchall/types.ts",
     "./catchall/words": "./src/catchall/words.ts",

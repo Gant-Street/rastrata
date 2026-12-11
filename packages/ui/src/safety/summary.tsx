@@ -1,33 +1,41 @@
 import { createUniqueId, For, Show } from "solid-js";
-import { PageSkeleton } from "../skeleton";
 import { Button } from "../button";
 import { TriangleAlert } from "../icons";
-import { Notice, Status } from "../notice";
+import { CopyValue } from "../kit/details";
+import { Notice } from "../notice";
+import { PageSkeleton } from "../skeleton";
+import { backupHealth } from "./health";
 import { words } from "./words";
-import type { SafetyStatusView, SafetyTone, WarningView } from "./types";
+import type { SafetyClock, SafetyStatusView, SafetyTone, WarningView } from "./types";
 
 export type SummaryState = "loading" | "error" | "unavailable" | "no-book" | "ready";
 
-/** The worst tone among the warnings: this decides the headline. */
+/** The worst tone among the warnings. */
 export function overallTone(warnings: readonly WarningView[]): SafetyTone {
   if (warnings.some((warning) => warning.tone === "error")) return "error";
   if (warnings.some((warning) => warning.tone === "review")) return "review";
   return "info";
 }
 
-const toneLabel: Record<SafetyTone, string> = {
-  error: "Problem",
-  review: "Needs attention",
-  info: "Good to know",
-};
+const capital = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 
-/** One sentence about how safe the books are, then every warning, most serious first, each saying
- * what to do. Never a stale answer: while loading it says it is checking, and a failed read says so
- * and offers to try again. */
+/**
+ * Whether the books are safe right now, as Time Machine says it: one block with the last backup and whether it
+ * passed its check, when the next one runs, and where backups go. Backups run in the background, so the block
+ * says that they do and asks for something only when something is wrong: then its rule turns orange (something to
+ * do) or red (something failed) and each thing is a line with a cell, in the page's own words. Never a stale
+ * answer: while loading it says it is checking, and a failed read says so and offers to try again.
+ */
 export function BackupSummary(props: {
   state: SummaryState;
   status?: SafetyStatusView | undefined;
+  clock: SafetyClock;
+  /** A job is running: the block's own button waits. */
+  busy?: boolean | undefined;
+  /** This page is checking a backup: the block's button shows it. */
+  checking?: boolean | undefined;
   onRetry?: () => void;
+  onVerify?: () => void;
 }) {
   const titleId = createUniqueId();
   return (
@@ -60,51 +68,79 @@ export function BackupSummary(props: {
       }
     >
       {(status) => {
-        // A problem and a note are different kinds of news and are not one banner: the headline and its bar
-        // are the worst of what needs a person (a problem or something to look at), and what is only good
-        // to know is its own quiet section under it. (F28: one red banner used to hold both.)
-        const serious = () => status().warnings.filter((warning) => warning.tone !== "info");
-        const notes = () => status().warnings.filter((warning) => warning.tone === "info");
-        const tone = () => overallTone(serious());
-        const notesId = createUniqueId();
+        const health = () => backupHealth(status(), props.clock);
         return (
-          <>
-            <section class="rt-safe-summary" data-tone={tone()} aria-labelledby={titleId}>
+          <section class="rt-safe-status" data-tone={health().tone} aria-labelledby={titleId}>
+            <div class="rt-safe-status-head">
               <h2 id={titleId}>
-                <Show when={tone() === "error"}>
+                <Show when={health().tone === "problem"}>
                   <TriangleAlert class="rt-safe-summary-icon" aria-hidden="true" />
                 </Show>
-                {tone() === "error"
-                  ? words.headlineError
-                  : tone() === "review"
-                    ? words.headlineReview
-                    : words.headlineOk}
+                {health().headline}
               </h2>
-              <Show
-                when={serious().length > 0}
-                fallback={<p class="rt-hint">{words.noWarnings}</p>}
-              >
-                <ul class="rt-safe-warnings">
-                  <For each={serious()}>
-                    {(warning) => (
-                      <li data-tone={warning.tone}>
-                        <Status tone={warning.tone}>{toneLabel[warning.tone]}</Status>
-                        <span>{warning.message}</span>
-                      </li>
-                    )}
-                  </For>
-                </ul>
-              </Show>
-            </section>
-            <Show when={notes().length > 0}>
-              <section class="rt-safe-notes" aria-labelledby={notesId}>
-                <h2 id={notesId}>{words.goodToKnow}</h2>
-                <ul class="rt-safe-notelist">
-                  <For each={notes()}>{(warning) => <li>{warning.message}</li>}</For>
-                </ul>
-              </section>
+              <Show when={health().schedule}>{(line) => <p>{line()}</p>}</Show>
+            </div>
+            <Show when={health().lines.length > 0}>
+              <ul class="rt-safe-lines">
+                <For each={health().lines}>
+                  {(line) => (
+                    <li data-tone={line.tone}>
+                      <span class="rt-cell" data-tone={line.tone} aria-hidden="true" />
+                      <p>{line.text}</p>
+                      <Show when={line.action === "verify"}>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          label={words.checkNow}
+                          pending={props.checking === true}
+                          pendingLabel={words.checking}
+                          disabled={props.busy === true && props.checking !== true}
+                          onClick={() => props.onVerify?.()}
+                        />
+                      </Show>
+                    </li>
+                  )}
+                </For>
+              </ul>
             </Show>
-          </>
+            <dl class="rt-facts">
+              <div class="rt-fact">
+                <dt>{words.lastBackup}</dt>
+                <dd>
+                  <Show when={health().last} fallback={words.none}>
+                    {(last) => (
+                      <>
+                        <span>{capital(last().when)}</span>
+                        <small>
+                          {last().exact}. {last().check}
+                        </small>
+                      </>
+                    )}
+                  </Show>
+                </dd>
+              </div>
+              <Show when={health().next}>
+                {(next) => (
+                  <div class="rt-fact">
+                    <dt>{words.nextBackup}</dt>
+                    <dd>{capital(next())}</dd>
+                  </div>
+                )}
+              </Show>
+              <div class="rt-fact" data-action="">
+                <dt>{words.folder}</dt>
+                <dd>
+                  <bdi class="rt-safe-path">{status().directory}</bdi>
+                  <Show when={health().sameDisk}>
+                    <small>{words.sameDisk}</small>
+                  </Show>
+                </dd>
+                <dd class="rt-fact-action">
+                  <CopyValue value={status().directory} label="folder" />
+                </dd>
+              </div>
+            </dl>
+          </section>
         );
       }}
     </Show>

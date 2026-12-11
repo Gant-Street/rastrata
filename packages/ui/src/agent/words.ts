@@ -113,7 +113,7 @@ export const words = {
   colLastUsed: "Last used",
   connectedEmpty: "No agents connected yet.",
   connectedLoading: "Reading what is connected…",
-  connectedFailed: "What is connected could not be read",
+  connectedFailed: "We could not load your connected agents",
   retry: "Try again",
   used: (age: string) => age,
   notUsed: "Never",

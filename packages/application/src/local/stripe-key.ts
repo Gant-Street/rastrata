@@ -1,4 +1,14 @@
-import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from "node:fs";
+import {
+  chmodSync,
+  closeSync,
+  constants,
+  fstatSync,
+  lstatSync,
+  openSync,
+  readSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { join } from "node:path";
 import {
   ENVIRONMENT_VARIABLE,
@@ -6,13 +16,17 @@ import {
   type KeySource,
   inspectKey,
 } from "../stripe/credentials.ts";
+import { writeFileAtomic } from "./files.ts";
 
 /** The local runtime's Stripe key source: `RASTRATA_STRIPE_KEY` first, then a private file named
  * `stripe.key` in the data directory.
  *
  * The file must be a regular file (not a link) that only its owner can read or write. A key kept
  * where other users can read it is refused with the command that fixes it, never used. The message
- * names the path, which is not secret, and never the contents. */
+ * names the path, which is not secret, and never the contents.
+ *
+ * A key pasted on the Stripe screen (`stripe.connectKey`) is written to the same file, created readable and writable
+ * by the service's user alone (0600), so the next read finds it. The variable still wins over it. */
 
 const MAX_BYTES = 1024;
 
@@ -58,6 +72,27 @@ export function localStripeKeySource(
       } finally {
         closeSync(descriptor);
       }
+    },
+
+    place(): string | null {
+      // Write and remove a private file in the same place, so a key is never checked with Stripe and then lost.
+      const probe = `${path}.probe-${process.pid}-${Date.now()}`;
+      try {
+        if (!statSync(dataDirectory).isDirectory())
+          return `${dataDirectory} is not a folder, so Rastrata has nowhere private to keep the Stripe key.`;
+        writeFileAtomic(probe, "probe", 0o600);
+        rmSync(probe, { force: true });
+        return null;
+      } catch {
+        rmSync(probe, { force: true });
+        return `Rastrata cannot write to ${dataDirectory}, so it has nowhere private to keep the Stripe key. Fix the folder's permissions and try again.`;
+      }
+    },
+
+    save(key: string): void {
+      writeFileAtomic(path, `${key}\n`, 0o600);
+      // The file is created private, but a process umask must never be what decides that.
+      chmodSync(path, 0o600);
     },
   };
 }

@@ -25,6 +25,8 @@ function Report(props: { data: PayeeReportData; busy?: boolean }) {
         onName={noop}
         onChange={noop}
         onPage={noop}
+        onUnnamedPage={noop}
+        onReload={noop}
       />
     </Page>
   );
@@ -37,8 +39,9 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A month with five payees named, four texts nobody has named, one text two payees both match, and two
- * kinds of entry with no payee. The proof is at the foot while it holds. */
+/** A month with five payees named, four texts nobody has named (one of them a check), one text two payees
+ * both match, and the entries with no payee: what three schedules posted, each by its name, one entry typed
+ * by hand and one line the bank sent with no name. The proof is at the foot while it holds. */
 export const Default: Story = { render: () => <Report data={report} /> };
 
 /** The first time: nobody is named, so every bank text is in Not named yet and each has a button. */
@@ -57,14 +60,14 @@ export const ReadingAgain: Story = { render: () => <Report data={report} busy />
  * text, wrap where they must, and never widen the page. */
 export const LongText: Story = { render: () => <Report data={longText} /> };
 
-/** A big book: the first hundred of 137 payees and of 142 texts, with what is left out added up. */
+/** A big book: the first hundred of 137 payees and of 142 texts, each list with its pager. */
 export const ManyRows: Story = { render: () => <Report data={manyReport()} /> };
 
-/** The bank's text could not be read: the page says so and names no payee from it. */
+/** The bank's text could not be read: the page says some payees may be missing, and offers to try again. */
 export const BankTextUnreadable: Story = { render: () => <Report data={inboxUnreadable} /> };
 
 /** A report whose parts do not add up to the profit and loss. The service never gives one; if it ever did,
- * the page says so at the top and does not hide it. */
+ * the page says so at the top, by how much, and offers to read it again. */
 export const ProofBroken: Story = { render: () => <Report data={brokenProof} /> };
 
 /** The report is being read for the first time. */
@@ -108,6 +111,7 @@ export const RightToLeft: Story = {
         onName={noop}
         onChange={noop}
         onPage={noop}
+        onUnnamedPage={noop}
       />
     </Page>
   ),

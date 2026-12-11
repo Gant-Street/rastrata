@@ -10,13 +10,14 @@ Nothing stops you from viewing or exporting at any time, but your numbers are cl
 
 1. Finish reviewing any remaining items in [For review](work-through-the-inbox.md).
 2. [Reconcile](reconcile-an-account.md) your bank and credit card accounts through December 31.
-3. Confirm every active income and expense account has a tax line under **Accounts** ([Set up your books](set-up-your-books.md)).
+3. Give every income and expense account with activity a tax line. The worksheet lists the ones that have none, as described below.
 
 ## Use the tax worksheet
 
 Open **Reports** and select **Tax worksheet** under **Tax time**. Four tabs sit across the top: **Worksheet**, **1099 vendors**, **Sales tax**, and **Export & CPA**.
 
 - **Readiness strip:** Highlights anything that would affect your tax numbers (such as unreviewed transactions dated in the tax year or accounts missing a tax line). Click **Checklist** to review all year-end checks.
+- **Accounts that need a tax line:** While any account with activity in the year has no line on the form, the worksheet lists those accounts first, with their amounts. Where the account's name matches a line on the form, that line is already chosen for it; check each one, change any that are wrong, and press **Save** once for all of them. Nothing is saved until you press it, and an account you leave without a line stays on the list. The suggestions come from the IRS form's own wording, so ask your accountant about any line you are unsure of. You can also set a tax line on an account under **Accounts** ([Set up your books](set-up-your-books.md)).
 - **Summary strip:** Shows **Gross income**, **Total expenses**, and **Net profit** mapped to your selected IRS form.
 - **Form & meals setting:** Switch between Schedule C, Form 1120-S, and Form 1065, and choose 50% (standard) or 80% (DOT hours-of-service) for business meals.
 - **Drill-down & tie-out:** Expand any tax line to see the accounts and postings behind it. The bottom of the worksheet reconciles directly back to your Profit and loss net income.

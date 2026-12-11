@@ -1,19 +1,20 @@
-import type {
-  BankfeedAccountView,
-  BankfeedAttentionView,
-  BankfeedChartOption,
-  BankfeedRequestsView,
-  BankfeedRunView,
-  BankfeedSettingsView,
+import {
+  BANKFEED_NEW_ACCOUNT,
+  type BankfeedAccountView,
+  type BankfeedAttentionView,
+  type BankfeedChartOption,
+  type BankfeedRunView,
+  type BankfeedSettingsView,
 } from "../../src";
 
 /** Fictional: a business with a checking account, a savings account and an account in euros. Nothing
  * here is a real bank, account or business. */
 
 export const chart: readonly BankfeedChartOption[] = [
-  { value: "acc-1000", label: "1000 · Business Checking" },
-  { value: "acc-1100", label: "1100 · Business Savings" },
-  { value: "acc-2000", label: "2000 · Company Card" },
+  { value: "acc-1000", label: "1000 Business Checking" },
+  { value: "acc-1100", label: "1100 Business Savings" },
+  { value: "acc-2000", label: "2000 Company Card" },
+  { value: "acc-2010", label: "2010 Travel Card" },
 ];
 
 export const linkedChecking: BankfeedAccountView = {
@@ -42,12 +43,16 @@ export const linkedChecking: BankfeedAccountView = {
       difference: "1000.00",
     },
   },
+  bookBalance: "0.00",
+  review: { count: 11, href: "#review" },
 };
 
 const checkingLink = linkedChecking.link as NonNullable<BankfeedAccountView["link"]>;
 
 export const linkedTied: BankfeedAccountView = {
   ...linkedChecking,
+  bookBalance: "6878.18",
+  review: { count: 0, href: "#review" },
   link: {
     ...checkingLink,
     feedBalance: {
@@ -72,6 +77,9 @@ export const unlinkedSavings: BankfeedAccountView = {
   state: "unlinked",
   unsupported: null,
   link: null,
+  // Its name is an account's name in the books: that account is chosen, from the day the books begin.
+  suggested: "acc-1100",
+  startsOn: "2026-01-01",
 };
 
 export const unlinkedEuro: BankfeedAccountView = {
@@ -85,6 +93,9 @@ export const unlinkedEuro: BankfeedAccountView = {
   state: "unlinked",
   unsupported: null,
   link: null,
+  // Nothing in the books could be it: a new account, named as the bank names it.
+  suggested: BANKFEED_NEW_ACCOUNT,
+  startsOn: "2026-10-05",
 };
 
 export const unsupportedCustom: BankfeedAccountView = {
@@ -108,15 +119,137 @@ export const goneAccount: BankfeedAccountView = {
   state: "gone",
   balance: null,
   balanceOn: null,
-  link: { ...checkingLink, feedBalance: null },
+  bookBalance: "0.00",
+  review: { count: 0, href: "#review" },
+  link: {
+    ...checkingLink,
+    ledgerAccountId: "acc-1010",
+    ledgerAccount: "1010 Old Checking",
+    through: "2026-07-31",
+    lastSyncAt: "2026-08-01T13:01:00.000Z",
+    feedBalance: null,
+  },
 };
 
-export const requests: BankfeedRequestsView = {
-  used: 5,
-  limit: 24,
-  budget: 20,
-  freesAt: "2026-10-05T07:00:00.000Z",
-  pausedUntil: null,
+/** Just connected: the checking account the books already hold, whose statement files end on Sep 15. */
+export const waitingChecking: BankfeedAccountView = {
+  ...linkedChecking,
+  state: "unlinked",
+  link: null,
+  bookBalance: null,
+  review: null,
+  suggested: "acc-1000",
+  startsOn: "2026-09-16",
+};
+
+/** A card the evidence says nothing about, while the books hold two cards it could be. */
+export const waitingCard: BankfeedAccountView = {
+  id: "ACT-card-0006",
+  name: "Visa Signature",
+  bank: "Example Bank",
+  currency: "USD",
+  foreignCurrency: false,
+  balance: "-412.90",
+  balanceOn: "2026-10-04",
+  state: "unlinked",
+  unsupported: null,
+  link: null,
+  suggested: "",
+  startsOn: null,
+};
+
+/** An account the owner chose not to read. */
+export const skippedPersonal: BankfeedAccountView = {
+  id: "ACT-personal-0007",
+  name: "J. SMITH Personal",
+  bank: "Example Bank",
+  currency: "USD",
+  foreignCurrency: false,
+  balance: "2210.00",
+  balanceOn: "2026-10-04",
+  state: "unlinked",
+  unsupported: null,
+  link: null,
+  skipped: true,
+};
+
+/** After Save: each account read from its first day, and the card left for later. */
+export const savedChecking: BankfeedAccountView = {
+  ...linkedTied,
+  bookBalance: null,
+  review: null,
+  link: {
+    ...checkingLink,
+    startOn: "2026-09-16",
+    through: null,
+    lastSyncAt: null,
+    feedBalance: null,
+  },
+};
+export const savedSavings: BankfeedAccountView = {
+  ...unlinkedSavings,
+  state: "linked",
+  suggested: undefined,
+  link: {
+    ledgerAccountId: "acc-1100",
+    ledgerAccount: "1100 Business Savings",
+    startOn: "2026-01-01",
+    through: null,
+    lastSyncAt: null,
+    lastError: null,
+    feedBalance: null,
+  },
+};
+export const savedEuro: BankfeedAccountView = {
+  ...unlinkedEuro,
+  state: "linked",
+  suggested: undefined,
+  link: {
+    ledgerAccountId: "acc-1020",
+    ledgerAccount: "1020 Euro Account",
+    startOn: "2026-10-05",
+    through: null,
+    lastSyncAt: null,
+    lastError: null,
+    feedBalance: null,
+  },
+};
+
+/** A week later: everything read, and what waits for review. */
+export const workingSavings: BankfeedAccountView = {
+  ...savedSavings,
+  bookBalance: "10001.20",
+  review: { count: 2, href: "#review" },
+  link: {
+    ...(savedSavings.link as NonNullable<BankfeedAccountView["link"]>),
+    through: "2026-10-11",
+    lastSyncAt: "2026-10-11T13:42:00.000Z",
+  },
+};
+export const workingChecking: BankfeedAccountView = {
+  ...linkedTied,
+  review: { count: 9, href: "#review" },
+  link: {
+    ...(linkedTied.link as NonNullable<BankfeedAccountView["link"]>),
+    through: "2026-10-11",
+    lastSyncAt: "2026-10-11T13:42:00.000Z",
+  },
+};
+export const workingCard: BankfeedAccountView = {
+  ...waitingCard,
+  state: "linked",
+  suggested: undefined,
+  bookBalance: "-412.90",
+  review: { count: 4, href: "#review" },
+  link: {
+    ledgerAccountId: "acc-2000",
+    ledgerAccount: "2000 Company Card",
+    startOn: "2026-10-05",
+    through: "2026-10-11",
+    lastSyncAt: "2026-10-11T13:42:00.000Z",
+    lastError: null,
+    feedBalance: null,
+  },
 };
 
 export const run: BankfeedRunView = {
@@ -132,7 +265,7 @@ export const run: BankfeedRunView = {
   heldLines: 0,
   errorCode: null,
   errorMessage: null,
-  notes: ["11 lines queued in the Inbox for review. Nothing was posted."],
+  notes: ["11 transactions are waiting for review."],
 };
 
 export const failedRun: BankfeedRunView = {
@@ -142,8 +275,7 @@ export const failedRun: BankfeedRunView = {
   newLines: 0,
   requests: 1,
   errorCode: "bankfeed_unavailable",
-  errorMessage:
-    "The SimpleFIN Bridge could not be reached. Nothing was read. Try again in a few minutes.",
+  errorMessage: "SimpleFIN Bridge could not be reached. Nothing was read.",
   notes: [],
 };
 
@@ -157,25 +289,28 @@ export const scheduledRun: BankfeedRunView = {
   notes: [],
 };
 
+/** The service's sentences, as it is asked to say them: which bank, and what to do. */
 export const attention: readonly BankfeedAttentionView[] = [
   {
     code: "bridge_connection",
     severity: "error",
-    message:
-      "Example Bank needs you to sign in again at the SimpleFIN Bridge before it can be read. Sign in at the Bridge and re-enter the bank's credentials there.",
+    message: "Sign in to Example Bank again at SimpleFIN Bridge, and it is read again.",
   },
   {
     code: "transactions_held",
     severity: "warning",
     message:
-      "1 transaction could not be read exactly and was not imported. Import that period from a statement file, or add it by hand; the feed balance will keep showing the difference until you do.",
+      "1 transaction from Oct 3 could not be read exactly. Import that day from a statement file, or add it yourself.",
   },
   {
     code: "unlinked_accounts",
     severity: "info",
-    message: "2 accounts are not linked. Unlinked accounts are never fetched.",
+    message: "2 accounts are not read yet.",
   },
 ];
 
 export const dailyOff: BankfeedSettingsView = { dailySync: false, dailyAt: "06:17" };
 export const dailyOn: BankfeedSettingsView = { dailySync: true, dailyAt: "07:42" };
+
+/** The new screens offer a new account and skipping, which the service does once phase 2 wires them. */
+export const offers = { newAccount: true, skip: true } as const;

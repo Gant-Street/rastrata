@@ -20,12 +20,15 @@ const count: Schema = { type: "integer", minimum: 0 };
 const boolean: Schema = { type: "boolean" };
 const instant = text(40);
 const pageSize: Schema = { type: "integer", minimum: 1, maximum: 200 };
-const noPayeeWhy: Schema = { type: "string", enum: ["by_hand", "no_bank_text"] };
+const noPayeeWhy: Schema = {
+  type: "string",
+  enum: ["by_hand", "no_bank_text", "made_by_books"],
+};
 /** Only the postings on these income and expense accounts. */
 const onlyAccounts: Schema = { ...array(id, 50), minItems: 1 };
 const textFrom: Schema = {
   type: "string",
-  enum: ["counterparty", "description", "connector", "narration"],
+  enum: ["counterparty", "description", "connector", "narration", "schedule"],
 };
 
 /** The wire shapes of the payees. Two conventions run through them:
@@ -147,6 +150,11 @@ const definitions: Readonly<Record<string, Schema>> = {
       /** Words to start from when naming this payee: always in the text, whole and in order. A
        * suggestion; empty when the text names nobody. */
       suggestedWords: text(120),
+      /** True for a check: its text names nobody, so each check is a row of its own and its payee is set
+       * on the entry (entries.annotate with payeeId), not found by words. */
+      check: boolean,
+      /** With check: the entry to set the payee on. */
+      journalId: id,
       received: signedMoney,
       spent: signedMoney,
       net: signedMoney,
@@ -190,11 +198,30 @@ const definitions: Readonly<Record<string, Schema>> = {
     spent: signedMoney,
     transactions: count,
   }),
+  /** Entries the books made on their own, from one schedule (by its name) or, with scheduleId null, some
+   * other way. They have no bank text, so they are never matched and never offered for naming. */
+  PayeeMadeRow: object(
+    {
+      scheduleId: nullable(id),
+      /** The schedule's name; empty for the entries made some other way. */
+      name: text(120),
+      kind: { type: "string", enum: ["depreciation", "prepaid", "deferredRevenue", "other"] },
+      received: signedMoney,
+      spent: signedMoney,
+      transactions: count,
+      months: array(ref("PayeeTally"), 36),
+    },
+    ["scheduleId", "name", "kind", "received", "spent", "transactions"],
+  ),
   PayeeNoPayee: object({
     /** Entries typed in by hand whose own words name no payee. */
     byHand: ref("PayeeTally"),
     /** Bank lines that came with no counterparty and no description. */
     noBankText: ref("PayeeTally"),
+    /** What the books made on their own, one row for each schedule, largest first, the entries made some
+     * other way last; at most 200. Read one with payees.get noPayee made_by_books and its scheduleId. */
+    madeByBooks: array(ref("PayeeMadeRow"), 200),
+    madeByBooksRest: ref("PayeeRest"),
   }),
   /** What each place of the report adds up to over the whole range (not only the rows a page shows),
    * so a screen can lay the proof out: received and spent in the payees, in the texts not named yet, in
@@ -238,6 +265,8 @@ const definitions: Readonly<Record<string, Schema>> = {
       /** Which page of the payees' rows to give. */
       page,
       pageSize,
+      /** Which page of the texts not named yet to give, 100 to a page. */
+      unnamedPage: page,
     },
     ["asOf"],
   ),
@@ -263,9 +292,13 @@ const definitions: Readonly<Record<string, Schema>> = {
       rowCount: count,
       page,
       pageSize,
-      /** Bank texts that match no payee, grouped (digits count as one), largest first; at most 100. */
+      /** Bank texts that match no payee, grouped (digits count as one; each check is its own), largest
+       * first, one page of 100. */
       unnamed: array(ref("PayeeUnnamedRow"), 100),
       unnamedCount: count,
+      unnamedPage: page,
+      unnamedPageSize: pageSize,
+      /** The groups not on this page, added up. */
       unnamedRest: ref("PayeeRest"),
       /** Texts that match two payees equally, so they are given to neither; at most 50. */
       ambiguous: array(ref("PayeeAmbiguousRow"), 50),
@@ -296,6 +329,8 @@ const definitions: Readonly<Record<string, Schema>> = {
       "pageSize",
       "unnamed",
       "unnamedCount",
+      "unnamedPage",
+      "unnamedPageSize",
       "unnamedRest",
       "ambiguous",
       "ambiguousCount",
@@ -315,6 +350,8 @@ const definitions: Readonly<Record<string, Schema>> = {
       key: text(300),
       text: text(300),
       why: noPayeeWhy,
+      /** With why made_by_books: the schedule that made the entries, or null for the rest. */
+      scheduleId: nullable(id),
       payees: array(ref("PayeeRef"), 20),
     },
     ["kind"],
@@ -345,6 +382,9 @@ const definitions: Readonly<Record<string, Schema>> = {
       unnamed: text(300),
       ambiguous: text(300),
       noPayee: noPayeeWhy,
+      /** With noPayee made_by_books: the schedule whose entries to read. Omitted: the entries the books
+       * made some other way. */
+      scheduleId: id,
       asOf: date,
       from: date,
       revision,
@@ -492,7 +532,7 @@ export const payeesSchema: SliceSchema = {
     ),
     operation(
       "payees.get",
-      "Read what a row of the report by payee is made of, one page of its transactions for a range: a payee (with every version of it, who made it and when), or a group of unnamed texts, a group of ambiguous texts, or the entries with no payee (name which with exactly one of payeeId, unnamed, ambiguous or noPayee). Each transaction says its date, the journal, the text that was matched and its money. Use payees.totals first to learn the keys of the groups.",
+      "Read what a row of the report by payee is made of, one page of its transactions for a range: a payee (with every version of it, who made it and when), or a group of unnamed texts, a group of ambiguous texts, or the entries with no payee (name which with exactly one of payeeId, unnamed, ambiguous or noPayee; noPayee made_by_books with a scheduleId reads the entries that schedule made). Each transaction says its date, the journal, the text that was matched and its money. Use payees.totals first to learn the keys of the groups.",
       "read",
       "PayeeGetInput",
       false,
@@ -516,7 +556,7 @@ export const payeesSchema: SliceSchema = {
     ),
     operation(
       "payees.totals",
-      "The report 'Money by payee' for a range at a pinned book revision: each payee with money received, money spent, net and transactions, largest first; below it the unnamed bank texts (grouped, digits count as one), the texts that match two payees equally, and the entries with no payee, as rows of their own. The places add up to the profit and loss of the same range to the cent (tieOut), or the call fails with report_does_not_tie; nothing is hidden. Only income and expense accounts are in it: transfers, loan principal, assets bought and owner draws are not money spent here. Read the Inbox's text, so lines still waiting for review are not in it (they are not in the books).",
+      "The report 'Money by payee' for a range at a pinned book revision: each payee with money received, money spent, net and transactions, largest first; below it the unnamed bank texts (grouped, digits count as one, 100 to a page by unnamedPage; each check is a row of its own, whose payee is set on its entry with entries.annotate), the texts that match two payees equally, and the entries with no payee, as rows of their own (the entries the books made on their own are listed by the schedule that made them and are never matched or named). The places add up to the profit and loss of the same range to the cent (tieOut), or the call fails with report_does_not_tie; nothing is hidden. Only income and expense accounts are in it: transfers, loan principal, assets bought and owner draws are not money spent here. Read the Inbox's text, so lines still waiting for review are not in it (they are not in the books).",
       "read",
       "PayeeTotalsInput",
       false,

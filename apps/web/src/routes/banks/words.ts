@@ -26,7 +26,7 @@ export const banksWords = {
   noneReceived: "No transactions have arrived yet",
   queued: (count: number) =>
     count === 1 ? "1 transaction waiting or reviewed" : `${count} transactions waiting or reviewed`,
-  chooseTitle: "Which account in your books is this?",
+  chooseTitle: "Where does this account go?",
   chooseLabel: "Account in your books",
   choosePlaceholder: "Choose an account",
   chooseHint: "Transactions from this account are booked here, once you approve them.",

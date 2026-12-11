@@ -1,8 +1,10 @@
 import { createUniqueId, Show } from "solid-js";
 import { Button } from "../button";
-import { BackupActions } from "./actions";
-import { ExportSection, RestoreHelp } from "./export-section";
-import { BackupFacts } from "./facts";
+import { Details } from "../kit/details";
+import { UiLink } from "../kit/link";
+import { PageHeader } from "../page-header";
+import { ExportSection } from "./export-section";
+import { backupHealth } from "./health";
 import { BackupJobProgress } from "./job";
 import { BackupResult } from "./result";
 import { BackupSettingsForm, type SettingsFormState } from "./settings-form";
@@ -19,8 +21,6 @@ import type {
   SafetyStatusView,
   SettingsView,
 } from "./types";
-import { introParts } from "../intro";
-import { PageHeader } from "../page-header";
 
 export interface BackupsWorkspaceProps {
   state: SummaryState;
@@ -39,7 +39,8 @@ export interface BackupsWorkspaceProps {
   result: JobResultView | null;
   ownerAccess: boolean;
   settingsState: SettingsFormState;
-  settingsError?: string | undefined;
+  /** Where Help says how to restore a backup and check or rebuild from an export; no button without it. */
+  restoreHref?: string | undefined;
   onRetry: () => void;
   onBackUp: () => void;
   onVerify: (backupId?: string) => void;
@@ -50,24 +51,33 @@ export interface BackupsWorkspaceProps {
   onSaveSettings: (values: SettingsView) => void;
 }
 
-/** The whole Backups and export screen, from data and callbacks. The route loads the data and wires
- * the callbacks; nothing here talks to the service, so every state of the screen is a story. */
+/** The whole Backups and export screen, from data and callbacks. The route loads the data and wires the
+ * callbacks; nothing here talks to the service, so every state of the screen is a story.
+ *
+ * What a person needs, as Time Machine gives it: whether the books are safe right now (the last backup, and that
+ * it passed its check), when the next one runs, where backups go, Back up now, and export. Backups run in the
+ * background, so the page says that they do and asks for something only when something is wrong. The list of
+ * backups and the schedule are folded under it, and how to restore is in Help. */
 export function BackupsWorkspace(props: BackupsWorkspaceProps) {
   const busy = () => props.job !== null || props.running !== null;
   const hint = createUniqueId();
-  const intro = introParts(words.intro);
+  const label = () =>
+    props.status ? backupHealth(props.status, props.clock).backUpLabel : words.backUpNow;
+  // The list opens by itself when the newest backup failed its check or is missing, so the person sees which.
+  const listOpen = () =>
+    props.status?.latest?.fileState === "missing" ||
+    props.status?.latest?.verification?.passed === false;
   return (
     <div class="rt-safe-workspace">
       <PageHeader
         titleId="backups-title"
         title={words.title}
-        description={intro.line}
         actions={
           <Show when={props.state === "ready" && props.status}>
             <Button
-              label={words.backUpNow}
+              label={label()}
               pending={props.running === "backup"}
-              pendingLabel="Backing up…"
+              pendingLabel={words.backingUp}
               disabled={busy() && props.running !== "backup"}
               aria-describedby={hint}
               onClick={props.onBackUp}
@@ -78,7 +88,15 @@ export function BackupsWorkspace(props: BackupsWorkspaceProps) {
           </Show>
         }
       />
-      <BackupSummary state={props.state} status={props.status} onRetry={props.onRetry} />
+      <BackupSummary
+        state={props.state}
+        status={props.status}
+        clock={props.clock}
+        busy={busy()}
+        checking={props.running === "verify"}
+        onRetry={props.onRetry}
+        onVerify={() => props.onVerify()}
+      />
       <Show when={props.state === "ready" && props.status}>
         {(status) => (
           <>
@@ -101,24 +119,6 @@ export function BackupsWorkspace(props: BackupsWorkspaceProps) {
                 />
               )}
             </Show>
-            <div class="rt-safe-columns">
-              <BackupActions
-                busy={busy()}
-                hasBackup={status().backupCount > 0}
-                running={props.running}
-                onVerify={() => props.onVerify()}
-                onDrill={() => props.onDrill()}
-              />
-              <BackupFacts status={status()} clock={props.clock} />
-            </div>
-            <BackupTable
-              backups={props.backups}
-              unrecorded={props.unrecorded}
-              clock={props.clock}
-              busy={busy()}
-              onVerify={(id) => props.onVerify(id)}
-              onDrill={(id) => props.onDrill(id)}
-            />
             <ExportSection
               exports={props.exports}
               clock={props.clock}
@@ -126,14 +126,40 @@ export function BackupsWorkspace(props: BackupsWorkspaceProps) {
               running={props.running === "export"}
               onExport={props.onExport}
             />
-            <BackupSettingsForm
-              settings={status().settings}
-              ownerAccess={props.ownerAccess}
-              state={props.settingsState}
-              error={props.settingsError}
-              onSave={props.onSaveSettings}
-            />
-            <RestoreHelp />
+            <section class="rt-safe-more" aria-label={words.moreLabel}>
+              <Show when={props.backups.length > 0}>
+                <Details
+                  summary={words.listCount(props.backups.length)}
+                  defaultOpen={listOpen()}
+                  flush
+                >
+                  <BackupTable
+                    heading={false}
+                    backups={props.backups}
+                    unrecorded={props.unrecorded}
+                    clock={props.clock}
+                    busy={busy()}
+                    onVerify={(id) => props.onVerify(id)}
+                    onDrill={(id) => props.onDrill(id)}
+                  />
+                </Details>
+              </Show>
+              <Details summary={words.settingsTitle}>
+                <BackupSettingsForm
+                  settings={status().settings}
+                  ownerAccess={props.ownerAccess}
+                  state={props.settingsState}
+                  onSave={props.onSaveSettings}
+                />
+              </Details>
+              <Show when={props.restoreHref}>
+                {(href) => (
+                  <div class="rt-safe-more-foot">
+                    <UiLink href={href()}>{words.restoreHelp}</UiLink>
+                  </div>
+                )}
+              </Show>
+            </section>
           </>
         )}
       </Show>

@@ -48,20 +48,14 @@ export const DailyFailed: Story = {
 export const NeedsYou: Story = {
   render: () => (
     <Frame>
-      <BankfeedAttentionList
-        items={attention}
-        said={[
-          "Please sign in again to Example Bank",
-          "Incomplete transaction listing. Try again later",
-        ]}
-      />
+      <BankfeedAttentionList items={attention} />
     </Frame>
   ),
 };
 export const NothingNeedsYou: Story = {
   render: () => (
     <Frame>
-      <BankfeedAttentionList items={[]} said={[]} />
+      <BankfeedAttentionList items={[]} />
     </Frame>
   ),
 };

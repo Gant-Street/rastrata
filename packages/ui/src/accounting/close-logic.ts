@@ -97,11 +97,10 @@ export interface CloseLinks {
   readonly inbox: string | undefined;
   readonly opening: string | undefined;
   readonly stripe: string | undefined;
-  readonly backups: string | undefined;
 }
 
 /** The order the lines are said in: what to decide first (transactions), then what follows from it. */
-const RANK = { review: 0, reconcile: 1, stripe: 2, opening: 3, backup: 4, other: 5 } as const;
+const RANK = { review: 0, reconcile: 1, stripe: 2, opening: 3, other: 4 } as const;
 
 /** What is left for a month, from its checklist's own verdict: one line for each reason the service gives
  * for "not yet", in the page's words where the page has a place that deals with it, and in the service's
@@ -160,29 +159,17 @@ export function closeLeft(view: ChecklistView, links: CloseLinks): CloseLine[] {
           action: link(links.stripe, w.stripeAction, w.stripeAction),
         });
         break;
+      case "period_not_ended":
+        add("other", {
+          id: "not-ended",
+          text: w.notEnded(view.period?.label ?? "", end),
+        });
+        break;
       case "stripe_payouts_mismatched":
         add("stripe", {
           id: "stripe-payouts",
           text: w.payouts(view.stripe?.payouts.mismatched ?? 0),
           action: link(links.stripe, w.payoutsAction, w.payoutsAction),
-        });
-        break;
-      case "no_verified_backup":
-      case "backup_too_old":
-        add("backup", {
-          id: "backup",
-          text:
-            reason.code === "backup_too_old" && view.backups.verifiedAt
-              ? w.backupOld(formatDate(view.backups.verifiedAt))
-              : w.backupNever,
-          action: link(links.backups, w.backupAction, w.backupAction),
-        });
-        break;
-      case "drill_failed":
-        add("backup", {
-          id: "backup-drill",
-          text: w.backupDrill,
-          action: link(links.backups, w.backupsAction, w.backupsAction),
         });
         break;
       default:

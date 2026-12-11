@@ -10,10 +10,21 @@ Open **Transactions**. Each row shows the date, description, category, and amoun
 - **Uncategorized:** Pick a category from the dropdown and click **Accept**.
 - **Split:** Click a row to open its detail panel and split the amount across multiple categories. The parts must add up to the full transaction amount.
 - **Transfers:** Transfers between two accounts in your books link together automatically; accept either side to record both.
-- **Exclude:** Mark personal or duplicate lines as **Excluded** with a reason. Excluded items stay visible under **Filter** (**Show excluded**) and can be restored anytime.
-- **Already in your books:** If you already entered a transaction by hand, accepting the match links the bank line without creating a duplicate entry.
+- **Exclude:** Click **Exclude** to set a personal or duplicate transaction aside. One transaction is excluded at once, and **Undo** on the message that follows brings it back. When you exclude several, you can give a reason if you want one kept; it is never required. Excluded transactions stay visible under **Filter** (**Show excluded**) and can be returned to review anytime.
+- **Already in your books:** If you already entered a payment by hand, the transaction says **Already in your books** and shows that entry: its date, who it was paid to or from, its amount, its account and its number. Click the entry to open it. Click **Accept** to link the transaction to it. Nothing new is recorded, so the payment is never in your books twice.
 
 By default, **Accept** posts entries immediately. If you prefer reviewing drafts before posting, switch **When I accept a suggestion** to **Save it as a draft to post later** under **Settings → Accounting**; drafts then wait under the **Ready to post** tab.
+
+## Match a transaction to an entry already in your books
+
+If you entered a payment by hand and Rastrata did not suggest it, you can find it yourself.
+
+1. Click the transaction to open its detail panel.
+2. Click **Find a match**. When something else is suggested, it is in the **More actions** menu (**⋯**).
+3. Rastrata lists the entries in the same account for exactly the transaction's amount, closest in date first, and the closest one is already chosen. Type in **Search** to look for a payee, description or reference, or change **Within 2 weeks** to **Within 2 months** or **Any date**.
+4. Choose the entry and click **Match**.
+
+Matching books nothing new: the transaction is accounted for by the entry you chose. An entry that is already matched to another transaction is not offered, so one payment is never matched twice. If you matched the wrong one, click **Undo** on the message, or **Undo** in the transaction's panel; the link is removed and the entry stays as it was. Press `Esc` to close **Find a match** without changing anything.
 
 ## Working in bulk
 
@@ -28,7 +39,7 @@ Each Stripe payout arrives as one balanced entry covering gross sales, Stripe fe
 
 ## Undo
 
-Posted something to the wrong account? Click **Undo** on the confirmation toast or open the entry to reverse it. Rastrata never deletes posted entries; Undo creates a reversal and puts the transaction back in **For review**.
+Posted something to the wrong account? Click **Undo** on the confirmation toast or open the entry to reverse it. Rastrata never deletes posted entries; Undo creates a reversal and puts the transaction back in **For review**. Undo on a matched transaction only removes the link, and Undo after you exclude a transaction returns it to review.
 
 If the transaction is in a closed month, reopen the month first under **Settings → Accounting → Close the books**, undo it, and close the month again.
 
@@ -41,7 +52,7 @@ If the transaction is in a closed month, reopen the month first under **Settings
 | `x` or `Space` | Select row |
 | `a` | Accept selected or focused row |
 | `c` | Focus category picker |
-| `e` | Exclude |
+| `e` | Exclude (one transaction at once, several after you confirm) |
 | `/` | Search |
 | `Esc` | Clear selection or close panel |
 
@@ -62,4 +73,11 @@ rastrata inbox list
 rastrata inbox accept --all-suggested
 rastrata inbox post
 rastrata inbox undo ITEM_ID --reason "Wrong category"
+```
+
+To find and match an entry by hand from the command line, send the transaction's id, then the entry you chose:
+
+```sh
+echo '{"itemId":"ITEM_ID"}' | rastrata call inbox.findMatches --input -
+echo '{"itemId":"ITEM_ID","journalId":"JOURNAL_ID"}' | rastrata call inbox.match --input -
 ```

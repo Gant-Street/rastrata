@@ -61,9 +61,39 @@ test("the card lists only what is left, each line a sentence with one link that 
     "Review transactions",
     "Reconcile Business credit card",
     "Reconcile Business checking",
-    "Back up now",
   ])
     await expect(every.getByRole("link", { name, exact: true })).toBeVisible();
+  // A backup is never one of them: closing never waits on a backup (rulings, 2026-12-10).
+  await expect(every).not.toContainText(/backup|back up|backed up/i);
+});
+
+test("scheduled entries that are due are one line of the card with a quiet Post them, and Close stays the one main button", async ({
+  page,
+}) => {
+  await page.goto(story("scheduled-entries-due"));
+  const october = card(page, "October 2026");
+  const due = october.locator(".rt-close-due");
+  await expect(due).toContainText("9 scheduled entries are due,");
+  await expect(due).toContainText("2,100.00");
+  await expect(due).toContainText("in all.");
+  const post = due.getByRole("button", { name: "Post them" });
+  await expect(post).toHaveAttribute("data-variant", "secondary");
+  await expect(page.locator('.rt-button[data-variant="primary"]')).toHaveCount(1);
+  await expect(october.getByRole("button", { name: "Close through October 2026" })).toHaveAttribute(
+    "data-variant",
+    "primary",
+  );
+  await post.click();
+  await expect(page.getByText("Posting the scheduled entries in this preview.")).toBeVisible();
+  // Someone who may not post is pointed at the schedules instead, and sees no button to press.
+  await page.goto(story("scheduled-entries-due-for-a-member"));
+  const member = card(page, "October 2026").locator(".rt-close-due");
+  await expect(member).toContainText("1 scheduled entry is due,");
+  await expect(member.getByRole("button")).toHaveCount(0);
+  await expect(member.getByRole("link", { name: "Open schedules" })).toHaveAttribute(
+    "href",
+    "/schedules",
+  );
 });
 
 test("Close through <month> works only when nothing is left", async ({ page }) => {
@@ -90,7 +120,9 @@ test("what is worth a look is one fold in the card, and a note never stands in t
   const look = october.getByRole("button", { name: "1 thing to look at first" });
   await expect(look).toHaveAttribute("aria-expanded", "false");
   await look.click();
-  await expect(october).toContainText("A restore drill has not been run.");
+  await expect(october).toContainText("that are not on a reconciliation");
+  // What the backups say is never one of them: a close never waits on a backup.
+  await expect(october).not.toContainText(/backup|restore/i);
   await expect(october.getByRole("heading", { name: /Money is collecting in/ })).toBeVisible();
   await expect(october.getByRole("button", { name: "Close through October 2026" })).toBeEnabled();
 });
@@ -200,7 +232,7 @@ test("the fiscal year is a view that says when the year ends, and holds the way 
   await expect(
     page.getByRole("heading", { name: "Books are closed through Dec 31, 2026" }),
   ).toBeVisible();
-  await expect(page.getByText("Every completed period is locked and up to date.")).toBeVisible();
+  await expect(page.getByText("Every finished month is closed and up to date.")).toBeVisible();
   await expect(page.locator('.rt-close-done [data-mark="closed-book"]')).toBeVisible();
   // A book of several years chooses the year in its view.
   await page.goto(story("several-years"));

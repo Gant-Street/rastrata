@@ -216,7 +216,7 @@ test("an account in another currency can be linked and the reply says its lines 
   expect(reply.notes.join(" ")).toContain("EUR");
 });
 
-test("linking an account that statement files already feed warns about queuing the same transactions twice", async () => {
+test("an account that statement files already feed starts the day after them, and an earlier first day says what overlaps", async () => {
   const w = await world({ connected: true });
   const ids = await chart(w);
   // A statement import for the same chart account, through the real pipeline.
@@ -252,14 +252,108 @@ test("linking an account that statement files already feed warns about queuing t
     fetchedAt: new Date(w.clock.ms).toISOString(),
     ledgerAccountId: ids["1000"] as string,
   });
+  // The status suggests where it goes, and the day after the statement's last line.
+  const waiting = (await w.ok("bankfeed.status", {})).accounts[0];
+  expect(waiting.match).toEqual({
+    ledgerAccountId: ids["1000"],
+    ledgerAccount: "1000 Business Checking",
+    reason: "name",
+    startOn: "2026-09-21",
+    after: "2026-09-20",
+  });
+  // Saved with no first day, it starts there: nothing is read twice, so there is nothing to warn about.
   const reply = await w.ok("bankfeed.link", {
     accountId: "ACT-checking-0001",
     ledgerAccountId: ids["1000"],
   });
-  const note = reply.notes.join(" ");
-  expect(note).toContain("separate sources");
-  expect(note).toContain("queued twice");
-  expect(note).toContain("2026-09-21");
+  expect(reply.account.link).toMatchObject({ startOn: "2026-09-21", overlap: null });
+  expect(reply.account.match).toBeNull();
+  expect(reply.notes).toEqual([]);
+  // An earlier first day the owner chose overlaps the statement, and the answer says it as data.
+  const earlier = await w.ok("bankfeed.link", {
+    accountId: "ACT-checking-0001",
+    ledgerAccountId: ids["1000"],
+    startOn: "2026-09-01",
+  });
+  expect(earlier.account.link.overlap).toEqual({ through: "2026-09-20", startOn: "2026-09-21" });
+  expect((await w.ok("bankfeed.status", {})).accounts[0].link.overlap).toEqual({
+    through: "2026-09-20",
+    startOn: "2026-09-21",
+  });
+});
+
+test("skip remembers an account the owner does not want read, asks nothing more, and linking it clears that", async () => {
+  const w = await world({ connected: true });
+  const ids = await chart(w);
+  const skipped = await w.ok("bankfeed.link", { accountId: "ACT-savings-0002", skip: true });
+  expect(skipped.account).toMatchObject({
+    state: "unlinked",
+    skipped: true,
+    match: null,
+    link: null,
+  });
+  const status = await w.ok("bankfeed.status", {});
+  expect(status.unlinked).toBe(1);
+  expect(status.attention.map((item: { code: string }) => item.code)).toContain("no_links");
+  expect(
+    status.attention.find((item: { code: string }) => item.code === "no_links")?.message,
+  ).toContain("lists 1 account");
+  // It is remembered after a restart, and a sync reads nothing for it.
+  await w.restart();
+  expect((await w.ok("bankfeed.status", {})).accounts[1].skipped).toBe(true);
+  // Skip takes no account in the books, a linked account is stopped first, and a link names one.
+  const both = await w.call(
+    "bankfeed.link",
+    { accountId: "ACT-savings-0002", skip: true, ledgerAccountId: ids["1100"] },
+    uuid(),
+  );
+  expect(both.status).toBe(400);
+  const neither = await w.call("bankfeed.link", { accountId: "ACT-savings-0002" }, uuid());
+  expect(neither.status).toBe(400);
+  await w.ok("bankfeed.link", { accountId: "ACT-checking-0001", ledgerAccountId: ids["1000"] });
+  const linked = await w.call(
+    "bankfeed.link",
+    { accountId: "ACT-checking-0001", skip: true },
+    uuid(),
+  );
+  expect(linked.status).toBe(409);
+  expect(linked.body.error.code).toBe("bankfeed_account_linked");
+  // Changing their mind: linking it clears the skip.
+  const later = await w.ok("bankfeed.link", {
+    accountId: "ACT-savings-0002",
+    ledgerAccountId: ids["1100"],
+  });
+  expect(later.account).toMatchObject({ state: "linked", skipped: false });
+});
+
+test("the same bank account listed again under a new id carries on in the account the old one fed", async () => {
+  const w = await world({
+    connected: true,
+    accounts: [checking({ name: "Business Checking 0730" }), savings()],
+  });
+  const ids = await chart(w);
+  await w.ok("bankfeed.link", {
+    accountId: "ACT-checking-0001",
+    ledgerAccountId: ids["1000"],
+    startOn: "2026-09-01",
+  });
+  // The bank was added again at the Bridge: the old id is gone and the same account comes back under a new one.
+  w.bridge.accounts.splice(
+    0,
+    1,
+    checking({ id: "ACT-checking-0009", name: "Business Checking 0730" }),
+  );
+  await w.ok("bankfeed.accounts", {});
+  const status = await w.ok("bankfeed.status", {});
+  const again = status.accounts.find((a: { id: string }) => a.id === "ACT-checking-0009");
+  expect(again.match).toMatchObject({ ledgerAccountId: ids["1000"], reason: "same_account" });
+  const reply = await w.ok("bankfeed.link", {
+    accountId: "ACT-checking-0009",
+    ledgerAccountId: ids["1000"],
+  });
+  expect(reply.account.state).toBe("linked");
+  const after = await w.ok("bankfeed.status", {});
+  expect(after.accounts.find((a: { id: string }) => a.id === "ACT-checking-0001").link).toBeNull();
 });
 
 test("relinking the same account moves its first day through the Inbox, and a retried link changes nothing", async () => {
@@ -304,7 +398,7 @@ test("unlinking stops the account being read and keeps every line it brought", a
   const asked = w.bridge.requests("accounts").length;
   const sync = await w.ok("bankfeed.sync", {});
   expect(sync.accounts).toEqual([]);
-  expect(sync.run.notes.join(" ")).toContain("No Bridge account is linked");
+  expect(sync.run.notes.join(" ")).toContain("No account has a place in your books yet");
   // Only the listing may have been asked, and only if it was not fresh.
   expect(w.bridge.requests("accounts").length).toBeLessThanOrEqual(asked + 1);
   expect((await w.ok("inbox.list", { filter: { provider: "simplefin" } })).count).toBe(5);

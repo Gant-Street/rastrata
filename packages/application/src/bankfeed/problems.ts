@@ -129,19 +129,19 @@ export function describeProblem(problem: BridgeProblem, names: Names): ProblemVi
   const message = (() => {
     switch (kind) {
       case "connection":
-        return `${bank ?? "A bank"} needs your attention at the SimpleFIN Bridge: the bank is asking for you to sign in again. ${where}, open that connection and reconnect it. Rastrata cannot do this for you and never sees your bank login. Until you do, the lines of its accounts are not updated.`;
+        return `${bank ?? "A bank"} needs your attention at SimpleFIN Bridge: the bank is asking for you to sign in again. ${where}, open that connection and reconnect it. Rastrata cannot do this for you and never sees your bank login. Until you do, the lines of its accounts are not updated.`;
       case "access":
-        return `The SimpleFIN Bridge did not accept Rastrata's access. It may have been revoked or disabled (the Bridge disables access that makes more requests than allowed). ${where}, create a new setup token, and connect again here.`;
+        return `SimpleFIN Bridge did not accept Rastrata's access. It may have been revoked or disabled (SimpleFIN Bridge disables access that makes more requests than allowed). ${where}, create a new setup token, and connect again here.`;
       case "account_failed":
-        return `The Bridge could not read ${subject} this time. This usually clears by itself, and Rastrata tries again at the next sync. If it keeps happening, check that connection at the Bridge (${BRIDGE_HOME}).`;
+        return `SimpleFIN Bridge could not read ${subject} this time. This usually clears by itself, and Rastrata tries again at the next sync. If it keeps happening, check that connection at SimpleFIN Bridge (${BRIDGE_HOME}).`;
       case "missing_data":
-        return `The Bridge sent an incomplete list of transactions for ${subject}. Rastrata did not move forward from that point and reads the period again at the next sync, so nothing is skipped.`;
+        return `SimpleFIN Bridge sent an incomplete list of transactions for ${subject}. Rastrata did not move forward from that point and reads the period again at the next sync, so nothing is skipped.`;
       case "rate_limit":
-        return "The Bridge is warning that Rastrata is asking too often. Rastrata has stopped asking for 24 hours so the Bridge does not disable its access.";
+        return "SimpleFIN Bridge is warning that Rastrata is asking too often. Rastrata has stopped asking for 24 hours so SimpleFIN Bridge does not disable its access.";
       case "api":
-        return "The Bridge reported a problem with how Rastrata asked. Rastrata did not move forward from that request, and will ask again at the next sync.";
+        return "SimpleFIN Bridge reported a problem with how Rastrata asked. Rastrata did not move forward from that request, and will ask again at the next sync.";
       default:
-        return `The Bridge reported a problem${bank ? ` with ${bank}` : ""}. Rastrata did not move forward from that request and will ask again at the next sync.`;
+        return `SimpleFIN Bridge reported a problem${bank ? ` with ${bank}` : ""}. Rastrata did not move forward from that request and will ask again at the next sync.`;
     }
   })();
   return { kind, code: problem.code, bank, account, message, said: problem.message };

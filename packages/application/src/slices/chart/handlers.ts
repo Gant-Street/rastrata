@@ -66,6 +66,50 @@ function findAccount(accounts: readonly BookAccount[], accountId: string): BookA
 
 type Patch = Partial<Record<TagKey, string | null>>;
 
+/** The date a tax line applies from when none is said: the start of the account's present stretch with no
+ * line. For an account that never had one that is the day it opened, so every posting it has is on the line;
+ * for one whose line was taken away it is the day it was taken away, so the gap is filled and the years the
+ * old line covered are left as they were. An account that has a line now is changing it, and needs the date
+ * said. */
+function firstTaxLineDate(
+  service: ApplicationService,
+  account: BookAccount,
+  index: number,
+): string {
+  const store = service.store;
+  // In date order, a later record on the same date correcting an earlier one; setup's record comes first.
+  const records = [
+    ...setupRecords(store)
+      .filter((record) => record.accountId === account.id && record.tag === "taxLine")
+      .map((record) => ({ on: record.effectiveOn, seq: record.seq, value: record.value })),
+    ...readTagLog(store)
+      .filter((row) => row.account_id === account.id && row.tag === "taxLine")
+      .map((row) => ({ on: row.effective_on, seq: row.seq, value: row.value })),
+  ].sort((left, right) =>
+    left.on === right.on ? left.seq - right.seq : left.on < right.on ? -1 : 1,
+  );
+  const inForce = new Map<string, string | null>();
+  for (const record of records) inForce.set(record.on, record.value);
+  const dated = [...inForce];
+  if (dated.every(([, value]) => value === null)) return account.openedOn;
+  if (dated.at(-1)?.[1] !== null)
+    throw new ApplicationError(
+      "effective_date_required",
+      `Account ${account.code} has a tax line. Say from which date the new one applies.`,
+      400,
+      [
+        {
+          path: `input.lines[${index}].effectiveOn`,
+          message: "Needed for an account that has a tax line",
+        },
+      ],
+    );
+  let gap = dated.length - 1;
+  while (gap > 0 && dated[gap - 1]?.[1] === null) gap -= 1;
+  const from = dated[gap]?.[0] ?? account.openedOn;
+  return from > account.openedOn ? from : account.openedOn;
+}
+
 /** Validate and record one change under the caller's transaction. Returns the result the first
  * caller gets and every retry replays. */
 function applyTags(
@@ -163,6 +207,21 @@ function applyTags(
   };
 }
 
+/** Tag an account another lane has just made for itself (the Stripe lane makes the accounts Stripe needs): the same
+ * checks and the same history as `accounts.setTags`, recorded under that lane's operation. A refusal (a role key
+ * another account carries) is thrown, and nothing is recorded. */
+export async function tagAccount(
+  service: ApplicationService,
+  request: { readonly accountId: string; readonly effectiveOn: string; readonly tags: Patch },
+  operationId: string,
+  principal: string,
+): Promise<void> {
+  const { now } = chartState(service);
+  const context = await bookAccounts(service);
+  const account = findAccount(context.accounts, request.accountId);
+  applyTags(service, context, account, request, operationId, now(), principal);
+}
+
 export const chartHandlers: SliceHandlers = {
   ...catalogHandlers,
 
@@ -189,6 +248,49 @@ export const chartHandlers: SliceHandlers = {
         describePrincipal(access.principal),
       ),
     );
+  },
+
+  "accounts.setTaxLines": async (input, { service, access, operationId }) => {
+    const request = input as unknown as {
+      lines: readonly { accountId: string; taxLine: string; effectiveOn?: string }[];
+    };
+    const { now } = chartState(service);
+    const context = await bookAccounts(service);
+    const recordedAt = now();
+    const principal = describePrincipal(access.principal);
+    const seen = new Set<string>();
+    for (const [index, line] of request.lines.entries()) {
+      if (seen.has(line.accountId))
+        throw new ApplicationError("invalid_input", "Give each account once.", 400, [
+          { path: `input.lines[${index}].accountId`, message: "This account is given twice" },
+        ]);
+      seen.add(line.accountId);
+    }
+    // One transaction: a line that is refused rolls back the ones before it, so either every account
+    // has its line or none has, and the request can be sent again corrected.
+    return service.retainRequest(operationId, "accounts.setTaxLines", request, () => {
+      const results = request.lines.map((line, index) => {
+        const account = findAccount(context.accounts, line.accountId);
+        const effectiveOn = line.effectiveOn ?? firstTaxLineDate(service, account, index);
+        return applyTags(
+          service,
+          context,
+          account,
+          { effectiveOn, tags: { taxLine: line.taxLine } },
+          operationId,
+          recordedAt,
+          principal,
+        );
+      });
+      const last = readAccountTags(service.store);
+      return {
+        accounts: results,
+        changed: results.filter((result) => result.changed).length,
+        tagsRevision: String(last.revision),
+        tagsHash: last.hash,
+        warnings: [...new Set(results.flatMap((result) => result.warnings))].slice(0, 40),
+      };
+    });
   },
 
   "accounts.tagHistory": async (input, { service }) => {

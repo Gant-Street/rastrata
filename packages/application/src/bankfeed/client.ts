@@ -52,7 +52,7 @@ export class BridgeBudgetSpent extends Error {
     /** Epoch milliseconds from which asking is allowed again, when that is known. */
     readonly until: number | null = null,
   ) {
-    super("No further request to the Bridge may be made now");
+    super("No further request to SimpleFIN Bridge may be made now");
     this.name = "BridgeBudgetSpent";
   }
 }
@@ -152,7 +152,7 @@ class Transport {
       this.options.onRequest?.({ kind, accountId, status: null, at });
       throw new BridgeError(
         "bankfeed_unavailable",
-        "The SimpleFIN Bridge could not be reached. Check the connection and try again.",
+        "SimpleFIN Bridge could not be reached. Check the connection and try again.",
         true,
       );
     }
@@ -176,7 +176,7 @@ class Transport {
         void response.body?.cancel().catch(() => {});
         last = new BridgeError(
           "bankfeed_unavailable",
-          "The SimpleFIN Bridge had a problem answering. Try again shortly.",
+          "SimpleFIN Bridge had a problem answering. Try again shortly.",
           true,
           response.status,
         );
@@ -189,9 +189,7 @@ class Transport {
         1_500,
       );
     }
-    throw (
-      last ?? new BridgeError("bankfeed_unavailable", "The SimpleFIN Bridge did not answer.", true)
-    );
+    throw last ?? new BridgeError("bankfeed_unavailable", "SimpleFIN Bridge did not answer.", true);
   }
 }
 
@@ -218,14 +216,14 @@ export async function claimSetupToken(
   if (isRedirect(response))
     throw new BridgeError(
       "bankfeed_redirected",
-      "The SimpleFIN Bridge answered the claim with a redirect, which Rastrata does not follow. Nothing was claimed.",
+      "SimpleFIN Bridge answered the claim with a redirect, which Rastrata does not follow. Nothing was claimed.",
       false,
       response.status,
     );
   if (response.status === 403)
     throw new BridgeError(
       "bankfeed_token_rejected",
-      "SimpleFIN says this setup token does not exist or has already been used. If you did not use it yourself, it may have been compromised: sign in at the SimpleFIN Bridge, disable it, and create a new one. Then try again with the new token.",
+      "SimpleFIN says this setup token does not exist or has already been used. If you did not use it yourself, it may have been compromised: sign in at SimpleFIN Bridge, disable it, and create a new one. Then try again with the new token.",
       false,
       403,
     );
@@ -233,7 +231,7 @@ export async function claimSetupToken(
   if (response.status !== 200 || bytes === null)
     throw new BridgeError(
       response.status >= 500 ? "bankfeed_unavailable" : "bankfeed_request_rejected",
-      `The SimpleFIN Bridge did not accept the claim (${response.status}). The token has not been used up unless the Bridge says so; try again, or create a new one.`,
+      `SimpleFIN Bridge did not accept the claim (${response.status}). The token has not been used up unless SimpleFIN Bridge says so; try again, or create a new one.`,
       response.status >= 500,
       response.status,
     );
@@ -242,7 +240,7 @@ export async function claimSetupToken(
   if (parseAccessUrl(text, policy) === null)
     throw new BridgeError(
       "bankfeed_bad_response",
-      "The SimpleFIN Bridge accepted the claim but its answer was not a usable access URL. The token is used up; create a new one and try again.",
+      "SimpleFIN Bridge accepted the claim but its answer was not a usable access URL. The token is used up; create a new one and try again.",
       false,
     );
   return { accessUrl: text };
@@ -304,7 +302,7 @@ export class BridgeClient extends Transport {
     if (isRedirect(response))
       throw new BridgeError(
         "bankfeed_redirected",
-        "The SimpleFIN Bridge answered with a redirect, which Rastrata does not follow (the access URL goes only where it was issued). Disconnect and connect again with a new setup token.",
+        "SimpleFIN Bridge answered with a redirect, which Rastrata does not follow (the access URL goes only where it was issued). Disconnect and connect again with a new setup token.",
         false,
         status,
       );
@@ -314,7 +312,7 @@ export class BridgeClient extends Transport {
     } catch {
       throw new BridgeError(
         "bankfeed_unavailable",
-        "The SimpleFIN Bridge's answer was cut off. Try again.",
+        "SimpleFIN Bridge's answer was cut off. Try again.",
         true,
         status,
       );
@@ -322,7 +320,7 @@ export class BridgeClient extends Transport {
     if (bytes === null)
       throw new BridgeError(
         "bankfeed_bad_response",
-        "The SimpleFIN Bridge's answer was larger than Rastrata will read.",
+        "SimpleFIN Bridge's answer was larger than Rastrata will read.",
         false,
         status,
       );
@@ -336,7 +334,7 @@ export class BridgeClient extends Transport {
       )
         throw new BridgeError(
           "bankfeed_bad_response",
-          "The SimpleFIN Bridge's answer was not valid JSON.",
+          "SimpleFIN Bridge's answer was not valid JSON.",
           false,
           status,
         );
@@ -351,32 +349,32 @@ export class BridgeClient extends Transport {
         ? readProblems(parsed.json as Record<string, unknown>, this.access.secrets)
         : [];
     const said = problems[0]?.message ?? "";
-    const quoted = said === "" ? "" : ` The Bridge says: "${said}"`;
+    const quoted = said === "" ? "" : ` SimpleFIN Bridge says: "${said}"`;
     if (status >= 500)
       throw new BridgeError(
         "bankfeed_unavailable",
-        "The SimpleFIN Bridge had a problem answering. Try again shortly.",
+        "SimpleFIN Bridge had a problem answering. Try again shortly.",
         true,
         status,
       );
     if (status === 402)
       throw new BridgeError(
         "bankfeed_payment_required",
-        `The SimpleFIN Bridge says payment is required: the subscription may have lapsed. Sign in at the Bridge to renew it, then sync again.${quoted}`,
+        `SimpleFIN Bridge says payment is required: the subscription may have lapsed. Sign in at SimpleFIN Bridge to renew it, then sync again.${quoted}`,
         false,
         status,
       );
     if (status === 401 || status === 403)
       throw new BridgeError(
         "bankfeed_access_denied",
-        `The SimpleFIN Bridge did not accept Rastrata's access (${status}). The access may have been revoked, or disabled because too many requests were made. Sign in at the Bridge, create a new setup token, and connect again.${quoted}`,
+        `SimpleFIN Bridge did not accept Rastrata's access (${status}). The access may have been revoked, or disabled because too many requests were made. Sign in at SimpleFIN Bridge, create a new setup token, and connect again.${quoted}`,
         false,
         status,
       );
     if (status === 429) {
       throw new BridgeError(
         "bankfeed_rate_limited",
-        "The SimpleFIN Bridge says Rastrata is asking too often. Rastrata has stopped asking for 24 hours so the Bridge does not disable its access.",
+        "SimpleFIN Bridge says Rastrata is asking too often. Rastrata has stopped asking for 24 hours so SimpleFIN Bridge does not disable its access.",
         true,
         status,
         this.options.now() + 24 * 60 * 60 * 1000,
@@ -384,7 +382,7 @@ export class BridgeClient extends Transport {
     }
     throw new BridgeError(
       "bankfeed_request_rejected",
-      `The SimpleFIN Bridge rejected a request (${status}).${quoted}`,
+      `SimpleFIN Bridge rejected a request (${status}).${quoted}`,
       false,
       status,
     );

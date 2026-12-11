@@ -1,5 +1,6 @@
 import { listAccountLabel } from "../entries/display";
 import type { AccountOption, InboxItemView, InboxLegView } from "./types";
+import { words } from "./words";
 
 /** What a transaction in For review is, or would be, booked to: the one thing the list's Category
  * column says. It is read from the suggestion while a transaction waits, and from the decision once it
@@ -120,4 +121,23 @@ export function effectOf(amount: string, role: string | undefined): string {
   const up = role === undefined ? debit : DEBIT_NORMAL.has(role) ? debit : !debit;
   const digits = negative ? amount.slice(1) : amount;
   return up ? digits : `-${digits}`;
+}
+
+/** What a transaction that was set aside says, in the app's words: `row` for its Category cell and `note`
+ * for its pane. One a person excluded keeps the reason they gave. One set aside as it came in (before the
+ * day the books start, or inside the history already imported) is said from its code and the day in the
+ * service's sentence, which is never shown as it is. */
+export function exclusionSaid(exclusion: InboxItemView["exclusion"]): {
+  readonly row: string;
+  readonly note?: string;
+} {
+  const label = words.exclusionLabel[exclusion?.code ?? "manual"] ?? words.statusLabel.excluded;
+  if (!exclusion) return { row: words.statusLabel.excluded };
+  if (exclusion.code === "manual") return { row: exclusion.reason.trim() || label };
+  const day = /\b\d{4}-\d{2}-\d{2}\b/.exec(exclusion.reason)?.[0];
+  if (exclusion.code === "catch_up") return { row: label, note: words.keptAsHistoryNote };
+  if (day === undefined) return { row: label };
+  return /imported history/i.test(exclusion.reason)
+    ? { row: words.inHistory(day), note: words.inHistoryNote(day) }
+    : { row: words.beforeStart(day), note: words.beforeStartNote(day) };
 }

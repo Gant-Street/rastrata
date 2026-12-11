@@ -3,6 +3,7 @@ import {
   buttonAttrs,
   Dialog,
   DialogClose,
+  MemberRoleSelect,
   Notice,
   PageHeader,
   PageSkeleton,
@@ -220,15 +221,14 @@ function Ready(props: {
                       when={row().roles.length > 0}
                       fallback={<span>{ROLE_LABEL[row().role]}</span>}
                     >
-                      <SelectField
-                        label={words.roleOf(row().email)}
-                        hideLabel
+                      <MemberRoleSelect
+                        who={row().email}
+                        you={row().you}
+                        role={row().role}
                         items={roleItems(row().roles)}
-                        value={row().role}
                         disabled={busy()}
-                        onChange={(role) =>
-                          void act(() => props.controller.setRole(row().userId, role as Role))
-                        }
+                        pending={busy()}
+                        onChange={(role) => act(() => props.controller.setRole(row().userId, role))}
                       />
                     </Show>
                   </td>

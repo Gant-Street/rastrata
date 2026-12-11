@@ -3,32 +3,30 @@ import { For, Show } from "solid-js";
 import type { SourceView } from "./types";
 import { words } from "./words";
 import { DateValue } from "../date-value";
+import { formatCount } from "../format";
 import { scrollEdges } from "../scroll-edges";
 
-/** What a source's row says will happen: the action in words, then what it does to lines. */
-function effect(source: SourceView): string[] {
-  const parts: string[] = [words.actions[source.action]];
-  if (source.wouldExclude > 0) parts.push(words.wouldExclude(source.wouldExclude));
-  if (source.wouldRestore > 0) parts.push(words.wouldRestore(source.wouldRestore));
-  if (source.excluded > 0 && source.action === "unchanged")
-    parts.push(words.alreadyExcluded(source.excluded));
-  return parts;
-}
-
-/** Where each statement source of the Inbox starts, and where it would start with the cutover date
- * given. Every figure comes from the service; a source the lane never touches (Stripe) says so.
- * `current` is for a date that can no longer move: it shows where each source starts and how many
- * lines are set aside, with nothing about what a change would do. With no source there is nothing
- * to show, and the section is not rendered at all: the step's own sentence covers that case. */
+/** Where each statement source of the books starts, once the start date can no longer move, and how many earlier
+ * transactions it set aside. A row is named by the account it feeds, and by where its statements come from when
+ * one account has more than one source; a file not linked to an account says so. Every figure comes from the
+ * service. With no source there is nothing to show, and the section is not rendered at all.
+ *
+ * `current` is kept for the screens that still pass it: the table always shows where each source starts now. */
 export function SourceEffects(props: {
   sources: readonly SourceView[];
   busy?: boolean;
   current?: boolean | undefined;
+  /** How a source's account is named on this page, so the table says it as the rest of the page does. */
+  labelOf?: ((source: SourceView) => string | null) | undefined;
 }) {
+  const label = (source: SourceView) => props.labelOf?.(source) ?? source.account;
+  const shared = (source: SourceView) =>
+    label(source) !== null &&
+    props.sources.filter((other) => label(other) === label(source)).length > 1;
   return (
     <Show when={props.sources.length > 0}>
-      <section class="rt-shadow-sources" aria-labelledby="rt-shadow-sources-title">
-        <h3 id="rt-shadow-sources-title">{words.sourcesCaption}</h3>
+      <div class="rt-shadow-sources">
+        <h3>{words.sourcesCaption}</h3>
         <Show when={props.busy}>
           <p role="status" class="rt-hint">
             {words.previewing}
@@ -40,33 +38,21 @@ export function SourceEffects(props: {
           aria-label={words.sourcesCaption}
           ref={scrollEdges}
         >
-          {/* On a phone each source is a block (shadow.css): its name, then each date as a label and a value,
-              then what happens. The roles are said outright because the table is then not laid out as one. */}
+          {/* On a phone each source is a block (shadow.css): its name, then the date and the count, each as a
+              label and a value. The roles are said outright because the table is then not laid out as one. */}
           <table class="rt-table rt-shadow-stack" role="table">
             <caption class="rt-sr-only">{words.sourcesCaption}</caption>
             <thead role="rowgroup">
               <tr role="row">
                 <th scope="col" role="columnheader">
-                  {words.source}
+                  {words.account}
                 </th>
                 <th scope="col" role="columnheader">
-                  {props.current ? words.startsAfter : words.startsNow}
+                  {words.startsAfter}
                 </th>
-                <Show
-                  when={!props.current}
-                  fallback={
-                    <th scope="col" role="columnheader">
-                      {words.setAside}
-                    </th>
-                  }
-                >
-                  <th scope="col" role="columnheader">
-                    {words.startsAfter}
-                  </th>
-                  <th scope="col" role="columnheader">
-                    {words.whatHappens}
-                  </th>
-                </Show>
+                <th scope="col" role="columnheader" class="rt-number">
+                  {words.setAside}
+                </th>
               </tr>
             </thead>
             <tbody role="rowgroup">
@@ -74,50 +60,30 @@ export function SourceEffects(props: {
                 {(source) => (
                   <tr role="row">
                     <th scope="row" role="rowheader" data-full="">
-                      <bdi title={source.accountKey}>{source.account ?? source.accountKey}</bdi>
+                      <Show when={label(source)} fallback={words.notLinked}>
+                        {(account) => <bdi>{account()}</bdi>}
+                      </Show>
+                      <Show when={shared(source)}>
+                        <small class="rt-shadow-source-kind">
+                          {words.provider(source.provider)}
+                        </small>
+                      </Show>
                     </th>
-                    <td
-                      role="cell"
-                      class="rt-shadow-nowrap"
-                      data-label={props.current ? words.startsAfter : words.startsNow}
-                    >
+                    <td role="cell" class="rt-shadow-nowrap" data-label={words.startsAfter}>
                       <Show when={source.startOn} fallback={words.notSet}>
                         {(on) => <DateValue value={on()} />}
                       </Show>
                     </td>
-                    <Show
-                      when={!props.current}
-                      fallback={
-                        <td role="cell" data-label={words.setAside}>
-                          {source.excluded > 0
-                            ? words.alreadyExcluded(source.excluded)
-                            : words.noneSetAside}
-                        </td>
-                      }
-                    >
-                      <td role="cell" class="rt-shadow-nowrap" data-label={words.startsAfter}>
-                        <Show when={source.after} fallback="—">
-                          {(on) => <DateValue value={on()} />}
-                        </Show>
-                      </td>
-                      <td role="cell" data-full="">
-                        <For each={effect(source)}>
-                          {(part) => <p class="rt-shadow-effect">{part}</p>}
-                        </For>
-                        <Show when={source.note}>
-                          <p class="rt-hint">
-                            <bdi>{source.note}</bdi>
-                          </p>
-                        </Show>
-                      </td>
-                    </Show>
+                    <td role="cell" class="rt-number" data-label={words.setAside}>
+                      {formatCount(source.excluded)}
+                    </td>
                   </tr>
                 )}
               </For>
             </tbody>
           </table>
         </section>
-      </section>
+      </div>
     </Show>
   );
 }

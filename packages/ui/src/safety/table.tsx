@@ -1,7 +1,6 @@
 import { Popover } from "@ark-ui/solid/popover";
 import { createSignal, createUniqueId, For, Show } from "solid-js";
 import { Button, buttonAttrs } from "../button";
-import { EmptyState } from "../kit/empty-state";
 import { FloatingPortal } from "../portal";
 import { CheckList } from "./checks";
 import { exactTime, relativeTime, sizeText } from "./format";
@@ -59,6 +58,8 @@ function CheckCell(props: { backup: BackupView; clock: SafetyClock }) {
  * and positions are tabular. The table scrolls inside its own container on a narrow screen.
  */
 export function BackupTable(props: {
+  /** Its own heading; off where the list sits in a fold that already names it. */
+  heading?: boolean | undefined;
   backups: readonly BackupView[];
   unrecorded?: readonly string[];
   clock: SafetyClock;
@@ -71,16 +72,16 @@ export function BackupTable(props: {
   const [all, setAll] = createSignal(false);
   const shown = () => (all() ? props.backups : props.backups.slice(0, PREVIEW));
   return (
-    <section class="rt-safe-list" aria-labelledby={titleId}>
-      <h2 id={titleId}>{words.listTitle}</h2>
-      <Show
-        when={props.backups.length > 0}
-        fallback={
-          <EmptyState mark="archive-box" title={words.listEmpty}>
-            {words.listEmptyBody}
-          </EmptyState>
-        }
-      >
+    <section
+      class="rt-safe-list"
+      {...(props.heading === false
+        ? { "aria-label": words.listTitle }
+        : { "aria-labelledby": titleId })}
+    >
+      <Show when={props.heading !== false}>
+        <h2 id={titleId}>{words.listTitle}</h2>
+      </Show>
+      <Show when={props.backups.length > 0} fallback={<p class="rt-hint">{words.listEmpty}</p>}>
         <section
           class="rt-table-scroll"
           aria-label={words.scrollLabel}
@@ -117,7 +118,7 @@ export function BackupTable(props: {
                     <td>
                       <div class="rt-safe-row-actions">
                         <Button
-                          label="Check"
+                          label={words.check}
                           size="sm"
                           variant="secondary"
                           disabled={props.busy === true || backup.fileState === "missing"}
@@ -125,7 +126,7 @@ export function BackupTable(props: {
                           onClick={() => props.onVerify?.(backup.id)}
                         />
                         <Button
-                          label="Test restore"
+                          label={words.testRestore}
                           size="sm"
                           variant="secondary"
                           disabled={props.busy === true || backup.fileState === "missing"}

@@ -431,7 +431,7 @@ const definitions: Readonly<Record<string, Schema>> = {
   ChecklistBackups: object(
     {
       available: flag,
-      /** The service keeps the history of the books itself (a hosted workspace): there are no backups for a person to verify and no drill to run, so nothing about them stands in the way of a month. Absent means not. */
+      /** The service keeps the history of the books itself (a hosted workspace): there are no backups for a person to verify and no drill to run. Absent means not. Nothing here is ever part of the verdict. */
       keptByService: flag,
       /** Why the backups could not be read, when they could not. */
       reason: text(400),
@@ -595,7 +595,7 @@ export const shadowSchema: SliceSchema = {
     ),
     operation(
       "cutover.checklist",
-      "Say whether the period can close. Per bank and card account: the latest reconciliation and that it closed at exactly 0.00, Inbox lines and postings still waiting; Stripe against its own balance; then the Inbox, the last verified backup and restore drill, the open periods and how many month ends are closed and reconciled since the cutover. The verdict is ready, or not yet with every reason. It also carries notes, which are not reasons to wait: when the book marks a catch-all account (the role keys catchall.expense and catchall.income) and money collected there in the period, a note says how much, from how many transactions and which payees took the most; one that says an account could not be checked is not a pass either. A book that marks none has none. Reads the other lanes' operations only; a section that cannot be read says so and keeps the verdict at not yet.",
+      "Say whether the period can close. Per bank and card account: the latest reconciliation and that it closed at exactly 0.00, Inbox lines and postings still waiting; Stripe against its own balance; then the Inbox, the open periods and how many month ends are closed and reconciled since the cutover. The verdict is ready, or not yet with every reason. Backups are never a reason: closing never waits on a backup, and the backups field only reports what they say. It also carries notes, which are not reasons to wait: when the book marks a catch-all account (the role keys catchall.expense and catchall.income) and money collected there in the period, a note says how much, from how many transactions and which payees took the most; one that says an account could not be checked is not a pass either. A book that marks none has none. Reads the other lanes' operations only; a section that cannot be read says so and keeps the verdict at not yet.",
       "read",
       "ChecklistInput",
       false,

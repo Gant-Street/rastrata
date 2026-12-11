@@ -12,7 +12,7 @@ declare global {
 
 // Money by payee, driven the way a person would, against a fresh book on the real local API: a studio's
 // year with the texts its bank wrote (a coffee shop four ways, a software subscription, a customer, a
-// check), an entry typed in by hand, and nobody named. A person names payees out of the texts nobody has
+// check), an entry typed in by hand, the monthly entries of an insurance schedule, and nobody named. A person names payees out of the texts nobody has
 // named, with the keyboard alone, and the page says what the words would find before anything is saved; a
 // name changes which row a transaction is in and posts nothing, and the report still adds up to the profit
 // and loss to the cent. Every figure the screen shows is checked against what the API itself says.
@@ -170,6 +170,7 @@ test("a fresh book is set up with a year of what a bank writes", async ({ reques
       periodModel: "monthly",
       accounts: [
         { code: "1010", name: "Checking", role: "asset" },
+        { code: "1300", name: "Prepaid insurance", role: "asset" },
         { code: "2100", name: "Credit card", role: "liability" },
         { code: "3100", name: "Owner contributions", role: "equity" },
         { code: "4000", name: "Sales", role: "income" },
@@ -177,6 +178,7 @@ test("a fresh book is set up with a year of what a bank writes", async ({ reques
         { code: "6300", name: "Meals", role: "expense" },
         { code: "6400", name: "Supplies", role: "expense" },
         { code: "6900", name: "Rent", role: "expense" },
+        { code: "6950", name: "Insurance", role: "expense" },
       ],
     },
     crypto.randomUUID(),
@@ -204,6 +206,34 @@ test("a fresh book is set up with a year of what a bank writes", async ({ reques
     "6900",
     false,
   );
+  // The year's insurance, paid ahead and spread by a schedule: the books post its monthly entries
+  // themselves, with no bank text behind them.
+  const accounts = await api(request, "accounts.list", {});
+  const idOf = (code: string): string =>
+    accounts.accounts.find((account: { code: string; id: string }) => account.code === code).id;
+  await api(
+    request,
+    "schedules.create",
+    {
+      name: "Studio insurance",
+      kind: "prepaid",
+      allocationAccountId: idOf("6950"),
+      contraAccountId: idOf("1300"),
+      counterpartyAccountId: idOf("1010"),
+      sourceBasis: "1200.00",
+      startsOn: FROM,
+      endsOn: TO,
+      purchaseDate: FROM,
+    },
+    crypto.randomUUID(),
+  );
+  const posted = await api(
+    request,
+    "schedules.recognize",
+    { throughOn: new Date().toISOString().slice(0, 10) },
+    crypto.randomUUID(),
+  );
+  expect(posted.postedCount).toBeGreaterThan(0);
 });
 
 test("Money by payee is in the list of reports, with the detail, and has its way back", async ({
@@ -489,7 +519,7 @@ test("a payee's transactions are one click away, each leads to its entry, and th
   const again = sheetOf(page, "Blue Bottle");
   await expect(again).toContainText("The coffee place by the studio.");
   await again.getByRole("button", { name: "History" }).click();
-  await expect(again.getByText(/Blue Bottle Coffee \(you\)$/)).toBeVisible();
+  await expect(again.getByText("Renamed from Blue Bottle Coffee. Changed the note.")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(again).toHaveCount(0);
 });
@@ -514,6 +544,92 @@ test("naming a payee from the sheet of a text hands the focus on, and back to th
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(see).toBeFocused();
+});
+
+test("what the books make is listed by its schedule, a text is named as a payee you already have, and a check gets its payee", async ({
+  page,
+  request,
+}) => {
+  // A payee the book has, written a new way by the bank.
+  await post(request, daysAgo(4), "MOON PIE BAKERY 12", "-4.25", "6300");
+  const before = await totals(request);
+  const insurance = before.noPayee.madeByBooks.find(
+    (row: { name: string }) => row.name === "Studio insurance",
+  );
+  expect(insurance).toMatchObject({ kind: "prepaid", received: "0.00" });
+  await openReport(page);
+
+  // The schedule's entries are under No payee, by the schedule's name, and nothing asks to name them.
+  await expect(
+    unnamedTable(page).getByText("Scheduled allocation recognition", { exact: false }),
+  ).toHaveCount(0);
+  const none = page.getByRole("table", { name: "No payee" });
+  const row = none.getByRole("row").filter({ hasText: "Studio insurance" });
+  await expect(row).toContainText("A cost paid ahead that your books spread on a schedule.");
+  await expect(row).toContainText(shown.money(insurance.spent));
+  await expect(row.getByRole("button", { name: /Name this payee/ })).toHaveCount(0);
+  await row.getByRole("button", { name: "See transactions, Studio insurance" }).click();
+  const sheet = sheetOf(page, "Studio insurance");
+  await expect(sheet.getByText("Studio insurance, 1 of 12", { exact: true })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Name this payee" })).toHaveCount(0);
+  const schedule = sheet.getByRole("link", { name: "Open the schedule" });
+  await expect(schedule).toHaveAttribute("href", /^\/schedules\?schedule=/);
+  await shot(page, "sheet-schedule-1440");
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+
+  // The new text is offered as the payee it most likely is, and saving adds its words to that payee.
+  await nameButton(page, /^Name this payee, MOON PIE BAKERY 12$/).click();
+  const dialog = sheetOf(page, "Name this payee");
+  await expect(dialog.getByLabel("Name", { exact: true })).toHaveValue("Moon Pie");
+  await expect(dialog).toContainText("You already have this payee. These words will find it too.");
+  await expect(dialog.getByLabel("Words that find them")).toHaveValue("moon pie bakery");
+  await expect(found(dialog)).toContainText("These words find 2 transactions");
+  await shot(page, "drawer-add-to-1440");
+  await dialog.getByRole("button", { name: "Add to Moon Pie" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    page.getByRole("status").filter({ hasText: "Added these words to Moon Pie." }),
+  ).toBeVisible();
+  await expect(payeesTable(page).getByRole("row").filter({ hasText: "Moon Pie" })).toContainText(
+    "2 transactions",
+  );
+  const moons = (await listed(request)).filter((payee) => payee.name.startsWith("Moon Pie"));
+  expect(moons).toHaveLength(1);
+  expect(moons[0]).toMatchObject({
+    name: "Moon Pie",
+    words: ["blue moon", "moon pie bakery"],
+    version: 3,
+  });
+
+  // A check names nobody: its payee is named for the check itself, with no words to find it by.
+  await nameButton(page, /^Name this payee, CHECK 1041$/).click();
+  const check = sheetOf(page, "Name this payee");
+  await expect(check).toContainText(
+    "A check doesn't say who it's to, so this names the payee of this one check.",
+  );
+  await expect(check.getByLabel("Words that find them")).toHaveCount(0);
+  await check.getByLabel("Name", { exact: true }).fill("J. Smith");
+  await check.getByRole("button", { name: "Name this payee" }).click();
+  await expect(check).toHaveCount(0);
+  await expect(
+    page.getByRole("status").filter({ hasText: "J. Smith is the payee of this check now." }),
+  ).toBeVisible();
+  await expect(payeesTable(page).getByRole("row").filter({ hasText: "J. Smith" })).toContainText(
+    shown.money("750.00"),
+  );
+  await expect(unnamedTable(page).getByText("CHECK 1041", { exact: true })).toHaveCount(0);
+  const smith = (await listed(request)).find((payee) => payee.name === "J. Smith");
+  expect(smith).toMatchObject({ words: [] });
+
+  // Nothing was posted, and the report still adds up.
+  const after = await totals(request);
+  expect(after.bookRevision).toBe(before.bookRevision);
+  expect(after.totals).toEqual(before.totals);
+  expect(after.tieOut.matches).toBe(true);
+  await expect(
+    page.locator(".rt-payees-proof").getByText("Adds up.", { exact: true }).first(),
+  ).toBeVisible();
 });
 
 test("on a short screen the buttons of the form stay in view while the form scrolls", async ({
@@ -553,16 +669,18 @@ test("a refusal says why and keeps every answer; a reply that is lost is sent ag
   await page.keyboard.press("Enter");
   const dialog = sheetOf(page, "Name this payee");
   await expect(dialog.getByLabel("Name", { exact: true })).toHaveValue("Chipotle");
-  // A name that is another payee's, whatever its case, is refused, and what was typed stays.
-  await dialog.getByLabel("Name", { exact: true }).fill("blue bottle");
+  // Words that are another payee's are refused, and what was typed stays.
+  const wordsField = dialog.getByLabel("Words that find them");
+  await wordsField.fill("blue bottle coffee");
   await dialog.getByLabel("Note").fill("kept");
   await dialog.getByRole("button", { name: "Name this payee" }).click();
   await expect(dialog.getByRole("alert")).toContainText(
-    "A payee named blue bottle already exists.",
+    '"blue bottle coffee" already belongs to Blue Bottle.',
   );
-  await expect(dialog.getByLabel("Name", { exact: true })).toHaveValue("blue bottle");
+  await expect(wordsField).toHaveValue("blue bottle coffee");
   await expect(dialog.getByLabel("Note")).toHaveValue("kept");
   expect((await listed(request)).filter((payee) => payee.name === "Chipotle")).toEqual([]);
+  await wordsField.fill("chipotle");
 
   // Say what is missing: a form with no name says so, in a summary that moves focus to the field.
   await dialog.getByLabel("Name", { exact: true }).fill("");
@@ -849,15 +967,28 @@ test("a long list of payees is read a page at a time, and the proof is the same 
   await openReport(page);
   const rows = payeesTable(page).getByRole("row");
   await expect(rows).toHaveCount(1 + 100);
-  // What the list of texts leaves out is said, with what it adds up to, so nothing disappears without a word.
+  // The texts not named yet are paged too: the rest are a page away, and the figures stay the same.
+  const unnamedPart = page.getByRole("region", { name: "Not named yet", exact: true });
   await expect(unnamedTable(page).getByRole("row")).toHaveCount(1 + 100);
-  await expect(
-    page.getByText(`${said.unnamedRest.groups} smaller rows are not listed`, { exact: false }),
-  ).toBeVisible();
+  await expect(unnamedPart.getByText(`100 of ${said.unnamedCount} rows`)).toBeVisible();
+  const figuresBefore = await page.locator(".rt-payees-summary").innerText();
+  await unnamedPart
+    .getByRole("navigation", { name: "Pagination" })
+    .getByRole("button", { name: "Next page" })
+    .click();
+  await expect(unnamedTable(page).getByRole("row")).toHaveCount(1 + said.unnamedCount - 100);
+  expect(await page.locator(".rt-payees-summary").innerText()).toBe(figuresBefore);
+  await unnamedPart
+    .getByRole("navigation", { name: "Pagination" })
+    .getByRole("button", { name: "Previous page" })
+    .click();
+  await expect(unnamedTable(page).getByRole("row")).toHaveCount(1 + 100);
   await expect(
     page.locator(".rt-payees-proof").getByText("Adds up.", { exact: true }).first(),
   ).toBeVisible();
-  const pager = page.getByRole("navigation", { name: "Pagination" });
+  const pager = page
+    .getByRole("region", { name: "Payees", exact: true })
+    .getByRole("navigation", { name: "Pagination" });
   await expect(pager).toContainText("Page 1 of 2");
   await expect(page.getByText(`100 of ${said.rowCount} payees`)).toBeVisible();
   await expect(page.getByRole("button", { name: "Open Paged Payee 000" })).toBeVisible();

@@ -13,8 +13,10 @@ import { compileCoreReports } from "../src/reports.ts";
 import {
   type JournalText,
   type PayeeRecord,
+  checkNumber,
   compilePayeeTotals,
   monthsOf,
+  unnamedKey,
 } from "../src/payees/totals.ts";
 import { payeeKey } from "../src/payees/match.ts";
 import { allItems } from "./acceptance/drive.ts";
@@ -311,5 +313,31 @@ describe("the tie-out holds for any book", () => {
       }
     }
     expect(compared).toBeGreaterThan(40);
+  });
+});
+
+describe("a check's text", () => {
+  test("is a check when it says nothing but that it is one and its number", () => {
+    expect(checkNumber("CHECK 1041")).toBe("1041");
+    expect(checkNumber("CHK #1041")).toBe("1041");
+    expect(checkNumber("Check No. 1041 paid")).toBe("1041");
+    expect(checkNumber("CHECK")).toBeNull();
+    expect(checkNumber("CHECK 1041 1042")).toBeNull();
+    // A text that names somebody is matched by its words like any other.
+    expect(checkNumber("CHECK 1041 ACME PLUMBING")).toBeNull();
+    expect(checkNumber("CHECKCARD 0312 BLUE BOTTLE")).toBeNull();
+  });
+
+  test("puts each check in a group of its own, by its number and its entry, and any other text by its words", () => {
+    const check = { text: "CHECK 1041", textFrom: "description" as const, reverses: null };
+    expect(unnamedKey({ ...check, journalId: "j1" })).toBe("check 1041 j1");
+    // A reversal is in the group of the check it reverses.
+    expect(unnamedKey({ ...check, journalId: "j2", reverses: "j1" })).toBe("check 1041 j1");
+    // A bank line kept only as the entry's description is a check too; a provider's name never is.
+    expect(unnamedKey({ ...check, textFrom: "narration", journalId: "j3" })).toBe("check 1041 j3");
+    expect(unnamedKey({ ...check, textFrom: "connector", journalId: "j5" })).toBe("check #");
+    expect(
+      unnamedKey({ text: "COFFEE 1234", textFrom: "description", journalId: "j4", reverses: null }),
+    ).toBe("coffee #");
   });
 });

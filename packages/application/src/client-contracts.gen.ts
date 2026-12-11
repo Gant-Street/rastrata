@@ -470,6 +470,14 @@ export type BankfeedFeedBalance = {
   readonly difference: string | null;
 };
 export type BankfeedLinkError = { readonly code: string; readonly message: string };
+export type BankfeedOverlap = { readonly through: string; readonly startOn: string };
+export type BankfeedMatch = {
+  readonly ledgerAccountId: string | null;
+  readonly ledgerAccount: string | null;
+  readonly reason: "same_account" | "last4" | "name" | null;
+  readonly startOn: string;
+  readonly after: string | null;
+};
 export type BankfeedLink = {
   readonly ledgerAccountId: string;
   readonly ledgerAccount: string | null;
@@ -481,6 +489,7 @@ export type BankfeedLink = {
   readonly lastOkAt: string | null;
   readonly lastError: BankfeedLinkError | null;
   readonly feedBalance: BankfeedFeedBalance | null;
+  readonly overlap: BankfeedOverlap | null;
 };
 export type BankfeedAccount = {
   readonly id: string;
@@ -493,6 +502,8 @@ export type BankfeedAccount = {
   readonly balanceOn: string | null;
   readonly support: BankfeedSupport;
   readonly state: BankfeedAccountState;
+  readonly skipped: boolean;
+  readonly match: BankfeedMatch | null;
   readonly link: BankfeedLink | null;
 };
 export type BankfeedProblemKind =
@@ -582,8 +593,9 @@ export type BankfeedAccountsResult = {
 };
 export type BankfeedLinkInput = {
   readonly accountId: string;
-  readonly ledgerAccountId: string;
+  readonly ledgerAccountId?: string;
   readonly startOn?: string;
+  readonly skip?: boolean;
 };
 export type BankfeedLinkResult = {
   readonly account: BankfeedAccount;
@@ -1046,6 +1058,19 @@ export type AccountSetTagsResult = {
   readonly effectiveOn: string;
   readonly tags: AccountTags;
   readonly changed: boolean;
+  readonly tagsRevision: string;
+  readonly tagsHash: string;
+  readonly warnings: readonly string[];
+};
+export type AccountTaxLineChoice = {
+  readonly accountId: string;
+  readonly taxLine: string;
+  readonly effectiveOn?: string;
+};
+export type AccountSetTaxLinesInput = { readonly lines: readonly AccountTaxLineChoice[] };
+export type AccountSetTaxLinesResult = {
+  readonly accounts: readonly AccountSetTagsResult[];
+  readonly changed: number;
   readonly tagsRevision: string;
   readonly tagsHash: string;
   readonly warnings: readonly string[];
@@ -1672,6 +1697,16 @@ export type InboxLine = {
   readonly legs?: readonly InboxEventLeg[];
   readonly links?: readonly InboxLink[];
 };
+export type InboxEntry = {
+  readonly journalId: string;
+  readonly number: string;
+  readonly date: string;
+  readonly payee?: string;
+  readonly description: string;
+  readonly reference?: string;
+  readonly amount: string;
+  readonly accountIds: readonly string[];
+};
 export type InboxSuggestion = {
   readonly proposalId: string;
   readonly proposer: string;
@@ -1679,6 +1714,7 @@ export type InboxSuggestion = {
   readonly confidence: number;
   readonly reason: string;
   readonly legs?: readonly InboxLeg[];
+  readonly entry?: InboxEntry;
 };
 export type InboxExclusion = {
   readonly code: "manual" | "before_cutover" | "catch_up";
@@ -1786,6 +1822,7 @@ export type InboxProposal = {
   readonly reasons: readonly string[];
   readonly legs?: readonly InboxLeg[];
   readonly matchJournalId?: string;
+  readonly entry?: InboxEntry;
   readonly pairItemId?: string;
   readonly narration?: string;
   readonly links?: readonly InboxLink[];
@@ -1827,6 +1864,7 @@ export type InboxDetail = {
   readonly draft?: InboxDraftRef;
   readonly history: readonly InboxHistoryEntry[];
   readonly coveredCount?: number;
+  readonly matchedEntry?: InboxEntry;
 };
 export type InboxSplit = {
   readonly accountId: string;
@@ -1865,6 +1903,15 @@ export type InboxAcceptInput = {
   readonly minConfidence?: number;
   readonly allowDuplicate?: boolean;
 };
+export type InboxFindMatchesInput = {
+  readonly itemId: string;
+  readonly text?: string;
+  readonly from?: string;
+  readonly to?: string;
+  readonly limit?: number;
+};
+export type InboxMatchList = { readonly entries: readonly InboxEntry[] };
+export type InboxMatchInput = { readonly itemId: string; readonly journalId: string };
 export type InboxExcludeInput = {
   readonly itemIds?: readonly string[];
   readonly filter?: InboxFilter;
@@ -2707,6 +2754,8 @@ export type PayeeUnnamedRow = {
   readonly key: string;
   readonly text: string;
   readonly suggestedWords: string;
+  readonly check?: boolean;
+  readonly journalId?: string;
   readonly received: string;
   readonly spent: string;
   readonly net: string;
@@ -2733,7 +2782,21 @@ export type PayeeRest = {
   readonly spent: string;
   readonly transactions: number;
 };
-export type PayeeNoPayee = { readonly byHand: PayeeTally; readonly noBankText: PayeeTally };
+export type PayeeMadeRow = {
+  readonly scheduleId: string | null;
+  readonly name: string;
+  readonly kind: "depreciation" | "prepaid" | "deferredRevenue" | "other";
+  readonly received: string;
+  readonly spent: string;
+  readonly transactions: number;
+  readonly months?: readonly PayeeTally[];
+};
+export type PayeeNoPayee = {
+  readonly byHand: PayeeTally;
+  readonly noBankText: PayeeTally;
+  readonly madeByBooks: readonly PayeeMadeRow[];
+  readonly madeByBooksRest: PayeeRest;
+};
 export type PayeePlaces = {
   readonly payees: PayeeTally;
   readonly unnamed: PayeeTally;
@@ -2758,6 +2821,7 @@ export type PayeeTotalsInput = {
   readonly byMonth?: boolean;
   readonly page?: number;
   readonly pageSize?: number;
+  readonly unnamedPage?: number;
 };
 export type PayeeTotals = {
   readonly from: string;
@@ -2778,6 +2842,8 @@ export type PayeeTotals = {
   readonly pageSize: number;
   readonly unnamed: readonly PayeeUnnamedRow[];
   readonly unnamedCount: number;
+  readonly unnamedPage: number;
+  readonly unnamedPageSize: number;
   readonly unnamedRest: PayeeRest;
   readonly ambiguous: readonly PayeeAmbiguousRow[];
   readonly ambiguousCount: number;
@@ -2793,7 +2859,8 @@ export type PayeeSubject = {
   readonly payeeId?: string;
   readonly key?: string;
   readonly text?: string;
-  readonly why?: "by_hand" | "no_bank_text";
+  readonly why?: "by_hand" | "no_bank_text" | "made_by_books";
+  readonly scheduleId?: string | null;
   readonly payees?: readonly PayeeRef[];
 };
 export type PayeeTransaction = {
@@ -2801,7 +2868,7 @@ export type PayeeTransaction = {
   readonly journalId: string;
   readonly narration: string;
   readonly text: string;
-  readonly textFrom: "counterparty" | "description" | "connector" | "narration" | null;
+  readonly textFrom: "counterparty" | "description" | "connector" | "narration" | "schedule" | null;
   readonly received: string;
   readonly spent: string;
   readonly accounts: string;
@@ -2813,7 +2880,8 @@ export type PayeeGetInput = {
   readonly payeeId?: string;
   readonly unnamed?: string;
   readonly ambiguous?: string;
-  readonly noPayee?: "by_hand" | "no_bank_text";
+  readonly noPayee?: "by_hand" | "no_bank_text" | "made_by_books";
+  readonly scheduleId?: string;
   readonly asOf: string;
   readonly from?: string;
   readonly revision?: string;
@@ -5363,10 +5431,11 @@ export type StripeRoleStatus = {
   readonly role: StripeRole;
   readonly label: string;
   readonly required: boolean;
-  readonly state: "chosen" | "tagged" | "missing" | "ambiguous" | "unusable";
+  readonly state: "chosen" | "tagged" | "default" | "missing" | "ambiguous" | "unusable";
   readonly accountId: string | null;
   readonly code: string | null;
   readonly problem: string | null;
+  readonly removed?: boolean;
 };
 export type StripeSettings = {
   readonly mapping: readonly StripeRoleAccount[];
@@ -5394,10 +5463,16 @@ export type StripeConfigureResult = {
 export type StripeKey = {
   readonly present: boolean;
   readonly source: "environment" | "file" | null;
+  readonly ending?: string | null;
   readonly mode: "live" | "test" | null;
   readonly restricted: boolean | null;
   readonly problem: string | null;
   readonly warning: string | null;
+};
+export type StripeConnectKeyInput = { readonly key: string };
+export type StripeConnectKeyResult = {
+  readonly key: StripeKey;
+  readonly account: StripeAccountInfo;
 };
 export type StripeAccountInfo = {
   readonly id: string;
@@ -5639,6 +5714,7 @@ export type TaxUnmappedAccount = {
   readonly from: string;
   readonly to: string;
   readonly postings: number;
+  readonly suggestedLine?: string;
 };
 export type TaxReconciliationRow = {
   readonly key: string;
@@ -6178,6 +6254,7 @@ export interface ApplicationInputs {
   readonly "changes.list": ChangeListInput;
   readonly "changes.review": ChangeReviewInput;
   readonly "accounts.setTags": AccountSetTagsInput;
+  readonly "accounts.setTaxLines": AccountSetTaxLinesInput;
   readonly "accounts.tagHistory": AccountTagHistoryInput;
   readonly "templates.list": Empty;
   readonly "templates.get": TemplateGetInput;
@@ -6206,6 +6283,8 @@ export interface ApplicationInputs {
   readonly "inbox.balanceChecks": InboxBalanceChecksInput;
   readonly "inbox.categorize": InboxCategorizeInput;
   readonly "inbox.accept": InboxAcceptInput;
+  readonly "inbox.findMatches": InboxFindMatchesInput;
+  readonly "inbox.match": InboxMatchInput;
   readonly "inbox.exclude": InboxExcludeInput;
   readonly "inbox.restore": InboxRestoreInput;
   readonly "inbox.post": InboxPostInput;
@@ -6314,6 +6393,7 @@ export interface ApplicationInputs {
   readonly "import.history": ImportHistoryInput;
   readonly "import.preview": ImportPreviewInput;
   readonly "import.commit": ImportCommitInput;
+  readonly "stripe.connectKey": StripeConnectKeyInput;
   readonly "stripe.configure": StripeConfigureInput;
   readonly "stripe.sync": StripeSyncInput;
   readonly "stripe.receive": StripeReceiveInput;
@@ -6388,6 +6468,7 @@ export interface ApplicationOutputs {
   readonly "changes.list": ChangeList;
   readonly "changes.review": ChangeReview;
   readonly "accounts.setTags": AccountSetTagsResult;
+  readonly "accounts.setTaxLines": AccountSetTaxLinesResult;
   readonly "accounts.tagHistory": AccountTagHistory;
   readonly "templates.list": TemplateList;
   readonly "templates.get": TemplateDetail;
@@ -6416,6 +6497,8 @@ export interface ApplicationOutputs {
   readonly "inbox.balanceChecks": InboxBalanceCheckList;
   readonly "inbox.categorize": InboxActionReport;
   readonly "inbox.accept": InboxActionReport;
+  readonly "inbox.findMatches": InboxMatchList;
+  readonly "inbox.match": InboxActionReport;
   readonly "inbox.exclude": InboxActionReport;
   readonly "inbox.restore": InboxActionReport;
   readonly "inbox.post": InboxActionReport;
@@ -6524,6 +6607,7 @@ export interface ApplicationOutputs {
   readonly "import.history": ImportHistory;
   readonly "import.preview": ImportPreview;
   readonly "import.commit": ImportCommitResult;
+  readonly "stripe.connectKey": StripeConnectKeyResult;
   readonly "stripe.configure": StripeConfigureResult;
   readonly "stripe.sync": StripeSyncResult;
   readonly "stripe.receive": StripeReceiveResult;
@@ -6580,6 +6664,7 @@ export const WRITE_OPERATIONS = [
   "periods.commitYearEnd",
   "changes.review",
   "accounts.setTags",
+  "accounts.setTaxLines",
   "consolidation.saveGroup",
   "consolidation.deleteGroup",
   "journal.post",
@@ -6591,6 +6676,7 @@ export const WRITE_OPERATIONS = [
   "history.recordTieOut",
   "inbox.categorize",
   "inbox.accept",
+  "inbox.match",
   "inbox.exclude",
   "inbox.restore",
   "inbox.post",
@@ -6644,6 +6730,7 @@ export const WRITE_OPERATIONS = [
   "import.profileSave",
   "import.profileDelete",
   "import.commit",
+  "stripe.connectKey",
   "stripe.configure",
   "stripe.sync",
   "stripe.receive",

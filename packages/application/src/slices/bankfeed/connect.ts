@@ -56,7 +56,7 @@ export async function connectBankfeed(
     if (existing.present && attention !== "access_denied" && attention !== "payment_required")
       throw new ApplicationError(
         "bankfeed_already_connected",
-        "The bank feed is already connected. Disconnect first if you want to connect a different SimpleFIN account.",
+        "Your bank is already connected. Disconnect first to connect another SimpleFIN Bridge account.",
         409,
       );
 
@@ -100,7 +100,7 @@ export async function connectBankfeed(
     } catch {
       throw new ApplicationError(
         "bankfeed_credential_unwritable",
-        "The Bridge accepted the setup token, but Rastrata could not save the access URL it returned. That token is now used up and the access URL is lost. Fix the folder's permissions, create a new setup token at the Bridge, and connect again.",
+        "SimpleFIN Bridge accepted the setup token, but Rastrata could not save the access URL it returned. That token is now used up and the access URL is lost. Fix the folder's permissions, create a new setup token at SimpleFIN Bridge, and connect again.",
         500,
       );
     }
@@ -108,10 +108,13 @@ export async function connectBankfeed(
     if (access === null)
       throw new ApplicationError(
         "bankfeed_bad_response",
-        "The Bridge accepted the claim but its answer was not a usable access URL. Create a new setup token and connect again.",
+        "SimpleFIN Bridge accepted the claim but its answer was not a usable access URL. Create a new setup token and connect again.",
         424,
       );
     store.markConnected(access.host, runtime.now(), describePrincipal(context.access.principal));
+    // A new connection syncs once a day by itself. A choice the owner already made, on or off, is kept.
+    if (!store.hasSettings())
+      store.saveSettings({ ...store.settings(), dailySync: true }, runtime.now());
 
     // The accounts the Bridge lists, so the owner can choose which to read. The connection is saved
     // whether or not this works.

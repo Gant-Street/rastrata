@@ -262,3 +262,180 @@ describe("taxWorksheet.export", () => {
     expect(postings.content).not.toMatch(/\r\n[=+@]/);
   });
 });
+
+describe("tax lines chosen on the worksheet", () => {
+  /** The year with three accounts brought in from another system, with no tax line. */
+  async function withUntagged(): Promise<TaxFixture> {
+    const f = await year2025([
+      ["4050", "Client fees", "income"],
+      ["6810", "Insurance Expense", "expense"],
+      ["6820", "Management Fees", "expense"],
+    ]);
+    for (const [code, amount] of [
+      ["6810", "900.00"],
+      ["6820", "1000.00"],
+    ] as const)
+      await f.post(
+        "2025-09-15",
+        [
+          [code, amount, ""],
+          ["1000", "", amount],
+        ],
+        "Paid",
+      );
+    await f.post(
+      "2025-09-20",
+      [
+        ["1000", "2500.00", ""],
+        ["4050", "", "2500.00"],
+      ],
+      "Fees",
+    );
+    return f;
+  }
+
+  test("each account with no line comes with the line the book suggests, or none, and the warning says how many", async () => {
+    const f = await withUntagged();
+    const data = (await f.call("taxWorksheet.get", { taxYear: 2025 })).body.data;
+    const suggested = Object.fromEntries(
+      (data.unmapped as Json[]).map((row) => [row.code, row.suggestedLine ?? null]),
+    );
+    expect(suggested).toEqual({
+      "4050": "scheduleC.line1",
+      "6810": "scheduleC.line15",
+      "6820": null,
+    });
+    // A suggestion is never counted on a line.
+    expect(lineOf(data, "scheduleC.line15").amount).toBe("0.00");
+    expect(
+      (data.warnings as Json[]).find((warning) => warning.code === "unmapped_accounts")?.message,
+    ).toBe("3 accounts have no tax line yet.");
+    const rows = (data.reconciliation.rows as Json[]).map((row) => row.label);
+    expect(rows).toEqual([
+      "Net profit or (loss), line 31",
+      "Meals over the 50% limit",
+      "Income on accounts with no tax line",
+      "Expenses on accounts with no tax line",
+    ]);
+    const checks = (await f.call("taxChecks.get", { taxYear: 2025 })).body.data;
+    const unmapped = (checks.checks as Json[]).find((check) => check.key === "unmapped");
+    expect(unmapped).toEqual(
+      expect.objectContaining({
+        status: "attention",
+        detail: "3 accounts have no tax line yet.",
+        href: "/tax?tab=worksheet",
+        count: 3,
+      }),
+    );
+  });
+
+  test("accounts.setTaxLines saves every line from the day each account opened, and the worksheet then counts them", async () => {
+    const f = await withUntagged();
+    const saved = await f.call(
+      "accounts.setTaxLines",
+      {
+        lines: [
+          { accountId: "4050", taxLine: "scheduleC.line1" },
+          { accountId: "6810", taxLine: "scheduleC.line15" },
+        ],
+      },
+      crypto.randomUUID(),
+    );
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    expect(saved.body.data.changed).toBe(2);
+    expect(saved.body.data.accounts.map((row: Json) => [row.accountId, row.effectiveOn])).toEqual([
+      ["4050", "2025-01-01"],
+      ["6810", "2025-01-01"],
+    ]);
+    const data = (await f.call("taxWorksheet.get", { taxYear: 2025 })).body.data;
+    expect(lineOf(data, "scheduleC.line15").amount).toBe("900.00");
+    expect(lineOf(data, "scheduleC.line1").amount).toBe("6500.00");
+    expect((data.unmapped as Json[]).map((row) => row.code)).toEqual(["6820"]);
+    expect(data.reconciliation.ties).toBe(true);
+  });
+
+  test("one line refused saves none of them, and says which account", async () => {
+    const f = await withUntagged();
+    const before = (await f.call("taxWorksheet.get", { taxYear: 2025 })).body.data;
+    const refused = await f.call(
+      "accounts.setTaxLines",
+      {
+        lines: [
+          { accountId: "6810", taxLine: "scheduleC.line15" },
+          // An expense account cannot take the gross receipts line.
+          { accountId: "6820", taxLine: "scheduleC.line1" },
+        ],
+      },
+      crypto.randomUUID(),
+    );
+    expect(refused.status).toBe(400);
+    const after = (await f.call("taxWorksheet.get", { taxYear: 2025 })).body.data;
+    expect(after.tagMapHash).toBe(before.tagMapHash);
+    expect((after.unmapped as Json[]).map((row) => row.code)).toEqual(["4050", "6810", "6820"]);
+  });
+
+  test("an account whose line was taken away takes the new one from that day, so the gap is filled and nothing before it changes", async () => {
+    const f = await withUntagged();
+    // 6200 has the template's line until 1 July, and none after.
+    const removed = await f.call(
+      "accounts.setTags",
+      { accountId: "6200", effectiveOn: "2025-07-01", tags: { taxLine: null } },
+      crypto.randomUUID(),
+    );
+    expect(removed.status, JSON.stringify(removed.body)).toBe(200);
+    const saved = await f.call(
+      "accounts.setTaxLines",
+      { lines: [{ accountId: "6200", taxLine: "scheduleC.line18" }] },
+      crypto.randomUUID(),
+    );
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    expect(saved.body.data.accounts[0].effectiveOn).toBe("2025-07-01");
+    const data = (await f.call("taxWorksheet.get", { taxYear: 2025 })).body.data;
+    expect((data.unmapped as Json[]).map((row) => row.code)).not.toContain("6200");
+    expect(data.reconciliation.ties).toBe(true);
+  });
+
+  test("an account that has a tax line needs the date said; one given twice is refused", async () => {
+    const f = await withUntagged();
+    const retag = await f.call(
+      "accounts.setTaxLines",
+      { lines: [{ accountId: "6200", taxLine: "scheduleC.line18" }] },
+      crypto.randomUUID(),
+    );
+    expect(retag.status).toBe(400);
+    expect(retag.body.error.code).toBe("effective_date_required");
+    const dated = await f.call(
+      "accounts.setTaxLines",
+      { lines: [{ accountId: "6200", taxLine: "scheduleC.line18", effectiveOn: "2025-07-01" }] },
+      crypto.randomUUID(),
+    );
+    expect(dated.status, JSON.stringify(dated.body)).toBe(200);
+    const twice = await f.call(
+      "accounts.setTaxLines",
+      {
+        lines: [
+          { accountId: "6810", taxLine: "scheduleC.line15" },
+          { accountId: "6810", taxLine: "scheduleC.line18" },
+        ],
+      },
+      crypto.randomUUID(),
+    );
+    expect(twice.status).toBe(400);
+  });
+
+  test("it needs the configure permission, and a retry under the same identity is answered once", async () => {
+    const f = await withUntagged();
+    const input = { lines: [{ accountId: "6810", taxLine: "scheduleC.line15" }] };
+    const denied = await f.call("accounts.setTaxLines", input, crypto.randomUUID(), [
+      "read",
+      "draft",
+      "post",
+    ]);
+    expect(denied.status).toBe(403);
+    const operationId = crypto.randomUUID();
+    const first = await f.call("accounts.setTaxLines", input, operationId);
+    const again = await f.call("accounts.setTaxLines", input, operationId);
+    expect(again.body.data).toEqual(first.body.data);
+    expect(first.body.data.changed).toBe(1);
+  });
+});

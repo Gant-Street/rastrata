@@ -92,14 +92,6 @@ test("cutover.checklist bounds a 1500-char Stripe explanation and long arrays wi
       explanation: longExplanation,
       payouts: { known: 6, booked: 6, waiting: 0, mismatched: 0, held: 0, unmatched: 0 },
     },
-    backups: {
-      available: false,
-      verifiedAt: null,
-      ageHours: null,
-      limitHours: 48,
-      drill: null,
-      reason: `Backup storage check failed: ${"R".repeat(600)}`,
-    },
     unavailable: Array.from({ length: 15 }, (_, i) => ({
       section: "accounts" as const,
       reason: `Unavailable reason ${i}: ${"U".repeat(500)}`,

@@ -53,6 +53,17 @@ export const ingestTools: Readonly<Record<string, OperationMetadata>> = {
     description:
       "Accept the top proposal on each selected item (for a payout, its lines come with it under one draft), optionally only proposals from one proposer (for example a rule or stripe) and above a minimum confidence, turning each into a draft entry or, for a match, recording that the line is already booked. Read rastrata_get_inbox_item first for lines you have not reviewed: a proposal is a suggestion with reasons, not a fact. Posts nothing; items without a qualifying proposal are skipped and reported. A match to an entry already booked is always the first proposal on a line, and a proposal that would make a new entry is skipped for such a line (code match_exists), however you chose it, unless you set allowDuplicate on the person's say-so: a payment is booked once.",
   },
+  "inbox.findMatches": {
+    name: "rastrata_find_inbox_matches",
+    title: "Find entries a bank line could be",
+    description: `For one bank line waiting for review, list the entries already in the books that it could be: entries on the line's account for exactly its amount, still in effect, not linked to another line and not in a closed month, nearest the line's date first, each with its number, date, payee, description, reference and the other accounts it books. Narrow by words (text, looked for in the payee, description and reference) and by dates (from, to). Use it when nothing was suggested but the person says the payment was already entered by hand, or to check a suggested match against the others. Reading changes nothing; link the one the person chose with rastrata_match_inbox_item. ${UNTRUSTED}`,
+  },
+  "inbox.match": {
+    name: "rastrata_match_inbox_item",
+    title: "Link a bank line to an entry already booked",
+    description:
+      "Link one bank line waiting for review to an entry already in the books, by its journalId (from rastrata_find_inbox_matches, or a suggested match). Nothing new is booked: the line is accounted for by that entry, so the payment is never counted twice. The entry must move the line's account by exactly the line's amount, be in effect, sit outside a closed month and not be linked to another line; otherwise the result is failed with the reason. Only link an entry the person chose or confirmed. rastrata_undo_inbox_items takes the link back and leaves the entry as it was.",
+  },
   "inbox.exclude": {
     name: "rastrata_exclude_inbox_items",
     title: "Exclude Inbox items",

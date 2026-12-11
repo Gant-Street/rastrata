@@ -54,7 +54,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The working day: transactions to review, the month to close, and a backup. */
+/** The working day: transactions to review, the month to close, and a backup that failed. */
 export const ThreeThings: Story = { args: { rows: [rows.review, rows.close, rows.backup] } };
 
 /** Five rows is the most, and the heading counts them. */

@@ -2,6 +2,7 @@ import { centsToMoney, moneyToCents } from "../../src/format";
 import type {
   PayeeAmbiguousView,
   PayeeDetailData,
+  PayeeMadeView,
   PayeeReportData,
   PayeeRestView,
   PayeeRowView,
@@ -80,6 +81,16 @@ export const unnamedRow = (
   lastOn,
 });
 
+/** Entries one schedule made, or the books made some other way (`scheduleId` null). */
+export const madeRow = (
+  scheduleId: string | null,
+  name: string,
+  kind: PayeeMadeView["kind"],
+  received: string,
+  spent: string,
+  transactions: number,
+): PayeeMadeView => ({ scheduleId, name, kind, received, spent, transactions });
+
 const noRest: PayeeRestView = { groups: 0, received: none, spent: none, transactions: 0 };
 
 /** A report built from its parts. Whatever is not listed (the rows past the page, the texts past the
@@ -92,11 +103,14 @@ export function build(parts: {
   pageSize?: number;
   unnamed: readonly PayeeUnnamedView[];
   unnamedCount?: number;
+  /** The texts on the other pages, added up. */
   unnamedRest?: PayeeRestView;
+  unnamedPage?: number;
   ambiguous?: readonly PayeeAmbiguousView[];
   ambiguousRest?: PayeeRestView;
   byHand?: PayeeTallyView;
   noBankText?: PayeeTallyView;
+  madeByBooks?: readonly PayeeMadeView[];
   /** Made wrong on purpose: the profit and loss's income is this much more than the places add up to. */
   incomeOff?: string;
   warnings?: PayeeReportData["warnings"];
@@ -108,11 +122,12 @@ export function build(parts: {
   const ambiguousRest = parts.ambiguousRest ?? noRest;
   const byHand = parts.byHand ?? tally(none, none, 0);
   const noBankText = parts.noBankText ?? tally(none, none, 0);
+  const madeByBooks = parts.madeByBooks ?? [];
   const places = {
     payees: sum([...parts.rows, ...(parts.hiddenRows ? [parts.hiddenRows] : [])]),
     unnamed: sum([...parts.unnamed, unnamedRest]),
     ambiguous: sum([...ambiguous, ambiguousRest]),
-    noPayee: sum([byHand, noBankText]),
+    noPayee: sum([byHand, noBankText, ...madeByBooks]),
   };
   const totals = sum([places.payees, places.unnamed, places.ambiguous, places.noPayee]);
   return {
@@ -130,11 +145,12 @@ export function build(parts: {
     pageSize: parts.pageSize ?? 100,
     unnamed: parts.unnamed,
     unnamedCount: parts.unnamedCount ?? parts.unnamed.length,
-    unnamedRest,
+    unnamedPage: parts.unnamedPage ?? 1,
+    unnamedPageSize: 100,
     ambiguous,
     ambiguousCount: ambiguous.length,
     ambiguousRest,
-    noPayee: { byHand, noBankText },
+    noPayee: { byHand, noBankText, madeByBooks, madeByBooksRest: noRest },
     totals,
     tieOut: {
       profitLossIncome: centsToMoney(cents(totals.received) + cents(parts.incomeOff ?? none)),
@@ -184,16 +200,21 @@ export const acme = unnamedRow(
   "2026-03-12",
   "2026-03-12",
 );
-export const check = unnamedRow(
-  "check #",
-  "CHECK 1041",
-  "",
-  none,
-  "750.00",
-  1,
-  "2026-03-09",
-  "2026-03-09",
-);
+/** A check: it says nobody's name, and it is a row of its own, keyed by its number and its entry. */
+export const check = {
+  ...unnamedRow(
+    "check 1041 jnl_1041",
+    "CHECK 1041",
+    "",
+    none,
+    "750.00",
+    1,
+    "2026-03-09",
+    "2026-03-09",
+  ),
+  check: true,
+  journalId: "jnl_1041",
+};
 export const chipotle = unnamedRow("chipotle #", "CHIPOTLE 2188", "chipotle", none, "76.00", 4);
 
 export const amazon: PayeeAmbiguousView = {
@@ -211,12 +232,33 @@ export const amazon: PayeeAmbiguousView = {
   lastOn: "2026-03-19",
 };
 
+/** What the studio's books post on their own each month: the laptop's depreciation, the year's insurance paid
+ * ahead and a client's retainer paid ahead. */
+export const laptop = madeRow("sch_laptop", "Laptop", "depreciation", none, "100.00", 1);
+export const insurance = madeRow(
+  "sch_insurance",
+  "Business insurance",
+  "prepaid",
+  none,
+  "100.00",
+  1,
+);
+export const retainer = madeRow(
+  "sch_retainer",
+  "Northwind retainer",
+  "deferredRevenue",
+  "500.00",
+  none,
+  1,
+);
+
 export const report: PayeeReportData = build({
   rows: [northwind, stripe, adobe, uber, studioSpace],
   unnamed: [acme, check, chipotle, bottle],
   ambiguous: [amazon],
   byHand: tally(none, "1200.00", 1),
   noBankText: tally(none, "18.50", 1),
+  madeByBooks: [laptop, insurance, retainer],
 });
 
 /** Nobody is named yet: the first time the screen is opened on a book with a bank in it. */
@@ -374,6 +416,40 @@ export const bottlePayee: PayeeView = {
   principal: "agent:tok_1f3a",
 };
 
+const named = (id: string, name: string, words: readonly string[]): PayeeView => ({
+  ...bottlePayee,
+  id,
+  name,
+  words,
+  principal: "owner",
+});
+
+/** Blue Bottle Coffee as the person named it from one of its cafés: its words do not find the bank's other
+ * spellings of it. */
+export const bottleCafe: PayeeView = { ...bottlePayee, words: ["blue bottle cafe"] };
+
+/** The payees the person has, as the Name field offers them. Blue Bottle Coffee is not one of them. */
+export const payees: readonly PayeeView[] = [
+  stripePayee,
+  vendorPayee,
+  named("pay_northwind", "Northwind Design", ["northwind design"]),
+  named("pay_uber", "Uber", ["uber trip"]),
+  named("pay_amazon", "Amazon", ["amazon com"]),
+  named("pay_aws", "Amazon Web Services", ["aws"]),
+  named("pay_bottle2", "Blue Bottle Roasters", ["blue bottle roasters"]),
+  named("pay_dunmore", "Dunmore Law", ["dunmore law"]),
+  { ...named("pay_space", "Studio Space Co", ["studio space"]), retired: true },
+];
+
+/** The same, with Blue Bottle Coffee among them. */
+export const payeesWithBottle: readonly PayeeView[] = [
+  ...payees.filter((payee) => payee.id !== "pay_bottle2"),
+  bottleCafe,
+];
+
+/** Every payee, Blue Bottle Coffee and Blue Bottle Roasters both. */
+export const allPayees: readonly PayeeView[] = [...payees, bottleCafe];
+
 const transaction = (
   index: number,
   text: string,
@@ -420,7 +496,7 @@ export const stripeDetail: PayeeDetailData = detail({
   history: [
     {
       version: 1,
-      name: "Stripe",
+      name: "Stripe Inc",
       words: ["stripe"],
       note: "",
       retired: false,
@@ -507,6 +583,20 @@ export const byHandDetail: PayeeDetailData = detail({
   ],
 });
 
+/** The laptop's depreciation, one entry a month, which the books post on their own. */
+export const laptopDetail: PayeeDetailData = detail({
+  subject: { kind: "no_payee", why: "made_by_books", scheduleId: "sch_laptop" },
+  transactions: [0, 1, 2].map((month) => ({
+    ...transaction(0, `Laptop, ${month + 4} of 36`, "100.00", none, {
+      accounts: "6400 Depreciation",
+    }),
+    date: `2026-0${month + 1}-01`,
+    journalId: `jnl_laptop_${month}`,
+  })),
+  from: "2026-01-01",
+  to: "2026-03-31",
+});
+
 export const longDetail: PayeeDetailData = detail({
   subject: { kind: "unnamed", key: "long", text: LONG_WORD },
   transactions: [
@@ -553,6 +643,16 @@ export const testNothing: PayeeTestData = {
   lost: nothing,
   tied: { ...nothing, payees: [] },
   beaten: [],
+};
+
+/** The words of a bank text added to Blue Bottle Coffee: what it has now stays, and what is not named yet
+ * comes to it. */
+export const testAdded: PayeeTestData = {
+  ...testFinds,
+  keys: ["blue bottle cafe", "blue bottle coffee"],
+  stays: tally(none, "11.75", 2),
+  fromUnnamed: tally(none, "29.45", 5),
+  taken: [],
 };
 
 export const testTied: PayeeTestData = {

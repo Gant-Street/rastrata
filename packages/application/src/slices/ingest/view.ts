@@ -4,6 +4,7 @@ import type {
   EntryAttachmentInput,
   InboxCounts,
   InboxDecision,
+  InboxEntry,
   InboxEnrichment,
   InboxItem,
   InboxLine,
@@ -69,6 +70,8 @@ export function toInboxLine(line: IngestLine): InboxLine {
 
 export interface ItemExtras {
   readonly suggestion?: StoredProposal | undefined;
+  /** For a suggested match: the entry it is. */
+  readonly entry?: InboxEntry | undefined;
   readonly proposalCount: number;
   /** The item of the event that books this line, when it has been imported. */
   readonly cover?: { readonly itemId: string; readonly status: ItemStatus } | null | undefined;
@@ -100,6 +103,7 @@ export function toInboxItem(row: ItemRow, extras: ItemExtras): InboxItem {
             ...(extras.suggestion.legs && extras.suggestion.legs.length > 0
               ? { legs: extras.suggestion.legs.map((leg) => ({ ...leg })) }
               : {}),
+            ...(extras.entry ? { entry: extras.entry } : {}),
           },
         }
       : {}),
@@ -206,7 +210,7 @@ export function toInboxDecision(stored: string): InboxDecision {
   };
 }
 
-export function toInboxProposal(body: string): InboxProposal {
+export function toInboxProposal(body: string, entry?: InboxEntry): InboxProposal {
   const stored = JSON.parse(body) as StoredProposal;
   return {
     id: stored.id,
@@ -216,6 +220,7 @@ export function toInboxProposal(body: string): InboxProposal {
     reasons: stored.reasons,
     ...(stored.legs ? { legs: stored.legs } : {}),
     ...(stored.matchJournalId ? { matchJournalId: stored.matchJournalId } : {}),
+    ...(stored.matchJournalId && entry ? { entry } : {}),
     ...(stored.pairItemId ? { pairItemId: stored.pairItemId } : {}),
     ...(stored.narration ? { narration: stored.narration } : {}),
     ...(stored.links ? { links: stored.links } : {}),

@@ -101,7 +101,7 @@ test("each row is one sentence and one verb, in the order given, and the heading
   await expect(items).toHaveCount(3);
   await expect(items.nth(0)).toContainText("8 transactions to review.");
   await expect(items.nth(1)).toContainText("5 things stand in the way of closing March 2026.");
-  await expect(items.nth(2)).toContainText("Your books have never been backed up.");
+  await expect(items.nth(2)).toContainText("Your books are not safely backed up.");
   // The first row is the next step: its verb is the one main button. The others are quieter buttons.
   const review = items.nth(0).getByRole("link", { name: "Review", exact: true });
   await expect(review).toHaveAttribute("href", "#inbox");
@@ -109,7 +109,7 @@ test("each row is one sentence and one verb, in the order given, and the heading
   await expect(list.locator('.rt-button[data-variant="primary"]')).toHaveCount(1);
   await expect(items.nth(1).getByRole("link")).toContainText("See what's left");
   await expect(items.nth(1).locator('a.rt-button[data-variant="secondary"]')).toHaveCount(1);
-  await expect(items.nth(2).getByRole("link")).toContainText("Back up now");
+  await expect(items.nth(2).getByRole("link")).toContainText("See why");
   // The count is the chip beside the heading; a screen reader hears it in the heading.
   await expect(page.locator(".rt-needs-count")).toHaveText("3");
   await expect(page.getByRole("heading", { name: /^Needs you\s*, 3$/ })).toBeAttached();
@@ -129,7 +129,7 @@ test("a verb is described by its sentence, so a list of links still says what ea
           .getElementById(element.getAttribute("aria-describedby") ?? "")
           ?.textContent?.trim(),
       );
-  expect(await describedBy(/^Back up now/)).toContain("Your books have never been backed up.");
+  expect(await describedBy(/^See why/)).toContain("Your books are not safely backed up.");
   // The main button too.
   expect(await describedBy(/^Review$/)).toContain("8 transactions to review.");
 });

@@ -71,6 +71,8 @@ export const words = {
   spent: "Spent",
   received: "Received",
   amount: "Amount",
+  /** A figure column's heading says its unit, as every figure column of the books does: "Spent, USD". */
+  inCurrency: (heading: string, currency: string) => `${heading}, ${currency}`,
   status: "Status",
   actionsColumn: "Actions",
   selectAllPage: "Select every transaction on this page",
@@ -145,6 +147,15 @@ export const words = {
   caughtUpTitle: "All caught up",
   caughtUpBody:
     "Every transaction has been reviewed. New ones appear automatically as they post or when you import a statement.",
+  /** Under "All caught up" when reviewed transactions wait in Ready to post: they are not in the books yet. */
+  readyWaiting: (count: number) =>
+    count === 1 ? "1 is ready to post." : `${formatCount(count)} are ready to post.`,
+  showReady: "Show them",
+  /** Under "All caught up" when only the bank's pending holds are left. */
+  pendingWaiting: (count: number) =>
+    count === 1
+      ? "1 pending transaction will show up here once the bank settles it."
+      : `${formatCount(count)} pending transactions will show up here once the bank settles them.`,
   noMatchesTitle: "No matching transactions",
   noMatchesBody: "Try a different search, or clear the filters.",
   tabEmpty: {
@@ -167,15 +178,42 @@ export const words = {
   showLessText: "Show less",
   willRecord: "This will record",
   willExclude: "This will set the transaction aside. Nothing is recorded.",
-  willMatch:
-    "This links the transaction to an entry already in your books. Nothing new is recorded.",
+  /** Over the entry a transaction is suggested to match, and over the one it was matched to. */
+  matchHeading: "Already in your books",
+  matchedHeading: "Matched to",
+  /** An entry's number in the book. */
+  entryNumber: (number: string) => `No. ${number}`,
+  /** What the link to an entry is called, for assistive technology (the row shows its facts). */
+  openEntry: (name: string) => `Open the entry for ${name}`,
   otherSuggestions: "Other suggestions",
   noSuggestions: "Nothing has been suggested for this transaction.",
   useThis: "Use this one",
   debit: "Debit",
   credit: "Credit",
-  matchEntry: "Matches an entry already in your books",
   viewEntry: "View entry",
+
+  // Finding an entry already in the books by hand
+  findMatch: "Find a match",
+  findMatchFor: (amount: string, account: string) => `Entries in ${account} for ${amount}.`,
+  searchEntries: "Search entries",
+  searchEntriesPlaceholder: "Search",
+  searchEntriesHint: "Search by payee, description or reference",
+  matchDates: "Dates",
+  matchWindows: {
+    near: "Within 2 weeks",
+    season: "Within 2 months",
+    any: "Any date",
+  },
+  matchList: "Entries that could be this transaction",
+  matchLoading: "Looking for entries…",
+  matchFailed: "The entries could not be loaded.",
+  matchNoneNear: (amount: string) => `No entry for ${amount} is within two weeks of this date.`,
+  matchNoneSeason: (amount: string) => `No entry for ${amount} is within two months of this date.`,
+  matchNone: (amount: string) => `No entry for ${amount} is left to match.`,
+  matchNoneFor: (typed: string) => `No entry matches “${typed}”.`,
+  searchAllDates: "Search all dates",
+  matchConfirm: "Match",
+  matchPending: "Matching…",
   viewPayout: "View payout",
   pairedWith: "The other side of this transfer is another transaction waiting for review.",
   openRule: "Open rule",
@@ -186,12 +224,11 @@ export const words = {
   narrationHint: "Optional. Shown on the entry and in reports.",
   split: "Split between categories",
   recordDraftHint: "Saved as a draft, because that is how you chose to accept.",
-  alreadyBooked:
-    "This transaction is already in your books: the first suggestion is the entry you have. Accepting it records nothing new, and any other suggestion would count the payment twice.",
+  alreadyBooked: "Each of these would record the payment a second time.",
   draftAgain: "Record a second entry anyway",
   draftAgainPending: "Recording…",
   draftAgainHint:
-    "This transaction matches an entry already in your books. Do this only if it really is a second payment: it makes a second entry.",
+    "This is already in your books. Record it again only if it really is a second payment.",
   categorizeConfirm: "Categorize",
   categorizeConfirmDraft: "Save as draft",
   categorizePending: "Recording…",
@@ -246,8 +283,17 @@ export const words = {
   exclusionLabel: {
     manual: "Excluded",
     before_cutover: "Before your start date",
-    catch_up: "Caught up",
+    catch_up: "Kept as history",
   } as Record<string, string>,
+  /** What a transaction set aside when it came in says: on its row, and in its pane. */
+  beforeStart: (day: string) => `Before your start date (${formatDate(day)})`,
+  beforeStartNote: (day: string) =>
+    `This is from before ${formatDate(day)}, the day your books start. It is kept, not booked. Return it if it belongs in your books.`,
+  inHistory: (day: string) => `In your imported history (through ${formatDate(day)})`,
+  inHistoryNote: (day: string) =>
+    `Your imported history already covers this (through ${formatDate(day)}). Return it if your old books missed it.`,
+  keptAsHistoryNote:
+    "This came in with the account's history, so it is kept, not booked. Return it if it belongs in your books.",
   draftWaiting: "A draft entry is ready. Posting it changes your books.",
   postedAs: "Posted to your books.",
   matchedAs: "Matched to an entry already in your books.",
@@ -306,15 +352,23 @@ export const words = {
   splitOver: (amount: string) => `The parts are ${amount} more than the transaction.`,
   splitUnder: (amount: string) => `${amount} is not assigned yet.`,
   splitBad: "Enter each amount with at most two decimals, such as 12.30.",
+  /** Under one part's amount that cannot be read. */
+  splitAmountBad: "Use two decimals, like 60.01.",
+  splitEmptyPart: "Give every part an amount, or remove the one without.",
+  /** Fill a part that has no amount yet with what is left to assign. */
+  splitRest: "Put the rest here",
+  splitRestFor: (row: number, amount: string) => `Put the rest here, ${amount}, in part ${row}`,
   splitNeedAccount: "Choose a category for every part.",
   lineTotal: "The transaction",
 
   // Dialogs
   excludeDialogTitle: (count: number) => `Exclude ${transactions(count)}`,
   excludeDialogBody:
-    "Say why. The reason stays with each transaction, and you can return them to review later.",
+    "They stay in the list of excluded transactions, and you can return them to review later.",
   excludeReason: "Reason",
-  excludeReasonHint: "In your own words, for example: personal expense.",
+  excludeReasonHint: "Optional. Kept in each transaction's history.",
+  /** Saved as the reason when none is typed: the service keeps one with every exclusion. */
+  excludedDefault: "Excluded",
   reasonQuick: [
     "Personal expense",
     "Not this business",
@@ -325,8 +379,10 @@ export const words = {
   restoreDialogTitle: (count: number) => `Return ${transactions(count)} to review`,
   restoreDialogBody:
     "Excluded transactions come back as waiting. One with a draft loses the draft and starts again.",
+  restoreReasonHint: "Optional. For example: this was a business expense after all.",
+  /** Saved as the reason when none is typed. */
+  restoredDefault: "Returned to review",
   restoreConfirm: (count: number) => `Return ${transactions(count)}`,
-  reasonRequired: "Give a reason.",
   categorizeDialogTitle: (count: number) => `Categorize ${transactions(count)}`,
   categorizeDialogBody: "Each transaction is recorded against this category.",
   categorizeDialogBodyDraft:
@@ -352,6 +408,7 @@ export const words = {
     exclude: "Excluding",
     restore: "Returning",
     post: "Posting",
+    match: "Matching",
   },
   stopped: "Stopped. What was done stays done.",
   // What an action says it did. Counts are exactly what the service confirmed.
@@ -361,6 +418,11 @@ export const words = {
       `Saved ${transactions(count)} as ${count === 1 ? "a draft" : "drafts"}.`,
     excluded: (count: number) => `Excluded ${transactions(count)}.`,
     returned: (count: number) => `Returned ${transactions(count)} to review.`,
+    /** Linked to entries already in the books: nothing new was booked. */
+    matched: (count: number) =>
+      count === 1
+        ? "Matched to the entry already in your books."
+        : `Matched ${transactions(count)} to entries already in your books.`,
     categorized: (count: number) => `Recorded ${transactions(count)}.`,
     stopped: " Stopped; what was done stays done.",
     couldNot: (count: number) => ` ${formatCount(count)} could not be done.`,

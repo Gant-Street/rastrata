@@ -79,8 +79,16 @@ export const STRIPE_ACCOUNT: Readonly<Record<string, string>> = {
   refunds: "4100",
   "stripe.fees": "6025",
   chargebacks: "6026",
-  // Not in the template: the founder adds it (see the test).
+  // Not in the template. The founder of the payees book adds it before Stripe is read; in the acceptance story
+  // Rastrata makes its own (`MADE_STRIPE_ACCOUNT`).
   "stripe.adjustments": "6295",
+};
+
+/** The Stripe accounts of the acceptance story, where the chart has none for adjustments: Rastrata makes Other Stripe
+ * adjustments after the highest expense code (6290) when the first payout that carries an adjustment needs it. */
+export const MADE_STRIPE_ACCOUNT: Readonly<Record<string, string>> = {
+  ...STRIPE_ACCOUNT,
+  "stripe.adjustments": "6300",
 };
 
 // ----- hostile text, as a bank memo may carry it --------------------------------------------------
@@ -604,7 +612,11 @@ type Obj = Record<string, unknown>;
 /** The booking convention of the Stripe lane, written out again from Stripe's objects: each balance
  * transaction splits by its reporting category and the payout is the sum of the nets. This is the
  * test's own statement of the rule, so a change in either shows. */
-export function payoutEntries(scenario: Scenario): readonly PayoutEntry[] {
+export function payoutEntries(
+  scenario: Scenario,
+  /** The account each Stripe role books to: the chart's, unless the book made one of its own. */
+  accounts: Readonly<Record<string, string>> = STRIPE_ACCOUNT,
+): readonly PayoutEntry[] {
   const taxOf = (source: Obj | null): bigint => {
     const intent = source?.payment_intent;
     if (typeof intent !== "string") return 0n;
@@ -626,7 +638,7 @@ export function payoutEntries(scenario: Scenario): readonly PayoutEntry[] {
     const members = scenario.entries.filter((entry) => entry.payout === label);
     const legs = new Map<string, bigint>();
     const add = (role: string, amount: bigint): void =>
-      bump(legs, STRIPE_ACCOUNT[role] as string, amount);
+      bump(legs, accounts[role] as string, amount);
     for (const { bt, source } of members) {
       const amount = BigInt(Number(bt.amount));
       const fee = BigInt(Number(bt.fee));

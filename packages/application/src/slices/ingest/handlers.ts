@@ -4,14 +4,23 @@ import type {
   InboxCategorizeInput,
   InboxConfigureSourceInput,
   InboxExcludeInput,
+  InboxFindMatchesInput,
   InboxListInput,
+  InboxMatchInput,
   InboxPostInput,
   InboxRestoreInput,
   InboxTextsInput,
 } from "../../client-contracts.gen.ts";
 import { describePrincipal } from "../../agent/principal.ts";
 import type { SliceHandlers } from "../types.ts";
-import { acceptItems, categorizeItems, configureSource, excludeItems } from "./actions.ts";
+import {
+  acceptItems,
+  categorizeItems,
+  configureSource,
+  excludeItems,
+  matchItem,
+} from "./actions.ts";
+import { findMatches } from "./matching.ts";
 import { postItems, refreshInbox, restoreItems } from "./posting.ts";
 import {
   getInboxItem,
@@ -44,6 +53,9 @@ export const ingestHandlers: SliceHandlers = {
       operationId,
       describePrincipal(access.principal),
     ),
+  "inbox.findMatches": (input, { service }) => findMatches(service, input as InboxFindMatchesInput),
+  "inbox.match": (input, { service, access, operationId }) =>
+    matchItem(service, input as InboxMatchInput, operationId, describePrincipal(access.principal)),
   "inbox.exclude": (input, { service, access, operationId }) =>
     excludeItems(
       service,

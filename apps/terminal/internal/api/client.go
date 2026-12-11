@@ -92,7 +92,10 @@ var retainsNoResponse = map[string]bool{
 // service claims it and keeps what comes back in a private file of its own, so there is nothing to
 // resume. A lost reply to bankfeed.connect is answered by reading bankfeed.status and, if the feed is
 // not connected, by creating a new setup token at the Bridge, never by sending this one again.
-var retainsNoRequest = map[string]bool{"bankfeed.connect": true}
+// stripe.connectKey carries the owner's Stripe key: the service keeps it in a private file of its own,
+// and a lost reply is answered by reading stripe.status (how the key it holds ends), never by keeping
+// the key here to send again.
+var retainsNoRequest = map[string]bool{"bankfeed.connect": true, "stripe.connectKey": true}
 
 // ServiceUnavailable is what a connection that failed says to do about it. The installed command
 // line replaces it with the commands that look after the installed service.

@@ -6,6 +6,7 @@ import type {
   InboxBalanceCheck,
   InboxBalanceCheckList,
   InboxDetail,
+  InboxEntry,
   InboxFilter,
   InboxListInput,
   InboxPage,
@@ -14,9 +15,11 @@ import type {
   InboxTexts,
   InboxTextsInput,
 } from "../../client-contracts.gen.ts";
+import type { StoredProposal } from "../../ingest/proposals.ts";
 import type { BalanceCheck, IngestLine } from "../../ingest-types.ts";
 import type { ApplicationService } from "../../service.ts";
 import { findLines } from "./find.ts";
+import { entryLookup } from "./matching.ts";
 import { listPending, shouldIncludePending } from "./pending.ts";
 import { balanceResult } from "./port.ts";
 import { reconcileDrafts } from "./posting.ts";
@@ -33,6 +36,7 @@ import {
 import {
   inboxCounts,
   coversFor,
+  type ItemExtras,
   proposalsFor,
   sourcesView,
   toInboxItem,
@@ -63,10 +67,12 @@ export async function listInbox(
   const covers = coversFor(store, rows);
   const reconciled = reconciledLines(service, rows);
   const pending = shouldIncludePending(filter, page) ? listPending(store, filter) : [];
+  const entryOf = await suggestedEntries(service, rows, extras);
   return {
     items: rows.map((row) =>
       toInboxItem(row, {
         ...(extras.get(row.id) ?? { proposalCount: 0 }),
+        entry: entryOf(row),
         cover: row.covered_by
           ? covers.get(`${row.provider}\u0000${row.account_key}\u0000${row.covered_by}`)
           : null,
@@ -78,6 +84,26 @@ export async function listInbox(
     page,
     pageSize,
     counts: inboxCounts(store),
+  };
+}
+
+/** The entry each suggested match on a page is, read from the book only when the page holds one. */
+async function suggestedEntries(
+  service: ApplicationService,
+  rows: readonly ItemRow[],
+  extras: ReadonlyMap<string, ItemExtras>,
+): Promise<(row: ItemRow) => InboxEntry | undefined> {
+  const journalOf = (row: ItemRow): string | undefined => {
+    const suggestion = extras.get(row.id)?.suggestion;
+    return (row.status === "new" || row.status === "proposed") && suggestion?.kind === "match"
+      ? suggestion.matchJournalId
+      : undefined;
+  };
+  if (!rows.some((row) => journalOf(row) !== undefined)) return () => undefined;
+  const lookup = entryLookup(service, (await service.readAggregate()).aggregate.state);
+  return (row) => {
+    const journalId = journalOf(row);
+    return journalId ? lookup(journalId, row.ledger_account_id) : undefined;
   };
 }
 
@@ -175,8 +201,25 @@ export async function getInboxItem(
         ...(detail.reversalJournalId ? { reversalJournalId: detail.reversalJournalId } : {}),
       };
     });
-  const proposals = stored.map((entry) => toInboxProposal(entry.body));
+  // A match is said with the entry it is, and a line matched already with the entry it was matched to.
+  const matching =
+    row.matched_journal_id !== null ||
+    stored.some((entry) => (JSON.parse(entry.body) as StoredProposal).kind === "match");
+  const entryOf = matching
+    ? entryLookup(service, (await service.readAggregate()).aggregate.state)
+    : () => undefined;
+  const proposals = stored.map((entry) => {
+    const journalId = (JSON.parse(entry.body) as StoredProposal).matchJournalId;
+    return toInboxProposal(
+      entry.body,
+      journalId ? entryOf(journalId, row.ledger_account_id) : undefined,
+    );
+  });
   const [top] = proposals;
+  const matchedEntry =
+    row.matched_journal_id !== null
+      ? entryOf(row.matched_journal_id, row.ledger_account_id)
+      : undefined;
   const covers = coversFor(store, [row]);
   const covered = store
     .query(
@@ -190,11 +233,12 @@ export async function getInboxItem(
         : null,
       proposalCount: proposals.length,
       reconciled: reconciledLines(service, [row]).get(row.id),
-      ...(top ? { suggestion: JSON.parse(stored[0]?.body ?? "{}") } : {}),
+      ...(top ? { suggestion: JSON.parse(stored[0]?.body ?? "{}"), entry: top.entry } : {}),
     }),
     proposals,
     proposalProblems: JSON.parse(row.proposal_problems) as string[],
     coveredCount: covered.n,
+    ...(matchedEntry ? { matchedEntry } : {}),
     provenance: {
       batchId: row.batch_id,
       provider: row.provider,

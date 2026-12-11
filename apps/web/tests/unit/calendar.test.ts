@@ -10,7 +10,13 @@ import type {
   YearEndReceipt,
   YearEndReview,
 } from "@rastrata/application/client-contracts";
-import { buildChecklist, checklistSettled, type Read } from "../../src/routes/calendar/checklist";
+import {
+  buildChecklist,
+  checklistSettled,
+  type Read,
+  YEAR_LEFT_UNREAD,
+  yearLeft,
+} from "../../src/routes/calendar/checklist";
 import {
   nameOf,
   toChangePlan,
@@ -524,9 +530,7 @@ test("the month-end checklist and the Inbox say what they say", () => {
   const blocked = byId(
     buildChecklist(
       input({
-        cutover: ready<CutoverChecklist>(
-          cutover("not_yet", ["Reconcile cash.", "Verify a backup."]),
-        ),
+        cutover: ready<CutoverChecklist>(cutover("not_yet", ["Reconcile cash.", "Review 2."])),
       }),
     ),
     "month-end",
@@ -535,15 +539,15 @@ test("the month-end checklist and the Inbox say what they say", () => {
     state: "attention",
     label: "The month-end checklist for December 2026",
   });
-  expect(blocked?.detail).toContain(
-    "Not yet: 1 thing stands in the way. Reconcile cash. Verify a backup.",
-  );
+  // What is left is listed above the button in the month card's words, so it is counted here, not repeated.
+  expect(blocked?.detail).toBe("2 things are left. They are listed above the button.");
+  expect(blocked?.detail).not.toContain("Reconcile cash.");
   expect(
     byId(
       buildChecklist(input({ cutover: ready<CutoverChecklist>(cutover("ready")) })),
       "month-end",
     ),
-  ).toMatchObject({ state: "ready", detail: "Ready to close March." });
+  ).toMatchObject({ state: "ready", detail: "Nothing is left." });
 
   const waiting = byId(
     buildChecklist(input({ inbox: ready<InboxSummary>(inbox(4, "2026-12-30")) })),
@@ -563,4 +567,110 @@ test("the month-end checklist and the Inbox say what they say", () => {
   expect(
     byId(buildChecklist(input({ inbox: ready<InboxSummary>(inbox(0, null)) })), "inbox")?.detail,
   ).toBe("No imported transaction is waiting to be reviewed.");
+});
+
+// ---- What a year waits for ---------------------------------------------------------------------
+
+const LINKS = {
+  reconcile: (accountId: string) => `/reconcile?account=${accountId}`,
+  inbox: "/inbox",
+  opening: "/opening",
+  stripe: "/accounts/stripe",
+};
+const yearChecklist = (
+  state: "ready" | "not_yet" | "nothing_to_close",
+  blocking: Record<string, unknown>[],
+) =>
+  as<CutoverChecklist>({
+    asOf: "2027-01-05",
+    bookRevision: "40",
+    hasHistory: true,
+    currency: "USD",
+    cutover: { date: "2026-01-01", basis: "recorded" },
+    opening: { status: "posted", journalId: "j-1", cutoverDate: "2026-01-01" },
+    period: {
+      id: "period-12",
+      label: "December 2026",
+      startsOn: "2026-12-01",
+      endsOn: "2026-12-31",
+      status: "open",
+      ended: true,
+    },
+    verdict: { state, summary: "Said by the service.", blocking, attention: [] },
+    accounts: [
+      {
+        accountId: "1000",
+        code: "1000",
+        name: "Operating cash",
+        role: "asset",
+        kind: "bank",
+        reason: "cash",
+        bookBalance: "4200.00",
+        hasActivity: true,
+        lastReconciliation: null,
+        throughPeriodEnd: false,
+        draft: null,
+        unreconciled: null,
+        uncleared: { count: 0, total: "0.00", oldestOn: null },
+        status: "blocked",
+        reasons: [],
+      },
+    ],
+    otherAccounts: [],
+    stripe: null,
+    inbox: { available: true, waiting: 3, oldestOn: "2026-12-20", toReview: 3 },
+    backups: {
+      available: true,
+      verifiedAt: null,
+      ageHours: null,
+      limitHours: 48,
+      drill: null,
+    },
+    openPeriods: [],
+    shadowRun: null,
+    unavailable: [],
+  });
+const inBooks = { beforeBooks: false };
+
+test("a year waits for what its last month waits for, in the month card's own lines", () => {
+  const left = yearLeft(
+    ready<CutoverChecklist>(
+      yearChecklist("not_yet", [
+        {
+          code: "never_reconciled",
+          section: "accounts",
+          message: "Not shown.",
+          accountId: "1000",
+        },
+        { code: "inbox_waiting", section: "inbox", message: "Not shown." },
+      ]),
+    ),
+    inBooks,
+    LINKS,
+  );
+  // Transactions first, then reconciliation, each leading to the place that deals with it.
+  expect(left.map((line) => line.id)).toEqual(["review", "reconcile-1000"]);
+  expect(left[0]?.action?.href).toBe("/inbox");
+  expect(left[1]?.text).toContain("Operating cash");
+  expect(left[1]?.action?.href).toBe("/reconcile?account=1000");
+  expect(left.map((line) => line.text).join(" ")).not.toMatch(/backup/i);
+});
+
+test("a year whose last month is ready, already closed or before the books began waits for nothing", () => {
+  expect(yearLeft(ready<CutoverChecklist>(yearChecklist("ready", [])), inBooks, LINKS)).toEqual([]);
+  expect(
+    yearLeft(ready<CutoverChecklist>(yearChecklist("nothing_to_close", [])), inBooks, LINKS),
+  ).toEqual([]);
+  const blocked = ready<CutoverChecklist>(
+    yearChecklist("not_yet", [{ code: "inbox_waiting", section: "inbox", message: "x" }]),
+  );
+  expect(yearLeft(blocked, { beforeBooks: true }, LINKS)).toEqual([]);
+  expect(yearLeft(blocked, undefined, LINKS)).toEqual([]);
+});
+
+test("while the month's checklist is read nothing is said, and one that could not be read keeps the year waiting", () => {
+  expect(yearLeft({ state: "loading" }, inBooks, LINKS)).toEqual([]);
+  expect(yearLeft({ state: "failed" }, inBooks, LINKS)).toEqual([
+    { id: "unread", text: YEAR_LEFT_UNREAD },
+  ]);
 });

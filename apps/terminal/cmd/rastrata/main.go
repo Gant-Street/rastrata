@@ -42,6 +42,9 @@ func (w *epipeWriter) Write(p []byte) (int, error) {
 }
 
 func main() {
+	if relayed, code := cli.RunPluginSandboxRelay(os.Args[1:]); relayed {
+		os.Exit(code)
+	}
 	ignoreSigpipe()
 	cli.CleanupOldExecutable()
 

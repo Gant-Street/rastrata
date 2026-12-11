@@ -100,6 +100,12 @@ export const BANKFEED_MIGRATIONS: readonly string[] = [
     last_seen_at TEXT NOT NULL,
     PRIMARY KEY (account_id, key)
   )`,
+  // The accounts the owner said not to read: listed, and asking nothing. Linking one clears it.
+  `CREATE TABLE bankfeed_skips (
+    account_id TEXT PRIMARY KEY,
+    skipped_at TEXT NOT NULL,
+    skipped_by TEXT NOT NULL
+  )`,
 ];
 
 export interface ConnectionRow {
@@ -312,6 +318,10 @@ export class BankfeedStore {
     const row = this.db.query("SELECT * FROM bankfeed_settings WHERE id=1").get() as Raw | null;
     return { dailySync: row?.daily_sync === 1, dailyAt: text(row?.daily_at) ?? "06:17" };
   }
+  /** Whether the owner (or a connection) has saved the settings at all: until then they are the defaults. */
+  hasSettings(): boolean {
+    return this.db.query("SELECT 1 FROM bankfeed_settings WHERE id=1").get() !== null;
+  }
   saveSettings(settings: SettingsRow, at: string): void {
     this.db
       .query(
@@ -421,6 +431,25 @@ export class BankfeedStore {
   }
   deleteLink(accountId: string): void {
     this.db.query("DELETE FROM bankfeed_links WHERE account_id=?").run(accountId);
+  }
+  /** The accounts the owner said not to read. */
+  skips(): ReadonlySet<string> {
+    return new Set(
+      (this.db.query("SELECT account_id FROM bankfeed_skips").all() as Raw[]).map((row) =>
+        String(row.account_id),
+      ),
+    );
+  }
+  saveSkip(accountId: string, at: string, by: string): void {
+    this.db
+      .query(
+        `INSERT INTO bankfeed_skips (account_id, skipped_at, skipped_by) VALUES (?, ?, ?)
+         ON CONFLICT(account_id) DO NOTHING`,
+      )
+      .run(accountId, at, by);
+  }
+  deleteSkip(accountId: string): void {
+    this.db.query("DELETE FROM bankfeed_skips WHERE account_id=?").run(accountId);
   }
   /** Move the cursor, in the same step as the window it follows. `fetchedFrom` is only ever set once
    * until a reset: it is where the first window of the current reading began. */

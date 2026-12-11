@@ -306,6 +306,10 @@
   overflow-wrap: anywhere;
 }
 
+.rt-payees-checknote {
+  margin: 0;
+}
+
 .rt-payees-retired {
   display: grid;
   gap: var(--rt-space-1);
@@ -366,13 +370,42 @@
   white-space: nowrap;
 }
 
+/* The changes to a payee, as the rules' history lists them: when and who on one line, what changed under it,
+   a hairline between them. */
 .rt-payees-history {
   display: grid;
-  gap: var(--rt-space-2);
   margin: 0;
-  padding-inline-start: 1.25rem;
+  padding: 0;
+  list-style: none;
   font-size: 0.875rem;
   overflow-wrap: anywhere;
+}
+
+.rt-payees-history li {
+  padding: var(--rt-space-2) 0;
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-payees-history p {
+  margin: 0;
+}
+
+.rt-payees-history-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem var(--rt-space-4);
+}
+
+/* A transaction's account, and on a narrow screen its date beside it. */
+.rt-payees-table small.rt-payees-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--rt-space-3);
+}
+
+.rt-payees-narrow-inline {
+  display: none;
 }
 
 /* ---- Narrow screens ------------------------------------------------------------------------ */
@@ -398,6 +431,10 @@
   .rt-payees-narrow {
     display: flex;
     margin-top: var(--rt-space-2);
+  }
+
+  .rt-payees-narrow-inline {
+    display: inline;
   }
 
   .rt-payees-wide {

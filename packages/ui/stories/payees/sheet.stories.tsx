@@ -1,11 +1,13 @@
 import { createSignal, Show } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
+import { userEvent, within } from "storybook/test";
 import { Button, PayeeSheet, type PayeeDetailData, type PayeeSubject } from "../../src";
 import {
   ambiguousDetail,
   amazon,
   byHandDetail,
   emptyDetail,
+  laptopDetail,
   longDetail,
   LONG_WORD,
   stripeDetail,
@@ -37,6 +39,7 @@ function Demo(props: {
           onChange={noop}
           onName={noop}
           taxHref="/tax?tab=vendors"
+          scheduleHref={(id) => `/schedules?schedule=${id}`}
           onClose={() => setOpen(false)}
         />
       </Show>
@@ -60,6 +63,21 @@ export const Payee: Story = {
       detail={stripeDetail}
     />
   ),
+};
+
+/** A payee's history, opened: when, who, and what each change was. */
+export const PayeeHistory: Story = {
+  render: () => (
+    <Demo
+      subject={{ kind: "payee", payeeId: "pay_stripe", label: "Stripe" }}
+      detail={stripeDetail}
+    />
+  ),
+  async play() {
+    const history = await within(document.body).findByRole("button", { name: "History" });
+    await userEvent.click(history);
+    history.scrollIntoView({ block: "start" });
+  },
 };
 
 /** A 1099 vendor is a payee: the sheet says so and leads to the vendors. */
@@ -101,6 +119,16 @@ export const MatchedByTwoPayees: Story = {
         payees: amazon.payees,
       }}
       detail={ambiguousDetail}
+    />
+  ),
+};
+
+/** What a schedule posted, called by the schedule's name and leading to it. Nothing here asks for a payee. */
+export const MadeByYourBooks: Story = {
+  render: () => (
+    <Demo
+      subject={{ kind: "made_by_books", scheduleId: "sch_laptop", label: "Laptop" }}
+      detail={laptopDetail}
     />
   ),
 };

@@ -8,6 +8,7 @@ import { APPLICATION_API_VERSION, BUSINESS_PERMISSIONS } from "../../src/schema.
 import type { BusinessPermission } from "../../src/schema.ts";
 import { ingestPort } from "../../src/slices/ingest/port.ts";
 import { configureStripeRuntime } from "../../src/slices/stripe/runtime.ts";
+import type { KeySource } from "../../src/stripe/credentials.ts";
 import { type FakePort, fakePort } from "./fake-port.ts";
 import { type FakeStripe, fakeStripe } from "./fake-stripe.ts";
 import { NOW, type Scenario, buildScenario, fakeKey } from "./fixtures.ts";
@@ -114,6 +115,8 @@ export interface WorldOptions {
   readonly maxLimit?: number;
   /** Use the service's real ingestion pipeline instead of the fake port. */
   readonly realPort?: boolean;
+  /** Where the key comes from, given the book's folder (the local runtime's, for a pasted key); else `key`. */
+  readonly keySource?: (directory: string) => KeySource;
 }
 
 export async function world(options: WorldOptions = {}): Promise<World> {
@@ -132,10 +135,12 @@ export async function world(options: WorldOptions = {}): Promise<World> {
     permissions: BUSINESS_PERMISSIONS,
   });
   configureStripeRuntime(service, {
-    keySource: {
-      read: () =>
-        options.key === null ? null : { key: options.key ?? KEY, source: "environment" },
-    },
+    keySource: options.keySource
+      ? options.keySource(directory)
+      : {
+          read: () =>
+            options.key === null ? null : { key: options.key ?? KEY, source: "environment" },
+        },
     fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
       clock.ms += clock.perRequestMs;
       return stripe.fetch(input, init);

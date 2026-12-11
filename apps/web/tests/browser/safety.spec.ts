@@ -66,7 +66,7 @@ const running = (operationId: string, kind: string, done: number) => ({
   },
 });
 
-test("a book with no backup says so; backing up, checking, testing a restore and exporting each report what happened", async ({
+test("a book never backed up says so plainly; backing up, checking, testing a restore and exporting each say what happened", async ({
   page,
   request,
 }) => {
@@ -111,38 +111,51 @@ test("a book with no backup says so; backing up, checking, testing a restore and
     ["4000", "", "250.00"],
   ]);
 
-  // Home says there is no backup, and the way in.
+  // Home does not ask for a backup: backups run on their own, and a book not backed up yet is not a need
+  // (rulings, 2026-12-10). Home has a backup row only when a backup failed.
   await page.goto("/");
-  const need = page.locator('[data-need="backup"]');
-  await expect(need).toContainText("Your books have never been backed up.");
-  await need.getByRole("link", { name: /^Back up now/ }).click();
-  await expect(page).toHaveURL(/\/settings\/backups$/);
-  await expect(page.getByRole("heading", { name: "Backups and export", level: 1 })).toBeVisible();
+  await expect(page.locator(".rt-today")).toHaveAttribute("data-read", "");
+  await expect(page.locator('[data-need="backup"]')).toHaveCount(0);
 
-  // The summary is the worst thing, in words, with what to do.
+  await page.goto("/settings/backups");
+  await expect(page.getByRole("heading", { name: "Backups and export", level: 1 })).toBeVisible();
+  // One sentence says where the books stand. This test service runs with automatic backups off
+  // (RASTRATA_BACKUPS=off), so the page says so, and its button makes the first backup.
   await expect(
-    page.getByRole("heading", { name: "Your books are not safely backed up" }),
+    page.getByRole("heading", { name: "Your books have not been backed up yet", level: 2 }),
   ).toBeVisible();
-  await expect(page.getByText("This book has never been backed up.")).toBeVisible();
-  await expect(page.getByText("No backups yet")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Check the newest backup" })).toBeDisabled();
-  await expect(page.getByText("Back up first: there is no backup to use.")).toBeVisible();
+  await expect(
+    page.getByText("Automatic backups are off until you restart Rastrata."),
+  ).toBeVisible();
+  await expect(page.getByText("None yet")).toBeVisible();
+  // Nothing to check and no list yet: the page asks for nothing it does not need.
+  await expect(page.getByRole("button", { name: /^Check/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Your backups/ })).toHaveCount(0);
+  // How to restore is in Help.
+  await expect(page.getByRole("link", { name: "How to restore" })).toHaveAttribute(
+    "href",
+    "/help/restore-a-backup",
+  );
   await scan(page, "no backup (light)");
 
-  // Back up now, from the keyboard: the answer takes focus.
-  await page.getByRole("button", { name: "Back up now", exact: true }).focus();
+  // Make the first backup, from the keyboard: the answer takes focus.
+  await page.getByRole("button", { name: "Make your first backup", exact: true }).focus();
   await page.keyboard.press("Enter");
-  const made = page.getByRole("region", { name: /Backup made/ });
+  const made = page.getByRole("region", { name: "Backup made" });
   await expect(made).toBeVisible({ timeout: 30_000 });
   await expect(made.getByRole("heading", { name: "Backup made" })).toBeFocused();
+  // The books are backed up. The backup has not been checked yet, and the page does not ask for that.
   await expect(
-    page.getByRole("table", { name: "Backups, newest first" }).getByRole("row"),
-  ).toHaveCount(2);
-  await expect(page.getByRole("table")).toContainText("By you");
-  await expect(page.getByRole("table")).toContainText("Not checked");
-  // The screen no longer calls the books unsafe: there is a backup, which is not yet checked.
-  await expect(page.getByRole("heading", { name: "Your backups need attention" })).toBeVisible();
-  await expect(page.getByText("No backup has passed verification.")).toBeVisible();
+    page.getByRole("heading", { name: "Your books are backed up", exact: true, level: 2 }),
+  ).toBeVisible();
+  await expect(page.getByText(/It has not been checked yet\./)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Back up now", exact: true })).toBeVisible();
+  // The backups are folded under the page.
+  await page.getByRole("button", { name: "Your backups (1)" }).click();
+  const table = page.getByRole("table", { name: "Backups, newest first" });
+  await expect(table.getByRole("row")).toHaveCount(2);
+  await expect(table).toContainText("By you");
+  await expect(table).toContainText("Not checked");
 
   // Checking shows progress and an honest estimate. The first two answers are the replay in
   // progress; the third reaches the real job.
@@ -158,51 +171,46 @@ test("a book with no backup says so; backing up, checking, testing a restore and
       });
     else await route.continue();
   });
-  await page.getByRole("button", { name: "Check the newest backup" }).click();
+  await table.getByRole("button", { name: /^Check the backup made / }).click();
   const progress = page.getByRole("region", { name: "Checking a backup" });
   await expect(progress).toBeVisible();
   await expect(progress.getByRole("progressbar")).toBeVisible();
   await expect(progress).toContainText("Replaying the ledger");
   await expect(progress).toContainText("340 of 1,204");
-  await expect(progress).toContainText("about 31 s left (an estimate)");
+  await expect(progress).toContainText("about 31 seconds left (an estimate)");
   await expect(progress).toContainText("about a second for every thousand entries");
   await expect(progress).toContainText("Your books stay usable while this runs.");
-  // While it runs the other actions wait, and say why.
+  // While it runs the other actions wait.
   await expect(page.getByRole("button", { name: "Back up now", exact: true })).toBeDisabled();
   await page.screenshot({ path: test.info().outputPath("backups-checking.png"), fullPage: true });
-  const checked = page.getByRole("region", { name: /The backup passed every check/ });
+  const checked = page.getByRole("region", { name: "The backup passed its check" });
   await expect(checked).toBeVisible({ timeout: 60_000 });
-  await expect(
-    checked.getByRole("heading", { name: "The backup passed every check" }),
-  ).toBeFocused();
+  await expect(checked.getByRole("heading", { name: "The backup passed its check" })).toBeFocused();
   await expect(
     checked.getByRole("list", { name: "What was checked" }).getByRole("listitem"),
   ).toHaveCount(6);
   await expect(checked).toContainText("Every entry is there, in order.");
   expect(asked).toBeGreaterThanOrEqual(3);
   await page.unroute("**/v1/backup.verify");
-  await expect(
-    page.getByRole("heading", { name: "Your books are backed up and the backup has been checked" }),
-  ).toBeVisible();
-  await expect(page.getByRole("table")).toContainText("Passed");
+  await expect(page.getByText(/It passed its check\./)).toBeVisible();
+  await expect(table).toContainText("Passed");
   await checked.getByRole("button", { name: "Dismiss" }).click();
   await expect(checked).toHaveCount(0);
 
-  // A restore test compares the restored copy with the live books and says what it compared.
-  await page.getByRole("button", { name: "Test a restore", exact: true }).click();
-  const drilled = page.getByRole("region", { name: /The restore test passed/ });
+  // A restore test rebuilds the books from the backup and compares them with the live books.
+  await table.getByRole("button", { name: /^Test a restore of the backup made / }).click();
+  const drilled = page.getByRole("region", { name: "The restore test passed" });
   await expect(drilled).toBeVisible({ timeout: 60_000 });
-  await expect(drilled).toContainText("Compared 3 accounts with your books");
+  await expect(drilled).toContainText("The backup rebuilds the same books.");
   await expect(drilled).toContainText("Every restored balance matches your books");
-  await expect(page.getByText("Passed just now")).toBeVisible();
+  await drilled.getByRole("button", { name: "Dismiss" }).click();
 
-  // The export names where the files are.
+  // The export says where the files are, and the last export says what it holds.
   await page.getByRole("button", { name: "Export my books" }).click();
-  const exported = page.getByRole("region", { name: "Export written" });
+  const exported = page.getByRole("region", { name: "Export made" });
   await expect(exported).toBeVisible({ timeout: 60_000 });
   await expect(exported).toContainText("exports");
-  await expect(page.getByRole("list").filter({ hasText: "2 entries, 3 accounts" })).toBeVisible();
-  await expect(page.getByText("shasum -a 256 -c SHA256SUMS")).toBeVisible();
+  await expect(page.getByText(/with 2 entries and 3 accounts in /)).toBeVisible();
 
   // Both themes pass the accessibility scan, with the checks and the table on screen.
   await theme(page, "light");
@@ -221,7 +229,13 @@ test("a book with no backup says so; backing up, checking, testing a restore and
   });
   await theme(page, "light");
 
-  // Home no longer asks for a backup: the book says a backup was verified.
+  // How to restore opens its Help page, in this copy of Rastrata.
+  await page.getByRole("link", { name: "How to restore" }).click();
+  await expect(page).toHaveURL(/\/help\/restore-a-backup$/);
+  await expect(page.getByRole("heading", { name: "Restore a backup", level: 1 })).toBeVisible();
+  await expect(page.getByText("rastrata restore latest --replace")).toBeVisible();
+
+  // Home still asks for nothing about backups.
   await page.goto("/");
   await expect(page.locator(".rt-today")).toHaveAttribute("data-read", "");
   await expect(page.locator('[data-need="backup"]')).toHaveCount(0);
@@ -241,6 +255,7 @@ test("a lost reply keeps the job: reconnecting reaches the same one and never ma
     expect(body.ok, JSON.stringify(body.error)).toBe(true);
     return body.data;
   };
+  const count = async () => ((await api("backup.list", {})).backups as unknown[]).length;
   // Something to back up that the newest backup does not hold.
   const draft = await api(
     "drafts.create",
@@ -266,9 +281,8 @@ test("a lost reply keeps the job: reconnecting reaches the same one and never ma
 
   await page.goto("/settings/backups");
   await expect(page.getByRole("heading", { name: "Backups and export", level: 1 })).toBeVisible();
-  const rows = page.getByRole("table", { name: "Backups, newest first" }).getByRole("row");
-  const before = await rows.count();
-  await expect(page.getByText("1 change since")).toBeVisible();
+  const before = await count();
+  await expect(page.getByRole("button", { name: `Your backups (${before})` })).toBeVisible();
 
   // The service does the work but the reply is lost.
   await page.route("**/v1/backup.create", async (route) => {
@@ -284,52 +298,61 @@ test("a lost reply keeps the job: reconnecting reaches the same one and never ma
   const made = page.getByRole("region", { name: "Backup made" });
   await expect(made).toBeVisible({ timeout: 30_000 });
   // The lost reply and the reload made exactly one backup between them, never a second.
-  await expect(rows).toHaveCount(before + 1);
+  await expect(page.getByRole("button", { name: `Your backups (${before + 1})` })).toBeVisible();
+  expect(await count()).toBe(before + 1);
   await page.waitForTimeout(1500);
-  await expect(rows).toHaveCount(before + 1);
+  expect(await count()).toBe(before + 1);
   // Asking again on purpose makes another one: a person who asks for a backup gets one.
   await made.getByRole("button", { name: "Dismiss" }).click();
   await page.getByRole("button", { name: "Back up now", exact: true }).click();
   await expect(page.getByRole("region", { name: "Backup made" })).toBeVisible({ timeout: 30_000 });
-  await expect(rows).toHaveCount(before + 2);
+  await expect(page.getByRole("button", { name: `Your backups (${before + 2})` })).toBeVisible();
+  expect(await count()).toBe(before + 2);
 });
 
-test("settings: an invalid answer is named beside its field and in a summary that links to it; a valid one is saved and kept", async ({
+test("settings: the schedule is one choice, saved and kept, and the page says what it means", async ({
   page,
+  request,
 }) => {
+  const settings = async () => {
+    const response = await request.post("/v1/backup.status", {
+      data: { version, bookId: "local-book", input: {} },
+    });
+    return (await response.json()).data.settings;
+  };
   await page.goto("/settings/backups");
-  const daily = page.getByLabel("Daily backups to keep");
-  await expect(daily).toHaveValue("7");
-  await daily.fill("");
-  await page.getByRole("button", { name: "Save settings" }).click();
-  const summary = page.getByRole("region", { name: "There is a problem" });
-  await expect(summary).toBeFocused();
-  await summary
-    .getByRole("link", { name: /Daily backups to keep must be a whole number from 1 to 365/ })
-    .click();
-  await expect(daily).toBeFocused();
-  await expect(page.getByText("must be a whole number from 1 to 365").first()).toBeVisible();
-
-  // Warn must be at least as long as the interval.
-  await daily.fill("5");
-  await page.getByLabel("Back up every (hours)").fill("48");
-  await page.getByLabel("Warn me when no backup has been checked for (hours)").fill("24");
-  await page.getByRole("button", { name: "Save settings" }).click();
+  await page.getByRole("button", { name: "Backup settings" }).click();
+  const schedule = page.getByRole("combobox", { name: "Back up automatically" });
+  await expect(schedule).toHaveText(/Every day/);
+  // The choices are every hour, day or week, and off. Nothing else is asked here.
+  await schedule.click();
+  await expect(page.getByRole("option")).toHaveText([
+    "Every hour",
+    "Every day",
+    "Every week",
+    "Off",
+  ]);
+  await page.getByRole("option", { name: "Off" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
   await expect(
-    page.getByRole("link", { name: /The warning time must be at least as long/ }),
+    page.getByText("Automatic backups are off, so Rastrata backs up only when you ask."),
   ).toBeVisible();
+  expect((await settings()).enabled).toBe(false);
 
-  await page.getByLabel("Back up every (hours)").fill("12");
-  await page.getByLabel("Warn me when no backup has been checked for (hours)").fill("36");
-  // Keeping fewer than before warns, because older automatic backups are then deleted.
-  await expect(
-    page.getByText("Keeping fewer backups deletes older automatic backups"),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Save settings" }).click();
-  await expect(page.getByText("Settings saved")).toBeVisible();
+  await schedule.click();
+  await page.getByRole("option", { name: "Every hour" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+  const saved = await settings();
+  expect(saved).toMatchObject({ enabled: true, intervalHours: 1 });
+  // Only the schedule changed: what is kept is the command line's, as it was.
+  expect(saved).toMatchObject({ keepDaily: 7, keepWeekly: 4, keepMonthly: 12 });
   await page.reload();
-  await expect(page.getByLabel("Daily backups to keep")).toHaveValue("5");
-  await expect(page.getByLabel("Back up every (hours)")).toHaveValue("12");
+  await page.getByRole("button", { name: "Backup settings" }).click();
+  await expect(page.getByRole("combobox", { name: "Back up automatically" })).toHaveText(
+    /Every hour/,
+  );
 });
 
 test("narrow screens: nothing scrolls the page sideways and the table scrolls inside itself, in both themes", async ({

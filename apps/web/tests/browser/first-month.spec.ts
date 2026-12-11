@@ -486,15 +486,12 @@ test("a business is set up, a statement imported and worked from the keyboard, r
     left -= 1;
     await reviewLeft(page, left);
 
-    // A personal charge is set aside with a reason, from the keyboard, and then thought better of.
+    // A personal charge is set aside from the keyboard at once, with no dialog, and then thought better of.
     await search(page, "netflix");
     await rowBox(page, 0).focus();
     await page.keyboard.press("e");
-    const exclude = page.getByRole("dialog");
-    await expect(exclude).toContainText("Exclude 1 transaction");
-    await exclude.getByRole("button", { name: "Personal expense" }).click();
-    await exclude.getByRole("button", { name: "Exclude 1 transaction" }).click();
-    await expect(note(page)).toContainText("Excluded 1 transaction");
+    await expect(toast(page).filter({ hasText: "Excluded 1 transaction." })).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     left -= 1;
     await reviewLeft(page, left);
     // Excluded transactions are tucked inside the Filter panel (no growing excluded footer under For review).
@@ -503,7 +500,6 @@ test("a business is set up, a statement imported and worked from the keyboard, r
     await settled(page);
     await expect(rows(page)).toHaveCount(1);
     await rows(page).first().locator(".rt-inbox-description").click();
-    await expect(pane(page)).toContainText("Personal expense");
     // The books would not match the bank: the transaction moved the bank's money. Return it, as a draw.
     await pane(page).getByRole("button", { name: "Return to review…" }).click();
     await page
@@ -680,30 +676,32 @@ test("a business is set up, a statement imported and worked from the keyboard, r
   // ============================================================================================
   await test.step("a backup is taken, checked and tested", async () => {
     await page.goto("/");
-    // Home says that nothing has been backed up, with the way in.
-    const need = page.locator('[data-need="backup"]');
-    await expect(need).toContainText("Your books have never been backed up.");
-    await need.getByRole("link", { name: /^Back up now/ }).click();
+    // Home does not ask for a backup: backups run on their own, and a month never waits for one.
+    await expect(page.locator(".rt-today")).toHaveAttribute("data-read", "");
+    await expect(page.locator('[data-need="backup"]')).toHaveCount(0);
+    await page.goto("/settings/backups");
     await expect(page.getByRole("heading", { name: "Backups and export", level: 1 })).toBeVisible();
-    await page.getByRole("button", { name: "Back up now", exact: true }).focus();
+    await page.getByRole("button", { name: "Make your first backup", exact: true }).focus();
     await page.keyboard.press("Enter");
-    const made = page.getByRole("region", { name: /Backup made/ });
+    const made = page.getByRole("region", { name: "Backup made" });
     await expect(made).toBeVisible({ timeout: 60_000 });
-    await page.getByRole("button", { name: "Check the newest backup" }).click();
-    const checked = page.getByRole("region", { name: /The backup passed every check/ });
+    await page.getByRole("button", { name: "Your backups (1)" }).click();
+    const table = page.getByRole("table", { name: "Backups, newest first" });
+    await table.getByRole("button", { name: /^Check the backup made / }).click();
+    const checked = page.getByRole("region", { name: "The backup passed its check" });
     await expect(checked).toBeVisible({ timeout: 120_000 });
     await expect(
       checked.getByRole("list", { name: "What was checked" }).getByRole("listitem"),
     ).toHaveCount(6);
-    await page.getByRole("button", { name: "Test a restore", exact: true }).click();
-    const drilled = page.getByRole("region", { name: /The restore test passed/ });
+    await table.getByRole("button", { name: /^Test a restore of the backup made / }).click();
+    const drilled = page.getByRole("region", { name: "The restore test passed" });
     await expect(drilled).toBeVisible({ timeout: 120_000 });
     await expect(drilled).toContainText("Every restored balance matches your books");
     await scan(page, "backups");
     const status = await api(request, "backup.status");
     expect(status.latestVerified).not.toBeNull();
     expect(status.lastDrill).toMatchObject({ passed: true, mismatches: [] });
-    // Home has stopped asking: a verified backup is not something that needs a person.
+    // Home still asks nothing about backups: they need a person only when one fails.
     await page.goto("/");
     await expect(page.locator(".rt-today")).toHaveAttribute("data-read", "");
     await expect(page.locator('[data-need="backup"]')).toHaveCount(0);

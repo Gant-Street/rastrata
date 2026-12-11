@@ -154,9 +154,6 @@ const PENDING = new Set<string>([]);
 /** Routes that are over the budget (rules 5 to 8, below). Whoever cuts a page takes its route off. */
 const OVER_BUDGET = new Set<string>([
   // An installed copy's own pages.
-  "/settings/backups",
-  "/settings/stripe",
-  "/settings/bankfeed",
 ]);
 
 test.beforeAll(async ({ request }) => {

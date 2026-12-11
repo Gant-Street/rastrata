@@ -289,7 +289,7 @@ export const calendarSchema: SliceSchema = {
     ),
     operation(
       "periods.yearEndReview",
-      "Read what closing one fiscal year would involve, without preparing anything: its periods in order with their status, a checklist (trial balance balances, profit and loss, every period ended, earlier years closed, no unposted drafts) and the year's statements. It changes and retains nothing; look before choosing a reason and calling periods.yearEnd.",
+      "Read what closing one fiscal year would involve, without preparing anything: its periods in order with their status, a checklist (trial balance balances, profit and loss, every period ended, earlier years closed, no unposted drafts) and the year's statements. It changes and retains nothing; look before choosing a reason and calling periods.yearEnd. A year closes on the month's rule: read cutover.checklist for the year's last month and close the year only when it is ready.",
       "read",
       "YearEndReviewInput",
       false,

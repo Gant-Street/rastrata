@@ -207,7 +207,6 @@ const links: CloseLinks = {
   inbox: "/inbox",
   opening: "/opening",
   stripe: "/settings/stripe",
-  backups: "/settings/backups",
 };
 
 const reason = (code: string, section: string, message: string, accountId?: string) => ({
@@ -232,7 +231,6 @@ describe("what is left before the books can be closed through a month", () => {
           reason("not_through_period", "accounts", "1000 is reconciled through Mar 20.", "1000"),
           reason("never_reconciled", "accounts", "1010 has not been reconciled.", "1010"),
           reason("inbox_waiting", "inbox", "8 Inbox lines still need a decision."),
-          reason("no_verified_backup", "backups", "No backup of your books has been verified."),
         ]),
         accounts: [
           account({
@@ -249,24 +247,11 @@ describe("what is left before the books can be closed through a month", () => {
           }),
         ],
         inbox: { available: true, waiting: 8, oldestOn: "2026-03-23", toReview: 8 },
-        backups: {
-          available: true,
-          reason: null,
-          verifiedAt: null,
-          ageHours: null,
-          limitHours: 48,
-          drill: null,
-        },
       }),
       links,
     );
     // Transactions first (an account is reconciled once its transactions are decided), then the accounts.
-    expect(left.map((line) => line.id)).toEqual([
-      "review",
-      "reconcile-1000",
-      "reconcile-1010",
-      "backup",
-    ]);
+    expect(left.map((line) => line.id)).toEqual(["review", "reconcile-1000", "reconcile-1010"]);
     expect(left[0]).toEqual({
       id: "review",
       text: "8 transactions to review.",
@@ -282,11 +267,6 @@ describe("what is left before the books can be closed through a month", () => {
       },
     });
     expect(left[2]?.action).toMatchObject({ name: "Reconcile Business savings" });
-    expect(left[3]).toEqual({
-      id: "backup",
-      text: "No backup of your books has been checked yet.",
-      action: { label: "Back up now", href: "/settings/backups", name: "Back up now" },
-    });
     // What is done is not listed: the card is only what a person still has to do.
     expect(left.some((line) => line.id === "reconcile-2000")).toBe(false);
   });
@@ -305,7 +285,6 @@ describe("what is left before the books can be closed through a month", () => {
       view({
         verdict: notYet([
           reason("section_unavailable", "stripe", "Stripe could not be reached."),
-          reason("period_not_ended", "periods", "April ends on 2026-04-30."),
           reason("never_reconciled", "accounts", "9999 has not been reconciled.", "9999"),
         ]),
       }),
@@ -313,11 +292,23 @@ describe("what is left before the books can be closed through a month", () => {
     );
     expect(left.map((line) => line.text)).toEqual([
       "Stripe could not be reached.",
-      "April ends on 2026-04-30.",
       // An account the page was not given is still said.
       "9999 has not been reconciled.",
     ]);
     expect(left.every((line) => line.action === undefined)).toBe(true);
+  });
+
+  test("a month that has not ended says when it ends, in the page's words", () => {
+    const left = closeLeft(
+      view({ verdict: notYet([reason("period_not_ended", "periods", "Not shown.")]) }),
+      links,
+    );
+    expect(left).toEqual([
+      {
+        id: "not-ended",
+        text: `March has not ended yet. It ends on ${shown.date("2026-03-31")}.`,
+      },
+    ]);
   });
 
   test("a reconciliation already in progress is where Reconcile goes", () => {
@@ -337,7 +328,7 @@ describe("what is left before the books can be closed through a month", () => {
     expect(left[0]?.action?.href).toBe("/reconcile/abc");
   });
 
-  test("opening balances, Stripe and backups each have their line and their place", () => {
+  test("opening balances and Stripe each have their line and their place", () => {
     const stripe: NonNullable<ChecklistView["stripe"]> = {
       status: "blocked",
       compared: true,
@@ -354,8 +345,6 @@ describe("what is left before the books can be closed through a month", () => {
     const left = closeLeft(
       view({
         verdict: notYet([
-          reason("backup_too_old", "backups", "The newest verified backup is 90 hours old."),
-          reason("drill_failed", "backups", "The last restore drill failed."),
           reason("opening_not_posted", "opening", "The opening balances have not been posted."),
           reason("stripe_payouts_mismatched", "stripe", "2 Stripe payouts do not add up."),
           reason("stripe_differs", "stripe", "Stripe holds 12.00 that has not been imported."),
@@ -379,13 +368,6 @@ describe("what is left before the books can be closed through a month", () => {
           "/settings/stripe",
         ],
         ["opening", "Your opening balances are not posted.", "Post opening balances", "/opening"],
-        [
-          "backup",
-          `Your last checked backup was on ${shown.date("2026-04-10")}.`,
-          "Back up now",
-          "/settings/backups",
-        ],
-        ["backup-drill", "The last restore drill failed.", "Open backups", "/settings/backups"],
       ],
     );
   });
@@ -409,11 +391,13 @@ describe("what is left before the books can be closed through a month", () => {
             state: "ready",
             summary: "",
             blocking: [],
-            attention: [reason("drill_never_run", "backups", "A restore drill has not been run.")],
+            attention: [
+              reason("stripe_stale", "stripe", "Stripe's balance was last checked on Apr 2, 2026."),
+            ],
           },
         }),
       ),
-    ).toEqual(["A restore drill has not been run."]);
+    ).toEqual(["Stripe's balance was last checked on Apr 2, 2026."]);
   });
 
   test("closeVariances folds P&L swings, missing payees and unusual balances while leaving out routine cash moves", () => {

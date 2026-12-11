@@ -3,7 +3,9 @@ import type {
   InboxAccountOption,
   InboxCountsView,
   InboxDetailView,
+  InboxEntryView,
   InboxItemView,
+  InboxMatchQuery,
   InboxProposalView,
   InboxSourceView,
 } from "../../src";
@@ -113,6 +115,105 @@ export function item(init: Init): InboxItemView {
 
 const BOOKED_BY_HAND = "ACME SAAS SUBSCRIPTION";
 
+/** Entries already in the books that were typed in by hand before the bank's transactions arrived: what a
+ * match shows, and what finding one by hand searches. All on Operating checking; every name is invented. */
+export const bookEntries: InboxEntryView[] = [
+  {
+    journalId: "jn_bright_1049",
+    number: "41",
+    date: "2026-10-01",
+    payee: "Bright Labs",
+    description: "Invoice 1049 paid",
+    reference: "INV-1049",
+    amount: "1200.00",
+    accountIds: ["4000"],
+  },
+  {
+    journalId: "jn_bright_1044",
+    number: "35",
+    date: "2026-09-12",
+    payee: "Bright Labs",
+    description: "Invoice 1044 paid",
+    reference: "INV-1044",
+    amount: "1200.00",
+    accountIds: ["4000"],
+  },
+  {
+    journalId: "jn_acme_0923",
+    number: "38",
+    date: "2026-09-23",
+    payee: "Acme SaaS",
+    description: "Monthly plan",
+    amount: "-30.00",
+    accountIds: ["5000"],
+  },
+  {
+    journalId: "jn_heron_1057",
+    number: "44",
+    date: "2026-09-24",
+    payee: "Blue Heron Studio",
+    description: "Invoice 1057",
+    reference: "INV-1057",
+    amount: "2450.00",
+    accountIds: ["4000"],
+  },
+  {
+    journalId: "jn_northwind_1052",
+    number: "39",
+    date: "2026-09-16",
+    payee: "Northwind Traders",
+    description: "Invoice 1052, paid by check",
+    reference: "INV-1052",
+    amount: "2450.00",
+    accountIds: ["4000"],
+  },
+  {
+    journalId: "jn_maple_1033",
+    number: "27",
+    date: "2026-08-04",
+    payee: "Maple Lane Catering",
+    description: "Invoice 1033",
+    reference: "INV-1033",
+    amount: "2450.00",
+    accountIds: ["4000"],
+  },
+  {
+    journalId: "jn_oakwood_1042",
+    number: "31",
+    date: "2026-08-20",
+    payee: "Oakwood Furniture",
+    description: "Two desk chairs",
+    reference: "Check 1042",
+    amount: "-640.00",
+    accountIds: ["5400"],
+  },
+  {
+    journalId: "jn_heron_1046",
+    number: "33",
+    date: "2026-09-09",
+    payee: "Blue Heron Studio",
+    description: "Invoice 1046",
+    reference: "INV-1046",
+    amount: "850.00",
+    accountIds: ["4000"],
+  },
+];
+
+const entryOf = (journalId: string): InboxEntryView | undefined =>
+  bookEntries.find((entry) => entry.journalId === journalId);
+
+/** The entry a match suggestion names, as the list and the pane are given it. */
+const withEntry = (journalId: string): { entry?: InboxEntryView } => {
+  const entry = entryOf(journalId);
+  return entry ? { entry } : {};
+};
+
+/** The entry a posted transaction was matched to, as its detail is given it. */
+const withMatched = (journalId: string): { matchedEntry?: InboxEntryView } => {
+  const entry = entryOf(journalId);
+  return entry ? { matchedEntry: entry } : {};
+};
+
 const rule = (name: string, percent = 100): InboxItemView["suggestion"] => ({
   proposalId: `p_${name.length}a9`,
   proposer: "rule:42",
@@ -167,6 +268,7 @@ export const lines: InboxItemView[] = [
       kind: "match",
       confidence: 88,
       reason: "The amount matches exactly (1200.00). Same date.",
+      ...withEntry("jn_bright_1049"),
     },
   }),
   item({ date: "2026-09-30", amount: "-56.53", description: "STAPLES 00441" }),
@@ -288,6 +390,7 @@ export const lines: InboxItemView[] = [
       kind: "match",
       confidence: 95,
       reason: "The amount matches exactly (30.00). Same date.",
+      ...withEntry("jn_acme_0923"),
     },
   }),
 ];
@@ -458,7 +561,10 @@ export function detailOf(
           confidence: row.suggestion.confidence,
           reasons: [row.suggestion.reason, "Booked to 5000 Software and subscriptions"],
           ...(row.suggestion.kind === "match"
-            ? { matchJournalId: "source-7f2d" }
+            ? {
+                matchJournalId: row.suggestion.entry?.journalId ?? "source-7f2d",
+                ...(row.suggestion.entry ? { entry: row.suggestion.entry } : {}),
+              }
             : row.suggestion.legs
               ? { legs: row.suggestion.legs }
               : row.line.amount.startsWith("-")
@@ -528,6 +634,7 @@ export function detailOf(
                 ]
               : []),
           ],
+    ...(row.decision?.kind === "match" && row.journalId ? withMatched(row.journalId) : {}),
     ...extra,
   };
 }
@@ -556,3 +663,52 @@ export const stripeAccountChoices: AccountChoiceItem[] = [
   ...accountChoices,
   { key: "provider:stripe", label: "Stripe" },
 ];
+
+/** Transactions for finding a match by hand, built last so the ids of the others do not move: a deposit
+ * nothing was suggested for (two entries for its amount were typed in by hand, neither close enough in date
+ * to be suggested), a check written six weeks before it cleared, and a deposit already matched. */
+export const matchLines: InboxItemView[] = [
+  item({ date: "2026-09-30", amount: "2450.00", description: "MOBILE DEPOSIT" }),
+  item({ date: "2026-09-29", amount: "-640.00", description: "CHECK 1042" }),
+  item({
+    date: "2026-09-10",
+    amount: "850.00",
+    description: "ACH CREDIT BLUE HERON STUDIO",
+    status: "posted",
+    extra: {
+      journalId: "jn_heron_1046",
+      decision: { kind: "match", by: "owner", at: "2026-10-03T19:10:00.000Z", principal: "owner" },
+    },
+  }),
+];
+
+/** Finding a match by hand over the entries above, as the service would: the transaction's account and
+ * amount, not linked to another transaction, the search and the dates, the closest first. */
+export function findEntries(
+  row: InboxItemView | undefined,
+  query: InboxMatchQuery,
+): readonly InboxEntryView[] {
+  if (!row) return [];
+  const text = query.text.trim().toLowerCase();
+  const days = (date: string) =>
+    Math.abs(Date.parse(`${date}T00:00:00Z`) - Date.parse(`${row.line.date}T00:00:00Z`)) /
+    86_400_000;
+  const linked = new Set(
+    [...lines, ...matchLines].flatMap((other) =>
+      other.status === "posted" && other.journalId ? [other.journalId] : [],
+    ),
+  );
+  return bookEntries
+    .filter(
+      (entry) =>
+        entry.amount === row.line.amount &&
+        !linked.has(entry.journalId) &&
+        (query.from === undefined || entry.date >= query.from) &&
+        (query.to === undefined || entry.date <= query.to) &&
+        (text === "" ||
+          `${entry.payee ?? ""} ${entry.description} ${entry.reference ?? ""}`
+            .toLowerCase()
+            .includes(text)),
+    )
+    .sort((left, right) => days(left.date) - days(right.date));
+}

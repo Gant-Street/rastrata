@@ -195,7 +195,7 @@ export const safetySchema: SliceSchema = {
   operations: [
     operation(
       "backup.status",
-      "Summarize the safety of the book: the newest backup, the newest verified backup, the last restore drill, automatic backup state, any job running now and plain warnings (never backed up, never verified, stale, failed). Read this before closing a period or making a large change.",
+      "Summarize the safety of the book: the newest backup, the newest verified backup, the last restore drill, automatic backup state, any job running now and plain warnings (never backed up, never verified, stale, failed). Backups run on their own, and nothing waits on one: a close or an import never needs a backup first.",
       "read",
       "Empty",
       false,

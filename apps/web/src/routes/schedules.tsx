@@ -75,7 +75,10 @@ export function SchedulesPage() {
   const [createInitial, setCreateInitial] = createSignal<
     Partial<ScheduleCreateFormValues> | undefined
   >(initialCreate);
-  const [selectedId, setSelectedId] = createSignal<string | null>(null);
+  // A link to one schedule (from the payees report, say) opens it.
+  const [selectedId, setSelectedId] = createSignal<string | null>(
+    new URLSearchParams(window.location.search).get("schedule"),
+  );
   const [detail, setDetail] = createSignal<ScheduleDetailView | null>(null);
   const [preview, setPreview] = createSignal<SchedulePreviewView | null>(null);
   const [busy, setBusy] = createSignal(false);

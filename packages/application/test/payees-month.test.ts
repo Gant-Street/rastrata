@@ -33,6 +33,8 @@ function placesAdd(report: Json): { income: bigint; expenses: bigint } {
   take(report.ambiguousRest);
   take(report.noPayee.byHand);
   take(report.noPayee.noBankText);
+  for (const made of report.noPayee.madeByBooks) take(made);
+  take(report.noPayee.madeByBooksRest);
   return { income, expenses };
 }
 
@@ -232,6 +234,16 @@ describe("the report", () => {
     expect(second.rows).toHaveLength(1);
     expect(first.rows[0].payeeId).not.toBe(second.rows[0].payeeId);
     expect(report.unnamedRest.groups).toBe(0);
+    // The texts not named yet are paged too, a hundred to a page: past the last there are none, and
+    // what is not on the page is added up.
+    expect(report).toMatchObject({ unnamedPage: 1, unnamedPageSize: 100 });
+    const beyond = await d.ok("payees.totals", { ...MARCH, unnamedPage: 2 });
+    expect(beyond.unnamed).toEqual([]);
+    expect(beyond.unnamedPage).toBe(2);
+    expect(beyond.unnamedRest).toEqual({
+      groups: beyond.unnamedCount,
+      ...beyond.tieOut.places.unnamed,
+    });
   });
 
   test("by month, every payee and every month adds up to that month's profit and loss", async () => {
@@ -494,5 +506,32 @@ describe("the file", () => {
       (await d.call("payees.export", { ...MARCH, file: "transactions", payeeId: "pay_nope" }))
         .status,
     ).toBe(404);
+  });
+});
+
+describe("a check", () => {
+  test("is a row of its own, and naming its payee sets it on the check, not on words", async () => {
+    const report = await d.ok("payees.totals", MARCH);
+    const check = report.unnamed.find((g: Json) => g.text === "CHECK 1041");
+    expect(check).toMatchObject({
+      check: true,
+      suggestedWords: "",
+      spent: "600.00",
+      transactions: 1,
+    });
+    expect(check.key).toBe(`check 1041 ${check.journalId}`);
+    const detail = await d.ok("payees.get", { unnamed: check.key, ...MARCH });
+    expect(detail.transactions.map((t: Json) => t.journalId)).toEqual([check.journalId]);
+    // The payee is made with a name and no words, and given the check.
+    const saved = await d.ok("payees.save", { name: "J. Smith", words: [] });
+    await d.ok("entries.annotate", { journalId: check.journalId, payeeId: saved.payee.id });
+    const after = await d.ok("payees.totals", MARCH);
+    expect(after.rows.find((r: Json) => r.name === "J. Smith")).toMatchObject({
+      payeeId: saved.payee.id,
+      spent: "600.00",
+      transactions: 1,
+    });
+    expect(after.unnamed.some((g: Json) => g.text === "CHECK 1041")).toBe(false);
+    expect(after.tieOut.matches).toBe(true);
   });
 });

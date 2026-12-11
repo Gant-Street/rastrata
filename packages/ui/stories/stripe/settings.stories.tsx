@@ -1,147 +1,100 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { StripeSettingsForm } from "../../src";
 import {
-  accounts,
   arabicAccounts,
-  chosenValues,
-  emptyValues,
   rolesChosen,
   rolesFromChart,
-  rolesTrouble,
-  rolesUntagged,
-  savedValues,
+  rolesMade,
+  rolesTroubleMade,
 } from "./fixtures";
-import { Frame } from "./frame";
+import { Block, changeOne, StripePage } from "./page";
 
+/** The states the account questions used to have, now shown and never asked: the connected block with its fold open,
+ * where each kind of Stripe money goes in the books. Rastrata uses the accounts the chart names and makes the ones it
+ * lacks, with plain names. These keep the ids of the old form so the two can be compared. */
 const meta = {
   title: "Lanes/Stripe/Settings form",
-  parameters: { layout: "padded", a11y: { test: "error" } },
+  parameters: { layout: "fullscreen", a11y: { test: "error" } },
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const SettingsFromChartKeys: Story = {
-  name: "Settings: first time, every account found from the chart's role keys",
+  name: "Every account found from the chart",
   render: () => (
-    <Frame>
-      <StripeSettingsForm
-        accounts={accounts}
-        initial={emptyValues}
-        roles={rolesFromChart}
-        onSubmit={() => undefined}
-      />
-    </Frame>
+    <StripePage connected>
+      <Block roles={rolesFromChart} open />
+    </StripePage>
   ),
 };
 export const SettingsUntagged: Story = {
-  name: "Settings: a chart with no role keys, nothing found",
+  name: "A chart with no Stripe accounts: the ones needed are made",
   render: () => (
-    <Frame>
-      <StripeSettingsForm
-        accounts={accounts}
-        initial={emptyValues}
-        roles={rolesUntagged}
-        onSubmit={() => undefined}
-      />
-    </Frame>
+    <StripePage connected>
+      <Block roles={rolesMade} open />
+    </StripePage>
   ),
 };
 export const SettingsAmbiguousAndUnusable: Story = {
-  name: "Settings: two accounts carry one key, and one key is on the wrong kind of account",
+  name: "Two accounts could be Sales: a new one is made rather than a guess",
   render: () => (
-    <Frame>
-      <StripeSettingsForm
-        accounts={accounts}
-        initial={savedValues}
-        roles={rolesTrouble}
-        onSubmit={() => undefined}
-      />
-    </Frame>
+    <StripePage connected>
+      <Block roles={rolesTroubleMade} open />
+    </StripePage>
   ),
 };
 export const SettingsSaved: Story = {
-  name: "Settings: saved, with the service's notes",
+  name: "The owner chose some accounts",
   render: () => (
-    <Frame>
-      <StripeSettingsForm
-        accounts={accounts}
-        initial={chosenValues}
-        roles={rolesChosen}
-        saved
-        onSubmit={() => undefined}
-      />
-    </Frame>
+    <StripePage connected>
+      <Block roles={rolesChosen} open />
+    </StripePage>
   ),
 };
 export const SettingsWithErrors: Story = {
-  name: "Settings: errors in a summary that links to each field",
+  name: "A change refused",
   render: () => (
-    <Frame>
-      <StripeSettingsForm
-        accounts={accounts}
-        initial={{ ...savedValues, syncFrom: "", mapping: { "stripe.fees": "2500" } }}
-        roles={rolesFromChart}
+    <StripePage connected>
+      <Block
+        open
         errors={{
-          mapping: { "stripe.fees": "Stripe fees must be an expense account; 2500 is liability." },
-          syncFrom: "Enter the first day as a date.",
-          form: "The settings could not be saved. Your books have not been changed.",
+          "stripe.fees":
+            "Stripe fees go into an expense account. 2500 Sales tax payable is a liability.",
         }}
-        onSubmit={() => undefined}
       />
-    </Frame>
+    </StripePage>
   ),
+  play: async ({ canvasElement }) => changeOne(canvasElement, "Stripe fees"),
 };
 export const SettingsFirstDayLocked: Story = {
-  name: "Settings: first day fixed once lines are imported",
+  name: "The first day is changed from the page's menu, not here",
   render: () => (
-    <Frame>
-      <StripeSettingsForm
-        accounts={accounts}
-        initial={savedValues}
-        roles={rolesFromChart}
-        startLocked
-        onSubmit={() => undefined}
-      />
-    </Frame>
+    <StripePage connected>
+      <Block open />
+    </StripePage>
   ),
 };
 export const SettingsSaving: Story = {
-  name: "Settings: saving",
+  name: "A change being saved",
   render: () => (
-    <Frame>
-      <StripeSettingsForm
-        accounts={accounts}
-        initial={chosenValues}
-        roles={rolesChosen}
-        pending
-        onSubmit={() => undefined}
-      />
-    </Frame>
+    <StripePage connected>
+      <Block open saving="stripe.fees" />
+    </StripePage>
   ),
+  play: async ({ canvasElement }) => changeOne(canvasElement, "Stripe fees"),
 };
 export const SettingsSalesTaxOff: Story = {
-  name: "Settings: sales tax not split, so no tax account is needed",
+  name: "Sales tax not split from sales, so it has no row",
   render: () => (
-    <Frame>
-      <StripeSettingsForm
-        accounts={accounts}
-        initial={{ ...savedValues, salesTax: "none" }}
-        roles={rolesUntagged.map((r) => (r.role === "tax.sales" ? { ...r, required: false } : r))}
-        onSubmit={() => undefined}
-      />
-    </Frame>
+    <StripePage connected>
+      <Block open salesTax="none" />
+    </StripePage>
   ),
 };
 export const SettingsRightToLeft: Story = {
-  name: "Settings: right to left, account names isolated",
+  name: "Right to left, account names isolated",
   render: () => (
-    <Frame dir="rtl">
-      <StripeSettingsForm
-        accounts={arabicAccounts}
-        initial={savedValues}
-        roles={rolesFromChart}
-        onSubmit={() => undefined}
-      />
-    </Frame>
+    <StripePage connected dir="rtl">
+      <Block open accounts={arabicAccounts} />
+    </StripePage>
   ),
 };

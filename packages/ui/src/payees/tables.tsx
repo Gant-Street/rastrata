@@ -5,6 +5,7 @@ import { Money } from "../money";
 import { Status } from "../notice";
 import type {
   PayeeAmbiguousView,
+  PayeeMadeView,
   PayeeRowView,
   PayeeSubject,
   PayeeTallyView,
@@ -201,6 +202,7 @@ export function UnnamedTable(props: {
             key: row.key,
             label: row.text,
             suggestedWords: row.suggestedWords,
+            ...(row.check ? { check: true } : {}),
           })
         }
       />
@@ -301,40 +303,54 @@ export function AmbiguousTable(props: {
   );
 }
 
-/** The two kinds of entry that have no payee to name. */
+/** The entries that have no payee to name: what the books made on their own, one row for each schedule that
+ * made them and called by its name; what a person typed in themselves; and what a bank sent with no name.
+ * None of them is bank text, so none offers to name a payee. */
 export function NoPayeeTable(props: {
   byHand: PayeeTallyView;
   noBankText: PayeeTallyView;
+  madeByBooks: readonly PayeeMadeView[];
   onOpen: (subject: PayeeSubject) => void;
 }): JSX.Element {
-  const rows = () =>
+  const rows = (): {
+    name: string;
+    note: string;
+    tally: PayeeTallyView;
+    subject: PayeeSubject;
+  }[] =>
     [
+      ...props.madeByBooks.map((made) => {
+        const name = made.scheduleId === null || made.name === "" ? words.madeOther : made.name;
+        return {
+          name,
+          note: words.madeNote(made.kind),
+          tally: made,
+          subject: { kind: "made_by_books", scheduleId: made.scheduleId, label: name } as const,
+        };
+      }),
       {
-        why: "by_hand" as const,
         name: words.byHandName,
         note: words.byHandNote,
         tally: props.byHand,
+        subject: { kind: "no_payee", why: "by_hand", label: words.byHandName } as const,
       },
       {
-        why: "no_bank_text" as const,
         name: words.noBankTextName,
         note: words.noBankTextNote,
         tally: props.noBankText,
+        subject: { kind: "no_payee", why: "no_bank_text", label: words.noBankTextName } as const,
       },
     ].filter((row) => row.tally.transactions > 0);
   return (
     <Scroll label={words.noPayeeTitle}>
       <table class="rt-table rt-payees-table rt-payees-nopayee">
         <caption class="rt-sr-only">{words.noPayeeTitle}</caption>
-        <Head first={words.columnKind} action />
+        <Head first={words.columnEntries} action />
         <tbody>
           <For each={rows()}>
             {(row) => {
               const open = () => (
-                <SeeTransactions
-                  text={row.name}
-                  onClick={() => props.onOpen({ kind: "no_payee", why: row.why, label: row.name })}
-                />
+                <SeeTransactions text={row.name} onClick={() => props.onOpen(row.subject)} />
               );
               return (
                 <tr>

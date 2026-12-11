@@ -1,6 +1,8 @@
 import { ApplicationError } from "../../errors.ts";
 import { addDays, isDate, isTimeZone } from "../../stripe/dates.ts";
 import {
+  EAGER_ROLES,
+  NEW_ACCOUNT_NAMES,
   ROLE_KINDS,
   ROLE_LABELS,
   STRIPE_ROLES,
@@ -85,25 +87,24 @@ export function serialiseSettings(settings: StripeSettings): string {
   });
 }
 
-/** The roles an import cannot run without. The sales tax account is needed only when tax is split;
- * the adjustments account is optional (without it, a payout that contains adjustments is shown but
- * not proposed). */
-export function requiredRoles(settings: Pick<StripeSettings, "salesTax">): readonly StripeRole[] {
-  return STRIPE_ROLES.filter((role) => {
-    if (role === "stripe.adjustments") return false;
-    if (role === "tax.sales") return settings.salesTax === "stripe";
-    return true;
-  });
+/** The roles an import cannot run without: every payout books them. When the chart names no account for one,
+ * Rastrata makes it the first time it reads Stripe, so a person is never asked. Sales tax, disputes and other
+ * adjustments are made when a payout first needs them, and refunds go where sales go, so none of those is needed
+ * before a reading. */
+export function requiredRoles(): readonly StripeRole[] {
+  return EAGER_ROLES;
 }
 
 /** How a role came to have an account, or why it has none:
- *  - `chosen`: the owner picked the account in Settings.
- *  - `tagged`: the owner picked none, and exactly one open account carries the role key.
- *  - `missing`: none picked and no open account carries the key.
- *  - `ambiguous`: none picked and more than one open account carries the key.
- *  - `unusable`: an account is named (picked, or the only one tagged) but cannot be used: it is
- *    closed, no longer in the chart, or the wrong kind of account. */
-export type RoleState = "chosen" | "tagged" | "missing" | "ambiguous" | "unusable";
+ *  - `chosen`: in the Stripe settings, by the owner or by Rastrata when it made the account.
+ *  - `tagged`: none chosen, and exactly one open account carries the role key.
+ *  - `default`: Refunds alone. None chosen and no account carries its key, so refunds go where sales go.
+ *  - `missing`: none chosen and no open account carries the key. Rastrata makes one when it is first needed.
+ *  - `ambiguous`: none chosen and more than one open account carries the key. Rastrata makes its own rather than guess.
+ *  - `unusable`: an account is named (chosen, or the only one tagged) but cannot be used: it is closed, no longer in
+ *    the chart, or the wrong kind of account. When the account was closed or taken out of the chart (`removed`),
+ *    that is the one thing the owner is asked; otherwise Rastrata makes its own. */
+export type RoleState = "chosen" | "tagged" | "default" | "missing" | "ambiguous" | "unusable";
 
 export interface RoleResolution {
   readonly role: StripeRole;
@@ -111,8 +112,11 @@ export interface RoleResolution {
   readonly state: RoleState;
   readonly accountId: string | null;
   readonly code: string | null;
-  /** What is wrong and what to do about it; null when the role has its account. */
+  /** What is wrong and what happens about it; null when the role has its account. */
   readonly problem: string | null;
+  /** The account the role used was closed or taken out of the chart. Rastrata does not replace it by itself: the
+   * owner chooses where that money goes now. */
+  readonly removed: boolean;
 }
 
 /** The role key an account carries on a date (the chart's tag, versioned by effective date). */
@@ -130,9 +134,15 @@ const kindsOf = (role: StripeRole): string => {
   return `${/^[aeiou]/.test(kinds[0] ?? "") ? "an" : "a"} ${kinds.join(" or ")} account`;
 };
 
-/** Which chart account each Stripe role uses on `asOf`: the one the owner chose, else the one open
- * account that carries the role key on that date, never one guessed from a name or a code. A
- * journal is dated, so the date it is booked on decides which tag applies. */
+/** When Rastrata makes the account a role lacks, in words for the end of a sentence. */
+const whenMade = (role: StripeRole): string =>
+  (EAGER_ROLES as readonly StripeRole[]).includes(role)
+    ? "the first time it reads Stripe"
+    : "the first time a payout needs it";
+
+/** Which chart account each Stripe role uses on `asOf`: the one in the Stripe settings, else the one open account
+ * that carries the role key on that date, never one guessed from a name or a code. Refunds with neither go where
+ * sales go. A journal is dated, so the date it is booked on decides which tag applies. */
 export function resolveRoles(
   settings: Pick<StripeSettings, "mapping" | "salesTax">,
   chart: readonly ChartAccount[],
@@ -140,23 +150,30 @@ export function resolveRoles(
   asOf: string,
 ): RoleResolution[] {
   const byId = new Map(chart.map((a) => [a.id, a]));
-  const required = new Set(requiredRoles(settings));
+  const required = new Set(requiredRoles());
   const holders = new Map<string, ChartAccount[]>();
+  const closedHolders = new Map<string, ChartAccount[]>();
   for (const account of chart) {
-    if (!openOn(account, asOf)) continue;
     const key = roleKeyOf(account.id, asOf);
-    if (key !== undefined && isStripeRole(key))
-      holders.set(key, [...(holders.get(key) ?? []), account]);
+    if (key === undefined || !isStripeRole(key)) continue;
+    const into = openOn(account, asOf) ? holders : closedHolders;
+    into.set(key, [...(into.get(key) ?? []), account]);
   }
   const first = STRIPE_ROLES.map((role): RoleResolution => {
     const label = ROLE_LABELS[role];
-    const base = { role, required: required.has(role) };
-    const unusable = (account: ChartAccount | null, problem: string): RoleResolution => ({
+    const base = { role, required: required.has(role), removed: false };
+    const made = `Rastrata makes an account named ${NEW_ACCOUNT_NAMES[role]} ${whenMade(role)}.`;
+    const unusable = (
+      account: ChartAccount | null,
+      problem: string,
+      removed = false,
+    ): RoleResolution => ({
       ...base,
       state: "unusable",
       accountId: null,
       code: account?.code ?? null,
       problem,
+      removed,
     });
     const wrongKind = (account: ChartAccount): string | null =>
       (ROLE_KINDS[role] as readonly string[]).includes(account.role)
@@ -170,11 +187,13 @@ export function resolveRoles(
         return unusable(
           null,
           `The account chosen for ${label} is no longer in the chart. Choose another account.`,
+          true,
         );
       if (!openOn(account, asOf))
         return unusable(
           account,
           `Account ${account.code}, chosen for ${label}, is closed. Choose another account.`,
+          true,
         );
       const wrong = wrongKind(account);
       if (wrong) return unusable(account, `${wrong} Choose another account.`);
@@ -182,59 +201,99 @@ export function resolveRoles(
     }
     const tagged = holders.get(role) ?? [];
     const [only] = tagged;
-    if (!only)
+    if (!only) {
+      const [closed] = closedHolders.get(role) ?? [];
+      if (closed)
+        return unusable(
+          closed,
+          `Account ${closed.code}, which carries the role key for ${label}, is closed. Choose another account.`,
+          true,
+        );
       return {
         ...base,
         state: "missing",
         accountId: null,
         code: null,
-        problem: `No account is chosen for ${label}. Choose one in Stripe settings or assign that role in your chart of accounts.`,
+        problem: `No account in the chart carries the role key for ${label}. ${role === "refunds" ? "Refunds go where sales go." : made}`,
       };
+    }
     if (tagged.length > 1)
       return {
         ...base,
         state: "ambiguous",
         accountId: null,
         code: null,
-        problem: `Accounts ${codes(tagged)} are all assigned to ${label}, so Rastrata cannot tell which to use. Choose one in Stripe settings or keep the role on a single account.`,
+        problem: `Accounts ${codes(tagged)} are all assigned to ${label}, so Rastrata cannot tell which to use. ${role === "refunds" ? "Refunds go where sales go." : `Rather than guess, ${made}`}`,
       };
     const wrong = wrongKind(only);
     if (wrong)
-      return unusable(
-        only,
-        `${wrong} Choose another account in Stripe settings, or reassign it in your chart of accounts.`,
-      );
+      return unusable(only, `${wrong} ${role === "refunds" ? "Refunds go where sales go." : made}`);
     return { ...base, state: "tagged", accountId: only.id, code: only.code, problem: null };
   });
   // The Stripe balance is its own account: nothing else Stripe books to may be the same one.
   const balance = first.find((r) => r.role === "stripe.balance" && isResolved(r));
-  if (!balance) return first;
-  return first.map((r) =>
-    r.role !== "stripe.balance" && isResolved(r) && r.accountId === balance.accountId
+  const separate = !balance
+    ? first
+    : first.map((r) =>
+        r.role !== "stripe.balance" && isResolved(r) && r.accountId === balance.accountId
+          ? {
+              ...r,
+              state: "unusable" as const,
+              accountId: null,
+              problem: `${ROLE_LABELS[r.role]} cannot use account ${r.code}: it is the Stripe balance. ${
+                r.state === "chosen"
+                  ? "Choose another account."
+                  : r.role === "refunds"
+                    ? "Refunds go where sales go."
+                    : `Rastrata makes an account named ${NEW_ACCOUNT_NAMES[r.role]} ${whenMade(r.role)}.`
+              }`,
+            }
+          : r,
+      );
+  // Refunds with no account of their own (none chosen, and none or no usable one tagged) go where sales go: a
+  // refund is a sale given back. An account chosen for them that cannot be used is said, never folded into sales.
+  const sales = separate.find((r) => r.role === "revenue.sales");
+  const refundsChosen = settings.mapping.some((m) => m.role === "refunds");
+  return separate.map((r) =>
+    r.role === "refunds" &&
+    !refundsChosen &&
+    !isResolved(r) &&
+    !r.removed &&
+    sales &&
+    isResolved(sales)
       ? {
           ...r,
-          state: "unusable" as const,
-          accountId: null,
-          problem: `${ROLE_LABELS[r.role]} cannot use account ${r.code}: it is the Stripe balance. Choose another account here, or move the role key.`,
+          state: "default" as const,
+          accountId: sales.accountId,
+          code: sales.code,
+          problem: null,
         }
       : r,
   );
 }
 
-/** What the owner chose must work. A choice that cannot is refused when it is made; what the chart's
- * role keys give is only reported, because the owner can fix it in the chart. */
+/** What the owner chose must work. A choice that cannot is refused when it is made; what the chart's role keys give
+ * is only reported, and Rastrata makes its own account instead. Only the choices this request makes or changes are
+ * checked: one made earlier whose account has since been closed is the question the screen asks, not a reason to
+ * refuse a change to another role. */
 export function rejectUnusableChoices(
   settings: Pick<StripeSettings, "mapping">,
   roles: readonly RoleResolution[],
+  before: Pick<StripeSettings, "mapping"> = { mapping: [] },
 ): void {
   for (const role of roles) {
     if (role.state !== "unusable" || !role.problem) continue;
-    if (settings.mapping.some((m) => m.role === role.role)) invalid(role.problem, "input.mapping");
+    const chosen = settings.mapping.find((m) => m.role === role.role);
+    if (!chosen) continue;
+    const kept = before.mapping.some(
+      (m) => m.role === chosen.role && m.accountId === chosen.accountId,
+    );
+    if (!kept) invalid(role.problem, "input.mapping");
   }
 }
 
 export const isResolved = (r: RoleResolution): boolean =>
-  r.state === "chosen" || r.state === "tagged";
+  r.state === "chosen" || r.state === "tagged" || r.state === "default";
 
 /** Every role an import cannot run without has its account. */
 export const isReady = (roles: readonly RoleResolution[]): boolean =>
@@ -243,6 +302,18 @@ export const isReady = (roles: readonly RoleResolution[]): boolean =>
 /** The required roles that still lack an account. */
 export const unresolvedRoles = (roles: readonly RoleResolution[]): RoleResolution[] =>
   roles.filter((r) => r.required && !isResolved(r));
+
+/** The roles whose account was closed or taken out of the chart: the one thing the owner is asked. */
+export const removedRoles = (roles: readonly RoleResolution[]): RoleResolution[] =>
+  roles.filter((r) => r.removed);
+
+/** The roles of `among` that have no account Rastrata may use and are not waiting for the owner: the accounts it
+ * makes. */
+export const rolesToMake = (
+  roles: readonly RoleResolution[],
+  among: readonly StripeRole[],
+): StripeRole[] =>
+  roles.filter((r) => among.includes(r.role) && !isResolved(r) && !r.removed).map((r) => r.role);
 
 export function accountOf(roles: readonly RoleResolution[], role: StripeRole): string | null {
   const found = roles.find((r) => r.role === role);
@@ -259,10 +330,13 @@ function invalid(message: string, path?: string): never {
 }
 
 /** Check a mapping against the chart: each account exists and is open, is of a kind the role can
- * use, and the accounts that must differ do. Messages name accounts by code, never by name. */
+ * use, and the accounts that must differ do. Messages name accounts by code, never by name. An entry that is
+ * already saved as it is (`before`) is kept without the check: an account closed since is asked about on the
+ * screen, and is no reason to refuse a change to another role. */
 export function validateMapping(
   mapping: readonly RoleAccount[],
   chart: readonly ChartAccount[],
+  before: readonly RoleAccount[] = [],
 ): void {
   const byId = new Map(chart.map((a) => [a.id, a]));
   const seen = new Set<string>();
@@ -271,6 +345,7 @@ export function validateMapping(
       invalid(`${String(entry.role)} is not a Stripe role.`, "input.mapping");
     if (seen.has(entry.role)) invalid(`${entry.role} is mapped twice.`, "input.mapping");
     seen.add(entry.role);
+    if (before.some((m) => m.role === entry.role && m.accountId === entry.accountId)) continue;
     const account = byId.get(entry.accountId);
     if (!account)
       invalid(
@@ -320,6 +395,6 @@ export function applyConfigure(
       "The time zone must be a valid IANA time zone, such as America/Denver or UTC.",
       "input.timeZone",
     );
-  validateMapping(next.mapping, chart);
+  validateMapping(next.mapping, chart, current.mapping);
   return next;
 }

@@ -6,24 +6,28 @@ import type {
   StripeRoleKey,
   StripeRoleView,
   StripeRun,
-  StripeSettingsValues,
 } from "../../src";
 
 /** Invented data for the Stripe stories: a fictional business. Nothing here is real and no key is
  * present anywhere; the key information is only the description Rastrata is allowed to show. */
 
 export const accounts: readonly StripeAccountOption[] = [
-  { value: "1000", label: "1000 · Checking", kind: "asset", closed: false },
-  { value: "1100", label: "1100 · Stripe balance", kind: "asset", closed: false },
-  { value: "1110", label: "1110 · Stripe payouts in transit", kind: "asset", closed: false },
-  { value: "2500", label: "2500 · Sales tax payable", kind: "liability", closed: false },
-  { value: "4000", label: "4000 · Sales", kind: "income", closed: false },
-  { value: "4010", label: "4010 · Other sales", kind: "income", closed: false },
-  { value: "4100", label: "4100 · Returns and allowances", kind: "income", closed: false },
-  { value: "6025", label: "6025 · Stripe fees", kind: "expense", closed: false },
-  { value: "6026", label: "6026 · Chargebacks and disputes", kind: "expense", closed: false },
-  { value: "6040", label: "6040 · Other Stripe adjustments", kind: "expense", closed: false },
-  { value: "6030", label: "6030 · Old payment fees", kind: "expense", closed: true },
+  { value: "1000", label: "1000 Checking", kind: "asset", closed: false },
+  { value: "1100", label: "1100 Stripe balance", kind: "asset", closed: false },
+  { value: "1110", label: "1110 Stripe payouts in transit", kind: "asset", closed: false },
+  { value: "2500", label: "2500 Sales tax payable", kind: "liability", closed: false },
+  { value: "4000", label: "4000 Sales", kind: "income", closed: false },
+  { value: "4010", label: "4010 Other sales", kind: "income", closed: false },
+  { value: "4100", label: "4100 Returns and allowances", kind: "income", closed: false },
+  { value: "6025", label: "6025 Stripe fees", kind: "expense", closed: false },
+  { value: "6026", label: "6026 Chargebacks and disputes", kind: "expense", closed: false },
+  { value: "6040", label: "6040 Other Stripe adjustments", kind: "expense", closed: false },
+  { value: "6030", label: "6030 Old payment fees", kind: "expense", closed: true },
+  // What Rastrata makes where the chart has no account, with plain names.
+  { value: "1120", label: "1120 Stripe", kind: "asset", closed: false },
+  { value: "1130", label: "1130 Stripe payouts on the way", kind: "asset", closed: false },
+  { value: "4050", label: "4050 Stripe sales", kind: "income", closed: false },
+  { value: "6050", label: "6050 Stripe fees", kind: "expense", closed: false },
 ];
 
 /** The accounts the chart's role keys name, as the online business template tags them. */
@@ -118,28 +122,50 @@ export const rolesTrouble: readonly StripeRoleView[] = ALL_ROLES.map((role) =>
         : view(role, "tagged", taggedAccounts[role] ?? null),
 );
 
-export const emptyValues: StripeSettingsValues = {
-  mapping: {},
-  syncFrom: "2026-01-01",
-  timeZone: "UTC",
-  salesTax: "stripe",
-  overlapDays: "3",
-  matchWindowDays: "2",
-};
+/** A chart with no Stripe accounts, once connected: Rastrata made the four it needs from the first payout, with plain
+ * names, and makes the others (sales tax, refunds, disputes, other adjustments) the first time Stripe needs each. */
+export const rolesMade: readonly StripeRoleView[] = ALL_ROLES.map((role) => {
+  const made: Partial<Record<StripeRoleKey, string>> = {
+    "stripe.balance": "1120",
+    "payouts.in-transit": "1130",
+    "revenue.sales": "4050",
+    "stripe.fees": "6050",
+  };
+  const id = made[role];
+  return id ? view(role, "chosen", id) : view(role, "missing", null);
+});
 
-export const savedValues: StripeSettingsValues = {
-  ...emptyValues,
-  timeZone: "America/Denver",
-};
+/** Two accounts could each be Sales, and the sales tax account was the wrong kind: Rastrata does not guess, it makes a
+ * plainly named account for each, and asks nothing. */
+export const rolesTroubleMade: readonly StripeRoleView[] = ALL_ROLES.map((role) =>
+  role === "revenue.sales"
+    ? view(role, "chosen", "4050")
+    : role === "tax.sales"
+      ? view(role, "missing", null)
+      : role === "stripe.adjustments"
+        ? view(role, "missing", null)
+        : view(role, "tagged", taggedAccounts[role] ?? null),
+);
 
-export const chosenValues: StripeSettingsValues = {
-  ...savedValues,
-  mapping: { "stripe.fees": "6025", "stripe.adjustments": "6040" },
-};
+/** The account Stripe fees went into was deleted: the one case that asks. */
+export const rolesRemoved: readonly StripeRoleView[] = rolesFromChart.map((r) =>
+  r.role === "stripe.fees"
+    ? {
+        ...r,
+        state: "unusable",
+        accountId: null,
+        code: null,
+        removed: true,
+        problem:
+          "The account chosen for Stripe fees is no longer in the chart. Choose another account.",
+      }
+    : r,
+);
 
 export const keyFound: StripeKeyInfo = {
   present: true,
   source: "environment",
+  ending: "4f2a",
   mode: "live",
   restricted: true,
   problem: null,
@@ -188,7 +214,7 @@ const run = (over: Partial<StripeRun>): StripeRun => ({
   errorMessage: null,
   notes: [
     "18 payouts booked, each as one entry waiting in the Inbox with its transactions as evidence.",
-    "1 movement Rastrata does not book by itself (an adjustment, a top-up, a reserve) is inside payouts. Choose an adjustments account in the settings so those payouts can be proposed.",
+    "1 movement Stripe made that is not a sale, a refund, a dispute or a fee (an adjustment, a top-up, a reserve) is inside payouts, booked to other Stripe adjustments.",
     "9 charges had no sales tax figure from Stripe (not paid through Checkout or an invoice), so all of them were booked as sales.",
   ],
   ...over,
@@ -383,5 +409,5 @@ export const longPayout: StripePayoutView = payout(99, {
 });
 
 export const arabicAccounts: readonly StripeAccountOption[] = accounts.map((a, i) =>
-  i === 4 ? { ...a, label: "4000 · المبيعات عبر الإنترنت" } : a,
+  i === 4 ? { ...a, label: "4000 المبيعات عبر الإنترنت" } : a,
 );

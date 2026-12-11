@@ -7,32 +7,101 @@ import { UiLink } from "../kit/link";
 import { Notice } from "../notice";
 import { Pager } from "../pager";
 import { PageSkeleton } from "../skeleton";
-import { whoWrote } from "./logic";
+import { whatChanged, whoWrote } from "./logic";
 import { Figure } from "./tables";
-import type { PayeeDetailData, PayeeRefView, PayeeSubject, PayeeTransactionView } from "./types";
+import type {
+  PayeeDetailData,
+  PayeeRefView,
+  PayeeSubject,
+  PayeeTransactionView,
+  PayeeVersionView,
+} from "./types";
 import { words } from "./words";
 import { scrollEdges } from "../scroll-edges";
 
-/** One transaction's text and where it came from, with its account. The text is what the bank wrote, shown
- * as the text it is. */
-function What(props: { row: PayeeTransactionView; showKey: boolean }): JSX.Element {
+/** The link to one transaction's entry, by its date. A plain click opens the entry beside the sheet when the
+ * page can; a click that asks for a new tab or window goes to the entry's own address. */
+function EntryLink(props: {
+  row: PayeeTransactionView;
+  href: string;
+  onOpen?: ((row: PayeeTransactionView) => void) | undefined;
+}): JSX.Element {
+  return (
+    <UiLink
+      href={props.href}
+      aria-label={words.openEntryFor(props.row.date, props.row.text || words.noText)}
+      onClick={(event) => {
+        if (
+          !props.onOpen ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey ||
+          event.button !== 0
+        )
+          return;
+        event.preventDefault();
+        props.onOpen(props.row);
+      }}
+    >
+      {formatDate(props.row.date)}
+    </UiLink>
+  );
+}
+
+/** One transaction's description and its account, and on a narrow screen its date beside the account, so the
+ * description has the width and a row is two lines, not seven. The text is shown as the text it is. */
+function What(props: {
+  row: PayeeTransactionView;
+  showKey: boolean;
+  href: string;
+  onOpen?: ((row: PayeeTransactionView) => void) | undefined;
+}): JSX.Element {
   return (
     <>
       <span class="rt-payees-text">{props.row.text === "" ? words.noText : props.row.text}</span>
-      <small>{props.row.accounts}</small>
+      <small class="rt-payees-meta">
+        <span class="rt-payees-narrow-inline">
+          <EntryLink row={props.row} href={props.href} onOpen={props.onOpen} />
+        </span>
+        <span>{props.row.accounts}</span>
+      </small>
       <Show when={props.showKey && props.row.key}>
         <small>{words.matchedWords(props.row.key ?? "")}</small>
-      </Show>
-      <Show when={props.row.textFrom === "connector"}>
-        <small>{words.textFromConnector}</small>
-      </Show>
-      <Show when={props.row.textFrom === "narration"}>
-        <small>{words.textFromNarration}</small>
       </Show>
       <Show when={props.row.reverses}>
         <small>{words.reversal}</small>
       </Show>
     </>
+  );
+}
+
+/** The changes to a payee, newest first: when, who, and what each one changed, as the rules' history says it. */
+function History(props: { history: readonly PayeeVersionView[] }): JSX.Element {
+  const newestFirst = () =>
+    props.history
+      .map((version, index) => ({ version, before: props.history[index - 1] }))
+      .reverse();
+  const who = (principal: string) => {
+    const name = whoWrote(principal);
+    return `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+  };
+  return (
+    <Details summary={words.sheetHistory}>
+      <ol class="rt-payees-history">
+        <For each={newestFirst()}>
+          {(entry) => (
+            <li>
+              <p class="rt-payees-history-head">
+                <strong>{formatInstant(entry.version.recordedAt)}</strong>
+                <span>{who(entry.version.principal)}</span>
+              </p>
+              <p class="rt-payees-text">{whatChanged(entry.version, entry.before)}</p>
+            </li>
+          )}
+        </For>
+      </ol>
+    </Details>
   );
 }
 
@@ -48,6 +117,8 @@ const titleOf = (subject: PayeeSubject, detail: PayeeDetailData | undefined): st
       return words.sheetAmbiguousTitle;
     case "no_payee":
       return subject.why === "by_hand" ? words.sheetByHandTitle : words.sheetNoBankTextTitle;
+    case "made_by_books":
+      return subject.label;
   }
 };
 
@@ -75,6 +146,8 @@ export function PayeeSheet(props: {
   onName?: (() => void) | undefined;
   /** Where the 1099 vendors are, for a payee that is one. */
   taxHref?: string | undefined;
+  /** Where a schedule is, for the entries it made. */
+  scheduleHref?: ((scheduleId: string) => string) | undefined;
   onClose: () => void;
   returnFocus?: (() => HTMLElement | null) | undefined;
 }): JSX.Element {
@@ -114,8 +187,27 @@ export function PayeeSheet(props: {
         <Show when={props.subject.kind === "unnamed" && props.onName}>
           <p class="rt-payees-sheetactions">
             <Button variant="secondary" label={words.nameThis} onClick={() => props.onName?.()} />
-            <span class="rt-hint">{words.sheetUnnamedNote}</span>
+            <Show when={props.subject.kind === "unnamed" && !props.subject.check}>
+              <span class="rt-hint">{words.sheetUnnamedNote}</span>
+            </Show>
           </p>
+        </Show>
+        <Show
+          when={
+            props.subject.kind === "made_by_books" &&
+            props.subject.scheduleId !== null &&
+            props.scheduleHref
+              ? props.scheduleHref(props.subject.scheduleId)
+              : undefined
+          }
+        >
+          {(href) => (
+            <p class="rt-payees-sheetactions">
+              <UiLink {...buttonAttrs({ variant: "secondary" })} href={href()}>
+                {words.openSchedule}
+              </UiLink>
+            </p>
+          )}
         </Show>
         <Show when={tied().length > 0 && props.onChange}>
           <p class="rt-payees-sheetactions">
@@ -203,8 +295,10 @@ export function PayeeSheet(props: {
                       <caption class="rt-sr-only">{title()}</caption>
                       <thead>
                         <tr>
-                          <th scope="col">{words.columnDate}</th>
-                          <th scope="col">{words.columnWrote}</th>
+                          <th scope="col" class="rt-payees-wide">
+                            {words.columnDate}
+                          </th>
+                          <th scope="col">{words.columnDescription}</th>
                           <th scope="col" class="rt-number">
                             {words.columnReceived}
                           </th>
@@ -217,33 +311,21 @@ export function PayeeSheet(props: {
                         <For each={detail().transactions}>
                           {(row) => (
                             <tr>
-                              <th scope="row" class="rt-payees-date">
-                                <UiLink
+                              <td class="rt-payees-date rt-payees-wide">
+                                <EntryLink
+                                  row={row}
                                   href={props.entryHref(row.journalId)}
-                                  aria-label={words.openEntryFor(
-                                    row.date,
-                                    row.text || words.noText,
-                                  )}
-                                  onClick={(event) => {
-                                    if (
-                                      !props.onOpenEntry ||
-                                      event.metaKey ||
-                                      event.ctrlKey ||
-                                      event.shiftKey ||
-                                      event.altKey ||
-                                      event.button !== 0
-                                    )
-                                      return;
-                                    event.preventDefault();
-                                    props.onOpenEntry(row);
-                                  }}
-                                >
-                                  {formatDate(row.date)}
-                                </UiLink>
-                              </th>
-                              <td>
-                                <What row={row} showKey={props.subject.kind === "payee"} />
+                                  onOpen={props.onOpenEntry}
+                                />
                               </td>
+                              <th scope="row">
+                                <What
+                                  row={row}
+                                  showKey={props.subject.kind === "payee"}
+                                  href={props.entryHref(row.journalId)}
+                                  onOpen={props.onOpenEntry}
+                                />
+                              </th>
                               <td class="rt-number">
                                 <Figure value={row.received} />
                               </td>
@@ -271,22 +353,7 @@ export function PayeeSheet(props: {
                   </div>
                 </Show>
                 <Show when={detail().history.length > 1}>
-                  <Details summary={words.sheetHistory}>
-                    <ol class="rt-payees-history">
-                      <For each={[...detail().history.slice(0, -1)].reverse()}>
-                        {(version) => (
-                          <li>
-                            {words.sheetHistoryRow(
-                              version.version,
-                              formatInstant(version.recordedAt),
-                              whoWrote(version.principal),
-                              version.name,
-                            )}
-                          </li>
-                        )}
-                      </For>
-                    </ol>
-                  </Details>
+                  <History history={detail().history} />
                 </Show>
               </>
             )}

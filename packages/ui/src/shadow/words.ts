@@ -20,60 +20,51 @@ export const words = {
   retry: "Try again",
   noAccounts: "This book has no accounts yet.",
 
-  // Step 1: the cutover date
-  stepDate: "1. Start date",
-  dateIntro:
-    "The first day that belongs in these books. The opening entry stands at the start of this day (it is dated the day before), and bank history from before it is set aside: you can still see it and bring it back.",
+  // Step one: the balances, and the start date they are for
+  stepBalances: "Balances",
+  /** What a finished first step says beside its name: how many balances, and the day the books start. */
+  saidBalances: (count: number, date: string) =>
+    `${count} ${plural(count, "account", "accounts")}, starting ${formatDate(date)}`,
+  change: "Change",
+  stepsLabel: "Opening balances, step by step",
   dateLabel: "Start date",
   dateNeeded: "Choose the start date.",
-  statementsLegend: "Accounts that have statements",
-  statementsNone:
-    "This book has no bank or card account yet. A statement you import later begins on the start date.",
-  suggestedBecause: (why: string) => `Suggested: ${why}`,
-  notSuggested: "Not suggested",
-  becauseReconciled: "you have reconciled it before",
-  becauseImported: "it has a statement import",
-  becauseCash: "it is tagged as a cash account",
-  becauseCard: "it looks like a credit card",
-  becauseStripe: "it is the Stripe balance",
-  kind: { bank: "Bank", card: "Card", stripe: "Stripe" },
-  stripeNotHere: "Stripe starts on its own first day",
-  record: "Record start date",
-  recording: "Recording…",
-  recorded: (date: string) => `Start date recorded: ${formatDate(date)}.`,
-  recordedBy: (by: string, at: string) => `Recorded by ${by} on ${formatDate(at)}.`,
-  changeDate: "Change the start date",
-  setAside: "Excluded",
-  noneSetAside: "None",
-  recordFailed: "The start date could not be recorded.",
-  sourcesCaption: "Where each statement starts",
-  source: "Source",
-  startsNow: "Starts now",
-  startsAfter: "Starts on",
-  whatHappens: "What happens",
-  notSet: "Not set",
-  actions: {
-    set: "Begins on the start date.",
-    move_later: "Moves later.",
-    move_earlier: "Moves earlier.",
-    create: "Created, so your first import begins on the start date.",
-    unchanged: "No change.",
-    managed: "Its first day is set in its own settings.",
-    unmapped: "Choose its account first.",
-  },
-  wouldExclude: (count: number) =>
-    `${count} queued ${plural(count, "transaction", "transactions")} before it will be set aside.`,
-  wouldRestore: (count: number) =>
-    `${count} ${plural(count, "transaction", "transactions")} set aside before come back.`,
-  alreadyExcluded: (count: number) =>
-    `${count} ${plural(count, "transaction is", "transactions are")} already set aside as before the start date.`,
+  /** The one line over the table: the day the balances are for, which is the day before the start date. */
+  balancesOn: (dayBefore: string) =>
+    `Enter each account's balance at the end of ${formatDate(dayBefore)}, as your statement shows it.`,
+  balancesIntro: "Enter each account's balance at the end of the day before the start date.",
+  statementsLegend: "Start these accounts on this date",
+  /** What the start date does to each source of an account's statements, one plain sentence each. */
+  effectSetAside: (count: number) =>
+    `${count} earlier ${plural(count, "transaction", "transactions")} will be set aside.`,
+  effectNothingEarlier: "Nothing earlier to set aside.",
+  effectNothingYet: "Nothing is imported yet.",
+  effectMoves: (to: string, from: string) =>
+    `Starts ${formatDate(to)} instead of ${formatDate(from)}.`,
+  effectComeBack: (count: number) =>
+    `${count} set-aside ${plural(count, "transaction comes", "transactions come")} back.`,
+  effectAlready: "Already starts on this date.",
+  effectAlreadySetAside: (count: number) =>
+    `Already starts on this date, with ${count} earlier ${plural(count, "transaction", "transactions")} set aside.`,
+  /** The name of a statement source, said only when an account has more than one. */
+  provider: (provider: string): string =>
+    provider === "csv"
+      ? "CSV file"
+      : provider === "ofx" || provider === "qfx"
+        ? "Bank file"
+        : provider === "stripe"
+          ? "Stripe"
+          : provider === "ramp"
+            ? "Ramp"
+            : "Bank connection",
+  unlinked: (count: number) =>
+    count === 1
+      ? "One imported file is not linked to an account yet, so it is left as it is."
+      : `${count} imported files are not linked to an account yet, so they are left as they are.`,
   previewing: "Working out what the date does…",
-  stripeMatches: "Stripe imports from the start date.",
+  recordFailed: "The start date could not be saved.",
 
-  // Step 2: balances
-  stepBalances: "2. Balances",
-  balancesIntro:
-    "Enter each account's balance at the end of the day before the start date, the way you read it.",
+  // The balances table
   balancesCaption: "Opening balances by account",
   account: "Account",
   balance: "Balance",
@@ -94,18 +85,13 @@ export const words = {
   showProfitLoss: "Show income and expense accounts",
   hideProfitLoss: "Hide income and expense accounts",
   entered: "Entered balances",
-  offsetRow: (name: string) => `${name} (offset, calculated)`,
-  offsetNote:
-    "The offset is worked out for you so the entry balances. It is everything the balances do not explain.",
-  offsetNone: "The balances balance on their own: no offset is needed.",
-  offsetMissing:
-    "Choose the equity account that carries the difference. Your chart has no account named for opening balances.",
-  offsetChoice: "Offset account",
-  offsetAuto: "Use the account named for opening balances",
-  offsetAmount: (side: "debit" | "credit", amount: string, account: string) =>
-    `Offset: ${amount} ${side} to ${account}.`,
+  /** The offset row: the account's name, and under it what the row is for. */
+  offsetNote: "Takes the difference, so the entry balances.",
+  offsetMissing: "The difference goes to the equity account you choose.",
+  offsetChoice: "Which equity account takes the difference?",
+  offsetPlaceholder: "Choose an account",
+  offsetNeeded: "Choose the equity account that takes the difference.",
   total: "Total",
-  totalsBalanced: "Debits and credits agree.",
   importCsv: "Import balances from a CSV file",
   importHint: "A file with a Code or Name column and a Balance, or a Debit and a Credit, column.",
   importReading: "Reading the file…",
@@ -117,57 +103,58 @@ export const words = {
   importNotText: "That file is not a CSV or text file.",
   clearAll: "Clear all balances",
 
-  // Step 3: review and post
-  stepReview: "3. Review and post",
+  // Step two: one review of the entry, and the one button that posts it
+  stepReview: "Review and post",
   reviewButton: "Review the entry",
+  reviewFailed: "The entry could not be reviewed.",
+  /** The warning about entries dated before the start date: a button to the list of them. */
+  showEarlier: "Show these entries",
   reviewing: "Reviewing…",
-  needCutover: "Record the start date first.",
   fixAmounts: (count: number) =>
     `Fix ${count} ${plural(count, "amount", "amounts")} before reviewing.`,
   nothingEntered: "Enter at least one balance to review.",
-  stale: "The balances changed after this review. Review the entry again before preparing it.",
   entryCaption: (date: string) => `Opening entry dated ${formatDate(date)}`,
   entryEmpty: "The entry has no lines yet.",
-  offsetLine: "Offset (calculated)",
-  entryBalanced: "Balanced: debits and credits agree exactly.",
+  offsetLine: "Takes the difference",
   entryUnbalanced: "Debits and credits do not agree.",
-  errorsTitle: "Fix these before the entry can be prepared",
+  errorsTitle: "Fix these first",
   warningsTitle: "Check before you post",
-  notesTitle: "Notes",
-  prepare: "Prepare the entry",
-  preparing: "Preparing…",
-  prepared: "Prepared. This is the exact entry the ledger will post.",
-  preparedInvalid:
-    "The ledger would refuse this entry. Read the problems, change the balances and review again.",
+  cannotPost: "This entry cannot be posted yet",
   post: "Post opening balances",
   posting: "Posting…",
-  postNote:
-    "Posting makes one entry, dated as shown. It cannot be edited afterwards; a mistake is corrected by reversing it.",
-  posted: "Opening balances posted.",
-  postedDetail: (date: string) => `The entry is dated ${formatDate(date)}.`,
-  postedNote:
-    "It cannot be edited. A mistake is corrected by reversing it and entering the balances again.",
-  postRejected: "The ledger refused the entry.",
+  postRejected: "The entry was not posted.",
+  postRefusedAgain: "The ledger refused the entry. Review it again.",
+  /** What the reversal dialog calls the entry it reverses. */
+  openingEntry: "the opening entry",
+
+  // Once it is posted
+  posted: "Opening balances are posted.",
+  alreadyByHand: "Opening balances were entered by hand.",
+  alreadyByHandBody: (date: string) =>
+    `They are in an entry dated ${formatDate(date)}, so there is nothing to enter here.`,
+  postedCaption: (date: string) => `Balances on ${formatDate(date)}`,
+  moreActions: "More actions",
   entryLink: "Open the entry",
+  reverse: "Reverse and start again",
   nextTitle: "What to do next",
   nextImport: "Import your bank and card statements",
   nextReconcile: "Reconcile each account to its statement",
   nextChecklist: "Close the books",
-  alreadyPosted: "Opening balances are already posted.",
-  alreadyPostedBody: (date: string) =>
-    `The opening entry is dated ${formatDate(date)}. To change it, reverse it, then come back and plan a new one.`,
+  stepDate: "Start date",
+  startsOn: (date: string) => `Your books start on ${formatDate(date)}.`,
+  sourcesCaption: "Where each statement starts",
+  notLinked: "Not linked to an account yet",
+  startsAfter: "Starts on",
+  setAside: "Set aside",
+  notSet: "Not set",
   handoffDone: (count: number, asOf: string | null) =>
     `Filled ${count} ${plural(count, "balance", "balances")} from the Xero trial balance${asOf ? ` as of ${formatDate(asOf)}` : ""}. Xero's bank, card and Stripe figures are Xero's books, not your statements: replace each with the balance on its statement before you review the entry.`,
   handoffNeedsCutover:
-    "Record the start date first, then bring the balances from Xero again: they are checked against it.",
+    "Choose the start date first, then bring the balances from Xero again: they are checked against it.",
   handoffFailed: "The balances from Xero could not be read.",
-  alreadyByHand: "Opening balances were already entered by hand.",
-  alreadyByHandBody: (date: string) =>
-    `The entry dated ${formatDate(date)} against Opening balance equity is the opening entry, so a second one is not offered: the balances would count twice. To use these tools instead, reverse that entry, then come back.`,
   plannedWaiting:
-    "An opening entry has been prepared and not posted. Prepare it again from your balances to continue, or leave it.",
-  reversedNote:
-    "The opening entry was reversed. You can enter the balances again and post a corrected entry.",
+    "You reviewed an opening entry earlier and did not post it. Review it again to post it.",
+  reversedNote: "The opening entry was reversed. You can enter the balances again.",
 
   // Writes that were not confirmed
   uncertainTitle: "Could not confirm your last change",

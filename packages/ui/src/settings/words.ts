@@ -84,7 +84,7 @@ export const settingsWords = {
     title: "Connections",
     description: "Where transactions can come from besides files you import.",
     help: "A connection imports transactions by itself, so you do not download and import a file each time. Nothing is posted by a connection: everything it brings waits for you to review it.",
-    bank: "Bank connection",
+    bank: "Banks and cards",
     stripe: "Stripe",
     notConnected: "Not connected",
     connected: "Connected",
@@ -101,5 +101,27 @@ export const settingsWords = {
     neverRead: "Not read yet",
     keyMode: (mode: string) =>
       mode ? `${mode[0]?.toUpperCase() ?? ""}${mode.slice(1)} key` : "Key",
+  },
+  /** The two role changes Members asks about first (member-role.tsx); every other change is made as it is picked. */
+  members: {
+    roleOf: (email: string) => `Role of ${email}`,
+    cancel: "Cancel",
+    makeOwnerTitle: (email: string) => `Make ${email} an owner?`,
+    makeOwnerBody:
+      "They will be able to do everything you can, including changing anyone's access to these books, yours too.",
+    makeOwnerConfirm: "Make owner",
+    lowerYoursTitle: (role: "owner" | "admin" | "accountant" | "member") =>
+      `Make yourself ${{ owner: "an owner", admin: "an administrator", accountant: "an accountant", member: "a member" }[role]}?`,
+    lowerYoursBody: (role: "owner" | "admin" | "accountant" | "member") =>
+      `${
+        {
+          owner: "",
+          admin: "You will no longer be able to change who the owners and administrators are.",
+          accountant: "You will no longer be able to change who has access to these books.",
+          member:
+            "You will be able to read and draft, but no longer post, close or change who has access to these books.",
+        }[role]
+      } Only an owner can change your role back.`.trim(),
+    lowerYoursConfirm: "Change my role",
   },
 } as const;

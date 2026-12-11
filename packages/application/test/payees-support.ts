@@ -137,9 +137,8 @@ export async function bookTheMonth(world?: World): Promise<MonthBook & { readonl
     });
   }
 
-  // Stripe: configured, synced, the account for adjustments added, the six payouts accepted and posted.
-  await d.ok("stripe.configure", {});
-  await d.ok("stripe.sync");
+  // Stripe: the account for adjustments added (before Stripe is read, so the sync books to it and makes none of its
+  // own), configured, synced, the six payouts accepted and posted.
   const when = (await d.ok("accounts.list")).suggestedEffectiveOn;
   const prepared = await d.ok("accounts.prepareCreate", {
     code: STRIPE_ACCOUNT["stripe.adjustments"],
@@ -153,6 +152,8 @@ export async function bookTheMonth(world?: World): Promise<MonthBook & { readonl
     effectiveOn: when,
     tags: { roleKey: "stripe.adjustments", taxLine: "scheduleC.line27b" },
   });
+  await d.ok("stripe.configure", {});
+  await d.ok("stripe.sync");
   await d.ok("inbox.accept", {
     filter: { provider: "stripe", covered: false },
     proposer: "stripe",

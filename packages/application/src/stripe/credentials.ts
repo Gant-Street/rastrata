@@ -21,6 +21,11 @@ export interface KeySource {
   /** The key if there is one, a problem if there is something unusable where a key should be, or
    * null when there is nothing. Never throws. */
   read(): KeyResult;
+  /** Where a pasted key can be kept (`stripe.connectKey`): null when it can, else why it cannot. Absent for a source that
+   * keeps nothing (the environment alone, or a service that holds no key). */
+  place?(): string | null;
+  /** Keep a pasted key where `read` finds it, readable only by the service. Never logs or returns it. */
+  save?(key: string): void;
 }
 
 /** `rk_` is a restricted key, `sk_` an unrestricted secret key. Anything else is not a Stripe key. */
@@ -40,7 +45,7 @@ export function inspectKey(candidate: string, source: KeyRead["source"]): KeyRea
   if (!SHAPE.test(key))
     return {
       problem:
-        "That is not a Stripe API key. Use a restricted key (it starts with rk_live_ or rk_test_) created in the Stripe dashboard.",
+        "That is not a Stripe API key. A Stripe key starts with rk_live_ or rk_test_ (a restricted key, the safer kind) or sk_live_ or sk_test_.",
     };
   return { key, source };
 }
@@ -77,11 +82,17 @@ export const keyMode = (key: string): "live" | "test" => (key.includes("_live_")
 export interface KeyDescription {
   readonly present: boolean;
   readonly source: "environment" | "file" | null;
+  /** The key's last four characters, as Stripe's own dashboard shows a key: enough to tell two keys apart, never
+   * enough to use one. */
+  readonly ending: string | null;
   readonly mode: "live" | "test" | null;
   readonly restricted: boolean | null;
   readonly problem: string | null;
   readonly warning: string | null;
 }
+
+/** The last four characters of a key, which is all of one that is ever shown. */
+export const keyEnding = (key: string): string => key.slice(-4);
 
 /** What may be shown about the key: never the key itself. */
 export function describeKey(source: KeySource): KeyDescription {
@@ -95,6 +106,7 @@ export function describeKey(source: KeySource): KeyDescription {
     return {
       present: false,
       source: null,
+      ending: null,
       mode: null,
       restricted: null,
       problem: null,
@@ -104,6 +116,7 @@ export function describeKey(source: KeySource): KeyDescription {
     return {
       present: false,
       source: null,
+      ending: null,
       mode: null,
       restricted: null,
       problem: result.problem,
@@ -113,6 +126,7 @@ export function describeKey(source: KeySource): KeyDescription {
   return {
     present: true,
     source: result.source,
+    ending: keyEnding(result.key),
     mode: keyMode(result.key),
     restricted,
     problem: null,

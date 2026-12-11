@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  accountsNeedingLine,
   attentionCount,
   describeCheck,
   emptyVendorValues,
@@ -12,6 +13,7 @@ import {
   salesFiguresAreZero,
   salesPeriodLabel,
   severityOf,
+  taxLinesToSave,
   vendorErrors,
   vendorFields,
   vendorValues,
@@ -21,6 +23,7 @@ import {
 import type {
   TaxCheckStatus,
   TaxCheckView,
+  TaxUnmappedView,
   TaxVendorView,
   TaxWorksheetLineView,
   TaxWorksheetPartView,
@@ -335,7 +338,7 @@ describe("the checks are sorted by what they ask of the person", () => {
       "Reconcile 2 accounts",
     );
     expect(fix(check("unmapped", "attention", { href: "/accounts", count: 3 }))).toBe(
-      "Add the missing tax lines to 3 accounts",
+      "Choose tax lines",
     );
     expect(fix(check("vendors", "unknown", { href: "/tax?tab=vendors" }))).toBe(
       "Mark the accounts that hold contractor payments",
@@ -557,5 +560,67 @@ describe("the worksheet on screen", () => {
     expect(summary.income?.key).toBe("7");
     expect(summary.expenses?.key).toBe("28");
     expect(summary.net?.key).toBe("31");
+  });
+});
+
+describe("tax lines chosen on the worksheet", () => {
+  const row = (
+    accountId: string,
+    reason: TaxUnmappedView["reason"],
+    amount: string,
+    from: string,
+    to: string,
+    extra: Partial<TaxUnmappedView> = {},
+  ): TaxUnmappedView => ({
+    accountId,
+    code: accountId,
+    name: `Account ${accountId}`,
+    role: "expense",
+    amount,
+    reason,
+    taxLine: reason === "no_tax_line" ? null : "scheduleC.line1",
+    from,
+    to,
+    postings: 1,
+    ...extra,
+  });
+
+  test("an account off the form for two reasons is asked for once, over the whole year; one on another form is not asked", () => {
+    const needs = accountsNeedingLine([
+      row("6100", "role_not_accepted", "100.00", "2026-02-01", "2026-05-31"),
+      row("6100", "no_tax_line", "250.50", "2026-07-01", "2026-11-30", {
+        suggestedLine: "scheduleC.line18",
+      }),
+      row("6200", "no_tax_line", "40.00", "2026-03-01", "2026-03-01"),
+      row("6300", "other_form", "9.00", "2026-01-05", "2026-01-05"),
+    ]);
+    expect(needs.map((account) => account.accountId)).toEqual(["6100", "6200"]);
+    expect(needs[0]).toMatchObject({
+      amount: "350.50",
+      from: "2026-02-01",
+      to: "2026-11-30",
+      postings: 2,
+      suggestedLine: "scheduleC.line18",
+    });
+  });
+
+  test("an account with no line leaves the date to the book; one changing a line it has starts at its first posting off the form", () => {
+    const unmapped = [
+      row("6100", "role_not_accepted", "100.00", "2026-02-01", "2026-05-31"),
+      row("6100", "no_tax_line", "250.50", "2026-07-01", "2026-11-30"),
+      row("6200", "no_tax_line", "40.00", "2026-03-01", "2026-03-01"),
+    ];
+    expect(
+      taxLinesToSave(
+        [
+          { accountId: "6100", taxLine: "scheduleC.line18" },
+          { accountId: "6200", taxLine: "scheduleC.line22" },
+        ],
+        unmapped,
+      ),
+    ).toEqual([
+      { accountId: "6100", taxLine: "scheduleC.line18", effectiveOn: "2026-02-01" },
+      { accountId: "6200", taxLine: "scheduleC.line22" },
+    ]);
   });
 });

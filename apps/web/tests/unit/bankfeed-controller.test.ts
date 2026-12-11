@@ -11,12 +11,17 @@ import {
   attentionView,
   cardSummary,
   chartOptions,
+  createKey,
   linkKey,
   messageOf,
+  newAccountFor,
+  overlapsOf,
   pauseFromStatus,
   runView,
-  saidBy,
+  sameAccountCandidates,
+  suggestionOf,
   syncBlocked,
+  takenAccounts,
   unlinkKey,
 } from "../../src/routes/bankfeed/controller";
 
@@ -47,7 +52,26 @@ const bridgeAccount = (over: Partial<BankfeedAccount> = {}): BankfeedAccount => 
   balanceOn: "2026-10-04",
   support: "ok",
   state: "unlinked",
+  skipped: false,
+  match: null,
   link: null,
+  ...over,
+});
+
+const feedLink = (
+  over: Partial<NonNullable<BankfeedAccount["link"]>> = {},
+): NonNullable<BankfeedAccount["link"]> => ({
+  ledgerAccountId: "a",
+  ledgerAccount: "1000 Business Checking",
+  startOn: "2026-09-01",
+  sourceStartOn: "2026-09-01",
+  linkedAt: "2026-10-01T00:00:00.000Z",
+  through: "2026-10-04",
+  lastSyncAt: "2026-10-04T12:00:05.000Z",
+  lastOkAt: "2026-10-04T12:00:05.000Z",
+  lastError: null,
+  feedBalance: null,
+  overlap: null,
   ...over,
 });
 
@@ -108,7 +132,7 @@ test("only an open asset or liability that is not a Stripe account may take a fe
   ]);
 });
 
-test("an account is shown as the Bridge lists it, with the reason one cannot be linked", () => {
+test("an account is shown as SimpleFIN Bridge lists it, with the reason one cannot be linked", () => {
   expect(accountView(bridgeAccount()).unsupported).toBeNull();
   for (const support of ["custom_currency", "bad_id", "ambiguous"] as const) {
     const reason = accountView(bridgeAccount({ support, state: "unsupported" })).unsupported;
@@ -118,16 +142,8 @@ test("an account is shown as the Bridge lists it, with the reason one cannot be 
   const linked = accountView(
     bridgeAccount({
       state: "linked",
-      link: {
-        ledgerAccountId: "a",
-        ledgerAccount: "1000 Business Checking",
-        startOn: "2026-09-01",
-        sourceStartOn: "2026-09-01",
-        linkedAt: "2026-10-01T00:00:00.000Z",
-        through: "2026-10-04",
-        lastSyncAt: "2026-10-04T12:00:05.000Z",
-        lastOkAt: "2026-10-04T12:00:05.000Z",
-        lastError: { code: "bankfeed_account_gone", message: "The Bridge no longer lists this." },
+      link: feedLink({
+        lastError: { code: "bankfeed_account_gone", message: "It is no longer listed." },
         feedBalance: {
           asOf: "2026-10-04",
           reported: "100.00",
@@ -136,16 +152,114 @@ test("an account is shown as the Bridge lists it, with the reason one cannot be 
           excluded: "0.00",
           difference: "0.00",
         },
-      },
+      }),
     }),
+    [],
+    new Set(),
+    (id) => (id === "a" ? { bookBalance: "1250.00", toReview: 3 } : null),
   );
   expect(linked.link).toMatchObject({
     ledgerAccount: "1000 Business Checking",
     startOn: "2026-09-01",
     through: "2026-10-04",
-    lastError: "The Bridge no longer lists this.",
+    lastError: "It is no longer listed.",
     feedBalance: { reported: "100.00", difference: "0.00" },
   });
+  // What the books hold and what waits for review come from the account's tile, exactly as given.
+  expect(linked.bookBalance).toBe("1250.00");
+  expect(linked.review).toEqual({ count: 3, href: "/inbox?account=a" });
+  expect(linked.suggested).toBeUndefined();
+});
+
+test("a waiting account's answer is the evidence's, a new account when the books hold none it could be, else the owner's", () => {
+  const bank = chartAccount({
+    id: "a",
+    code: "1000",
+    role: "asset",
+    name: "Business Checking",
+    tags: { kind: "bank" },
+  });
+  const card = chartAccount({
+    id: "b",
+    code: "2000",
+    role: "liability",
+    name: "Company Card",
+    tags: { kind: "card" },
+  });
+  const cash = chartAccount({
+    id: "c",
+    code: "1010",
+    role: "asset",
+    tags: { cashFlowClass: "cash" },
+  });
+  const receivable = chartAccount({ id: "r", code: "1200", role: "asset" });
+  const stripe = chartAccount({
+    id: "s",
+    code: "1300",
+    role: "asset",
+    tags: { kind: "bank", roleKey: "stripe.balance" },
+  });
+  // Only accounts the chart marks as a bank, a card or cash count; Stripe's and taken ones do not.
+  expect(
+    sameAccountCandidates([bank, card, cash, receivable, stripe], new Set(["b"])).map((a) => a.id),
+  ).toEqual(["a", "c"]);
+  const matched = bridgeAccount({
+    match: {
+      ledgerAccountId: "a",
+      ledgerAccount: "1000 Business Checking",
+      reason: "name",
+      startOn: "2026-09-21",
+      after: "2026-09-20",
+    },
+  });
+  expect(suggestionOf(matched, [bank], new Set())).toBe("a");
+  const view = accountView(matched, [bank], new Set());
+  expect(view).toMatchObject({ suggested: "a", startsOn: "2026-09-21", skipped: false });
+  const none = bridgeAccount({
+    match: {
+      ledgerAccountId: null,
+      ledgerAccount: null,
+      reason: null,
+      startOn: "2026-01-01",
+      after: null,
+    },
+  });
+  // With no evidence: two accounts that could be it are not guessed between; none at all makes a new one.
+  expect(suggestionOf(none, [bank, card], new Set())).toBe("");
+  expect(suggestionOf(none, [receivable], new Set())).toBe("new");
+  expect(suggestionOf(none, [bank], new Set(["a"]))).toBe("new");
+  // An account that is read already, or that the owner skipped, is asked nothing.
+  expect(suggestionOf(bridgeAccount({ skipped: true }), [], new Set())).toBeUndefined();
+  expect(
+    suggestionOf(bridgeAccount({ state: "linked", link: feedLink() }), [], new Set()),
+  ).toBeUndefined();
+  expect(takenAccounts([bridgeAccount({ state: "linked", link: feedLink() })])).toEqual(
+    new Set(["a"]),
+  );
+});
+
+test("a new account is named as the bank names it, and is a card when its name or balance says so", () => {
+  expect(newAccountFor({ name: " Business Checking ", balance: "100.00" })).toEqual({
+    name: "Business Checking",
+    kind: "bank",
+  });
+  expect(newAccountFor({ name: "Visa Signature 5134", balance: "-20.00" }).kind).toBe("card");
+  expect(newAccountFor({ name: "Operating", balance: "-20.00" }).kind).toBe("card");
+  expect(newAccountFor({ name: "Business Credit Card", balance: null }).kind).toBe("card");
+});
+
+test("statement files that still cover a link's first days are listed by account", () => {
+  expect(
+    overlapsOf([
+      bridgeAccount({
+        id: "ACT-1",
+        state: "linked",
+        link: feedLink({ overlap: { through: "2026-09-20", startOn: "2026-09-21" } }),
+      }),
+      bridgeAccount({ id: "ACT-2", state: "linked", link: feedLink({ ledgerAccountId: "b" }) }),
+      bridgeAccount({ id: "ACT-3" }),
+    ]),
+  ).toEqual({ "ACT-1": { through: "2026-09-20", startOn: "2026-09-21" } });
 });
 
 test("a run is shown with what it found and why it failed, and nothing is invented", () => {
@@ -160,23 +274,9 @@ test("a run is shown with what it found and why it failed, and nothing is invent
   ]);
 });
 
-test("the Bridge's own words are listed once each, and a blank one is left out", () => {
-  const problem = (said: string) => ({
-    kind: "api" as const,
-    code: null,
-    bank: null,
-    account: null,
-    message: "A sentence that says what to do.",
-    said,
-  });
-  expect(saidBy([problem("Try again later"), problem(""), problem("Try again later")])).toEqual([
-    "Try again later",
-  ]);
-});
-
-test("syncing is blocked until there is a connection and a link, and while the Bridge asked for peace", () => {
+test("syncing is blocked until there is a connection and a link, and while SimpleFIN Bridge asked for peace", () => {
   expect(syncBlocked(status({ connected: false }), NOW)).toBe("Connect your bank first.");
-  expect(syncBlocked(status({ linked: 0 }), NOW)).toContain("Link an account first");
+  expect(syncBlocked(status({ linked: 0 }), NOW)).toBe("Choose where an account goes first.");
   expect(syncBlocked(status(), NOW)).toBeNull();
   const paused = status({
     requests: {
@@ -238,4 +338,5 @@ test("a failed request says what the service said, or a plain sentence when it w
 test("each write is kept under a name of its own, so two accounts never wait on one another", () => {
   expect(linkKey("ACT-1")).not.toBe(linkKey("ACT-2"));
   expect(linkKey("ACT-1")).not.toBe(unlinkKey("ACT-1"));
+  expect(createKey("ACT-1")).not.toBe(linkKey("ACT-1"));
 });

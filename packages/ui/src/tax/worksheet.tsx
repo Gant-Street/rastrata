@@ -1,15 +1,17 @@
 import { createSignal, createUniqueId, For, type JSX, Show } from "solid-js";
 import { CheckField } from "../accounting-controls";
-import { buttonAttrs } from "../button";
+import { formatTaxLineId } from "../chart/chart-logic";
 import { formatCount, formatDateRange, formatFiguresInText, formatMoney } from "../format";
 import { HelpTip } from "../help-tip";
-import { UiLink } from "../kit/link";
 import { Money } from "../money";
 import { Amount } from "../reports/amount";
 import { ReportBusy } from "../reports/report-state";
-import { isNegativeAmount, visibleWorksheet, worksheetSummary } from "./logic";
+import { accountsNeedingLine, isNegativeAmount, visibleWorksheet, worksheetSummary } from "./logic";
+import { TaxLineChooser } from "./tax-lines";
 import type {
   TaxLineAccountView,
+  TaxLineChoiceView,
+  TaxLineOptionView,
   TaxNoteView,
   TaxSourceView,
   TaxUnmappedView,
@@ -329,24 +331,17 @@ export function TaxWorksheetTable(props: {
   );
 }
 
-/** Accounts with activity and no line from this form: listed with their amounts and why, never guessed.
- * When every account has a line there is nothing to list, and the section is not on the page. */
+/** Accounts whose activity goes on another form (a home office on Form 8829): listed with their amounts and the line
+ * they go on, since none of it is on this worksheet. An account that needs a line on this form is not here: it is in
+ * the list that asks for one. With nothing to list, the section is not on the page. */
 export function TaxUnmapped(props: {
   unmapped: readonly TaxUnmappedView[];
+  /** Kept while the application still sends it: an account on another form is there by choice. */
   fixHref?: string | undefined;
   activityHref?: ((account: TaxUnmappedView) => string) | undefined;
-  /** Renders a link, so the application can use its router. */
   renderLink?: ((href: string, children: JSX.Element) => JSX.Element) | undefined;
 }) {
   const titleId = createUniqueId();
-  const link = (href: string, children: JSX.Element) =>
-    props.renderLink ? (
-      props.renderLink(href, children)
-    ) : (
-      <UiLink {...buttonAttrs({ variant: "secondary", size: "sm" })} href={href}>
-        {children}
-      </UiLink>
-    );
   return (
     <Show when={props.unmapped.length > 0}>
       <section class="rt-tax-unmapped" aria-labelledby={titleId}>
@@ -364,7 +359,7 @@ export function TaxUnmapped(props: {
                 <th scope="col" class="rt-number">
                   {words.unmappedColumnAmount}
                 </th>
-                <th scope="col">{words.unmappedColumnWhy}</th>
+                <th scope="col">{words.unmappedColumnLine}</th>
               </tr>
             </thead>
             <tbody>
@@ -382,16 +377,17 @@ export function TaxUnmapped(props: {
                         context={words.accountActivity(account.code, account.name)}
                       />
                     </td>
-                    <td>{reasonText(account.reason, account.taxLine)}</td>
+                    <td>
+                      {account.taxLine
+                        ? formatTaxLineId(account.taxLine)
+                        : reasonText(account.reason, account.taxLine)}
+                    </td>
                   </tr>
                 )}
               </For>
             </tbody>
           </table>
         </section>
-        <Show when={props.fixHref}>
-          <p>{link(props.fixHref as string, words.unmappedFix)}</p>
-        </Show>
       </section>
     </Show>
   );
@@ -431,14 +427,34 @@ export function TaxReconciliation(props: { worksheet: TaxWorksheetData }) {
   );
 }
 
-/** The whole worksheet view: the warnings, the three figures of the year, the table, the accounts that
- * have no line, and the tie to the profit and loss. The downloads are in the Export menu of the row of
- * choices; the notes and their sources are a help button beside the table's title. */
+/** What the worksheet needs to let a person choose tax lines in place: the lines an account of a role may take,
+ * and what saving them does. */
+export interface TaxLinesChoice {
+  readonly options: (role: string) => readonly TaxLineOptionView[];
+  readonly onSave: (choices: readonly TaxLineChoiceView[]) => void;
+  readonly pending?: boolean | undefined;
+  readonly error?: string | undefined;
+  /** The reply to the save was lost: whether the lines saved is not known until they are saved again. */
+  readonly uncertain?: boolean | undefined;
+  /** Said once the lines are saved and the worksheet is read again ("Saved 5 tax lines."). */
+  readonly saved?: string | undefined;
+}
+
+/** The whole worksheet view: the warnings, the three figures of the year, the table, the accounts on another form,
+ * and the tie to the profit and loss. The downloads are in the Export menu of the row of choices; the notes and their
+ * sources are a help button beside the table's title.
+ *
+ * While any account with activity has no line on this form, its totals would be zeros, or part of the year, that only
+ * mean "not set up". So the three figures give way to the list that asks for the lines, with the likely one chosen
+ * for each, and the form's table and its tie to the profit and loss wait until some account has a line. */
 export function TaxWorksheetView(props: {
   worksheet: TaxWorksheetData;
   activityHref?: ((account: TaxLineAccountView) => string) | undefined;
   unmappedActivityHref?: ((account: TaxUnmappedView) => string) | undefined;
+  /** Where tax lines are chosen when the worksheet cannot save them itself. */
   fixHref?: string | undefined;
+  /** Choose and save tax lines here, on the worksheet. */
+  taxLines?: TaxLinesChoice | undefined;
   renderLink?: ((href: string, children: JSX.Element) => JSX.Element) | undefined;
   busy?: boolean | undefined;
   /** Warning codes the page has already said in its checks and notes (the early release, the year not
@@ -447,23 +463,54 @@ export function TaxWorksheetView(props: {
   /** Start with the empty lines shown (stories and tests). */
   showEmpty?: boolean | undefined;
 }) {
+  const needsLine = () => accountsNeedingLine(props.worksheet.unmapped);
+  const elsewhere = () =>
+    props.worksheet.unmapped.filter((account) => account.reason === "other_form");
+  const anyLine = () =>
+    props.worksheet.parts.some((part) => part.lines.some((line) => line.accounts.length > 0));
+  // The accounts that need a line are said by the list that asks for them, so the warning about them is not.
+  const omit = () => [...(props.omitWarnings ?? []), "unmapped_accounts"];
   return (
     <div class="rt-tax-worksheet-view">
-      <TaxWarnings warnings={props.worksheet.warnings} omit={props.omitWarnings} />
-      <TaxWorksheetSummary worksheet={props.worksheet} />
-      <TaxWorksheetTable
-        worksheet={props.worksheet}
-        activityHref={props.activityHref}
-        busy={props.busy}
-        showEmpty={props.showEmpty}
-      />
+      <TaxWarnings warnings={props.worksheet.warnings} omit={omit()} />
+      <Show when={props.taxLines?.saved}>
+        {(saved) => (
+          <p class="rt-hint" role="status">
+            {saved()}
+          </p>
+        )}
+      </Show>
+      <Show
+        when={needsLine().length > 0}
+        fallback={<TaxWorksheetSummary worksheet={props.worksheet} />}
+      >
+        <TaxLineChooser
+          accounts={needsLine()}
+          options={props.taxLines?.options}
+          onSave={props.taxLines?.onSave}
+          pending={props.taxLines?.pending}
+          error={props.taxLines?.error}
+          uncertain={props.taxLines?.uncertain}
+          fixHref={props.fixHref}
+          renderLink={props.renderLink}
+        />
+      </Show>
+      <Show when={anyLine() || needsLine().length === 0}>
+        <TaxWorksheetTable
+          worksheet={props.worksheet}
+          activityHref={props.activityHref}
+          busy={props.busy}
+          showEmpty={props.showEmpty}
+        />
+      </Show>
       <TaxUnmapped
-        unmapped={props.worksheet.unmapped}
-        fixHref={props.fixHref}
+        unmapped={elsewhere()}
         activityHref={props.unmappedActivityHref}
         renderLink={props.renderLink}
       />
-      <TaxReconciliation worksheet={props.worksheet} />
+      <Show when={anyLine() || needsLine().length === 0}>
+        <TaxReconciliation worksheet={props.worksheet} />
+      </Show>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { type TaxFormChoice, taxLineOptions } from "../../src";
 import type {
   TaxAdjustmentPreviewView,
   TaxCheckView,
@@ -45,10 +46,9 @@ export const checks: readonly TaxCheckView[] = [
     key: "unmapped",
     status: "attention",
     title: "Tax lines",
-    detail:
-      "2 accounts have activity and no line from Schedule C (income 400.00, expenses 1,150.00). They are listed as not mapped on the worksheet.",
-    href: "/accounts",
-    count: 2,
+    detail: "1 account has no tax line yet.",
+    href: "/tax?tab=worksheet",
+    count: 1,
   },
   {
     key: "vendors",
@@ -350,6 +350,7 @@ export const worksheet: TaxWorksheetData = {
       from: "2026-03-01",
       to: "2026-09-15",
       postings: 2,
+      suggestedLine: "scheduleC.line6",
     },
     {
       accountId: "6990",
@@ -369,15 +370,15 @@ export const worksheet: TaxWorksheetData = {
   reconciliation: {
     rows: [
       { key: "netProfit", label: "Net profit or (loss), line 31", amount: "44214.50" },
-      { key: "meals", label: "Add: the meals limit on line 24b", amount: "-85.50" },
+      { key: "meals", label: "Meals over the 50% limit", amount: "-85.50" },
       {
         key: "unmappedIncome",
-        label: "Add: income on accounts with no line from this form",
+        label: "Income on accounts with no line on this form",
         amount: "400.00",
       },
       {
         key: "unmappedExpenses",
-        label: "Less: expenses on accounts with no line from this form",
+        label: "Expenses on accounts with no line on this form",
         amount: "-1150.00",
       },
     ],
@@ -405,8 +406,7 @@ export const worksheet: TaxWorksheetData = {
   warnings: [
     {
       code: "unmapped_accounts",
-      message:
-        "2 accounts have activity in this range and no line from Schedule C (Form 1040) for 2026: income of 400.00 and expenses of 1,150.00 are not on any line above. They are listed below, never guessed.",
+      message: "2 accounts have no line on this form yet.",
     },
     {
       code: "year_not_ended",
@@ -416,6 +416,120 @@ export const worksheet: TaxWorksheetData = {
   ],
   disclaimer:
     "Rastrata books and reports. It does not give tax advice, choose a tax line for you, file anything or predict what you owe. Verify every figure against the current IRS form and instructions, or with whoever prepares your return.",
+};
+
+/** Schedule C's lines as the chart offers them, for the worksheet's choices. */
+export const scheduleCChoice: TaxFormChoice = {
+  id: "scheduleC",
+  name: "Schedule C (Form 1040)",
+  taxYear: 2026,
+  status: "final",
+  lines: [
+    ["1", "Gross receipts or sales", "income"],
+    ["2", "Returns and allowances", "income"],
+    ["6", "Other income", "income"],
+    ["8", "Advertising", "expense"],
+    ["9", "Car and truck expenses", "expense"],
+    ["10", "Commissions and fees", "expense"],
+    ["11", "Contract labor", "expense"],
+    ["13", "Depreciation", "expense"],
+    ["15", "Insurance (other than health)", "expense"],
+    ["16b", "Interest: Other", "expense"],
+    ["17", "Legal and professional services", "expense"],
+    ["18", "Office expense", "expense"],
+    ["20a", "Rent or lease: Vehicles, machinery, and equipment", "expense"],
+    ["20b", "Rent or lease: Other business property", "expense"],
+    ["21", "Repairs and maintenance", "expense"],
+    ["22", "Supplies (not included in Part III)", "expense"],
+    ["23", "Taxes and licenses", "expense"],
+    ["24a", "Travel and meals: Travel", "expense"],
+    ["24b", "Travel and meals: Deductible meals", "expense"],
+    ["25", "Utilities", "expense"],
+    ["26", "Wages (less employment credits)", "expense"],
+    ["27b", "Other expenses (from line 48)", "expense"],
+  ].map(([number, label, role]) => ({
+    id: `scheduleC.line${number}`,
+    number: number as string,
+    label: label as string,
+    part: role === "income" ? "Part I" : "Part II",
+    roles: [role as string],
+  })),
+};
+
+/** The lines an account of a role may take, as the worksheet's choices list them. */
+export const lineOptions = (role: string) => taxLineOptions([scheduleCChoice], role);
+
+const needsLine = (
+  code: string,
+  name: string,
+  role: "income" | "expense",
+  amount: string,
+  suggestedLine?: string,
+) => ({
+  accountId: code,
+  code,
+  name,
+  role,
+  amount,
+  reason: "no_tax_line" as const,
+  taxLine: null,
+  from: "2026-01-02",
+  to: "2026-11-30",
+  postings: 6,
+  ...(suggestedLine ? { suggestedLine } : {}),
+});
+
+/** A business brought in from another system: its accounts came with no tax lines, so nothing is on a line of the
+ * form yet. Five of the seven have a name the chart templates know, and their line is suggested; two wait for the
+ * person. */
+export const worksheetNoLines: TaxWorksheetData = {
+  ...worksheet,
+  parts: worksheet.parts.map((part) => ({
+    ...part,
+    lines: part.lines.map((line) => ({
+      ...line,
+      booked: "0.00",
+      amount: "0.00",
+      adjustment: undefined,
+      accounts: [],
+    })),
+  })),
+  unmapped: [
+    needsLine("4000", "Client fees", "income", "83000.00", "scheduleC.line1"),
+    needsLine("4050", "Retainers", "income", "4500.00", "scheduleC.line1"),
+    needsLine("6000", "Software & Tools", "expense", "2400.00"),
+    needsLine("6100", "Insurance Expense", "expense", "900.00", "scheduleC.line15"),
+    needsLine("6150", "Management Fees", "expense", "10000.00"),
+    needsLine("6200", "Office Rent", "expense", "9600.00", "scheduleC.line20b"),
+    needsLine("6400", "Depreciation Expense", "expense", "900.00", "scheduleC.line13"),
+  ],
+  unmappedIncome: "87500.00",
+  unmappedExpenses: "23800.00",
+  reconciliation: {
+    rows: [
+      { key: "netProfit", label: "Net profit or (loss), line 31", amount: "0.00" },
+      { key: "meals", label: "Meals over the 50% limit", amount: "0.00" },
+      {
+        key: "unmappedIncome",
+        label: "Income on accounts with no line on this form",
+        amount: "87500.00",
+      },
+      {
+        key: "unmappedExpenses",
+        label: "Expenses on accounts with no line on this form",
+        amount: "-23800.00",
+      },
+    ],
+    netIncomeBooks: "63700.00",
+    netProfit: "0.00",
+    ties: true,
+  },
+  warnings: [
+    {
+      code: "unmapped_accounts",
+      message: "7 accounts have no tax line yet.",
+    },
+  ],
 };
 
 export const worksheetPlain: TaxWorksheetData = {

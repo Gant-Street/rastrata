@@ -7,6 +7,8 @@ import type {
   BankfeedAccount,
   BankfeedAttention,
   BankfeedFeedBalance,
+  BankfeedMatch,
+  BankfeedOverlap,
   BankfeedProblem,
   BankfeedRequests,
   BankfeedRun,
@@ -69,12 +71,21 @@ export interface BooksView {
   readonly sourceStartOn: (accountKey: string) => string | null;
   readonly feedBalance: (accountKey: string) => BankfeedFeedBalance | null;
   readonly accountKey: (accountId: string) => string;
+  /** Where an account that waits for an answer goes by the evidence, and the day it starts; null when not read. */
+  readonly match: (accountId: string) => BankfeedMatch | null;
+  /** Statement files that already cover a link's first days, or null. */
+  readonly overlap: (
+    ledgerAccountId: string,
+    accountKey: string,
+    startOn: string,
+  ) => BankfeedOverlap | null;
 }
 
 export function accountWire(
   row: AccountRow,
   link: LinkRow | undefined,
   books: BooksView,
+  skipped = false,
 ): BankfeedAccount {
   const foreign = row.isoCurrency !== null && row.isoCurrency !== books.bookCurrency;
   const key = books.accountKey(row.accountId);
@@ -96,6 +107,8 @@ export function accountWire(
     balanceOn: row.balanceOn,
     support: row.support,
     state,
+    skipped: state === "unlinked" && skipped,
+    match: state === "unlinked" && !skipped ? books.match(row.accountId) : null,
     link: link
       ? {
           ledgerAccountId: link.ledgerAccountId,
@@ -114,6 +127,7 @@ export function accountWire(
                   message: (link.lastErrorMessage ?? "").slice(0, 700),
                 },
           feedBalance: books.feedBalance(key),
+          overlap: books.overlap(link.ledgerAccountId, key, link.startOn),
         }
       : null,
   };
@@ -145,7 +159,7 @@ export function attentionOf(input: AttentionInput): BankfeedAttention[] {
     add(
       "credential_missing",
       "error",
-      "The access URL for the SimpleFIN Bridge is not saved on this computer (a backup or a copy of the book does not carry it, on purpose). Connect again with a new setup token; your links and imported lines are kept.",
+      "The connection to SimpleFIN Bridge is not saved on this computer (a backup or a copy of the books does not carry it, on purpose). Connect again with a new setup token. Where each account goes and what was imported are kept.",
     );
   if (connection.attentionCode !== null && connection.attentionMessage !== null)
     add(
@@ -158,7 +172,7 @@ export function attentionOf(input: AttentionInput): BankfeedAttention[] {
     add(
       "paused",
       "warning",
-      "Syncing is paused because the Bridge asked Rastrata to slow down. It carries on by itself when the pause ends.",
+      "Syncing is paused because SimpleFIN Bridge asked Rastrata to slow down. It carries on by itself when the pause ends.",
     );
   for (const issue of connection.issues) {
     const severity = issue.kind === "connection" || issue.kind === "access" ? "error" : "warning";
@@ -170,7 +184,7 @@ export function attentionOf(input: AttentionInput): BankfeedAttention[] {
       add(
         "account_gone",
         "error",
-        `The Bridge no longer lists ${account.name}. Nothing more can be read for it until it is listed again; check that the bank connection at the Bridge is still there.`,
+        `SimpleFIN Bridge no longer lists ${account.name}. Nothing more can be read for it until it is listed again, so check that your bank is still connected at SimpleFIN Bridge.`,
       );
     else if (account.link.lastError !== null)
       add("account_error", "warning", `${account.name}: ${account.link.lastError.message}`);
@@ -179,23 +193,26 @@ export function attentionOf(input: AttentionInput): BankfeedAttention[] {
     add(
       "transactions_held",
       "warning",
-      `${input.heldCount} ${input.heldCount === 1 ? "transaction" : "transactions"} could not be read exactly and ${input.heldCount === 1 ? "was" : "were"} not imported. Import that period from a statement file, or add ${input.heldCount === 1 ? "it" : "them"} by hand; the feed balance will keep showing the difference until you do.`,
+      `${input.heldCount} ${input.heldCount === 1 ? "transaction" : "transactions"} could not be read exactly and ${input.heldCount === 1 ? "was" : "were"} not imported. Import that period from a statement file, or add ${input.heldCount === 1 ? "it" : "them"} by hand. Until you do, the bank's balance and your books differ by ${input.heldCount === 1 ? "it" : "them"}.`,
     );
 
-  const unlinked = accounts.filter((account) => account.state === "unlinked").length;
+  // An account the owner skipped asks nothing.
+  const unlinked = accounts.filter(
+    (account) => account.state === "unlinked" && !account.skipped,
+  ).length;
   const linked = accounts.filter((account) => account.link !== null).length;
   const connected = credential.present;
   if (connected && linked === 0 && unlinked > 0)
     add(
       "no_links",
       "warning",
-      `The Bridge lists ${unlinked} ${unlinked === 1 ? "account" : "accounts"} and none is linked to a chart account yet. Choose which to read: nothing is fetched until you do.`,
+      `SimpleFIN Bridge lists ${unlinked} ${unlinked === 1 ? "account" : "accounts"} and none has a place in your books yet. Choose where each goes. Nothing is read until you do.`,
     );
   else if (connected && unlinked > 0)
     add(
       "unlinked_accounts",
       "info",
-      `${unlinked} ${unlinked === 1 ? "account is" : "accounts are"} not linked. Unlinked accounts are never fetched.`,
+      `${unlinked} ${unlinked === 1 ? "account has" : "accounts have"} no place in your books yet, so ${unlinked === 1 ? "it is" : "they are"} not read.`,
     );
 
   if (connected && linked > 0 && out.every((item) => item.code !== "credential_unusable")) {
@@ -211,8 +228,8 @@ export function attentionOf(input: AttentionInput): BankfeedAttention[] {
         "stale",
         "warning",
         lastOk > 0
-          ? `The last successful sync was ${days} days ago. The books may be missing recent lines; sync now, or check the connection.`
-          : `No sync has succeeded in the ${days} days since connecting. Sync now, or check the connection.`,
+          ? `Your bank was last read ${days} days ago, so your books may be missing its newest transactions. Sync again, and if it does not work, check your bank at SimpleFIN Bridge.`
+          : `Your bank has not been read in the ${days} days since it was connected. Sync again, and if it does not work, check your bank at SimpleFIN Bridge.`,
       );
   }
   return out.sort((a, b) => SEVERITY[a.severity] - SEVERITY[b.severity]).slice(0, 20);
@@ -220,5 +237,5 @@ export function attentionOf(input: AttentionInput): BankfeedAttention[] {
 
 export const QUOTA_WINDOW_HOURS = QUOTA_WINDOW_MS / 3_600_000;
 
-/** Text from the Bridge shown in a note: bounded and stripped, never an instruction. */
+/** Text from SimpleFIN Bridge shown in a note: bounded and stripped, never an instruction. */
 export const note = (text: unknown, max = 200): string => safeText(text, { max });

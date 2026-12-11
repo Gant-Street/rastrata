@@ -1,214 +1,192 @@
 import { formatCount, formatDate, formatInstant } from "../format";
-import type { BankfeedAccountState, BankfeedRunView } from "./types";
+import type { BankfeedRunView } from "./types";
 
-/** Every sentence the Bank connection screen says, in one place. Plain and specific: what it does, what it
- * costs, what it cannot promise. The bank connection is a third-party service that reads the owner's banks
- * through an aggregator; the screen never makes it sound like less than that. */
+/** Every sentence the Banks and cards screen of a Rastrata a person runs themselves says, in one place. It is the same page as Banks and cards on the hosted
+ * service, so it says the same things in the same words (banks/words.ts): one plain sentence where one is needed, and
+ * nothing about how the connection works. What it costs, who sees the data and how the token is kept are in Help.
+ * SimpleFIN Bridge is a paid service of its own that reads the owner's banks; the page names it, and never makes it
+ * sound like less than that. */
 
 const plural = (n: number, one: string, many: string): string =>
   `${formatCount(n)} ${n === 1 ? one : many}`;
 
 export const words = {
   eyebrow: "Settings",
-  title: "Bank connection",
-  pageLine: "Imports your bank's posted transactions for you to review. Nothing is posted.",
-  intro:
-    "Fill your books from your bank without downloading statements. Rastrata reads the posted transactions of the accounts you choose through the SimpleFIN Bridge and imports them for you to review. It never posts anything and never changes anything at your bank. Statement files still work and stay the fallback.",
+  title: "Banks and cards",
+  /** Under the title once it is connected, as Banks and cards says it. */
+  pageLine: "New transactions are imported automatically as they post.",
+  /** Under the title while the daily sync is off: they come in when the owner syncs. */
+  pageLineManual: "New transactions are imported each time you sync.",
 
-  // ---- Not connected: what it is, before anything is asked -------------------------------------------
-  connectionTitle: "Connection",
-  /** The one sentence before the token is asked for; what it costs and who sees the data is in Help. */
+  // ---- Not connected: what it is, the token, one button ------------------------------------------------
+  connectionTitle: "Connect your bank",
+  /** The one sentence before the token is asked for. */
   connectLead:
-    "The SimpleFIN Bridge is a separate paid service that reads your bank: create a setup token there and paste it here.",
+    "Import your bank transactions automatically through SimpleFIN Bridge, a paid service that reads your bank.",
   howToConnect: "How to connect",
   tokenLabel: "Setup token",
-  tokenHint:
-    "Paste it here and nowhere else: never into a chat or a message. Rastrata trades it for an access URL and saves that in a private file on this computer, in no backup and no export. The field is cleared as soon as you connect, and the token is never shown again.",
+  tokenHint: "Paste it here only, never into a chat. It stays on this computer.",
   tokenMissing: "Paste the setup token first.",
   connect: "Connect",
   connecting: "Connecting…",
-  connectFailed: "The bank connection could not be made",
+  connectFailed: "Your bank could not be connected",
   connectUncertain:
-    "Rastrata could not tell whether the connection was made. The setup token works once, so it may be spent. If you are still not connected, create a new setup token at the Bridge and try again.",
-  connected: "Connected. Now choose which accounts to read.",
+    "Rastrata could not tell whether it connected. A setup token works once, so if you are still not connected, make a new one and try again.",
   notConnected: "Not connected",
   noBookTitle: "Set up your books first",
-  noBook: "The bank connection records to accounts in your chart, and there is no book yet.",
+  noBook: "Your bank's transactions go into your books, and there are none yet.",
   home: "Go to Home",
 
-  // ---- Connected -------------------------------------------------------------------------------------
-  connectedTo: (host: string) => `Connected to ${host}`,
-  connectedFacts: "The access URL is saved in a private file beside your book. It is never shown.",
+  // ---- Connected ---------------------------------------------------------------------------------------
+  actionsLabel: "Bank connection actions",
+  checkAccounts: "Check for new accounts",
+  checkingAccounts: "Checking…",
+  history: "Sync history",
   disconnect: "Disconnect",
-  disconnectTitle: "Disconnect the bank connection?",
+  disconnectTitle: "Disconnect your bank?",
   disconnectBody:
-    "This deletes the saved access URL from this computer. Transactions already imported, your links and how far each account was read are kept, so connecting again with a new setup token carries on. It does not tell the Bridge: to stop the access working there, revoke it in your Bridge account.",
+    "Rastrata stops reading your bank. What is in your books stays, and a new setup token carries on where it left off.",
   disconnectKeep: "Cancel",
   disconnectDo: "Disconnect",
   disconnecting: "Disconnecting…",
-  disconnectFailed: "The bank connection could not be disconnected",
+  disconnectFailed: "Your bank could not be disconnected",
   unusable: "The saved connection cannot be used",
 
-  // ---- Needs you -------------------------------------------------------------------------------------
-  attentionTitle: "What needs you",
-  attentionNone: "Nothing needs you.",
-  bridgeSaid: "What the Bridge said",
-  bridgeSaidNote: "The Bridge's own words, shown as text.",
+  // ---- What needs you, in plain words --------------------------------------------------------------------
   attentionTitles: {
     credential_unusable: "The saved connection cannot be used",
     credential_missing: "The connection is not saved on this computer",
-    access_denied: "The Bridge refused the access",
-    payment_required: "The Bridge needs payment",
-    rate_limited: "The Bridge asked Rastrata to slow down",
+    access_denied: "SimpleFIN Bridge refused the connection",
+    payment_required: "SimpleFIN Bridge needs payment",
+    rate_limited: "SimpleFIN Bridge asked Rastrata to slow down",
     paused: "Syncing is paused",
-    bridge_access: "The Bridge refused the access",
-    bridge_connection: "A bank connection needs you",
-    bridge_account_failed: "The Bridge could not read an account",
-    bridge_missing_data: "The Bridge's answer was incomplete",
-    bridge_rate_limit: "The Bridge asked Rastrata to slow down",
-    bridge_api: "The Bridge reported a problem",
-    bridge_other: "The Bridge reported a problem",
-    account_gone: "An account is no longer listed",
+    bridge_access: "SimpleFIN Bridge refused the connection",
+    bridge_connection: "A bank needs you to sign in again",
+    bridge_account_failed: "An account could not be read",
+    bridge_missing_data: "SimpleFIN Bridge sent an incomplete answer",
+    bridge_rate_limit: "SimpleFIN Bridge asked Rastrata to slow down",
+    bridge_api: "SimpleFIN Bridge reported a problem",
+    bridge_other: "SimpleFIN Bridge reported a problem",
+    account_gone: "An account is no longer at your bank",
     account_error: "An account could not be read",
     transactions_held: "Some transactions were not imported",
-    no_links: "Choose which accounts to read",
-    unlinked_accounts: "Some accounts are not linked",
     stale: "The connection is out of date",
   } as Readonly<Record<string, string>>,
-  attentionFallback: { error: "Needs you", warning: "Needs your attention", info: "Good to know" },
+  attentionLabel: "What needs you",
+  /** What the rows already ask: never said a second time above them. */
+  askedOnRows: ["no_links", "unlinked_accounts"] as readonly string[],
+  attentionFallback: { error: "Needs you", warning: "Needs you", info: "Good to know" },
 
-  // ---- Accounts --------------------------------------------------------------------------------------
+  // ---- Accounts, as the rows of Banks and cards ---------------------------------------------------------
   accountsTitle: "Accounts",
-  accountsIntro:
-    "These are the accounts the Bridge lists. Only an account you link is ever read; one that appears at your bank later is shown here as not linked and is left alone until you choose.",
-  accountsNone: "The Bridge lists no accounts. Add a bank at the Bridge, then check again.",
-  accountsLoading: "Reading the accounts…",
-  accountsFailed: "The accounts could not be read. Your books have not been changed.",
-  refresh: "Check for accounts",
-  refreshing: "Asking the Bridge…",
-  refreshNote: "Asking the Bridge for its accounts uses one of its requests for the day.",
-  balanceAsOf: (date: string) => `Balance the Bridge reports, as of ${formatDate(date)}`,
-  stateLabels: {
-    linked: "Linked",
-    unlinked: "Not linked, never read",
-    unsupported: "Cannot be linked",
-    gone: "No longer listed by the Bridge",
-  } as Readonly<Record<BankfeedAccountState, string>>,
-  bookedTo: "Chart account",
-  linkedToUnknown: "Linked to an account that is no longer in the chart",
-  readFrom: "Read from",
-  readThrough: "Read through",
-  notReadYet: "Not read yet",
-  lastRead: "Last read",
-  feedBalanceTitle: (date: string) => `Balance from the connection as of ${formatDate(date)}`,
-  feedReported: "The Bridge's balance",
-  feedBooks: "Posted in your books",
-  feedWaiting: "Waiting for review",
-  feedAside: "Excluded",
-  feedDifference: "Not explained",
-  feedNotStatement:
-    "A balance from the connection is what the Bridge says, not your bank's statement. A reconciliation always asks for the statement's own ending balance.",
-  linkAccount: "Chart account",
-  chooseAccount: "Choose an account",
-  firstDay: "First day to read",
-  firstDayHint: "Earlier transactions are set aside.",
-  chooseFirst: "Choose the chart account this one is recorded to.",
-  link: "Link this account",
-  linking: "Linking…",
-  unlink: "Stop reading",
-  unlinking: "Stopping…",
-  unlinkNote: "Transactions already imported stay.",
-  linkFailed: "The account could not be linked",
-  unlinkFailed: "The account could not be unlinked",
-  foreignTitle: "Another currency",
-  foreign: (currency: string, book: string) =>
-    `This account is in ${currency} and your book is in ${book}. Rastrata does not convert currencies: its transactions are held for you to review and never recorded on their own.`,
-  noChart:
-    "No chart account can take a bank connection yet. It is recorded to an open asset or liability account.",
+  accountsNone: "SimpleFIN Bridge lists no accounts yet. Add your bank there, then check again.",
+  checkAgain: "Check again",
+  accountsLoading: "Reading your accounts…",
+  accountsFailed: "Your accounts could not be loaded.",
+  /** A bank whose name SimpleFIN does not give. */
+  unnamedBank: "Your bank",
+  updated: (when: string) => `Updated ${formatInstant(when)}`,
+  waiting: "Waiting for transactions",
+  notRead: "Not read",
+  cannotRead: "Rastrata cannot read this account",
+  gone: "No longer at your bank",
+  linkedToUnknown: "An account no longer in your books",
+  /** Under the choice: the day it starts, what another currency means, or what skipping does. */
+  from: (day: string) => `From ${formatDate(day)}`,
+  fromForeign: (day: string, currency: string) =>
+    `From ${formatDate(day)}. It is in ${currency}, so each transaction waits for you.`,
+  foreign: (currency: string) => `It is in ${currency}, so each transaction waits for you.`,
+  skipHint: "It will not be read.",
+  newAccount: (name: string) => `New account: ${name}`,
+  skip: "Skip",
+  startReading: "Start reading",
+  changeAccount: "Change account in books",
+  stopReading: "Stop reading",
+  stopTitle: (name: string) => `Stop reading ${name}?`,
+  stopBody: "Transactions already imported stay.",
+  stopKeep: "Cancel",
+  stopping: "Stopping…",
+  change: {
+    title: (name: string) => `Change where ${name} goes`,
+    account: "Account in your books",
+    from: "Bring in transactions from",
+    save: "Save",
+    cancel: "Cancel",
+  },
+  linkFailed: "The account could not be saved",
+  unlinkFailed: "The account could not be stopped",
+  /** A statement file already covers the days the connection would read. */
+  overlap: (name: string, through: string) =>
+    `Statement files already cover ${name} through ${formatDate(through)}.`,
+  startAfter: (day: string) => `Start on ${formatDate(day)}`,
+  /** The bank's balance and what Rastrata has read disagree, said as Stripe says it. */
+  moreAtBank: (amount: string, name: string) =>
+    `Your bank holds ${amount} more in ${name} than Rastrata has read.`,
+  moreInRastrata: (amount: string, name: string) =>
+    `Rastrata has read ${amount} more in ${name} than your bank holds.`,
 
   // ---- Sync ------------------------------------------------------------------------------------------
-  syncTitle: "Sync",
-  syncIntro:
-    "A sync imports new posted transactions of the linked accounts for you to review. Pending transactions are not imported until the bank has posted them.",
   syncNow: "Sync now",
+  /** Why there is nothing to sync yet: no account has its place in the books. */
+  syncBlocked: "Choose where an account goes first.",
   syncing: "Syncing…",
-  syncProgress: (calls: number, transactions: number) =>
-    `Working: ${plural(calls, "request batch", "request batches")} so far, ${plural(transactions, "new transaction", "new transactions")}.`,
-  syncDone: "The sync finished",
-  syncMore: "The sync stopped part-way and carries on next time",
-  syncPaused: "The sync is paused",
-  syncFailed: "The sync did not finish",
-  syncUncertain: "The result of the sync is uncertain",
-  syncUncertainBody:
-    "The reply was lost. Resuming sends exactly what was sent before, so nothing is read twice.",
+  syncProgress: (transactions: number) =>
+    `Syncing. ${plural(transactions, "new transaction", "new transactions")} so far.`,
+  syncFailed: "The last sync did not finish.",
+  syncUncertain: "The last sync did not answer, so its result is not known.",
+  syncPartial: "The last sync stopped part of the way. The next one carries on.",
+  pausedUntil: (when: string) =>
+    `Paused until ${formatInstant(when)}. SimpleFIN Bridge limits how often Rastrata can ask.`,
+  paused: "Paused. SimpleFIN Bridge limits how often Rastrata can ask.",
+  held: (count: number) =>
+    count === 1
+      ? "1 transaction could not be read exactly and was not imported."
+      : `${formatCount(count)} transactions could not be read exactly and were not imported.`,
   resume: "Resume",
-  never: "No sync has run yet.",
-  pausedUntil: (when: string) => `Do not ask again before ${formatInstant(when)}.`,
-  syncBlockedNotConnected: "Connect the bank first.",
-  syncBlockedNoLinks: "Link an account first: nothing is read until you do.",
-  syncBlockedPaused: (when: string) =>
-    `Paused: the Bridge asked Rastrata to slow down. It carries on after ${formatInstant(when)}.`,
-  lastSync: "Last sync",
-  trigger: "Started",
-  triggers: { manual: "by you", scheduled: "by the daily sync" } as Readonly<
-    Record<"manual" | "scheduled", string>
-  >,
-  newLines: "New transactions",
-  alreadyImported: "Already imported",
-  pendingLeft: "Pending, left for the bank to post",
-  held: "Not read exactly, not imported",
-  requestsRun: "Requests this sync",
-  notes: "Notes",
-  reviewInbox: "Review the transactions",
-  requestsLine: (used: number, limit: number, budget: number) =>
-    `Requests to the Bridge in the last 24 hours: ${formatCount(used)} of about ${formatCount(limit)}. Rastrata stops at ${formatCount(budget)} so the Bridge never disables the access.`,
+  tryAgain: "Try again",
   historyTitle: "Sync history",
   historyClose: "Close",
+  triggers: { manual: "You", scheduled: "Daily sync" } as Readonly<
+    Record<"manual" | "scheduled", string>
+  >,
   columns: { when: "Started", by: "By", result: "Result", transactions: "New transactions" },
   runResult: (run: Pick<BankfeedRunView, "disposition" | "errorCode">): string => {
     switch (run.disposition) {
       case "complete":
         return "Finished";
       case "more":
-        return "Part-way";
+        return "Part of the way";
       case "paused":
         return "Paused";
       case "running":
         return "Running";
       default:
         return run.errorCode === "bankfeed_unavailable"
-          ? "The Bridge could not be reached"
+          ? "SimpleFIN Bridge could not be reached"
           : run.errorCode === "bankfeed_access_denied"
-            ? "The Bridge refused the access"
+            ? "SimpleFIN Bridge refused the connection"
             : run.errorCode === "bankfeed_interrupted"
               ? "Interrupted"
-              : "Failed";
+              : "Did not finish";
     }
   },
 
   // ---- Daily sync ------------------------------------------------------------------------------------
   dailyTitle: "Daily sync",
-  dailyIntro:
-    "Off unless you turn it on. When it is on, the installed Rastrata syncs once a day at the time you choose, with the same request budget as a sync you start yourself. It never posts anything. If a sync fails because the Bridge cannot be reached it tries once more two hours later, and never when the Bridge has refused the access.",
-  dailyOn: "Sync once a day by itself",
-  dailyAt: "At this time of day",
-  dailyAtHint:
-    "Your local time. A time that is not on the hour is kinder to the Bridge, which is busiest then.",
+  dailyOn: "Sync once a day",
+  dailyAt: "At",
   dailySave: "Save",
   dailySaving: "Saving…",
   dailySaved: "Saved.",
-  dailyFailed: "The setting could not be saved",
-  dailyNotRunningTitle: "Not running in this copy",
-  dailyNotRunning:
-    "This copy of Rastrata is not running the daily sync, so nothing syncs by itself here. The installed service does. The setting is saved and takes effect where it runs.",
+  dailyFailed: "The daily sync could not be saved",
+  dailyNotRunning: "The daily sync runs only in the installed Rastrata.",
 
   // ---- Uncertain writes ------------------------------------------------------------------------------
-  uncertainTitle: "The result is uncertain",
+  uncertainTitle: "The result is not known",
   uncertainBody:
-    "The reply was lost, so Rastrata cannot tell whether this went through. Resuming sends exactly what was sent before; nothing is done twice.",
+    "The reply was lost, so Rastrata cannot tell whether this went through. Resume sends the same request again, and nothing is done twice.",
 
-  tryAgain: "Try again",
-  unavailable: "The bank connection is unavailable",
-  unavailableBody: "It could not be read. Your books have not been changed.",
-  checking: "Checking the bank connection…",
+  unavailable: "Your bank connection could not be loaded",
+  unavailableBody: "Try again in a moment.",
+  checking: "Checking your bank connection…",
 } as const;

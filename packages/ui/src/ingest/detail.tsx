@@ -49,17 +49,25 @@ import { PageSkeleton } from "../skeleton";
 import { SelectField } from "../select-field";
 import { TextArea, TextField } from "../text-field";
 import { undoWords } from "../entries/words";
-import { categorizable as canChooseCategory, effectOf, nameOfAccount } from "./category";
+import {
+  categorizable as canChooseCategory,
+  effectOf,
+  exclusionSaid,
+  nameOfAccount,
+} from "./category";
 import { parseAmount, withoutSign } from "./cents";
 import { FlagList, instant, proposerName, ReconciledMark, ruleIdOf, StatusChip } from "./parts";
 import { postRefusal } from "./failures";
 import { checkSplit, SplitEditor, type SplitPart } from "./split-editor";
 import { likelyFirst, likelyKind } from "./new-account";
+import { EntryFacts, MatchedEntry, MatchFinder } from "./match";
 import type {
   AcceptMode,
   AccountOption,
   InboxDetailView,
+  InboxEntryView,
   InboxLegView,
+  InboxMatchQuery,
   InboxProposalView,
 } from "./types";
 import { words } from "./words";
@@ -391,17 +399,25 @@ function Alternative(props: {
       </ul>
       <Show when={proposal().kind === "match" && proposal().matchJournalId}>
         {(id) => (
-          <>
-            <p>{words.matchEntry}.</p>
-            <p>
-              <UiLink
-                {...buttonAttrs({ variant: "secondary", size: "sm" })}
-                href={props.links.entry(id())}
-              >
-                {words.viewEntry}
+          <Show
+            when={proposal().entry}
+            fallback={
+              <p>
+                <UiLink
+                  {...buttonAttrs({ variant: "secondary", size: "sm" })}
+                  href={props.links.entry(id())}
+                >
+                  {words.viewEntry}
+                </UiLink>
+              </p>
+            }
+          >
+            {(entry) => (
+              <UiLink class="rt-inbox-entry" href={props.links.entry(id())}>
+                <EntryFacts entry={entry()} accounts={props.accounts} />
               </UiLink>
-            </p>
-          </>
+            )}
+          </Show>
         )}
       </Show>
       <Show when={proposal().kind === "transfer"}>
@@ -438,6 +454,8 @@ function MoreActionsMenu(props: {
   newRuleHref: string;
   onChooseCategory?: (() => void) | undefined;
   onSplit?: (() => void) | undefined;
+  /** Look for the entry already in the books by hand. */
+  onFindMatch?: (() => void) | undefined;
 }) {
   return (
     <Menu.Root
@@ -453,17 +471,24 @@ function MoreActionsMenu(props: {
       onSelect={(detail) => {
         if (detail.value === "choose-category") props.onChooseCategory?.();
         else if (detail.value === "split") props.onSplit?.();
+        else if (detail.value === "find-match") props.onFindMatch?.();
       }}
     >
       <Menu.Trigger
         {...buttonAttrs({ variant: "secondary", size: "sm", iconOnly: true })}
         aria-label={words.moreActions}
+        data-more-actions=""
       >
         <Ellipsis aria-hidden="true" />
       </Menu.Trigger>
       <FloatingPortal>
         <Menu.Positioner>
           <Menu.Content class="rt-popup">
+            <Show when={props.onFindMatch}>
+              <Menu.Item class="rt-item" value="find-match">
+                {words.findMatch}
+              </Menu.Item>
+            </Show>
             <Show when={props.onChooseCategory}>
               <Menu.Item class="rt-item" value="choose-category">
                 {words.chooseCategory}
@@ -539,6 +564,13 @@ export function InboxDetail(props: {
   onRetry: () => void;
   /** Narrow the list to the transactions this payout books. */
   onShowCovered?: (providerId: string) => void;
+  /** Search the entries already in the books that this transaction could be (its account, its amount,
+   * not linked to another transaction), closest first. Left out, finding a match by hand is not offered. */
+  onFindMatches?: ((query: InboxMatchQuery) => Promise<readonly InboxEntryView[]>) | undefined;
+  /** Link this transaction to the entry chosen by hand. Nothing new is booked. */
+  onMatch?: ((journalId: string) => void) | undefined;
+  /** Open the search for a match at once, as a story or an address that asks for it does. */
+  openFinder?: boolean;
   /** Optional evidence uploader (`POST /v1/uploads` with `X-Upload-For: evidence`). */
   onUploadEvidence?: ((file: File) => Promise<UploadedEvidenceReceipt>) | undefined;
   /** Optional authenticated evidence loader (`GET /v1/evidence/:sha256`). */
@@ -550,7 +582,9 @@ export function InboxDetail(props: {
 }) {
   let region: HTMLElement | undefined;
   const pickerId = createUniqueId();
-  const [mode, setMode] = createSignal<"default" | "category" | "split">("default");
+  const [mode, setMode] = createSignal<"default" | "category" | "split" | "find">(
+    untrack(() => (props.openFinder ? "find" : "default")),
+  );
   const [ownAccount, setOwnAccount] = createSignal("");
   const [clearedSuggestion, setClearedSuggestion] = createSignal(false);
   const [narration, setNarration] = createSignal("");
@@ -618,7 +652,7 @@ export function InboxDetail(props: {
           { accountId: "", amount: "" },
           { accountId: "", amount: "" },
         ]);
-        setMode("default");
+        setMode(untrack(() => (props.openFinder ? "find" : "default")));
       },
     ),
   );
@@ -640,8 +674,20 @@ export function InboxDetail(props: {
     categorizable() &&
     (!top() ||
       top()?.kind === "categorize" ||
-      mode() !== "default" ||
+      mode() === "category" ||
+      mode() === "split" ||
       (props.category ?? "") !== "");
+
+  /** A match can be looked for by hand: a bank transaction that waits, on an account in the books. */
+  const canFind = () =>
+    open() && !item()?.coveredBy && categorizable() && props.onFindMatches !== undefined;
+  const finding = () => mode() === "find" && canFind();
+  const findMatch = () => (canFind() ? () => setMode("find") : undefined);
+  /** Leave the search: back to what the pane showed, with the keyboard on its menu. */
+  const stopFinding = () => {
+    setMode("default");
+    setTimeout(() => region?.querySelector<HTMLElement>("[data-more-actions]")?.focus(), 0);
+  };
 
   createEffect(() => {
     if (props.focusCategory !== true || props.state !== "ready" || !categorizable()) return;
@@ -852,7 +898,19 @@ export function InboxDetail(props: {
               )}
             </Show>
 
-            <Show when={open() && !detail().item.coveredBy}>
+            <Show when={finding()}>
+              <MatchFinder
+                date={detail().item.line.date}
+                amount={detail().item.line.amount}
+                accountName={props.accountLabel(detail().item)}
+                accounts={props.accounts}
+                search={(query) => props.onFindMatches?.(query) ?? Promise.resolve([])}
+                busy={props.busy ?? false}
+                onMatch={(journalId) => props.onMatch?.(journalId)}
+                onCancel={stopFinding}
+              />
+            </Show>
+            <Show when={open() && !detail().item.coveredBy && !finding()}>
               <section
                 id="rt-inbox-categorize"
                 class="rt-inbox-decision rt-inbox-categorize"
@@ -865,20 +923,34 @@ export function InboxDetail(props: {
                       <Show when={top()}>
                         {(first) => (
                           <>
-                            <Show when={first().kind === "match"}>
-                              <p class="rt-inbox-muted">{words.willMatch}</p>
-                              <Show when={first().matchJournalId}>
-                                {(id) => (
-                                  <p class="rt-inbox-inline-action">
-                                    <UiLink
-                                      {...buttonAttrs({ variant: "secondary", size: "sm" })}
+                            <Show when={first().kind === "match" && first().matchJournalId}>
+                              {(id) => (
+                                <Show
+                                  when={first().entry}
+                                  fallback={
+                                    <>
+                                      <p class="rt-inbox-muted">{words.matchHeading}</p>
+                                      <p class="rt-inbox-inline-action">
+                                        <UiLink
+                                          {...buttonAttrs({ variant: "secondary", size: "sm" })}
+                                          href={props.links.entry(id())}
+                                        >
+                                          {words.viewEntry}
+                                        </UiLink>
+                                      </p>
+                                    </>
+                                  }
+                                >
+                                  {(entry) => (
+                                    <MatchedEntry
+                                      heading={words.matchHeading}
+                                      entry={entry()}
+                                      accounts={props.accounts}
                                       href={props.links.entry(id())}
-                                    >
-                                      {words.viewEntry}
-                                    </UiLink>
-                                  </p>
-                                )}
-                              </Show>
+                                    />
+                                  )}
+                                </Show>
+                              )}
                             </Show>
                             <Show when={first().kind === "transfer"}>
                               <p class="rt-inbox-muted">{words.pairedWith}</p>
@@ -945,6 +1017,7 @@ export function InboxDetail(props: {
                         <MoreActionsMenu
                           ruleHref={topRuleHref()}
                           newRuleHref={props.links.newRule(detail().item.id)}
+                          onFindMatch={findMatch()}
                           onChooseCategory={categorizable() ? () => setMode("category") : undefined}
                           onSplit={categorizable() ? () => setMode("split") : undefined}
                         />
@@ -1140,21 +1213,33 @@ export function InboxDetail(props: {
                         disabled={props.busy ?? false}
                         onClick={props.onExclude}
                       />
+                      <Show when={!top() ? findMatch() : undefined}>
+                        {(find) => (
+                          <Button
+                            label={words.findMatch}
+                            variant="secondary"
+                            size="sm"
+                            disabled={props.busy ?? false}
+                            onClick={() => find()()}
+                          />
+                        )}
+                      </Show>
                     </div>
                     <MoreActionsMenu
                       ruleHref={topRuleHref()}
                       newRuleHref={props.links.newRule(detail().item.id)}
+                      onFindMatch={top() ? findMatch() : undefined}
                     />
                   </div>
                 </Show>
               </section>
 
-              <Show when={booked() && detail().proposals.length > 1}>
-                <p class="rt-hint">{words.alreadyBooked}</p>
-              </Show>
               <Show when={others().length > 0}>
                 <section class="rt-inbox-section" aria-labelledby="rt-inbox-others">
                   <h3 id="rt-inbox-others">{words.otherSuggestions}</h3>
+                  <Show when={top()?.kind === "match"}>
+                    <p class="rt-hint">{words.alreadyBooked}</p>
+                  </Show>
                   <For each={others()}>
                     {(proposal) => (
                       <Alternative
@@ -1205,9 +1290,25 @@ export function InboxDetail(props: {
 
             <Show when={detail().item.status === "posted"}>
               <section class="rt-inbox-decision">
-                <p class="rt-inbox-muted">
-                  {detail().item.decision?.kind === "match" ? words.matchedAs : words.postedAs}
-                </p>
+                <Show
+                  when={
+                    detail().item.decision?.kind === "match" ? detail().matchedEntry : undefined
+                  }
+                  fallback={
+                    <p class="rt-inbox-muted">
+                      {detail().item.decision?.kind === "match" ? words.matchedAs : words.postedAs}
+                    </p>
+                  }
+                >
+                  {(entry) => (
+                    <MatchedEntry
+                      heading={words.matchedHeading}
+                      entry={entry()}
+                      accounts={props.accounts}
+                      href={props.links.entry(entry().journalId)}
+                    />
+                  )}
+                </Show>
                 <Show when={detail().item.reconciled}>
                   {(mark) => (
                     <>
@@ -1231,7 +1332,13 @@ export function InboxDetail(props: {
                 </Show>
                 <div class="rt-inbox-detail-actions" role="toolbar" aria-label={words.detailBar}>
                   <div class="rt-inbox-detail-actions-main">
-                    <Show when={detail().item.journalId}>
+                    <Show
+                      when={
+                        detail().item.decision?.kind === "match" && detail().matchedEntry
+                          ? undefined
+                          : detail().item.journalId
+                      }
+                    >
                       {(id) => (
                         <UiLink
                           {...buttonAttrs({ variant: "secondary", size: "sm" })}
@@ -1258,16 +1365,35 @@ export function InboxDetail(props: {
 
             <Show when={detail().item.status === "excluded" && !detail().item.coveredBy}>
               <section class="rt-inbox-decision">
-                <p>
-                  <strong>
-                    {words.exclusionLabel[detail().item.exclusion?.code ?? "manual"] ??
-                      words.statusLabel.excluded}
-                  </strong>
-                  <Show when={detail().item.exclusion?.reason}>
-                    {": "}
-                    <bdi>{detail().item.exclusion?.reason}</bdi>
-                  </Show>
-                </p>
+                <Show
+                  when={exclusionSaid(detail().item.exclusion).note}
+                  fallback={
+                    <p>
+                      <strong>
+                        {words.exclusionLabel[detail().item.exclusion?.code ?? "manual"] ??
+                          words.statusLabel.excluded}
+                      </strong>
+                      {/* A reason that only says what the label says (the one kept when none was given)
+                          is not said twice. */}
+                      <Show
+                        when={
+                          detail().item.exclusion?.reason.trim() !== words.excludedDefault
+                            ? detail().item.exclusion?.reason
+                            : undefined
+                        }
+                      >
+                        {(reason) => (
+                          <>
+                            {": "}
+                            <bdi>{reason()}</bdi>
+                          </>
+                        )}
+                      </Show>
+                    </p>
+                  }
+                >
+                  {(note) => <p>{note()}</p>}
+                </Show>
                 <div class="rt-inbox-detail-actions" role="toolbar" aria-label={words.detailBar}>
                   <div class="rt-inbox-detail-actions-main">
                     <Button

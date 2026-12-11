@@ -1,4 +1,4 @@
-import type { StripeRoleKey, StripeRoleState } from "./types";
+import type { StripeRoleKey } from "./types";
 
 /** Every sentence the Stripe screen says, in one place. A sentence says the thing in plain words and never names a
  * screen or a control: the name of a place is its link or its button, and nowhere else (the founder, 2026-11-22, of
@@ -19,6 +19,30 @@ export const roleLabels: Readonly<Record<StripeRoleKey, string>> = {
   "stripe.balance": "Stripe balance",
 };
 
+/** Each kind of Stripe money, as the fold of where it goes in the books names it. */
+export const bookLabels: Readonly<Record<StripeRoleKey, string>> = {
+  "stripe.balance": "Stripe balance",
+  "revenue.sales": "Sales",
+  "tax.sales": "Sales tax",
+  refunds: "Refunds",
+  chargebacks: "Disputes",
+  "stripe.fees": "Stripe fees",
+  "stripe.adjustments": "Other adjustments",
+  "payouts.in-transit": "Payouts on the way to your bank",
+};
+
+/** The plain name of the account Rastrata makes for a kind of Stripe money the books have no account for. */
+export const newAccountNames: Readonly<Record<StripeRoleKey, string>> = {
+  "stripe.balance": "Stripe",
+  "revenue.sales": "Stripe sales",
+  "tax.sales": "Sales tax collected",
+  refunds: "Refunds",
+  chargebacks: "Disputes",
+  "stripe.fees": "Stripe fees",
+  "stripe.adjustments": "Other Stripe adjustments",
+  "payouts.in-transit": "Stripe payouts on the way",
+};
+
 export const words = {
   title: "Stripe",
   /** Once connected, where Rastrata reads Stripe itself. */
@@ -33,21 +57,44 @@ export const words = {
   connectionFailed: "Stripe could not be read. Your books have not been changed.",
   unavailableTitle: "Stripe is unavailable",
 
-  // The key, where the service is given one (a service a person runs themselves)
-  connectionTitle: "Stripe key",
+  // The key, where the service is given one (a service a person runs themselves): one field and one button
+  connectionTitle: "Connect Stripe",
   keyLabel: "Stripe key",
-  keyFound: (source: string, mode: string, restricted: boolean | null) =>
-    `Found in ${source === "file" ? "the key file" : "the service's settings"} (${restricted === false ? "unrestricted secret key" : "restricted key"}, ${mode} mode)`,
-  keyMissing: "No key found",
-  keyUnusable: "A key was found but cannot be used",
-  keyReview: "Review this key",
-  howTitle: "How to connect",
-  howSteps: [
-    "In the Stripe dashboard open Developers, API keys, and create a restricted key with Read access to Balance, Charges and refunds, Disputes, Payouts, Checkout Sessions, Invoices and Connected accounts.",
-    "Set RASTRATA_STRIPE_KEY for the Rastrata service, or save the key in a file named stripe.key in the service's data folder, readable only by you.",
-  ] as readonly string[],
-  /** The page's button while there is no key that works: the service is asked again. */
-  checkAgain: "Check again",
+  keyHint: "Rastrata only reads from Stripe, so a key that can only read is the safest kind.",
+  connect: "Connect",
+  connecting: "Connecting…",
+  /** The one link, to Stripe's page of keys. */
+  makeKey: "Make a key in Stripe",
+  newTab: "(opens in a new tab)",
+  keyNeeded: "Paste your Stripe key first.",
+  keySavedUnusable: "Stripe no longer accepts the saved key. Paste a new one to keep reading.",
+  keyEnding: (last: string) => `Key ending in ${last}`,
+  keyCanWrite: "This key can also make changes in Stripe. A key that can only read is safer.",
+  changeKey: "Change key",
+  changeKeyLead:
+    "Paste the new key. Rastrata checks it with Stripe first, and keeps reading with the old one if Stripe says no.",
+  /** A key the page sent that was not kept, by the service's code. Never the key, and never Stripe's raw words. */
+  keyRefusal: (code: string | null): string => {
+    switch (code) {
+      case "stripe_key_invalid":
+        return "That is not a Stripe key. Copy the whole secret or restricted key from Stripe and paste it again.";
+      case "stripe_key_rejected":
+        return "Stripe did not accept this key. Check that you copied all of it.";
+      case "stripe_permission_denied":
+        return "Stripe says this key cannot read your account. Give it read access and paste it again.";
+      case "stripe_account_changed":
+        return "This key is for a different Stripe account than the one these books read. Nothing was saved.";
+      case "stripe_mode_changed":
+        return "This key is for the other Stripe mode (live or test mode) than these books use. Nothing was saved.";
+      case "stripe_key_from_environment":
+        return "Rastrata reads its Stripe key from where it runs, and that key wins over a pasted one.";
+      case "stripe_key_not_kept":
+        return "Rastrata could not save the key where it runs. Nothing was changed.";
+      default:
+        return "Stripe could not be reached to check the key. Nothing was saved. Try again in a moment.";
+    }
+  },
+  keyUncertain: "We could not confirm that the key was saved. Paste it again to be sure.",
 
   // The account and its payouts
   accountFallback: "Stripe",
@@ -97,8 +144,6 @@ export const words = {
   tryAgain: "Try again",
 
   // What needs the person
-  needAccounts: "Choose the accounts Stripe is booked to.",
-  needAccountsNamed: (roles: string) => `Choose an account for ${roles}.`,
   offPayouts: (count: number) =>
     count === 1 ? "1 payout does not add up." : `${count} payouts do not add up.`,
   showThem: "Show",
@@ -128,8 +173,8 @@ export const words = {
     switch (code) {
       case null:
         return null;
-      case "stripe_not_configured":
-        return "Choose the accounts Stripe is booked to.";
+      case "stripe_account_removed":
+        return "An account Stripe uses is no longer in your books.";
       case "workspace_read_only":
         return "These books are read-only until a subscription starts, so Stripe is not being read.";
       case "app_removed":
@@ -153,39 +198,25 @@ export const words = {
     }
   },
 
-  // Options
-  settingsTitle: "Options",
-  /** Under Advanced: the account each of Stripe's eight roles is booked to. */
-  rolesTitle: "Accounts",
-  /** The first choice of a role's field: the account the chart names for it, or that there is none. */
-  fromChart: (account: string) => `${account} (from your chart)`,
-  noAccount: "No account",
-  optional: "Optional",
-  roleState: (_state: StripeRoleState, _account: string): string => "No account yet.",
+  chooseAccount: "Choose an account",
+  newAccount: (name: string) => `New account: ${name}`,
+
+  // Where Stripe goes in the books: shown, never asked
+  balanceRow: "Stripe balance",
+  booksFold: "Where Stripe goes in your books",
+  madeWhenNeeded: "Made the first time Stripe needs it",
+  removed: "The account it used is no longer in your books.",
+  removedAttention: "An account Stripe uses is no longer in your books.",
+  changeAccount: "Change account in books",
+  cancel: "Cancel",
+  choiceLabel: (what: string) => `Account in your books for ${what}`,
+  rowActions: (what: string) => `Actions for ${what}`,
   syncFrom: "First day to import",
   syncFromHint: "Move earlier to backfill past payouts, or later to set aside unposted ones.",
-  timeZone: "Time zone",
-  timeZoneShow: "List of zones",
-  timeZoneHint: "Decides the day a payout falls on.",
-  salesTax: "Sales tax",
-  salesTaxStripe: "Take it from Stripe",
-  salesTaxStripeHint: "Only where Stripe reported it on Checkout or an invoice.",
-  salesTaxNone: "Do not split sales tax",
-  salesTaxNoneHint: "Every sale is booked whole to Sales.",
-  advanced: "Advanced",
-  overlapDays: "Days to read again",
-  overlapDaysHint: "Each reading re-reads this many days, so a late movement is not missed.",
-  matchWindowDays: "Days a deposit may differ from the payout date",
-  matchWindowDaysHint: "A bank deposit matches a payout of the same amount this close to its date.",
   save: "Save",
   saving: "Saving…",
-  saved: "Saved.",
-  errorsTitle: "Fix these before saving",
-  saveFailed: "The options could not be saved",
-  saveUncertain: "We could not confirm whether your changes saved. Save again to check.",
-  saveNothing: "The options could not be saved. Nothing was changed.",
+  changeFailed: "That change could not be saved. Nothing was changed.",
+  saveUncertain: "We could not confirm whether your change saved. Check it and try again.",
+  saveNothing: "The change could not be saved. Nothing was changed.",
   needDate: "Enter the first day as a date.",
-  needZone: "Enter a time zone such as America/Denver or UTC.",
-  needWhole: (low: number, high: number) => `Enter a whole number from ${low} to ${high}.`,
-  optionsLoading: "Loading your accounts…",
 } as const;

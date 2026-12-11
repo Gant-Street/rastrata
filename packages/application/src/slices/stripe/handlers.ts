@@ -1,13 +1,14 @@
-import { requireControlPlane } from "../../agent/principal.ts";
+import { describePrincipal, requireControlPlane } from "../../agent/principal.ts";
 import { ApplicationError } from "../../errors.ts";
 import { shortDate } from "../../ingest/text.ts";
 import { formatMoney, subtractMoney } from "../../money.ts";
 import { STRIPE_API_VERSION } from "../../stripe/client.ts";
-import { ROLE_LABELS } from "../../stripe/roles.ts";
+import { NEW_ACCOUNT_NAMES, ROLE_LABELS } from "../../stripe/roles.ts";
 import { applyCutover, releaseCutover } from "../ingest/port.ts";
 import type { SliceHandler, SliceHandlers } from "../types.ts";
 import { stripeStore } from "./store.ts";
 import "./proposer.ts";
+import { connectStripeKey } from "./connect.ts";
 import { readChart } from "./chart.ts";
 import { firstDay } from "./defaults.ts";
 import { depositOf, matchedPayouts } from "./deposits.ts";
@@ -21,9 +22,9 @@ import {
   isResolved,
   parseSettings,
   rejectUnusableChoices,
+  removedRoles,
   resolveRoles,
   serialiseSettings,
-  unresolvedRoles,
 } from "./settings.ts";
 import { type ReceiveInput, receiveStripe } from "./receive.ts";
 import { roleWire, runWire, settingsWire, snapshotWire, stripeStatus } from "./status.ts";
@@ -50,7 +51,7 @@ const configure: SliceHandler = (input, { service, operationId }) =>
     // What is saved is what the owner chose. A role they did not choose takes the account the chart
     // tags with its role key, looked up again on the date of each entry, so it follows the chart.
     const roles = resolveRoles(next, chart, roleKeyOf, today);
-    rejectUnusableChoices(next, roles);
+    rejectUnusableChoices(next, roles, current);
     const now = runtime.now();
     store.saveSettings(serialiseSettings(next), now);
     if (next.syncFrom !== current.syncFrom) {
@@ -85,7 +86,8 @@ const configure: SliceHandler = (input, { service, operationId }) =>
     return {
       settings: settingsWire(next),
       roles: roles.map(roleWire),
-      ready: unresolvedRoles(roles).length === 0,
+      // Nothing but an account the owner must replace stands in the way of a reading: Rastrata makes the rest.
+      ready: removedRoles(roles).every((r) => !r.required),
       notes: configureNotes(next, roles, connection.timeZone),
     };
   });
@@ -96,24 +98,28 @@ function configureNotes(
   dashboardZone: string | null,
 ): string[] {
   const notes: string[] = [];
-  const open = unresolvedRoles(roles);
-  for (const role of open) if (role.problem) notes.push(role.problem);
-  if (open.length > 0)
+  // What the owner must answer comes first: an account Stripe used is closed or gone, and nothing replaces it by itself.
+  for (const role of removedRoles(roles)) if (role.problem) notes.push(role.problem);
+  const made = roles.filter((r) => !isResolved(r) && !r.removed);
+  if (made.length > 0)
     notes.push(
-      `Stripe cannot sync until ${open.length === 1 ? "this account is" : "these accounts are"} chosen: ${open.map((r) => ROLE_LABELS[r.role]).join(", ")}.`,
+      `Rastrata makes these accounts when Stripe first needs them: ${made
+        .map((r) =>
+          NEW_ACCOUNT_NAMES[r.role] === ROLE_LABELS[r.role]
+            ? NEW_ACCOUNT_NAMES[r.role]
+            : `${NEW_ACCOUNT_NAMES[r.role]} (for ${ROLE_LABELS[r.role]})`,
+        )
+        .join("; ")}.`,
     );
-  else notes.push("Every account Stripe needs is settled. You can sync now.");
   const tagged = roles.filter((r) => r.state === "tagged");
   if (tagged.length > 0)
     notes.push(
       `Matched from your chart of accounts: ${tagged.map((r) => `${ROLE_LABELS[r.role]} (${r.code})`).join("; ")}. Choose a different account anytime to override one.`,
     );
-  const optional = roles.find((r) => r.role === "stripe.adjustments");
-  if (optional && !isResolved(optional))
+  const refunds = roles.find((r) => r.role === "refunds");
+  if (refunds?.state === "default")
     notes.push(
-      optional.state === "missing"
-        ? "No account is chosen for other Stripe adjustments. A payout that contains one (an adjustment, a top-up, a reserve) is shown in the Inbox without a proposal until you choose one."
-        : (optional.problem ?? ""),
+      `Refunds are booked against Sales (${refunds.code}). Choose an account for Refunds to keep them apart.`,
     );
   notes.push(
     `Imports begin on ${shortDate(settings.syncFrom)} (${settings.timeZone}); each movement is dated in that time zone.`,
@@ -133,12 +139,14 @@ function configureNotes(
     .map((n) => n.slice(0, 500));
 }
 
-const sync: SliceHandler = (input, { service, operationId }) =>
+const sync: SliceHandler = (input, { service, operationId, access }) =>
   service.retainAsyncRequest(operationId, "stripe.sync", input, async () => {
     const outcome = await runStripeSync(
       service,
       input.budgetSeconds === undefined ? {} : { budgetSeconds: input.budgetSeconds as number },
       operationId,
+      undefined,
+      describePrincipal(access.principal),
     );
     return {
       run: runWire(outcome.run),
@@ -147,9 +155,14 @@ const sync: SliceHandler = (input, { service, operationId }) =>
     };
   });
 
-const receive: SliceHandler = (input, { service, operationId }) =>
+const receive: SliceHandler = (input, { service, operationId, access }) =>
   service.retainAsyncRequest(operationId, "stripe.receive", input, async () => {
-    const outcome = await receiveStripe(service, input as unknown as ReceiveInput, operationId);
+    const outcome = await receiveStripe(
+      service,
+      input as unknown as ReceiveInput,
+      operationId,
+      describePrincipal(access.principal),
+    );
     return {
       run: runWire(outcome.run),
       more: outcome.more,
@@ -248,8 +261,12 @@ const payouts: SliceHandler = (input, { service }) => {
   };
 };
 
+const connectKey: SliceHandler = (input, context) =>
+  connectStripeKey(context, input as unknown as { readonly key: string });
+
 export const stripeHandlers: SliceHandlers = {
   "stripe.configure": configure,
+  "stripe.connectKey": connectKey,
   "stripe.sync": sync,
   "stripe.receive": receive,
   "stripe.link": link,

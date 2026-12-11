@@ -25,10 +25,21 @@ export const STRIPE_ROLE_ORDER: readonly StripeRoleKey[] = [
   "stripe.balance",
 ];
 
-/** How a role came to have an account, or why it has none. `chosen`: the owner picked it here.
- * `tagged`: the owner picked none and exactly one open account carries the role key in the chart.
- * `missing`, `ambiguous` and `unusable` say why there is none. */
-export type StripeRoleState = "chosen" | "tagged" | "missing" | "ambiguous" | "unusable";
+/** The choice that makes a new account for a kind of Stripe money, with its plain name, when the change is saved. */
+export const STRIPE_NEW_ACCOUNT = "new";
+
+/** How a role came to have an account, or why it has none. `chosen`: it is set in the Stripe settings (by the owner,
+ * or by Rastrata when it made the account). `tagged`: none is set and exactly one open account carries the role key
+ * in the chart. `default`: refunds with no account of their own go where sales go. `missing`, `ambiguous` and
+ * `unusable` say why there is none; Rastrata makes one when Stripe first needs it, unless `removed` says the account
+ * it used was closed or taken out of the chart. */
+export type StripeRoleState =
+  | "chosen"
+  | "tagged"
+  | "default"
+  | "missing"
+  | "ambiguous"
+  | "unusable";
 
 export type StripeRoleView = {
   role: StripeRoleKey;
@@ -38,11 +49,16 @@ export type StripeRoleView = {
   code: string | null;
   /** What is wrong and what to do about it, in the service's words; null when the role has its account. */
   problem: string | null;
+  /** The account it used is no longer in the books (deleted or closed): the one case the page asks about. */
+  removed?: boolean | undefined;
 };
 
 export type StripeKeyInfo = {
   present: boolean;
+  /** `environment`: the variable where Rastrata runs, which wins over a pasted key; `file`: the key pasted here. */
   source: "environment" | "file" | null;
+  /** The key's last four characters; never more of it. */
+  ending?: string | null | undefined;
   mode: "live" | "test" | null;
   /** True for a restricted key (rk_), false for an unrestricted secret key (sk_). */
   restricted: boolean | null;
@@ -66,26 +82,6 @@ export type StripeAccountOption = {
   /** The account's kind: asset, liability, equity, income or expense. */
   kind: string;
   closed: boolean;
-};
-
-export type StripeSettingsValues = {
-  /** Only the accounts the owner chose. A role not listed uses the account its chart role key names. */
-  mapping: Partial<Record<StripeRoleKey, string>>;
-  syncFrom: string;
-  timeZone: string;
-  salesTax: "stripe" | "none";
-  overlapDays: string;
-  matchWindowDays: string;
-};
-
-export type StripeSettingsErrors = {
-  /** A problem with the request as a whole, for example a failed connection. */
-  form?: string;
-  mapping?: Partial<Record<StripeRoleKey, string>>;
-  syncFrom?: string;
-  timeZone?: string;
-  overlapDays?: string;
-  matchWindowDays?: string;
 };
 
 export type StripeRun = {

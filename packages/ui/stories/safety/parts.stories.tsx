@@ -162,7 +162,7 @@ export const SettingsDefault: Story = {
   ),
 };
 
-/** Not the owner: every field is read-only and says why. */
+/** Not the owner: the schedule is read-only and says why. */
 export const SettingsReadOnly: Story = {
   render: () => (
     <Frame>
@@ -179,15 +179,15 @@ export const SettingsSaving: Story = {
   ),
 };
 
-/** Invalid answers stay in the form; the summary takes focus and links to each field. Press Save
- * with a field cleared to see it. */
+/** A schedule set from the command line (every 6 hours) stays a choice and is kept by Save. Pick another and
+ * press Save to see it saved. */
 export const SettingsEdited: Story = {
   render: () => {
     const [saved, setSaved] = createSignal<SettingsView | null>(null);
     return (
       <Frame>
         <BackupSettingsForm
-          settings={{ ...settings, keepDaily: 14 }}
+          settings={saved() ?? { ...settings, intervalHours: 6, warnAfterHours: 12 }}
           ownerAccess
           state={saved() ? "saved" : "idle"}
           onSave={setSaved}

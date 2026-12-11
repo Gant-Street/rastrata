@@ -64,7 +64,7 @@ function ChecklistItem(props: {
  *
  * - When something would change the figures (transactions waiting for review, accounts with no tax line),
  *   the line says how many, beside an orange cell. Nothing else is orange, so a normal book shows none.
- * - Otherwise it says the year is ready, in ink.
+ * - Otherwise it says, in ink, how many checks are done; the year is ready only when every one is.
  * - Either way one button opens the checklist: what to review first, then the good practice still to do
  *   (close the months, reconcile, decide the 1099 vendors), then what is done, each with a link that names
  *   what it fixes, and under them the facts about the figures.
@@ -144,7 +144,9 @@ export function TaxReadiness(props: {
             fallback={
               <>
                 <span class="rt-tax-readiness-cell" aria-hidden="true" />
-                {words.readyFor(props.year)}
+                {view().doneCount >= view().total
+                  ? words.readyFor(props.year)
+                  : words.checksDone(view().doneCount, view().total, props.year)}
               </>
             }
           >

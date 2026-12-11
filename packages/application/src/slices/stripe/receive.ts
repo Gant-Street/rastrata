@@ -354,6 +354,8 @@ export async function receiveStripe(
   service: ApplicationService,
   input: ReceiveInput,
   operationId: string,
+  /** Who asked, as the book records a caller: the accounts the reading makes are theirs. */
+  principal = "owner",
 ): Promise<ReceiveOutcome> {
   const runtime = stripeRuntime(service);
   const now = Date.parse(runtime.now());
@@ -372,6 +374,7 @@ export async function receiveStripe(
     input.budgetSeconds === undefined ? {} : { budgetSeconds: input.budgetSeconds },
     operationId,
     delivered,
+    principal,
   );
   // A finished pull has no more use for what it was delivered: the pages it read are archived.
   if (!outcome.more) {

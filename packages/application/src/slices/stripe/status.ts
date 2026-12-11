@@ -46,6 +46,7 @@ export const roleWire = (r: RoleResolution) => ({
   accountId: r.accountId,
   code: r.code,
   problem: r.problem,
+  removed: r.removed,
 });
 
 export const runWire = (run: RunRow) => ({

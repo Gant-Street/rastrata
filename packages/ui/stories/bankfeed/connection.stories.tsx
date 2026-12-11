@@ -1,5 +1,12 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { BankfeedConnection } from "../../src";
+import {
+  BankfeedAccounts,
+  BankfeedActions,
+  BankfeedConnection,
+  bankfeedWords as words,
+  PageHeader,
+} from "../../src";
+import { chart, offers, run, workingChecking, workingSavings } from "./fixtures";
 import { Frame } from "./frame";
 
 const meta = {
@@ -14,20 +21,14 @@ const noop = () => {};
 export const NotConnected: Story = {
   render: () => (
     <Frame>
-      <BankfeedConnection connected={false} host={null} onConnect={noop} onDisconnect={noop} />
+      <BankfeedConnection connected={false} onConnect={noop} />
     </Frame>
   ),
 };
 export const Connecting: Story = {
   render: () => (
     <Frame>
-      <BankfeedConnection
-        connected={false}
-        host={null}
-        connecting
-        onConnect={noop}
-        onDisconnect={noop}
-      />
+      <BankfeedConnection connected={false} connecting onConnect={noop} />
     </Frame>
   ),
 };
@@ -36,10 +37,8 @@ export const TokenRefused: Story = {
     <Frame>
       <BankfeedConnection
         connected={false}
-        host={null}
-        connectFailure="SimpleFIN says this setup token does not exist or has already been used. If you did not use it yourself, it may have been compromised: sign in at the SimpleFIN Bridge, disable it, and create a new one. Then try again with the new token."
+        connectFailure="This setup token was already used, or it does not exist. Make a new one at SimpleFIN Bridge and paste it here."
         onConnect={noop}
-        onDisconnect={noop}
       />
     </Frame>
   ),
@@ -47,26 +46,47 @@ export const TokenRefused: Story = {
 export const ReplyLost: Story = {
   render: () => (
     <Frame>
-      <BankfeedConnection
-        connected={false}
-        host={null}
-        connectUncertain
-        onConnect={noop}
-        onDisconnect={noop}
-      />
+      <BankfeedConnection connected={false} connectUncertain onConnect={noop} />
     </Frame>
   ),
 };
+/** Connected: the page's buttons are Sync now and a menu (Check for new accounts, Sync history, Disconnect), and the
+ * banks are the page. Nothing says "connected": that is the normal state. */
 export const Connected: Story = {
   render: () => (
     <Frame>
-      <BankfeedConnection
-        connected
-        host="beta-bridge.simplefin.org"
-        justConnected
-        onConnect={noop}
-        onDisconnect={noop}
-      />
+      <section class="rt-bankfeed-page" aria-labelledby="story-bankfeed-title">
+        <PageHeader
+          titleId="story-bankfeed-title"
+          title={words.title}
+          description={words.pageLine}
+          actions={
+            <BankfeedActions
+              syncing={false}
+              onSync={noop}
+              onRefresh={noop}
+              history={[run]}
+              onDisconnect={noop}
+            />
+          }
+        />
+        <BankfeedConnection connected onConnect={noop} />
+        <BankfeedAccounts
+          state="ready"
+          accounts={[workingChecking, workingSavings]}
+          chart={chart}
+          bookCurrency="USD"
+          busy={null}
+          refreshing={false}
+          errors={{}}
+          notes={{}}
+          connected
+          onRefresh={noop}
+          onLink={noop}
+          onUnlink={noop}
+          offers={offers}
+        />
+      </section>
     </Frame>
   ),
 };
@@ -75,10 +95,8 @@ export const SavedConnectionUnusable: Story = {
     <Frame>
       <BankfeedConnection
         connected
-        host={null}
-        problem="/Users/example/rastrata/data/simplefin.access can be read by other users. Run: chmod 600 /Users/example/rastrata/data/simplefin.access"
+        problem="Only you may read the saved connection. Run: chmod 600 /Users/example/rastrata/data/simplefin.access"
         onConnect={noop}
-        onDisconnect={noop}
       />
     </Frame>
   ),
@@ -86,26 +104,14 @@ export const SavedConnectionUnusable: Story = {
 export const Loading: Story = {
   render: () => (
     <Frame>
-      <BankfeedConnection
-        state="loading"
-        connected={false}
-        host={null}
-        onConnect={noop}
-        onDisconnect={noop}
-      />
+      <BankfeedConnection state="loading" connected={false} onConnect={noop} />
     </Frame>
   ),
 };
 export const Failed: Story = {
   render: () => (
     <Frame>
-      <BankfeedConnection
-        state="error"
-        connected={false}
-        host={null}
-        onConnect={noop}
-        onDisconnect={noop}
-      />
+      <BankfeedConnection state="error" connected={false} onConnect={noop} />
     </Frame>
   ),
 };

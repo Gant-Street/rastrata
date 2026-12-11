@@ -61,10 +61,15 @@ export const words = {
   checksFailed: "The checks could not be read.",
   checksNotCurrent: "Not current",
   notesLabel: "About these figures",
+  /** Said only when every check is done. */
   readyFor: (year: number) => `Ready for ${year}`,
-  itemsToReview: (count: number) => (count === 1 ? "1 item to review" : `${count} items to review`),
+  /** Nothing needs the person, and some checks are still open: how many are done, in ink. */
+  checksDone: (done: number, total: number, year: number) =>
+    `${year} so far: ${done} of ${total} ${total === 1 ? "check" : "checks"} done`,
+  itemsToReview: (count: number) =>
+    count === 1 ? "1 thing needs you" : `${count} things need you`,
   checklist: "Checklist",
-  checklistCount: (done: number, total: number) => `Checklist (${done} of ${total})`,
+  checklistCount: (done: number, total: number) => `Checklist: ${done} of ${total} done`,
   checklistTitle: "Before you file",
   checkDone: "Done",
   checkNotYet: "Not yet",
@@ -99,10 +104,7 @@ export const words = {
         : `Review ${count} transactions`,
   fixReconcile: (count: number | undefined) =>
     count === undefined || count === 1 ? "Reconcile the account" : `Reconcile ${count} accounts`,
-  fixTaxLines: (count: number | undefined) =>
-    count === undefined || count === 1
-      ? "Add the missing tax line"
-      : `Add the missing tax lines to ${count} accounts`,
+  fixTaxLines: (_count: number | undefined) => "Choose tax lines",
   fixMarkVendorAccounts: "Mark the accounts that hold contractor payments",
   fixVendors: "Decide on the 1099 vendors",
   fixTagSalesTax: "Tag the sales tax account",
@@ -144,11 +146,25 @@ export const words = {
   notesTip: "Notes and sources",
   mealsTaken: (percent: number, removed: string) =>
     `${percent}% taken. ${removed} of the booked cost is left off the form; the books keep the full cost.`,
-  unmappedTitle: "Accounts with no line on this form",
+  unmappedTitle: "Accounts on another form",
   unmappedColumnAccount: "Account",
   unmappedColumnAmount: "Amount",
-  unmappedColumnWhy: "Why it has no form line",
-  unmappedFix: "Tag it in your chart of accounts",
+  unmappedColumnLine: "Line",
+  /** Accounts with activity and no line from this form, while they wait for one. */
+  needsLineTitle: (count: number) =>
+    count === 1 ? "1 account needs a tax line" : `${count} accounts need a tax line`,
+  needsLineLead: "Their amounts show on the worksheet once each has a tax line.",
+  needsLineColumn: "Tax line",
+  lineFor: (code: string, name: string) => `Tax line for ${code} ${name}`,
+  choosePlaceholder: "Choose a tax line",
+  saveLines: (count: number) =>
+    count === 0 ? "Save tax lines" : count === 1 ? "Save 1 tax line" : `Save ${count} tax lines`,
+  savingLines: "Saving…",
+  saveLinesFailed: "The tax lines could not be saved. Nothing was changed.",
+  saveLinesUncertain: "We could not confirm whether the tax lines saved.",
+  saveLinesAgain: "Save again to check. Nothing is saved twice.",
+  chooseTaxLines: "Choose tax lines",
+  savedLines: (count: number) => (count === 1 ? "Saved 1 tax line." : `Saved ${count} tax lines.`),
   reasonNoLine: "It has no tax line.",
   reasonOtherForm: (line: string) =>
     `It is assigned to ${formatTaxLineId(line)}, a line on another form.`,
@@ -196,7 +212,7 @@ export const words = {
   attentionCell: "Needs attention",
   attentionVendors: (count: number) => (count === 1 ? "1 vendor" : `${count} vendors`),
   allSet: "All set",
-  nothingToReview: "Nothing to review",
+  nothingToReview: "No vendor needs you",
   pickerTitle: "Accounts that hold contractor payments",
   pickerSearch: "Search expense accounts",
   pickerPlaceholder: "Search by name or code",
@@ -328,7 +344,8 @@ export const words = {
   salesNoAccountTitle: "No sales tax account yet",
   salesNoAccount:
     "If you collect sales tax, add or connect a sales tax liability account to track it here.",
-  salesCandidates: "Liability accounts that could be the one",
+  salesCandidates: "Could be your sales tax account",
+  chooseSalesAccount: "Choose your sales tax account",
   salesCandidateSuggested: "Its name says sales tax",
   salesStripeSummary: (payouts: number) =>
     payouts === 1

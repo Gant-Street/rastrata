@@ -120,7 +120,7 @@ export function TaxPage() {
       };
     }),
   );
-  const currentTabHref = () => (state().tab === "worksheet" ? "/tax" : `/tax?tab=${state().tab}`);
+  const currentTabHref = () => `/tax?tab=${state().tab}`;
   // The sales tax check is counted only where it changes something: not on its own screen, which says
   // it in full, and nowhere when the account collected, paid and holds nothing (Stripe's charges with no
   // tax figure then change no figure). It stays in the checklist either way.
@@ -150,6 +150,7 @@ export function TaxPage() {
         form={() => state().form}
         meals={() => state().meals}
         onToolbar={setToolbar}
+        onChanged={readChecksAgain}
       />
     ) : value === "vendors" ? (
       <VendorsTab client={client} year={year} onChanged={readChecksAgain} onToolbar={setToolbar} />

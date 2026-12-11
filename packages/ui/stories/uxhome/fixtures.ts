@@ -53,9 +53,9 @@ export const rows = {
   },
   backup: {
     id: "backup",
-    tone: "attention",
-    text: "Your books have never been backed up.",
-    verb: "Back up now",
+    tone: "problem",
+    text: "Your books are not safely backed up.",
+    verb: "See why",
     href: "#backups",
   },
   stripe: {

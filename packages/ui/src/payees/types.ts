@@ -31,6 +31,11 @@ export interface PayeeUnnamedView extends PayeeTallyView {
   readonly net: string;
   readonly firstOn: string;
   readonly lastOn: string;
+  /** A check: its text says nobody's name, so its payee is set on the check itself rather than found by
+   * words. Each check is a row of its own. */
+  readonly check?: boolean | undefined;
+  /** For a check, the entry its payee is set on. */
+  readonly journalId?: string | undefined;
 }
 
 export interface PayeeAmbiguousView extends PayeeTallyView {
@@ -40,6 +45,20 @@ export interface PayeeAmbiguousView extends PayeeTallyView {
   readonly net: string;
   readonly firstOn: string;
   readonly lastOn: string;
+}
+
+/** What kind of entry the books made on their own: the three kinds of schedule, or anything else the books
+ * work out by themselves (an exchange gain, say). */
+export type PayeeMadeKind = "depreciation" | "prepaid" | "deferredRevenue" | "other";
+
+/** Entries the books made on their own, one row for each schedule that made them. They are not bank text, so
+ * nobody is asked to name a payee out of them. */
+export interface PayeeMadeView extends PayeeTallyView {
+  /** The schedule that made them, or null for the entries the books made some other way. */
+  readonly scheduleId: string | null;
+  /** The schedule's name, as the person gave it; empty for the other entries. */
+  readonly name: string;
+  readonly kind: PayeeMadeKind;
 }
 
 /** What a bounded list left out, added up. */
@@ -83,13 +102,19 @@ export interface PayeeReportData {
   readonly pageSize: number;
   readonly unnamed: readonly PayeeUnnamedView[];
   readonly unnamedCount: number;
-  readonly unnamedRest: PayeeRestView;
+  /** The page of the texts not named yet: the service pages them as it pages the payees. */
+  readonly unnamedPage: number;
+  readonly unnamedPageSize: number;
   readonly ambiguous: readonly PayeeAmbiguousView[];
   readonly ambiguousCount: number;
   readonly ambiguousRest: PayeeRestView;
   readonly noPayee: {
     readonly byHand: PayeeTallyView;
     readonly noBankText: PayeeTallyView;
+    /** What the books made on their own, by the schedule that made it. */
+    readonly madeByBooks: readonly PayeeMadeView[];
+    /** The schedules past the ones listed, added up. */
+    readonly madeByBooksRest: PayeeRestView;
   };
   readonly totals: PayeeTallyView;
   readonly tieOut: PayeeTieView;
@@ -126,7 +151,7 @@ export interface PayeeTransactionView {
   readonly journalId: string;
   readonly narration: string;
   readonly text: string;
-  readonly textFrom: "counterparty" | "description" | "connector" | "narration" | null;
+  readonly textFrom: "counterparty" | "description" | "connector" | "narration" | "schedule" | null;
   readonly received: string;
   readonly spent: string;
   readonly accounts: string;
@@ -140,7 +165,8 @@ export interface PayeeSubjectView {
   readonly payeeId?: string | undefined;
   readonly key?: string | undefined;
   readonly text?: string | undefined;
-  readonly why?: "by_hand" | "no_bank_text" | undefined;
+  readonly why?: "by_hand" | "no_bank_text" | "made_by_books" | undefined;
+  readonly scheduleId?: string | null | undefined;
   readonly payees?: readonly PayeeRefView[] | undefined;
 }
 
@@ -190,6 +216,8 @@ export type PayeeSubject =
       readonly label: string;
       /** Words to start from if the person names a payee out of it. */
       readonly suggestedWords: string;
+      /** One check, whose payee is set on the check itself. */
+      readonly check?: boolean | undefined;
     }
   | {
       readonly kind: "ambiguous";
@@ -197,4 +225,14 @@ export type PayeeSubject =
       readonly label: string;
       readonly payees: readonly PayeeRefView[];
     }
-  | { readonly kind: "no_payee"; readonly why: "by_hand" | "no_bank_text"; readonly label: string };
+  | {
+      readonly kind: "no_payee";
+      readonly why: "by_hand" | "no_bank_text";
+      readonly label: string;
+    }
+  | {
+      /** Entries the books made on their own: a schedule's, by its name, or the rest together. */
+      readonly kind: "made_by_books";
+      readonly scheduleId: string | null;
+      readonly label: string;
+    };

@@ -52,10 +52,9 @@ disable it at the Bridge and create another.
 
 ## 2. Connect it to Rastrata
 
-In the app, open **Settings, Connections**, then **Bank connection**. The page puts the setup token field first,
-and what you are agreeing to (the cost, who sees your data, and how to get a token) under **Before you connect**,
-open below it. Paste the setup token into the masked field and press **Connect**. The field is emptied the moment you press it,
-and the token is never shown again. The accounts the Bridge lists then appear, each **not linked**.
+In the app, open **Settings, Connections**, then **Banks and cards**. Paste the setup token into the masked field
+and press **Connect**. The field is emptied the moment you press it, and the token is never shown again. **How to
+connect**, beside it, opens this page.
 
 From the command line, give the token on standard input or in a file. **Never as an argument**: an
 argument is visible to every program on your computer in the process list and is kept in your shell
@@ -72,35 +71,49 @@ backup and no export**, on purpose: those have more readers than your book shoul
 your bank data. The cost is that restoring a backup on another computer brings your links and your
 imported transactions but not the connection; connect again there with a new setup token.
 
-## 3. Choose which accounts to read
+## 3. Say where each account goes
 
-Rastrata reads **only the accounts you link**. For each account the Bridge lists, choose the chart
-account it is recorded to (an open asset or liability account that is not a Stripe account) and, if you
-want, the first day to read. The first day defaults to your start date (see
-[Move from Xero](move-from-xero.md)), or the first day of the fiscal year if there is none; transactions before
-it are set aside, visibly, in For review.
+Right after you connect, Rastrata asks once where each account the Bridge brought goes in your books, all in one
+list. Each one has its answer chosen already where the evidence says which:
+
+- **An account your books already have**, when it is named as your bank names the account, or has the account's
+  last four digits in its name, or took this same bank account's transactions before.
+- **A new account**, named as your bank names it, when your books have no bank or card account it could be.
+  Rastrata makes it for you when you save: a card when the name or the balance says it is one, otherwise a bank
+  account.
+- **Nothing**, when two of your accounts could be it. Rastrata does not guess: you choose.
+
+Under each answer is the day it is read from: the day after the last transaction already in that account (from a
+statement file, say, so nothing comes in twice), and never before your start date (see
+[Move from Xero](move-from-xero.md)) or the first day of the fiscal year. Change any answer you want, choose **Skip**
+for an account you do not want read at all, and press **Save**. Nothing is read until you do. **Later** leaves each
+question in its account's row, where **Save** answers it on its own.
+
+A skipped account stays listed and asks nothing more; **Start reading** in its row's menu asks again. An account
+that appears at your bank later asks in its own row and is never read until you answer. An account in a currency
+other than your book's can be read, but Rastrata never converts: its transactions wait for you in For review. To
+move an account to another account in your books, or start it on another day, use **Change account in books** in
+its row's menu; **Stop reading** stops it and keeps what it brought. If you choose a first day that statement files
+already cover, the bank says so above its accounts, with a button that starts the day after them.
+
+From the command line:
 
 ```sh
+rastrata bankfeed status                                 # each account, and where the evidence says it goes
 rastrata accounts list                                   # the chart's account ids
-rastrata bankfeed accounts                               # the Bridge's accounts (one request of its day)
-rastrata bankfeed link --account "<Bridge account id>" --to <chart account id> --from 2026-01-01
+rastrata bankfeed link --account "<Bridge account id>" --to <chart account id>   # from the day after what is there
+echo '{"accountId": "<Bridge account id>", "skip": true}' | rastrata call bankfeed.link --input -
 ```
-
-An account that appears at your bank later is shown as **not linked** and is never read or linked for
-you. An account in a currency other than your book's can be linked, but Rastrata never converts: its
-transactions are held for you in For review. If statement files already feed the same chart account, the
-screen says so, because the same transactions would be queued twice for the dates both cover: choose a
-first day after your last imported transaction.
 
 ## 4. Sync, then review
 
-Press **Sync now** on the screen, or run `rastrata bankfeed sync`. The first sync reads from the first
-day you chose, in windows of 45 days, so it can take several steps; each step says how far it got. Each
-window is one of the Bridge's requests, so a first day a year back costs about eight of the day's
+Press **Sync now** on the screen, or run `rastrata bankfeed sync`. The first sync reads from each account's
+first day, in windows of 45 days, so it can take several steps; the screen counts the new transactions as it
+goes. Each window is one of the Bridge's requests, so a first day a year back costs about eight of the day's
 twenty, and a first day two years back more than the day allows: Rastrata then stops, says when it may
-ask again, and carries on the next day. Choose the first day you actually need. When it finishes it
-says how many transactions are waiting. Open For review and accept them as you would any
-others ([Work through For review](work-through-the-inbox.md)).
+ask again, and carries on the next day. Choose the first day you actually need. When it finishes, each
+account's row says how many of its transactions wait for review, and the number opens them. Accept them as
+you would any others ([Work through For review](work-through-the-inbox.md)).
 
 Every later sync reads from five days before where the last one stopped, so a transaction the bank
 posts late is still caught, and a transaction already imported is recognised and not queued again.
@@ -111,47 +124,47 @@ says when it may be asked again.
 
 ## 5. The balance, and reconciling
 
-Each linked account shows the **balance from the connection**, what the Bridge says, beside what your books
-hold, what is waiting in For review and what was set aside, and the part that is not explained. A difference
-is normal at first: an opening balance not yet entered, transactions still waiting in For review, or a first
-day after the account started. **A balance from the connection is what the Bridge says, not your bank's
-statement.** Reconcile still asks for
+Each account's row shows what your books hold in it. When the balance the Bridge reports for an account is not
+explained by what your books hold, what waits in For review and what was set aside, the bank says by how much,
+above its accounts (`rastrata bankfeed status` gives every figure). A difference is normal at first: an opening
+balance not yet entered, or a first day after the account started. **A balance from the connection is what the
+Bridge says, not your bank's statement.** Reconcile still asks for
 the statement's own ending balance ([Reconcile an account](reconcile-an-account.md)); the connection never
 stands in for it, and Rastrata never adjusts anything to make the two agree.
 
 A transaction the Bridge sends that cannot be written exactly in cents is **held**, listed on the
 screen and not imported. Import that period from a statement file, or add the entry by hand.
 
-## 6. Optionally, sync by itself once a day
+## 6. Sync by itself once a day
 
-Off until you turn it on. On the screen choose **Sync once a day by itself** and a time (a minute that
-is not on the hour is kinder to the Bridge), or run `rastrata bankfeed settings --daily true --at 07:42`.
-It runs inside the installed Rastrata service only (a copy you started for development does not run it,
-and the screen says so), uses the same request budget as pressing the button, never posts anything, and
-tries at most twice a day: the second time only after the Bridge could not be reached, two hours later.
-A computer that was asleep at the chosen time syncs when it wakes. When the Bridge has refused the access,
-it does not try again by itself: that needs you.
+A new connection syncs once a day by itself. On the screen, **Sync once a day** turns it off or on, with the time
+it runs (a minute that is not on the hour is kinder to the Bridge); from the command line it is
+`rastrata bankfeed settings --daily false`, or `--daily true --at 07:42`. It runs inside the installed Rastrata
+service only (a copy you started for development does not run it, and the screen says so), uses the same request
+budget as pressing the button, never posts anything, and tries at most twice a day: the second time only after the
+Bridge could not be reached, two hours later. A computer that was asleep at the chosen time syncs when it wakes.
+When the Bridge has refused the access, it does not try again by itself: that needs you.
 
 ## 7. When something needs you
 
-The **What needs you** list on the screen says which bank and where to go; Home says only that your
+What needs you is said at the top of the page, with which bank and where to go; Home says only that your
 bank connection needs attention, in its own **Needs you** list, with a link here. The common ones:
 
 | It says | What it means and what to do |
 | --- | --- |
-| This is not a SimpleFIN setup token | Copy all of the token, with nothing before or after it |
-| The token points to a server that is not the SimpleFIN Bridge | It did not come from the Bridge: do not use it |
+| That is not a SimpleFIN setup token | Copy all of the token, with nothing before or after it |
+| The token points to a server that is not SimpleFIN Bridge | It did not come from the Bridge: do not use it |
 | The token does not exist or has already been used | A token works once. Disable it at the Bridge and create a new one |
-| A bank needs you to sign in again at the Bridge | The bank is asking for your login. Reconnect it at the Bridge; Rastrata cannot do it for you and never sees the login |
-| The Bridge refused the access | It was revoked or disabled (an access that asks too often is disabled). Create a new setup token and connect again |
-| The Bridge asked Rastrata to slow down | Nothing is asked for 24 hours, then it carries on by itself |
+| A bank needs you to sign in again | The bank is asking for your login. Reconnect it at the Bridge; Rastrata cannot do it for you and never sees the login |
+| SimpleFIN Bridge refused the connection | It was revoked or disabled (an access that asks too often is disabled). Create a new setup token and connect again |
+| SimpleFIN Bridge asked Rastrata to slow down | Nothing is asked for 24 hours, then it carries on by itself |
 | Some transactions were not imported | They could not be read exactly. Use a statement file for that period |
 | The connection is not saved on this computer | A restored backup or a copied book does not carry it. Connect again with a new token |
-| The last successful sync was N days ago | Sync now, or look at the connection at the Bridge |
+| The connection is out of date | Your bank was not read for a few days. Sync again, and if that does not work, look at your bank at the Bridge |
 
 ## Stopping
 
-**Disconnect** on the screen, or `rastrata bankfeed disconnect --yes`, deletes the saved access URL.
+**Disconnect**, in the page's menu, or `rastrata bankfeed disconnect --yes`, deletes the saved access URL.
 Imported transactions, your links and how far each account was read are kept, so connecting again with a new
 token carries on from there. It does not tell the Bridge: to stop the access working, disable it in
 your Bridge account too, and cancel the subscription there if you are done with it.
@@ -159,8 +172,8 @@ your Bridge account too, and cancel the subscription there if you are done with 
 ## What it does not do
 
 It does not post, match a transaction from the connection against one from a statement, convert currencies, import pending
-transactions, read investment holdings, or let an agent connect, disconnect or turn on the daily sync
-(an agent can check the status, link and unlink an account you named, and sync).
+transactions, read investment holdings, or let an agent connect or disconnect (an agent can check the status, put an
+account where you said it goes, skip one you said to leave, and sync).
 <!-- help: skip -->
 How this was built and
 checked, and what is still open, is in the bank feed lane's record.

@@ -60,12 +60,10 @@ test("a sync through the real pipeline queues one entry per payout with its tran
     await w.call("inbox.list", { pageSize: 50, filter: { provider: "stripe", covered: true } })
   ).body.data;
   expect(evidence.items).toHaveLength(24);
-  // Five payouts are proposed. The sixth carries an adjustment Rastrata does not book by itself and
-  // the book has no account for it, so it is shown without a proposal rather than guessed.
+  // All six payouts are proposed. The second carries an adjustment, and the book had no account for it: the sync
+  // made Other Stripe adjustments when that payout first needed it.
   const proposed = entries.items.filter((i: { suggestion?: unknown }) => i.suggestion);
-  expect(proposed).toHaveLength(5);
-  const unproposed = entries.items.find((i: { suggestion?: unknown }) => !i.suggestion);
-  expect(unproposed.line.providerId).toBe(PAYOUT_OF.P2);
+  expect(proposed).toHaveLength(6);
   // The USD source records the Stripe balance account; the euro charge made no source at all.
   const sources = w.service.store
     .query(

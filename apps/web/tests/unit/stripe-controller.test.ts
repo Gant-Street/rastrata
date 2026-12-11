@@ -7,12 +7,12 @@ import type {
 import {
   cardSummary,
   fiscalYearStart,
+  mappingWith,
   payoutView,
   roleView,
-  settingsErrors,
-  settingsValues,
-  openRoles,
+  stripeToReview,
 } from "../../src/routes/stripe/controller";
+import { keyRefusal } from "../../src/routes/stripe/key";
 
 const role = (
   over: Partial<StripeRoleStatus> & Pick<StripeRoleStatus, "role">,
@@ -25,20 +25,6 @@ const role = (
   problem: null,
   ...over,
 });
-
-const LABELS: Record<string, string> = {
-  "payouts.in-transit": "Payouts in transit",
-  "revenue.sales": "Sales",
-  "tax.sales": "Sales tax payable",
-  refunds: "Refunds",
-  chargebacks: "Chargebacks and disputes",
-  "stripe.fees": "Stripe fees",
-  "stripe.adjustments": "Other Stripe adjustments",
-  "stripe.balance": "Stripe balance",
-};
-const allRoles: StripeRoleStatus[] = Object.entries(LABELS).map(([key, label]) =>
-  role({ role: key as StripeRoleStatus["role"], label }),
-);
 
 const status = (over: Partial<StripeStatus> = {}): StripeStatus => ({
   configured: true,
@@ -97,119 +83,68 @@ const status = (over: Partial<StripeStatus> = {}): StripeStatus => ({
   ...over,
 });
 
-test("a refusal lands on the role it names, and Sales tax payable is never taken for Sales", () => {
-  expect(
-    settingsErrors("Stripe fees must be an expense account; 2500 is liability.", allRoles),
-  ).toEqual({
-    mapping: { "stripe.fees": "Stripe fees must be an expense account; 2500 is liability." },
-  });
-  expect(
-    settingsErrors("Sales tax payable must be a liability account; 6025 is expense.", allRoles),
-  ).toEqual({
-    mapping: {
-      "tax.sales": "Sales tax payable must be a liability account; 6025 is expense.",
-    },
-  });
-  expect(settingsErrors("Sales must be an income account; 6025 is expense.", allRoles)).toEqual({
-    mapping: { "revenue.sales": "Sales must be an income account; 6025 is expense." },
-  });
-  expect(
-    settingsErrors("The account chosen for Refunds is no longer in the chart.", allRoles),
-  ).toEqual({
-    mapping: { refunds: "The account chosen for Refunds is no longer in the chart." },
-  });
-  expect(
-    settingsErrors("Account 4010, chosen for Chargebacks and disputes, is closed.", allRoles),
-  ).toEqual({
-    mapping: { chargebacks: "Account 4010, chosen for Chargebacks and disputes, is closed." },
-  });
-  expect(
-    settingsErrors(
-      "Payouts in transit cannot use account 1100: it is the Stripe balance.",
-      allRoles,
-    ),
-  ).toEqual({
-    mapping: {
-      "payouts.in-transit": "Payouts in transit cannot use account 1100: it is the Stripe balance.",
-    },
-  });
+test("a change sends every chosen account with the one moved, since the mapping replaces them in full", () => {
+  expect(mappingWith(status(), "revenue.sales", "4110")).toEqual([
+    { role: "stripe.fees", accountId: "6025" },
+    { role: "revenue.sales", accountId: "4110" },
+  ]);
+  // Moving one already chosen replaces it, and nothing else.
+  expect(mappingWith(status(), "stripe.fees", "6050")).toEqual([
+    { role: "stripe.fees", accountId: "6050" },
+  ]);
+  // Before anything is saved, only the change is sent.
+  expect(mappingWith(status({ settings: null }), "refunds", "4100")).toEqual([
+    { role: "refunds", accountId: "4100" },
+  ]);
 });
 
-test("a refusal about an option lands on its field, and anything else on the form", () => {
-  expect(
-    settingsErrors("syncFrom must be a real date no later than today.", allRoles).syncFrom,
-  ).toBeDefined();
-  expect(
-    settingsErrors("timeZone must be an IANA time zone such as UTC.", allRoles).timeZone,
-  ).toBeDefined();
-  expect(settingsErrors("overlapDays must be at most 30", allRoles).overlapDays).toBeDefined();
-  expect(
-    settingsErrors("matchWindowDays must be at most 14", allRoles).matchWindowDays,
-  ).toBeDefined();
-  expect(settingsErrors("The service is unavailable", allRoles)).toEqual({
-    form: "The service is unavailable",
+test("what waits for review is counted across every Stripe source, and nothing else", () => {
+  const counts = (toReview: number) => ({
+    total: toReview,
+    toReview,
+    covered: 0,
+    posted: 0,
+    drafted: 0,
   });
+  const source = (provider: string, toReview: number) =>
+    ({
+      provider,
+      accountKey: `${provider}:x`,
+      ledgerAccountId: null,
+      startOn: null,
+      counts: counts(toReview),
+      firstLineOn: null,
+      lastLineOn: null,
+      batches: 1,
+      lastSubmittedAt: null,
+    }) as never;
+  expect(stripeToReview(undefined)).toBeNull();
+  expect(
+    stripeToReview({
+      sources: [source("stripe", 2), source("stripe", 1), source("csv", 9)],
+    } as never),
+  ).toBe(3);
 });
 
-test("the form starts from what was saved, else from defaults, and holds only chosen accounts", () => {
-  const saved = settingsValues(status(), "2026-01-01");
-  expect(saved.saved).toBe(true);
-  expect(saved.values.mapping).toEqual({ "stripe.fees": "6025" });
-  expect(saved.values).toMatchObject({
-    syncFrom: "2026-01-01",
-    timeZone: "America/Denver",
-    salesTax: "stripe",
-    overlapDays: "3",
-    matchWindowDays: "2",
-  });
-  const fresh = settingsValues(status({ settings: null, account: null }), "2026-04-01");
-  expect(fresh.saved).toBe(false);
-  expect(fresh.values).toEqual({
-    mapping: {},
-    syncFrom: "2026-04-01",
-    timeZone: "UTC",
-    salesTax: "stripe",
-    overlapDays: "3",
-    matchWindowDays: "2",
-  });
-  // Stripe's own time zone is offered when it is known.
-  expect(settingsValues(status({ settings: null }), "2026-04-01").values.timeZone).toBe(
-    "America/Denver",
+test("a key that was not kept is said in a sentence a person can act on, never in Stripe's own words", () => {
+  expect(keyRefusal({ code: "stripe_key_rejected" })).toBe(
+    "Stripe did not accept this key. Check that you copied all of it.",
   );
+  expect(keyRefusal({ code: "stripe_account_changed" })).toContain("different Stripe account");
+  expect(keyRefusal({ code: "stripe_mode_changed" })).toContain("live or test mode");
+  expect(keyRefusal({ code: "stripe_permission_denied" })).toContain("cannot read your account");
+  expect(keyRefusal({ code: "stripe_key_invalid" })).toContain("not a Stripe key");
+  expect(keyRefusal({ code: "operation_unresolved", uncertain: true })).toContain(
+    "could not confirm",
+  );
+  expect(keyRefusal({ code: "stripe_unavailable" })).toContain("Nothing was saved");
+  for (const code of ["stripe_key_rejected", "stripe_key_invalid", "anything"])
+    expect(keyRefusal({ code })).not.toMatch(/rk_|sk_|stripe_/);
 });
 
 test("the first day of the fiscal year, for the default", () => {
   expect(fiscalYearStart({ fiscalYear: 2026 })).toBe("2026-01-01");
   expect(fiscalYearStart({ fiscalYear: 2026, fiscalYearStartMonth: 7 })).toBe("2026-07-01");
-});
-
-test("the accounts Stripe needs and has none for are named, and nothing else stands in the way of a reading: not a first save, and never the optional one", () => {
-  expect(openRoles(status())).toEqual([]);
-  // Nothing saved yet: the defaults are in use, and nothing is asked.
-  expect(openRoles(status({ settings: null }))).toEqual([]);
-  expect(
-    openRoles(
-      status({
-        configured: false,
-        roles: [
-          role({ role: "revenue.sales", label: "Sales", state: "missing", accountId: null }),
-          role({
-            role: "tax.sales",
-            label: "Sales tax payable",
-            state: "ambiguous",
-            accountId: null,
-          }),
-          role({
-            role: "stripe.adjustments",
-            label: "Other Stripe adjustments",
-            required: false,
-            state: "missing",
-            accountId: null,
-          }),
-        ],
-      }),
-    ),
-  ).toEqual(["Sales", "Sales tax payable"]);
 });
 
 test("the home card says which stage the connection is at and counts what needs a look", () => {
@@ -281,5 +216,15 @@ test("a payout and a role keep the service's own words", () => {
     accountId: "1100",
     code: "1100",
     problem: "nothing",
+    removed: false,
   });
+  // Refunds booked against sales, and an account that is gone, keep what the service said of them.
+  expect(roleView(role({ role: "refunds", state: "default", accountId: "4000" }))).toMatchObject({
+    state: "default",
+    accountId: "4000",
+    removed: false,
+  });
+  expect(
+    roleView(role({ role: "stripe.fees", state: "unusable", accountId: null, removed: true })),
+  ).toMatchObject({ state: "unusable", removed: true });
 });

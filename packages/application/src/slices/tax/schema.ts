@@ -137,26 +137,34 @@ const definitions: Readonly<Record<string, Schema>> = {
     form: text(20),
     lines: array(ref("TaxWorksheetLine"), 200),
   }),
-  TaxUnmappedAccount: object({
-    accountId: id,
-    code: id,
-    name: text(120),
-    role,
-    /** The account's activity in a normal balance's sign: income and gains positive, expenses
-     * positive. */
-    amount: signedMoney,
-    /** `no_tax_line`: untagged. `other_form`: tagged with a line of another form.
-     * `not_on_this_year`: the line is not on this year's form. `role_not_accepted`: the line does
-     * not take this kind of account. */
-    reason: {
-      type: "string",
-      enum: ["no_tax_line", "other_form", "not_on_this_year", "role_not_accepted"],
+  TaxUnmappedAccount: object(
+    {
+      accountId: id,
+      code: id,
+      name: text(120),
+      role,
+      /** The account's activity in a normal balance's sign: income and gains positive, expenses
+       * positive. */
+      amount: signedMoney,
+      /** `no_tax_line`: untagged. `other_form`: tagged with a line of another form.
+       * `not_on_this_year`: the line is not on this year's form. `role_not_accepted`: the line does
+       * not take this kind of account. */
+      reason: {
+        type: "string",
+        enum: ["no_tax_line", "other_form", "not_on_this_year", "role_not_accepted"],
+      },
+      taxLine: nullable(text(40)),
+      from: date,
+      to: date,
+      postings: count,
+      /** The line of this worksheet's forms the book suggests for the account, from the chart template
+       * for the form and the form's own captions. Absent for an account on another form, and when
+       * nothing suggests one. Only shown: it becomes the account's line when saved with
+       * accounts.setTaxLines. */
+      suggestedLine: text(40),
     },
-    taxLine: nullable(text(40)),
-    from: date,
-    to: date,
-    postings: count,
-  }),
+    ["accountId", "code", "name", "role", "amount", "reason", "taxLine", "from", "to", "postings"],
+  ),
   TaxReconciliationRow: object({ key: text(40), label: text(200), amount: signedMoney }),
   TaxReconciliation: object({
     rows: array(ref("TaxReconciliationRow"), 12),
@@ -823,7 +831,7 @@ export const taxSchema: SliceSchema = {
   operations: [
     operation(
       "taxWorksheet.get",
-      "Total the book by tax line for a tax year: Schedule C (default), Form 1120-S or Form 1065, with Form 1125-A for the cost of goods sold where the form uses it. Each line is the sum of the accounts tagged with it (a tag in force on each posting's date), with the accounts behind it and the dates of their postings; computed lines (gross profit, total expenses, net profit) are arithmetic on those. Accounts with activity and no line from this form are listed as unmapped with their amounts, never guessed. Schedule C line 24b applies the meals percentage and shows what it removed; the books record the full cost. The result reconciles exactly to the profit and loss of the same range. A figure to give to the person or accountant who prepares the return, not tax advice: Rastrata does not decide what is deductible, compute any tax or file anything.",
+      "Total the book by tax line for a tax year: Schedule C (default), Form 1120-S or Form 1065, with Form 1125-A for the cost of goods sold where the form uses it. Each line is the sum of the accounts tagged with it (a tag in force on each posting's date), with the accounts behind it and the dates of their postings; computed lines (gross profit, total expenses, net profit) are arithmetic on those. Accounts with activity and no line from this form are listed as unmapped with their amounts, each with the line the book suggests from its chart template and the form's wording when one matches; a suggestion is never counted or saved (accounts.setTaxLines saves the lines a person chose). Schedule C line 24b applies the meals percentage and shows what it removed; the books record the full cost. The result reconciles exactly to the profit and loss of the same range. A figure to give to the person or accountant who prepares the return, not tax advice: Rastrata does not decide what is deductible, compute any tax or file anything.",
       "read",
       "TaxWorksheetInput",
       false,

@@ -1,16 +1,21 @@
 import type { BankfeedSyncResult } from "@rastrata/application/client-contracts";
 import {
+  BANKFEED_NEW_ACCOUNT,
+  BANKFEED_SKIP,
   BankfeedAccounts,
+  BankfeedActions,
   BankfeedAttentionList,
   BankfeedConnection,
   BankfeedDaily,
   type BankfeedPauseView,
+  BankfeedReview,
   BankfeedSyncPanel,
   type BankfeedSyncState,
   bankfeedWords as words,
   Button,
   Notice,
   PageHeader,
+  waitingAccounts,
 } from "@rastrata/ui";
 import { createMemo, createSignal, onMount, Show } from "solid-js";
 import { AppLink } from "../../app-link";
@@ -20,21 +25,26 @@ import {
   type PendingRequest,
 } from "../../application-client";
 import { createLoader } from "../../loader";
+import { createBankAccount } from "../accounting/create-bank-account";
+import { bankingSummary } from "../ingest/summary";
 import {
   accountView,
   attentionView,
   chartOptions,
+  createKey,
   DISCONNECT,
   linkKey,
   messageOf,
+  newAccountFor,
+  overlapsOf,
   pauseFromStatus,
   pauseOf,
   REFRESH,
   runView,
-  saidBy,
   SETTINGS,
   SYNC,
   syncBlocked,
+  takenAccounts,
   unlinkKey,
 } from "./controller";
 
@@ -59,10 +69,11 @@ function clientThatKeepsNothing(): BrowserApplicationClient {
 const lost = (cause: unknown): boolean =>
   cause instanceof ApplicationRequestError && cause.code === "operation_unresolved";
 
-/** Settings, Bank connection: connect the SimpleFIN Bridge with a setup token, choose which of its accounts
- * are read and which chart account each is recorded to, sync into For review, and optionally sync by
- * itself once a day. A write whose reply is lost is "uncertain; resume", never a silent retry or a
- * pretend success. */
+/** Settings, Banks and cards, on a Rastrata a person runs themselves: connect SimpleFIN Bridge with a setup token,
+ * say once where each account it brings goes in the books (the evidence's answer chosen already, a new account made
+ * when the books hold none it could be, or not read at all), sync into For review, and sync by itself once a day. A
+ * suggestion is saved only when the person presses Save. A write whose reply is lost is "uncertain; resume", never a
+ * silent retry or a pretend success. */
 export function BankfeedPage() {
   const client = new BrowserApplicationClient(window.localStorage);
   // Every read is held in plain signals (see loader.ts): the page is never suspended, so the control a
@@ -73,11 +84,14 @@ export function BankfeedPage() {
   const chart = createLoader(() => client.read("accounts.list", {}), {
     peek: () => client.peek("accounts.list", {}),
   });
+  // What the books hold in each account and what waits for review, as Banks and cards shows it.
+  const banking = bankingSummary();
 
   const [connecting, setConnecting] = createSignal(false);
   const [connectFailure, setConnectFailure] = createSignal<string | null>(null);
   const [connectUncertain, setConnectUncertain] = createSignal(false);
-  const [justConnected, setJustConnected] = createSignal(false);
+  const [reviewing, setReviewing] = createSignal(false);
+  const [saving, setSaving] = createSignal(false);
   const [disconnecting, setDisconnecting] = createSignal(false);
   const [disconnectFailure, setDisconnectFailure] = createSignal<string | null>(null);
   const [busy, setBusy] = createSignal<string | null>(null);
@@ -89,7 +103,7 @@ export function BankfeedPage() {
   const [failure, setFailure] = createSignal<string | null>(null);
   const [pause, setPause] = createSignal<BankfeedPauseView | null>(null);
   const [progress, setProgress] = createSignal<{ calls: number; lines: number } | null>(null);
-  const [saving, setSaving] = createSignal(false);
+  const [savingDaily, setSavingDaily] = createSignal(false);
   const [saved, setSaved] = createSignal(false);
   const [settingsFailure, setSettingsFailure] = createSignal<string | null>(null);
   const [uncertain, setUncertain] = createSignal<string | null>(null);
@@ -105,6 +119,7 @@ export function BankfeedPage() {
   onMount(() => {
     if (retained(SYNC)) setSyncState("uncertain");
     heading?.focus();
+    void banking.reload(30_000);
   });
 
   const noBook = createMemo(() => {
@@ -112,7 +127,17 @@ export function BankfeedPage() {
     return failed instanceof ApplicationRequestError && failed.code === "book_not_configured";
   });
   const options = createMemo(() => chartOptions(chart.value()?.accounts ?? []));
-  const accounts = createMemo(() => (status.value()?.accounts ?? []).map(accountView));
+  const figures = (ledgerAccountId: string) => {
+    const tile = banking.tiles().find((item) => item.accountId === ledgerAccountId);
+    return tile ? { bookBalance: tile.bookBalance, toReview: tile.toReview } : null;
+  };
+  const accounts = createMemo(() => {
+    const listed = status.value()?.accounts ?? [];
+    const taken = takenAccounts(listed);
+    const rows = chart.value()?.accounts ?? [];
+    return listed.map((account) => accountView(account, rows, taken, figures));
+  });
+  const overlaps = createMemo(() => overlapsOf(status.value()?.accounts ?? []));
   const history = createMemo(() => (status.value()?.history ?? []).map(runView));
   const lastRun = createMemo(() => {
     const last = status.value()?.lastSync;
@@ -127,19 +152,15 @@ export function BankfeedPage() {
     return current ? syncBlocked(current, new Date()) : words.checking;
   });
 
-  const focusAccounts = () =>
-    queueMicrotask(() => document.getElementById("rt-bankfeed-accounts")?.focus());
-
   async function connect(token: string) {
     setConnectFailure(null);
     setConnectUncertain(false);
-    setJustConnected(false);
     setConnecting(true);
     try {
       await clientThatKeepsNothing().write("bankfeed.connect", { setupToken: token }, "connect");
-      setJustConnected(true);
-      await status.reload();
-      focusAccounts();
+      await Promise.all([status.reload(), chart.reload()]);
+      // One review of every account the bank brought, each with its answer chosen already.
+      setReviewing(true);
     } catch (cause) {
       if (lost(cause)) setConnectUncertain(true);
       else setConnectFailure(messageOf(cause, "The bank connection could not be made."));
@@ -154,7 +175,7 @@ export function BankfeedPage() {
     setDisconnecting(true);
     try {
       await client.write("bankfeed.disconnect", {}, DISCONNECT);
-      setJustConnected(false);
+      setReviewing(false);
       setPause(null);
       setFailure(null);
       setSyncState("idle");
@@ -187,22 +208,75 @@ export function BankfeedPage() {
       return message === null ? rest : { ...rest, [accountId]: message };
     });
 
-  async function link(accountId: string, ledgerAccountId: string, startOn: string) {
+  /** Say where one account goes: an account in the books, a new one made for it first, or not read at all. With no
+   * first day the books start the day after the last line already in that account. True when it was saved. */
+  async function place(accountId: string, choice: string, startOn: string): Promise<boolean> {
     remember(accountId, null);
-    setBusy(accountId);
+    let ledgerAccountId = choice;
+    if (choice === BANKFEED_NEW_ACCOUNT) {
+      const listed = status.value()?.accounts.find((account) => account.id === accountId);
+      const list = chart.value();
+      if (!listed || !list) {
+        remember(
+          accountId,
+          "That account is no longer listed. Check for new accounts and try again.",
+        );
+        return false;
+      }
+      try {
+        const made = await createBankAccount(
+          client,
+          list,
+          newAccountFor(listed),
+          createKey(accountId),
+        );
+        ledgerAccountId = made.account.id;
+        await chart.reload();
+      } catch (cause) {
+        remember(accountId, messageOf(cause, "The account could not be made."));
+        return false;
+      }
+    }
     try {
-      const result = await client.write(
-        "bankfeed.link",
-        { accountId, ledgerAccountId, ...(startOn ? { startOn } : {}) },
-        linkKey(accountId),
-      );
+      const input =
+        choice === BANKFEED_SKIP
+          ? { accountId, skip: true }
+          : { accountId, ledgerAccountId, ...(startOn ? { startOn } : {}) };
+      const result = await client.write("bankfeed.link", input, linkKey(accountId));
       setNotes((current) => ({ ...current, [accountId]: result.notes }));
-      await status.reload();
+      return true;
     } catch (cause) {
       if (lost(cause)) setUncertain(linkKey(accountId));
-      else remember(accountId, messageOf(cause, "The account could not be linked."));
+      else remember(accountId, messageOf(cause, "The account could not be saved."));
+      return false;
+    }
+  }
+
+  async function link(accountId: string, choice: string, startOn: string) {
+    setBusy(accountId);
+    try {
+      await place(accountId, choice, startOn);
     } finally {
       setBusy(null);
+      await status.reload();
+      void banking.reload();
+    }
+  }
+
+  /** The answers of the review after connecting, one account after another; an account left unanswered waits on its
+   * row. */
+  async function saveReview(
+    choices: readonly { readonly account: string; readonly choice: string }[],
+  ) {
+    setSaving(true);
+    try {
+      for (const item of choices)
+        if (item.choice !== "") await place(item.account, item.choice, "");
+    } finally {
+      setSaving(false);
+      setReviewing(false);
+      await status.reload();
+      void banking.reload();
     }
   }
 
@@ -227,7 +301,7 @@ export function BankfeedPage() {
   async function saveSettings(next: { dailySync: boolean; dailyAt: string }) {
     setSettingsFailure(null);
     setSaved(false);
-    setSaving(true);
+    setSavingDaily(true);
     try {
       await client.write("bankfeed.settings", next, SETTINGS);
       setSaved(true);
@@ -236,7 +310,7 @@ export function BankfeedPage() {
       if (lost(cause)) setUncertain(SETTINGS);
       else setSettingsFailure(messageOf(cause, "The setting could not be saved."));
     } finally {
-      setSaving(false);
+      setSavingDaily(false);
     }
   }
 
@@ -294,12 +368,18 @@ export function BankfeedPage() {
     } finally {
       setProgress(null);
       await status.reload();
+      void banking.reload();
     }
   }
 
   const connected = () => status.value()?.connected === true;
   const listState = () =>
     status.value() ? "ready" : status.error() !== undefined ? "error" : "loading";
+  // Imported by themselves only where the daily sync is on and this copy of Rastrata runs it.
+  const daily = () =>
+    status.value()?.settings.dailySync === true && status.value()?.scheduler === true;
+  const reading = () => accounts().some((account) => account.state === "linked");
+  const waiting = () => waitingAccounts(accounts());
 
   return (
     <section class="rt-bankfeed-page" aria-labelledby="bankfeed-title">
@@ -309,7 +389,20 @@ export function BankfeedPage() {
           heading = element;
         }}
         title={words.title}
-        description={words.pageLine}
+        description={connected() ? (daily() ? words.pageLine : words.pageLineManual) : undefined}
+        actions={
+          connected() && !noBook() ? (
+            <BankfeedActions
+              blocked={syncState() === "uncertain" ? words.syncUncertain : blocked()}
+              syncing={syncState() === "running"}
+              onSync={() => void sync(false)}
+              onRefresh={() => void refresh()}
+              history={history()}
+              disconnecting={disconnecting()}
+              onDisconnect={() => void disconnect()}
+            />
+          ) : undefined
+        }
       />
       <Show
         when={!noBook()}
@@ -346,23 +439,27 @@ export function BankfeedPage() {
             )}
           </Show>
           <BankfeedConnection
-            state={status.value() ? "ready" : status.error() !== undefined ? "error" : "loading"}
+            state={listState()}
             connected={connected()}
-            host={status.value()?.credential.host ?? null}
             problem={status.value()?.credential.problem ?? null}
             connecting={connecting()}
             connectFailure={connectFailure()}
             connectUncertain={connectUncertain()}
-            justConnected={justConnected()}
-            disconnecting={disconnecting()}
             disconnectFailure={disconnectFailure()}
             onConnect={(token) => void connect(token)}
-            onDisconnect={() => void disconnect()}
           />
           <Show when={connected() || (status.value()?.attention.length ?? 0) > 0}>
-            <BankfeedAttentionList
-              items={attentionView(status.value()?.attention ?? [])}
-              said={saidBy(status.value()?.problems ?? [])}
+            <BankfeedAttentionList items={attentionView(status.value()?.attention ?? [])} />
+          </Show>
+          <Show when={connected()}>
+            <BankfeedSyncPanel
+              state={syncState()}
+              progress={progress()}
+              pause={pause() ?? standingPause()}
+              lastRun={lastRun()}
+              failure={failure()}
+              onSync={() => void sync(false)}
+              onResume={() => void sync(true)}
             />
           </Show>
           <Show when={connected() || accounts().length > 0}>
@@ -380,40 +477,41 @@ export function BankfeedPage() {
               refreshing={refreshing()}
               errors={errors()}
               notes={notes()}
+              overlaps={overlaps()}
+              offers={{ newAccount: true, skip: true }}
               connected={connected()}
               onRefresh={() => void refresh()}
-              onLink={(accountId, ledgerAccountId, startOn) =>
-                void link(accountId, ledgerAccountId, startOn)
-              }
+              onRetry={() => void Promise.all([status.reload(), chart.reload()])}
+              onLink={(accountId, choice, startOn) => void link(accountId, choice, startOn)}
               onUnlink={(accountId) => void unlink(accountId)}
+              renderLink={(href, children, label) => (
+                <AppLink href={href} {...(label ? { "aria-label": label } : {})}>
+                  {children}
+                </AppLink>
+              )}
             />
           </Show>
-          <Show when={connected()}>
-            <BankfeedSyncPanel
-              state={syncState()}
-              blocked={blocked()}
-              progress={progress()}
-              pause={pause() ?? standingPause()}
-              lastRun={lastRun()}
-              history={history()}
-              requests={status.value()?.requests ?? null}
-              failure={failure()}
-              inboxHref="/inbox"
-              onSync={() => void sync(false)}
-              onResume={() => void sync(true)}
+          <Show when={connected() && reading() ? status.value()?.settings : undefined}>
+            {(settings) => (
+              <BankfeedDaily
+                settings={settings()}
+                scheduler={status.value()?.scheduler === true}
+                saving={savingDaily()}
+                saved={saved()}
+                failure={settingsFailure()}
+                onSave={(next) => void saveSettings(next)}
+              />
+            )}
+          </Show>
+          <Show when={reviewing() && connected() && chart.value() && waiting().length > 0}>
+            <BankfeedReview
+              accounts={accounts()}
+              chart={options()}
+              offers={{ newAccount: true, skip: true }}
+              busy={saving()}
+              onSave={(choices) => void saveReview(choices)}
+              onLater={() => setReviewing(false)}
             />
-            <Show when={status.value()?.settings}>
-              {(settings) => (
-                <BankfeedDaily
-                  settings={settings()}
-                  scheduler={status.value()?.scheduler === true}
-                  saving={saving()}
-                  saved={saved()}
-                  failure={settingsFailure()}
-                  onSave={(next) => void saveSettings(next)}
-                />
-              )}
-            </Show>
           </Show>
         </Show>
       </Show>

@@ -3,7 +3,7 @@ import { createMemo, onMount } from "solid-js";
 import { AppLink } from "../../app-link";
 import { acceptMode, bookSettingsNow } from "../../book-settings";
 import { capabilities } from "../../capabilities";
-import { createKeyedLoader } from "../../loader";
+import { createKeyedLoader, createLoader } from "../../loader";
 import { createPickerNewAccount } from "../accounting/picker-new-account";
 import { undoMessage } from "../entries/undo";
 import { loadEvidenceFile } from "../evidence";
@@ -19,16 +19,26 @@ import { VIEW_HREFS } from "./view";
 export function InboxPage() {
   const toast = useToast();
   // Said once an action has gone through, with the way back: Undo reverses what was posted (a linked
-  // entry, so the books keep the whole story) or returns what was only saved as a draft.
+  // entry, so the books keep the whole story), takes a match's link back, returns what was only saved as
+  // a draft, and brings back what was set aside. Each result takes the place of the last, as a mail app's
+  // does, so the newest Undo is always in sight and never waits behind older results.
   const said = (result: RecordedResult) =>
     toast.show({
+      id: "inbox-result",
       message:
         result.kind === "posted"
           ? inboxWords.results.posted(result.count)
-          : inboxWords.results.saved(result.count),
+          : result.kind === "matched"
+            ? inboxWords.results.matched(result.count)
+            : result.kind === "excluded"
+              ? inboxWords.results.excluded(result.count)
+              : inboxWords.results.saved(result.count),
       action: {
         label: undoWords.action,
-        onSelect: () => void takeBack(result.ids, result.kind === "saved"),
+        onSelect: () =>
+          result.kind === "excluded"
+            ? inbox.actions.restore({ kind: "items", ids: result.ids }, inboxWords.restoredDefault)
+            : void takeBack(result.ids, result.kind === "saved"),
       },
     });
   const inbox = createInbox({
@@ -41,6 +51,11 @@ export function InboxPage() {
     const summary = await inbox.undo(ids, saved);
     if (summary) toast.show(undoMessage(summary));
   }
+  // The book's currency, which the figure columns say in their headings. Held from when the app opened.
+  const book = createLoader(() => inbox.client.read("book.get", {}), {
+    peek: () => inbox.client.peek("book.get", {}),
+  });
+  const currency = () => book.value()?.setup?.currency ?? undefined;
   const banking = bankingSummary();
   // Show what is known at once; only refresh the full 6-RPC banking summary when it is over 30s
   // old (every write reloads it immediately via `rastrata:write`), so visiting Transactions never
@@ -102,6 +117,8 @@ export function InboxPage() {
       detail={inbox.detail()}
       onRetryDetail={inbox.retryDetail}
       actions={inbox.actions}
+      onFindMatches={inbox.findMatches}
+      currency={currency()}
       onUndo={(ids) => void takeBack(ids, false)}
       onUploadEvidence={(file) => uploadEvidence(file, inbox.client.bookId)}
       onLoadEvidence={loadEvidenceFile}

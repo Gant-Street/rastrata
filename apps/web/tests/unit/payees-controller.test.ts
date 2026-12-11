@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { defaultPayeesState, parsePayeesState } from "@rastrata/ui/payees/url-state";
 import {
+  addToInput,
+  allPayees,
+  annotateWorkflow,
+  checkPayeeInput,
+  checkPayeeOnEntry,
   detailInput,
   entryHref,
   payeeHref,
@@ -8,6 +13,7 @@ import {
   safeDownloadName,
   saveInput,
   saveWorkflow,
+  scheduleHref,
   subjectInput,
   testInput,
   totalsInput,
@@ -33,6 +39,9 @@ describe("what the screen asks of the service", () => {
       from: "2026-03-01",
       revision: "412",
     });
+    // The texts not named yet are paged on their own, and the first page is not asked for by name.
+    expect(totalsInput(defaultPayeesState(), dates, 1)).toEqual(dates);
+    expect(totalsInput(defaultPayeesState(), dates, 2)).toEqual({ ...dates, unnamedPage: 2 });
   });
 
   test("a row is read by exactly one thing, named the way the service names it", () => {
@@ -53,6 +62,14 @@ describe("what the screen asks of the service", () => {
     expect(subjectInput({ kind: "no_payee", why: "by_hand", label: "Entered by hand" })).toEqual({
       noPayee: "by_hand",
     });
+    // A schedule's entries are read by the schedule; the entries the books made some other way by none.
+    expect(subjectInput({ kind: "made_by_books", scheduleId: "sch_1", label: "Laptop" })).toEqual({
+      noPayee: "made_by_books",
+      scheduleId: "sch_1",
+    });
+    expect(
+      subjectInput({ kind: "made_by_books", scheduleId: null, label: "Made by your books" }),
+    ).toEqual({ noPayee: "made_by_books" });
     for (const subject of [
       { kind: "payee", payeeId: "p", label: "P" },
       { kind: "unnamed", key: "k", label: "K", suggestedWords: "" },
@@ -120,9 +137,62 @@ describe("what the screen asks of the service", () => {
     expect(saveWorkflow(null)).toBe("payees:save:new");
     expect(saveWorkflow({ id: "pay_1" })).toBe("payees:save:pay_1");
   });
+
+  const bottle = {
+    id: "pay_7",
+    version: 4,
+    name: "Blue Bottle Coffee",
+    words: ["blue bottle cafe"],
+    defaultAccountId: null,
+    note: "Team coffee",
+    retired: false,
+    hasTaxDetails: false,
+    recordedAt: "2026-03-01T00:00:00Z",
+    principal: "owner",
+  };
+
+  test("naming a text as a payee you have changes that payee's words, and nothing else about it", () => {
+    expect(addToInput(bottle, ["blue bottle cafe", "blue bottle"])).toEqual({
+      payeeId: "pay_7",
+      expectedVersion: 4,
+      name: "Blue Bottle Coffee",
+      words: ["blue bottle cafe", "blue bottle"],
+      note: "Team coffee",
+      retired: false,
+    });
+  });
+
+  test("a check gets its payee on its entry, and a new payee for it is a name alone", () => {
+    expect(checkPayeeInput("J. Smith")).toEqual({ name: "J. Smith", words: [], note: "" });
+    expect(checkPayeeOnEntry("j_1041", "pay_7")).toEqual({ journalId: "j_1041", payeeId: "pay_7" });
+    // The same retained request the entry's own page uses, so the two are never sent as two.
+    expect(annotateWorkflow("j_1041")).toBe("entry:annotate:j_1041");
+  });
+
+  test("the payees offered when naming are every one, retired too, read a page at a time", async () => {
+    const asked: unknown[] = [];
+    const pages = [
+      { payees: [bottle, { ...bottle, id: "pay_8" }], count: 3 },
+      { payees: [{ ...bottle, id: "pay_9", retired: true }], count: 3 },
+    ];
+    const all = await allPayees(async (input) => {
+      asked.push(input);
+      const page = pages[asked.length - 1] ?? { payees: [], count: 3 };
+      return { ...page, page: asked.length, pageSize: 200, payeesRevision: "1", payeesHash: "h" };
+    });
+    expect(all.map((payee) => payee.id)).toEqual(["pay_7", "pay_8", "pay_9"]);
+    expect(asked).toEqual([
+      { includeRetired: true, pageSize: 200 },
+      { includeRetired: true, pageSize: 200, page: 2 },
+    ]);
+  });
 });
 
 describe("where things are", () => {
+  test("a schedule, opened", () => {
+    expect(scheduleHref("sch 1/2")).toBe("/schedules?schedule=sch+1%2F2");
+  });
+
   test("an entry's address escapes what it is given", () => {
     expect(entryHref("jnl_1")).toBe("/journal/jnl_1");
     expect(entryHref("a/b?c#d")).toBe("/journal/a%2Fb%3Fc%23d");

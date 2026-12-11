@@ -8,8 +8,15 @@ import { undoWords } from "../entries/words";
 import { formatDate, formatMoneyAbsolute, isNegativeMoney } from "../format";
 import { Paperclip, TriangleAlert } from "../icons";
 import { AccountPicker } from "../kit/account-picker";
-import { acceptable, type Category, hasCategoryField, suggestedCategory } from "./category";
+import {
+  acceptable,
+  type Category,
+  exclusionSaid,
+  hasCategoryField,
+  suggestedCategory,
+} from "./category";
 import { likelyFirst, likelyKind } from "./new-account";
+import { entryName } from "./match";
 import { Absolute, FlagList, ReconciledMark, StatusChip } from "./parts";
 import type { AccountOption, InboxItemView, InboxPendingView, InboxTab } from "./types";
 import { words } from "./words";
@@ -55,16 +62,33 @@ function CategoryText(props: { item: InboxItemView; category: Category }) {
   const text = () => categoryText(props.category, item());
   const said = () =>
     item().status === "excluded"
-      ? (item().exclusion?.reason ?? words.statusLabel.excluded)
+      ? exclusionSaid(item().exclusion).row
       : item().coveredBy
         ? words.nothingToDecide
         : text();
   const quiet = () => item().status === "excluded" || Boolean(item().coveredBy);
+  /** A suggested match names the entry it is, so a row can be accepted on what it reads. */
+  const entry = () =>
+    (item().status === "new" || item().status === "proposed") && item().suggestion?.kind === "match"
+      ? item().suggestion?.entry
+      : undefined;
   return (
     <Show when={said() !== ""}>
       <span class={quiet() ? QUIET_CLASS : NAMED_CLASS}>
         <bdi>{said()}</bdi>
       </span>
+      <Show when={entry()}>
+        {(found) => (
+          <span class="rt-inbox-category-entry">
+            <span>
+              <bdi>{entryName(found())}</bdi>
+            </span>
+            <Show when={found().number}>
+              {(number) => <span>{words.entryNumber(number())}</span>}
+            </Show>
+          </span>
+        )}
+      </Show>
     </Show>
   );
 }
@@ -123,6 +147,15 @@ function RowButton(props: {
   );
 }
 
+/** A figure in a currency that is not the book's says which, after it: "88.00 EUR". */
+function OtherCurrency(props: { code: string; book: string }) {
+  return (
+    <Show when={props.code !== props.book}>
+      <span class="rt-inbox-currency"> {props.code}</span>
+    </Show>
+  );
+}
+
 /** The transactions on the current page. Each row is the date, the description (which opens the
  * transaction), its category, what was spent or received, and one button. A transaction that waits has its
  * category on the row: filled in and reading as text when one is suggested, a field that says "Choose a
@@ -135,6 +168,9 @@ function RowButton(props: {
  * decides nothing: the parent owns both, and what was chosen on each row, and does the work. */
 export function InboxList(props: {
   items: readonly InboxItemView[];
+  /** The book's currency: the figure columns say it in their heading, and a transaction in another one
+   * says its own after its figure. */
+  currency?: string | undefined;
   /** Unsettled bank and card authorizations shown read-only above settled review rows on page 1. */
   pending?: readonly InboxPendingView[] | undefined;
   /** Every transaction matching the filter, across pages. */
@@ -177,6 +213,7 @@ export function InboxList(props: {
   onRetry: () => void;
 }) {
   const uid = createUniqueId();
+  const bookCurrency = () => props.currency ?? "USD";
   let body: HTMLTableSectionElement | undefined;
   let hadFocus = false;
   let shiftHeld = false;
@@ -343,6 +380,8 @@ export function InboxList(props: {
         }
       >
         <Show when={props.items.length > 0 || pendingRows().length > 0} fallback={props.empty}>
+          {/* Only the bank's pending holds are left: why the list is empty still comes first. */}
+          <Show when={props.items.length === 0}>{props.empty}</Show>
           <div class="rt-table-scroll rt-inbox-scroll" data-stale={props.stale ? "" : undefined}>
             {/* The roles are said outright because a narrow list lays each row out as a grid, and a table
                 that is not laid out as one would otherwise stop being read as one. */}
@@ -383,13 +422,13 @@ export function InboxList(props: {
                     {words.category}
                   </th>
                   <th scope="col" role="columnheader" class="amount rt-inbox-col-spent">
-                    {words.spent}
+                    {words.inCurrency(words.spent, bookCurrency())}
                   </th>
                   <th scope="col" role="columnheader" class="amount rt-inbox-col-received">
-                    {words.received}
+                    {words.inCurrency(words.received, bookCurrency())}
                   </th>
                   <th scope="col" role="columnheader" class="amount rt-inbox-col-amount">
-                    {words.amount}
+                    {words.inCurrency(words.amount, bookCurrency())}
                   </th>
                   <Show when={props.showStatus}>
                     <th scope="col" role="columnheader" class="rt-inbox-col-status">
@@ -616,15 +655,18 @@ export function InboxList(props: {
                         <td role="cell" class="amount rt-inbox-col-spent">
                           <Show when={out()}>
                             <Absolute amount={item.line.amount} />
+                            <OtherCurrency code={item.line.currency} book={bookCurrency()} />
                           </Show>
                         </td>
                         <td role="cell" class="amount rt-inbox-col-received">
                           <Show when={!out()}>
                             <Absolute amount={item.line.amount} />
+                            <OtherCurrency code={item.line.currency} book={bookCurrency()} />
                           </Show>
                         </td>
                         <td role="cell" class="amount rt-inbox-col-amount">
                           <Absolute amount={item.line.amount} signed />
+                          <OtherCurrency code={item.line.currency} book={bookCurrency()} />
                         </td>
                         <Show when={props.showStatus}>
                           <td role="cell" class="rt-inbox-col-status">

@@ -191,7 +191,7 @@ test("403 means the access is refused: final, not retried, and the message says 
   expect(error.status).toBe(403);
   expect(error.retryable).toBe(false);
   expect(error.message).toContain("create a new setup token");
-  expect(error.message).toContain('The Bridge says: "Forbidden"');
+  expect(error.message).toContain('SimpleFIN Bridge says: "Forbidden"');
   expect(bridge.log).toHaveLength(1);
 });
 

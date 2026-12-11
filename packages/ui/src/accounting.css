@@ -1567,6 +1567,45 @@
   overflow-wrap: anywhere;
 }
 
+/* What keeps the button waiting: right above it, under the orange rule of "needs you" and a heading that says so. */
+.rt-close-before {
+  display: grid;
+  gap: 0.25rem;
+  padding-top: 0.75rem;
+  border-top: 2px solid var(--rt-tone-attention);
+}
+
+.rt-close-before h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.rt-close-before .rt-close-left {
+  border-top: 0;
+}
+
+/* The scheduled entries that are due: one line of the card, its cell orange, its button secondary. */
+.rt-close-due {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.625rem 0;
+  border-block: 1px solid var(--rt-divider);
+}
+
+.rt-close-due p {
+  flex: 1 1 16rem;
+  min-width: 0;
+  margin: 0;
+}
+
+/* Why the card is about an earlier month than the latest: one quiet line under its name. */
+.rt-close-card .rt-close-order {
+  color: var(--rt-muted);
+}
+
 .rt-close-look .rt-details {
   border-top: 0;
 }

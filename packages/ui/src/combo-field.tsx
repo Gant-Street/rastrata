@@ -30,6 +30,9 @@ export function ComboField(props: {
   const generated = createUniqueId();
   const id = props.id ?? generated;
   const [query, setQuery] = createSignal("");
+  /** The list is open only while it holds something: an open list with nothing in it would take the
+   * Escape meant for the sheet the field is in. */
+  const [open, setOpen] = createSignal(false);
   const matches = createMemo(() => {
     const typed = query().trim().toLowerCase();
     return typed === ""
@@ -57,6 +60,8 @@ export function ComboField(props: {
         flip: true,
         hideWhenDetached: true,
       }}
+      open={open() && matches().length > 0}
+      onOpenChange={(detail) => setOpen(detail.open)}
       disabled={props.disabled ?? false}
       invalid={Boolean(props.error)}
       ids={{ input: id }}

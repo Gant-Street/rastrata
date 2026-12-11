@@ -50,6 +50,39 @@ export interface InboxSuggestionView {
   readonly reason: string;
   /** What accepting it would book: the legs of the proposal, the line's own account among them. */
   readonly legs?: readonly InboxLegView[];
+  /** For a match: the entry already in the books, so the row can say which one. */
+  readonly entry?: InboxEntryView;
+}
+
+/** An entry already in the books, as a match shows it beside the bank's transaction: enough to know it
+ * at a glance (who, when, how much, its number, what it was booked to) and to open it. Every field is
+ * the book's own; nothing is the bank's. */
+export interface InboxEntryView {
+  readonly journalId: string;
+  /** The entry's number in the book ("41", shown as "No. 41"). */
+  readonly number?: string;
+  /** The entry's date. */
+  readonly date: string;
+  /** Who was paid, or who paid, when the entry names a payee. */
+  readonly payee?: string;
+  /** What the entry says. */
+  readonly description: string;
+  /** What a person typed as its reference: an invoice or a check number. */
+  readonly reference?: string;
+  /** What the entry moves the transaction's own account by, signed as the transaction is (negative is
+   * money out). A match is always for exactly the transaction's amount. */
+  readonly amount: string;
+  /** The other accounts it books to: what the money was for (Sales, Rent). */
+  readonly accountIds: readonly string[];
+}
+
+/** What a search for a match by hand asks: entries for the transaction's amount on its account that no
+ * other transaction is linked to, whose payee, description or reference holds `text`, dated from `from`
+ * to `to` (either left out for no limit). The closest come first. */
+export interface InboxMatchQuery {
+  readonly text: string;
+  readonly from?: string;
+  readonly to?: string;
 }
 
 /** One side of an entry: an account and an amount, signed as the ledger carries it (a debit is
@@ -102,6 +135,8 @@ export interface InboxProposalView {
   readonly reasons: readonly string[];
   readonly legs?: readonly { readonly accountId: string; readonly amount: string }[];
   readonly matchJournalId?: string;
+  /** For a match: the entry it links to, as a person reads it. */
+  readonly entry?: InboxEntryView;
   readonly pairItemId?: string;
   readonly narration?: string;
 }
@@ -137,6 +172,8 @@ export interface InboxDetailView {
     readonly journalId?: string;
   }[];
   readonly coveredCount?: number;
+  /** A transaction matched to an entry that was already in the books: that entry. */
+  readonly matchedEntry?: InboxEntryView;
 }
 
 export interface InboxPendingView {
@@ -263,6 +300,8 @@ export interface InboxActions {
   ): void;
   exclude(target: InboxTarget, reason: string): void;
   restore(target: InboxTarget, reason: string): void;
+  /** Link one transaction to an entry that is already in the books, found by hand. Nothing new is booked. */
+  match?(itemId: string, journalId: string): void;
   post(target: InboxTarget): void;
   /** Stop a long action between calls. What was done stays done. */
   stop(): void;

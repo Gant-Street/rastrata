@@ -69,6 +69,8 @@ By default, Rastrata excludes year-to-date income and expense accounts (pass `--
 
 Replace Xero's bank, credit card, and Stripe figures with your actual statement ending balances using `--statement`, then review and commit:
 
+In the app, **Use as opening balances** on the trial balance fills the **Opening balances** page. Replace each bank, card and Stripe figure with the balance on its statement, press **Review the entry** to see the exact entry, then press **Post opening balances**.
+
 ```sh
 BALANCES=$(rastrata xero trial-balance --file tb-july.csv --balances-only --statement 1000=12000.00,2000=523.10)
 rastrata opening review --date 2026-08-01 --balances "$BALANCES"

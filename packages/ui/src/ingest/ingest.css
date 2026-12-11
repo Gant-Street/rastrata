@@ -875,6 +875,143 @@ a.rt-inbox-menu-link:visited {
   border-bottom: 1px solid var(--rt-divider);
 }
 
+/* An entry already in the books, as a match shows it: who and how much on the first line, then its date, its
+   number, its reference and what it was booked to, set apart by space. In a match's well the row is itself
+   the link to the entry: ink and plain, its name blue and underlined only under the pointer or the keyboard. */
+.rt-theme a.rt-inbox-entry {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.rt-theme a.rt-inbox-entry:is(:hover, :focus-visible) .rt-inbox-entry-name {
+  color: var(--rt-accent-hover);
+  text-decoration: underline;
+}
+
+.rt-inbox-entry-body {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.rt-inbox-entry-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--rt-space-3);
+  min-width: 0;
+}
+
+.rt-inbox-entry-name {
+  min-width: 0;
+  font-weight: 600;
+  color: var(--rt-ink);
+  overflow-wrap: anywhere;
+}
+
+.rt-inbox-entry-amount {
+  flex: none;
+  font: 500 0.875rem / 1.3 var(--rt-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--rt-ink);
+  white-space: nowrap;
+}
+
+.rt-inbox-entry-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 1rem;
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+}
+
+/* The entry a suggested match is, under the row's "Already in your books". */
+.rt-inbox-category-entry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  margin-top: 0.125rem;
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+}
+
+.rt-inbox-col-category .rt-inbox-category-name {
+  display: block;
+}
+
+/* Finding the entry by hand: a search and the dates, then the entries to choose from, the closest first. */
+.rt-inbox-finder-head {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.rt-inbox-finder-head > * {
+  margin: 0;
+}
+
+.rt-inbox-finder-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rt-space-2);
+  min-width: 0;
+}
+
+.rt-inbox-finder-search .rt-list-search {
+  flex: 1 1 11rem;
+  width: auto;
+  min-width: 0;
+}
+
+.rt-inbox-finder-search .rt-inbox-finder-dates {
+  flex: 0 0 10.5rem;
+  margin: 0;
+}
+
+.rt-inbox-finder-search .rt-inbox-finder-dates .rt-select-trigger {
+  min-height: 2rem;
+  padding-block: 0.25rem;
+}
+
+.rt-inbox-finder-results {
+  min-width: 0;
+}
+
+.rt-inbox-finder-results > p {
+  margin: 0;
+}
+
+.rt-inbox-finder-note {
+  display: grid;
+  justify-items: start;
+  gap: var(--rt-space-2);
+}
+
+.rt-inbox-finder-note > p {
+  margin: 0;
+}
+
+.rt-inbox-candidates {
+  display: grid;
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-inbox-candidates .rt-inbox-candidate {
+  width: 100%;
+  align-items: flex-start;
+  padding: 0.625rem 0;
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-inbox-candidate [data-part="item-control"] {
+  margin-block-start: 0.1875rem;
+}
+
+.rt-inbox-candidate [data-part="item-text"] {
+  flex: 1;
+  min-width: 0;
+}
+
 .rt-inbox-text[data-clamped] {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -992,6 +1129,23 @@ a.rt-inbox-menu-link:visited {
   grid-template-columns: minmax(0, 1fr) 7rem auto;
   gap: var(--rt-space-2);
   align-items: end;
+}
+
+/* What is wrong with a part's amount, under the part, across its width. */
+.rt-inbox-split-part .rt-inbox-split-fault {
+  grid-column: 1 / -1;
+  margin-top: calc(var(--rt-space-2) * -0.5);
+}
+
+.rt-inbox-split-fault .rt-error {
+  margin: 0;
+}
+
+/* Under a part with no amount yet: what is left to assign can go there in one press. */
+.rt-inbox-split-part .rt-inbox-split-rest {
+  grid-column: 2 / -1;
+  justify-self: start;
+  margin-top: calc(var(--rt-space-2) * -0.5);
 }
 
 .rt-inbox-split-foot {

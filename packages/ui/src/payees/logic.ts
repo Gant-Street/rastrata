@@ -7,6 +7,7 @@ import type {
   PayeeRefView,
   PayeeTallyView,
   PayeeTestData,
+  PayeeVersionView,
   PayeeView,
 } from "./types";
 import { words } from "./words";
@@ -59,13 +60,63 @@ export function nameFromWords(suggested: string): string {
     .slice(0, NAME_MAX);
 }
 
-/** The form for naming a payee out of a bank text: the name and words it suggests, nothing else. */
-export const nameFormValues = (suggestedWords: string): PayeeFormValues => ({
-  name: nameFromWords(suggestedWords),
+/** The payee a name is, among those the person has: the same words, whatever the capitals and the
+ * punctuation. "blue bottle coffee" is Blue Bottle Coffee; an empty name is nobody. */
+export function payeeNamed<T extends { readonly name: string }>(
+  name: string,
+  payees: readonly T[],
+): T | undefined {
+  const key = keyOf(name);
+  return key === "" ? undefined : payees.find((payee) => keyOf(payee.name) === key);
+}
+
+/** The one payee a bank text most likely belongs to, when the person has one: a payee whose name starts with
+ * the words the text suggests, or whose name the words start with, word for word ("blue bottle" and Blue
+ * Bottle Coffee, "amazon mktplace" and Amazon). Two such payees are a guess, so there is none. */
+export function likelyPayee<T extends { readonly name: string; readonly retired?: boolean }>(
+  suggestedWords: string,
+  payees: readonly T[],
+): T | undefined {
+  const words = keyOf(suggestedWords.split(/[\n;]/)[0] ?? "");
+  if (words.length < WORDS_MIN) return undefined;
+  const starts = (long: string, short: string) => long === short || long.startsWith(`${short} `);
+  const found = payees.filter((payee) => {
+    const name = keyOf(payee.name);
+    return (
+      !payee.retired && name.length >= WORDS_MIN && (starts(name, words) || starts(words, name))
+    );
+  });
+  return found.length === 1 ? found[0] : undefined;
+}
+
+/** The form for naming a payee out of a bank text: the name and words it suggests, nothing else. When the
+ * person already has the payee the text most likely belongs to, its name is the one offered, so the words go
+ * to that payee unless the person types another name. */
+export const nameFormValues = (
+  suggestedWords: string,
+  payees: readonly { readonly name: string; readonly retired?: boolean }[] = [],
+): PayeeFormValues => ({
+  name: likelyPayee(suggestedWords, payees)?.name ?? nameFromWords(suggestedWords),
   words: suggestedWords,
   note: "",
   retired: false,
 });
+
+/** A payee's words with the ones typed added after them: what `payees.save` is sent to add the words of a
+ * bank text to a payee the person already has. Words it has already are not added twice. */
+export function wordsAddedTo(
+  payee: { readonly words: readonly string[] },
+  typed: string,
+): string[] {
+  const seen = new Set(payee.words.map(keyOf));
+  const added = parseWords(typed).filter((set) => {
+    const key = keyOf(set);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return [...payee.words, ...added];
+}
 
 /** The form for changing a payee as it stands. */
 export const payeeFormValues = (payee: PayeeView): PayeeFormValues => ({
@@ -81,10 +132,16 @@ export interface PayeeFormErrors {
 }
 
 /** What is wrong with a form before it is sent. Naming a payee out of a bank text needs words (a name
- * with none matches nothing); changing one does not (a payee may be a name alone). */
-export function formErrors(values: PayeeFormValues, naming: boolean): PayeeFormErrors {
+ * with none matches nothing); changing one does not (a payee may be a name alone), and nor does naming the
+ * payee of a check, which is set on the check. */
+export function formErrors(
+  values: PayeeFormValues,
+  naming: boolean,
+  check = false,
+): PayeeFormErrors {
   const errors: PayeeFormErrors = {};
   if (values.name.trim() === "") errors.name = words.nameRequired;
+  if (check) return errors;
   const sets = parseWords(values.words);
   if (naming && sets.length === 0) errors.words = words.wordsRequired;
   else if (sets.length > WORDS_COUNT_MAX) errors.words = words.wordsMany;
@@ -114,6 +171,27 @@ export function whoWrote(principal: string): string {
   if (principal.startsWith("agent:")) return "an agent";
   if (principal.startsWith("service:")) return "Rastrata";
   return principal;
+}
+
+/** What a version of a payee changed from the one before it, in a sentence: the first one made the payee
+ * (out of a 1099 vendor, when Rastrata moved the vendors in), and each later one says what is different. */
+export function whatChanged(
+  version: PayeeVersionView,
+  before: PayeeVersionView | undefined,
+): string {
+  if (!before) return version.via === "migration" ? words.historyFromVendor : words.historyCreated;
+  const parts: string[] = [];
+  if (version.name !== before.name) parts.push(words.historyRenamed(before.name));
+  const wordsChanged =
+    version.words.length !== before.words.length ||
+    version.words.some((set, index) => set !== before.words[index]);
+  const changed: string[] = [];
+  if (wordsChanged) changed.push(words.historyPartWords);
+  if (version.note !== before.note) changed.push(words.historyPartNote);
+  if (changed.length > 0) parts.push(words.historyChangedParts(changed));
+  if (version.retired !== before.retired)
+    parts.push(version.retired ? words.historyRetired : words.historyBack);
+  return parts.length === 0 ? words.historyNothing : parts.join(" ");
 }
 
 // ---- What some words would find ------------------------------------------------------------------

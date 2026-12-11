@@ -162,13 +162,15 @@ test("the shadow commands start a real book from opening balances and say whethe
   expect(again.exit).toBe(3);
   expect(again.json.error.code).toBe("opening_invalid");
 
-  // The checklist: January has ended and nothing is reconciled or backed up.
+  // The checklist: January has ended and nothing is reconciled. Nothing is backed up either, and a close
+  // never waits on a backup (rulings, 2026-12-10).
   const checklist = await cli("cutover", "checklist");
   expect(checklist.exit, checklist.out + checklist.err).toBe(0);
   expect(checklist.json.data.verdict.state).toBe("not_yet");
   expect(checklist.json.data.period.label).toBe("January 2026");
   const codes = checklist.json.data.verdict.blocking.map((reason: { code: string }) => reason.code);
-  expect(codes).toEqual(expect.arrayContaining(["never_reconciled", "no_verified_backup"]));
+  expect(codes).toEqual(expect.arrayContaining(["never_reconciled"]));
+  expect(codes).not.toContain("no_verified_backup");
   const gate = await cli("cutover", "checklist", "--check");
   expect(gate.exit).toBe(3);
   const words = await cli("cutover", "checklist", "--format", "text");

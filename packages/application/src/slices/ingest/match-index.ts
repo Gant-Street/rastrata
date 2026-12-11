@@ -88,6 +88,11 @@ export class MatchIndex {
     return this.#known.has(journalId);
   }
 
+  /** Whether the book holds this entry and it is still in effect: no reversal or correction took it out. */
+  inEffect(journalId: string): boolean {
+    return this.#known.get(journalId)?.live === true;
+  }
+
   /** What the entry posts, by account, whether or not it is still in effect; undefined for an entry the book
    * does not hold. */
   entriesOf(journalId: string): readonly MatchEntry[] | undefined {

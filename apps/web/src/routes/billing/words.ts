@@ -2,7 +2,7 @@
 export const billingWords = {
   title: "Billing",
   loading: "Reading your billing…",
-  failed: "Billing could not be read",
+  failed: "We could not load your billing",
   retry: "Try again",
   notHere: "Billing is not here",
   notHereBody: "Billing is available on hosted Rastrata plans.",

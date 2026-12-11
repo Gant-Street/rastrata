@@ -300,8 +300,9 @@ export async function cutoverChecklist(
         ),
       )
     : null;
-  // The backups report their own availability, so a runtime without them is one line, not two. A runtime that makes exports and no backups is a hosted one, which keeps the history of the books
-  // itself: it is not asked, and it is not a fault that there is nothing to read.
+  // What the backups say is reported beside the verdict and is never part of it: closing never waits on a backup (rulings,
+  // 2026-12-10). A runtime that makes exports and no backups is a hosted one, which keeps the history of the books itself:
+  // it is not asked, and it is not a fault that there is nothing to read.
   const keptByService = !service.host.safety && service.host.exports !== undefined;
   const backupGaps: Gap[] = [];
   const backupStatus = keptByService
@@ -417,7 +418,6 @@ export async function cutoverChecklist(
     otherAccounts: others,
     inbox,
     stripe,
-    backups,
     unavailable,
     catchAll,
   });

@@ -158,12 +158,12 @@ function receive(context: SliceContext, input: BankReceiveInput): BankReceiveRes
 
 /** What already covers some chart accounts: the Inbox's sources (another connection, a statement import), and the
  * latest imported history entry on each account (by its identifier in lower case), read only when asked. */
-interface Coverage {
+export interface Coverage {
   readonly sources: InboxSourceList | null;
   readonly historyOn: ReadonlyMap<string, string>;
 }
 
-async function coverageOf(
+export async function coverageOf(
   context: SliceContext,
   ledgerAccountIds: readonly string[],
   history: boolean,
@@ -193,7 +193,11 @@ async function coverageOf(
 
 /** The latest day already covered on a chart account by anything but this bank account itself: another source's last
  * line, or the last imported history entry; null when nothing covers it. */
-function lastCoveredOn(coverage: Coverage, ledgerAccountId: string, key: string): string | null {
+export function lastCoveredOn(
+  coverage: Coverage,
+  ledgerAccountId: string,
+  key: string,
+): string | null {
   return (
     [
       ...(coverage.sources?.sources ?? [])
@@ -214,7 +218,7 @@ function lastCoveredOn(coverage: Coverage, ledgerAccountId: string, key: string)
 }
 
 /** The first day when nothing covers the account yet: the cutover date, else the day the books start. */
-async function cutoverOrStart(
+export async function cutoverOrStart(
   context: SliceContext,
   setup: ReturnType<ApplicationService["setupState"]>,
 ): Promise<string> {

@@ -96,9 +96,11 @@ export {
   CloseCard,
   ClosedMonths,
   CloseLead,
+  CloseLeftBlock,
   CloseTabs,
   CloseYear,
   type CloseCardProps,
+  type CloseDue,
   type CloseTab,
   type ClosedMonth,
 } from "./close-books";

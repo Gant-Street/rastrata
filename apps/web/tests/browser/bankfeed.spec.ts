@@ -2,8 +2,6 @@ import { type APIRequestContext, expect, type Page, test } from "@playwright/tes
 import axe from "axe-core";
 import { expectWithin } from "../support/budget";
 import { shown } from "../support/shown";
-import { pick } from "../support/pick";
-import { setChecked } from "../support/accounting";
 
 declare global {
   interface Window {
@@ -11,34 +9,18 @@ declare global {
   }
 }
 
-// One fresh book, and a stand-in SimpleFIN Bridge on this machine that serves a fictional September: a
-// checking account (eleven posted transactions and one pending), a savings account and an account in
-// euros. The service is told the one address it may speak to over http; this page never sees the
-// access URL it is given. Everything is driven the way a person would, and every write goes through
-// the real local API. Nothing here is a real credential, bank or account.
+// Banks and cards on a Rastrata a person runs themselves, after bankfeed-connect.spec.ts connected a stand-in
+// SimpleFIN Bridge and put each account in its place: syncing, an account that appears later, a bank that needs the
+// owner, the daily sync, a lost reply, stopping and starting an account again, and disconnecting. Every write goes
+// through the real local API. Nothing here is a real credential, bank or account.
 const version = "rastrata-application-v1";
 test.describe.configure({ mode: "serial" });
 
-/** The stand-in Bridge, which the config tells this test about. */
 const bridge = process.env.RASTRATA_FAKE_SIMPLEFIN_URL ?? "";
 
-const setup = {
-  name: "Feed Co",
-  currency: "USD",
-  fiscalYear: 2026,
-  periodModel: "monthly",
-  accounts: [
-    { code: "1000", name: "Business Checking", role: "asset" },
-    { code: "1100", name: "Business Savings", role: "asset" },
-    { code: "3000", name: "Owner's equity", role: "equity" },
-    { code: "4000", name: "Sales", role: "income" },
-    { code: "5000", name: "Software", role: "expense" },
-  ],
-};
-
-async function api(request: APIRequestContext, name: string, input: unknown, operationId?: string) {
+async function api(request: APIRequestContext, name: string, input: unknown) {
   const response = await request.post(`/v1/${name}`, {
-    data: { version, bookId: "local-book", input, ...(operationId ? { operationId } : {}) },
+    data: { version, bookId: "local-book", input, operationId: crypto.randomUUID() },
   });
   const body = await response.json();
   expect(body.ok, JSON.stringify(body.error)).toBe(true);
@@ -76,140 +58,30 @@ async function scan(page: Page, label: string) {
   expect(violations, label).toEqual([]);
 }
 
-const account = (page: Page, name: string) =>
-  page
-    .locator(".rt-bankfeed-account")
-    .filter({ has: page.getByRole("heading", { name, level: 3 }) });
+const bank = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
 
-const fact = (page: Page, name: string) =>
-  page
-    .locator(".rt-bankfeed-result .rt-bankfeed-facts > div")
+/** One account's row on the page, by its bank and name. */
+const row = (page: Page, institution: string, name: string) =>
+  bank(page, institution)
+    .locator(".rt-bankacct-row")
     .filter({ has: page.getByText(name, { exact: true }) });
 
-const connectedHeading = (page: Page) => page.getByText("Connected to 127.0.0.1");
+/** Turn the daily sync on or off by its label, as a person does. */
+async function setDaily(page: Page, on: boolean) {
+  const toggle = page.getByLabel("Sync once a day");
+  if ((await toggle.isChecked()) !== on)
+    await page.getByText("Sync once a day", { exact: true }).click();
+  if (on) await expect(toggle).toBeChecked();
+  else await expect(toggle).not.toBeChecked();
+}
 
-test("before anything is connected the screen says what this is, what it costs and what it cannot promise", async ({
-  page,
-  request,
-}) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await api(request, "book.setup", setup, crypto.randomUUID());
+/** The page's menu: check for new accounts, the earlier syncs, disconnect. */
+async function fromMenu(page: Page, item: string) {
+  await page.getByRole("button", { name: "Bank connection actions" }).click();
+  await page.getByRole("menuitem", { name: item }).click();
+}
 
-  // Home is not asking for anything yet, and offers the way to connect a bank.
-  await page.goto("/");
-  await expect(page.locator(".rt-today")).toHaveAttribute("data-read", "");
-  await expect(page.locator('[data-need="bankfeed"]')).toHaveCount(0);
-  await page.getByRole("link", { name: "Connect account" }).click();
-  await expect(page).toHaveURL(/\/settings\/bankfeed$/);
-  await expect(page.getByRole("heading", { name: "Bank connection", level: 1 })).toBeFocused();
-
-  // The honest part, before any token is asked for: one sentence, and Help says what it costs and who sees
-  // the data.
-  await expect(page.getByText(/The SimpleFIN Bridge is a separate paid service/)).toBeVisible();
-  await expect(page.getByRole("link", { name: "How to connect" })).toHaveAttribute(
-    "href",
-    "/help/connect-your-bank",
-  );
-
-  // The token is typed into a masked field. Nothing else on the page can take one.
-  const token = page.getByLabel("Setup token");
-  await expect(token).toHaveAttribute("type", "password");
-  await expect(token).toHaveAttribute("autocomplete", "off");
-  await expect(page.locator("input[type=password]")).toHaveCount(1);
-  // Nothing to read or sync with, and the screen does not pretend otherwise.
-  await expect(page.getByRole("button", { name: "Sync now" })).toHaveCount(0);
-  expect(errors).toEqual([]);
-});
-
-test("a token that is not one, or points elsewhere, is refused before anything is sent, and the field is cleared", async ({
-  page,
-  request,
-}) => {
-  const asked: string[] = [];
-  page.on("request", (sent) => asked.push(sent.url()));
-  await page.goto("/settings/bankfeed");
-  const token = page.getByLabel("Setup token");
-
-  // Pressing Connect with nothing in the field says so and sends nothing.
-  await page.getByRole("button", { name: "Connect", exact: true }).click();
-  await expect(page.getByText("Paste the setup token first.")).toBeVisible();
-
-  // Something that is not a token.
-  await token.fill("this is not a setup token at all");
-  await token.press("Enter");
-  await expect(page.getByText("That is not a SimpleFIN setup token.")).toBeVisible();
-  await expect(token).toHaveValue("");
-
-  // A well-formed token that points at a server that is not the Bridge.
-  const elsewhere = Buffer.from("https://example.invalid/simplefin/claim/ABCDEF123456").toString(
-    "base64",
-  );
-  await token.fill(elsewhere);
-  await token.press("Enter");
-  await expect(
-    page.getByText("This setup token points to a server that is not the SimpleFIN Bridge"),
-  ).toBeVisible();
-  await expect(token).toHaveValue("");
-
-  // The token went in a request body and nowhere else: never in an address, never kept.
-  expect(asked.filter((url) => url.includes(elsewhere) || url.includes("token="))).toEqual([]);
-  expect(
-    await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage })),
-  ).not.toContain(elsewhere);
-  // And nothing was asked of the Bridge.
-  expect((await fake(request, "GET", "log")).requests).toHaveLength(0);
-});
-
-test("a setup token connects the Bridge, the accounts come up unlinked, and the access URL is nowhere on the page", async ({
-  page,
-  request,
-}) => {
-  test.setTimeout(60_000);
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  const asked: string[] = [];
-  page.on("request", (sent) => asked.push(sent.url()));
-  const { setupToken } = await fake(request, "GET", "token");
-  const secrets = await fake(request, "GET", "access");
-
-  await page.goto("/settings/bankfeed");
-  const token = page.getByLabel("Setup token");
-  await token.fill(setupToken);
-  // Pressing Connect empties the field at once, whatever happens next.
-  await page.getByRole("button", { name: "Connect", exact: true }).focus();
-  const started = Date.now();
-  await page.keyboard.press("Enter");
-  await expect(token).toHaveCount(0);
-  await expect(page.getByText("Connected. Now choose which accounts to read.")).toBeVisible();
-  expectWithin("connecting and listing the accounts", Date.now() - started, 10_000);
-  await expect(connectedHeading(page)).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Accounts", level: 2 })).toBeFocused();
-
-  // Every account the Bridge lists, none of them linked, and the balance as the Bridge reports it.
-  for (const name of ["Business Checking", "Business Savings", "Euro Account"])
-    await expect(account(page, name)).toContainText("Not linked, never read");
-  await expect(account(page, "Business Checking")).toContainText("6,878.18");
-  await expect(account(page, "Business Checking")).toContainText("Example Bank");
-  await expect(account(page, "Euro Account")).toContainText("250.00");
-  await expect(account(page, "Euro Account")).toContainText("Rastrata does not convert currencies");
-  await expect(page.getByText("The Bridge lists 3 accounts and none is linked")).toBeVisible();
-
-  // The access URL is in a private file beside the book. Not here: not in the page, not in storage,
-  // not in any address the page asked for.
-  const body = page.locator("body");
-  for (const secret of [secrets.password, secrets.user, secrets.accessUrl, setupToken])
-    await expect(body).not.toContainText(secret);
-  const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
-  for (const secret of [secrets.password, secrets.user, setupToken])
-    expect(stored).not.toContain(secret);
-  expect(asked.filter((url) => url.includes(setupToken) || url.includes(secrets.password))).toEqual(
-    [],
-  );
-  expect(errors).toEqual([]);
-});
-
-test("linking chooses what is read; a sync queues the transactions in For review, posts nothing and shows the connection's balance as what it is", async ({
+test("a sync queues the transactions for review, posts nothing, and each row says what waits and what the books hold", async ({
   page,
   request,
 }) => {
@@ -217,125 +89,97 @@ test("linking chooses what is read; a sync queues the transactions in For review
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/settings/bankfeed");
-  await expect(page.getByRole("button", { name: "Sync now" })).toBeDisabled();
-  await expect(
-    page.getByText("Link an account first: nothing is read until you do."),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Banks and cards", level: 1 })).toBeFocused();
+  await expect(bank(page, "Example Bank")).toContainText("Waiting for transactions");
 
-  // Linking without choosing a chart account says what to do.
-  const savings = account(page, "Business Savings");
-  await savings.getByRole("button", { name: "Link this account" }).click();
-  await expect(
-    savings.getByText("Choose the chart account this one is recorded to."),
-  ).toBeVisible();
-
-  // Link the checking account to the chart account of the same name, from the keyboard.
-  const checking = account(page, "Business Checking");
-  await pick(page, checking.getByLabel("Chart account"), "1000 Business Checking");
-  await checking.getByLabel("First day to read").fill("2026-09-01");
-  await checking.getByRole("button", { name: "Link this account" }).focus();
-  await page.keyboard.press("Enter");
-  await expect(checking.getByText("Chart account")).toBeVisible();
-  await expect(checking).toContainText("1000 Business Checking");
-  await expect(checking).toContainText(shown.date("2026-09-01"));
-  await expect(checking).toContainText("Not read yet");
-  // The other two are still not read, and the screen says so.
-  await expect(account(page, "Business Savings")).toContainText("Not linked, never read");
-  await expect(
-    page.getByText("2 accounts are not linked. Unlinked accounts are never fetched."),
-  ).toBeVisible();
-
-  // Sync from the keyboard. The result is the service's own answer.
-  await expect(page.getByRole("button", { name: "Sync now" })).toBeEnabled();
   await page.getByRole("button", { name: "Sync now" }).focus();
   const started = Date.now();
   await page.keyboard.press("Enter");
-  await expect(page.getByText("The sync finished")).toBeVisible();
-  expectWithin("a sync of eleven transactions", Date.now() - started, 10_000);
-  await expect(fact(page, "New transactions")).toContainText("11");
-  await expect(fact(page, "Already imported")).toContainText("0");
-  await expect(fact(page, "Started")).toContainText("by you");
-  await expect(page.locator(".rt-bankfeed-result")).toContainText(
-    "11 transactions queued for review. Nothing was posted.",
-  );
-  await expect(page.getByRole("link", { name: "Review the transactions" })).toHaveAttribute(
-    "href",
-    "/inbox",
-  );
+  await expect(bank(page, "Example Bank")).toContainText("Updated");
+  expectWithin("a sync of three accounts", Date.now() - started, 10_000);
+
+  // Eleven posted transactions wait in the checking account (the pending one is not imported), and the books hold
+  // nothing yet because nothing is posted.
+  const checking = row(page, "Example Bank", "Business Checking");
+  const waiting = checking.getByRole("link", {
+    name: "11 transactions to review in Business Checking",
+  });
+  await expect(waiting).toBeVisible();
+  await expect(checking.locator(".rt-bankacct-balance")).toContainText("0.00");
   await expect(
-    page.getByText(/Requests to the Bridge in the last 24 hours: \d+ of about 24/),
+    row(page, "Example Bank", "Business Savings").getByRole("link", {
+      name: "1 transaction to review in Business Savings",
+    }),
   ).toBeVisible();
-
-  // The account says how far it was read, and the Bridge's balance against the books, to the cent:
-  // the lines wait in the Inbox, nothing is posted, and 1,000.00 of the balance is before September.
-  await expect(checking).toContainText("Read through");
-  const balance = checking.locator(".rt-bankfeed-balance");
-  await expect(balance).toContainText("Balance from the connection");
-  await expect(balance).toContainText("6,878.18");
-  await expect(balance.locator("div").filter({ hasText: "Waiting for review" })).toContainText(
-    "5,878.18",
+  // The bank's balance against what was read, said as a difference: 1,000.00 was there before September.
+  await expect(bank(page, "Example Bank")).toContainText(
+    "Your bank holds 1,000.00 more in Business Checking than Rastrata has read.",
   );
-  await expect(balance.locator("[data-difference]")).toContainText("1,000.00");
-  await expect(balance).toContainText(
-    "A balance from the connection is what the Bridge says, not your bank's statement.",
-  );
+  // The skipped account was not read.
+  await expect(row(page, "Example Euro Bank", "Euro Account")).toContainText("Not read");
 
-  // The Inbox has the posted lines (not the pending one), and nothing is posted.
-  await page.getByRole("link", { name: "Review the transactions" }).click();
-  await expect(page).toHaveURL(/\/inbox$/);
+  await waiting.click();
+  await expect(page).toHaveURL(/\/inbox\?account=/);
   await expect(page.getByText("ACME INVOICE 77 PAYMENT").first()).toBeVisible();
   await expect(page.getByText("CARD HOLD HOTEL")).toHaveCount(0);
   const summary = await api(request, "inbox.summary", {});
-  expect(summary.counts).toMatchObject({ toReview: 11, posted: 0 });
+  expect(summary.counts).toMatchObject({ toReview: 13, posted: 0 });
   expect((await api(request, "journal.list", { page: 1 })).count).toBe(0);
+  const asked = (await fake(request, "GET", "log")).requests as {
+    query: Record<string, string[]>;
+  }[];
+  for (const entry of asked) expect(entry.query.account ?? []).not.toContain("ACT-euro-0003");
 
-  // Home carries the story at a glance: the transactions the sync queued are waiting for a person,
-  // and nothing about the connection itself needs one.
+  // Home: the transactions wait for a person, and nothing about the connection needs one.
   await page.goto("/");
-  await expect(page.locator('[data-need="review"]')).toContainText("11 transactions to review.");
+  await expect(page.locator('[data-need="review"]')).toContainText("13 transactions to review.");
   await expect(page.locator('[data-need="bankfeed"]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
-test("an account that appears at the bank later is shown unlinked and is never fetched", async ({
+test("an account that appears at the bank later asks where it goes in its own row, and is not read until saved", async ({
   page,
   request,
 }) => {
   test.setTimeout(60_000);
   await fake(request, "POST", "accounts", {
-    id: "ACT-card-0004",
-    name: "Company Card",
+    id: "ACT-card-0005",
+    name: "Travel Card",
     currency: "USD",
-    balance: "-312.45",
+    balance: "-50.00",
     balanceDate: Math.floor(Date.now() / 1000),
     connId: "CON-bank-a",
     transactions: [
       {
-        id: "C-1",
+        id: "TC-1",
         posted: Math.floor(Date.now() / 1000) - 86_400,
-        amount: "-312.45",
-        description: "AIRLINE",
+        amount: "-50.00",
+        description: "TAXI",
       },
     ],
   });
   await page.goto("/settings/bankfeed");
-  await expect(account(page, "Company Card")).toHaveCount(0);
-  await page.getByRole("button", { name: "Check for accounts" }).click();
-  await expect(account(page, "Company Card")).toContainText("Not linked, never read");
-  await expect(account(page, "Company Card")).toContainText("312.45");
-  await expect(page.getByText("3 accounts are not linked.")).toBeVisible();
+  await expect(row(page, "Example Bank", "Travel Card")).toHaveCount(0);
+  await fromMenu(page, "Check for new accounts");
+  const travel = row(page, "Example Bank", "Travel Card");
+  await expect(travel).toHaveAttribute("data-choosing", "");
+  // The books' only card is taken: a new account, named as the bank names it.
+  await expect(
+    travel.getByLabel("Account in your books for Example Bank Travel Card"),
+  ).toContainText("New account: Travel Card");
+  await expect(travel).toContainText(`From ${shown.date("2026-09-01")}`);
 
-  // A sync reads the linked account only.
+  // A sync reads the accounts that have their place, and not this one.
   await page.getByRole("button", { name: "Sync now" }).click();
-  await expect(page.getByText("The sync finished")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sync now" })).toBeEnabled();
   const asked = (await fake(request, "GET", "log")).requests as {
     query: Record<string, string[]>;
   }[];
-  for (const entry of asked) expect(entry.query.account ?? []).not.toContain("ACT-card-0004");
-  expect((await api(request, "inbox.list", { filter: { provider: "simplefin" } })).count).toBe(11);
+  for (const entry of asked) expect(entry.query.account ?? []).not.toContain("ACT-card-0005");
+  expect((await api(request, "inbox.summary", {})).counts.toReview).toBe(13);
 });
 
-test("when the Bridge says a bank needs the owner, the screen says which bank and where to go, and shows the Bridge's words as text", async ({
+test("when SimpleFIN Bridge says a bank needs the owner, the page says which bank and where to go, and never its raw words", async ({
   page,
   request,
 }) => {
@@ -350,18 +194,16 @@ test("when the Bridge says a bank needs the owner, the screen says which bank an
     ],
   });
   await page.goto("/settings/bankfeed");
-  await page.getByRole("button", { name: "Check for accounts" }).click();
-  const needs = page.getByRole("region", { name: "What needs you" });
-  await expect(needs.getByText("A bank connection needs you")).toBeVisible();
+  await fromMenu(page, "Check for new accounts");
+  const needs = page.getByRole("list", { name: "What needs you" });
+  await expect(needs.getByText("A bank needs you to sign in again")).toBeVisible();
   await expect(needs).toContainText("Example Bank");
   await expect(needs).toContainText("SimpleFIN Bridge");
-  // The Bridge's own words are set apart, quoted, and are text: nothing in them runs or renders.
-  await needs.getByText("What the Bridge said").click();
-  await expect(needs.locator("q")).toContainText("<img src=x onerror=window.__pwned=1>");
+  // The Bridge's own words are text from outside: not shown, and nothing in them runs.
+  await expect(page.locator("body")).not.toContainText("onerror");
   await expect(page.locator("img[src='x']")).toHaveCount(0);
   expect(await page.evaluate(() => "__pwned" in window)).toBe(false);
 
-  // Home asks for attention, in words.
   await page.goto("/");
   const line = page.locator('[data-need="bankfeed"]');
   await expect(line).toContainText("Your bank connection needs attention.");
@@ -370,33 +212,35 @@ test("when the Bridge says a bank needs the owner, the screen says which bank an
 
   // The Bridge recovers; asking again clears it.
   await fake(request, "POST", "problems", {});
-  await page.goto("/settings/bankfeed");
-  await page.getByRole("button", { name: "Check for accounts" }).click();
-  await expect(page.getByRole("region", { name: "What needs you" })).toContainText(
-    "3 accounts are not linked",
-  );
-  await expect(page.getByText("A bank connection needs you")).toHaveCount(0);
+  await fromMenu(page, "Check for new accounts");
+  await expect(page.getByText("A bank needs you to sign in again")).toHaveCount(0);
 });
 
-test("the daily sync is off until it is turned on, and a copy that does not run it says so", async ({
+test("the daily sync is on for a new connection, and turning it off or moving it is kept", async ({
   page,
 }) => {
   await page.goto("/settings/bankfeed");
-  const daily = page.getByRole("heading", { name: "Daily sync", level: 2 });
-  await expect(daily).toBeVisible();
-  const on = page.getByLabel("Sync once a day by itself");
-  await expect(on).not.toBeChecked();
-  await expect(page.getByText("This copy of Rastrata is not running the daily sync")).toBeVisible();
-  await expect(page.getByLabel("At this time of day")).toHaveValue("06:17");
+  const daily = page.getByLabel("Sync once a day");
+  await expect(daily).toBeChecked();
+  await expect(page.getByText("The daily sync runs only in the installed Rastrata.")).toBeVisible();
+  // This copy does not run the timer, so the page does not claim the transactions come in by themselves.
+  await expect(page.getByText("New transactions are imported each time you sync.")).toBeVisible();
 
-  await setChecked(page, "Sync once a day by itself", true);
-  await page.getByLabel("At this time of day").fill("07:42");
-  await page.getByRole("button", { name: "Save" }).focus();
+  const save = page.getByRole("form", { name: "Daily sync" }).getByRole("button", { name: "Save" });
+  await setDaily(page, false);
+  await save.click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Sync once a day")).not.toBeChecked();
+
+  await setDaily(page, true);
+  await page.getByLabel("At", { exact: true }).fill("07:42");
+  await save.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel("Sync once a day by itself")).toBeChecked();
-  await expect(page.getByLabel("At this time of day")).toHaveValue("07:42");
+  await expect(page.getByLabel("Sync once a day")).toBeChecked();
+  await expect(page.getByLabel("At", { exact: true })).toHaveValue("07:42");
 });
 
 test("a lost reply stops the sync and resuming sends the original request, never a new one", async ({
@@ -413,36 +257,58 @@ test("a lost reply stops the sync and resuming sends the original request, never
     await route.abort("failed");
   });
   await page.getByRole("button", { name: "Sync now" }).click();
-  await expect(page.getByText("The result of the sync is uncertain")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Sync now" })).toBeDisabled();
+  const lost = page.getByText("The last sync did not answer, so its result is not known.");
+  await expect(lost).toBeVisible();
+  // A lost reply is resumed, never sent again as a new one.
+  await expect(page.getByRole("button", { name: "Sync now" })).toHaveCount(0);
   await page.unroute("**/v1/bankfeed.sync");
-  // After a reload the retained request is still there, exactly as it was.
   await page.reload();
-  await expect(page.getByText("The result of the sync is uncertain")).toBeVisible();
+  await expect(lost).toBeVisible();
   const before = (await fake(request, "GET", "log")).requests.length;
   await page.getByRole("button", { name: "Resume" }).click();
-  await expect(page.getByText("The result of the sync is uncertain")).toHaveCount(0);
-  await expect(page.getByText("The sync finished")).toBeVisible();
+  await expect(lost).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sync now" })).toBeEnabled();
   expect(sent).toBe(1);
   // The resumed request got the first answer back; the Bridge was not asked again.
   expect((await fake(request, "GET", "log")).requests.length).toBe(before);
 });
 
+test("stopping an account asks first, and its row asks again with its place chosen until it is saved", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/settings/bankfeed");
+  const savings = row(page, "Example Bank", "Business Savings");
+  await savings.getByRole("button", { name: "Actions for Example Bank Business Savings" }).click();
+  await page.getByRole("menuitem", { name: "Stop reading" }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Stop reading Business Savings?" });
+  await expect(dialog).toContainText("Transactions already imported stay.");
+  await dialog.getByRole("button", { name: "Stop reading" }).click();
+  await expect(savings).toHaveAttribute("data-choosing", "");
+  const choice = savings.getByLabel("Account in your books for Example Bank Business Savings");
+  await expect(choice).toContainText("1100 Business Savings");
+  expect((await api(request, "inbox.summary", {})).counts.toReview).toBe(13);
+
+  await savings.getByRole("button", { name: "Save" }).click();
+  await expect(savings.getByRole("link", { name: "1100 Business Savings" })).toBeVisible();
+  const status = await api(request, "bankfeed.status", {});
+  const again = status.accounts.find(
+    (account: { id: string }) => account.id === "ACT-savings-0002",
+  );
+  expect(again.link).toMatchObject({ ledgerAccount: "1100 Business Savings" });
+});
+
 for (const theme of ["light", "dark"] as const) {
-  test(`the Bank connection screen passes the accessibility scan, fits a phone and stays in its own scroll boxes (${theme})`, async ({
+  test(`Banks and cards passes the accessibility scan and fits a phone (${theme})`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/settings/bankfeed");
-    await expect(account(page, "Business Checking")).toContainText("Chart account");
-    await expect(page.getByRole("heading", { name: "Sync", level: 2, exact: true })).toBeVisible();
+    await expect(bank(page, "Example Bank")).toContainText("Updated");
     await page.evaluate((value) => {
       document.documentElement.dataset.theme = value;
     }, theme);
-    await page.addStyleTag({
-      content: "*,*::before,*::after{transition:none!important;animation:none!important}",
-    });
-    await scan(page, `bank connection (${theme})`);
+    await scan(page, `banks and cards (${theme})`);
     await page.screenshot({
       path: test.info().outputPath(`bankfeed-${theme}-1440.png`),
       fullPage: true,
@@ -451,18 +317,9 @@ for (const theme of ["light", "dark"] as const) {
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
       .toBe(true);
+    await scan(page, `banks and cards on a phone (${theme})`);
     await page.screenshot({
       path: test.info().outputPath(`bankfeed-${theme}-390.png`),
-      fullPage: true,
-    });
-    await page.goto("/");
-    await expect(page.locator(".rt-today")).toHaveAttribute("data-read", "");
-    await expect
-      .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
-      .toBe(true);
-    await scan(page, `home (${theme})`);
-    await page.screenshot({
-      path: test.info().outputPath(`bankfeed-home-${theme}-390.png`),
       fullPage: true,
     });
   });
@@ -474,24 +331,25 @@ test("disconnecting asks first, deletes the connection and keeps what was import
 }) => {
   test.setTimeout(60_000);
   await page.goto("/settings/bankfeed");
-  await expect(connectedHeading(page)).toBeVisible();
 
   // Asked first, with the safe choice focused; Escape changes nothing.
-  await page.getByRole("button", { name: "Disconnect" }).click();
-  const dialog = page.getByRole("alertdialog");
+  await fromMenu(page, "Disconnect");
+  const dialog = page.getByRole("alertdialog", { name: "Disconnect your bank?" });
   await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
-  await expect(dialog).toContainText("does not tell the Bridge");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await expect(connectedHeading(page)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sync now" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Disconnect" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Disconnect" }).click();
-  await expect(page.getByText("Not connected", { exact: true })).toBeVisible();
+  await fromMenu(page, "Disconnect");
+  await dialog.getByRole("button", { name: "Disconnect" }).click();
   // The setup token field is back, empty; the accounts and what was read stay on the page.
   await expect(page.getByLabel("Setup token")).toHaveValue("");
-  await expect(account(page, "Business Checking")).toContainText("Chart account");
+  await expect(
+    row(page, "Example Bank", "Business Checking").getByRole("link", {
+      name: "1000 Business Checking",
+    }),
+  ).toBeVisible();
   await expect(page.getByRole("button", { name: "Sync now" })).toHaveCount(0);
-  expect((await api(request, "inbox.list", { filter: { provider: "simplefin" } })).count).toBe(11);
+  expect((await api(request, "inbox.summary", {})).counts.toReview).toBe(13);
   expect((await api(request, "bankfeed.status", {})).connected).toBe(false);
 });

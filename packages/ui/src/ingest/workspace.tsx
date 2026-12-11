@@ -63,8 +63,10 @@ import {
   type InboxActions,
   type InboxCountsView,
   type InboxDetailView,
+  type InboxEntryView,
   type InboxFilterState,
   type InboxItemView,
+  type InboxMatchQuery,
   type InboxPendingView,
   type InboxProgress,
   type InboxSourceView,
@@ -141,6 +143,15 @@ export function InboxWorkspace(props: {
   onUploadEvidence?: ((file: File) => Promise<UploadedEvidenceReceipt>) | undefined;
   /** Load attached supporting receipts/invoices for inline preview and download. */
   onLoadEvidence?: LoadEvidence | undefined;
+  /** The book's currency, said in the headings of the figure columns. USD when left out. */
+  currency?: string | undefined;
+  /** Search the entries already in the books that a transaction could be, for finding a match by hand
+   * (`actions.match` links the one chosen). Left out, the pane does not offer it. */
+  onFindMatches?:
+    | ((itemId: string, query: InboxMatchQuery) => Promise<readonly InboxEntryView[]>)
+    | undefined;
+  /** Open the search for a match in the pane at once. */
+  findingMatch?: boolean;
   busy?: boolean;
   progress?: InboxProgress | null;
   note?: InboxActionNote | null;
@@ -333,6 +344,14 @@ export function InboxWorkspace(props: {
         ? { kind: "matching", count: props.matching }
         : { kind: "items", ids: [...props.selected] };
 
+  /** One transaction is set aside at once (what is said afterwards offers Undo); several, or every one
+   * matching, are asked about first, with a reason if the person wants to give one. */
+  const exclude = (what: InboxTarget) => {
+    if (what.kind === "items" && what.ids.length === 1)
+      props.actions.exclude(what, words.excludedDefault);
+    else setDialogue({ kind: "exclude", target: what });
+  };
+
   /** Accept transactions as their rows read: each with the category chosen on its row, the rest with
    * what is suggested. `ids` names them; left out, they are the ticked ones (or everything matching). */
   const acceptRows = (ids?: readonly string[]) => {
@@ -366,7 +385,7 @@ export function InboxWorkspace(props: {
     if (props.busy) return;
     if (action === "undo") props.onUndo?.(ids);
     else if (action === "accept") acceptRows(ids);
-    else if (action === "exclude") setDialogue({ kind: "exclude", target: target(ids) });
+    else if (action === "exclude") exclude(target(ids));
     else if (action === "post") setDialogue({ kind: "post", target: target(ids) });
     else if (action === "restore") setDialogue({ kind: "restore", target: target(ids) });
     else if (ids.length > 1 || props.allMatching)
@@ -461,7 +480,7 @@ export function InboxWorkspace(props: {
       onLoadEvidence={props.onLoadEvidence}
       onExclude={() => {
         const id = single();
-        if (id) setDialogue({ kind: "exclude", target: { kind: "items", ids: id } });
+        if (id) exclude({ kind: "items", ids: id });
       }}
       onRestore={() => {
         const id = single();
@@ -481,6 +500,21 @@ export function InboxWorkspace(props: {
         : {})}
       onRetry={props.onRetryDetail}
       onShowCovered={(providerId) => props.onFilters({ coveredBy: providerId })}
+      {...(props.onFindMatches && props.actions.match
+        ? {
+            onFindMatches: (query: InboxMatchQuery) => {
+              const id = props.activeId;
+              return id && props.onFindMatches
+                ? props.onFindMatches(id, query)
+                : Promise.resolve([]);
+            },
+            onMatch: (journalId: string) => {
+              const id = props.activeId;
+              if (id) props.actions.match?.(id, journalId);
+            },
+          }
+        : {})}
+      openFinder={props.findingMatch ?? false}
       {...(closable
         ? {
             onClose: () => {
@@ -634,23 +668,26 @@ export function InboxWorkspace(props: {
                 }}
                 {...(props.renderViewLink ? { renderLink: props.renderViewLink } : {})}
               />
-              <div class="rt-list-tools">
-                <Show when={accountChoices().length > 1 || props.filters.account !== ""}>
-                  <AccountSelect
-                    accounts={accountChoices()}
-                    value={props.filters.account}
-                    disabled={props.busy ?? false}
-                    onChange={(key) => props.onFilters({ account: key })}
+              {/* A book with nothing in it has nothing to search or narrow. */}
+              <Show when={props.counts.total > 0 || visiblePending().length > 0 || filtered()}>
+                <div class="rt-list-tools">
+                  <Show when={accountChoices().length > 1 || props.filters.account !== ""}>
+                    <AccountSelect
+                      accounts={accountChoices()}
+                      value={props.filters.account}
+                      disabled={props.busy ?? false}
+                      onChange={(key) => props.onFilters({ account: key })}
+                    />
+                  </Show>
+                  <InboxSearch
+                    filters={props.filters}
+                    onChange={props.onFilters}
+                    searchRef={(element) => {
+                      searchInput = element;
+                    }}
                   />
-                </Show>
-                <InboxSearch
-                  filters={props.filters}
-                  onChange={props.onFilters}
-                  searchRef={(element) => {
-                    searchInput = element;
-                  }}
-                />
-              </div>
+                </div>
+              </Show>
             </div>
             <InboxFilterPanel
               filters={props.filters}
@@ -725,6 +762,7 @@ export function InboxWorkspace(props: {
 
           <InboxList
             items={props.items}
+            currency={props.currency}
             pending={visiblePending()}
             totalCount={props.matching}
             activeId={props.activeId}
@@ -760,6 +798,9 @@ export function InboxWorkspace(props: {
                 counts={props.counts}
                 filtered={filtered()}
                 connectHref={props.links.connectHref}
+                readyHref={props.links.views.ready}
+                onShowReady={(event) => showView(event, "ready")}
+                pending={visiblePending().length}
                 onClearFilters={() =>
                   props.onFilters({
                     ...emptyFilters,
@@ -820,6 +861,7 @@ export function InboxWorkspace(props: {
         title={words.excludeDialogTitle(targetCount(dialogTarget()))}
         body={words.excludeDialogBody}
         confirm={words.excludeConfirm(targetCount(dialogTarget()))}
+        fallback={words.excludedDefault}
         quick={words.reasonQuick}
         {...(scopeNote(dialogTarget()) ? { scope: scopeNote(dialogTarget()) as string } : {})}
         busy={props.busy ?? false}
@@ -835,6 +877,8 @@ export function InboxWorkspace(props: {
         title={words.restoreDialogTitle(targetCount(dialogTarget()))}
         body={words.restoreDialogBody}
         confirm={words.restoreConfirm(targetCount(dialogTarget()))}
+        hint={words.restoreReasonHint}
+        fallback={words.restoredDefault}
         busy={props.busy ?? false}
         onClose={() => setDialogue(null)}
         onConfirm={(reason) => {

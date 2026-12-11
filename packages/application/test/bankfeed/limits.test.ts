@@ -243,7 +243,7 @@ test("a sync with nothing connected or nothing linked asks for nothing", async (
   advance(connected, HOUR);
   const empty = (await sync(connected)).body.data;
   expect(empty.accounts).toEqual([]);
-  expect(empty.run.notes.join(" ")).toContain("No Bridge account is linked");
+  expect(empty.run.notes.join(" ")).toContain("No account has a place in your books yet");
   // At most the listing was asked.
   expect(connected.bridge.log.length).toBeLessThanOrEqual(before + 1);
 });

@@ -32,6 +32,7 @@ type FlowArgs = {
   receipt?: Parameters<typeof YearEndFlow>[0]["receipt"];
   uncertain?: boolean;
   periodsToClose?: number | null;
+  left?: Parameters<typeof YearEndFlow>[0]["left"];
   locale?: string;
 };
 
@@ -54,6 +55,7 @@ function Flow(props: FlowArgs) {
         receipt={props.receipt ?? null}
         uncertain={props.uncertain ?? false}
         periodsToClose={props.periodsToClose === undefined ? 7 : props.periodsToClose}
+        left={props.left}
         onPrepare={() => undefined}
         onCommit={() => undefined}
         onResume={() => undefined}
@@ -98,8 +100,32 @@ export const ReadyToClose: Story = {
   args: { stage: "reason", checklist: checklistReady, reason: "Reviewed with my bookkeeper" },
 };
 
+/** A year waits for what a month waits for: transactions to review and accounts to reconcile through the year's
+ * end are listed above the button, in the month card's words, each with its one place to go. The button waits
+ * and points at them. Everything else on the checklist is only to look at. */
 export const NeedsAttention: Story = {
-  args: { stage: "reason", checklist: checklistAttention },
+  args: {
+    stage: "reason",
+    checklist: checklistAttention,
+    reason: "Reviewed with my bookkeeper",
+    left: [
+      {
+        id: "review",
+        text: "14 transactions to review.",
+        action: { label: "Review", href: "/inbox", name: "Review transactions" },
+      },
+      {
+        id: "reconcile-1000",
+        text: "Checking is not reconciled through Sep 30, 2028.",
+        action: { label: "Reconcile", href: "/reconcile?account=1000", name: "Reconcile Checking" },
+      },
+      {
+        id: "reconcile-2100",
+        text: "Visa is not reconciled through Sep 30, 2028.",
+        action: { label: "Reconcile", href: "/reconcile?account=2100", name: "Reconcile Visa" },
+      },
+    ],
+  },
 };
 
 export const SomeChecksCouldNotBeRead: Story = {

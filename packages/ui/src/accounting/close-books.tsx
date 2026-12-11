@@ -45,6 +45,95 @@ export function CloseLead(props: {
   );
 }
 
+/** The scheduled entries that are due through the card's month, and the one quiet way to post them. */
+export interface CloseDue {
+  readonly count: number;
+  /** What they come to, as an exact money string. */
+  readonly amount: string;
+  /** The person may post. One who may not is shown where the schedules are instead. */
+  readonly mayPost: boolean;
+  readonly posting: boolean;
+  readonly onPost: () => void;
+  /** Where the schedules are listed. */
+  readonly schedulesHref?: string | undefined;
+}
+
+/** What is left before something can close, under "Before October 2026 can close": the book's own facts, set
+ * out as sentences, each with the one place that deals with it. It sits right above the button it keeps
+ * waiting, which points at it with `aria-describedby` (the heading's id and the list's id). */
+export function CloseLeftBlock(props: {
+  heading: string;
+  headingId: string;
+  listId: string;
+  lines: readonly CloseLine[];
+}): JSX.Element {
+  return (
+    <div class="rt-close-before">
+      <h3 id={props.headingId}>{props.heading}</h3>
+      <ul class="rt-close-left" id={props.listId} data-facts="">
+        <For each={props.lines}>
+          {(line) => (
+            <li class="rt-close-line">
+              <span class="rt-close-text">
+                <bdi dir="auto">{line.text}</bdi>
+              </span>
+              <Show when={line.action}>
+                {(action) => (
+                  <UiLink
+                    class="rt-button"
+                    data-variant="secondary"
+                    data-size="sm"
+                    href={action().href}
+                    aria-label={action().name}
+                  >
+                    {action().label}
+                  </UiLink>
+                )}
+              </Show>
+            </li>
+          )}
+        </For>
+      </ul>
+    </div>
+  );
+}
+
+/** The scheduled entries that are due: one line of the card, with a secondary button. Close stays the only
+ * main button on the page. */
+function CloseDueLine(props: { due: CloseDue }): JSX.Element {
+  const w = closeWords;
+  return (
+    <div class="rt-close-due">
+      <span class="rt-cell" data-tone="attention" aria-hidden="true" />
+      <p>
+        {w.dueLead(props.due.count)} <Money value={props.due.amount} />
+        {w.dueTail(props.due.count)}
+      </p>
+      <Show
+        when={props.due.mayPost}
+        fallback={
+          <Show when={props.due.schedulesHref}>
+            {(href) => (
+              <UiLink class="rt-button" data-variant="secondary" data-size="sm" href={href()}>
+                {w.openSchedules}
+              </UiLink>
+            )}
+          </Show>
+        }
+      >
+        <Button
+          variant="secondary"
+          size="sm"
+          label={w.postDue}
+          pending={props.due.posting}
+          pendingLabel={w.postingDue}
+          onClick={props.due.onPost}
+        />
+      </Show>
+    </div>
+  );
+}
+
 export interface CloseCardProps {
   /** The month the books would be closed through: "October 2026". */
   label: string;
@@ -65,8 +154,15 @@ export interface CloseCardProps {
   closing?: boolean | undefined;
   /** A write is retained or under way: the button waits. */
   blocked?: boolean | undefined;
+  /** Why the button waits while `blocked`, said beside it ("Check whether your last change saved, then close."). */
+  blockedReason?: string | undefined;
+  /** The latest month cannot close yet, so the card is about this earlier one: its short name ("January"), for
+   * the line that says why ("Months close in order. Finish January first."). */
+  inOrder?: string | undefined;
   /** The person may close. One who may not is told who does, in place of the button. */
   mayClose?: boolean | undefined;
+  /** Scheduled entries that are due through the month, said as one line with a quiet button. */
+  due?: CloseDue | null | undefined;
   /** How a close ended short: which month would not close. */
   stopped?: string | null | undefined;
   /** The button's id, so the page can put the cursor back on it. */
@@ -80,11 +176,21 @@ export interface CloseCardProps {
 
 /** The one card of Close the books: the months that can be closed now, named by the last of them, what is
  * left before they can (each line with its one button), and "Close through October 2026", which works when
- * nothing is left. What is done is not listed: the list is only what a person still has to do. */
+ * nothing is left. What is done is not listed: the list is only what a person still has to do. What is left
+ * sits right above the button it keeps waiting, under "Before October 2026 can close", and is the button's
+ * description; anything else that keeps it waiting is said beside it. */
 export function CloseCard(props: CloseCardProps): JSX.Element {
   const w = closeWords;
   const titleId = createUniqueId();
+  const leftId = createUniqueId();
+  const listId = createUniqueId();
+  const reasonId = createUniqueId();
   const ready = () => props.state === "ready" && props.left.length === 0;
+  /** Said beside the button: why it waits, when a change is still in hand and nothing else is left. */
+  const reason = () =>
+    ready() && props.blocked === true && props.closing !== true ? props.blockedReason : undefined;
+  const describedBy = () =>
+    props.left.length > 0 ? `${leftId} ${listId}` : reason() ? reasonId : undefined;
   return (
     <section
       class="rt-close-card"
@@ -93,6 +199,9 @@ export function CloseCard(props: CloseCardProps): JSX.Element {
       data-ready={ready() ? "" : undefined}
     >
       <h2 id={titleId}>{w.through(props.label)}</h2>
+      <Show when={props.inOrder}>
+        {(period) => <p class="rt-close-order">{w.inOrder(period(), props.unit)}</p>}
+      </Show>
       <Show when={props.stopped}>
         {(message) => (
           <p class="rt-close-run-stopped" role="alert">
@@ -111,34 +220,10 @@ export function CloseCard(props: CloseCardProps): JSX.Element {
           <Button variant="secondary" size="sm" label={w.retry} onClick={props.onRetry} />
         </div>
       </Show>
+      <Show when={props.due && props.due.count > 0 ? props.due : undefined}>
+        {(due) => <CloseDueLine due={due()} />}
+      </Show>
       <Show when={props.state === "ready"}>
-        <Show when={props.left.length > 0}>
-          {/* What the book says is left: its own facts, set out as sentences. */}
-          <ul class="rt-close-left" data-facts="">
-            <For each={props.left}>
-              {(line) => (
-                <li class="rt-close-line">
-                  <span class="rt-close-text">
-                    <bdi dir="auto">{line.text}</bdi>
-                  </span>
-                  <Show when={line.action}>
-                    {(action) => (
-                      <UiLink
-                        class="rt-button"
-                        data-variant="secondary"
-                        data-size="sm"
-                        href={action().href}
-                        aria-label={action().name}
-                      >
-                        {action().label}
-                      </UiLink>
-                    )}
-                  </Show>
-                </li>
-              )}
-            </For>
-          </ul>
-        </Show>
         <CloseNotes notes={props.notes ?? []} />
         <Show when={(props.look ?? []).length > 0}>
           <div class="rt-close-look">
@@ -159,6 +244,14 @@ export function CloseCard(props: CloseCardProps): JSX.Element {
           {(found) => <CloseVariances found={found()} />}
         </Show>
         {props.panel}
+        <Show when={props.left.length > 0}>
+          <CloseLeftBlock
+            heading={w.before(props.label)}
+            headingId={leftId}
+            listId={listId}
+            lines={props.left}
+          />
+        </Show>
         <div class="rt-close-actions">
           <Show when={props.mayClose !== false} fallback={<p class="rt-hint">{w.ownerCloses}</p>}>
             <Button
@@ -167,8 +260,16 @@ export function CloseCard(props: CloseCardProps): JSX.Element {
               disabled={!ready() || props.blocked === true}
               pending={props.closing === true}
               pendingLabel={w.closing.working(props.label)}
+              aria-describedby={describedBy()}
               onClick={props.onClose}
             />
+            <Show when={reason()}>
+              {(text) => (
+                <p class="rt-hint" id={reasonId}>
+                  {text()}
+                </p>
+              )}
+            </Show>
           </Show>
         </div>
       </Show>
@@ -411,7 +512,7 @@ export function CloseTabs(props: {
               title={w.doneTitle(props.through ?? "")}
               headingLevel={2}
             >
-              {w.doneBody}
+              {w.doneBody(props.unit)}
             </EmptyState>
           </div>
         }

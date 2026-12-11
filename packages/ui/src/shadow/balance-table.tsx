@@ -1,7 +1,7 @@
 // biome-ignore-all lint/a11y/noRedundantRoles: on a phone each row is laid out as a block, and a table whose elements are not laid out as a table stops being read as one in Safari and older Chromium; the roles are said outright to keep it one
 import { Index, Show } from "solid-js";
-import { Check, ChevronDown, ChevronRight } from "../icons";
-import { formatMoney } from "../format";
+import { ChevronDown, ChevronRight, TriangleAlert } from "../icons";
+import { Money } from "../money";
 import { accountLabel, balanceInputId, sideAmount } from "./labels";
 import type { BalanceSection, OffsetView, TotalsView } from "./types";
 import { words } from "./words";
@@ -15,7 +15,10 @@ import { scrollEdges } from "../scroll-edges";
  * keystroke, and a keyed list would rebuild the field being typed in and drop the focus.
  *
  * From any amount: Down or Enter moves to the next account's amount, Up to the previous one.
- * An amount that cannot be read says why under its field and in the review; it never counts. */
+ * An amount that cannot be read says why under its field and in the review; it never counts.
+ *
+ * Every figure is set in the mono face every screen uses for money. That the two sides agree is said only when
+ * they do not: the offset makes them agree, and the totals already show it. */
 export function BalanceTable(props: {
   sections: readonly BalanceSection[];
   offset: OffsetView | null;
@@ -138,7 +141,9 @@ export function BalanceTable(props: {
                         data-label={words.debit}
                         data-empty={sideAmount(row().debit) === "" ? "" : undefined}
                       >
-                        {sideAmount(row().debit)}
+                        <Show when={sideAmount(row().debit) !== ""}>
+                          <Money value={row().debit} />
+                        </Show>
                       </td>
                       <td
                         role="cell"
@@ -146,7 +151,9 @@ export function BalanceTable(props: {
                         data-label={words.credit}
                         data-empty={sideAmount(row().credit) === "" ? "" : undefined}
                       >
-                        {sideAmount(row().credit)}
+                        <Show when={sideAmount(row().credit) !== ""}>
+                          <Money value={row().credit} />
+                        </Show>
                       </td>
                     </tr>
                   )}
@@ -161,10 +168,10 @@ export function BalanceTable(props: {
               {words.entered}
             </th>
             <td role="cell" class="amount" data-label={words.debits}>
-              {formatMoney(props.entered.debit)}
+              <Money value={props.entered.debit} />
             </td>
             <td role="cell" class="amount" data-label={words.credits}>
-              {formatMoney(props.entered.credit)}
+              <Money value={props.entered.credit} />
             </td>
           </tr>
           <tr role="row" class="rt-shadow-offset">
@@ -172,7 +179,7 @@ export function BalanceTable(props: {
               <Show when={props.offset} fallback={words.offsetMissing}>
                 {(offset) => (
                   <>
-                    <bdi>{words.offsetRow(accountLabel(offset()))}</bdi>
+                    <bdi>{accountLabel(offset())}</bdi>
                     <small>{words.offsetNote}</small>
                   </>
                 )}
@@ -184,7 +191,9 @@ export function BalanceTable(props: {
               data-label={words.debit}
               data-empty={props.offset?.side === "debit" ? undefined : ""}
             >
-              {props.offset?.side === "debit" ? formatMoney(props.offset.amount) : ""}
+              <Show when={props.offset?.side === "debit"}>
+                <Money value={props.offset?.amount ?? ""} />
+              </Show>
             </td>
             <td
               role="cell"
@@ -192,7 +201,9 @@ export function BalanceTable(props: {
               data-label={words.credit}
               data-empty={props.offset?.side === "credit" ? undefined : ""}
             >
-              {props.offset?.side === "credit" ? formatMoney(props.offset.amount) : ""}
+              <Show when={props.offset?.side === "credit"}>
+                <Money value={props.offset?.amount ?? ""} />
+              </Show>
             </td>
           </tr>
           <tr role="row" class="rt-shadow-total">
@@ -200,19 +211,20 @@ export function BalanceTable(props: {
               {words.total}
             </th>
             <td role="cell" class="amount" data-label={words.debits}>
-              {formatMoney(props.totals.debit)}
+              <Money value={props.totals.debit} />
             </td>
             <td role="cell" class="amount" data-label={words.credits}>
-              {formatMoney(props.totals.credit)}
+              <Money value={props.totals.credit} />
             </td>
           </tr>
         </tfoot>
       </table>
-      <p class="rt-shadow-balanced" data-facts>
-        <Show when={agree()} fallback={words.entryUnbalanced}>
-          <Check aria-hidden="true" /> {words.totalsBalanced}
-        </Show>
-      </p>
+      {/* With no equity account chosen yet the offset row already says where the difference will go. */}
+      <Show when={!agree() && props.offset !== null}>
+        <p class="rt-shadow-balanced" data-facts>
+          <TriangleAlert aria-hidden="true" /> {words.entryUnbalanced}
+        </p>
+      </Show>
     </section>
   );
 }

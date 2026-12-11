@@ -9,7 +9,17 @@ import {
   type OpeningScreenProps,
   UiProvider,
 } from "../../src";
-import { accounts, entry, issues, prepared, reviewed, screen, sections, sources } from "./fixtures";
+import {
+  accounts,
+  entry,
+  issues,
+  postedEntry,
+  prepared,
+  reviewed,
+  screen,
+  sections,
+  sources,
+} from "./fixtures";
 
 const Frame = (props: { children: JSX.Element }) => (
   <UiProvider>
@@ -32,10 +42,11 @@ const show = (props: OpeningScreenProps): Story => ({
   ),
 });
 
-/** A fresh book: the cutover date is recorded, no balance is typed and nothing can be reviewed. */
+/** A fresh book: the start date is filled in, no balance is typed, and the review says what it waits for. */
 export const Empty: Story = show(screen.empty);
 
-/** Balances typed. The offset is calculated and shown as its own row; the totals agree. */
+/** Balances typed. The offset is calculated and shown as its own row. The accounts whose statements start on the
+ * date are ticked, each with what the date does to it; the one main button is Review the entry. */
 export const Typing: Story = show(screen.typing);
 
 /** An amount that cannot be read says why beside its field. The review stays closed until each is
@@ -72,14 +83,14 @@ export const AmountProblems: Story = show({
   },
 });
 
-/** The cutover date has not been recorded, so the review is not offered yet. */
+/** The start date is typed and not saved yet: the review saves it, so nothing waits for a separate press. */
 export const CutoverNotRecorded: Story = show({
   ...screen.typing,
-  cutover: { ...screen.typing.cutover, recorded: null, unchanged: false },
+  cutover: { ...screen.typing.cutover, recorded: null },
 });
 
-/** No account is named for opening balances: the person chooses the equity account that carries the
- * difference. */
+/** No account is named for opening balances: the person chooses which equity account takes the difference, from
+ * the real ones, with none chosen for them. The review waits for the choice. */
 export const OffsetToChoose: Story = show({
   ...screen.typing,
   balances: {
@@ -94,10 +105,12 @@ export const OffsetToChoose: Story = show({
   },
 });
 
-/** The review: the exact entry, the calculated offset, the totals, and a warning to look at. */
+/** The one review: the balances are one line that opens again to change them, and the review shows the exact entry
+ * once, a warning with a button to look at what it is about, and the one button that posts it. */
 export const Reviewed: Story = show(reviewed);
 
-/** Errors name their row or account; an error that names an account links to its field. */
+/** Errors name their row or account; an error that names an account links to its field. The balances stay open and
+ * the errors are by the button, since that is where they are fixed. */
 export const ReviewedWithErrors: Story = show({
   ...screen.typing,
   review: {
@@ -110,33 +123,31 @@ export const ReviewedWithErrors: Story = show({
   },
 });
 
-/** The balances changed after the review: the old entry is marked stale and cannot be prepared. */
+/** The balances changed after the review: the review is gone, the balances are open, and the main button is Review
+ * the entry again. */
 export const ReviewStale: Story = show({
   ...reviewed,
   review: { ...reviewed.review, stale: true },
 });
 
+/** The review saves the start date and prepares the entry, in one press. */
 export const Reviewing: Story = show({
   ...screen.typing,
   review: { ...screen.typing.review, stage: "reviewing" },
 });
 
-/** Prepared: the ledger has checked the exact entry. Nothing is posted until Post is chosen. */
+/** The review with nothing to look at: the exact entry the ledger will post, and Post. */
 export const Prepared: Story = show(prepared);
 
-export const PreparedWithWarnings: Story = show({
-  ...prepared,
-  plan: {
-    ...prepared.plan,
-    warnings: ["The period October 2026 has ended and is still open."],
-  },
-});
+/** A warning the person acts on comes with the way to act: a button to the entries it is about. A warning about the
+ * entry's own month (it has ended and is still open, as every new book's is) is not shown. */
+export const PreparedWithWarnings: Story = show(reviewed);
 
 /** The ledger would refuse the entry: Post is disabled and the reasons are listed. */
 export const PreparedButRefused: Story = show({
   ...prepared,
-  plan: {
-    ...prepared.plan,
+  review: {
+    ...prepared.review,
     valid: false,
     problems: ["Period November is closed. Reopen it before posting into it."],
   },
@@ -157,31 +168,58 @@ export const PostRefused: Story = show({
   },
 });
 
-/** Posted: the entry is read-only, the cutover date is locked and the next steps are listed. */
+/** The sources once the date is fixed: each starts on it, with how many earlier transactions it set aside. */
+const postedSources = sources
+  .filter((source) => source.action !== "unmapped")
+  .map((source) =>
+    source.provider === "stripe"
+      ? source
+      : {
+          ...source,
+          startOn: "2026-11-01",
+          after: null,
+          action: "unchanged" as const,
+          excluded: source.excluded + source.wouldExclude - source.wouldRestore,
+          wouldExclude: 0,
+          wouldRestore: 0,
+        },
+  );
+
+const postedOpening = {
+  status: "posted" as const,
+  date: "2026-10-31",
+  entryHref: "/journal/source-8f2c",
+  entry: postedEntry,
+  onReverse: () => {},
+};
+
+/** Posted: the balances the entry holds, the next thing to do as the one main button, and the day the books start
+ * with what each statement set aside. Opening and reversing the entry are in the page's menu. */
 export const Posted: Story = show({
   ...screen.empty,
-  opening: { status: "posted", date: "2026-10-31", entryHref: "/journal/source-8f2c" },
-  cutover: { ...screen.empty.cutover, locked: true },
+  opening: postedOpening,
+  cutover: { ...screen.empty.cutover, locked: true, sources: postedSources },
 });
 
-/** Entered by hand, as one journal against Opening balance equity before the cutover: it counts as the
- * opening entry, a second one is not offered, and the date is not locked. */
+/** Entered by hand, as one journal against Opening balance equity before the start date: it counts as the opening
+ * entry, a second one is not offered, and there is no date to fill in. */
 export const PostedByHand: Story = show({
   ...screen.empty,
-  opening: { status: "posted", date: "2026-10-31", byHand: true, entryHref: "/journal/j-4417" },
+  opening: { ...postedOpening, byHand: true, entryHref: "/journal/j-4417" },
 });
 
 /** Posted from this screen just now: the confirmation takes the focus and says what was done. */
 export const PostedJustNow: Story = show({
   ...screen.empty,
-  opening: { status: "posted", date: "2026-10-31", entryHref: "/journal/source-8f2c" },
-  cutover: { ...screen.empty.cutover, locked: true },
+  opening: postedOpening,
+  cutover: { ...screen.empty.cutover, locked: true, sources: postedSources },
   post: { pending: false, done: true, onPost: () => {} },
 });
 
 export const Reversed: Story = show({ ...screen.typing, opening: { status: "reversed" } });
 
-export const PlannedNotPosted: Story = show({ ...reviewed, opening: { status: "planned" } });
+/** An entry was reviewed and not posted, earlier: reviewing again picks it up. */
+export const PlannedNotPosted: Story = show({ ...screen.typing, opening: { status: "planned" } });
 
 /** The reply to a write was lost. Resuming the original request is the only thing offered. */
 export const Uncertain: Story = show({ ...screen.typing, uncertain: { resuming: false } });
@@ -235,6 +273,33 @@ export const ManyAccounts: Story = show({
         })),
       },
     ],
+  },
+});
+
+/** New: the equity account is chosen, so the offset row names it and the review can go ahead. */
+export const OffsetChosen: Story = show({
+  ...screen.typing,
+  balances: {
+    ...screen.typing.balances,
+    offset: { code: "3000", name: "Owner's investment", side: "credit", amount: "15202.65" },
+    offsetRequired: true,
+    offsetValue: "3000",
+    offsetChoices: [
+      { value: "3000", label: "3000 Owner's investment" },
+      { value: "3100", label: "3100 Owner's draw" },
+    ],
+  },
+});
+
+/** New: the start date is before the books' first day. The field says so, once, and the calendar offers no earlier
+ * day; the review waits. */
+export const DateBeforeTheBooks: Story = show({
+  ...screen.typing,
+  cutover: {
+    ...screen.typing.cutover,
+    date: "2025-12-31",
+    dateError: "Pick a date on or after Jan 1, 2026.",
+    recorded: null,
   },
 });
 
@@ -354,7 +419,6 @@ export const CutoverStepDefault: Story = {
         locked={false}
         onDate={() => {}}
         onToggle={() => {}}
-        onSubmit={() => {}}
       />
     </Frame>
   ),
@@ -376,7 +440,6 @@ export const CutoverStepWithEffects: Story = {
         ]}
         onDate={() => {}}
         onToggle={() => {}}
-        onSubmit={() => {}}
       />
     </Frame>
   ),
@@ -393,10 +456,8 @@ export const CutoverStepRecorded: Story = {
           .map((source) => ({ ...source, action: "unchanged", after: null }))}
         recorded={{ date: "2026-11-01", recordedAt: "2026-11-02T09:15:00.000Z", by: "owner" }}
         locked={false}
-        unchanged
         onDate={() => {}}
         onToggle={() => {}}
-        onSubmit={() => {}}
       />
     </Frame>
   ),
@@ -415,7 +476,6 @@ export const CutoverStepLocked: Story = {
         locked
         onDate={() => {}}
         onToggle={() => {}}
-        onSubmit={() => {}}
       />
     </Frame>
   ),
@@ -426,7 +486,8 @@ export const CutoverStepError: Story = {
     <Frame>
       <CutoverStep
         date="2025-12-31"
-        dateError="The book's calendar runs from Jan 1, 2026 to Dec 31, 2026; Dec 31, 2025 is outside it."
+        firstDay="2026-01-01"
+        dateError="Pick a date on or after Jan 1, 2026."
         accounts={accounts}
         sources={[]}
         recorded={null}
@@ -434,7 +495,6 @@ export const CutoverStepError: Story = {
         error="The start date could not be recorded: the book's calendar runs from Jan 1, 2026 to Dec 31, 2026."
         onDate={() => {}}
         onToggle={() => {}}
-        onSubmit={() => {}}
       />
     </Frame>
   ),
@@ -448,12 +508,10 @@ export const CutoverStepPending: Story = {
         accounts={accounts}
         sources={sources}
         previewing
-        pending
         recorded={null}
         locked={false}
         onDate={() => {}}
         onToggle={() => {}}
-        onSubmit={() => {}}
       />
     </Frame>
   ),
@@ -470,7 +528,6 @@ export const CutoverStepNoAccounts: Story = {
         locked={false}
         onDate={() => {}}
         onToggle={() => {}}
-        onSubmit={() => {}}
       />
     </Frame>
   ),

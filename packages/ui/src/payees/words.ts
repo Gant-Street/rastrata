@@ -66,7 +66,8 @@ export const words = {
   columnSpent: "Spent",
   columnNet: "Net",
   columnWrote: "What the bank wrote",
-  columnKind: "Kind of entry",
+  columnDescription: "Description",
+  columnEntries: "Entries",
   columnMatchedBy: "Matched by",
   columnAction: "Action",
   retired: "Retired",
@@ -86,13 +87,12 @@ export const words = {
   nameThisFor: (text: string) => `Name this payee, ${text}`,
   seeTransactions: "See transactions",
   seeTransactionsFor: (text: string) => `See transactions, ${text}`,
-  unnamedRest: (groups: number, received: string, spent: string, count: number) =>
-    `${formatCount(groups)} smaller ${groups === 1 ? "row is" : "rows are"} not listed: ${transactions(count)}, ${received} received and ${spent} spent. Name the larger ones, or choose fewer dates.`,
+  unnamedShown: (shown: number, total: number) =>
+    `${formatCount(shown)} of ${formatCount(total)} rows`,
 
   // More than one payee
   ambiguousTitle: "Matched by more than one payee",
-  ambiguousIntro:
-    "These match more than one payee equally well. Change the words of one payee so that they are longer than the others'.",
+  ambiguousIntro: "These match more than one payee equally. Add a word to one of them.",
   ambiguousRest: (groups: number, count: number) =>
     `${formatCount(groups)} more ${groups === 1 ? "row is" : "rows are"} not listed: ${transactions(count)}.`,
   matchedBy: (names: string) => `Matched by ${names}`,
@@ -100,11 +100,20 @@ export const words = {
 
   // No payee
   noPayeeTitle: "No payee",
-  noPayeeIntro: "Entries you typed in yourself, and transactions the bank sent with no name.",
   byHandName: "Entered by hand",
   byHandNote: "Entries you typed in yourself whose own description names no payee.",
   noBankTextName: "No name from the bank",
   noBankTextNote: "Transactions that came with no name and no description.",
+  madeOther: "Made by your books",
+  madeNote: (kind: "depreciation" | "prepaid" | "deferredRevenue" | "other"): string =>
+    ({
+      depreciation: "Depreciation your books post on a schedule.",
+      prepaid: "A cost paid ahead that your books spread on a schedule.",
+      deferredRevenue: "Income paid ahead that your books spread on a schedule.",
+      other: "Entries your books work out on their own.",
+    })[kind],
+  madeRest: (groups: number, count: number) =>
+    `${formatCount(groups)} more ${groups === 1 ? "schedule made" : "schedules made"} ${transactions(count)}.`,
 
   // The proof
   tieIncomeTitle: "Income adds up",
@@ -117,13 +126,13 @@ export const words = {
   tieNoPayee: "No payee",
   tieHolds: "Adds up.",
   tieBroken: "Does not add up",
-  tieBrokenBody:
-    "These figures should always agree. If you see this, do not rely on this report. Read it again, and tell whoever looks after your books.",
+  tieOffBy: "Off by",
+  tieBrokenBody: "Don't rely on this report until it adds up.",
+  reload: "Reload report",
 
   // A warning the service attached
-  warningInboxTitle: "Names from the bank may be missing",
-  warningInboxBody:
-    "What the bank wrote could not be read, so every entry was matched on its own description. Some payees may be missing from the rows, and more may be listed as not named yet.",
+  warningInboxTitle: "Some payees may be missing",
+  warningInboxBody: "What the bank wrote could not be read just now.",
   warningFallback: "Please note",
 
   // A payee's transactions
@@ -141,20 +150,26 @@ export const words = {
   sheetTaxLink: "Open the 1099 vendors",
   sheetHistory: "History",
   sheetHistoryNone: "No earlier changes.",
-  sheetHistoryRow: (_version: number, when: string, who: string, name: string) =>
-    `${when} — ${name} (${who})`,
+  historyCreated: "Created.",
+  historyFromVendor: "Created from your 1099 vendors.",
+  historyRenamed: (from: string) => `Renamed from ${from}.`,
+  historyChangedParts: (parts: readonly string[]) => `Changed the ${parts.join(" and the ")}.`,
+  historyPartWords: "words",
+  historyPartNote: "note",
+  historyRetired: "Retired.",
+  historyBack: "No longer retired.",
+  historyNothing: "Saved with no changes.",
   sheetUnnamedTitle: "Not named yet",
   sheetAmbiguousTitle: "Matched by more than one payee",
   sheetByHandTitle: "Entered by hand",
   sheetNoBankTextTitle: "No name from the bank",
-  sheetUnnamedNote: "Numbers in the text count as one.",
+  sheetUnnamedNote: "Includes the same text with other numbers.",
+  openSchedule: "Open the schedule",
   columnDate: "Date",
   columnAccounts: "Account",
   openEntry: "Open entry",
   openEntryFor: (date: string, text: string) => `Open the entry of ${formatDate(date)}, ${text}`,
   reversal: "A reversal: it is counted with the transaction it undoes.",
-  textFromConnector: "From the payment service",
-  textFromNarration: "From the entry's own description",
   noText: "No text",
   matchedWords: (key: string) => `Found by “${key}”`,
 
@@ -164,9 +179,14 @@ export const words = {
   nameFrom: "From what the bank wrote",
   fieldName: "Name",
   fieldNameHint: "How you know them. This is what the report shows.",
+  fieldNamePick: "Type a new name, or pick a payee you already have.",
+  fieldNameHave: "You already have this payee. These words will find it too.",
+  fieldNameHaveCheck: "You already have this payee, so this check goes to them.",
+  showPayees: "Show your payees",
   fieldWords: "Words that find them",
   fieldWordsHint:
-    "Put each set of words on its own row. Each must appear whole and in order in what the bank wrote, with at least three letters or digits: jane doe finds ZELLE PAYMENT TO JANE DOE 4411, but not JANE Q DOE. Never an account number.",
+    "Use words the bank always writes, like blue bottle, with each set on a row of its own. Never use an account number.",
+  checkNote: "A check doesn't say who it's to, so this names the payee of this one check.",
   fieldNote: "Note",
   fieldNoteHint: "Only for you. Never a taxpayer identification number or an account number.",
   formTax: "This payee is also a 1099 vendor, so a change to its name or words is made there too.",
@@ -181,6 +201,7 @@ export const words = {
   errorsTitle: "Fix these before saving",
   save: "Save",
   saveAndName: "Name this payee",
+  addTo: (name: string) => `Add to ${name}`,
   saving: "Saving…",
   cancel: "Cancel",
   closeDialog: "Close",
@@ -188,6 +209,8 @@ export const words = {
   savedChanged: (name: string) => `Saved ${name}.`,
   savedMoved: (name: string, count: number) =>
     `${name} is a payee now, with ${transactions(count)} in these dates.`,
+  savedAdded: (name: string) => `Added these words to ${name}.`,
+  savedCheck: (name: string) => `${name} is the payee of this check now.`,
   uncertain:
     "We could not confirm whether this payee saved. Save again to check; nothing will be saved twice.",
   saveFailed: "The payee could not be saved. Nothing was changed.",
@@ -227,8 +250,8 @@ export const words = {
       : `${transactions(count)} that belong to this payee now would no longer, because the words changed.`,
   testTied: (count: number, names: string) =>
     count === 1
-      ? `1 transaction matches these words as well as ${names}. It would be given to none of them. Make one set of words longer.`
-      : `${transactions(count)} match these words as well as ${names}. They would be given to none of them. Make one set of words longer.`,
+      ? `1 transaction also matches ${names}, so it goes to none of them. Add a word to tell them apart.`
+      : `${transactions(count)} also match ${names}, so they go to none of them. Add a word to tell them apart.`,
   testBeaten: (count: number, name: string) =>
     count === 1
       ? `1 transaction contains these words but stays with ${name}, whose words are longer.`

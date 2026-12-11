@@ -67,20 +67,13 @@ const facts = (overrides: Partial<ChecklistFacts> = {}): ChecklistFacts => ({
   otherAccounts: [],
   inbox: { available: true, waiting: 0, oldestOn: null, toReview: 0 },
   stripe: null,
-  backups: {
-    available: true,
-    verifiedAt: "2026-11-04T09:00:00.000Z",
-    ageHours: 20,
-    limitHours: 48,
-    drill: { ranAt: "2026-11-01T09:00:00.000Z", passed: true },
-  },
   unavailable: [],
   ...overrides,
 });
 
 const codes = (list: readonly { code: string }[]) => list.map((item) => item.code);
 
-test("every account reconciled through the end of the period, nothing waiting and a verified backup: ready", () => {
+test("every account reconciled through the end of the period and nothing waiting: ready", () => {
   const result = evaluateChecklist(facts());
   expect(result.verdict.state).toBe("ready");
   expect(result.verdict.summary).toBe("Ready to close October 2026.");
@@ -446,47 +439,6 @@ test("before the period ends Stripe's reasons are in its section, not in the ver
   );
   expect(codes(result.verdict.blocking)).toEqual(["period_not_ended"]);
   expect(result.stripe?.status).toBe("blocked");
-});
-
-test("backups: none verified, too old, a failed drill block; a drill never run is a note", () => {
-  const base = facts().backups;
-  const none = evaluateChecklist(facts({ backups: { ...base, verifiedAt: null, ageHours: null } }));
-  expect(codes(none.verdict.blocking)).toEqual(["no_verified_backup"]);
-  const old = evaluateChecklist(facts({ backups: { ...base, ageHours: 73 } }));
-  expect(old.verdict.blocking[0]?.message).toBe(
-    "The newest verified backup is 73 hours old; the limit is 48. Back up and verify first.",
-  );
-  const exactly = evaluateChecklist(facts({ backups: { ...base, ageHours: 48 } }));
-  expect(exactly.verdict.state).toBe("ready");
-  const failed = evaluateChecklist(
-    facts({ backups: { ...base, drill: { ranAt: "2026-11-02T08:00:00.000Z", passed: false } } }),
-  );
-  expect(failed.verdict.blocking[0]).toMatchObject({ code: "drill_failed", section: "backups" });
-  expect(failed.verdict.blocking[0]?.message).toContain("Nov 2, 2026");
-  const never = evaluateChecklist(facts({ backups: { ...base, drill: null } }));
-  expect(never.verdict.state).toBe("ready");
-  expect(codes(never.verdict.attention)).toEqual(["drill_never_run"]);
-});
-
-test("backups that cannot be read keep the verdict at not yet", () => {
-  const result = evaluateChecklist(
-    facts({
-      backups: {
-        available: false,
-        reason: "This runtime cannot make backups or exports.",
-        verifiedAt: null,
-        ageHours: null,
-        limitHours: 48,
-        drill: null,
-      },
-    }),
-  );
-  expect(result.verdict.state).toBe("not_yet");
-  expect(result.verdict.blocking[0]).toMatchObject({
-    code: "backups_unavailable",
-    section: "backups",
-  });
-  expect(result.verdict.blocking[0]?.message).toContain("This runtime cannot make backups");
 });
 
 test("a section that could not be read blocks, and is never mistaken for a pass", () => {

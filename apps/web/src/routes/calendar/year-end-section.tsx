@@ -1,5 +1,5 @@
 import type { PeriodList } from "@rastrata/application/client-contracts";
-import { YearEndFlow } from "@rastrata/ui";
+import { type CloseLinks, YearEndFlow } from "@rastrata/ui";
 import { createMemo } from "solid-js";
 import type { BrowserApplicationClient } from "../../application-client";
 import { toYears } from "./convert";
@@ -16,6 +16,8 @@ export function YearEndSection(props: {
   /** Read the periods again, after a commit. */
   onChanged: () => Promise<void>;
   onBack: () => void;
+  /** Where each thing left before the year can close is done. */
+  links: CloseLinks;
 }) {
   const controller = createYearEndController({
     client: props.client,
@@ -23,6 +25,7 @@ export function YearEndSection(props: {
     list: () => props.list,
     onChanged: props.onChanged,
     onYear: props.onYear,
+    links: props.links,
   });
   const year = createMemo(() =>
     toYears(props.list).find((item) => item.fiscalYear === props.fiscalYear),
@@ -46,6 +49,7 @@ export function YearEndSection(props: {
       uncertain={controller.uncertain()}
       busy={controller.busy()}
       periodsToClose={controller.periodsToClose()}
+      left={controller.left()}
       onPrepare={() => void controller.prepare()}
       onCommit={() => void controller.commit()}
       onResume={() => void controller.resume()}

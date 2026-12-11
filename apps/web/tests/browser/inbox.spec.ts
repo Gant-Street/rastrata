@@ -227,7 +227,7 @@ test("a first import is worked through from the keyboard: suggestions, Accept al
   await expect(page.getByText("14 have a suggested category.")).toBeVisible();
   // The columns say which way the money went, and a list of every account says which account.
   const head = page.locator(".rt-inbox-table thead");
-  for (const name of ["Date", "Description", "Category", "Spent", "Received"])
+  for (const name of ["Date", "Description", "Category", "Spent, USD", "Received, USD"])
     await expect(head.getByRole("columnheader", { name, exact: true })).toBeVisible();
 
   // Keyboard: one tab stop in the list, j and k move, x ticks.
@@ -410,32 +410,49 @@ test("a transaction is categorized with a split that must add up to the cent, th
     ["5100", "39.99", "0.00"],
   ]);
 
-  // Exclude from the keyboard, with a reason, then bring it back.
+  // Exclude one from the keyboard: it is set aside at once, with no dialog, and Undo in what is said
+  // brings it back.
   await search(page, "coffee shop number 3");
   await expect(rows(page)).toHaveCount(1);
   await rows(page).first().locator("input[type=checkbox]").focus();
   await page.keyboard.press("e");
-  const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("Exclude 1 transaction");
-  await dialog.getByRole("button", { name: "Exclude 1 transaction" }).click();
-  await expect(dialog).toContainText("Give a reason");
-  await dialog.getByRole("button", { name: "Personal expense" }).click();
-  await dialog.getByRole("button", { name: "Exclude 1 transaction" }).click();
-  await expect(note(page)).toContainText("Excluded 1 transaction");
+  const excluded = toast(page).filter({ hasText: "Excluded 1 transaction." });
+  await expect(excluded).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await excluded.getByRole("button", { name: "Undo" }).click();
+  await expect(note(page)).toContainText("Returned 1 transaction to review");
+  await expect(rows(page)).toHaveCount(1);
+  // Excluded again, it can be brought back from the Excluded view, with a reason if the person gives one.
+  await rows(page).first().locator("input[type=checkbox]").focus();
+  await page.keyboard.press("e");
+  await expect(excluded.last()).toBeVisible();
   // What was set aside is tucked quietly inside Filter (no growing excluded footer under For review).
   await expect(page.getByText(/^\d+ excluded$/)).toHaveCount(0);
   await openExcluded(page);
   await expect(rows(page)).toHaveCount(1);
   await rows(page).first().locator(".rt-inbox-description").click();
-  await expect(pane(page)).toContainText("Personal expense");
+  await expect(pane(page)).toContainText("Excluded");
   await pane(page).getByRole("button", { name: "Return to review…" }).click();
-  await page.getByRole("dialog").getByLabel("Reason").fill("It was a client lunch");
-  await page.getByRole("dialog").getByRole("button", { name: "Return 1 transaction" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Reason")).not.toHaveAttribute("required", /.*/);
+  await dialog.getByLabel("Reason").fill("It was a client lunch");
+  await dialog.getByRole("button", { name: "Return 1 transaction" }).click();
   await expect(note(page)).toContainText("Returned 1 transaction to review");
   const history = (await api(request, "inbox.list", { filter: { text: "coffee shop number 3" } }))
     .items[0];
   const detail = await api(request, "inbox.get", { itemId: history.id });
-  expect(detail.history.map((entry: Json) => entry.kind)).toEqual(["exclude", "restore"]);
+  expect(detail.history.map((entry: Json) => entry.kind)).toEqual([
+    "exclude",
+    "restore",
+    "exclude",
+    "restore",
+  ]);
+  expect(detail.history.map((entry: Json) => entry.reason)).toEqual([
+    "Excluded",
+    "Returned to review",
+    "Excluded",
+    "It was a client lunch",
+  ]);
 });
 
 test("a book that keeps drafts saves them in Ready to post, and a lost reply is resumed, never repeated", async ({
@@ -581,6 +598,127 @@ test("a click on Accept takes the row out of the list at once, before the servic
   await expect(toast(page).filter({ hasText: "Posted 1 transaction." })).toBeVisible();
   expect(await postedEntries(request)).toBe(posted + 1);
   await page.unroute("**/v1/inbox.accept");
+});
+
+/** Money received into checking and entered by hand as a sale, the way Receive money books it. */
+async function receivedByHand(
+  request: APIRequestContext,
+  date: string,
+  narration: string,
+  amount: string,
+): Promise<string> {
+  const draft = await api(
+    request,
+    "drafts.create",
+    {
+      data: {
+        date,
+        reference: narration,
+        narration,
+        lines: [
+          { accountId: "1000", debit: amount, credit: "" },
+          { accountId: "4000", debit: "", credit: amount },
+        ],
+      },
+    },
+    crypto.randomUUID(),
+  );
+  const prepared = await api(
+    request,
+    "journal.prepare",
+    { draftId: draft.id, expectedVersion: draft.version },
+    crypto.randomUUID(),
+  );
+  expect(prepared.valid).toBe(true);
+  const done = await api(
+    request,
+    "operations.commit",
+    { planId: prepared.planId, planHash: prepared.planHash },
+    crypto.randomUUID(),
+  );
+  expect(done.disposition).toBe("committed");
+  return prepared.effects.journals[0].id as string;
+}
+
+test("a deposit entered by hand is found from its transaction and matched, and is never in the books twice", async ({
+  page,
+  request,
+}) => {
+  await acceptMode(request, "post");
+  // Two sales of the same amount entered by hand: one thirteen days before the deposit (too far for a
+  // suggestion, close enough for Find a match), one seven weeks before.
+  const heron = await receivedByHand(
+    request,
+    "2026-03-10",
+    "Blue Heron Studio INV-1057",
+    "2450.00",
+  );
+  const northwind = await receivedByHand(
+    request,
+    "2026-02-01",
+    "Northwind Traders INV-1052",
+    "2450.00",
+  );
+  await importCsv(request, "1000", [
+    line(23, "MOBILE DEPOSIT 7731", "2450.00"),
+    line(24, "COUNTER DEPOSIT 7732", "2450.00"),
+  ]);
+  const posted = await postedEntries(request);
+  await page.goto("/inbox");
+  await search(page, "mobile deposit 7731");
+  await expect(rows(page)).toHaveCount(1);
+  await rows(page).first().locator(".rt-inbox-description").click();
+  // Nothing is suggested, so Find a match is offered beside the category.
+  await pane(page).getByRole("button", { name: "Find a match" }).click();
+  const choices = pane(page).getByRole("radiogroup", {
+    name: "Entries that could be this transaction",
+  });
+  await expect(choices.getByRole("radio")).toHaveCount(1);
+  await expect(choices.getByRole("radio").first()).toBeChecked();
+  await expect(choices).toContainText("Blue Heron Studio INV-1057");
+  await pane(page).getByRole("button", { name: "Match", exact: true }).click();
+  await expect(
+    toast(page).filter({ hasText: "Matched to the entry already in your books." }),
+  ).toBeVisible();
+  await expect(rows(page)).toHaveCount(0);
+  // Nothing new was booked: the transaction is accounted for by the entry that was there.
+  expect(await postedEntries(request)).toBe(posted);
+  const [mobile] = (await api(request, "inbox.list", { filter: { text: "mobile deposit 7731" } }))
+    .items;
+  expect(mobile).toMatchObject({ status: "posted", journalId: heron });
+  const matched = await api(request, "inbox.get", { itemId: mobile.id });
+  expect(matched.matchedEntry).toMatchObject({ journalId: heron, amount: "2450.00" });
+  expect(matched.history.at(-1)).toMatchObject({ kind: "match", journalId: heron });
+
+  // The other deposit of the same amount cannot be the same payment: that entry is no longer offered, and
+  // the older one is found when every date is searched.
+  await search(page, "counter deposit 7732");
+  await expect(rows(page)).toHaveCount(1);
+  await rows(page).first().locator(".rt-inbox-description").click();
+  await pane(page).getByRole("button", { name: "Find a match" }).click();
+  await expect(pane(page)).toContainText("No entry for 2,450.00 is within two weeks of this date.");
+  await pane(page).getByRole("button", { name: "Search all dates" }).click();
+  await expect(choices.getByRole("radio")).toHaveCount(1);
+  await expect(choices).toContainText("Northwind Traders INV-1052");
+  await expect(choices).not.toContainText("Blue Heron Studio");
+  // Escape puts the finder away and nothing changes.
+  await choices.getByRole("radio").first().focus();
+  await page.keyboard.press("Escape");
+  await expect(choices).toHaveCount(0);
+  const [counter] = (await api(request, "inbox.list", { filter: { text: "counter deposit 7732" } }))
+    .items;
+  expect(counter.status).toBe("new");
+  const left = await api(request, "inbox.findMatches", { itemId: counter.id });
+  expect(left.entries.map((entry: Json) => entry.journalId)).toEqual([northwind]);
+  // Naming the matched entry anyway is refused, and still nothing is booked.
+  const twice = await api(
+    request,
+    "inbox.match",
+    { itemId: counter.id, journalId: heron },
+    crypto.randomUUID(),
+  );
+  expect(twice.results[0]).toMatchObject({ outcome: "failed", code: "already_matched" });
+  expect(await postedEntries(request)).toBe(posted);
 });
 
 test("both themes and a phone-width window pass the accessibility scan", async ({ page }) => {

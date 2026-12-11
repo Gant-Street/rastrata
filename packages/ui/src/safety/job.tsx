@@ -1,7 +1,7 @@
 import { createMemo, createUniqueId, Show } from "solid-js";
 import { Button } from "../button";
 import { Progress } from "../progress";
-import { durationText, percent } from "./format";
+import { percent, spokenDuration } from "./format";
 import { words } from "./words";
 import type { JobView } from "./types";
 
@@ -38,9 +38,9 @@ export function BackupJobProgress(props: {
         <Show when={props.job.done !== null && props.job.total !== null}>
           <span>{words.jobProgress(props.job.done ?? 0, props.job.total ?? 0)}</span>
         </Show>
-        <span>{words.jobElapsed(durationText(props.job.elapsedMs))}</span>
+        <span>{words.jobElapsed(spokenDuration(props.job.elapsedMs))}</span>
         <Show when={props.job.remainingMs !== null}>
-          <span>{words.jobRemaining(durationText(props.job.remainingMs ?? 0))}</span>
+          <span>{words.jobRemaining(spokenDuration(props.job.remainingMs ?? 0))}</span>
         </Show>
       </p>
       <p class="rt-hint">{props.elsewhere ? words.jobFromElsewhere : words.jobStays}</p>

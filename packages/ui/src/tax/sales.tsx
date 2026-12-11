@@ -63,7 +63,9 @@ export function TaxSalesView(props: {
                 title={words.salesNoAccountTitle}
                 headingLevel={2}
                 action={
-                  props.accountsHref ? link(props.accountsHref, words.unmappedFix) : undefined
+                  props.accountsHref
+                    ? link(props.accountsHref, words.chooseSalesAccount)
+                    : undefined
                 }
               >
                 {words.salesNoAccount}

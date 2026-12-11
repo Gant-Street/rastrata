@@ -201,7 +201,7 @@ test("a first import is worked through from the keyboard: suggestions, Accept al
   await expect(page.getByText("14 have a suggested category.")).toBeVisible();
   // The columns say which way the money went, and a list of every account says which account.
   const head = page.locator(".rt-inbox-table thead");
-  for (const name of ["Date", "Description", "Category", "Spent", "Received"])
+  for (const name of ["Date", "Description", "Category", "Spent, USD", "Received, USD"])
     await expect(head.getByRole("columnheader", { name, exact: true })).toBeVisible();
 
   // Keyboard: one tab stop in the list, j and k move, x ticks.
@@ -318,6 +318,72 @@ test("a transfer is one entry for both transactions, and hostile text is only ev
   expect(await page.evaluate(() => window.__pwned)).toBeUndefined();
   expect(await page.locator(".rt-inbox img").count()).toBe(0);
   expect(await postedEntries(request)).toBe(before + 1);
+});
+
+/** Money received into checking and entered by hand as a sale, the way Receive money books it. */
+async function receivedByHand(
+  request: APIRequestContext,
+  date: string,
+  narration: string,
+  amount: string,
+): Promise<string> {
+  const draft = await api(
+    request,
+    "drafts.create",
+    {
+      data: {
+        date,
+        reference: narration,
+        narration,
+        lines: [
+          { accountId: "1000", debit: amount, credit: "" },
+          { accountId: "4000", debit: "", credit: amount },
+        ],
+      },
+    },
+    crypto.randomUUID(),
+  );
+  const prepared = await api(
+    request,
+    "journal.prepare",
+    { draftId: draft.id, expectedVersion: draft.version },
+    crypto.randomUUID(),
+  );
+  await api(
+    request,
+    "operations.commit",
+    { planId: prepared.planId, planHash: prepared.planHash },
+    crypto.randomUUID(),
+  );
+  return prepared.effects.journals[0].id as string;
+}
+
+test("a payment entered by hand is found from its transaction and matched, and nothing is booked again", async ({
+  page,
+  request,
+}) => {
+  const entry = await receivedByHand(
+    request,
+    "2026-03-11",
+    "Maple Lane Catering INV-1033",
+    "875.00",
+  );
+  await importCsv(request, "1000", [line(24, "REMOTE DEPOSIT 5521", "875.00")]);
+  const posted = await postedEntries(request);
+  await page.goto("/inbox");
+  await search(page, "remote deposit 5521");
+  await expect(rows(page)).toHaveCount(1);
+  await rows(page).first().locator(".rt-inbox-description").click();
+  await pane(page).getByRole("button", { name: "Find a match" }).click();
+  await expect(pane(page)).toContainText("Maple Lane Catering INV-1033");
+  await pane(page).getByRole("button", { name: "Match", exact: true }).click();
+  await expect(
+    toast(page).filter({ hasText: "Matched to the entry already in your books." }),
+  ).toBeVisible();
+  expect(await postedEntries(request)).toBe(posted);
+  const [item] = (await api(request, "inbox.list", { filter: { text: "remote deposit 5521" } }))
+    .items;
+  expect(item).toMatchObject({ status: "posted", journalId: entry });
 });
 
 test("Home says how many transactions wait and opens For review", async ({ page }) => {

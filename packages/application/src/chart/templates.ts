@@ -473,7 +473,7 @@ export const addOnSpec = (id: string): AddOnSpec | undefined =>
   ADD_ONS.find((item) => item.id === id);
 
 /** The full line id an account feeds on a given form and year, or undefined when it feeds none. */
-function resolveTax(
+export function resolveTax(
   spec: TaxSpec | undefined,
   form: TaxFormId | undefined,
   taxYear: number,

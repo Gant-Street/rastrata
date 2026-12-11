@@ -1035,11 +1035,9 @@ describe("Wave 1B: mutually exclusive uncertain and error banners", () => {
     const view4 = wrap(() => (
       <BankfeedConnection
         connected={false}
-        host={null}
         connectUncertain
         connectFailure="Connect failure hidden"
         onConnect={() => undefined}
-        onDisconnect={() => undefined}
       />
     ));
     expect(screen.queryByText("Connect failure hidden")).toBeNull();
@@ -1178,7 +1176,6 @@ describe("Wave 1B: mutually exclusive uncertain and error banners", () => {
           locked: false,
           onDate: () => undefined,
           onToggle: () => undefined,
-          onSubmit: () => undefined,
           accounts: [],
           sources: [],
         }}
@@ -1207,16 +1204,6 @@ describe("Wave 1B: mutually exclusive uncertain and error banners", () => {
           issues: [],
           valid: false,
           onReview: () => undefined,
-        }}
-        plan={{
-          stage: "none",
-          entry: null,
-          valid: false,
-          revision: "",
-          hash: "",
-          warnings: [],
-          problems: [],
-          onPrepare: () => undefined,
         }}
         post={{
           pending: false,

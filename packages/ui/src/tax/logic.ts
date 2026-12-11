@@ -1,10 +1,11 @@
 /** The small amount of logic the tax screens need that is not presentation: turning what a person typed
  * into what the service takes, and the checks that run before a request is sent. The service checks
  * everything again; these only spare a round trip and say what is wrong next to the field. Pure. */
-import { formatFiguresInText, isDate } from "../format";
+import { formatFiguresInText, isDate, moneySum } from "../format";
 import type {
   TaxCheckStatus,
   TaxCheckView,
+  TaxLineChoiceView,
   TaxSalesPeriodView,
   TaxVendorFormErrors,
   TaxVendorFormValues,
@@ -12,6 +13,7 @@ import type {
   TaxWorksheetData,
   TaxWorksheetLineView,
   TaxWorksheetPartView,
+  TaxUnmappedView,
 } from "./types";
 import { words } from "./words";
 
@@ -401,4 +403,55 @@ export function salesPeriodLabel(
   if (/^\d{4}-\d{2}$/.test(period.key)) return formatMonth(period.from);
   if (/^\d{4}-Q[1-4]$/.test(period.key)) return period.key.replace("-", " ");
   return `${formatDate(period.from)} to ${formatDate(period.to)}`;
+}
+
+// ---- Tax lines chosen on the worksheet -----------------------------------------------------------
+
+/** The accounts that need a line on this form, once each. The worksheet lists an account once for each stretch of
+ * the year its postings sat off the form for one reason (a line the role cannot take until June, then none); its
+ * line is asked for once, over all of them. An account on another form's line is there by choice, and is not
+ * asked. */
+export function accountsNeedingLine(
+  unmapped: readonly TaxUnmappedView[],
+): readonly TaxUnmappedView[] {
+  const byAccount = new Map<string, TaxUnmappedView[]>();
+  for (const row of unmapped) {
+    if (row.reason === "other_form") continue;
+    const rows = byAccount.get(row.accountId);
+    if (rows) rows.push(row);
+    else byAccount.set(row.accountId, [row]);
+  }
+  return [...byAccount.values()].map((rows) => {
+    const [first] = rows as [TaxUnmappedView, ...TaxUnmappedView[]];
+    if (rows.length === 1) return first;
+    const suggestedLine = rows.find((row) => row.suggestedLine)?.suggestedLine;
+    return {
+      ...first,
+      amount: moneySum(rows.map((row) => row.amount)),
+      from: rows.reduce((at, row) => (row.from < at ? row.from : at), first.from),
+      to: rows.reduce((at, row) => (row.to > at ? row.to : at), first.to),
+      postings: rows.reduce((count, row) => count + row.postings, 0),
+      ...(suggestedLine ? { suggestedLine } : {}),
+    };
+  });
+}
+
+/** What saving the chosen lines asks of the book. An account with no line at all takes the new one from the start
+ * of its present stretch without one, which the book works out (the day it opened, when it never had one). An
+ * account that has a line this form cannot use is changing it, so the day is said: its first posting off the form
+ * in this worksheet, which leaves every earlier year as it was. */
+export function taxLinesToSave(
+  choices: readonly TaxLineChoiceView[],
+  unmapped: readonly TaxUnmappedView[],
+): readonly { accountId: string; taxLine: string; effectiveOn?: string }[] {
+  return choices.map((choice) => {
+    const rows = unmapped.filter((row) => row.accountId === choice.accountId);
+    const changing = rows.filter((row) => row.reason !== "no_tax_line");
+    if (changing.length === 0) return { accountId: choice.accountId, taxLine: choice.taxLine };
+    const effectiveOn = rows.reduce(
+      (at, row) => (row.from < at ? row.from : at),
+      (rows[0] as TaxUnmappedView).from,
+    );
+    return { accountId: choice.accountId, taxLine: choice.taxLine, effectiveOn };
+  });
 }

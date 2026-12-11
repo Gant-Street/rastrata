@@ -439,6 +439,41 @@ export interface ProjectedScheduleDetail {
   }[];
 }
 
+/** What a schedule is called and what kind it is: what the person gave it, or for a schedule made without
+ * them, its source entry's description and the kind its accounts say. */
+function nameAndKind(
+  sched: AllocationSchedule,
+  meta: ScheduleMeta | undefined,
+  accounts: Map<string, AccountSnapshot>,
+  view: ReturnType<typeof bookView>,
+): { readonly name: string; readonly kind: ScheduleKind } {
+  const allocAcc = accounts.get(sched.policy.allocationAccountId as string);
+  const contraAcc = accounts.get(sched.policy.contraAccountId as string);
+  const sourceJournalId = sched.source?.journalId as string | undefined;
+  const sourceJournal = sourceJournalId ? view.find(sourceJournalId) : undefined;
+  return {
+    name:
+      meta?.name ??
+      (sourceJournal?.journal.narration?.trim() || `${allocAcc?.name ?? "Allocation"} schedule`),
+    kind: meta?.kind ?? inferKind(allocAcc, contraAcc),
+  };
+}
+
+/** Every schedule's name and kind, by its id, as the schedules list says them. */
+export function scheduleNames(
+  state: BookState,
+  metaMap: Map<string, ScheduleMeta>,
+): Map<string, { readonly name: string; readonly kind: ScheduleKind }> {
+  const accounts = new Map(state.admissionSnapshot.accounts.map((a) => [a.id as string, a]));
+  const view = bookView(state);
+  return new Map(
+    state.accountingState.allocationSchedules.map((sched) => [
+      sched.id as string,
+      nameAndKind(sched, metaMap.get(sched.id as string), accounts, view),
+    ]),
+  );
+}
+
 export function projectSchedules(
   state: BookState,
   metaMap: Map<string, ScheduleMeta>,
@@ -478,14 +513,7 @@ export function projectSchedules(
   return state.accountingState.allocationSchedules.map((sched) => {
     const sid = sched.id as string;
     const meta = metaMap.get(sid);
-    const allocAcc = accounts.get(sched.policy.allocationAccountId as string);
-    const contraAcc = accounts.get(sched.policy.contraAccountId as string);
-    const sourceJournalId = sched.source?.journalId as string | undefined;
-    const sourceJournal = sourceJournalId ? view.find(sourceJournalId) : undefined;
-    const kind = meta?.kind ?? inferKind(allocAcc, contraAcc);
-    const name =
-      meta?.name ??
-      (sourceJournal?.journal.narration?.trim() || `${allocAcc?.name ?? "Allocation"} schedule`);
+    const { name, kind } = nameAndKind(sched, meta, accounts, view);
     const notes = meta?.notes ?? null;
     const recs = recognitionsBySchedule.get(sid) ?? new Map<bigint, AllocationRecognition>();
     const revs = revisionsByOriginal.get(sid) ?? [];

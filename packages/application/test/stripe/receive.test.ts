@@ -342,15 +342,18 @@ test("the Stripe account a book has been pulling cannot change under it", async 
   expect(result.last.body.error.code).toBe("stripe_account_changed");
 });
 
-test("a pull begins with nothing saved, on the defaults; one whose chart does not name an account waits for the owner; and a pull needs the right to draft", async () => {
+test("a pull begins with nothing saved, on the defaults; one whose chart does not name an account makes the accounts it needs; and a pull needs the right to draft", async () => {
   const bare = await fresh({ key: null, senderFetches: true, book: UNTAGGED_BOOK });
-  const unconfigured = await bare.call(
-    "stripe.receive",
-    { asOf: new Date(bare.clock.ms).toISOString() },
-    uuid(),
+  const unconfigured = await pull(bare, { key: KEY });
+  expect(unconfigured.last.body.ok, JSON.stringify(unconfigured.last.body.error ?? null)).toBe(
+    true,
   );
-  expect(unconfigured.status).toBe(409);
-  expect(unconfigured.body.error.code).toBe("stripe_not_configured");
+  expect((await bare.call("stripe.status")).body.data.payouts.booked).toBe(6);
+  const names = (await bare.call("accounts.list", {})).body.data.accounts.map(
+    (a: { name: string }) => a.name,
+  );
+  for (const name of ["Stripe", "Stripe sales", "Stripe payouts on the way", "Disputes"])
+    expect(names).toContain(name);
   const w = await fresh({ key: null, senderFetches: true });
   const asOf = new Date(w.clock.ms).toISOString();
   // Connecting is enough: the book says what it needs of Stripe without being told anything first.
@@ -595,8 +598,9 @@ test("a pull for a book that was told nothing books every payout, and leaves the
   expect(result.last.body.data.more).toBe(false);
   const status = (await w.call("stripe.status")).body.data;
   expect(status.payouts.booked).toBe(6);
+  // The chart named an account for every role but one; the first payout to need it made it.
   expect(status.settings).toMatchObject({
-    mapping: [],
+    mapping: [{ role: "stripe.adjustments", accountId: expect.any(String) }],
     timeZone: "America/Denver",
     salesTax: "stripe",
   });

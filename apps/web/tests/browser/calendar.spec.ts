@@ -257,7 +257,7 @@ test("a fiscal year is closed in order from a checklist, with a reason, and show
   await expect(page).toHaveURL(/flow=year-end/);
 
   // The checklist reads the books, Reconcile, the month-end checklist and the Inbox through their own
-  // operations, and says so for each line; nothing here blocks the close.
+  // operations, and says so for each line.
   await checklistSettled(page);
   const checklist = page.getByRole("list", { name: "Before you close" });
   await expect(checklist.getByRole("listitem")).not.toHaveCount(0);
@@ -267,6 +267,56 @@ test("a fiscal year is closed in order from a checklist, with a reason, and show
   await expect(checklist).toContainText("Every period has ended");
   await expect(page.getByRole("heading", { name: "The year's figures", level: 3 })).toBeVisible();
   await expect(page.getByText("Net income", { exact: true })).toBeVisible();
+
+  // A year closes on the month's rule (rulings, 2026-12-10): it waits for what its last month waits for, said
+  // above the button in the month card's words, and never for a backup. Operating cash has never been
+  // reconciled, so the year waits for it.
+  const before = page
+    .locator(".rt-close-before")
+    .filter({ has: page.getByRole("heading", { name: "Before fiscal year 2024 can close" }) });
+  await expect(before.getByRole("listitem")).toHaveCount(1);
+  await expect(before).toContainText(
+    `Operating cash is not reconciled through ${shown.date("2025-09-30")}.`,
+  );
+  await expect(before.getByRole("link", { name: "Reconcile Operating cash" })).toHaveAttribute(
+    "href",
+    /^\/reconcile/,
+  );
+  await expect(before).not.toContainText(/backup|back up|backed up/i);
+  await expect(checklist).toContainText("1 thing is left. It is listed above the button.");
+  await expect(page.getByRole("button", { name: "Review the year-end" })).toBeDisabled();
+  await shot(page, "year-end-waiting");
+  await scanBothThemes(page, "year-end waiting");
+
+  // The statement is reconciled (through the end of fiscal year 2025, for the test after this one), and the
+  // year has nothing left. Nothing has been backed up.
+  let draft = await api(
+    request,
+    "reconcile.start",
+    { accountId: "1000", statementDate: "2026-09-30", statementBalance: "5100.00" },
+    crypto.randomUUID(),
+  );
+  draft = await api(
+    request,
+    "reconcile.setCleared",
+    { id: draft.id, expectedVersion: draft.version, reset: "all" },
+    crypto.randomUUID(),
+  );
+  expect(draft.clearedBalance).toBe("5100.00");
+  expect(draft.difference).toBe("0.00");
+  await api(
+    request,
+    "reconcile.complete",
+    { id: draft.id, expectedVersion: draft.version },
+    crypto.randomUUID(),
+  );
+  expect((await api(request, "backup.status", {})).latest).toBeNull();
+  await page.reload();
+  await expect(heading).toBeFocused();
+  await checklistSettled(page);
+  await expect(page.locator(".rt-close-before")).toHaveCount(0);
+  await expect(checklist).toContainText("Nothing is left.");
+  await expect(page.getByRole("button", { name: "Review the year-end" })).toBeEnabled();
 
   // A year cannot be reviewed without a reason: the summary names the field and links to it.
   await page.getByRole("button", { name: "Review the year-end" }).click();

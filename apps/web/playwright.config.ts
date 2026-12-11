@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -9,6 +9,10 @@ import { join } from "node:path";
 process.env.TZ = "UTC";
 
 const localBrowserData = mkdtempSync(join(tmpdir(), "rastrata-web-browser-"));
+// The Stripe lane's book has a folder of its own: the key pasted there is kept beside the book (stripe.key), and no
+// other lane's book may find it.
+const stripeBrowserData = join(localBrowserData, "stripe");
+mkdirSync(stripeBrowserData);
 // Lanes (and landings) running on one machine each set RASTRATA_PORT_OFFSET, a multiple of 100.
 // Every run's servers live in a block of 100 ports of its own, 20000 + offset, so two runs can
 // never share a port. The numbers passed to port() below are only names: each distinct one takes
@@ -31,7 +35,8 @@ const port = (name: number) => {
 // real book: a throwaway test book is not backed up in the background.
 process.env.RASTRATA_BACKUPS = "off";
 // Stripe lane: the key is made up (never a real one) and assembled here so no key-shaped literal
-// is in the repository. The service reads it from its environment; the stand-in Stripe accepts it.
+// is in the repository. The stand-in Stripe accepts it. The Stripe lane pastes it on the page (stripe.spec.ts builds
+// the same one); the Inbox lane's service reads it from its environment.
 const stripeKey = ["rk", "test", "BrowserFlowStandInKey000000"].join("_");
 // Lane landings run one browser (RASTRATA_PLAYWRIGHT_PROJECTS=chromium); main runs all three.
 const only = (process.env.RASTRATA_PLAYWRIGHT_PROJECTS ?? "")
@@ -143,8 +148,8 @@ const config = defineConfig({
       testMatch: "reconcile.spec.ts",
       use: { ...devices["Desktop Chrome"], baseURL: `http://127.0.0.1:${port(4620)}` },
     },
-    // Stripe lane: one fresh book of its own (the tests are serial), a made-up key, and a stand-in
-    // Stripe on this machine; one browser. The full three-browser matrix is run by main.
+    // Stripe lane: one fresh book of its own (the tests are serial), a made-up key pasted on the page, and a
+    // stand-in Stripe on this machine; one browser. The full three-browser matrix is run by main.
     {
       name: "stripe-chromium",
       testMatch: "stripe.spec.ts",
@@ -201,10 +206,18 @@ const config = defineConfig({
     },
     // Bank feed lane: one fresh book of its own (its tests are serial), a stand-in SimpleFIN Bridge on
     // this machine and a service that may speak to that one address; one browser. The full
-    // three-browser matrix is run by main.
+    // three-browser matrix is run by main. Connecting comes first (a setup token is claimed once), and
+    // the rest carries on from the book it leaves.
+    {
+      name: "bankfeed-connect-chromium",
+      testMatch: "bankfeed-connect.spec.ts",
+      timeout: 120_000,
+      use: { ...devices["Desktop Chrome"], baseURL: `http://127.0.0.1:${port(4950)}` },
+    },
     {
       name: "bankfeed-chromium",
       testMatch: "bankfeed.spec.ts",
+      dependencies: ["bankfeed-connect-chromium"],
       timeout: 120_000,
       use: { ...devices["Desktop Chrome"], baseURL: `http://127.0.0.1:${port(4950)}` },
     },
@@ -527,8 +540,8 @@ const config = defineConfig({
       env: {
         RASTRATA_LOCAL_DEV: "1",
         RASTRATA_API_PORT: String(port(4641)),
-        RASTRATA_LOCAL_DB: join(localBrowserData, "stripe.sqlite"),
-        RASTRATA_STRIPE_KEY: stripeKey,
+        // No key in the environment: the person pastes it, and the service keeps it beside this book.
+        RASTRATA_LOCAL_DB: join(stripeBrowserData, "stripe.sqlite"),
         RASTRATA_STRIPE_API_URL: `http://127.0.0.1:${port(4642)}`,
       },
       reuseExistingServer: false,
@@ -541,7 +554,7 @@ const config = defineConfig({
         PORT: String(port(4640)),
         RASTRATA_LOCAL_DEV: "1",
         RASTRATA_API_URL: `http://127.0.0.1:${port(4641)}`,
-        RASTRATA_LOCAL_DB: join(localBrowserData, "stripe.sqlite"),
+        RASTRATA_LOCAL_DB: join(stripeBrowserData, "stripe.sqlite"),
       },
       reuseExistingServer: false,
     },

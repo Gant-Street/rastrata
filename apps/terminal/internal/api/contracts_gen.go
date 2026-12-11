@@ -580,6 +580,19 @@ type BankfeedLinkError struct {
 	Message string `json:"message"`
 }
 
+type BankfeedOverlap struct {
+	Through string `json:"through"`
+	StartOn string `json:"startOn"`
+}
+
+type BankfeedMatch struct {
+	LedgerAccountID *string `json:"ledgerAccountId"`
+	LedgerAccount   *string `json:"ledgerAccount"`
+	Reason          *string `json:"reason"`
+	StartOn         string  `json:"startOn"`
+	After           *string `json:"after"`
+}
+
 type BankfeedLink struct {
 	LedgerAccountID string               `json:"ledgerAccountId"`
 	LedgerAccount   *string              `json:"ledgerAccount"`
@@ -591,6 +604,7 @@ type BankfeedLink struct {
 	LastOkAt        *string              `json:"lastOkAt"`
 	LastError       *BankfeedLinkError   `json:"lastError"`
 	FeedBalance     *BankfeedFeedBalance `json:"feedBalance"`
+	Overlap         *BankfeedOverlap     `json:"overlap"`
 }
 
 type BankfeedAccount struct {
@@ -604,6 +618,8 @@ type BankfeedAccount struct {
 	BalanceOn       *string              `json:"balanceOn"`
 	Support         BankfeedSupport      `json:"support"`
 	State           BankfeedAccountState `json:"state"`
+	Skipped         bool                 `json:"skipped"`
+	Match           *BankfeedMatch       `json:"match"`
 	Link            *BankfeedLink        `json:"link"`
 }
 
@@ -708,8 +724,9 @@ type BankfeedAccountsResult struct {
 
 type BankfeedLinkInput struct {
 	AccountID       string  `json:"accountId"`
-	LedgerAccountID string  `json:"ledgerAccountId"`
+	LedgerAccountID *string `json:"ledgerAccountId,omitempty"`
 	StartOn         *string `json:"startOn,omitempty"`
+	Skip            *bool   `json:"skip,omitempty"`
 }
 
 type BankfeedLinkResult struct {
@@ -1232,6 +1249,24 @@ type AccountSetTagsResult struct {
 	TagsRevision string      `json:"tagsRevision"`
 	TagsHash     string      `json:"tagsHash"`
 	Warnings     []string    `json:"warnings"`
+}
+
+type AccountTaxLineChoice struct {
+	AccountID   string  `json:"accountId"`
+	TaxLine     string  `json:"taxLine"`
+	EffectiveOn *string `json:"effectiveOn,omitempty"`
+}
+
+type AccountSetTaxLinesInput struct {
+	Lines []AccountTaxLineChoice `json:"lines"`
+}
+
+type AccountSetTaxLinesResult struct {
+	Accounts     []AccountSetTagsResult `json:"accounts"`
+	Changed      int                    `json:"changed"`
+	TagsRevision string                 `json:"tagsRevision"`
+	TagsHash     string                 `json:"tagsHash"`
+	Warnings     []string               `json:"warnings"`
 }
 
 type AccountTagHistoryInput struct {
@@ -1913,6 +1948,17 @@ type InboxLine struct {
 	Links          *[]InboxLink            `json:"links,omitempty"`
 }
 
+type InboxEntry struct {
+	JournalID   string   `json:"journalId"`
+	Number      string   `json:"number"`
+	Date        string   `json:"date"`
+	Payee       *string  `json:"payee,omitempty"`
+	Description string   `json:"description"`
+	Reference   *string  `json:"reference,omitempty"`
+	Amount      string   `json:"amount"`
+	AccountIds  []string `json:"accountIds"`
+}
+
 type InboxSuggestion struct {
 	ProposalID string      `json:"proposalId"`
 	Proposer   string      `json:"proposer"`
@@ -1920,6 +1966,7 @@ type InboxSuggestion struct {
 	Confidence int         `json:"confidence"`
 	Reason     string      `json:"reason"`
 	Legs       *[]InboxLeg `json:"legs,omitempty"`
+	Entry      *InboxEntry `json:"entry,omitempty"`
 }
 
 type InboxExclusion struct {
@@ -2038,6 +2085,7 @@ type InboxProposal struct {
 	Reasons        []string     `json:"reasons"`
 	Legs           *[]InboxLeg  `json:"legs,omitempty"`
 	MatchJournalID *string      `json:"matchJournalId,omitempty"`
+	Entry          *InboxEntry  `json:"entry,omitempty"`
 	PairItemID     *string      `json:"pairItemId,omitempty"`
 	Narration      *string      `json:"narration,omitempty"`
 	Links          *[]InboxLink `json:"links,omitempty"`
@@ -2083,6 +2131,7 @@ type InboxDetail struct {
 	Draft            *InboxDraftRef      `json:"draft,omitempty"`
 	History          []InboxHistoryEntry `json:"history"`
 	CoveredCount     *int                `json:"coveredCount,omitempty"`
+	MatchedEntry     *InboxEntry         `json:"matchedEntry,omitempty"`
 }
 
 type InboxSplit struct {
@@ -2117,6 +2166,23 @@ type InboxAcceptInput struct {
 	Proposer       *string      `json:"proposer,omitempty"`
 	MinConfidence  *int         `json:"minConfidence,omitempty"`
 	AllowDuplicate *bool        `json:"allowDuplicate,omitempty"`
+}
+
+type InboxFindMatchesInput struct {
+	ItemID string  `json:"itemId"`
+	Text   *string `json:"text,omitempty"`
+	From   *string `json:"from,omitempty"`
+	To     *string `json:"to,omitempty"`
+	Limit  *int    `json:"limit,omitempty"`
+}
+
+type InboxMatchList struct {
+	Entries []InboxEntry `json:"entries"`
+}
+
+type InboxMatchInput struct {
+	ItemID    string `json:"itemId"`
+	JournalID string `json:"journalId"`
 }
 
 type InboxExcludeInput struct {
@@ -2915,6 +2981,8 @@ type PayeeUnnamedRow struct {
 	Key            string        `json:"key"`
 	Text           string        `json:"text"`
 	SuggestedWords string        `json:"suggestedWords"`
+	Check          *bool         `json:"check,omitempty"`
+	JournalID      *string       `json:"journalId,omitempty"`
 	Received       string        `json:"received"`
 	Spent          string        `json:"spent"`
 	Net            string        `json:"net"`
@@ -2944,9 +3012,21 @@ type PayeeRest struct {
 	Transactions int    `json:"transactions"`
 }
 
+type PayeeMadeRow struct {
+	ScheduleID   *string       `json:"scheduleId"`
+	Name         string        `json:"name"`
+	Kind         string        `json:"kind"`
+	Received     string        `json:"received"`
+	Spent        string        `json:"spent"`
+	Transactions int           `json:"transactions"`
+	Months       *[]PayeeTally `json:"months,omitempty"`
+}
+
 type PayeeNoPayee struct {
-	ByHand     PayeeTally `json:"byHand"`
-	NoBankText PayeeTally `json:"noBankText"`
+	ByHand          PayeeTally     `json:"byHand"`
+	NoBankText      PayeeTally     `json:"noBankText"`
+	MadeByBooks     []PayeeMadeRow `json:"madeByBooks"`
+	MadeByBooksRest PayeeRest      `json:"madeByBooksRest"`
 }
 
 type PayeePlaces struct {
@@ -2975,6 +3055,7 @@ type PayeeTotalsInput struct {
 	ByMonth        *bool           `json:"byMonth,omitempty"`
 	Page           *int            `json:"page,omitempty"`
 	PageSize       *int            `json:"pageSize,omitempty"`
+	UnnamedPage    *int            `json:"unnamedPage,omitempty"`
 }
 
 type PayeeTotals struct {
@@ -2996,6 +3077,8 @@ type PayeeTotals struct {
 	PageSize             int                 `json:"pageSize"`
 	Unnamed              []PayeeUnnamedRow   `json:"unnamed"`
 	UnnamedCount         int                 `json:"unnamedCount"`
+	UnnamedPage          int                 `json:"unnamedPage"`
+	UnnamedPageSize      int                 `json:"unnamedPageSize"`
 	UnnamedRest          PayeeRest           `json:"unnamedRest"`
 	Ambiguous            []PayeeAmbiguousRow `json:"ambiguous"`
 	AmbiguousCount       int                 `json:"ambiguousCount"`
@@ -3008,12 +3091,13 @@ type PayeeTotals struct {
 }
 
 type PayeeSubject struct {
-	Kind    string      `json:"kind"`
-	PayeeID *string     `json:"payeeId,omitempty"`
-	Key     *string     `json:"key,omitempty"`
-	Text    *string     `json:"text,omitempty"`
-	Why     *string     `json:"why,omitempty"`
-	Payees  *[]PayeeRef `json:"payees,omitempty"`
+	Kind       string      `json:"kind"`
+	PayeeID    *string     `json:"payeeId,omitempty"`
+	Key        *string     `json:"key,omitempty"`
+	Text       *string     `json:"text,omitempty"`
+	Why        *string     `json:"why,omitempty"`
+	ScheduleID *string     `json:"scheduleId,omitempty"`
+	Payees     *[]PayeeRef `json:"payees,omitempty"`
 }
 
 type PayeeTransaction struct {
@@ -3035,6 +3119,7 @@ type PayeeGetInput struct {
 	Unnamed        *string   `json:"unnamed,omitempty"`
 	Ambiguous      *string   `json:"ambiguous,omitempty"`
 	NoPayee        *string   `json:"noPayee,omitempty"`
+	ScheduleID     *string   `json:"scheduleId,omitempty"`
 	AsOf           string    `json:"asOf"`
 	From           *string   `json:"from,omitempty"`
 	Revision       *string   `json:"revision,omitempty"`
@@ -5948,6 +6033,7 @@ type StripeRoleStatus struct {
 	AccountID *string    `json:"accountId"`
 	Code      *string    `json:"code"`
 	Problem   *string    `json:"problem"`
+	Removed   *bool      `json:"removed,omitempty"`
 }
 
 type StripeSettings struct {
@@ -5979,10 +6065,20 @@ type StripeConfigureResult struct {
 type StripeKey struct {
 	Present    bool    `json:"present"`
 	Source     *string `json:"source"`
+	Ending     *string `json:"ending,omitempty"`
 	Mode       *string `json:"mode"`
 	Restricted *bool   `json:"restricted"`
 	Problem    *string `json:"problem"`
 	Warning    *string `json:"warning"`
+}
+
+type StripeConnectKeyInput struct {
+	Key string `json:"key"`
+}
+
+type StripeConnectKeyResult struct {
+	Key     StripeKey         `json:"key"`
+	Account StripeAccountInfo `json:"account"`
 }
 
 type StripeAccountInfo struct {
@@ -6248,16 +6344,17 @@ type TaxWorksheetPart struct {
 }
 
 type TaxUnmappedAccount struct {
-	AccountID string  `json:"accountId"`
-	Code      string  `json:"code"`
-	Name      string  `json:"name"`
-	Role      string  `json:"role"`
-	Amount    string  `json:"amount"`
-	Reason    string  `json:"reason"`
-	TaxLine   *string `json:"taxLine"`
-	From      string  `json:"from"`
-	To        string  `json:"to"`
-	Postings  int     `json:"postings"`
+	AccountID     string  `json:"accountId"`
+	Code          string  `json:"code"`
+	Name          string  `json:"name"`
+	Role          string  `json:"role"`
+	Amount        string  `json:"amount"`
+	Reason        string  `json:"reason"`
+	TaxLine       *string `json:"taxLine"`
+	From          string  `json:"from"`
+	To            string  `json:"to"`
+	Postings      int     `json:"postings"`
+	SuggestedLine *string `json:"suggestedLine,omitempty"`
 }
 
 type TaxReconciliationRow struct {
@@ -6991,6 +7088,10 @@ func (c *Client) AccountsSetTags(ctx context.Context, input AccountSetTagsInput,
 	return typedCall[AccountSetTagsResult](ctx, c, "accounts.setTags", input, operationID)
 }
 
+func (c *Client) AccountsSetTaxLines(ctx context.Context, input AccountSetTaxLinesInput, operationID string) (AccountSetTaxLinesResult, error) {
+	return typedCall[AccountSetTaxLinesResult](ctx, c, "accounts.setTaxLines", input, operationID)
+}
+
 func (c *Client) AccountsTagHistory(ctx context.Context, input AccountTagHistoryInput, operationID string) (AccountTagHistory, error) {
 	return typedCall[AccountTagHistory](ctx, c, "accounts.tagHistory", input, operationID)
 }
@@ -7101,6 +7202,14 @@ func (c *Client) InboxCategorize(ctx context.Context, input InboxCategorizeInput
 
 func (c *Client) InboxAccept(ctx context.Context, input InboxAcceptInput, operationID string) (InboxActionReport, error) {
 	return typedCall[InboxActionReport](ctx, c, "inbox.accept", input, operationID)
+}
+
+func (c *Client) InboxFindMatches(ctx context.Context, input InboxFindMatchesInput, operationID string) (InboxMatchList, error) {
+	return typedCall[InboxMatchList](ctx, c, "inbox.findMatches", input, operationID)
+}
+
+func (c *Client) InboxMatch(ctx context.Context, input InboxMatchInput, operationID string) (InboxActionReport, error) {
+	return typedCall[InboxActionReport](ctx, c, "inbox.match", input, operationID)
 }
 
 func (c *Client) InboxExclude(ctx context.Context, input InboxExcludeInput, operationID string) (InboxActionReport, error) {
@@ -7533,6 +7642,10 @@ func (c *Client) ImportPreview(ctx context.Context, input ImportPreviewInput, op
 
 func (c *Client) ImportCommit(ctx context.Context, input ImportCommitInput, operationID string) (ImportCommitResult, error) {
 	return typedCall[ImportCommitResult](ctx, c, "import.commit", input, operationID)
+}
+
+func (c *Client) StripeConnectKey(ctx context.Context, input StripeConnectKeyInput, operationID string) (StripeConnectKeyResult, error) {
+	return typedCall[StripeConnectKeyResult](ctx, c, "stripe.connectKey", input, operationID)
 }
 
 func (c *Client) StripeConfigure(ctx context.Context, input StripeConfigureInput, operationID string) (StripeConfigureResult, error) {

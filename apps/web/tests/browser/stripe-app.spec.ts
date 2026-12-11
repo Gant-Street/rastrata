@@ -245,10 +245,18 @@ test("an owner connects Stripe with the button, the first reading books every pa
   test.setTimeout(120_000);
   const problems = await watch(page);
   const main = page.locator("#main");
-  // The account and its payouts, one block.
-  const block = page.locator("section.rt-stripeacct");
-  const rows = block.getByRole("list", { name: "Stripe payouts" }).getByRole("listitem");
-  const menu = page.getByRole("button", { name: "Actions for Stripe" });
+  // The connection on Settings, Stripe: one block, the account with its balance and where each kind of Stripe money goes.
+  const block = page.locator("section.rt-stripe-block");
+  // The account and its payouts, on Accounts, Stripe payouts.
+  const account = page.locator("section.rt-stripeacct");
+  const rows = account.getByRole("list", { name: "Stripe payouts" }).getByRole("listitem");
+  // The page's own menu, and not a row's ("Actions for Stripe balance", "Actions for Stripe fees").
+  const menu = main.getByRole("button", { name: "Actions for Stripe", exact: true });
+  /** The payouts are one menu away, in the menu of the Stripe balance's row. */
+  const viewPayouts = async () => {
+    await block.getByRole("button", { name: "Actions for Stripe balance" }).click();
+    await page.getByRole("menuitem", { name: "View payouts" }).click();
+  };
 
   await test.step("a person signs up and has a workspace with a book", async () => {
     await page.goto(`${base}/`);
@@ -269,8 +277,9 @@ test("an owner connects Stripe with the button, the first reading books every pa
     await page.goto(`${base}/settings/stripe`);
     await expect(main.getByRole("button", { name: "Connect Stripe", exact: true })).toBeVisible();
     await expect(main.getByText("Import your Stripe payouts automatically.")).toBeVisible();
-    // The title, the sentence and the button: nothing else is said, and nothing else can be pressed.
-    await expect(main.getByRole("heading")).toHaveCount(1);
+    // The title, the sentence and the button: nothing else is shown, and nothing else can be pressed. (The
+    // section's own heading is for screen readers only.)
+    await expect(main.getByRole("heading").and(page.locator(":not(.rt-sr-only)"))).toHaveCount(1);
     await expect(main.locator("p")).toHaveCount(1);
     await expect(main.getByRole("button")).toHaveCount(1);
     // Nobody can run a sync here, so nothing asks for one, and no key is asked for.
@@ -303,9 +312,12 @@ test("an owner connects Stripe with the button, the first reading books every pa
     // The reading finishes by itself: the block says when, and the books are read again. Nobody was asked to save anything first.
     await expect(block.getByText(/^Updated /)).toBeVisible({ timeout: 60_000 });
     await expect(main.getByText("New payouts sync automatically.")).toBeVisible();
-    // The connection is the account alone; its payouts are a page under Accounts, one button away.
-    await expect(rows).toHaveCount(0);
-    await block.getByRole("link", { name: "View payouts" }).click();
+    // The connection is the account alone; its payouts are a page under Accounts, one menu away.
+    await expect(account).toHaveCount(0);
+    // Nothing was asked: every kind of Stripe money has its account, and none says it is gone.
+    await expect(block.locator(".rt-bankacct-attention")).toHaveCount(0);
+    await expect(block.locator("[data-choosing]")).toHaveCount(0);
+    await viewPayouts();
     await expect(page).toHaveURL(`${base}/accounts/stripe`);
     await expect(page.getByRole("heading", { name: "Stripe payouts", level: 1 })).toBeVisible();
     await expect(rows).toHaveCount(6);
@@ -314,7 +326,7 @@ test("an owner connects Stripe with the button, the first reading books every pa
     await expect(rows.filter({ hasText: "Returned to Stripe" })).toHaveCount(1);
     // What works is not spoken of: no balance that agrees, no kind of data, nothing that needs the person.
     await expect(main).not.toContainText(/agree to the cent|live mode|Imported through/i);
-    await expect(block.locator(".rt-stripeacct-attention")).toHaveCount(0);
+    await expect(account.locator(".rt-stripeacct-attention")).toHaveCount(0);
     await expect(main.getByRole("heading", { name: "Accounts" })).toHaveCount(0);
     await scan(page, "Stripe, connected and read");
     await look(page, "3-connected");
@@ -322,7 +334,7 @@ test("an owner connects Stripe with the button, the first reading books every pa
 
   await test.step("reading again books nothing twice", async () => {
     await main.getByRole("button", { name: "Sync now", exact: true }).click();
-    await expect(block.getByText(/^Updated /)).toBeVisible({ timeout: 60_000 });
+    await expect(account.getByText(/^Updated /)).toBeVisible({ timeout: 60_000 });
     await expect(rows).toHaveCount(6);
   });
 
@@ -346,7 +358,8 @@ test("an owner connects Stripe with the button, the first reading books every pa
     await expect(block.getByText("Disconnected")).toBeVisible();
     // The way back is the page's button, and the payouts are in the books.
     await expect(main.getByRole("button", { name: "Connect Stripe", exact: true })).toBeVisible();
-    await block.getByRole("link", { name: "View payouts" }).click();
+    await viewPayouts();
+    await expect(page).toHaveURL(`${base}/accounts/stripe`);
     await expect(rows).toHaveCount(6);
     await page.goBack();
     await expect(block.getByText("Disconnected")).toBeVisible();

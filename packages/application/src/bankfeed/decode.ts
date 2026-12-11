@@ -54,7 +54,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
 export function decodeAccountSet(json: unknown, secrets: readonly string[] = []): Decoded {
-  if (!isRecord(json)) return { ok: false, problem: "The Bridge's answer was not a JSON object." };
+  if (!isRecord(json))
+    return { ok: false, problem: "SimpleFIN Bridge's answer was not a JSON object." };
   const text = (value: unknown, max: number): string => safeText(value, { max, secrets });
   const idOf = (value: unknown, max = 128): string | null =>
     typeof value === "string" && value.length >= 1 && value.length <= max ? value : null;
@@ -80,11 +81,11 @@ export function decodeAccountSet(json: unknown, secrets: readonly string[] = [])
 
   const listed = json.accounts;
   if (listed !== undefined && !Array.isArray(listed))
-    return { ok: false, problem: "The Bridge's list of accounts was not a list." };
+    return { ok: false, problem: "SimpleFIN Bridge's list of accounts was not a list." };
   if ((listed?.length ?? 0) > MAX_ACCOUNTS)
-    return { ok: false, problem: `The Bridge listed more than ${MAX_ACCOUNTS} accounts.` };
+    return { ok: false, problem: `SimpleFIN Bridge listed more than ${MAX_ACCOUNTS} accounts.` };
   if (listed === undefined && problems.length === 0)
-    return { ok: false, problem: "The Bridge's answer had no list of accounts." };
+    return { ok: false, problem: "SimpleFIN Bridge's answer had no list of accounts." };
 
   const accounts: BridgeAccount[] = [];
   const rejected: { index: number; reason: string }[] = [];

@@ -100,6 +100,22 @@ export interface TaxUnmappedView {
   readonly from: string;
   readonly to: string;
   readonly postings: number;
+  /** The line of this form the book suggests for it, from the account of the same name in the chart templates
+   * ("Insurance" to Schedule C line 15). Absent when nothing suggests one: the person chooses. */
+  readonly suggestedLine?: string | undefined;
+}
+
+/** A tax line chosen for an account on the worksheet, to be saved. */
+export interface TaxLineChoiceView {
+  readonly accountId: string;
+  readonly taxLine: string;
+}
+
+/** A line of the form an account can be given, as the worksheet's list of choices shows it. */
+export interface TaxLineOptionView {
+  readonly value: string;
+  readonly label: string;
+  readonly group?: string | undefined;
 }
 
 export interface TaxReconciliationView {

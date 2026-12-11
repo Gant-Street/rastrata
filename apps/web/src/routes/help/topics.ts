@@ -258,6 +258,13 @@ export const helpTopics: readonly HelpTopic[] = [
     group: "settings",
     only: "installed",
   },
+  {
+    id: "restore-a-backup",
+    file: "how-to/restore-a-backup.md",
+    title: "Restore a backup",
+    group: "settings",
+    only: "installed",
+  },
 ];
 
 /** The topic at an address for these readers, or nothing. */

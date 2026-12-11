@@ -18,10 +18,11 @@ const zeroTally = `{"received":"0.00","spent":"0.00","transactions":0}`
 
 var payeeTotalsJSON = `{"from":"2026-03-01","to":"2026-03-31","currency":"USD","basis":"cash","bookRevision":"9","payeesRevision":"1",` +
 	`"payeesHash":"` + taxHash + `","ledgerPopulationHash":"` + taxHash + `","populationHash":"` + taxHash + `","direction":"both",` +
-	`"rows":[],"rowCount":0,"page":1,"pageSize":100,"unnamed":[],"unnamedCount":0,` +
+	`"rows":[],"rowCount":0,"page":1,"pageSize":100,"unnamed":[],"unnamedCount":0,"unnamedPage":1,"unnamedPageSize":100,` +
 	`"unnamedRest":{"groups":0,"received":"0.00","spent":"0.00","transactions":0},"ambiguous":[],"ambiguousCount":0,` +
 	`"ambiguousRest":{"groups":0,"received":"0.00","spent":"0.00","transactions":0},` +
-	`"noPayee":{"byHand":` + zeroTally + `,"noBankText":` + zeroTally + `},"totals":` + zeroTally + `,` +
+	`"noPayee":{"byHand":` + zeroTally + `,"noBankText":` + zeroTally + `,"madeByBooks":[],` +
+	`"madeByBooksRest":{"groups":0,"received":"0.00","spent":"0.00","transactions":0}},"totals":` + zeroTally + `,` +
 	`"tieOut":{"profitLossIncome":"0.00","profitLossExpenses":"0.00","income":"0.00","expenses":"0.00",` +
 	`"places":{"payees":{"received":"0.00","spent":"0.00","transactions":0},"unnamed":{"received":"0.00","spent":"0.00","transactions":0},` +
 	`"ambiguous":{"received":"0.00","spent":"0.00","transactions":0},"noPayee":{"received":"0.00","spent":"0.00","transactions":0}},"matches":true},` +

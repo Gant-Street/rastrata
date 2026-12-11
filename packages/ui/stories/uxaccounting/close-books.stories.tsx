@@ -37,7 +37,6 @@ const LINKS: CloseLinks = {
   inbox: "/inbox",
   opening: "/opening",
   stripe: "/settings/stripe",
-  backups: "/settings/backups",
 };
 
 /** The drawn screen: eight transactions to review and one account to reconcile. */
@@ -116,6 +115,11 @@ type Preview = {
     look?: readonly string[];
     notes?: readonly CloseNote[];
     stopped?: string;
+    inOrder?: string;
+    blocked?: boolean;
+    blockedReason?: string;
+    /** Scheduled entries due: how many, and what they come to. */
+    due?: { count: number; amount: string; mayPost?: boolean };
   } | null;
   closed?: ClosedMonth[];
   year?: Partial<FiscalYearView>;
@@ -127,6 +131,7 @@ type Preview = {
 
 function Page(props: Preview) {
   const [said, setSaid] = createSignal("");
+  const [posting, setPosting] = createSignal(false);
   const year = () => ({ ...YEAR, ...props.year });
   const closed = () => props.closed ?? [];
   const yearNeeds = () =>
@@ -152,6 +157,24 @@ function Page(props: Preview) {
                   look={card().look}
                   notes={card().notes}
                   stopped={card().stopped}
+                  inOrder={card().inOrder}
+                  blocked={card().blocked}
+                  blockedReason={card().blockedReason}
+                  due={
+                    card().due
+                      ? {
+                          count: card().due?.count ?? 0,
+                          amount: card().due?.amount ?? "0.00",
+                          mayPost: card().due?.mayPost ?? true,
+                          posting: posting(),
+                          onPost: () => {
+                            setPosting(true);
+                            setSaid("Posting the scheduled entries in this preview.");
+                          },
+                          schedulesHref: "/schedules",
+                        }
+                      : null
+                  }
                   mayClose={props.mayClose}
                   onClose={() => setSaid(`Closing through ${card().label} in this preview.`)}
                   onRetry={() => setSaid("Checking again in this preview.")}
@@ -237,7 +260,8 @@ export const EverythingClosed: Story = {
   },
 };
 
-/** What the service says stands in the way, in the page's words: transactions, two accounts, Stripe, a backup. */
+/** What the service says stands in the way, in the page's words: transactions, two accounts and Stripe. Never a
+ * backup: closing never waits on one (rulings, 2026-12-10). */
 export const EveryKindOfThingLeft: Story = {
   args: {
     through: "Sep 30, 2026",
@@ -252,6 +276,67 @@ export const ReadyWithThingsToLookAt: Story = {
     through: "Sep 30, 2026",
     card: { label: "October 2026", look: closeLook(readyChecklist), notes: [holds] },
     closed: closedThrough(9),
+  },
+};
+
+/** The latest month cannot close yet, so the card is about the earliest open one, and says why in one line. What
+ * keeps it waiting sits right above the button and describes it. */
+export const FellBackToAnEarlierMonth: Story = {
+  args: {
+    card: {
+      label: "January 2026",
+      inOrder: "January",
+      left: [
+        {
+          id: "review",
+          text: "14 transactions to review.",
+          action: { label: "Review", name: "Review transactions", href: "/inbox" },
+        },
+        {
+          id: "reconcile-checking",
+          text: "Business checking is not reconciled through Jan 31, 2026.",
+          action: {
+            label: "Reconcile",
+            name: "Reconcile Business checking",
+            href: "/reconcile?account=checking",
+          },
+        },
+      ],
+      look: closeLook(readyChecklist),
+    },
+  },
+};
+
+/** Nothing is left, but the last change the page made is not confirmed yet: the button waits and says why beside it. */
+export const WaitingOnTheLastChange: Story = {
+  args: {
+    through: "Sep 30, 2026",
+    card: {
+      label: "October 2026",
+      blocked: true,
+      blockedReason: closeWords.lastChange,
+    },
+    closed: closedThrough(9),
+  },
+};
+
+/** Scheduled entries are due through the month: one line of the card with a quiet "Post them". Close stays the
+ * only main button on the page. */
+export const ScheduledEntriesDue: Story = {
+  args: {
+    through: "Sep 30, 2026",
+    card: { label: "October 2026", due: { count: 9, amount: "2100.00" } },
+    closed: closedThrough(9),
+  },
+};
+
+/** The same line for a person who may not post: it points at the schedules instead. */
+export const ScheduledEntriesDueForAMember: Story = {
+  args: {
+    through: "Sep 30, 2026",
+    card: { label: "October 2026", due: { count: 1, amount: "300.00", mayPost: false } },
+    closed: closedThrough(9),
+    mayClose: false,
   },
 };
 

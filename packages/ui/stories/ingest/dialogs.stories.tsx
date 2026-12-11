@@ -33,13 +33,14 @@ function DialogHarness(props: {
         {props.kind === "exclude" ? (
           <ReasonDialog
             open={open()}
-            title="Exclude 3 lines"
-            body="Say why. The reason stays with each line, and you can return them to review later."
-            confirm="Exclude 3 lines"
+            title="Exclude 3 transactions"
+            body="They stay in the list of excluded transactions, and you can return them to review later."
+            confirm="Exclude 3 transactions"
+            fallback="Excluded"
             quick={[
               "Personal expense",
               "Not this business",
-              "Duplicate of another line",
+              "Duplicate of another transaction",
               "Handled elsewhere",
             ]}
             {...(props.scope ? { scope: props.scope } : {})}
@@ -49,9 +50,11 @@ function DialogHarness(props: {
         ) : props.kind === "restore" ? (
           <ReasonDialog
             open={open()}
-            title="Return 2 lines to review"
-            body="Excluded lines come back as waiting. A line with a draft loses the draft and starts again."
-            confirm="Return 2 lines"
+            title="Return 2 transactions to review"
+            body="Excluded transactions come back as waiting. One with a draft loses the draft and starts again."
+            confirm="Return 2 transactions"
+            hint="Optional. For example: this was a business expense after all."
+            fallback="Returned to review"
             onConfirm={close}
             onClose={close}
           />
@@ -105,7 +108,7 @@ export const ExcludeEverythingMatching: DialogStory = {
   args: {
     kind: "exclude",
     scope:
-      "This applies to all 1,621 lines matching the current filter, in steps, and stops if the list changes.",
+      "This changes all 1,621 transactions that match your search and filters. It stops if the list changes.",
   },
 };
 export const ReturnToReview: DialogStory = { args: { kind: "restore" } };
@@ -113,7 +116,7 @@ export const CategorizeMany: DialogStory = {
   args: {
     kind: "categorize",
     scope:
-      "This applies to all 1,621 lines matching the current filter, in steps, and stops if the list changes.",
+      "This changes all 1,621 transactions that match your search and filters. It stops if the list changes.",
   },
 };
 export const PostConfirmation: DialogStory = { args: { kind: "post" } };

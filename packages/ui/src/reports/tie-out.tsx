@@ -20,10 +20,15 @@ export function TieOut(props: {
   difference: string;
   /** What the check proves, in a sentence: "Equals the cash on the balance sheet." */
   note?: string | undefined;
-  /** The words of the result, for a check that is not a balance ("Adds up.", "Does not add up"). Left
-   * out, the check says it balances. */
+  /** The words of the result, for a check that is not a balance ("Adds up.", "Does not add up", and what
+   * goes before the difference, "Off by"). Left out, the check says it balances. */
   result?:
-    | { readonly holds: string; readonly broken: string; readonly brokenBody: string }
+    | {
+        readonly holds: string;
+        readonly broken: string;
+        readonly brokenBody: string;
+        readonly offBy?: string | undefined;
+      }
     | undefined;
 }) {
   const ui = useUi();
@@ -35,6 +40,7 @@ export function TieOut(props: {
           balanced: props.result.holds,
           notBalanced: props.result.broken,
           notBalancedBody: props.result.brokenBody,
+          difference: props.result.offBy ?? standard().difference,
         }
       : standard();
   const balanced = () => props.difference === "0.00";
@@ -76,7 +82,7 @@ export function TieOut(props: {
           <>
             <p class="rt-tie-result">
               <Status tone="problem">
-                {t().notBalanced} — {t().difference} <Amount value={props.difference} />
+                {t().notBalanced}. {t().difference} <Amount value={props.difference} />
               </Status>
             </p>
             <p role="alert" class="rt-error-text">

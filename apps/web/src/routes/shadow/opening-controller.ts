@@ -1,10 +1,17 @@
 import type { ApplicationInputs, ApplicationOutputs } from "@rastrata/application/client-contracts";
 import type { OpeningScreenProps } from "@rastrata/ui";
-import { formatFiguresInText, formatMoney as readable, shadowWords as words } from "@rastrata/ui";
+import {
+  formatFiguresInText,
+  formatMoney as readable,
+  moneySum,
+  shadowWords as words,
+  shiftDate,
+} from "@rastrata/ui";
 import { batch, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js";
 import { ApplicationRequestError, type BrowserApplicationClient } from "../../application-client";
-import { createLoader } from "../../loader.ts";
+import { createKeyedLoader, createLoader } from "../../loader.ts";
 import { lanes } from "../registry";
+import { createReverseController } from "../reverse";
 import { isNoBook } from "./no-book";
 import { type OpeningHandoff, takeHandoff } from "./handoff";
 import {
@@ -39,11 +46,17 @@ const MAX_FILE_CHARACTERS = 100_000;
 type Review = ApplicationOutputs["opening.review"];
 type Plan = ApplicationOutputs["opening.plan"];
 type State = ApplicationOutputs["cutover.get"];
+type Entry = ApplicationOutputs["journal.get"];
+
+/** What the review says that saving the start date settles: the press that reviews saves it first. */
+const SETTLED_BY_SAVING = new Set(["cutover_not_set", "cutover_differs", "date_after_calendar"]);
 
 const messageOf = (cause: unknown, fallback: string): string =>
   cause instanceof Error && cause.message ? cause.message : fallback;
 const isUncertain = (cause: unknown): boolean =>
   cause instanceof ApplicationRequestError && cause.uncertain;
+const codeOf = (cause: unknown): string | undefined =>
+  cause instanceof ApplicationRequestError ? cause.code : undefined;
 const isDate = (value: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(value);
 /** The amounts of a review as the table shows them: through the shared formatter. */
 const shownValues = (review: Review): Record<string, string> =>
@@ -68,7 +81,6 @@ export function createOpeningController(client: BrowserApplicationClient) {
   const [chosen, setChosen] = createSignal<ReadonlySet<string>>(new Set());
   const [preview, setPreview] = createSignal<State | null>(null);
   const [previewing, setPreviewing] = createSignal(false);
-  const [recording, setRecording] = createSignal(false);
   const [recordError, setRecordError] = createSignal("");
   let seeded = false;
   createEffect(() => {
@@ -166,20 +178,22 @@ export function createOpeningController(client: BrowserApplicationClient) {
   const sections = createMemo(() =>
     entrySections(chart(), values(), offsetId(), showProfitLoss(), sectionText),
   );
-  const offsetNeeded = createMemo(() => offsetFor(chart(), offsetId()).problem);
+  // The chart names no account for opening balances, so the person chooses one. Said by the chart, not by the
+  // choice: the question stays on the page once it is answered, so the answer can be changed.
+  const offsetAsked = createMemo(() => offsetFor(chart(), "").problem);
 
-  // ---- Step three ----
+  // ---- The review ----
   const input = createMemo((): ApplicationInputs["opening.review"] => ({
     cutoverDate: date(),
     balances: balancesInput(chart(), values(), offsetId()),
     ...(offsetId() ? { offsetAccountId: offsetId() } : {}),
   }));
-  const key = createMemo(() => JSON.stringify(input()));
+  // A review belongs to the balances and to the accounts the date is saved for.
+  const key = createMemo(() => JSON.stringify([input(), [...chosen()].sort()]));
   const [review, setReview] = createSignal<Review | null>(null);
   const [reviewKey, setReviewKey] = createSignal("");
   const [reviewing, setReviewing] = createSignal(false);
   const [plan, setPlan] = createSignal<Plan | null>(null);
-  const [preparing, setPreparing] = createSignal(false);
   const [posting, setPosting] = createSignal(false);
   const [postError, setPostError] = createSignal("");
   // The entry was posted from this screen just now, as opposed to found already posted.
@@ -211,15 +225,9 @@ export function createOpeningController(client: BrowserApplicationClient) {
     setPreview(null);
   };
 
-  async function record() {
-    if (recording()) return;
-    if (!isDate(date())) {
-      setDateError(words.dateNeeded);
-      return;
-    }
-    setDateError("");
-    setRecordError("");
-    setRecording(true);
+  /** Save the start date with the accounts it is for, unless it is saved already. */
+  async function saveDate(): Promise<boolean> {
+    if (unchanged() || state()?.locked) return true;
     try {
       await client.write(
         "cutover.set",
@@ -228,51 +236,57 @@ export function createOpeningController(client: BrowserApplicationClient) {
       );
       seeded = true;
       await reload();
+      return true;
     } catch (cause) {
       if (!isUncertain(cause)) setRecordError(messageOf(cause, words.recordFailed));
-    } finally {
-      syncPending();
-      setRecording(false);
+      return false;
     }
   }
 
+  /** The one review. It reads what the balances would make, and stops there when something in them is
+   * wrong; otherwise it saves the start date, when that is not saved yet, and prepares the exact entry
+   * the ledger will post. Nothing is posted: that waits for Post, which commits this plan. */
   async function runReview() {
     if (reviewing()) return;
+    if (!isDate(date())) {
+      setDateError(words.dateNeeded);
+      return;
+    }
     setReviewing(true);
     setPageError("");
+    setRecordError("");
+    setPostError("");
     const mine = key();
-    try {
-      const result = await client.read("opening.review", input());
+    const show = (result: Review, prepared: Plan | null) =>
       batch(() => {
         setReview(result);
+        setPlan(prepared);
         setReviewKey(mine);
-        setPlan(null);
-        setPostError("");
       });
-    } catch (cause) {
-      setPageError(messageOf(cause, "The entry could not be reviewed."));
-    } finally {
-      setReviewing(false);
-    }
-  }
-
-  async function prepare() {
-    if (preparing() || stale()) return;
-    setPreparing(true);
-    setPageError("");
-    setPostError("");
     try {
-      const result = await client.write("opening.plan", input(), PLAN_WORKFLOW);
-      batch(() => {
-        setPlan(result);
-        setReview(result.review);
-        setReviewKey(key());
-      });
+      const checked = await client.read("opening.review", input());
+      const wrong = checked.issues.some(
+        (issue) => issue.severity === "error" && !SETTLED_BY_SAVING.has(issue.code),
+      );
+      if (wrong) {
+        show(checked, null);
+        return;
+      }
+      if (!(await saveDate())) return;
+      try {
+        const prepared = await client.write("opening.plan", input(), PLAN_WORKFLOW);
+        show(prepared.review, prepared);
+      } catch (cause) {
+        // Something changed between the two requests: the review says what.
+        if (codeOf(cause) === "opening_invalid")
+          show(await client.read("opening.review", input()), null);
+        else throw cause;
+      }
     } catch (cause) {
-      if (!isUncertain(cause)) setPageError(messageOf(cause, "The entry could not be prepared."));
+      if (!isUncertain(cause)) setPageError(messageOf(cause, words.reviewFailed));
     } finally {
       syncPending();
-      setPreparing(false);
+      setReviewing(false);
     }
   }
 
@@ -294,10 +308,7 @@ export function createOpeningController(client: BrowserApplicationClient) {
           setJustPosted(true);
         });
         await reload();
-      } else
-        setPostError(
-          receipt.diagnostics.join("; ") || "The ledger refused the entry. Prepare it again.",
-        );
+      } else setPostError(receipt.diagnostics.join("; ") || words.postRefusedAgain);
     } catch (cause) {
       if (!isUncertain(cause)) setPostError(messageOf(cause, "The entry could not be posted."));
     } finally {
@@ -438,6 +449,72 @@ export function createOpeningController(client: BrowserApplicationClient) {
     void applyHandoff(brought, loaded.cutover?.cutoverDate ?? null);
   });
 
+  // ---- Once posted ----
+  // The entry the books hold, so the page shows the balances it carries.
+  const postedId = createMemo(() => {
+    const opening = state()?.opening;
+    return opening?.status === "posted" ? opening.journalId : undefined;
+  });
+  const posted = createKeyedLoader(postedId, (journalId) =>
+    client.read("journal.get", { journalId }),
+  );
+  const postedView = (entry: Entry) => {
+    const named = offsetFor(chart(), "").account?.id;
+    return {
+      date: entry.date,
+      currency: entry.currency,
+      lines: entry.lines.map((line) => ({
+        code: line.code ?? "",
+        name: line.name ?? line.account,
+        debit: line.debit,
+        credit: line.credit,
+        ...(line.accountId === named ? { offset: true } : {}),
+      })),
+      debit: moneySum(entry.lines.map((line) => line.debit)),
+      credit: moneySum(entry.lines.map((line) => line.credit)),
+      balanced: true,
+    };
+  };
+  // Reversing it is the books' own reversal, with its dialog: a date, a reason, and the plan it commits.
+  const reverse = createReverseController({
+    periods: calendar.value,
+    lookup: (journalId) => {
+      const entry = posted.value();
+      return entry && entry.id === journalId ? reverseTarget(entry) : undefined;
+    },
+    onReversed: async () => {
+      batch(() => {
+        setJustPosted(false);
+        setValues({});
+        setReview(null);
+        setPlan(null);
+      });
+      await Promise.all([reload(), calendar.reload()]);
+    },
+  });
+  const reverseTarget = (entry: Entry) => ({
+    id: entry.id,
+    label: words.openingEntry,
+    description: entry.narration,
+    date: entry.date,
+    amount: moneySum(entry.lines.map((line) => line.debit)),
+  });
+
+  /** A warning the person acts on comes with the way to act: the entries dated before the start date. */
+  const withActions = (issues: ReturnType<typeof issueViews>) =>
+    issues.map((issue) => {
+      const first = calendar.value()?.calendar.firstDate;
+      return issue.code === "journals_before_cutover" && first && isDate(date())
+        ? {
+            ...issue,
+            action: {
+              label: words.showEarlier,
+              href: `/journal?from=${first}&to=${shiftDate(date(), -1)}`,
+            },
+          }
+        : issue;
+    });
+
   const routes = () => lanes.flatMap((lane) => lane.routes);
   const hasRoute = (path: string) => routes().some((route) => route.path === path);
   const nextSteps = createMemo(() =>
@@ -457,6 +534,7 @@ export function createOpeningController(client: BrowserApplicationClient) {
     const opening = loaded?.opening;
     const reviewed = review();
     const prepared = plan();
+    const entry = posted.value();
     return {
       state: failed ? "error" : loaded && accounts.value() ? "ready" : "loading",
       noBook: isNoBook(cutoverRead.error(), accounts.error()),
@@ -473,6 +551,11 @@ export function createOpeningController(client: BrowserApplicationClient) {
         ...(opening?.journalId
           ? { entryHref: `/journal/${encodeURIComponent(opening.journalId)}` }
           : {}),
+        ...(entry && entry.id === postedId() ? { entry: postedView(entry) } : {}),
+        // An entry made by hand is reversed from its own page, as any other entry is.
+        ...(entry && entry.id === postedId() && !opening?.byHand
+          ? { onReverse: () => reverse.begin(reverseTarget(entry)) }
+          : {}),
       },
       cutover: {
         date: date(),
@@ -480,10 +563,9 @@ export function createOpeningController(client: BrowserApplicationClient) {
         accounts: statementRows(),
         sources: current ? sourceViews(current) : [],
         previewing: previewing(),
+        firstDay: calendar.value()?.calendar.firstDate,
         recorded: recorded(),
         locked: loaded?.locked ?? false,
-        unchanged: unchanged(),
-        pending: recording(),
         error: recordError() || undefined,
         // The notice that the date is fixed says what the service's note says: once, not twice.
         notes: loaded?.locked
@@ -501,7 +583,6 @@ export function createOpeningController(client: BrowserApplicationClient) {
           else next.delete(id);
           setChosen(next);
         },
-        onSubmit: () => void record(),
       },
       balances: {
         sections: sections(),
@@ -510,7 +591,7 @@ export function createOpeningController(client: BrowserApplicationClient) {
         offset: figures().offset,
         offsetChoices: offsetChoices(chart()),
         offsetValue: offsetId(),
-        offsetRequired: offsetNeeded(),
+        offsetRequired: offsetAsked(),
         file: file(),
         problems: figures().problems,
         anyEntered: figures().anyEntered,
@@ -536,20 +617,28 @@ export function createOpeningController(client: BrowserApplicationClient) {
       review: {
         stage: reviewing() ? "reviewing" : reviewed ? "reviewed" : "none",
         stale: stale(),
-        entry: reviewed ? entryView(reviewed) : null,
-        issues: reviewed ? issueViews(reviewed.issues, fieldIds(sections())) : [],
-        valid: reviewed?.valid ?? false,
-        onReview: () => void runReview(),
-      },
-      plan: {
-        stage: preparing() ? "preparing" : prepared ? "prepared" : "none",
+        // The entry is the one the plan will post: there is none until the plan is prepared.
         entry: prepared ? entryView(prepared.review) : null,
+        issues: [
+          // What saving the start date settles is not said: the press that reviews saves it.
+          ...(reviewed
+            ? withActions(
+                issueViews(
+                  reviewed.issues.filter((issue) => !SETTLED_BY_SAVING.has(issue.code)),
+                  fieldIds(sections()),
+                ),
+              )
+            : []),
+          ...(prepared?.plan.warnings ?? []).map((warning) => ({
+            severity: "warning" as const,
+            message: formatFiguresInText(warning.message),
+          })),
+        ],
         valid: prepared?.plan.valid ?? false,
-        revision: prepared?.plan.bookRevision ?? "",
-        hash: prepared?.plan.planHash ?? "",
-        warnings: (prepared?.plan.warnings ?? []).map((warning) => warning.message),
-        problems: (prepared?.plan.problems ?? []).map((problem) => problem.message),
-        onPrepare: () => void prepare(),
+        problems: (prepared?.plan.problems ?? []).map((problem) =>
+          formatFiguresInText(problem.message),
+        ),
+        onReview: () => void runReview(),
       },
       error: pageError() || undefined,
       post: {
@@ -561,5 +650,5 @@ export function createOpeningController(client: BrowserApplicationClient) {
       nextSteps: nextSteps(),
     };
   });
-  return { props };
+  return { props, reverse };
 }

@@ -42,7 +42,7 @@ func init() {
 	Register(Command{Name: "bankfeed unlink", Local: true, Summary: "Bank feed: stop reading a Bridge account; its imported lines stay --account ID", Run: runBankfeedUnlink})
 	Register(Command{Name: "bankfeed sync", Local: true, Summary: "Bank feed: read new posted transactions of the linked accounts into the Inbox until caught up; stops when the day's request budget is spent [--once] [--budget-seconds N] [--account ID]", Run: runBankfeedSync})
 	Register(Command{Name: "bankfeed status", Local: true, Summary: "Bank feed: connected or not (never the access URL), accounts and links, the last syncs, what needs you, requests used against the limit, feed balances [--books false]", Run: runBankfeedStatus})
-	Register(Command{Name: "bankfeed settings", Local: true, Summary: "Bank feed: the optional daily sync inside the installed service (off by default) [--daily true|false] [--at HH:MM]", Run: runBankfeedSettings})
+	Register(Command{Name: "bankfeed settings", Local: true, Summary: "Bank feed: the daily sync inside the installed service (on for a new connection) [--daily true|false] [--at HH:MM]", Run: runBankfeedSettings})
 	Register(Command{Name: "bankfeed disconnect", Local: true, Summary: "Bank feed: delete the access URL file (imported lines, links and cursors are kept) --yes", Run: runBankfeedDisconnect})
 }
 

@@ -41,17 +41,22 @@ Paste the key and press **Return**. The CLI sends the key only to Stripe's API d
 
 > **Caution:** Never paste a Stripe API key into an agent chat or commit it to a repository. Set `RASTRATA_STRIPE_KEY` in your shell before launching your agent.
 
-## 3. Configure account mapping
+## 3. Set the time zone and first day, if you need to
 
-Map Stripe's reporting roles (Sales, Stripe fees, Refunds, Chargebacks, Sales tax payable, Payouts in transit, Stripe balance, and optional adjustments) and set your sync start date:
+Nothing about accounts needs choosing first. The pull books each kind of Stripe money to the account
+your chart names for it, and where your chart has none it makes one with a plain name (Stripe, Stripe
+sales, Stripe fees, Stripe payouts on the way, and Sales tax collected, Disputes or Other Stripe
+adjustments when a payout first needs one). Refunds are booked against sales unless you choose an
+account for them.
+
+If your Stripe dashboard reports in another time zone, or you want to start on another day, set them
+before the first pull:
 
 ```sh
 rastrata stripe configure --time-zone America/Denver --sync-from 2026-01-01
 ```
-
-If your chart uses the online business template, these roles resolve automatically. `--sync-from` cannot be changed after your first sync.
 <!-- help: skip -->
-For custom account mapping options, see [Connect Stripe](connect-stripe.md#3-choose-the-accounts).
+To change where a kind of Stripe money goes, see [Connect Stripe](connect-stripe.md#4-change-where-stripe-goes).
 <!-- help: end -->
 
 ## 4. Pull payouts
@@ -89,7 +94,7 @@ Open **Transactions → For review** to accept and post verified payouts ([Revie
 | Error code | Resolution |
 | --- | --- |
 | `stripe_key_unusable` | Key is missing, uses `sk_` instead of `rk_live_`, or is a test key without `--test-mode=true`. |
-| `stripe_not_configured` | One or more required accounts are unmapped. Run `rastrata stripe configure`. |
+| `stripe_account_removed` | An account Stripe used was closed or deleted. Choose where that money goes with `rastrata stripe configure --map`. |
 | `stripe_permission_denied` | Add **Read** access for the named permission in the Stripe Dashboard, or pass `--sales-tax none`. |
 | `stripe_account_changed` | The key belongs to a different Stripe account than the one linked to these books. |
 | `permission_denied` | Your CLI token needs at least `draft` permissions. |

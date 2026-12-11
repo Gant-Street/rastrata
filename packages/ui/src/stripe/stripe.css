@@ -12,7 +12,7 @@
   margin-bottom: 0;
 }
 
-/* Before anything is connected: one sentence and the button. */
+/* Before anything is connected: one sentence and the button. Connecting by key adds the steps between them. */
 .rt-stripe-empty {
   display: grid;
   justify-items: start;
@@ -52,6 +52,77 @@
   max-width: 44rem;
   margin: 0;
   padding-inline-start: 1.25rem;
+}
+
+/* The key: the field, then Connect and the way to Stripe's keys side by side. */
+.rt-stripe-key {
+  display: grid;
+  gap: 1rem;
+  width: 100%;
+  max-width: 30rem;
+}
+
+/* ---- Connected: Stripe drawn as a bank on Banks and cards (banks.css), with its fold ------------- */
+
+.rt-stripe-mark svg {
+  display: block;
+}
+
+.rt-stripe-block-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 0.875rem;
+  margin: 0;
+  color: var(--rt-muted);
+  font-size: 0.8125rem;
+}
+
+.rt-stripe-block-sub:empty {
+  display: none;
+}
+
+/* Something to know that is not wrong: grey, and said once. */
+.rt-stripe-block-quiet {
+  margin: 0.25rem 0 0;
+  color: var(--rt-muted);
+  font-size: 0.8125rem;
+}
+
+.rt-stripe-block-progress {
+  margin: 0;
+  padding: 0.75rem clamp(1rem, 2vw, 1.25rem);
+  border-top: 1px solid var(--rt-divider);
+  color: var(--rt-muted);
+  font-size: 0.875rem;
+}
+
+/* Where each kind of Stripe money goes: a quiet fold under the row, its rows in the bank's columns. */
+.rt-stripe-books {
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-stripe-books > summary {
+  padding: 0.75rem clamp(1rem, 2vw, 1.25rem);
+  color: var(--rt-muted);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.rt-stripe-books > summary:hover {
+  color: var(--rt-ink);
+}
+
+.rt-stripe-books[open] > summary {
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-stripe-books .rt-bankacct-account strong {
+  font-weight: 500;
+}
+
+/* A change that is not a question has no orange cell, so its words start at the edge. */
+.rt-bankacct-pick[data-quiet] .rt-bankacct-hint {
+  padding-inline-start: 0;
 }
 
 /* The account: an elevated paper sheet, its top rule orange when it needs the person. */
@@ -207,9 +278,7 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
-.rt-stripeacct-progress,
-/* The connection alone: the way to its payouts, under the account. */
-.rt-stripeacct-foot {
+.rt-stripeacct-progress {
   padding: 0.9375rem clamp(1rem, 2vw, 1.25rem);
   border-top: 1px solid var(--rt-divider);
 }
@@ -327,8 +396,16 @@
     grid-area: status;
     font-size: 0.8125rem;
   }
-  .rt-stripe-empty .rt-button {
+  .rt-stripe-empty > .rt-button,
+  .rt-stripe-key .rt-bankacct-buttons > .rt-button {
     width: 100%;
+  }
+  /* A change that is not a question takes the whole width, with Save and Cancel under it. */
+  .rt-bankacct-pick[data-quiet] .rt-bankacct-select {
+    flex-basis: 100%;
+  }
+  .rt-bankacct-pick[data-quiet] .rt-button {
+    margin-inline-start: 0;
   }
 }
 
@@ -357,25 +434,6 @@
   text-transform: uppercase;
   color: var(--rt-muted);
   white-space: nowrap;
-}
-
-/* Why a role that is needed has no account: the cell and the words. A role that is settled says nothing here. */
-.rt-stripe-role-status {
-  display: flex;
-  gap: 0.5625rem;
-  align-items: baseline;
-  margin: var(--rt-space-1) 0 0;
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-
-.rt-stripe-role-status:empty {
-  display: none;
-}
-
-.rt-stripe-role-status .rt-cell {
-  align-self: flex-start;
-  margin-top: 0.4375rem;
 }
 
 .rt-stripe-tax {

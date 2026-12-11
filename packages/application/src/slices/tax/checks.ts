@@ -293,8 +293,8 @@ export async function taxChecks(
           key: "unmapped",
           status: "attention",
           title: "Tax lines",
-          detail: `${accounts} ${plural(accounts, "account has", "accounts have")} activity and no line from ${worksheet.form.name} (income ${worksheet.unmappedIncome}, expenses ${worksheet.unmappedExpenses}). They are listed as not mapped on the worksheet.`,
-          href: "/accounts",
+          detail: `${accounts} ${plural(accounts, "account has", "accounts have")} no tax line yet.`,
+          href: "/tax?tab=worksheet",
           count: accounts,
         },
   );

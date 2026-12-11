@@ -129,26 +129,54 @@
   border-top: 1px solid var(--rt-divider);
 }
 
-.rt-rampacct-binding {
-  display: grid;
-  justify-items: start;
-  gap: 0.75rem;
-}
-
-.rt-rampacct-binding > .rt-field {
-  width: 100%;
-  max-width: 24rem;
-}
-
+/* Where Ramp goes in the books and what waits for review, as a bank's row says it: small grey labels over the facts. */
 .rt-rampacct-facts {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
+  gap: 0.75rem 3rem;
   margin: 0;
-  font-size: 0.875rem;
+}
+
+.rt-rampacct-facts dt {
   color: var(--rt-muted);
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+}
+
+.rt-rampacct-facts dd {
+  margin: 0.25rem 0 0;
+}
+
+.rt-rampacct-muted {
+  color: var(--rt-muted);
+}
+
+.rt-rampacct-dateline {
+  color: var(--rt-muted);
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+}
+
+/* The one question, in the place of the fact it settles: the orange cell, the choice and Save. */
+.rt-rampacct-choose {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem 0.75rem;
+  max-width: 36rem;
+}
+
+.rt-rampacct-choose > .rt-cell {
+  align-self: end;
+  margin-block-end: calc((2.5rem - 0.5625rem) / 2);
+}
+
+.rt-rampacct-choose .rt-rampacct-select {
+  flex: 1 1 16rem;
+  min-width: 0;
+  max-width: none;
 }
 
 .rt-ramp-start-dialog {

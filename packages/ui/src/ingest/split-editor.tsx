@@ -1,67 +1,20 @@
-import { createMemo, For, Show } from "solid-js";
+import { createMemo, createUniqueId, For, Show } from "solid-js";
+import { FieldError } from "../field";
 import { AccountPicker } from "../kit/account-picker";
 import { Button } from "../button";
 import { Plus, X } from "../icons";
 import { TextField } from "../text-field";
-import { parseAmount } from "./cents";
+import { checkSplit, partFault, type SplitPart, splitSaid } from "./split-check";
 import type { AccountOption } from "./types";
 import { words } from "./words";
-import { centsToMoney, formatMoney, moneyToCents } from "../format";
+import { formatMoney, moneyToCents } from "../format";
 
-export interface SplitPart {
-  readonly accountId: string;
-  /** As typed. Read with `parseAmount`: never converted to a number. */
-  readonly amount: string;
-}
-
-export type SplitCheck =
-  | { readonly ok: true }
-  | {
-      readonly ok: false;
-      readonly problem: "amount" | "account" | "over" | "under";
-      readonly message: string;
-    };
-
-/** Whether the parts add up to the line exactly. Every amount is read as whole cents; a third
- * decimal is refused, not rounded. `left` is what is still to assign (negative when over). */
-export function checkSplit(
-  total: string,
-  parts: readonly SplitPart[],
-): SplitCheck & { readonly left: string } {
-  const whole = moneyToCents(total);
-  let sum = 0n;
-  let bad = false;
-  let missing = false;
-  for (const part of parts) {
-    const cents = parseAmount(part.amount);
-    if (cents === null || cents <= 0n) bad = true;
-    else sum += cents;
-    if (part.accountId === "") missing = true;
-  }
-  const left = whole - sum;
-  const shown = centsToMoney(left);
-  if (bad) return { ok: false, problem: "amount", message: words.splitBad, left: shown };
-  if (missing)
-    return { ok: false, problem: "account", message: words.splitNeedAccount, left: shown };
-  if (left < 0n)
-    return {
-      ok: false,
-      problem: "over",
-      message: words.splitOver(formatMoney(centsToMoney(-left))),
-      left: shown,
-    };
-  if (left > 0n)
-    return {
-      ok: false,
-      problem: "under",
-      message: words.splitUnder(formatMoney(shown)),
-      left: shown,
-    };
-  return { ok: true, left: shown };
-}
+export { checkSplit, partFault, type SplitCheck, type SplitPart, splitSaid } from "./split-check";
 
 /** Divide one line between accounts. The remaining amount is shown to the cent as the parts change,
- * and "Create draft entry" is possible only when it is exactly 0.00. */
+ * and "Create draft entry" is possible only when it is exactly 0.00. Nothing is said to be wrong before
+ * it is typed: an amount that cannot be read is marked on its own field, and a part with no amount yet
+ * offers to take what is left. */
 export function SplitEditor(props: {
   /** The line's amount without a sign, "100.00". */
   total: string;
@@ -74,6 +27,17 @@ export function SplitEditor(props: {
   onCreate?: ((typed: string, chosen: (accountId: string) => void) => void) | undefined;
 }) {
   const check = createMemo(() => checkSplit(props.total, props.parts));
+  const said = createMemo(() => splitSaid(props.total, props.parts));
+  /** What is left to assign, when it is more than nothing and every amount typed can be read: what a
+   * part with no amount can take. */
+  const rest = () =>
+    moneyToCents(check().left) > 0n &&
+    props.parts.some((part) => part.amount.trim() !== "") &&
+    props.parts.every((part) => partFault(part.amount) === undefined)
+      ? check().left
+      : undefined;
+  const uid = createUniqueId();
+  const faultId = (index: number) => `${uid}-fault-${index}`;
   const set = (index: number, patch: Partial<SplitPart>) =>
     props.onChange(props.parts.map((part, at) => (at === index ? { ...part, ...patch } : part)));
   return (
@@ -107,6 +71,8 @@ export function SplitEditor(props: {
                 placeholder="0.00"
                 class="rt-inbox-split-amount"
                 value={part.amount}
+                aria-invalid={partFault(part.amount) ? true : undefined}
+                aria-describedby={partFault(part.amount) ? faultId(index()) : undefined}
                 onInput={(event) => set(index(), { amount: event.currentTarget.value })}
               />
               <Show when={props.parts.length > 2}>
@@ -118,6 +84,25 @@ export function SplitEditor(props: {
                   icon={<X aria-hidden="true" />}
                   onClick={() => props.onChange(props.parts.filter((_, at) => at !== index()))}
                 />
+              </Show>
+              <Show when={partFault(part.amount)}>
+                {(fault) => (
+                  <div class="rt-inbox-split-fault">
+                    <FieldError id={faultId(index())}>{fault()}</FieldError>
+                  </div>
+                )}
+              </Show>
+              <Show when={part.amount.trim() === "" ? rest() : undefined}>
+                {(left) => (
+                  <Button
+                    class="rt-inbox-split-rest"
+                    variant="quiet"
+                    size="sm"
+                    label={words.splitRest}
+                    aria-label={words.splitRestFor(index() + 1, formatMoney(left()))}
+                    onClick={() => set(index(), { amount: left() })}
+                  />
+                )}
               </Show>
             </li>
           )}
@@ -135,13 +120,11 @@ export function SplitEditor(props: {
         <p class="rt-inbox-split-left" role="status" data-balanced={check().ok ? "" : undefined}>
           <span>{words.leftToAssign}</span>{" "}
           <strong class="rt-inbox-amount">{formatMoney(check().left)}</strong>
-          <span class="rt-sr-only">
-            {check().ok ? words.splitBalanced : (check() as { message: string }).message}
-          </span>
+          <span class="rt-sr-only">{check().ok ? words.splitBalanced : (said() ?? "")}</span>
         </p>
       </div>
-      <Show when={!check().ok}>
-        <p class="rt-hint rt-inbox-split-message">{(check() as { message: string }).message}</p>
+      <Show when={said()}>
+        {(message) => <p class="rt-hint rt-inbox-split-message">{message()}</p>}
       </Show>
     </fieldset>
   );

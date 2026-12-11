@@ -64,6 +64,12 @@ A book that starts part-way needs two facts: the day the books start (the start 
 account held at the end of the day before. Record the day first: it becomes the start date of every
 statement source, so transactions dated before it are set aside, visibly, instead of imported.
 
+In the app, open **Settings → Import** and choose **Start from a date**. Type the start date and each
+account's balance at the end of the day before, then press **Review the entry**: it saves the start date and
+shows the one entry the balances make, exactly as it will be posted. Read it, and press **Post opening
+balances**. Nothing is posted before that second press. If you find a mistake after posting, choose **Reverse
+and start again** from the page's menu. From the terminal it is:
+
 ```sh
 rastrata cutover set --date 2026-03-01
 rastrata opening review --date 2026-03-01 --balances 1000=12000.00,2000=1250.00
@@ -82,7 +88,8 @@ An opening entry made by hand against Opening balance equity, dated before the s
 recognised too, and `opening review` refuses to offer a second one (the balances would count twice).
 
 `rastrata cutover checklist` says what stands in the way of closing the first month: accounts
-not yet reconciled to a statement, no verified backup, transactions waiting for review. It always says
+not yet reconciled to a statement, transactions waiting for review. A backup is never one: backups run on
+their own and a close never waits for one. It always says
 that the books are proven against the bank and card statements, not against any old system.
 
 ## 3. Import a statement

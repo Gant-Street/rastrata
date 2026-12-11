@@ -113,9 +113,11 @@ test("a connection that stopped says why in words, and the owner may connect aga
       reading: true,
     },
   });
-  expect(viewOf("owner", reading("stripe_not_configured"), null)).toMatchObject({
+  // Nothing about accounts is asked any more (Rastrata makes what the chart lacks): the one account problem is one that
+  // Stripe used and that was closed or taken out of the chart.
+  expect(viewOf("owner", reading("stripe_account_removed"), null)).toMatchObject({
     reading: true,
-    problem: "Choose the accounts Stripe is booked to.",
+    problem: "An account Stripe uses is no longer in your books.",
   });
   for (const code of [
     "workspace_read_only",

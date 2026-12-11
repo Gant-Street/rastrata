@@ -160,13 +160,6 @@ const FACTS: ChecklistFacts = {
   otherAccounts: [],
   inbox: { available: true, waiting: 0, oldestOn: null, toReview: 0 },
   stripe: null,
-  backups: {
-    available: true,
-    verifiedAt: "2026-04-04T09:00:00.000Z",
-    ageHours: 20,
-    limitHours: 48,
-    drill: { ranAt: "2026-04-01T09:00:00.000Z", passed: true },
-  },
   unavailable: [],
 };
 

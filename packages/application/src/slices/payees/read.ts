@@ -16,6 +16,7 @@ import {
   type JournalText,
   PAYEE_TOTALS_VERSION,
   type PayeeRecord,
+  type ScheduleLabel,
   type Tally,
   attributionHash,
 } from "../../payees/totals.ts";
@@ -24,6 +25,8 @@ import { isProfitLossRole } from "../../reports/chart.ts";
 import { reportContext, resolveRange } from "../../reports/columns.ts";
 import type { SliceContext } from "../types.ts";
 import { entriesStore, readAllEntryAnnotations } from "../entries/store.ts";
+import { scheduleNames } from "../schedules/logic.ts";
+import { schedulesStore } from "../schedules/store.ts";
 import { readTaxState } from "../tax/store.ts";
 import { type Payee, type PayeeState, payeesRuntime, readPayeeState } from "./store.ts";
 import { readJournalTexts } from "./sources.ts";
@@ -38,6 +41,8 @@ export interface Loaded {
   readonly vendors: ReadonlySet<string>;
   readonly texts: ReadonlyMap<string, JournalText>;
   readonly overrides: ReadonlyMap<string, string>;
+  /** The schedules' names and kinds, for the entries they made. */
+  readonly schedules: ReadonlyMap<string, ScheduleLabel>;
   readonly textsRead: boolean;
   readonly from: string;
   readonly to: string;
@@ -128,6 +133,7 @@ export async function load(input: Record<string, unknown>, context: SliceContext
     vendors,
     texts,
     overrides,
+    schedules: scheduleNames(state, schedulesStore(context.service).list()),
     textsRead: read,
     from: range.from,
     to,

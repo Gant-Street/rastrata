@@ -1,5 +1,15 @@
 import { afterEach, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { localStripeApiUrl, localStripeKeySource } from "../../src/local/stripe-key.ts";
@@ -41,6 +51,7 @@ test("a key in the private file is found, described and never shown", () => {
   expect(described).toEqual({
     present: true,
     source: "file",
+    ending: KEY.slice(-4),
     mode: "live",
     restricted: true,
     problem: null,
@@ -76,6 +87,7 @@ test("nothing configured is not a problem, just absent", () => {
   expect(describeKey(source)).toEqual({
     present: false,
     source: null,
+    ending: null,
     mode: null,
     restricted: null,
     problem: null,
@@ -192,4 +204,32 @@ test("Stripe is reached at its own address unless a loopback stand-in is named, 
     // The refusal never repeats what was given, which could carry a credential.
     expect(message).not.toContain("secret");
   }
+});
+
+test("a pasted key is saved readable and writable by the service's user alone, replacing a looser file, and read back from there", () => {
+  const dir = folder();
+  // A key kept where others could read it is refused; saving the pasted one replaces it with a private file.
+  write(dir, `${fakeKey("OLD")}\n`, 0o644);
+  const source = localStripeKeySource(dir, {});
+  expect(source.read()).toMatchObject({ problem: expect.stringContaining("chmod 600") });
+  expect(source.place?.()).toBeNull();
+  source.save?.(KEY);
+  const path = join(dir, "stripe.key");
+  expect(statSync(path).mode & 0o777).toBe(0o600);
+  expect(readFileSync(path, "utf8")).toBe(`${KEY}\n`);
+  expect(source.read()).toEqual({ key: KEY, source: "file" });
+  expect(describeKey(source)).toMatchObject({ source: "file", ending: KEY.slice(-4) });
+  // The proof that the folder can be written to leaves nothing behind.
+  expect(readdirSync(dir)).toEqual(["stripe.key"]);
+});
+
+test("a folder the key cannot be kept in is said before Stripe is asked anything", () => {
+  const dir = folder();
+  const locked = join(dir, "locked");
+  mkdirSync(locked, { mode: 0o500 });
+  const source = localStripeKeySource(locked, {});
+  // Root may write anywhere; the check is only meaningful for anyone else.
+  if (process.getuid?.() !== 0) expect(source.place?.()).toContain("cannot write to");
+  chmodSync(locked, 0o700);
+  expect(localStripeKeySource(join(dir, "missing"), {}).place?.()).toContain("cannot write to");
 });

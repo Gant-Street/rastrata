@@ -1,5 +1,9 @@
-/** The cutover checklist: from facts other lanes report (reconciliation, the Inbox, Stripe, backups,
- * periods) to one plain verdict, "ready to close this period" or "not yet, because...".
+/** The cutover checklist: from facts other lanes report (reconciliation, the Inbox, Stripe, periods)
+ * to one plain verdict, "ready to close this period" or "not yet, because...".
+ *
+ * Backups are not one of them. Closing a month or a year never waits on a backup and never asks for one,
+ * on any kind of book: backups run in the background, and a close is not their check (rulings,
+ * 2026-12-10). The year-end has the same rule.
  *
  * Pure and deterministic: it reads nothing and takes the date as a fact, so every rule is a test.
  * Money is exact (cents in a bigint through `money.ts`); no figure is parsed as a float and nothing
@@ -131,9 +135,11 @@ export interface AccountFacts {
   readonly waiting: { readonly count: number; readonly oldestOn: string | null } | null;
 }
 
+/** What the backups say, reported beside the verdict for whoever reads the checklist. Never part of the
+ * verdict: nothing about a backup stands in the way of a month (rulings, 2026-12-10). */
 export interface BackupFacts {
   readonly available: boolean;
-  /** The service keeps the history of the books itself: there is nothing to verify or drill, and nothing here stands in the way of a month. */
+  /** The service keeps the history of the books itself: there is nothing to verify or drill. */
   readonly keptByService?: boolean;
   readonly reason?: string;
   readonly verifiedAt: string | null;
@@ -205,7 +211,6 @@ export interface ChecklistFacts {
   /** Stripe's control, or null when the business does not use Stripe (or it could not be read, in
    * which case `unavailable` says so). */
   readonly stripe: StripeFacts | null;
-  readonly backups: BackupFacts;
   readonly unavailable: readonly { readonly section: Section; readonly reason: string }[];
   /** The catch-all accounts the book marks, with what each took in the period. Absent or empty when the
    * book marks none: it then watches nothing, and says nothing. */
@@ -639,47 +644,6 @@ export function evaluateChecklist(facts: ChecklistFacts): ChecklistResult {
               ? "The opening entry was reversed. Plan and post a new one so the books start from your real balances."
               : "The opening balances have not been posted. Post them so the books start from your real balances.",
       });
-    const backups = facts.backups;
-    if (backups.keptByService) {
-      // A hosted workspace: the history of the books is the service's to keep, and a person has no backup to verify, so the month is not held up by one.
-    } else if (!backups.available)
-      blocking.push({
-        code: "backups_unavailable",
-        section: "backups",
-        message: reasonMessage(
-          `${backups.reason ?? "The backups could not be checked."} Until they can be read, the month cannot be called ready.`,
-        ),
-      });
-    else {
-      if (backups.verifiedAt === null)
-        blocking.push({
-          code: "no_verified_backup",
-          section: "backups",
-          message:
-            "No backup of your books has been verified. Back up and verify before closing a month.",
-        });
-      else if (backups.ageHours !== null && backups.ageHours > backups.limitHours)
-        blocking.push({
-          code: "backup_too_old",
-          section: "backups",
-          message: `The newest verified backup is ${backups.ageHours} hours old; the limit is ${backups.limitHours}. Back up and verify first.`,
-        });
-      if (backups.drill === null)
-        attention.push({
-          code: "drill_never_run",
-          section: "backups",
-          message:
-            "A restore drill has not been run. It proves a backup restores to the same books.",
-        });
-      else if (!backups.drill.passed)
-        blocking.push({
-          code: "drill_failed",
-          section: "backups",
-          message: reasonMessage(
-            `The last restore drill on ${shortDate(backups.drill.ranAt.slice(0, 10))} failed. A backup that does not restore is not a backup.`,
-          ),
-        });
-    }
   }
 
   const periods = facts.periods ?? [];

@@ -1,6 +1,6 @@
 import { ApplicationError } from "../../errors.ts";
-import type { IngestPort } from "../../ingest-types.ts";
-import { formatMoney } from "../../money.ts";
+import type { IngestLine, IngestPort } from "../../ingest-types.ts";
+import { formatMoney, parseMoney } from "../../money.ts";
 import type { ApplicationService } from "../../service.ts";
 import { minorToCents } from "../../stripe/amounts.ts";
 import {
@@ -21,21 +21,30 @@ import { isKeyProblem, keyMode } from "../../stripe/credentials.ts";
 import { isTimeZone, localDate, utcDate } from "../../stripe/dates.ts";
 import { decodeAccount, decodeBalance } from "../../stripe/decode.ts";
 import { redact } from "../../stripe/redact.ts";
-import { ROLE_LABELS } from "../../stripe/roles.ts";
+import {
+  EAGER_ROLES,
+  LAZY_ROLES,
+  ROLE_LABELS,
+  type StripeRole,
+  isStripeRole,
+} from "../../stripe/roles.ts";
 import type { Payout } from "../../stripe/types.ts";
 import { ingestPort } from "../ingest/port.ts";
 import { sliceState } from "../state.ts";
+import { type Maker, makeStripeAccounts } from "./accounts.ts";
 import { readChart } from "./chart.ts";
 import { settingsInUse } from "./defaults.ts";
 import { ModeGuard } from "./mode.ts";
 import { type StripeRuntime, stripeRuntime, todayOf } from "./runtime.ts";
 import {
+  type RoleResolution,
   type StripeSettings,
   accountOf,
-  isReady,
+  parseSettings,
+  removedRoles,
   resolveRoles,
+  rolesToMake,
   serialiseSettings,
-  unresolvedRoles,
 } from "./settings.ts";
 import { type RunRow, type StripeStore, stripeStore } from "./store.ts";
 
@@ -102,7 +111,8 @@ export const DELIVERED_WORK_PER_CALL = 1024 * 1024;
 /** What a line queued in the Inbox counts for in that, besides the page it came from: the item, and what the log keeps of it. */
 const LINE_WORK = 2_000;
 
-const failure = (error: StripeError): ApplicationError =>
+/** Stripe's refusal, as the service says it: the code, a status that fits, and whether trying again can help. */
+export const stripeFailure = (error: StripeError): ApplicationError =>
   new ApplicationError(
     error.code,
     error.message,
@@ -122,22 +132,23 @@ async function requireReady(
   defaulted: boolean;
   key: string;
   port: IngestPort;
-  balanceAccountId: string;
 }> {
   // What the owner saved, else the defaults: a book is not asked to save what it already knows before Stripe can be read (defaults.ts).
   const inUse = settingsInUse(service, store, runtime);
   if (!inUse) throw new ApplicationError("book_not_configured", "Book is not configured", 409);
   const settings = inUse.settings;
-  // Each role's account as of today: the owner's choice, else the chart's role key.
+  // Each role's account as of today. One that lacks an account is made once Stripe has said whose it is; one whose
+  // account was closed or taken out of the chart is the owner's to answer, so nothing is read until they have.
   const { chart, roleKeyOf } = await readChart(service);
-  const roles = resolveRoles(settings, chart, roleKeyOf, todayOf(runtime));
-  const balanceAccountId = accountOf(roles, "stripe.balance");
-  if (!isReady(roles) || balanceAccountId === null)
+  const removed = removedRoles(resolveRoles(settings, chart, roleKeyOf, todayOf(runtime))).filter(
+    (r) => r.required,
+  );
+  if (removed.length > 0)
     throw new ApplicationError(
-      "stripe_not_configured",
-      `Choose the accounts Stripe is booked to in Stripe settings first. ${unresolvedRoles(roles)
+      "stripe_account_removed",
+      `${removed
         .map((r) => r.problem ?? ROLE_LABELS[r.role])
-        .join(" ")}`.slice(0, 900),
+        .join(" ")} Choose where it goes with stripe.configure, then sync again.`.slice(0, 900),
       409,
     );
   let key = DELIVERED_KEY;
@@ -150,7 +161,7 @@ async function requireReady(
           ? "This workspace holds no Stripe key. Rastrata reads Stripe automatically through the connected Stripe account, or you can sync from your computer."
           : runtime.senderFetches
             ? "This workspace holds no Stripe key. Connect Stripe in settings or sync from your computer with a read-only key."
-            : "No Stripe key is configured. Add a restricted read-only Stripe key in your environment or data folder, then sync again.",
+            : "No Stripe key is configured. Paste a restricted read-only Stripe key on the Stripe screen (or rastrata call stripe.connectKey), or set RASTRATA_STRIPE_KEY, then sync again.",
         409,
       );
     if (isKeyProblem(read)) throw new ApplicationError("stripe_key_unusable", read.problem, 409);
@@ -166,7 +177,46 @@ async function requireReady(
       503,
     );
   }
-  return { settings, defaulted: !inUse.saved, key, port, balanceAccountId };
+  return { settings, defaulted: !inUse.saved, key, port };
+}
+
+/** Make the accounts `among` names that the books have none for, keep them in the Stripe settings, and return the
+ * settings with them. Roles whose account the owner must replace are left alone. */
+async function makeMissing(
+  service: ApplicationService,
+  store: StripeStore,
+  runtime: StripeRuntime,
+  settings: StripeSettings,
+  among: readonly StripeRole[],
+  maker: Maker,
+): Promise<{ settings: StripeSettings; roles: RoleResolution[] }> {
+  const { chart, roleKeyOf } = await readChart(service);
+  const today = todayOf(runtime);
+  const roles = resolveRoles(settings, chart, roleKeyOf, today);
+  const make = rolesToMake(roles, among);
+  if (make.length === 0) return { settings, roles };
+  const inUse = new Set(roles.flatMap((r) => (r.accountId ? [r.accountId] : [])));
+  const made = await makeStripeAccounts(service, make, inUse, maker);
+  // Read again, so an owner's change saved meanwhile is kept, and add what was made.
+  const saved = parseSettings(store.settingsBody()) ?? settings;
+  const next: StripeSettings = {
+    ...settings,
+    mapping: [...saved.mapping.filter((m) => !made.some((n) => n.role === m.role)), ...made],
+  };
+  store.saveSettings(serialiseSettings(next), runtime.now());
+  const after = await readChart(service);
+  return { settings: next, roles: resolveRoles(next, after.chart, after.roleKeyOf, today) };
+}
+
+/** The roles a payout's own entry books (not the transactions it carries, which are evidence and never booked). */
+function rolesBooked(lines: readonly IngestLine[]): StripeRole[] {
+  const roles = new Set<StripeRole>();
+  for (const line of lines) {
+    if (line.kind !== "event" || line.links?.payout !== line.providerId) continue;
+    for (const leg of line.legs)
+      if (isStripeRole(leg.role) && parseMoney(leg.amount) !== 0n) roles.add(leg.role);
+  }
+  return [...roles];
 }
 
 interface Counters {
@@ -201,7 +251,7 @@ function notesFrom(c: Counters, waiting: number): string[] {
     );
   if (c.adjustments > 0)
     notes.push(
-      `${plural(c.adjustments, "movement", "movements")} Rastrata does not book by itself (an adjustment, a top-up, a reserve) ${c.adjustments === 1 ? "is" : "are"} inside payouts. Choose an adjustments account in the settings so those payouts can be proposed.`,
+      `${plural(c.adjustments, "movement", "movements")} Stripe made that ${c.adjustments === 1 ? "is not a sale, a refund, a dispute or a fee" : "are not sales, refunds, disputes or fees"} (an adjustment, a top-up, a reserve) ${c.adjustments === 1 ? "is" : "are"} inside payouts, booked to other Stripe adjustments.`,
     );
   if (c.taxNotReported > 0)
     notes.push(
@@ -296,6 +346,8 @@ export async function runStripeSync(
   input: SyncInput,
   operationId: string,
   delivered?: Delivered,
+  /** Who asked, as the book records a caller (`describePrincipal`): the accounts a reading makes are theirs. */
+  principal = "owner",
 ): Promise<SyncOutcome> {
   const store = stripeStore(service);
   const runtime = stripeRuntime(service);
@@ -308,7 +360,12 @@ export async function runStripeSync(
     release();
     throw error;
   }
-  const { settings: initial, defaulted, key, port, balanceAccountId } = ready;
+  const { settings: initial, defaulted, key, port } = ready;
+  const maker: Maker = {
+    principal,
+    operation: delivered ? "stripe.receive" : "stripe.sync",
+    operationId,
+  };
   const setup = service.setupState();
   if (!setup) {
     release();
@@ -428,6 +485,19 @@ export async function runStripeSync(
       };
       store.saveSettings(serialiseSettings(settings), startedAt);
     }
+    // Stripe has said whose it is, so the accounts every payout books are made now where the chart names none.
+    const settled = await makeMissing(service, store, runtime, settings, EAGER_ROLES, maker);
+    settings = settled.settings;
+    const balanceAccountId = accountOf(settled.roles, "stripe.balance");
+    if (balanceAccountId === null)
+      throw new ApplicationError(
+        "stripe_account_removed",
+        "The Stripe balance has no account in the books. Choose one with stripe.configure, then sync again.",
+        409,
+      );
+    // What a payout books besides those (sales tax, disputes, other adjustments) is made when a payout first needs it.
+    const lazySettled = new Set<StripeRole>();
+    for (const r of settled.roles) if (r.accountId !== null || r.removed) lazySettled.add(r.role);
     if (
       account.value.defaultCurrency &&
       account.value.defaultCurrency.toUpperCase() !== setup.currency
@@ -481,6 +551,14 @@ export async function runStripeSync(
         // Archive every page (the same bytes are one blob), then submit what it queues, and only
         // after the pipeline has applied it remember what it contained.
         const raw = port.archive(item.raw.bytes, item.raw.mediaType, item.raw.name);
+        const needed = rolesBooked(item.batch.lines).filter(
+          (role) => (LAZY_ROLES as readonly StripeRole[]).includes(role) && !lazySettled.has(role),
+        );
+        if (needed.length > 0) {
+          const lazy = await makeMissing(service, store, runtime, settings, needed, maker);
+          settings = lazy.settings;
+          for (const role of needed) lazySettled.add(role);
+        }
         let queued = 0;
         let repeated = 0;
         let refused = 0;
@@ -573,7 +651,7 @@ export async function runStripeSync(
       return { run, more: true, balance: null };
     }
     if (error instanceof StripeError) {
-      const converted = failure(error);
+      const converted = stripeFailure(error);
       finish("failed", { code: converted.code, message: converted.message });
       throw converted;
     }

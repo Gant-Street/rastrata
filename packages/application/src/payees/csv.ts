@@ -59,6 +59,9 @@ const tallyCells = (tally: Tally, firstOn: string, lastOn: string): string[] => 
   text(lastOn),
 ];
 
+/** What the files call the entries the books made on their own, where no schedule names them. */
+const MADE_BY_BOOKS = "Made by your books";
+
 /** The report: each payee, each group of unnamed and ambiguous texts, the lines with no payee, the
  * total and the profit and loss it adds up to. */
 export function summaryCsv(
@@ -103,6 +106,8 @@ export function summaryCsv(
     ]);
   const none = (label: string, tally: Tally) =>
     rows.push([text("no payee"), text(label), "", ...tallyCells(tally, "", "")]);
+  for (const group of totals.noPayee.madeByBooks)
+    none(group.name === "" ? MADE_BY_BOOKS : group.name, group);
   none("Entered by hand", totals.noPayee.byHand);
   none("No bank text", totals.noPayee.noBankText);
   rows.push([]);
@@ -160,9 +165,11 @@ export function transactionsCsv(
           : outcome.kind === "ambiguous"
             ? outcome.payeeIds.map((id) => names.name(id)).join("; ")
             : outcome.kind === "none"
-              ? outcome.why === "by_hand"
-                ? "Entered by hand"
-                : "No bank text"
+              ? outcome.why === "made_by_books"
+                ? MADE_BY_BOOKS
+                : outcome.why === "by_hand"
+                  ? "Entered by hand"
+                  : "No bank text"
               : "",
       ),
       text(effect.text),

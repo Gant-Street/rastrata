@@ -43,6 +43,28 @@ const definitions: Readonly<Record<string, Schema>> = {
     difference: nullable(signedMoney),
   }),
   BankfeedLinkError: object({ code: text(80), message: text(700) }),
+  /** Statement files that already cover the first days of a linked account: the last day they cover, and the day
+   * after it, which a link starting there would read from so nothing comes in twice. */
+  BankfeedOverlap: object({ through: date, startOn: date }),
+  /** Where an account that waits for an answer goes by the evidence, and the day it starts. The owner saves it; it is
+   * never linked by itself. */
+  BankfeedMatch: object({
+    /** The account in the books the evidence points to; null when there is none, and the owner chooses (or a new
+     * account is made for it when the books hold no bank or card account it could be). */
+    ledgerAccountId: nullable(id),
+    /** "1000 Business Checking"; null when there is no match. */
+    ledgerAccount: nullable(text(200)),
+    /** same_account: the same bank account (bank and last four digits) linked before under another id. last4: the only
+     * open bank, card or loan account with the account's last four digits in its name. name: the only one named as the
+     * bank names it. Null when there is no evidence. */
+    reason: nullable(oneOf("same_account", "last4", "name")),
+    /** The first day bankfeed.link uses when it names none: the day after the last line already in that account, never
+     * before the cutover date or the day the books start. */
+    startOn: date,
+    /** The last day already covered in that account (a statement file, another connection, imported history); null
+     * when nothing covers it. */
+    after: nullable(date),
+  }),
   BankfeedLink: object({
     ledgerAccountId: id,
     /** "1000 Business Checking". */
@@ -58,6 +80,9 @@ const definitions: Readonly<Record<string, Schema>> = {
     lastOkAt: nullable(instant),
     lastError: nullable(ref("BankfeedLinkError")),
     feedBalance: nullable(ref("BankfeedFeedBalance")),
+    /** Statement files that already cover days this link reads, or null. Link again from its startOn to read only
+     * after them. */
+    overlap: nullable(ref("BankfeedOverlap")),
   }),
   BankfeedAccount: object({
     id: feedId,
@@ -74,6 +99,11 @@ const definitions: Readonly<Record<string, Schema>> = {
     balanceOn: nullable(date),
     support: ref("BankfeedSupport"),
     state: ref("BankfeedAccountState"),
+    /** The owner said not to read it (bankfeed.link with skip): it is listed and asks nothing. Linking clears it. */
+    skipped: { type: "boolean" },
+    /** For an account that waits for an answer, where the evidence says it goes and from which day; null otherwise,
+     * and in a quick status (books false). */
+    match: nullable(ref("BankfeedMatch")),
     link: nullable(ref("BankfeedLink")),
   }),
   BankfeedProblemKind: oneOf(
@@ -113,7 +143,7 @@ const definitions: Readonly<Record<string, Schema>> = {
     pausedUntil: nullable(instant),
   }),
   BankfeedSettings: object({
-    /** Sync once a day by itself while the service runs. Off until the owner turns it on. */
+    /** Sync once a day by itself while the service runs. On for a new connection; the owner can turn it off. */
     dailySync: { type: "boolean" },
     /** Local time, "HH:MM". */
     dailyAt: text(5),
@@ -181,14 +211,21 @@ const definitions: Readonly<Record<string, Schema>> = {
     messages: array(text(200), 5),
     requests: ref("BankfeedRequests"),
   }),
-  BankfeedLinkInput: object({ accountId: feedId, ledgerAccountId: id, startOn: date }, [
-    "accountId",
-    "ledgerAccountId",
-  ]),
+  BankfeedLinkInput: object(
+    {
+      accountId: feedId,
+      /** Required unless skip is true. */
+      ledgerAccountId: id,
+      startOn: date,
+      /** Do not read this account, and stop asking about it. Takes no ledgerAccountId or startOn. */
+      skip: { type: "boolean" },
+    },
+    ["accountId"],
+  ),
   BankfeedLinkResult: object({
     account: ref("BankfeedAccount"),
-    /** Things to know before the first sync: another source already feeds this chart account, the
-     * account is in another currency, and so on. */
+    /** Things to know before the first sync: the account is in another currency, its first day has not come yet.
+     * Statement files that cover the same days are in account.link.overlap. */
     notes: array(text(700), 10),
   }),
   BankfeedUnlinkInput: object({ accountId: feedId }),
@@ -258,7 +295,7 @@ export const bankfeedSchema: SliceSchema = {
     ),
     operation(
       "bankfeed.link",
-      "Link a Bridge account to a chart account (an open asset or liability, not a Stripe account), with the first day to read. Only linked accounts are fetched. The first day defaults to the recorded cutover date; no line before it is queued. Does not contact the Bridge. The owner chooses the pairing; do not guess it.",
+      "Say where an account SimpleFIN Bridge lists goes in the books: an open asset or liability that is not a Stripe account, with the first day to read. Only linked accounts are read. With no first day it starts the day after the last line already in that account (statement files, another connection, imported history), never before the cutover date; account.link.overlap says when statement files still cover days it reads. Or pass skip true to leave the account unread and stop asking about it; linking it later clears that. bankfeed.status gives each waiting account's match from evidence; the owner approves the pairing before it is saved, never guess one. Does not contact SimpleFIN Bridge.",
       "configure",
       "BankfeedLinkInput",
       true,
@@ -282,7 +319,7 @@ export const bankfeedSchema: SliceSchema = {
     ),
     operation(
       "bankfeed.status",
-      "Whether the Bridge is connected (never the access URL), every account and whether it is linked, the last syncs and what they found, errors that need the owner (which bank, and where to go), the requests used in the last 24 hours against the limit, transactions that could not be read exactly, and each linked account's feed balance against the books. Makes no request to the Bridge. Set books to false for a quick summary that skips reading the ledger.",
+      "Whether SimpleFIN Bridge is connected (never the access URL), every account and whether it is linked or skipped, where each account that waits goes by the evidence and from which day (match), the last syncs and what they found, errors that need the owner (which bank, and where to go), the requests used in the last 24 hours against the limit, transactions that could not be read exactly, and each linked account's feed balance against the books. Makes no request to SimpleFIN Bridge. Set books to false for a quick summary that skips reading the ledger.",
       "read",
       "BankfeedStatusInput",
       false,
@@ -290,7 +327,7 @@ export const bankfeedSchema: SliceSchema = {
     ),
     operation(
       "bankfeed.settings",
-      "Turn the daily sync on or off and choose its time (local, HH:MM; a minute other than :00 is kinder to the Bridge). Off by default. It runs inside the installed service, never more than a few times a day, and obeys the same request budget.",
+      "Turn the daily sync on or off and choose its time (local, HH:MM; a minute other than :00 is kinder to SimpleFIN Bridge). On for a new connection. It runs inside the installed service, never more than a few times a day, and obeys the same request budget.",
       "configure",
       "BankfeedSettingsInput",
       true,

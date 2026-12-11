@@ -60,6 +60,8 @@ export interface IssueView {
   readonly row?: number;
   /** The id of the balance input this problem is about, when the table has one. */
   readonly accountId?: string;
+  /** A way to look at what the warning is about ("Show these 3 entries"): a button under it. */
+  readonly action?: { readonly label: string; readonly href: string };
 }
 
 /** One line of a reviewed entry. */
@@ -95,6 +97,8 @@ export interface SourceView {
   readonly key: string;
   readonly provider: string;
   readonly accountKey: string;
+  /** The account of the books the source feeds, by id; null for a file not linked to one yet. */
+  readonly accountId: string | null;
   readonly account: string | null;
   readonly startOn: string | null;
   readonly after: string | null;

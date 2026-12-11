@@ -11,13 +11,16 @@
  * description as the text to match; a journal a connector made from its own source (a Stripe payout and
  * its fees) takes the provider's name; an entry written by hand has no bank text, so its own narration
  * is matched, and when that names nobody it is listed as "entered by hand" and is never offered as a
- * payee to name. A reversal belongs to the payee of the journal it reverses, so an undone line nets to
- * zero where it was and does not leave a mirror image under another name.
+ * payee to name. An entry the books made on their own (a schedule's monthly depreciation, say) has no
+ * bank text and no person's words: it is never matched, and is listed under the schedule that made it.
+ * A reversal belongs to the payee of the journal it reverses, so an undone line nets to zero where it
+ * was and does not leave a mirror image under another name.
  *
  * Every journal ends in exactly one place: a payee's row, a group of bank texts that match no payee
- * ("unnamed"), a group whose text matches two payees equally ("ambiguous"), or "no payee" (entered by
- * hand, or a bank line that came with no text). The places add up to the profit and loss, and a report
- * that does not is an error, never a figure.
+ * ("unnamed"; a check is a group of its own, since its text names nobody), a group whose text matches
+ * two payees equally ("ambiguous"), or "no payee" (made by the books, entered by hand, or a bank line
+ * that came with no text). The places add up to the profit and loss, and a report that does not is an
+ * error, never a figure.
  *
  * The text is hostile. It is matched by whole words and shown as text; it is never a pattern, never a
  * query and never an instruction. Pure and portable. */
@@ -46,7 +49,7 @@ import {
   payeeWords,
 } from "./match.ts";
 
-export const PAYEE_TOTALS_VERSION = "rastrata-payee-totals-v1";
+export const PAYEE_TOTALS_VERSION = "rastrata-payee-totals-v2";
 
 /** A payee as the report needs it. */
 export interface PayeeRecord {
@@ -65,6 +68,15 @@ export interface JournalText {
   readonly connector?: string;
 }
 
+/** What a schedule is called and what kind it is, as the schedules list says it. */
+export interface ScheduleLabel {
+  readonly name: string;
+  readonly kind: "depreciation" | "prepaid" | "deferredRevenue";
+}
+
+/** What kind of entry the books made on their own: a schedule's kind, or "other" for the rest. */
+export type MadeKind = ScheduleLabel["kind"] | "other";
+
 export interface PayeeTotalsInput {
   readonly state: BookState;
   readonly from: string;
@@ -72,6 +84,8 @@ export interface PayeeTotalsInput {
   readonly payees: readonly PayeeRecord[];
   /** The Inbox line behind a journal, by journal id. A journal with none was written by hand. */
   readonly texts: ReadonlyMap<string, JournalText>;
+  /** The schedules' names and kinds, by schedule id, for the entries they made. */
+  readonly schedules?: ReadonlyMap<string, ScheduleLabel>;
   /** Explicit per-journal payee overrides from entry annotations (journalId -> payeeId). */
   readonly overrides?: ReadonlyMap<string, string>;
   /** Split every figure by calendar month. */
@@ -86,11 +100,15 @@ export type Outcome =
   | { readonly kind: "payee"; readonly payeeId: string; readonly key: string }
   | { readonly kind: "ambiguous"; readonly payeeIds: readonly string[] }
   | { readonly kind: "unnamed" }
-  | { readonly kind: "none"; readonly why: NoPayeeReason };
+  | { readonly kind: "none"; readonly why: "by_hand" | "no_bank_text" }
+  /** Made by the books on their own: by a schedule, or (null) some other way. */
+  | { readonly kind: "none"; readonly why: "made_by_books"; readonly scheduleId: string | null };
 
-export type NoPayeeReason = "by_hand" | "no_bank_text";
+export type NoPayeeReason = "by_hand" | "no_bank_text" | "made_by_books";
 
-export type TextFrom = "counterparty" | "description" | "connector" | "narration";
+/** Where the text came from: the bank line, the provider, the entry's own narration, or the schedule that
+ * made the entry (its name and which instalment, never matched). */
+export type TextFrom = "counterparty" | "description" | "connector" | "narration" | "schedule";
 
 /** One journal's part in the report: what it did to the profit and loss, and whose it is. */
 export interface JournalEffect {
@@ -129,12 +147,15 @@ export interface PayeeRow extends Dated {
   readonly months?: readonly Tally[];
 }
 
-/** Bank texts that match no payee, with the digits made one, so "COFFEE 1234" and "COFFEE 5678" are one. */
+/** Bank texts that match no payee, with the digits made one, so "COFFEE 1234" and "COFFEE 5678" are one. A
+ * check is a group of its own: "CHECK 1041" and "CHECK 1042" were written to anybody. */
 export interface UnnamedGroup extends Dated {
-  /** The group's key (`groupKey` of its text). */
+  /** The group's key (`unnamedKey` of its transactions). */
   readonly key: string;
   /** The text of the group's largest transaction, made safe and short. */
   readonly text: string;
+  /** Set for a check: its number, and the entry whose payee is set to name it. */
+  readonly check?: { readonly number: string; readonly journalId: string };
   readonly months?: readonly Tally[];
 }
 
@@ -146,9 +167,20 @@ export interface AmbiguousGroup extends Dated {
   readonly months?: readonly Tally[];
 }
 
+/** The entries the books made on their own, by the schedule that made them (null: made some other way). */
+export interface MadeGroup extends Tally {
+  readonly scheduleId: string | null;
+  /** The schedule's name; empty when it is not known or for the entries made some other way. */
+  readonly name: string;
+  readonly kind: MadeKind;
+  readonly months?: readonly Tally[];
+}
+
 export interface NoPayee {
   readonly byHand: Tally;
   readonly noBankText: Tally;
+  /** Largest first, the entries made some other way last. */
+  readonly madeByBooks: readonly MadeGroup[];
 }
 
 export interface MonthTie {
@@ -211,6 +243,45 @@ export function monthsOf(from: string, to: string): { month: string; from: strin
   return result;
 }
 
+/** Words a bank writes for a check, and the words it puts between them and the number. */
+const CHECK_WORDS: ReadonlySet<string> = new Set(["check", "chk", "ck", "cheque"]);
+const CHECK_FILLER: ReadonlySet<string> = new Set(["no", "nbr", "num", "number", "paid"]);
+
+/** The number of a check whose text says nothing but that it is a check ("CHECK 1041", "CHK #1041", "Check
+ * No. 1041 paid"), or null: a text that also names somebody is matched by its words like any other. */
+export function checkNumber(text: string): string | null {
+  const words = payeeWords(text);
+  if (words.length < 2 || words.length > 4 || !CHECK_WORDS.has(words[0] as string)) return null;
+  let number: string | null = null;
+  for (const word of words.slice(1)) {
+    if (/^\p{N}+$/u.test(word)) {
+      if (number !== null) return null;
+      number = word;
+    } else if (!CHECK_FILLER.has(word)) return null;
+  }
+  return number;
+}
+
+/** The unnamed group a transaction is in: its text with the digits made one, or, for a check, the check
+ * itself (its number and the entry it is), since every check is written to somebody of its own. */
+export function unnamedKey(effect: {
+  readonly text: string;
+  readonly textFrom: TextFrom | null;
+  readonly journalId: string;
+  readonly reverses: string | null;
+}): string {
+  const number = checkOf(effect);
+  if (number !== null) return `check ${number} ${effect.reverses ?? effect.journalId}`;
+  return groupKey(effect.text) || effect.text;
+}
+
+/** A check's number, for a text a bank wrote (a provider's name or a schedule's is never a check). Only a
+ * transaction with no payee is asked, and an entry typed by hand never is one: it is "entered by hand". */
+const checkOf = (effect: { readonly text: string; readonly textFrom: TextFrom | null }) =>
+  effect.textFrom === "connector" || effect.textFrom === "schedule" || effect.textFrom === null
+    ? null
+    : checkNumber(effect.text);
+
 // ------------------------------------------------------------------------------------------------
 // Reading the journals
 // ------------------------------------------------------------------------------------------------
@@ -220,6 +291,9 @@ interface Pending extends Omit<JournalEffect, "outcome"> {
   readonly candidates: readonly { readonly text: string; readonly from: TextFrom }[];
   /** Typed by hand: no bank, no provider and no source behind it. */
   readonly handmade: boolean;
+  /** Made by the books on their own (no bank or provider behind it, and derived by a policy): by this
+   * schedule, or null for the rest. Never matched. */
+  readonly madeBy: { readonly scheduleId: string | null } | null;
   /** Explicit payee override from an append-only entry annotation, if set on this journal or its reversed root. */
   readonly overridePayeeId: string | null;
 }
@@ -255,6 +329,37 @@ interface Read {
   readonly pending: readonly Pending[];
 }
 
+/** The journals the books made on their own, by the journal's id: a schedule's instalments (with which one
+ * each is) and changes, by the schedule; and a currency remeasurement, its reversal, an inventory value
+ * adjustment and a consolidation, by nothing (null). Each is the accounting effect's own journal. */
+function booksOwn(
+  state: BookState,
+): Map<string, { readonly scheduleId: string | null; readonly ordinal: bigint | null }> {
+  const made = new Map<
+    string,
+    { readonly scheduleId: string | null; readonly ordinal: bigint | null }
+  >();
+  const own = state.accountingState;
+  for (const recognition of own.allocationRecognitions)
+    made.set(`${recognition.id}-journal`, {
+      scheduleId: recognition.scheduleId as string,
+      ordinal: recognition.ordinal,
+    });
+  for (const revision of own.allocationScheduleRevisions)
+    made.set(`${revision.id}-journal`, {
+      scheduleId: revision.originalScheduleId as string,
+      ordinal: null,
+    });
+  for (const other of [
+    ...own.remeasurementResults,
+    ...own.remeasurementReversals,
+    ...own.inventoryValueAdjustments,
+    ...own.consolidationCompilations,
+  ])
+    made.set(`${other.id}-journal`, { scheduleId: null, ordinal: null });
+  return made;
+}
+
 function read(
   state: BookState,
   from: string,
@@ -262,6 +367,7 @@ function read(
   texts: ReadonlyMap<string, JournalText>,
   only?: ReadonlySet<string>,
   overrides?: ReadonlyMap<string, string>,
+  schedules?: ReadonlyMap<string, ScheduleLabel>,
 ): Read {
   const context = reportContext(state, to);
   resolveRange(context, to, from);
@@ -289,6 +395,8 @@ function read(
     return byId.get(id);
   };
 
+  const madeByBooks = booksOwn(state);
+  let instalments: Map<string, number> | undefined;
   const pending: Pending[] = [];
   for (const booked of context.view.included(to).journals) {
     const date = booked.journal.accountingDate as string;
@@ -312,7 +420,10 @@ function read(
     const root = original(booked.journal.id as string);
     const head = root ?? booked;
     const source = texts.get(head.journal.id as string);
+    const own = source ? undefined : madeByBooks.get(head.journal.id as string);
     const candidates: { text: string; from: TextFrom }[] = [];
+    let shown: { text: string; from: TextFrom } | undefined;
+    let madeBy: Pending["madeBy"] = null;
     if (source?.connector !== undefined)
       candidates.push({ text: source.connector, from: "connector" });
     else if (source) {
@@ -320,8 +431,28 @@ function read(
         candidates.push({ text: source.counterparty, from: "counterparty" });
       if (payeeKey(source.description) !== "")
         candidates.push({ text: source.description, from: "description" });
+    } else if (own) {
+      // Made by the books: shown by the schedule that made it ("Laptop, 4 of 36"), never matched.
+      madeBy = { scheduleId: own.scheduleId };
+      const label = own.scheduleId === null ? undefined : schedules?.get(own.scheduleId);
+      if (own.scheduleId !== null && label) {
+        instalments ??= new Map(
+          state.accountingState.allocationSchedules.map((one) => [
+            one.id as string,
+            one.installments.length,
+          ]),
+        );
+        const count = instalments.get(own.scheduleId);
+        shown = {
+          text:
+            own.ordinal !== null && count !== undefined
+              ? `${label.name}, ${own.ordinal} of ${count}`
+              : label.name,
+          from: "schedule",
+        };
+      } else shown = { text: head.journal.narration, from: "narration" };
     } else candidates.push({ text: head.journal.narration, from: "narration" });
-    const first = candidates[0];
+    const first = shown ?? candidates[0];
     const overridePayeeId =
       overrides?.get(booked.journal.id as string) ??
       overrides?.get(head.journal.id as string) ??
@@ -337,7 +468,8 @@ function read(
       textFrom: first?.from ?? null,
       reverses: root ? (root.journal.id as string) : null,
       candidates,
-      handmade: !source && head.derivations.length === 0,
+      handmade: !source && !own && head.derivations.length === 0,
+      madeBy,
       overridePayeeId,
     });
   }
@@ -352,6 +484,8 @@ function decide(
 ): Outcome {
   if (pending.overridePayeeId !== null && validPayees?.has(pending.overridePayeeId))
     return { kind: "payee", payeeId: pending.overridePayeeId, key: "" };
+  if (pending.madeBy !== null)
+    return { kind: "none", why: "made_by_books", scheduleId: pending.madeBy.scheduleId };
   if (pending.candidates.length === 0) return { kind: "none", why: "no_bank_text" };
   const found = matcher.match(pending.candidates.map((candidate) => candidate.text));
   if (found.kind === "vendor") return { kind: "payee", payeeId: found.vendorId, key: found.key };
@@ -385,6 +519,7 @@ export function compilePayeeTotals(input: PayeeTotalsInput): PayeeTotals {
     input.texts,
     input.accounts,
     input.overrides,
+    input.schedules,
   );
   const windows = input.byMonth ? monthsOf(from, to) : [];
   if (windows.length > MAX_PAYEE_MONTHS)
@@ -401,6 +536,7 @@ export function compilePayeeTotals(input: PayeeTotalsInput): PayeeTotals {
     const {
       candidates: _candidates,
       handmade: _handmade,
+      madeBy: _madeBy,
       overridePayeeId: _overridePayeeId,
       ...effect
     } = one;
@@ -433,6 +569,7 @@ export function compilePayeeTotals(input: PayeeTotalsInput): PayeeTotals {
   };
   const named = new Map<string, Bucket>();
   const unnamed = new Map<string, Bucket & { biggest: JournalEffect }>();
+  const made = new Map<string | null, Bucket>();
   const ambiguous = new Map<
     string,
     Bucket & { biggest: JournalEffect; payeeIds: readonly string[]; key: string }
@@ -471,7 +608,7 @@ export function compilePayeeTotals(input: PayeeTotalsInput): PayeeTotals {
       add(target, effect);
       target.biggest = biggestOf(target.biggest, effect);
     } else if (outcome.kind === "unnamed") {
-      const key = groupKey(effect.text) || effect.text;
+      const key = unnamedKey(effect);
       let target = unnamed.get(key);
       if (!target) {
         target = { ...bucket(effect.date), biggest: effect };
@@ -479,6 +616,13 @@ export function compilePayeeTotals(input: PayeeTotalsInput): PayeeTotals {
       }
       add(target, effect);
       target.biggest = biggestOf(target.biggest, effect);
+    } else if (outcome.why === "made_by_books") {
+      let target = made.get(outcome.scheduleId);
+      if (!target) {
+        target = bucket(effect.date);
+        made.set(outcome.scheduleId, target);
+      }
+      add(target, effect);
     } else add(outcome.why === "by_hand" ? byHand : noBankText, effect);
   }
   const tally = (target: Bucket): Tally => ({
@@ -514,9 +658,18 @@ export function compilePayeeTotals(input: PayeeTotalsInput): PayeeTotals {
   const unnamedGroups: UnnamedGroup[] = [...unnamed.entries()]
     .map(([key, target]): UnnamedGroup => {
       const months = monthsOfBucket(target);
+      const number = checkOf(target.biggest);
       return {
         key,
         text: target.biggest.text,
+        ...(number !== null
+          ? {
+              check: {
+                number,
+                journalId: target.biggest.reverses ?? target.biggest.journalId,
+              },
+            }
+          : {}),
         received: target.received,
         spent: target.spent,
         transactions: target.transactions,
@@ -548,11 +701,32 @@ export function compilePayeeTotals(input: PayeeTotalsInput): PayeeTotals {
         compareText(a.payeeIds.join(","), b.payeeIds.join(",")),
     );
 
+  const madeGroups: MadeGroup[] = [...made.entries()]
+    .map(([scheduleId, target]): MadeGroup => {
+      const months = monthsOfBucket(target);
+      const label = scheduleId === null ? undefined : input.schedules?.get(scheduleId);
+      return {
+        scheduleId,
+        name: label?.name ?? "",
+        kind: label?.kind ?? "other",
+        ...tally(target),
+        ...(months ? { months } : {}),
+      };
+    })
+    .sort(
+      (a, b) =>
+        Number(a.scheduleId === null) - Number(b.scheduleId === null) ||
+        compareDescending(gross(a), gross(b)) ||
+        compareText(a.name.toLowerCase(), b.name.toLowerCase()) ||
+        compareText(a.scheduleId ?? "", b.scheduleId ?? ""),
+    );
+
   // ---- the tie-out: the places add up to the profit and loss, or there is no report ----------
   const places: Bucket[] = [
     ...named.values(),
     ...unnamed.values(),
     ...ambiguous.values(),
+    ...made.values(),
     byHand,
     noBankText,
   ];
@@ -607,7 +781,7 @@ export function compilePayeeTotals(input: PayeeTotalsInput): PayeeTotals {
     rows,
     unnamed: unnamedGroups,
     ambiguous: ambiguousGroups,
-    noPayee: { byHand: tally(byHand), noBankText: tally(noBankText) },
+    noPayee: { byHand: tally(byHand), noBankText: tally(noBankText), madeByBooks: madeGroups },
     totals: tally(all),
     ...(input.byMonth ? { months } : {}),
     profitLoss: { income: profit.income, expenses: profit.expenses },
@@ -770,6 +944,7 @@ export function testPayeeWords(
       const {
         candidates: _candidates,
         handmade: _handmade,
+        madeBy: _madeBy,
         overridePayeeId: _overridePayeeId,
         ...effect
       } = one;

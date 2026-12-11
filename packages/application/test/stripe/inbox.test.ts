@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import {
   ONLINE_BOOK_WITH_ADJUSTMENTS,
+  UNTAGGED_BOOK,
   type World,
   acceptAndPost,
   deposit,
@@ -168,31 +169,55 @@ test("a payout is proposed complete, balanced, with the owner's accounts and the
     expect(item.suggestion).toMatchObject({ kind: "event", confidence: 100 });
 });
 
-test("a payout that carries an adjustment is shown without a proposal until an account is named for adjustments, then it is proposed", async () => {
+test("a payout that carries an adjustment is proposed with an account Rastrata made for it, named plainly, the first time a payout needed one", async () => {
   const w = await fresh();
   await w.call("stripe.configure", {}, uuid());
   await w.call("stripe.sync", {}, uuid());
-  const before = await detailOf(w, PAYOUT_OF.P2 ?? "");
-  expect(stripeProposals(before)).toEqual([]);
-  expect(before.item.proposalCount).toBe(0);
-  const others = await detailOf(w, PAYOUT_OF.P1 ?? "");
-  expect(stripeProposals(others)).toHaveLength(1);
-  // The owner names one of the book's accounts for what Stripe adjusts: tagging it is enough, and
-  // the proposals are made again without a new sync.
-  const tag = await w.call(
-    "accounts.setTags",
-    { accountId: "6050", effectiveOn: "2026-01-01", tags: { roleKey: "stripe.adjustments" } },
-    uuid(),
+  // The book had no account for what Stripe adjusts: the sync made one when the second payout carried an adjustment.
+  const made = (await w.call("accounts.list", {})).body.data.accounts.find(
+    (a: { name: string }) => a.name === "Other Stripe adjustments",
   );
-  expect(tag.body.ok).toBe(true);
+  expect(made).toMatchObject({ code: "6060", role: "expense" });
+  expect(made.tags.roleKey).toBe("stripe.adjustments");
   const after = only(stripeProposals(await detailOf(w, PAYOUT_OF.P2 ?? "")));
   expect(after.legs).toEqual([
     { accountId: "1110", amount: "56.31" },
     { accountId: "4000", amount: "-134.00" },
     { accountId: "6026", amount: "45.00" },
     { accountId: "6025", amount: "35.69" },
-    { accountId: "6050", amount: "-3.00" },
+    { accountId: made.id, amount: "-3.00" },
   ]);
+  const status = (await w.call("stripe.status")).body.data;
+  expect(status.roles.find((r: { role: string }) => r.role === "stripe.adjustments")).toMatchObject(
+    { state: "chosen", accountId: made.id, removed: false },
+  );
+});
+
+test("a book whose chart names no Stripe account has every payout proposed to the accounts the sync made, and refunds against sales", async () => {
+  const w = await fresh({ book: UNTAGGED_BOOK });
+  const sync = await w.call("stripe.sync", {}, uuid());
+  expect(sync.body.ok, JSON.stringify(sync.body.error ?? null)).toBe(true);
+  const list = (
+    await w.call("inbox.list", { pageSize: 50, filter: { provider: "stripe", covered: false } })
+  ).body.data.items as { suggestion?: { kind: string; confidence: number } }[];
+  expect(list).toHaveLength(6);
+  for (const item of list)
+    expect(item.suggestion).toMatchObject({ kind: "event", confidence: 100 });
+  const accounts = (await w.call("accounts.list", {})).body.data.accounts as {
+    id: string;
+    name: string;
+  }[];
+  const idOf = (name: string) => accounts.find((a) => a.name === name)?.id;
+  // P1 carries a partial refund: it is netted into the made sales account, and no refunds account exists.
+  const p1 = only(stripeProposals(await detailOf(w, PAYOUT_OF.P1 ?? "")));
+  const used = new Set(p1.legs?.map((leg) => leg.accountId));
+  expect(used.has(idOf("Stripe sales") ?? "")).toBe(true);
+  expect(used.has(idOf("Stripe payouts on the way") ?? "")).toBe(true);
+  expect(used.has(idOf("Stripe fees") ?? "")).toBe(true);
+  expect(used.has("4100")).toBe(false);
+  expect(idOf("Refunds")).toBeUndefined();
+  // Nothing was posted: making an account is configuration.
+  expect((await w.call("inbox.summary", {})).body.data.counts.posted).toBe(0);
 });
 
 test("a role key that moves on a date decides which account an entry uses: the entry's own date, not today's", async () => {

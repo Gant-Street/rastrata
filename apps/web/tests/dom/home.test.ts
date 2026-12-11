@@ -173,12 +173,8 @@ test("posting the opening balances gives the book a history, so Home starts to a
   // The book is no longer new: the start gives way to the book's own page.
   await expect(start(page)).toHaveCount(0);
   await expect(page.getByText("Finish setting up")).toHaveCount(0);
-  // Nothing has been backed up, and Home says so once.
-  await expect(need(page, "backup")).toContainText("Your books have never been backed up.");
-  await expect(need(page, "backup").getByRole("link", { name: /^Back up now/ })).toHaveAttribute(
-    "href",
-    "/settings/backups",
-  );
+  // Nothing has been backed up yet, and Home does not ask for it: backups run on their own.
+  await expect(need(page, "backup")).toHaveCount(0);
   // The account is on the page, from the banking summary: its name is the link to it, and it has no button.
   await expect(page.getByRole("heading", { name: "Accounts", exact: true })).toBeVisible();
   await expect(tile(page, "Business checking")).toContainText("5,000.00");
@@ -288,20 +284,21 @@ test("a reconciled account takes its row away", async ({ page, request }) => {
   await api(request, "reconcile.complete", { id: draft.id, expectedVersion: draft.version });
   await open(page);
   await expect(need(page, "reconcile")).toHaveCount(0);
-  // The month still waits for a backup, and the backup's own row says so: the month is not named for it.
-  await expect(need(page, "backup")).toBeVisible();
-  await expect(need(page, "close")).toHaveCount(0);
+  // A backup is never a reason to wait (rulings, 2026-12-10): with the account reconciled the month is named,
+  // though nothing has been backed up yet.
+  await expect(need(page, "backup")).toHaveCount(0);
+  await expect(need(page, "close")).toContainText("January 2026 is ready to close.");
 });
 
-test("with a verified backup the month is named, because it can be closed", async ({
+test("a backup that has not been checked yet is not a need either, and the month stays named", async ({
   page,
   request,
 }) => {
   const made = await job(request, "backup.create");
   expect(made.state).toBe("done");
   await open(page);
-  // A backup that has not been checked is not a verified one, and Home says so.
-  await expect(need(page, "backup")).toContainText("No backup of your books has been checked yet.");
+  await expect(need(page, "backup")).toHaveCount(0);
+  await expect(need(page, "close")).toContainText("January 2026 is ready to close.");
   const verified = await job(request, "backup.verify", { backupId: made.backup.id });
   expect(verified.verification?.passed).toBe(true);
   await open(page);

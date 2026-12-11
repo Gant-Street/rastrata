@@ -9,7 +9,7 @@
 import { isCaller, makerName } from "@rastrata/ui/changes/logic";
 import type { NeedRowView } from "@rastrata/ui/home-types";
 import { homeWords } from "@rastrata/ui/home-words";
-import { formatAge, formatDate } from "@rastrata/ui/format";
+import { formatDate } from "@rastrata/ui/format";
 import type { WorkspaceSummary } from "../account";
 import { BANNER_DAYS, URGENT_TRIAL_DAYS } from "../billing-controller";
 import { capabilities } from "../capabilities";
@@ -127,14 +127,11 @@ const SAID_BY: Readonly<Record<string, readonly string[]>> = {
   // is ready to reconcile.
   never_reconciled: ["review", "reconcile"],
   not_through_period: ["review", "reconcile"],
-  no_verified_backup: ["backup"],
-  backup_too_old: ["backup"],
-  drill_failed: ["backup"],
   stripe_differs: ["stripe"],
 };
 
 /** "October 2026 is ready to close": a month is named when it can be closed. While something stands in
- * its way, the rows above say what (transactions to review, an account to reconcile, a backup, Stripe),
+ * its way, the rows above say what (transactions to review, an account to reconcile, Stripe),
  * and the month is named only for what none of them says, with the way to see it. A month that has not
  * ended has one thing in the way (the date), which is not something a person can do, so it gets no row. */
 function closeRow(facts: HomeFacts, said: ReadonlySet<string>): Candidate | null {
@@ -171,37 +168,31 @@ function closeRow(facts: HomeFacts, said: ReadonlySet<string>): Candidate | null
   return null;
 }
 
+/** The backups have a row only when something failed: a backup that did not pass its check or is missing, an
+ * automatic backup that did not finish, or a restore test that failed. Backups run in the background, so a book
+ * not backed up yet, a backup not checked yet or a check that is not recent is said on Backups and export and is
+ * not a thing to do here (rulings, 2026-12-10). */
+const BACKUP_FAILURES = [
+  "verification_failed",
+  "backup_file_missing",
+  "automatic_failed",
+  "drill_failed",
+] as const;
+
 function backupRow(facts: HomeFacts): Candidate | null {
   if (!facts.backup.ok) return null;
-  const status = facts.backup.value;
-  const codes = new Set(status.warnings.map((warning) => warning.code));
+  const codes = new Set(facts.backup.value.warnings.map((warning) => warning.code));
+  if (!BACKUP_FAILURES.some((code) => codes.has(code))) return null;
   const words = homeWords.needs.backup;
-  const row = (tone: "attention" | "problem", text: string, verb: string): Candidate => ({
+  return {
     id: "backup",
     kind: "problem",
     order: 30,
-    tone,
-    text,
-    verb,
+    tone: "problem",
+    text: words.failed,
+    verb: words.failedVerb,
     href: "/settings/backups",
-  });
-  if (
-    ["verification_failed", "backup_file_missing", "automatic_failed", "drill_failed"].some(
-      (code) => codes.has(code),
-    )
-  )
-    return row("problem", words.failed, words.failedVerb);
-  if (codes.has("never_backed_up")) return row("attention", words.never, words.neverVerb);
-  if (codes.has("never_verified"))
-    return row("attention", words.notVerified, words.notVerifiedVerb);
-  const verified = status.latestVerified?.verification;
-  if (codes.has("stale_verification") && verified)
-    return row(
-      "attention",
-      words.stale(formatAge(verified.verifiedAt, facts.now)),
-      words.staleVerb,
-    );
-  return null;
+  };
 }
 
 function stripeRow(facts: HomeFacts): Candidate | null {

@@ -319,6 +319,7 @@ export function sourceViews(state: CutoverState): CutoverSourceView[] {
     key: `${source.provider}:${source.accountKey}`,
     provider: source.provider,
     accountKey: source.accountKey,
+    accountId: source.ledgerAccountId,
     account: source.account,
     startOn: source.startOn,
     after: source.after,

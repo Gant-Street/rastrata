@@ -64,9 +64,16 @@ const stories = [
   ...["review", "unbalanced", "posted"].map((name) => `patterns-journal--${name}`),
   "patterns-report--review",
   ...["editing", "empty-editable", "populated"].map((name) => `accounting-entrynotes--${name}`),
-  ...["connected", "needs-card-account", "sandbox-mode", "disconnected"].map(
-    (name) => `connections-rampaccount--${name}`,
-  ),
+  ...[
+    "connected",
+    "needs-card-account",
+    "only-card-account",
+    "several-cards",
+    "made-ramp-card",
+    "waiting-for-owner",
+    "sandbox-mode",
+    "disconnected",
+  ].map((name) => `connections-rampaccount--${name}`),
 ];
 
 for (const theme of ["light", "dark"] as const) {

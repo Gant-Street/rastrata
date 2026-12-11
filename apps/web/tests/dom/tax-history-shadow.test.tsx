@@ -473,10 +473,8 @@ const openingProps: ComponentProps<typeof OpeningScreen> = {
     sources: [],
     recorded: { date: "2026-11-01", recordedAt: "2026-11-02T09:15:00.000Z", by: "owner" },
     locked: false,
-    unchanged: true,
     onDate: noop,
     onToggle: noop,
-    onSubmit: noop,
   },
   opening: { status: "posted", date: "2026-10-31", entryHref: "/journal/j-1" },
   uncertain: null,
@@ -499,16 +497,6 @@ const openingProps: ComponentProps<typeof OpeningScreen> = {
     onClear: noop,
   },
   review: { stage: "none", stale: false, entry: null, issues: [], valid: false, onReview: noop },
-  plan: {
-    stage: "none",
-    entry: null,
-    valid: false,
-    revision: "",
-    hash: "",
-    warnings: [],
-    problems: [],
-    onPrepare: noop,
-  },
   post: { pending: false, done: false, onPost: noop },
   nextSteps: [{ id: "import", href: "/import", title: "Import your bank and card statements" }],
 };
@@ -597,12 +585,12 @@ describe("Wave 3 & 4 polish: Tax", () => {
     const strip = container.querySelector(".rt-tax-readiness");
     // Only the transactions waiting change the figures: the months, the vendors and a sales tax account
     // that holds nothing are in the checklist, not counted.
-    expect(strip?.textContent).toContain("1 item to review");
+    expect(strip?.textContent).toContain("1 thing needs you");
     expect(strip?.querySelector('[data-tone="attention"]')).toBeTruthy();
     expect(strip?.textContent).not.toContain("428 Stripe charges");
     expect(container.querySelector("details")).toBeNull();
 
-    const trigger = screen.getByRole("button", { name: "Checklist (1 of 5)" });
+    const trigger = screen.getByRole("button", { name: "Checklist: 1 of 5 done" });
     fireEvent.click(trigger);
     await waitFor(() =>
       expect(screen.getByRole("link", { name: "Review 3 transactions" })).toBeTruthy(),
@@ -613,7 +601,7 @@ describe("Wave 3 & 4 polish: Tax", () => {
     expect(document.body.textContent).not.toContain("The form is a draft.");
   });
 
-  test("TaxReadiness says the year is ready when nothing changes the figures", () => {
+  test("TaxReadiness counts the checks done when nothing changes the figures, and says ready only when all are", () => {
     const { container } = wrap(() => (
       <TaxReadiness
         year={2026}
@@ -630,9 +618,26 @@ describe("Wave 3 & 4 polish: Tax", () => {
         ]}
       />
     ));
-    expect(container.querySelector(".rt-tax-readiness")?.textContent).toContain("Ready for 2026");
+    const text = container.querySelector(".rt-tax-readiness")?.textContent;
+    expect(text).toContain("2026 so far: 1 of 2 checks done");
+    expect(text).not.toContain("Ready for 2026");
     expect(container.querySelector('.rt-tax-readiness [data-tone="attention"]')).toBeNull();
-    expect(screen.getByRole("button", { name: "Checklist (1 of 2)" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Checklist: 1 of 2 done" })).toBeTruthy();
+  });
+
+  test("TaxReadiness says the year is ready when every check is done", () => {
+    const { container } = wrap(() => (
+      <TaxReadiness
+        year={2026}
+        state="ready"
+        checks={[
+          { key: "inbox", status: "ok", title: "Inbox", detail: "Nothing waiting." },
+          { key: "periods", status: "ok", title: "Periods", detail: "Every month is closed." },
+        ]}
+      />
+    ));
+    expect(container.querySelector(".rt-tax-readiness")?.textContent).toContain("Ready for 2026");
+    expect(screen.getByRole("button", { name: "Checklist: 2 of 2 done" })).toBeTruthy();
   });
 
   test("TaxSalesView strips false review-list claim, deduplicates Stripe warning, and renders button-styled action link", () => {
@@ -660,7 +665,7 @@ describe("Wave 3 & 4 polish: Tax", () => {
     const noAccount = wrap(() => (
       <TaxSalesView data={salesNoAccountFixture} accountsHref="/accounts" />
     ));
-    const accountsLink = noAccount.getByRole("link", { name: "Tag it in your chart of accounts" });
+    const accountsLink = noAccount.getByRole("link", { name: "Choose your sales tax account" });
     expect(accountsLink.classList.contains("rt-button")).toBe(true);
     // The empty state is the kit's, with the tax folder mark and its own heading.
     expect(noAccount.container.querySelector('.rt-empty [data-mark="tax-folder"]')).toBeTruthy();
@@ -770,7 +775,7 @@ describe("Wave 3 & 4 polish: Tax", () => {
   test("TaxWorksheetView renders fixHref fallback as a button-styled link", () => {
     wrap(() => <TaxWorksheetView worksheet={worksheetFixture} fixHref="/settings/tax-lines" />);
 
-    const fixLink = screen.getByRole("link", { name: "Tag it in your chart of accounts" });
+    const fixLink = screen.getByRole("link", { name: "Choose tax lines" });
     expect(fixLink.classList.contains("rt-button")).toBe(true);
   });
 
@@ -1112,9 +1117,10 @@ describe("Wave 3 & 4 polish: Tax", () => {
       await waitFor(() => expect(screen.getByRole("radio", { name: "Quarters" })).toBeTruthy());
       expect(screen.getByRole("button", { name: "Export" })).toBeTruthy();
       expect(screen.queryByRole("button", { name: /Download the summary/ })).toBeNull();
-      // One readiness line: the sales tax check is not counted on its own screen.
+      // One readiness line: the sales tax check is not counted on its own screen, and the year is not called
+      // ready while a check is still open.
       const strip = document.querySelector(".rt-tax-readiness");
-      expect(strip?.textContent).toContain("Ready for 2026");
+      expect(strip?.textContent).toContain("2026 so far: 0 of 1 check done");
       expect(document.querySelectorAll(".rt-tax-readiness").length).toBe(1);
       expect(document.querySelector(".app-tax details")).toBeNull();
 

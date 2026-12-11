@@ -16,16 +16,19 @@ they say offline.
 
 ## See how safe your books are
 
-Open **Backups** in the navigation (Settings, Backups and export). The screen opens with one sentence
-about the book (your books are backed up and checked, your backups need attention, or your books are not
-safely backed up), then every warning with what to do. **Back up now** is the button beside the page's title.
-Under the warnings are **Check the newest backup** and **Test a restore**, and where you stand: the newest
-backup, the newest backup that passed verification, the last restore test, whether automatic backups run,
-and the backup folder. Below are your
-backups (each with its checks one click away), the export, the automatic backup settings and a reminder of
-how to restore. A check or a restore test shows what it is doing, how far it has got and an estimate of
-what is left, and your books stay usable while it runs. The Home screen shows a card with the last verified
-backup, and warns when no backup has been verified for 48 hours.
+Backups run on their own. Nothing in Rastrata waits for one: you can import, review and close a month
+whether or not a backup was made today.
+
+Open **Settings, Backups and export**. The page says in one sentence whether your books are backed up, then
+how often Rastrata backs them up by itself, when the last backup was made and whether it passed its check,
+when the next one runs and which folder they go to. Only when something is wrong does it say more, with
+what to do. **Back up now** is the button beside the page's title. Below are the export, then
+**Your backups** (each with **Check** and **Test restore**) and **Backup settings**, folded until you open
+them, and a link to [Restore a backup](restore-a-backup.md). A check or a restore test shows what it is
+doing, how far it has got and an estimate of what is left, and your books stay usable while it runs.
+
+Home says nothing about backups while they work. It shows one row only when something failed: a backup that
+failed its check or is missing, an automatic backup that did not finish, or a restore test that failed.
 
 ```sh
 rastrata backup status
@@ -91,7 +94,11 @@ Run one after setting up, and now and then. The result is recorded and shown on 
 
 ## Change the automatic backups
 
-On the Backups screen, or (the owner only; an agent token cannot) with a settings file:
+On the Backups and export screen, open **Backup settings** and choose how often Rastrata backs up by itself:
+every hour, every day, every week, or off. Only the owner of the books can change it.
+
+Everything else (whether a backup is made when Rastrata stops, whether each one is checked, how many are
+kept, and when the books warn) is set with a settings file, by the owner only; an agent token cannot:
 
 ```sh
 rastrata backup status      # shows the current settings
@@ -119,55 +126,8 @@ passed verification. Lowering the numbers deletes older automatic backups at the
 
 ## Get your books back after a bad day
 
-Restoring is done with the service **stopped**, from the command line, on purpose: it replaces files.
-
-```sh
-rastrata restore latest --to /path/to/book.sqlite --replace
-```
-
-- `latest` is the newest backup in the backup folder; you can name a backup id or a backup file
-  instead. Put the options after it.
-- It **verifies first**, exactly as above, and installs nothing unless every check passes.
-- It **refuses to overwrite** an existing database unless you pass `--replace`; with it, it first
-  keeps everything it replaces (the database and its write-ahead files) in a folder named
-  `book.sqlite.replaced-<time>` beside it, and it refuses outright if another process, usually the
-  service, has that database open.
-- Restore to a new path first (without `--replace`) if you would like to look before you replace.
-
-Then start the service on the restored database. The first time it reads the book it may replay the
-whole ledger: seconds for a small book, minutes for a big one (the command tells you how long its own
-check took, and the first start takes about as long). It happens once.
-
-Add `--quick` to skip the replay in the command when you are in a hurry: the file checks still run,
-and the service replays the ledger when it starts anyway.
-
-**If you installed Rastrata** (see [Install Rastrata](install-rastrata.md)) the tool is inside the
-`rastrata-service` program beside the command, and the command already knows where your book and its
-backups are, so after stopping the service it is just:
-
-```sh
-rastrata stop
-rastrata restore latest --replace
-rastrata start
-```
-
-`rastrata restore` refuses, and says to stop the service, if the service has the book open. Backups
-you moved with `rastrata backup folder` are looked for there.
-<!-- help: skip -->
-In a copy built from the repository the
-command needs the offline tool, which runs from the repository (it finds `apps/api/src/tool.ts` and
-needs Bun on the path), or from `RASTRATA_TOOL` set to a command that runs it, and `--to` is required.
-<!-- help: end -->
-
-A backup holds everything in the book's database, including the access you had given agents. Agent
-tokens are stored as hashes, so no secret is in a backup, but a token you **revoked after the backup was
-made is valid again** after a restore. The command says so when the restored book has active tokens: run
-`rastrata tokens list` and revoke it again. The Stripe key and the owner key file are private files beside the
-database, not in it, so a backup does not hold them: keep your own copy.
-
-If you changed the books after the backup was taken, those changes are not in it. A client's retained
-requests (`rastrata operations requests`) may then name operations the restored book never saw:
-check them before resuming any.
+See [Restore a backup](restore-a-backup.md). Restoring replaces files, so it is done from the command line
+with Rastrata stopped, on purpose, and it checks the backup before it installs anything.
 
 ## Export your books
 

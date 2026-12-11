@@ -211,6 +211,7 @@ export const status = (overrides: Partial<SafetyStatusView> = {}): SafetyStatusV
     lastRunAt: "2026-10-03T15:15:00.000Z",
     lastRunOk: true,
     lastError: null,
+    nextRunAt: "2026-10-04T15:15:00.000Z",
   },
   activeJob: null,
   liveHead: head("1216"),
@@ -257,6 +258,21 @@ export const automaticFailed: WarningView = {
   message:
     "The last automatic backup did not finish (2 hours ago): There is not enough free space in /Volumes/Backup for a backup: about 17.3 MB is needed and 2.0 MB is free.",
 };
+
+/** The newest backup, made by the schedule and not checked: the checks that follow each backup have stopped. */
+export const uncheckedNewest = backup(
+  "20261003T151500Z-00001204-a1b2c3d4",
+  "2026-10-03T15:15:00.000Z",
+);
+/** The last backup that was checked, three days before. */
+export const checkedLong = backup(
+  "20260930T151500Z-00001120-a1b2c3d4",
+  "2026-09-30T15:15:00.000Z",
+  {
+    head: head("1120"),
+    verification: { ...passedVerification, verifiedAt: "2026-09-30T15:40:00.000Z" },
+  },
+);
 
 export const exportsList: readonly ExportView[] = [
   {

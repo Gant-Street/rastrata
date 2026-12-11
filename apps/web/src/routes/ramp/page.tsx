@@ -7,9 +7,12 @@ import {
   Notice,
   PageHeader,
   PageSkeleton,
+  RAMP_NEW_ACCOUNT,
   RampAccount,
   type RampAccountOption,
   RowMenu,
+  rampSuggestion,
+  rampWords,
 } from "@rastrata/ui";
 import { formatInstant } from "@rastrata/ui/format";
 import { createEffect, createMemo, createSignal, on, onCleanup, onMount, Show } from "solid-js";
@@ -25,11 +28,14 @@ import {
   rampNoticeOf,
 } from "../../ramp-app-controller";
 import { peekView, putView } from "../../view-cache";
+import { createBankAccount } from "../accounting/create-bank-account";
+import { bankingSummary } from "../ingest/summary";
 
 const returnedWith = (): string | null => new URL(window.location.href).searchParams.get("connect");
 
-/** Settings -> Ramp: one-click Build with Ramp OAuth connection, card liability account binding,
- * on-demand sync, start-date editing, and two-step disconnect. */
+/** Settings -> Ramp: one-click Build with Ramp OAuth connection, where Ramp's cards go in the books (the card account
+ * the books hold chosen already, or a new "Ramp card" made when they hold none; saved only when the person presses
+ * Save), what waits for review, on-demand sync, start-date editing, and two-step disconnect. */
 export function RampPage() {
   const client = new BrowserApplicationClient(window.localStorage);
   const account = currentAccount();
@@ -69,6 +75,8 @@ export function RampPage() {
   const chart = createLoader(() => client.read("accounts.list", {}), {
     peek: () => client.peek("accounts.list", {}),
   });
+  // What waits for review in the card account, as Banks and cards shows it.
+  const banking = bankingSummary();
   const pluginStatus = createLoader(
     async () => {
       try {
@@ -94,6 +102,7 @@ export function RampPage() {
       window.history.replaceState(window.history.state, "", address.toString());
     }
     void controller?.load();
+    void banking.reload(30_000);
   });
 
   const ready = () => {
@@ -125,14 +134,39 @@ export function RampPage() {
     return map.find((entry) => entry.accountKey === key) ?? null;
   });
 
-  const liabilityOptions = createMemo<readonly RampAccountOption[]>(() => {
-    const open = (chart.value()?.accounts ?? []).filter(
-      (a) => a.role === "liability" && a.closedOn === null,
-    );
+  const openLiabilities = createMemo(() =>
+    (chart.value()?.accounts ?? []).filter((a) => a.role === "liability" && a.closedOn === null),
+  );
+  /** The accounts the chart marks as cards (and the one Ramp goes into now, whatever it is). */
+  const cardOptions = createMemo<readonly RampAccountOption[]>(() => {
     const boundId = currentBinding()?.ledgerAccountId;
-    const cards = open.filter((a) => a.tags?.kind === "card" || a.id === boundId);
-    const chosen = cards.length > 0 ? cards : open;
-    return chosen.map((a) => ({ id: a.id, label: a.name }));
+    return openLiabilities()
+      .filter((a) => a.tags?.kind === "card" || a.id === boundId)
+      .map((a) => ({ id: a.id, label: a.name }));
+  });
+  /** The picker's accounts: the cards, or every open liability when the chart marks none as a card. */
+  const liabilityOptions = createMemo<readonly RampAccountOption[]>(() =>
+    cardOptions().length > 0
+      ? cardOptions()
+      : openLiabilities().map((a) => ({ id: a.id, label: a.name })),
+  );
+  /** The answer chosen before the owner is asked: from the card accounts, or, when the chart marks none as a card, the
+   * one account named for Ramp; a new "Ramp card" when there is neither. */
+  const suggested = createMemo(() =>
+    rampSuggestion(
+      cardOptions().length > 0
+        ? cardOptions()
+        : liabilityOptions().filter((option) => /\bramp\b/i.test(option.label)),
+      true,
+    ),
+  );
+  /** What the books hold for the bound account: what waits for review, and where. */
+  const review = createMemo(() => {
+    const id = currentBinding()?.ledgerAccountId;
+    const tile = id ? banking.tiles().find((item) => item.accountId === id) : undefined;
+    return id && tile
+      ? { count: tile.toReview, href: `/inbox?account=${encodeURIComponent(id)}` }
+      : null;
   });
 
   const hasAccount = () => {
@@ -145,12 +179,26 @@ export function RampPage() {
     return role === "owner" || role === "admin";
   };
 
-  async function saveAccountBinding(ledgerAccountId: string, startOn?: string) {
+  /** Save where Ramp's cards go. The choice `RAMP_NEW_ACCOUNT` makes the card account "Ramp card" first. */
+  async function saveAccountBinding(choice: string, startOn?: string) {
     const key = view()?.accountKey;
     if (!key) return;
     setSaveError(null);
     setSaving(true);
     try {
+      let ledgerAccountId = choice;
+      if (choice === RAMP_NEW_ACCOUNT) {
+        const list = chart.value();
+        if (!list) throw new Error("Your accounts could not be read. Try again in a moment.");
+        const made = await createBankAccount(
+          client,
+          list,
+          { name: rampWords.newAccountName, kind: "card" },
+          "ramp:create",
+        );
+        ledgerAccountId = made.account.id;
+        await chart.reload();
+      }
       const existing = pluginStatus.value()?.accountMap ?? [];
       const preserved = existing.filter((entry) => entry.accountKey !== key);
       const effectiveStart = startOn ?? currentBinding()?.startOn ?? undefined;
@@ -174,11 +222,12 @@ export function RampPage() {
       if (view()?.stage === "connected" && controller) {
         await controller.readNow();
       }
+      void banking.reload();
     } catch (cause) {
       setSaveError(
-        cause instanceof ApplicationRequestError
+        cause instanceof ApplicationRequestError || (cause instanceof Error && cause.message !== "")
           ? cause.message
-          : "Could not save the card account.",
+          : "The card account could not be saved.",
       );
     } finally {
       setSaving(false);
@@ -218,11 +267,8 @@ export function RampPage() {
   const attention = (): string | null => {
     const err = ready()?.error;
     if (err) return err;
-    const current = view();
-    if (current?.stage === "connected" && !currentBinding()?.ledgerAccountId) {
-      return "Choose a credit card account below so Ramp transactions know where to book.";
-    }
-    return current?.problem ?? null;
+    // Where the cards go is asked in its own place, with its own orange square; this is for anything else.
+    return view()?.problem ?? null;
   };
 
   const connectButton = () => (
@@ -346,15 +392,18 @@ export function RampPage() {
             dateline={dateline()}
             attention={attention()}
             ledgerAccountId={currentBinding()?.ledgerAccountId ?? null}
+            ledgerHref={(() => {
+              const id = currentBinding()?.ledgerAccountId;
+              return id ? `/ledger?accountId=${encodeURIComponent(id)}` : undefined;
+            })()}
             accountOptions={liabilityOptions()}
+            newAccountName={rampWords.newAccountName}
+            suggested={suggested()}
             canConfigure={canConfigure() && view()?.stage === "connected"}
             saving={saving()}
             saveError={saveError()}
             onSaveAccount={(id) => void saveAccountBinding(id)}
-            inboxHref={(() => {
-              const id = currentBinding()?.ledgerAccountId;
-              return id ? `/inbox?account=${encodeURIComponent(id)}` : "/inbox";
-            })()}
+            review={review()}
             renderLink={(href, children, attrs) => (
               <AppLink {...attrs} href={href}>
                 {children}

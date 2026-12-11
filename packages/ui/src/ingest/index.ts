@@ -14,6 +14,7 @@ export {
   type CategoryKind,
 } from "./category";
 export { InboxDetail, type CategorizeChoice, type InboxLinks } from "./detail";
+export { EntryFacts, entryName, MatchedEntry, MatchFinder } from "./match";
 export {
   AccountSelect,
   CoveredChip,
@@ -101,10 +102,12 @@ export type {
   InboxActions,
   InboxCountsView,
   InboxDetailView,
+  InboxEntryView,
   InboxFilterState,
   InboxItemView,
   InboxLegView,
   InboxLineView,
+  InboxMatchQuery,
   InboxPendingView,
   InboxProgress,
   InboxProposalView,

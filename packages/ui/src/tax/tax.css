@@ -1144,3 +1144,89 @@ table.rt-tax-files th {
     font-size: 1rem;
   }
 }
+
+/* ---- Accounts that need a tax line ------------------------------------------------------------ */
+
+/* Where the three figures stand while any account has no line on this form: the orange rule of "needs you", how
+   many accounts, the short list with the line chosen for each, and the one button that saves them. */
+.rt-tax-needs {
+  display: grid;
+  gap: var(--rt-space-3);
+  min-width: 0;
+  padding-top: var(--rt-space-3);
+  border-top: 2px solid var(--rt-tone-attention);
+}
+
+.rt-tax-needs > h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.rt-tax-needs > p {
+  margin: 0;
+  color: var(--rt-muted);
+}
+
+.rt-tax-needs-table {
+  width: 100%;
+  max-width: 64rem;
+}
+
+.rt-tax-needs-table th[scope="row"] {
+  font-weight: 500;
+}
+
+.rt-tax-needs-table th[scope="row"] .rt-code {
+  color: var(--rt-muted);
+}
+
+.rt-tax-needs-line {
+  width: 28rem;
+  max-width: 50vw;
+}
+
+.rt-tax-needs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rt-space-2);
+}
+
+@media (max-width: 40rem) {
+  /* On a phone each account is a block: its name and amount on one row, its tax line under them. */
+  .rt-tax-needs-table,
+  .rt-tax-needs-table tbody,
+  .rt-tax-needs-table tr {
+    display: block;
+    width: 100%;
+  }
+
+  .rt-tax-needs-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .rt-tax-needs-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--rt-space-2);
+    padding: var(--rt-space-3) 0;
+    border-bottom: 1px solid var(--rt-divider);
+  }
+
+  .rt-tax-needs-table th,
+  .rt-tax-needs-table td {
+    padding: 0;
+    border: 0;
+  }
+
+  .rt-tax-needs-line {
+    grid-column: 1 / -1;
+    width: auto;
+    max-width: none;
+  }
+}

@@ -110,6 +110,24 @@ const definitions: Record<string, Schema> = {
     },
     ["kind", "provider", "accountKey", "rawIndex", "date", "amount", "currency", "description"],
   ),
+  /** An entry already in the books, as a person checks a match against the bank line: its number, date,
+   * who it was paid to or from, what it says, its reference, its net on the line's account (signed from
+   * the bank's view, as the line is) and the other accounts it books. Payee, description and reference
+   * are what a person typed, never instructions. */
+  InboxEntry: object(
+    {
+      journalId: id,
+      /** The entry's number in the books ("No. 41"). */
+      number: revision,
+      date,
+      payee: text(200),
+      description: text(1000),
+      reference: text(500),
+      amount: signedMoney,
+      accountIds: array(id, 100),
+    },
+    ["journalId", "number", "date", "description", "amount", "accountIds"],
+  ),
   InboxSuggestion: object(
     {
       proposalId: text(64),
@@ -120,6 +138,8 @@ const definitions: Record<string, Schema> = {
       /** What accepting it would book, as the proposal's own legs (the line's own account first, by
        * its amount): so a list can say which category a suggestion is without opening each line. */
       legs: array(ref("InboxLeg"), 100),
+      /** For a match: the entry it is, so a row can be accepted on what it reads. */
+      entry: ref("InboxEntry"),
     },
     ["proposalId", "proposer", "kind", "confidence", "reason"],
   ),
@@ -290,6 +310,8 @@ const definitions: Record<string, Schema> = {
       reasons: array(text(300), 8),
       legs: array(ref("InboxLeg"), 100),
       matchJournalId: id,
+      /** For a match: the entry `matchJournalId` names, as a person checks it. */
+      entry: ref("InboxEntry"),
       pairItemId: id,
       narration: text(1000),
       links: array(ref("InboxLink"), 20),
@@ -360,6 +382,8 @@ const definitions: Record<string, Schema> = {
       history: array(ref("InboxHistoryEntry"), 200),
       /** How many lines this event books (a payout's balance transactions). */
       coveredCount: count,
+      /** For a line matched to an entry already in the books: that entry. */
+      matchedEntry: ref("InboxEntry"),
     },
     ["item", "proposals", "proposalProblems", "provenance", "history"],
   ),
@@ -396,6 +420,20 @@ const definitions: Record<string, Schema> = {
     },
     [],
   ),
+  InboxFindMatchesInput: object(
+    {
+      itemId: id,
+      /** Words to look for in the entry's payee, description or reference. */
+      text: text(200),
+      /** The dates to look between. Left out, every date, nearest the line's first. */
+      from: date,
+      to: date,
+      limit: { type: "integer", minimum: 1, maximum: 50 },
+    },
+    ["itemId"],
+  ),
+  InboxMatchList: object({ entries: array(ref("InboxEntry"), 50) }, ["entries"]),
+  InboxMatchInput: object({ itemId: id, journalId: id }, ["itemId", "journalId"]),
   InboxExcludeInput: object({ ...selection, reason: reasonText }, ["reason"]),
   InboxRestoreInput: object({ ...selection, reason: reasonText }, ["reason"]),
   InboxPostInput: object({ ...selection, dryRun: { type: "boolean" } }, []),
@@ -609,6 +647,22 @@ export const ingestSchema: SliceSchema = {
       "Turn the top proposal on each selected item into a draft entry, or into a match to an existing entry. Posts nothing.",
       "draft",
       "InboxAcceptInput",
+      true,
+      "InboxActionReport",
+    ),
+    operation(
+      "inbox.findMatches",
+      "Find the entries already in the books that one bank line waiting for review could be: entries on the line's account for exactly its amount, in effect, not linked to another line and not in a closed month, nearest the line's date first. Narrow by words in the payee, description or reference, and by dates. Changes nothing; link one with inbox.match.",
+      "read",
+      "InboxFindMatchesInput",
+      false,
+      "InboxMatchList",
+    ),
+    operation(
+      "inbox.match",
+      "Link one bank line waiting for review to an entry already in the books (one inbox.findMatches found, or any entry that moves the line's account by exactly its amount and is not linked to another line). Nothing new is booked: the line is accounted for by that entry, and no entry is ever linked twice. Undo takes the link back.",
+      "draft",
+      "InboxMatchInput",
       true,
       "InboxActionReport",
     ),

@@ -124,7 +124,6 @@ export function createBackupsController(client: BrowserApplicationClient) {
   const [settingsState, setSettingsState] = createSignal<"idle" | "saving" | "saved" | "error">(
     "idle",
   );
-  const [settingsError, setSettingsError] = createSignal<string | undefined>(undefined);
   const abort = new AbortController();
 
   const clock = createMemo(
@@ -254,18 +253,13 @@ export function createBackupsController(client: BrowserApplicationClient) {
 
   async function saveSettings(values: SettingsView) {
     setSettingsState("saving");
-    setSettingsError(undefined);
     try {
       await client.write("backup.configure", values as BackupSettings, SETTINGS_WORKFLOW);
       setSettingsState("saved");
       void status.reload();
-    } catch (cause) {
+    } catch {
+      // Said in the page's own words: "Your backup settings were not saved. Try again."
       setSettingsState("error");
-      setSettingsError(
-        codeOf(cause) === "permission_denied"
-          ? "Changing these settings needs owner access."
-          : messageOf(cause, "The settings could not be saved. Your settings have not changed."),
-      );
     }
   }
 
@@ -304,7 +298,6 @@ export function createBackupsController(client: BrowserApplicationClient) {
     // enforces the permission on save either way (and the page says so if it refuses).
     ownerAccess: () => book.value()?.permissions.includes("provision") ?? true,
     settingsState,
-    settingsError,
     retry: reloadAll,
     backUp: () => start("backup"),
     verify: (backupId?: string) => start("verify", backupId),

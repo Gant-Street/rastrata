@@ -115,15 +115,10 @@ export const homeWords = {
       readyVerb: (month: string): string => `Close ${month}`,
     },
 
+    /** Said only when something failed: backups run in the background and are otherwise not a thing to do. */
     backup: {
-      never: "Your books have never been backed up.",
-      neverVerb: "Back up now",
-      notVerified: "No backup of your books has been checked yet.",
-      notVerifiedVerb: "Check a backup",
-      stale: (age: string): string => `Your last checked backup was ${age}.`,
-      staleVerb: "Back up now",
-      failed: "Your newest backup did not pass its check.",
-      failedVerb: "Back up again",
+      failed: "Your books are not safely backed up.",
+      failedVerb: "See why",
     },
 
     stripe: {

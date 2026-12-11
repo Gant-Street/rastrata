@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { backupHealth } from "../src/safety/health";
+import { scheduleItems, withSchedule } from "../src/safety/schedule";
+import type { SafetyStatusView, SettingsView } from "../src/safety/types";
 import { checkLine, words } from "../src/safety/words";
 
 // The Backups screen does not know which kind of book a check is replaying, so what it says about how
@@ -13,7 +16,7 @@ describe("what the Backups screen says about the time a check takes", () => {
   });
 
   test("it promises no time that is only true of one kind of book, and no shape that is only true of one", () => {
-    for (const text of [words.jobReplayNote, words.verifyHint, words.restoreAfter]) {
+    for (const text of [words.jobReplayNote, words.backUpNowHint]) {
       expect(text).not.toMatch(/22 seconds|minutes at several thousand|at the end|square/i);
     }
   });
@@ -83,5 +86,198 @@ describe("what a check of a backup says", () => {
         expect(checkLine({ code, status, message: "" })).not.toMatch(
           /SHA|manifest|hash|revision|outcome|SQLite|ledger|replay|journal/i,
         );
+  });
+});
+
+// Backups run in the background, so the Backups screen says that they do and asks for something only when
+// something is actually wrong (rulings, 2026-12-10). These pin when it asks and when it does not.
+const clock = { now: new Date("2026-10-03T18:30:00.000Z"), locale: "en-US", timeZone: "UTC" };
+const settings: SettingsView = {
+  enabled: true,
+  intervalHours: 24,
+  onShutdown: true,
+  verifyAfterBackup: true,
+  keepDaily: 7,
+  keepWeekly: 4,
+  keepMonthly: 12,
+  warnAfterHours: 48,
+};
+const checked = {
+  verifiedAt: "2026-10-03T15:31:00.000Z",
+  passed: true,
+  durationMs: 43_100,
+  replayMs: 41_200,
+  checks: [],
+};
+const backup = {
+  id: "20261003T151500Z-00001204-a1b2c3d4",
+  createdAt: "2026-10-03T15:15:00.000Z",
+  reason: "scheduled" as const,
+  fileName: "20261003T151500Z-00001204-a1b2c3d4.sqlite",
+  bytes: 17_300_000,
+  head: { sequence: "1204", bookRevision: "1204", chainHash: "a".repeat(64) },
+  fileState: "present" as const,
+  verification: checked,
+};
+const status = (overrides: Partial<SafetyStatusView> = {}): SafetyStatusView => ({
+  directory: "/Users/j-smith/books/backups",
+  settings,
+  automatic: {
+    enabled: true,
+    scheduler: "active",
+    lastRunAt: "2026-10-03T15:15:00.000Z",
+    lastRunOk: true,
+    lastError: null,
+    nextRunAt: "2026-10-04T15:15:00.000Z",
+  },
+  activeJob: null,
+  liveHead: backup.head,
+  latest: backup,
+  latestVerified: backup,
+  lastDrill: null,
+  changesSinceLatest: 3,
+  backupCount: 1,
+  warnings: [],
+  ...overrides,
+});
+
+describe("whether the Backups screen asks for anything", () => {
+  test("backed up and checked: it says so, says that backups run by themselves, and asks for nothing", () => {
+    const health = backupHealth(status(), clock);
+    expect(health.tone).toBe("ok");
+    expect(health.headline).toBe("Your books are backed up");
+    expect(health.schedule).toBe("Rastrata backs up your books every day and checks each backup.");
+    expect(health.lines).toEqual([]);
+    expect(health.last?.check).toBe("It passed its check.");
+    expect(health.next).toBe("in about 21 hours");
+    expect(health.backUpLabel).toBe("Back up now");
+  });
+
+  test("a restore never tested and a first backup on its way ask for nothing", () => {
+    const first = backupHealth(
+      status({
+        latest: null,
+        latestVerified: null,
+        warnings: [{ code: "never_backed_up", tone: "error", message: "" }],
+      }),
+      clock,
+    );
+    expect(first.tone).toBe("ok");
+    expect(first.headline).toBe("Your first backup runs soon");
+    expect(first.lines).toEqual([]);
+    expect(backupHealth(status({ lastDrill: null }), clock).lines).toEqual([]);
+  });
+
+  test("with nothing to make one, a book never backed up is asked to make its first", () => {
+    const off = backupHealth(
+      status({
+        settings: { ...settings, enabled: false },
+        automatic: { ...status().automatic, enabled: false, scheduler: "off" },
+        latest: null,
+        latestVerified: null,
+      }),
+      clock,
+    );
+    expect(off.tone).toBe("attention");
+    expect(off.headline).toBe("Your books have not been backed up yet");
+    expect(off.backUpLabel).toBe("Make your first backup");
+  });
+
+  test("a schedule that is not running says what to do and promises nothing", () => {
+    const health = backupHealth(
+      status({ automatic: { ...status().automatic, scheduler: "not_running" } }),
+      clock,
+    );
+    expect(health.tone).toBe("attention");
+    expect(health.schedule).toBeUndefined();
+    expect(health.next).toBeUndefined();
+    expect(health.lines.map((line) => line.text)).toEqual([
+      "Automatic backups are off until you restart Rastrata.",
+    ]);
+  });
+
+  test("failures are red, the worst first, in the screen's words and never the service's", () => {
+    const failed = { ...backup, verification: { ...checked, passed: false } };
+    const health = backupHealth(
+      status({
+        latest: failed,
+        automatic: {
+          ...status().automatic,
+          lastRunOk: false,
+          lastRunAt: "2026-10-03T16:30:00.000Z",
+          lastError:
+            "There is not enough free space in /Volumes/Backup for a backup: about 17.3 MB is needed and 2.0 MB is free.",
+        },
+        warnings: [
+          {
+            code: "verification_failed",
+            tone: "error",
+            message: "The newest backup (2026…) failed",
+          },
+        ],
+      }),
+      clock,
+    );
+    expect(health.tone).toBe("problem");
+    expect(health.headline).toBe("Your books are not safely backed up");
+    expect(health.lines.map((line) => line.text)).toEqual([
+      "The backup made Oct 3, 2026, 3:15 PM failed its check. Make a new backup.",
+      "The last automatic backup 2 hours ago did not finish. The backup drive needs about 17.3 MB and has 2.0 MB free. Free some space, then back up again.",
+    ]);
+    for (const line of health.lines) expect(line.text).not.toMatch(/\/Volumes|2026…|SHA|manifest/);
+  });
+
+  test("checks that stopped running are asked about; checks a person turned off are not", () => {
+    const stale = {
+      latestVerified: {
+        ...backup,
+        verification: { ...checked, verifiedAt: "2026-09-30T15:40:00.000Z" },
+      },
+      warnings: [{ code: "stale_verification", tone: "review" as const, message: "" }],
+    };
+    const asked = backupHealth(status(stale), clock);
+    expect(asked.tone).toBe("attention");
+    expect(asked.lines).toEqual([
+      {
+        id: "stale",
+        tone: "attention",
+        text: "The last check of your backups was 3 days ago.",
+        action: "verify",
+      },
+    ]);
+    const chosen = backupHealth(
+      status({ ...stale, settings: { ...settings, verifyAfterBackup: false } }),
+      clock,
+    );
+    expect(chosen.tone).toBe("ok");
+    expect(chosen.schedule).toBe("Rastrata backs up your books every day.");
+  });
+});
+
+describe("the backup schedule", () => {
+  test("the choices are every hour, day or week and off, with a schedule set elsewhere kept", () => {
+    expect(scheduleItems(settings).map((item) => item.label)).toEqual([
+      "Every hour",
+      "Every day",
+      "Every week",
+      "Off",
+    ]);
+    expect(scheduleItems({ ...settings, intervalHours: 6 }).map((item) => item.label)).toEqual([
+      "Every hour",
+      "Every 6 hours",
+      "Every day",
+      "Every week",
+      "Off",
+    ]);
+  });
+
+  test("a schedule changes only the schedule, and keeps the warning past the next backup", () => {
+    expect(withSchedule(settings, "off")).toEqual({ ...settings, enabled: false });
+    expect(withSchedule(settings, "168")).toEqual({
+      ...settings,
+      intervalHours: 168,
+      warnAfterHours: 336,
+    });
+    expect(withSchedule({ ...settings, enabled: false }, "24")).toEqual(settings);
   });
 });

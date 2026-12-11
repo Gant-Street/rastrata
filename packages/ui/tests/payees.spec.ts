@@ -146,8 +146,30 @@ test("a report that adds up shows its proof at the foot; one that does not shows
   const above = await page.getByRole("heading", { name: "Payees", level: 3 }).boundingBox();
   const head = await broken.boundingBox();
   expect(head?.y ?? Infinity).toBeLessThan(above?.y ?? 0);
-  await expect(page.getByRole("alert")).toContainText("do not rely on this report");
-  await expect(broken.getByText("Does not add up").first()).toBeVisible();
+  await expect(page.getByRole("alert").first()).toContainText(
+    "rely on this report until it adds up",
+  );
+  await expect(broken.getByText("Does not add up. Off by").first()).toBeVisible();
+  await expect(broken.getByRole("button", { name: "Reload report" })).toBeVisible();
+});
+
+test("what the books made on their own is listed by the schedule that made it, and never offered for naming", async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto(report("default"));
+  const none = page.getByRole("table", { name: "No payee" });
+  for (const name of ["Laptop", "Business insurance", "Northwind retainer"])
+    await expect(none.getByRole("row").filter({ hasText: name })).toBeVisible();
+  await expect(none.getByRole("button", { name: /^Name this payee/ })).toHaveCount(0);
+  await expect(none.getByRole("button", { name: "See transactions, Laptop" })).toBeVisible();
+  // The schedule's sheet is called by its name and leads to the schedule.
+  await page.goto(sheet("made-by-your-books"));
+  const dialog = page.getByRole("dialog", { name: "Laptop" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "Open the schedule" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Name this payee" })).toHaveCount(0);
+  await expect(dialog.getByRole("columnheader", { name: "Description" })).toBeVisible();
 });
 
 for (const [group, id, label] of [
@@ -156,6 +178,11 @@ for (const [group, id, label] of [
   [drawer, "words-refused", "words the service would refuse"],
   [drawer, "save-uncertain", "a save whose reply was lost"],
   [drawer, "long-text", "a long text and name"],
+  [drawer, "save-refused", "the name of a payee the person has"],
+  [drawer, "offers-a-payee-you-have", "a text offered to a payee the person has"],
+  [drawer, "name-from-bare-text", "naming the payee of a check"],
+  [sheet, "made-by-your-books", "what a schedule made"],
+  [sheet, "payee-history", "a payee's history"],
   [sheet, "payee", "a payee's transactions"],
   [sheet, "not-named-yet", "a text nobody has named"],
   [sheet, "matched-by-two-payees", "a text two payees match"],
@@ -205,18 +232,54 @@ test("naming a payee with the keyboard alone: the name is focused, the words are
   await expect(page.getByRole("button", { name: "Name this payee" })).toBeDisabled();
   // Words that tie say who they tie with.
   await words.fill("amazon");
-  await expect(found).toContainText("match these words as well as Amazon and Amazon Web Services");
+  await expect(found).toContainText("also match Amazon and Amazon Web Services");
   await expect(page.getByRole("button", { name: "Name this payee" })).toBeEnabled();
   // Words that find nothing say so.
   await words.fill("no such words");
   await expect(found).toContainText("These words find nothing in these dates");
 });
 
-test("a form with nothing in it says what is missing, in a summary that moves focus to the field", async ({
+test("a name the person already has adds the words to that payee, and a new name makes a new one", async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto(drawer("save-refused"));
+  const dialog = page.getByRole("dialog", { name: "Name this payee" });
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Add to Blue Bottle Coffee" })).toBeEnabled();
+  await expect(dialog).toContainText("You already have this payee.");
+  // The payee keeps its own note.
+  await expect(dialog.getByLabel("Note")).toHaveCount(0);
+  const name = dialog.getByRole("combobox", { name: "Name" });
+  await name.fill("Blue Bottle Coffee Oakland");
+  await expect(dialog.getByRole("button", { name: "Name this payee" })).toBeEnabled();
+  await expect(dialog.getByLabel("Note")).toBeVisible();
+  // The name typed another way is still that payee.
+  await name.fill("blue bottle coffee");
+  await expect(dialog.getByRole("button", { name: "Add to Blue Bottle Coffee" })).toBeVisible();
+});
+
+test("a check asks only for the payee's name, and offers the payees the person has", async ({
   page,
 }) => {
   await page.setViewportSize(DESKTOP);
   await page.goto(drawer("name-from-bare-text"));
+  const dialog = page.getByRole("dialog", { name: "Name this payee" });
+  await expect(dialog.getByLabel("Words that find them")).toHaveCount(0);
+  const name = dialog.getByRole("combobox", { name: "Name" });
+  await name.fill("dun");
+  await page.getByRole("option", { name: "Dunmore Law" }).click();
+  await expect(name).toHaveValue("Dunmore Law");
+  await expect(dialog.getByRole("button", { name: "Add to Dunmore Law" })).toBeEnabled();
+});
+
+test("a form with nothing in it says what is missing, in a summary that moves focus to the field", async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto(drawer("name-from-text"));
+  await page.getByLabel("Name", { exact: true }).fill("");
+  await page.getByLabel("Words that find them").fill("");
   const save = page.getByRole("button", { name: "Name this payee" });
   await save.click();
   const summary = page.getByRole("region", { name: "Fix these before saving" });

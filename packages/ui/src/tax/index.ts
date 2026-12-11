@@ -1,6 +1,7 @@
 // Components for this lane. Export them here; the package index re-exports this file.
 export { TaxAdjustmentsImport, TaxAdjustmentsPreview } from "./adjustments";
 export {
+  accountsNeedingLine,
   attentionCount,
   describeCheck,
   emptyVendorValues,
@@ -15,6 +16,7 @@ export {
   salesFiguresAreZero,
   salesPeriodLabel,
   severityOf,
+  taxLinesToSave,
   type TaxCheckItem,
   type TaxCheckSeverity,
   type TaxReadiness as TaxReadinessData,
@@ -29,6 +31,7 @@ export { type CalendarFacts, calendarFacts, calendarProblem, taxProblemWords } f
 export { TaxReadiness } from "./readiness";
 export { SALES_PERIODS, TaxSalesView } from "./sales";
 export { TaxState } from "./state";
+export { TaxLineChooser } from "./tax-lines";
 export type {
   TaxAdjustmentEntryView,
   TaxAdjustmentImportedView,
@@ -40,6 +43,8 @@ export type {
   TaxFormId,
   TaxFormView,
   TaxLineAccountView,
+  TaxLineChoiceView,
+  TaxLineOptionView,
   TaxNoteView,
   TaxPackFileView,
   TaxPackView,
@@ -72,6 +77,7 @@ export {
   hasAdjustments,
   TaxNotesTip,
   TaxReconciliation,
+  type TaxLinesChoice,
   TaxSourceList,
   TaxUnmapped,
   TaxWorksheetSummary,

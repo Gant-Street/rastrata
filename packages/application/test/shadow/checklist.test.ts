@@ -8,6 +8,11 @@ import { closeShadowFixtures, shadowFixture, type Json, type ShadowFixture } fro
 afterEach(closeShadowFixtures);
 
 const codes = (list: { code: string }[]) => list.map((item) => item.code);
+/** Every section a reason of the verdict is about, blocking or not. */
+const sections = (checklist: Json): string[] =>
+  [...checklist.verdict.blocking, ...checklist.verdict.attention].map(
+    (reason: { section: string }) => reason.section,
+  );
 const row = (checklist: { accounts: { code: string }[] }, code: string): Json =>
   checklist.accounts.find((account) => account.code === code);
 
@@ -46,7 +51,7 @@ async function cutOver(f: ShadowFixture) {
   ]);
 }
 
-test("a month with nothing reconciled and no backup is not ready, and every reason is there", async () => {
+test("a month with nothing reconciled is not ready, and every reason is there; a missing backup is never one", async () => {
   const f = await shadowFixture({ today: "2026-11-05" });
   await cutOver(f);
   const checklist = await f.ok("cutover.checklist", {});
@@ -62,9 +67,9 @@ test("a month with nothing reconciled and no backup is not ready, and every reas
     ended: true,
   });
   expect(checklist.verdict.state).toBe("not_yet");
-  expect(codes(checklist.verdict.blocking)).toEqual(
-    expect.arrayContaining(["never_reconciled", "no_verified_backup"]),
-  );
+  expect(codes(checklist.verdict.blocking)).toEqual(expect.arrayContaining(["never_reconciled"]));
+  // Nothing has been backed up, and a close never waits on a backup (rulings, 2026-12-10).
+  expect(sections(checklist)).not.toContain("backups");
   expect(checklist.verdict.summary).toMatch(
     /^Not yet: \d+ things stand in the way of closing October 2026\.$/,
   );
@@ -128,16 +133,16 @@ test("Inbox lines waiting and a draft reconciliation are shown against their acc
   expect(reason.message).toContain("A draft for Oct 31, 2026 is open with a difference of");
 });
 
-test("reconciled to the statements, nothing waiting and a verified backup: ready, and the month closes", async () => {
+test("reconciled to the statements and nothing waiting: ready with no backup made, and the month closes", async () => {
   const f = await shadowFixture({ today: "2026-11-05" });
   await cutOver(f);
   await f.reconcile("1000", "2026-10-31", "10700.01");
   await f.reconcile("2000", "2026-10-31", "580.00");
-  await f.backUp();
   const checklist = await f.ok("cutover.checklist", {});
   expect(checklist.verdict.state).toBe("ready");
-  expect(checklist.verdict.summary).toBe("Ready to close October 2026. 1 thing to look at first.");
-  expect(codes(checklist.verdict.attention)).toEqual(["drill_never_run"]);
+  expect(checklist.verdict.summary).toBe("Ready to close October 2026.");
+  // No backup was made and no restore was tested: neither stands in the way, nor is it asked for.
+  expect(codes(checklist.verdict.attention)).toEqual([]);
   expect(row(checklist, "1000")).toMatchObject({
     status: "ready",
     throughPeriodEnd: true,
@@ -147,8 +152,8 @@ test("reconciled to the statements, nothing waiting and a verified backup: ready
     date: "2026-10-31",
     balance: "580.00",
   });
-  expect(checklist.backups.verifiedAt).not.toBeNull();
-  expect(checklist.backups.ageHours).toBe(0);
+  // What the backups say is still reported beside the verdict.
+  expect(checklist.backups).toMatchObject({ available: true, verifiedAt: null, drill: null });
   // Close it and the checklist moves on to November, which has not ended yet.
   const close = await f.ok("periods.prepare", {
     periodId: "period-10",
@@ -179,7 +184,6 @@ test("two month ends closed and reconciled complete the shadow run", async () =>
   await cutOver(f);
   await f.reconcile("1000", "2026-10-31", "10700.01");
   await f.reconcile("2000", "2026-10-31", "580.00");
-  await f.backUp();
   const october = await f.ok("periods.prepare", {
     periodId: "period-10",
     operation: "close",
@@ -203,7 +207,6 @@ test("two month ends closed and reconciled complete the shadow run", async () =>
   // The card had no November activity but is still reconciled through its last statement.
   await f.reconcile("1000", "2026-11-30", "10450.01");
   await f.reconcile("2000", "2026-11-30", "580.00");
-  await f.backUp();
   const ready = await f.ok("cutover.checklist", {});
   expect(ready.verdict.state).toBe("ready");
   const november = await f.ok("periods.prepare", {
@@ -249,7 +252,6 @@ test("a posting that is not on the statement is shown as a note and does not blo
   });
   await f.ok("reconcile.complete", { id: draft.id, expectedVersion: selected.version });
   await f.reconcile("2000", "2026-10-31", "580.00");
-  await f.backUp();
   const checklist = await f.ok("cutover.checklist", {});
   expect(checklist.verdict.state).toBe("ready");
   expect(codes(checklist.verdict.attention)).toContain("uncleared_before_statement");
@@ -333,7 +335,7 @@ test("a business with Stripe connected and never synced is not ready: the contro
   }
 });
 
-test("a runtime without backups is reported, and the verdict stays at not yet", async () => {
+test("a runtime without backups is reported, and the month is still ready", async () => {
   const f = await shadowFixture({ today: "2026-11-05", open: { safety: false } });
   await cutOver(f);
   await f.reconcile("1000", "2026-10-31", "10700.01");
@@ -341,11 +343,11 @@ test("a runtime without backups is reported, and the verdict stays at not yet", 
   const checklist = await f.ok("cutover.checklist", {});
   expect(checklist.backups.available).toBe(false);
   expect(checklist.backups.reason).toContain("not available in this setup");
-  expect(checklist.verdict.state).toBe("not_yet");
-  expect(codes(checklist.verdict.blocking)).toEqual(["backups_unavailable"]);
+  expect(checklist.verdict.state).toBe("ready");
+  expect(codes(checklist.verdict.blocking)).toEqual([]);
 });
 
-test("a service that keeps the history of the books itself has no backup to verify, and that does not hold a month up: the month is ready, and the section says why", async () => {
+test("whatever the backups say, on any kind of book, a month that is reconciled is ready: closing never waits on a backup", async () => {
   // A hosted pod: it can export and has no safety host.
   const exports = join(mkdtempSync(join(tmpdir(), "rastrata-checklist-kept-")), "exports");
   const f = await shadowFixture({
@@ -365,17 +367,18 @@ test("a service that keeps the history of the books itself has no backup to veri
   expect(checklist.backups.reason).toBeUndefined();
   expect(checklist.verdict.state).toBe("ready");
   expect(codes(checklist.verdict.blocking)).toEqual([]);
-  // Nothing about backups is a thing to look at either: there is none to run.
+  // Nothing about backups is a thing to look at either.
   expect(codes(checklist.verdict.attention)).toEqual([]);
-  // A runtime that can neither back up nor export is not that: it is reported, and the verdict stays at not yet.
+  // A runtime that can neither back up nor export says so beside the verdict, and the month is ready.
   const neither = await shadowFixture({ today: "2026-11-05", open: { safety: false } });
   await cutOver(neither);
   await neither.reconcile("1000", "2026-10-31", "10700.01");
   await neither.reconcile("2000", "2026-10-31", "580.00");
   const unread = await neither.ok("cutover.checklist", {});
+  expect(unread.backups).toMatchObject({ available: false });
   expect(unread.backups.keptByService).toBeUndefined();
-  expect(codes(unread.verdict.blocking)).toEqual(["backups_unavailable"]);
-  // And a runtime that does both makes backups, which a person is asked to verify before a month closes.
+  expect(unread.verdict.state).toBe("ready");
+  // And a runtime that does both makes backups; none has been made or checked, and the month is ready all the same.
   const both = await shadowFixture({
     today: "2026-11-05",
     open: {
@@ -389,8 +392,9 @@ test("a service that keeps the history of the books itself has no backup to veri
   await both.reconcile("2000", "2026-10-31", "580.00");
   const asked = await both.ok("cutover.checklist", {});
   expect(asked.backups.keptByService).toBeUndefined();
-  expect(asked.backups.available).toBe(true);
-  expect(codes(asked.verdict.blocking)).toEqual(["no_verified_backup"]);
+  expect(asked.backups).toMatchObject({ available: true, verifiedAt: null });
+  expect(asked.verdict.state).toBe("ready");
+  expect(sections(asked)).not.toContain("backups");
 });
 
 test("a period can be asked for, and one that is not in the calendar is a 404", async () => {
@@ -418,8 +422,9 @@ test("a new book with no cutover is checked from its first period", async () => 
     ["1000", "no_activity"],
     ["1010", "no_activity"],
   ]);
-  // Nothing has happened, so the only thing in the way is that the books have not been backed up.
-  expect(codes(checklist.verdict.blocking)).toEqual(["no_verified_backup"]);
+  // Nothing has happened and nothing has been backed up: January has not been asked for a backup, so it is ready.
+  expect(codes(checklist.verdict.blocking)).toEqual([]);
+  expect(checklist.verdict.state).toBe("ready");
 });
 
 test("a book with a posted journal has history, whether or not a cutover is recorded", async () => {

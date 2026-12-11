@@ -1,5 +1,7 @@
 import { BackupsWorkspace } from "@rastrata/ui";
 import { BrowserApplicationClient } from "../../application-client";
+import { helpAudience } from "../help/audience";
+import { helpTopicHref } from "../help/pages";
 import { createBackupsController } from "./controller";
 
 /** Backups and export. The route only creates the controller and hands its data and actions to the
@@ -23,7 +25,7 @@ export function BackupsPage() {
         result={page.result()}
         ownerAccess={page.ownerAccess()}
         settingsState={page.settingsState()}
-        settingsError={page.settingsError()}
+        restoreHref={helpTopicHref("restore-a-backup", helpAudience())}
         onRetry={page.retry}
         onBackUp={page.backUp}
         onVerify={page.verify}

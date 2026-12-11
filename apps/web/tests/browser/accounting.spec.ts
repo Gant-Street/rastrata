@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import axe from "axe-core";
 import { readFile } from "node:fs/promises";
-import { setChecked, takeVerifiedBackup } from "../support/accounting";
+import { setChecked } from "../support/accounting";
 import { chartRow, openAccount, openAccountDetails, showWholeChart } from "../support/chart";
 import { chooseAccount, entryBar, fillEntry, postEntry } from "../support/entry-form";
 import { shown } from "../support/shown";
@@ -704,7 +704,7 @@ test("an amount on a report still opens that report's own activity, with its dat
 
 // ---- Close the books ---------------------------------------------------------------------------------------
 
-test("Close the books says how far, has one card with what is left, and closes through the month from the keyboard once nothing is", async ({
+test("Close the books says how far, has one card that never waits on a backup, and closes through the month from the keyboard", async ({
   page,
   request,
 }) => {
@@ -735,30 +735,21 @@ test("Close the books says how far, has one card with what is left, and closes t
   );
   await expect(page.getByRole("button", { name: "How this works" })).toHaveCount(0);
   // One card, for March: the first month with something in it. January and February hold nothing, so they
-  // are not asked for; they close with it. What is left is a sentence with its one link.
+  // are not asked for; they close with it. The book has never been backed up, and the card does not wait for
+  // one or mention it (rulings, 2026-12-10): with the accounts reconciled, nothing is left.
   const card = page.getByRole("region", { name: "Through March 2026", exact: true });
   await expect(card).toBeVisible();
   await expect(page.locator(".rt-close-card")).toHaveCount(1);
-  await expect(card.getByRole("listitem")).toHaveText([
-    /^No backup of your books has been checked yet\./,
-  ]);
-  await expect(card.getByRole("link", { name: "Back up now" })).toHaveAttribute(
-    "href",
-    "/settings/backups",
-  );
+  expect((await call(request, "backup.status", {})).latest).toBeNull();
+  await expect(card.getByRole("listitem")).toHaveCount(0);
+  await expect(card).not.toContainText(/backup|back up|backed up/i);
   const close = card.getByRole("button", { name: "Close through March 2026" });
-  await expect(close).toBeDisabled();
+  await expect(close).toBeEnabled();
   // No badge for the normal state, and no month has a card or a line of its own.
   await expect(page.getByText("Open", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("region", { name: /January 2026|February 2026/ })).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath("close-1440.png"), fullPage: true });
-  await scan(page, "close the books, a thing left");
-
-  // A backup that has been checked is the last thing: take one, come back, and the button is on.
-  await takeVerifiedBackup(request);
-  await page.reload();
-  await expect(close).toBeEnabled();
-  await expect(card.getByRole("listitem")).toHaveCount(0);
+  await scan(page, "close the books, ready");
   await close.focus();
   await page.keyboard.press("Enter");
   // One press: a message says which months, the cursor is on the line that says how far the books are closed.

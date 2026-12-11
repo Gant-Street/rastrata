@@ -16,7 +16,7 @@ export const closeWords = {
   closedThrough: (date: string) => `Books are closed through ${date}.`,
   /** Every completed period is closed: the page's quiet moment of work done. */
   doneTitle: (date: string) => `Books are closed through ${date}`,
-  doneBody: "Every completed period is locked and up to date.",
+  doneBody: (unit: PeriodUnit = "month") => `Every finished ${unit} is closed and up to date.`,
 
   /** The three views of the sheet. */
   tabs: {
@@ -45,6 +45,21 @@ export const closeWords = {
   /** The card: the months that can be closed now, named by the last of them. */
   through: (label: string) => `Through ${label}`,
   closeThrough: (label: string) => `Close through ${label}`,
+  /** When the latest month cannot close yet and the card is about an earlier one: why that one. */
+  inOrder: (period: string, unit: PeriodUnit = "month") =>
+    `${unit === "quarter" ? "Quarters" : "Months"} close in order. Finish ${period} first.`,
+  /** Over what is left, right above the button it keeps waiting. */
+  before: (label: string) => `Before ${label} can close`,
+  /** Beside the button while a change the page made is not confirmed yet. */
+  lastChange: "Check whether your last change saved, then close.",
+  /** The scheduled entries that are due, said as one line of the card with its own quiet button: posting them
+   * is housekeeping beside the close, never the main thing on the page. The amount sits between the two parts. */
+  dueLead: (count: number) =>
+    count === 1 ? "1 scheduled entry is due," : `${count} scheduled entries are due,`,
+  dueTail: (count: number) => (count === 1 ? "." : " in all."),
+  postDue: "Post them",
+  postingDue: "Posting…",
+  openSchedules: "Open schedules",
   /** For a person who may not close: said in place of the button. */
   ownerCloses: "An owner or an administrator of the business closes the books.",
   /** What does not stand in the way and is worth a look: "2 things to look at first". */
@@ -96,11 +111,8 @@ export const closeWords = {
     payouts: (count: number) =>
       `${count} ${plural(count, "Stripe payout does", "Stripe payouts do")} not add up.`,
     payoutsAction: "Look at payouts",
-    backupNever: "No backup of your books has been checked yet.",
-    backupOld: (date: string) => `Your last checked backup was on ${date}.`,
-    backupDrill: "The last restore drill failed.",
-    backupAction: "Back up now",
-    backupsAction: "Open backups",
+    /** A month that has not ended yet: what a year waits for when its last month is still under way. */
+    notEnded: (label: string, date: string) => `${label} has not ended yet. It ends on ${date}.`,
   },
 
   /** Closing and reopening (the reason is kept with each month, for you and your accountant). */

@@ -5,6 +5,7 @@ import type {
   PayeeAmbiguousRow,
   PayeeDetail,
   PayeeExport,
+  PayeeMadeRow,
   PayeeRest,
   PayeeTest,
   PayeeTotals as PayeeTotalsWire,
@@ -24,6 +25,7 @@ import {
   gross,
   suggestWords,
   testPayeeWords,
+  unnamedKey,
 } from "../../payees/totals.ts";
 import { reportContext } from "../../reports/columns.ts";
 import type { SliceContext } from "../types.ts";
@@ -41,8 +43,11 @@ import { cleanWords, holderOfKey } from "./save.ts";
 import { MAX_WORDS } from "./save.ts";
 
 const ROWS_PAGE = 100;
-const UNNAMED_LIMIT = 100;
+/** The texts not named yet, a page at a time. */
+const UNNAMED_PAGE = 100;
 const AMBIGUOUS_LIMIT = 50;
+/** The schedules whose entries are listed one to a row; more than this are added up in a sentence. */
+const MADE_LIMIT = 200;
 const TRANSACTIONS_PAGE = 50;
 const MAX_FILE_CHARACTERS = 16_000_000;
 
@@ -84,6 +89,7 @@ export function compileFor(loaded: Loaded, byMonth = false): PayeeTotals {
     payees: loaded.records,
     texts: loaded.texts,
     overrides: loaded.overrides,
+    schedules: loaded.schedules,
     byMonth,
     ...(loaded.only ? { accounts: loaded.only } : {}),
   });
@@ -140,10 +146,15 @@ export function totalsWire(
       ...(row.months ? { months: row.months.map(tallyWire) } : {}),
     }));
   const unnamed = report.unnamed.filter(keep).sort(direction === "both" ? () => 0 : bigger);
-  const shownUnnamed: PayeeUnnamedRow[] = unnamed.slice(0, UNNAMED_LIMIT).map((group) => ({
+  const unnamedPage = typeof input.unnamedPage === "number" ? input.unnamedPage : 1;
+  const unnamedFrom = (unnamedPage - 1) * UNNAMED_PAGE;
+  const unnamedTo = unnamedPage * UNNAMED_PAGE;
+  const shownUnnamed: PayeeUnnamedRow[] = unnamed.slice(unnamedFrom, unnamedTo).map((group) => ({
     key: group.key,
     text: group.text,
-    suggestedWords: suggestWords(group.text),
+    // A check names nobody: its payee is set on the check, not found by words.
+    suggestedWords: group.check ? "" : suggestWords(group.text),
+    ...(group.check ? { check: true, journalId: group.check.journalId } : {}),
     received: formatMoney(group.received),
     spent: formatMoney(group.spent),
     net: net(group),
@@ -163,6 +174,14 @@ export function totalsWire(
     transactions: group.transactions,
     firstOn: group.firstOn,
     lastOn: group.lastOn,
+    ...(group.months ? { months: group.months.map(tallyWire) } : {}),
+  }));
+  const made = report.noPayee.madeByBooks;
+  const shownMade: PayeeMadeRow[] = made.slice(0, MADE_LIMIT).map((group) => ({
+    scheduleId: group.scheduleId,
+    name: group.name,
+    kind: group.kind,
+    ...tallyWire(group),
     ...(group.months ? { months: group.months.map(tallyWire) } : {}),
   }));
   const context = reportContext(loaded.state, loaded.to);
@@ -195,13 +214,17 @@ export function totalsWire(
     pageSize,
     unnamed: shownUnnamed,
     unnamedCount: unnamed.length,
-    unnamedRest: rest(unnamed.slice(UNNAMED_LIMIT)),
+    unnamedPage,
+    unnamedPageSize: UNNAMED_PAGE,
+    unnamedRest: rest([...unnamed.slice(0, unnamedFrom), ...unnamed.slice(unnamedTo)]),
     ambiguous: shownAmbiguous,
     ambiguousCount: ambiguous.length,
     ambiguousRest: rest(ambiguous.slice(AMBIGUOUS_LIMIT)),
     noPayee: {
       byHand: tallyWire(report.noPayee.byHand),
       noBankText: tallyWire(report.noPayee.noBankText),
+      madeByBooks: shownMade,
+      madeByBooksRest: rest(made.slice(MADE_LIMIT)),
     },
     totals: tallyWire(report.totals),
     tieOut: {
@@ -214,7 +237,7 @@ export function totalsWire(
         payees: tallyWire(sum(report.rows)),
         unnamed: tallyWire(sum(report.unnamed)),
         ambiguous: tallyWire(sum(report.ambiguous)),
-        noPayee: tallyWire(sum([report.noPayee.byHand, report.noPayee.noBankText])),
+        noPayee: tallyWire(sum([report.noPayee.byHand, report.noPayee.noBankText, ...made])),
       },
       matches: true,
     },
@@ -229,7 +252,8 @@ type Subject =
   | { readonly kind: "payee"; readonly payeeId: string }
   | { readonly kind: "unnamed"; readonly key: string }
   | { readonly kind: "ambiguous"; readonly key: string }
-  | { readonly kind: "no_payee"; readonly why: "by_hand" | "no_bank_text" };
+  | { readonly kind: "no_payee"; readonly why: "by_hand" | "no_bank_text" }
+  | { readonly kind: "made_by_books"; readonly scheduleId: string | null };
 
 function subjectOf(input: Record<string, unknown>): Subject {
   const chosen: Subject[] = [];
@@ -238,11 +262,22 @@ function subjectOf(input: Record<string, unknown>): Subject {
   if (typeof input.ambiguous === "string") chosen.push({ kind: "ambiguous", key: input.ambiguous });
   if (input.noPayee === "by_hand" || input.noPayee === "no_bank_text")
     chosen.push({ kind: "no_payee", why: input.noPayee });
+  if (input.noPayee === "made_by_books")
+    chosen.push({
+      kind: "made_by_books",
+      scheduleId: typeof input.scheduleId === "string" ? input.scheduleId : null,
+    });
   const only = chosen[0];
   if (chosen.length !== 1 || !only)
     throw new ApplicationError(
       "invalid_input",
       "Name exactly one thing to read: payeeId, unnamed, ambiguous or noPayee.",
+      400,
+    );
+  if (typeof input.scheduleId === "string" && only.kind !== "made_by_books")
+    throw new ApplicationError(
+      "invalid_input",
+      "scheduleId goes with noPayee: made_by_books, to read the entries one schedule made.",
       400,
     );
   return only;
@@ -254,11 +289,17 @@ const isIn = (subject: Subject, effect: JournalEffect): boolean => {
     case "payee":
       return outcome.kind === "payee" && outcome.payeeId === subject.payeeId;
     case "unnamed":
-      return outcome.kind === "unnamed" && (groupKey(effect.text) || effect.text) === subject.key;
+      return outcome.kind === "unnamed" && unnamedKey(effect) === subject.key;
     case "ambiguous":
       return outcome.kind === "ambiguous" && (groupKey(effect.text) || effect.text) === subject.key;
     case "no_payee":
       return outcome.kind === "none" && outcome.why === subject.why;
+    case "made_by_books":
+      return (
+        outcome.kind === "none" &&
+        outcome.why === "made_by_books" &&
+        outcome.scheduleId === subject.scheduleId
+      );
   }
 };
 
@@ -301,7 +342,10 @@ export function detailWire(
   const context = reportContext(loaded.state, loaded.to);
   return {
     subject: {
-      kind: subject.kind,
+      kind: subject.kind === "made_by_books" ? "no_payee" : subject.kind,
+      ...(subject.kind === "made_by_books"
+        ? { why: "made_by_books" as const, scheduleId: subject.scheduleId }
+        : {}),
       ...(subject.kind === "payee" ? { payeeId: subject.payeeId } : {}),
       ...(subject.kind === "unnamed" || subject.kind === "ambiguous" ? { key: subject.key } : {}),
       ...(subject.kind === "unnamed" || subject.kind === "ambiguous"

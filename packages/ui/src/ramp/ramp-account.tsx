@@ -1,13 +1,9 @@
-import { createSignal, type JSX, Show } from "solid-js";
-import { Button, buttonAttrs } from "../button";
-import { formatDate } from "../format";
+import { createEffect, createSignal, type JSX, on, Show } from "solid-js";
+import { RowMenu } from "../accounting/row-menu";
+import { Button } from "../button";
 import { UiLink } from "../kit/link";
 import { SelectField } from "../select-field";
-
-export interface RampAccountOption {
-  readonly id: string;
-  readonly label: string;
-}
+import { type RampAccountOption, rampCardChoices, rampSuggestion, rampWords } from "./choices";
 
 export interface RampAccountProps {
   /** Connected Ramp business legal name (falls back to "Ramp"). */
@@ -18,42 +14,74 @@ export interface RampAccountProps {
   readonly startOn?: string | null | undefined;
   /** Plain dateline ("Updated today at 2:15 PM", or "Syncing now…"). */
   readonly dateline?: string | null | undefined;
-  /** Attention message when action is required (orange top rule + status cell). */
+  /** What needs the owner besides choosing the card account (reconnect, a failed sync): orange rule and cell. */
   readonly attention?: string | null | undefined;
   /** Currently bound chart liability account ID, if any. */
   readonly ledgerAccountId?: string | null | undefined;
-  /** Liability / credit card accounts eligible for Ramp card charges. */
+  /** Where the bound account's transactions are listed in the books. */
+  readonly ledgerHref?: string | undefined;
+  /** The card accounts in the books Ramp's cards can go into (accounts the chart marks as cards). */
   readonly accountOptions: readonly RampAccountOption[];
-  /** Whether the viewer may change the card account binding. */
+  /** The name of the new card account the picker offers ("Ramp card"); no new account is offered without it. */
+  readonly newAccountName?: string | undefined;
+  /** The answer chosen already while no account is bound; `rampSuggestion` when absent, "" for the owner's choice. */
+  readonly suggested?: string | undefined;
+  /** Whether the viewer may choose the card account. */
   readonly canConfigure: boolean;
   readonly saving?: boolean | undefined;
   readonly saveError?: string | null | undefined;
+  /** Save the card account: a chart account's id, or `RAMP_NEW_ACCOUNT` to make "Ramp card". */
   readonly onSaveAccount?: ((ledgerAccountId: string) => void) | undefined;
-  /** Optional button to jump straight to For review once synced. */
-  readonly inboxHref?: string | undefined;
+  /** How many charges wait for review, and where they are listed. */
+  readonly review?: { readonly count: number; readonly href: string } | null | undefined;
+  /** How a link is drawn (the application's router), with the attributes it carries. */
   readonly renderLink?:
-    | ((href: string, children: JSX.Element, attrs: ReturnType<typeof buttonAttrs>) => JSX.Element)
+    | ((href: string, children: JSX.Element, attrs: { readonly class?: string }) => JSX.Element)
     | undefined;
 }
 
-/** The connected Ramp card block in the ledger language (docs/reference/design-language.md):
- * one ink rule over the sheet, Ramp mark, business name, last sync dateline, attention row
- * when the owner needs to pick a card account or reconnect, and an Ark UI SelectField for the
- * card liability account. */
+/** The connected Ramp block in the ledger language (docs/reference/design-language.md), laid out as a bank on Banks and
+ * cards: the mark, the business and when it was read, then where Ramp's cards go in the books and what waits for
+ * review. Until an account is chosen, that cell asks the one question with the evidence's answer chosen already (a card
+ * account named for Ramp, or the only card account) and a new account offered, and the block's rule is orange. Once
+ * chosen it is a fact, and its change is in the block's menu, which asks again in the same place. */
 export function RampAccount(props: RampAccountProps): JSX.Element {
   const [picked, setPicked] = createSignal<string | null>(null);
-  const currentValue = () => picked() ?? props.ledgerAccountId ?? "";
-  const dirty = () => {
-    const val = currentValue();
-    return val !== "" && val !== (props.ledgerAccountId ?? "");
-  };
+  // Changing the account reopens the question in the same place, with the account it goes into now chosen.
+  const [changing, setChanging] = createSignal(false);
+  // A saved answer closes the question; a refused one keeps it open beside its error.
+  createEffect(
+    on(
+      () => props.ledgerAccountId,
+      () => {
+        setChanging(false);
+        setPicked(null);
+      },
+      { defer: true },
+    ),
+  );
+  const value = () =>
+    picked() ??
+    (changing() ? props.ledgerAccountId : null) ??
+    props.suggested ??
+    rampSuggestion(props.accountOptions, !!props.newAccountName);
   const heading = () => props.businessName?.trim() || "Ramp";
+  const choosing = () => props.canConfigure && (!props.ledgerAccountId || changing());
+  const boundLabel = () =>
+    props.accountOptions.find((a) => a.id === props.ledgerAccountId)?.label ??
+    rampWords.unavailable;
+  const link = (href: string, children: JSX.Element) =>
+    props.renderLink ? (
+      props.renderLink(href, children, {})
+    ) : (
+      <UiLink href={href}>{children}</UiLink>
+    );
 
   return (
     <section
       class="rt-rampacct"
       aria-labelledby="rt-rampacct-title"
-      data-attention={props.attention ? "" : undefined}
+      data-attention={props.attention || (choosing() && !changing()) ? "" : undefined}
     >
       <header class="rt-rampacct-head">
         <span class="rt-rampacct-mark" aria-hidden="true">
@@ -75,15 +103,22 @@ export function RampAccount(props: RampAccountProps): JSX.Element {
               <span class="rt-rampacct-note">{props.note}</span>
             </Show>
           </div>
-          <Show when={props.startOn}>
-            {(from) => <p class="rt-rampacct-sub">Importing since {formatDate(from())}</p>}
+          <Show when={props.startOn && props.ledgerAccountId}>
+            <p class="rt-rampacct-sub">{rampWords.importingSince(props.startOn as string)}</p>
           </Show>
         </div>
-        <div class="rt-rampacct-meta">
-          <Show when={props.dateline}>
-            <span>{props.dateline}</span>
-          </Show>
-        </div>
+        <Show when={props.dateline}>
+          <span class="rt-rampacct-dateline">{props.dateline}</span>
+        </Show>
+        <Show when={props.canConfigure && props.ledgerAccountId && !changing()}>
+          <RowMenu
+            id="rt-rampacct-actions"
+            label={rampWords.actions}
+            actions={[
+              { id: "change", label: rampWords.changeAccount, onSelect: () => setChanging(true) },
+            ]}
+          />
+        </Show>
       </header>
 
       <Show when={props.attention}>
@@ -98,68 +133,90 @@ export function RampAccount(props: RampAccountProps): JSX.Element {
       </Show>
 
       <div class="rt-rampacct-body">
-        <Show when={props.canConfigure}>
-          <div class="rt-rampacct-binding">
+        <Show
+          when={choosing()}
+          fallback={
+            <dl class="rt-rampacct-facts">
+              <div>
+                <dt>{rampWords.books}</dt>
+                <dd>
+                  <Show
+                    when={props.ledgerAccountId}
+                    fallback={<span class="rt-rampacct-muted">{rampWords.waitingForOwner}</span>}
+                  >
+                    <Show when={props.ledgerHref} fallback={boundLabel()}>
+                      {(href) => link(href(), boundLabel())}
+                    </Show>
+                  </Show>
+                </dd>
+              </div>
+              <Show when={props.ledgerAccountId ? props.review : null}>
+                {(review) => (
+                  <div>
+                    <dt>{rampWords.review}</dt>
+                    <dd>
+                      <Show
+                        when={review().count > 0}
+                        fallback={
+                          <span class="rt-bankacct-count">
+                            <span class="rt-cell" aria-hidden="true" />0
+                          </span>
+                        }
+                      >
+                        {link(
+                          review().href,
+                          <span class="rt-bankacct-count" data-waiting="">
+                            <span class="rt-cell" data-tone="attention" aria-hidden="true" />
+                            {review().count}
+                            <span class="rt-sr-only"> {rampWords.countWords}</span>
+                          </span>,
+                        )}
+                      </Show>
+                    </dd>
+                  </div>
+                )}
+              </Show>
+            </dl>
+          }
+        >
+          <div class="rt-rampacct-choose">
+            <Show when={!changing()}>
+              <span class="rt-cell" data-tone="attention" aria-hidden="true" />
+            </Show>
             <SelectField
               id="ramp-card-account"
-              label="Card account"
-              placeholder="Choose a credit card account"
-              hint="Cleared Ramp card charges and receipts book to this card account."
-              items={props.accountOptions.map((a) => ({ value: a.id, label: a.label }))}
-              value={currentValue()}
+              class="rt-rampacct-select"
+              label={rampWords.question}
+              placeholder={rampWords.choose}
+              items={rampCardChoices(props.accountOptions, props.newAccountName)}
+              value={value()}
               error={props.saveError ?? undefined}
               disabled={props.saving}
               onChange={(next) => setPicked(next)}
             />
-            <Show when={dirty() || !props.ledgerAccountId}>
+            <Button
+              label={rampWords.save}
+              pendingLabel={rampWords.saving}
+              pending={props.saving ?? false}
+              disabled={value() === "" || (props.saving ?? false)}
+              onClick={() => {
+                const chosen = value();
+                if (!chosen) return;
+                if (chosen === props.ledgerAccountId) setChanging(false);
+                else props.onSaveAccount?.(chosen);
+              }}
+            />
+            <Show when={changing()}>
               <Button
-                label="Save account"
-                pendingLabel="Saving…"
-                pending={props.saving ?? false}
-                disabled={currentValue() === "" || (props.saving ?? false)}
+                variant="secondary"
+                label={rampWords.cancel}
                 onClick={() => {
-                  const chosen = currentValue();
-                  if (chosen) props.onSaveAccount?.(chosen);
+                  setChanging(false);
+                  setPicked(null);
                 }}
               />
             </Show>
           </div>
-        </Show>
-
-        <Show when={!props.canConfigure && props.ledgerAccountId}>
-          <p class="rt-rampacct-facts">
-            <span>
-              Booked to{" "}
-              <strong>
-                {props.accountOptions.find((a) => a.id === props.ledgerAccountId)?.label ??
-                  "Unavailable account"}
-              </strong>
-            </span>
-          </p>
-        </Show>
-
-        <Show when={props.ledgerAccountId && props.inboxHref}>
-          {(href) => (
-            <div class="rt-rampacct-facts">
-              <span>Cleared charges and receipts are imported automatically.</span>
-              <Show
-                when={props.renderLink}
-                fallback={
-                  <UiLink {...buttonAttrs({ variant: "secondary", size: "sm" })} href={href()}>
-                    Review transactions
-                  </UiLink>
-                }
-              >
-                {(render) =>
-                  render()(
-                    href(),
-                    "Review transactions",
-                    buttonAttrs({ variant: "secondary", size: "sm" }),
-                  )
-                }
-              </Show>
-            </div>
-          )}
         </Show>
       </div>
     </section>

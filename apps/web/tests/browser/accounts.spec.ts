@@ -1137,6 +1137,17 @@ test("the owner asks someone in from the Members page, they accept, the owner ch
   await expect(fay.getByRole("button", { name: /^Remove/ })).toHaveCount(0);
   await expect(fay.getByRole("combobox")).toHaveCount(0);
 
+  // Making her an owner is asked about first, since an owner can change anyone's access. Cancel leaves her a member.
+  await row.getByRole("combobox").click();
+  await page.getByRole("option", { name: "Owner" }).click();
+  const makeOwner = page.getByRole("alertdialog", { name: "Make fay@example.com an owner?" });
+  await expect(makeOwner).toBeVisible();
+  await expect(makeOwner).toContainText("changing anyone's access to these books, yours too");
+  await makeOwner.getByRole("button", { name: "Cancel" }).click();
+  await expect(makeOwner).toHaveCount(0);
+  await expect(row.getByRole("combobox")).toHaveText(/Member/);
+  await expect(row.getByRole("combobox")).toBeFocused();
+
   // The owner takes her out, after being asked to be sure.
   await row.getByRole("button", { name: "Remove fay@example.com" }).click();
   const confirm = page.getByRole("alertdialog", { name: "Remove fay@example.com?" });

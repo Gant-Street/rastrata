@@ -1,13 +1,12 @@
 import { createEffect, createSignal, createUniqueId, on, Show } from "solid-js";
-import { CheckField } from "../accounting-controls";
 import { Button } from "../button";
 import { Notice } from "../notice";
+import { SwitchField } from "../switch-field";
 import type { BankfeedSettingsView } from "./types";
 import { words } from "./words";
 
-/** The optional daily sync. Off until the owner turns it on; the installed service then syncs once a
- * day at the chosen local time, with the same request budget as pressing Sync now. A copy of Rastrata
- * that does not run the timer says so instead of pretending. */
+/** The daily sync, as one row: a switch and the time it runs. Save is there only once something changed. A copy of
+ * Rastrata that does not run the timer says so in one sentence. */
 export function BankfeedDaily(props: {
   settings: BankfeedSettingsView;
   /** Whether this copy of Rastrata runs the daily sync at all. */
@@ -30,59 +29,51 @@ export function BankfeedDaily(props: {
       { defer: true },
     ),
   );
+  const changed = () =>
+    enabled() !== props.settings.dailySync || (enabled() && at() !== props.settings.dailyAt);
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     props.onSave({ dailySync: enabled(), dailyAt: at() });
   };
   return (
-    <form
-      class="rt-bankfeed-section rt-bankfeed-daily"
-      onSubmit={submit}
-      noValidate
-      aria-labelledby="rt-bankfeed-daily"
-    >
-      <h2 id="rt-bankfeed-daily">{words.dailyTitle}</h2>
-      <p class="rt-hint">{words.dailyIntro}</p>
-      <Show when={!props.scheduler}>
-        <Notice title={words.dailyNotRunningTitle} tone="info">
-          {words.dailyNotRunning}
-        </Notice>
-      </Show>
+    <form class="rt-bankfeed-daily" onSubmit={submit} noValidate aria-label={words.dailyTitle}>
       <Show when={props.failure}>
         <Notice title={words.dailyFailed} tone="error" role="alert">
           <bdi>{props.failure}</bdi>
         </Notice>
       </Show>
-      <CheckField label={words.dailyOn} checked={enabled()} onChange={setEnabled} />
-      <div class="rt-field">
-        <div class="rt-label-row">
-          <label for={`${uid}-at`}>{words.dailyAt}</label>
-        </div>
-        <input
-          id={`${uid}-at`}
-          class="rt-input"
-          type="time"
-          value={at()}
-          aria-describedby={`${uid}-at-hint`}
-          onInput={(event) => setAt(event.currentTarget.value)}
-        />
-        <p class="rt-hint" id={`${uid}-at-hint`}>
-          {words.dailyAtHint}
-        </p>
-      </div>
-      <div class="rt-bankfeed-actions">
-        <Button
-          type="submit"
-          label={words.dailySave}
-          pendingLabel={words.dailySaving}
-          pending={props.saving ?? false}
-        />
-        <Show when={props.saved && !props.saving}>
-          <p class="rt-hint" role="status">
+      <div class="rt-bankfeed-daily-row">
+        <SwitchField label={words.dailyOn} checked={enabled()} onCheckedChange={setEnabled} />
+        <Show when={enabled()}>
+          <div class="rt-bankfeed-daily-at">
+            <label for={`${uid}-at`}>{words.dailyAt}</label>
+            <input
+              id={`${uid}-at`}
+              class="rt-input"
+              type="time"
+              value={at()}
+              onInput={(event) => setAt(event.currentTarget.value)}
+            />
+          </div>
+        </Show>
+        <Show when={changed() || props.saving}>
+          <Button
+            type="submit"
+            size="sm"
+            label={words.dailySave}
+            pendingLabel={words.dailySaving}
+            pending={props.saving ?? false}
+          />
+        </Show>
+        <Show when={props.saved && !props.saving && !changed()}>
+          <p class="rt-bankfeed-saved" role="status">
             {words.dailySaved}
           </p>
         </Show>
       </div>
+      <Show when={!props.scheduler}>
+        <p class="rt-hint">{words.dailyNotRunning}</p>
+      </Show>
     </form>
   );
 }

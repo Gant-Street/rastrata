@@ -1,9 +1,14 @@
 // Components for this lane. Export them here; the package index re-exports this file.
-export { StripeConnection } from "./connection";
-export { StripeSettingsForm } from "./settings-form";
+export { STRIPE_ROLE_KINDS, StripeBlock, StripeBooks, type StripeBooksProps } from "./books";
+export { STRIPE_KEYS_URL, StripeAppConnect, StripeConnection, StripeKeyForm } from "./connection";
 export { StripeAccount, type StripeAttention } from "./stripe-account";
-export { roleLabels as stripeRoleLabels, words as stripeWords } from "./words";
-export { STRIPE_ROLE_ORDER } from "./types";
+export {
+  bookLabels as stripeBookLabels,
+  newAccountNames as stripeNewAccountNames,
+  roleLabels as stripeRoleLabels,
+  words as stripeWords,
+} from "./words";
+export { STRIPE_NEW_ACCOUNT, STRIPE_ROLE_ORDER } from "./types";
 export type {
   StripeAccountInfo,
   StripeAccountOption,
@@ -21,7 +26,5 @@ export type {
   StripeRoleState,
   StripeRoleView,
   StripeRun,
-  StripeSettingsErrors,
-  StripeSettingsValues,
   StripeSyncState,
 } from "./types";

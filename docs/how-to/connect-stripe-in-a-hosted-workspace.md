@@ -18,14 +18,20 @@ If you self-host Rastrata, see [Connect Stripe](connect-stripe.md).
 2. Select your Stripe account and approve read-only access for balances, payouts, charges, refunds, disputes, and reported sales tax.
 3. Stripe redirects you back to Rastrata and starts the initial sync automatically.
 
-## Configure account mapping
+## Where Stripe goes in your books
 
-Rastrata maps each payout to accounts in your chart (Sales, Stripe fees, Refunds, Chargebacks, Sales tax payable, and Payouts in transit).
+Nothing about accounts is asked before the first sync. Rastrata books each kind of Stripe money to the
+account your chart names for it, and a chart made from the online business template names them all.
+Where your chart has none, or two that could both fit, Rastrata makes one with a plain name: Stripe,
+Stripe sales, Stripe fees and Stripe payouts on the way the first time it reads Stripe, and Sales tax
+collected, Disputes and Other Stripe adjustments the first time a payout needs one. Refunds are booked
+against sales unless you choose an account for them. Making an account changes your chart and posts
+nothing.
 
-- If you started with the online business template, these accounts are already mapped.
-- If a required account is missing, the Stripe settings page prompts you to select one under **Options**. Select the account and click **Save** to resume syncing.
-
-Under **Options**, you can also configure the reporting time zone (matching your Stripe Dashboard) and whether to separate Stripe-reported sales tax.
+To change where one kind of money goes, open **Where Stripe goes in your books** under the Stripe
+balance on the Stripe settings page, choose **Change account in books** in that row's menu, pick an
+account or a new one, and save. If an account Stripe uses is closed or deleted, Rastrata stops reading
+and that row asks you where the money goes now, with a new account already chosen.
 
 ## Review and post payouts
 
@@ -57,7 +63,7 @@ To revoke the app inside Stripe as well, open the Stripe Dashboard and remove Ra
 | `The connection timed out` | Click **Connect Stripe** to restart. Authorization links expire after 15 minutes. |
 | `These books read a different Stripe account` | Reconnect the original Stripe account, or add a new business for the second account. |
 | `These books hold the other kind of Stripe data` | Add a separate business for live mode and test mode data. |
-| `Choose an account for ...` | Map the missing account under **Options** and save. |
+| `An account Stripe uses is no longer in your books.` | Choose where that money goes in the row that asks, and save. |
 | `These books are read-only until a subscription starts` | Subscribe under **Settings → Billing** to resume syncing. |
 | `The Rastrata app was removed in Stripe` / `Stripe refused access` | Click **Connect Stripe** to reauthorize the app in Stripe. |
 | `Stripe could not be read. Rastrata is trying again.` | Temporary API or network error. Rastrata retries automatically, or click **Read now**. |

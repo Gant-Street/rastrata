@@ -9,7 +9,7 @@ export const safetyTools: Readonly<Record<string, ToolMetadata>> = {
     name: "rastrata_get_backup_status",
     title: "Check backup safety",
     description:
-      "Read how safe the book is: the newest backup, the newest verified backup, the last restore drill, automatic backup state, any job running now with its progress, and plain warnings (never backed up, never verified, stale, failed) that say what to do. Check this before closing a period, importing many lines or any large change. If there is no recent verified backup, create and verify one first. Read-only.",
+      "Read how safe the book is: the newest backup, the newest verified backup, the last restore drill, automatic backup state, any job running now with its progress, and plain warnings (never backed up, never verified, stale, failed) that say what to do. Backups run on their own: a close, an import or any other change never waits on one. Only when it reports a failure (a failed check, a missing file, an automatic backup that did not finish, a failed restore test) create and verify one new backup. Read-only.",
   },
   "backup.list": {
     name: "rastrata_list_backups",

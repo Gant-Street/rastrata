@@ -1,4 +1,4 @@
-import type { ApplicationInputs } from "@rastrata/application/client-contracts";
+import type { ApplicationInputs, ApplicationOutputs } from "@rastrata/application/client-contracts";
 import type { PayeeSubject } from "@rastrata/ui/payees/types";
 import type { PayeesScreenState } from "@rastrata/ui/payees/url-state";
 
@@ -16,11 +16,12 @@ export interface Shared {
 const pinned = (shared: Shared) =>
   shared.revision !== undefined ? { revision: shared.revision } : {};
 
-/** The report: the dates, the side to list and the page of payees. The defaults are left out, so the
- * request is as small as the address. */
+/** The report: the dates, the side to list, the page of payees and the page of the texts not named yet. The
+ * defaults are left out, so the request is as small as the address. */
 export function totalsInput(
   state: PayeesScreenState,
   shared: Shared,
+  unnamedPage = 1,
 ): ApplicationInputs["payees.totals"] {
   return {
     asOf: shared.asOf,
@@ -28,13 +29,17 @@ export function totalsInput(
     ...pinned(shared),
     ...(state.direction !== "both" ? { direction: state.direction } : {}),
     ...(state.page !== 1 ? { page: state.page } : {}),
+    ...(unnamedPage !== 1 ? { unnamedPage } : {}),
   };
 }
 
 /** What a row of the report is made of: exactly one thing to read, named the way the service names it. */
 export function subjectInput(
   subject: PayeeSubject,
-): Pick<ApplicationInputs["payees.get"], "payeeId" | "unnamed" | "ambiguous" | "noPayee"> {
+): Pick<
+  ApplicationInputs["payees.get"],
+  "payeeId" | "unnamed" | "ambiguous" | "noPayee" | "scheduleId"
+> {
   switch (subject.kind) {
     case "payee":
       return { payeeId: subject.payeeId };
@@ -44,6 +49,11 @@ export function subjectInput(
       return { ambiguous: subject.key };
     case "no_payee":
       return { noPayee: subject.why };
+    case "made_by_books":
+      return {
+        noPayee: "made_by_books",
+        ...(subject.scheduleId !== null ? { scheduleId: subject.scheduleId } : {}),
+      };
   }
 }
 
@@ -101,6 +111,67 @@ export function saveInput(
 /** The retained write's name: one pending save per payee, and one for a payee being named. */
 export const saveWorkflow = (changing: { id: string } | null): string =>
   `payees:save:${changing ? changing.id : "new"}`;
+
+type PayeeRecord = ApplicationOutputs["payees.list"]["payees"][number];
+
+/** Naming a text as a payee the person already has: its words become these (its own, then the ones typed),
+ * and its name, note and whether it is retired stay as they are. It names the version it read, so a payee
+ * changed since is refused and not overwritten. */
+export function addToInput(
+  payee: PayeeRecord,
+  words: readonly string[],
+): ApplicationInputs["payees.save"] {
+  return saveInput(
+    {
+      name: payee.name,
+      words,
+      note: payee.note,
+      retired: payee.retired,
+    },
+    payee,
+  );
+}
+
+/** A new payee named from a check: the name alone, since a check's text says nobody's name. */
+export const checkPayeeInput = (name: string): ApplicationInputs["payees.save"] => ({
+  name,
+  words: [],
+  note: "",
+});
+
+/** Giving a check its payee: the payee is set on the check's entry, which changes nothing else about it. */
+export const checkPayeeOnEntry = (
+  journalId: string,
+  payeeId: string,
+): ApplicationInputs["entries.annotate"] => ({ journalId, payeeId });
+
+/** The retained write that sets something on an entry: the same name the entry's own page uses, so a change
+ * waiting there and one made here are never two. */
+export const annotateWorkflow = (journalId: string): string => `entry:annotate:${journalId}`;
+
+/** A page of the payee list, retired ones too: naming a text with a retired payee's name is that payee. */
+const payeesListInput = (page: number): ApplicationInputs["payees.list"] => ({
+  includeRetired: true,
+  pageSize: 200,
+  ...(page !== 1 ? { page } : {}),
+});
+
+/** Every payee the person has, read a page at a time (at most 50 pages). */
+export async function allPayees(
+  read: (input: ApplicationInputs["payees.list"]) => Promise<ApplicationOutputs["payees.list"]>,
+): Promise<PayeeRecord[]> {
+  const all: PayeeRecord[] = [];
+  for (let page = 1; page <= 50; page++) {
+    const list = await read(payeesListInput(page));
+    all.push(...list.payees);
+    if (list.payees.length === 0 || all.length >= list.count) break;
+  }
+  return all;
+}
+
+/** Where a schedule is, opened. */
+export const scheduleHref = (scheduleId: string): string =>
+  `/schedules?${new URLSearchParams({ schedule: scheduleId }).toString()}`;
 
 /** Where one of the entries is. */
 export const entryHref = (journalId: string): string => `/journal/${encodeURIComponent(journalId)}`;

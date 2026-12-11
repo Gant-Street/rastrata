@@ -19,6 +19,7 @@ import type {
   InboxConfigureSourceInput,
   InboxEnrichment,
   InboxExcludeInput,
+  InboxMatchInput,
   InboxSourceChange,
 } from "../../client-contracts.gen.ts";
 import { ApplicationError } from "../../errors.ts";
@@ -582,7 +583,8 @@ function acceptOne(ctx: ActionContext, row: ItemRow, proposal: StoredProposal): 
     cascade(ctx, row.id);
     return { itemId: row.id, outcome: "applied", status: "excluded" };
   }
-  if (proposal.kind === "match") return acceptMatch(ctx, row, proposal, decisionBase);
+  if (proposal.kind === "match")
+    return acceptMatch(ctx, row, proposal.matchJournalId ?? "", proposal.proposer, decisionBase);
 
   if (line.kind === "bankLine") {
     const early = bankLineProblem(ctx, row);
@@ -658,16 +660,30 @@ function acceptOne(ctx: ActionContext, row: ItemRow, proposal: StoredProposal): 
   return drafted(row, draft);
 }
 
+/** What an entry moves one account by: the net of its postings there, a debit positive. A bank line is
+ * the bank's side of an entry when this is exactly the line's amount. */
+function netOn(booked: BookedJournal, accountId: string): bigint {
+  return booked.journal.postings
+    .filter((posting) => posting.accountId === accountId)
+    .reduce((total, posting) => total + posting.bookValue.amount.coefficient, 0n);
+}
+
 /** A match records that the line is the bank's side of an entry that is already booked. The entry
  * must still exist, still move the line's account by exactly the line's amount, and not be linked
- * to another line. Nothing is posted: the line is simply accounted for. */
+ * to another line. Nothing is posted: the line is simply accounted for. `actor` is who the history
+ * names: the proposer whose suggestion was accepted, or the person or agent who chose the entry. */
 function acceptMatch(
   ctx: ActionContext,
   row: ItemRow,
-  proposal: StoredProposal,
-  base: { readonly by: string; readonly at: string; readonly proposalId: string },
+  journalId: string,
+  actor: string,
+  base: {
+    readonly by: string;
+    readonly principal: string;
+    readonly at: string;
+    readonly proposalId?: string;
+  },
 ): InboxActionResult {
-  const journalId = proposal.matchJournalId ?? "";
   const booked = ctx.journals.get(journalId);
   if (!booked || row.ledger_account_id === null)
     return failed(
@@ -684,10 +700,7 @@ function acceptMatch(
         `Period ${locked.label} is closed. Reopen it before matching a transaction dated ${day}.`,
       );
   }
-  const moved = booked.journal.postings
-    .filter((posting) => posting.accountId === row.ledger_account_id)
-    .reduce((total, posting) => total + posting.bookValue.amount.coefficient, 0n);
-  if (moved !== parseMoney(row.amount))
+  if (netOn(booked, row.ledger_account_id) !== parseMoney(row.amount))
     return failed(
       row,
       "proposal_stale",
@@ -709,10 +722,71 @@ function acceptMatch(
       "An Inbox item changed while it was being matched.",
       409,
     );
-  recordEvent(ctx.store, row.id, ctx.now, "match", proposal.proposer, { journalId });
+  recordEvent(ctx.store, row.id, ctx.now, "match", actor, { journalId });
   invalidateNeighbours(ctx.store, [row]);
   cascade(ctx, row.id);
   return { itemId: row.id, outcome: "applied", status: "posted", journalId };
+}
+
+// ---------------------------------------------------------------------------------------------
+// match by hand
+
+/** Link one line to an entry a person or an agent chose (from `inbox.findMatches`, or one they know):
+ * what accepting a suggested match does, for any entry that fits. The entry must be in the books and in
+ * effect, move the line's account by exactly the line's amount, sit outside a closed month and not be
+ * linked to another line. Nothing is booked, so nothing can be booked twice. */
+export async function matchItem(
+  service: ApplicationService,
+  input: InboxMatchInput,
+  operationId: string,
+  principal: string,
+): Promise<InboxActionReport> {
+  const ctx = await actionContext(service, principal, { journals: true });
+  return service.retainRequest(operationId, "inbox.match", input, () => {
+    const row = rowById(ctx.store, input.itemId);
+    if (!row)
+      return report(
+        [failed({ id: input.itemId }, "item_not_found", "That Inbox item does not exist.")],
+        0,
+      );
+    if (row.status !== "new" && row.status !== "proposed")
+      return report(
+        [
+          skipped(
+            row,
+            "wrong_status",
+            "Only a line waiting for review can be matched. Return it to review first.",
+          ),
+        ],
+        0,
+      );
+    return report([guarded(row, () => matchByHand(ctx, row, input.journalId))], 0);
+  });
+}
+
+function matchByHand(ctx: ActionContext, row: ItemRow, journalId: string): InboxActionResult {
+  const early = bankLineProblem(ctx, row);
+  if (early) return early;
+  const booked = ctx.journals.get(journalId);
+  if (!booked)
+    return failed(row, "entry_not_found", "There is no entry with that id in the books.");
+  if (!matchIndexFor(ctx.state).inEffect(journalId))
+    return failed(
+      row,
+      "entry_not_in_effect",
+      "That entry was taken back or replaced, so it cannot be matched. Choose another.",
+    );
+  if (netOn(booked, row.ledger_account_id as string) !== parseMoney(row.amount))
+    return failed(
+      row,
+      "amount_mismatch",
+      "That entry does not move this account by exactly the line's amount, so it cannot be this line.",
+    );
+  return acceptMatch(ctx, row, journalId, ctx.principal, {
+    by: "manual",
+    principal: ctx.principal,
+    at: ctx.now,
+  });
 }
 
 // ---------------------------------------------------------------------------------------------

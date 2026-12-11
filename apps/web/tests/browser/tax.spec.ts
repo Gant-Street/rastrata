@@ -248,7 +248,7 @@ test("the Tax screen opens on the year the book covers, with the checks first an
   expect(entries.filter((entry) => entry.status !== "ok").map((entry) => entry.key)).toEqual(
     expect.arrayContaining(["periods", "unmapped", "draft", "year_not_ended"]),
   );
-  await expect(checksRegion).toContainText("1 item to review");
+  await expect(checksRegion).toContainText("1 thing needs you");
   await expect(checksRegion.locator('[data-tone="attention"]')).toHaveCount(1);
   // Nothing of the checklist is on the page until it is opened: no fold, no wall of rows.
   await expect(checksRegion.locator("details")).toHaveCount(0);
@@ -259,17 +259,17 @@ test("the Tax screen opens on the year the book covers, with the checks first an
   );
   const done = listed.filter((entry) => entry.status === "ok").length;
   const checklistButton = checksRegion.getByRole("button", {
-    name: `Checklist (${done} of ${listed.length})`,
+    name: `Checklist: ${done} of ${listed.length} done`,
   });
   await checklistButton.click();
   const checklist = page.locator(".rt-tax-checklist-popup");
   await expect(checklist).toBeVisible();
-  // What to review comes first: the sentence, with the link that names what it fixes.
+  // What to review comes first: the sentence. Its tax lines are chosen on this worksheet, under the checks,
+  // so it has no link to the page it is already on.
   const orange = checklist.locator('[data-check="unmapped"]');
   await expect(orange).toHaveAttribute("data-state", "attention");
-  await expect(orange).toContainText("1 account has activity and no line from Schedule C");
-  await expect(orange.getByRole("link")).toHaveText("Add the missing tax line");
-  await expect(orange.getByRole("link")).toHaveAttribute("href", "/accounts");
+  await expect(orange).toContainText("1 account has no tax line yet.");
+  await expect(orange.getByRole("link")).toHaveCount(0);
   for (const title of ["Months closed", "Accounts reconciled", "1099 vendors"])
     await expect(checklist.getByText(title, { exact: true })).toBeVisible();
   // A check that could not be made is not reported as done, and what is not done says what to do.
@@ -290,10 +290,17 @@ test("the Tax screen opens on the year the book covers, with the checks first an
   // The same facts are not said twice: no warning repeats the draft or that the year is not over.
   await expect(page.getByText("An early-release IRS form")).toHaveCount(0);
   await expect(page.getByText("The year is not over", { exact: true })).toHaveCount(0);
-  // The three figures of the year, over the table.
-  const glance = page.getByRole("region", { name: "The year at a glance" });
-  for (const label of ["Gross income", "Total expenses"]) await expect(glance).toContainText(label);
-  await expect(glance).toContainText(/Net (profit|loss)/);
+  // While an account with activity has no line, the year's three figures would leave its amount out, so the
+  // list that asks for its line stands where they stand. The book's suggestion is chosen already; nothing is
+  // saved until someone presses Save.
+  await expect(page.getByRole("region", { name: "The year at a glance" })).toHaveCount(0);
+  const needs = page.getByRole("region", { name: "1 account needs a tax line" });
+  await expect(needs).toContainText("6140");
+  await expect(needs).toContainText("60.00");
+  await expect(needs.getByRole("combobox", { name: "Tax line for 6140 Supplies" })).toContainText(
+    "Line 22",
+  );
+  await expect(needs.getByRole("button", { name: "Save 1 tax line" })).toBeEnabled();
 
   // The worksheet: every figure is the API's.
   const worksheet = await api(request, "taxWorksheet.get", { taxYear: TODAY_YEAR });
@@ -320,7 +327,6 @@ test("the Tax screen opens on the year the book covers, with the checks first an
   await expect(table.locator("tr[data-kind='net']")).toContainText(
     shown.money(worksheet.reconciliation.netProfit),
   );
-  await expect(glance).toContainText(shown.money(worksheet.reconciliation.netProfit));
   // Lines with nothing on them wait behind one choice; the draft form is said in the caption.
   await expect(page.getByText("Early-release draft")).toBeVisible();
   const empty = page.getByRole("checkbox", { name: /^Show empty form lines \(\d+\)$/ });
@@ -331,14 +337,14 @@ test("the Tax screen opens on the year the book covers, with the checks first an
   await expect(table.getByText("Not tracked").first()).toBeVisible();
   await page.getByText(/^Show empty form lines \(\d+\)$/).click();
   await expect(table.getByText("Not tracked")).toHaveCount(0);
-  // The account that has activity and no line is listed with its amount, never guessed into a line.
-  const unmapped = page.getByRole("region", {
-    name: "Accounts with no line on this form",
-    exact: true,
-  });
-  await expect(unmapped).toContainText("6140");
-  await expect(unmapped).toContainText("60.00");
-  await expect(unmapped).toContainText("It has no tax line.");
+  // The suggestion is only shown: the service still lists the account, and its amount is on no line.
+  expect(
+    (worksheet.unmapped as { code: string; suggestedLine?: string }[]).map((account) => [
+      account.code,
+      account.suggestedLine,
+    ]),
+  ).toEqual([["6140", "scheduleC.line22"]]);
+  expect(lines.find((line) => line.key === "scheduleC.line22")?.amount).toBe("0.00");
   // The worksheet ties to the profit and loss, row by row: the last row is the profit and loss's own net.
   const tie = page.getByRole("region", { name: "Ties to the profit and loss" });
   await expect(tie.getByRole("row").last()).toContainText(
@@ -811,7 +817,7 @@ test("the screen works from the keyboard alone, in both themes and at a phone's 
   // The checklist, open, passes the scan too, in both themes.
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/tax");
-  await page.getByRole("button", { name: /^Checklist \(\d+ of \d+\)$/ }).click();
+  await page.getByRole("button", { name: /^Checklist: \d+ of \d+ done$/ }).click();
   await expect(page.getByText("Months closed", { exact: true })).toBeVisible();
   for (const value of ["light", "dark"] as const) {
     await theme(page, value);
@@ -828,6 +834,45 @@ test("the screen works from the keyboard alone, in both themes and at a phone's 
     }
   }
   await page.setViewportSize({ width: 1280, height: 720 });
+});
+
+test("an account with no tax line takes the line the book suggests in one press, and the worksheet then counts it", async ({
+  page,
+  request,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/tax");
+  const needs = page.getByRole("region", { name: "1 account needs a tax line" });
+  await expect(needs.getByRole("combobox", { name: "Tax line for 6140 Supplies" })).toContainText(
+    "Line 22",
+  );
+  await needs.getByRole("button", { name: "Save 1 tax line" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved 1 tax line." })).toBeVisible();
+  await expect(needs).toHaveCount(0);
+
+  // The book holds the line from the day the account opened, so the whole year counts on it.
+  const worksheet = await api(request, "taxWorksheet.get", { taxYear: TODAY_YEAR });
+  expect(worksheet.unmapped).toEqual([]);
+  const supplies = (worksheet.parts as { lines: { key: string; amount: string }[] }[])
+    .flatMap((part) => part.lines)
+    .find((line) => line.key === "scheduleC.line22");
+  expect(supplies?.amount).toBe("60.00");
+  const table = page.getByRole("table", { name: /Schedule C \(Form 1040\), 2026/ });
+  await expect(table.getByRole("row", { name: /Supplies \(not included/ })).toContainText(
+    shown.money("60.00"),
+  );
+  // The three figures of the year are back over the table.
+  const glance = page.getByRole("region", { name: "The year at a glance" });
+  for (const label of ["Gross income", "Total expenses"]) await expect(glance).toContainText(label);
+  await expect(glance).toContainText(shown.money(worksheet.reconciliation.netProfit));
+  // The checks are read again: nothing that changes the figures is left, so nothing is orange. The months are
+  // still open, so the year is not called ready: the line counts the checks done, in ink.
+  const region = page.getByRole("region", { name: "Checks on these figures" });
+  await expect(region).toContainText(/2026 so far: \d+ of \d+ checks done/);
+  await expect(region).not.toContainText("Ready for 2026");
+  await expect(region.locator('[data-tone="attention"]')).toHaveCount(0);
+  expect(errors).toEqual([]);
 });
 
 test("the table is on screen at once, and a book with nothing that changes the figures shows nothing orange", async ({
@@ -850,18 +895,13 @@ test("the table is on screen at once, and a book with nothing that changes the f
   const below = (box?.y ?? 9999) + (box?.height ?? 0) - ((title?.y ?? 0) + (title?.height ?? 0));
   expect(below).toBeLessThanOrEqual(620);
 
-  // Give the account its tax line back: nothing would change the figures now, so nothing is orange. The
-  // service still says that the months are open and the form is a draft; those are good practice and facts.
-  await api(
-    request,
-    "accounts.setTags",
-    { accountId: "6140", effectiveOn: "2026-01-01", tags: { taxLine: "scheduleC.line22" } },
-    crypto.randomUUID(),
-  );
+  // The account has its tax line (saved on the worksheet above): nothing would change the figures now, so
+  // nothing is orange. The service still says that the months are open and the form is a draft; those are
+  // good practice and facts.
   await page.goto("/tax");
   const region = page.getByRole("region", { name: "Checks on these figures" });
   await expect(region).toBeVisible();
-  await expect(region).toContainText("Ready for 2026");
+  await expect(region).toContainText(/2026 so far: \d+ of \d+ checks done/);
   await expect(region.locator('[data-tone="attention"]')).toHaveCount(0);
   await expect(page.getByText("Early-release draft")).toBeVisible();
   const summary = await api(request, "taxSummary.get", {});
@@ -884,7 +924,7 @@ test("the table is on screen at once, and a book with nothing that changes the f
     crypto.randomUUID(),
   );
   await page.goto("/tax");
-  await expect(region).toContainText("1 item to review");
+  await expect(region).toContainText("1 thing needs you");
   await expect(region.locator('[data-tone="attention"]')).toHaveCount(1);
   await region.getByRole("button", { name: /^Checklist/ }).click();
   const checklist = page.locator(".rt-tax-checklist-popup");

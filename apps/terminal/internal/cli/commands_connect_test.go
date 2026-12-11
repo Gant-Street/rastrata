@@ -16,6 +16,10 @@ import (
 
 // No test of this package reads the connections a person keeps on this computer: each run has a folder of its own.
 func TestMain(m *testing.M) {
+	// The Linux plugin sandbox starts this binary as its relay (plugin_sandbox.go).
+	if relayed, code := RunPluginSandboxRelay(os.Args[1:]); relayed {
+		os.Exit(code)
+	}
 	directory, err := os.MkdirTemp("", "rastrata-cli-test-config-*")
 	if err != nil {
 		panic(err)

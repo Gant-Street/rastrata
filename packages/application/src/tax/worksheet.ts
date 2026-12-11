@@ -4,7 +4,9 @@
  * What it is and is not. It reports; it does not advise. A line is the sum of the postings of the
  * accounts tagged with it, where each posting takes the tag in force on its own date (an owner may
  * re-tag an account from a date, and the date-versioned tags keep both). An account with activity and
- * no line from this form is listed as "not mapped" with its amount; it is never guessed into a line.
+ * no line from this form is listed as "not mapped" with its amount and is never counted on a line. It
+ * may carry the line the book suggests for it (tax/suggest.ts), which is only ever shown: a person
+ * saves it.
  * Computed lines are the arithmetic the IRS form prints, over those sums. Schedule C line 24b takes
  * the meals percentage and shows what it took off, because the books record the full cost.
  *
@@ -54,6 +56,7 @@ import {
   type WorksheetFormId,
 } from "./forms.ts";
 import { worksheetNotes } from "./notes.ts";
+import { taxLineSuggester } from "./suggest.ts";
 import { TAX_DISCLAIMER_LONG } from "./sources.ts";
 
 /** Version of the algorithm. It is part of every worksheet's population hash, so a figure from a
@@ -396,6 +399,7 @@ function buildWorksheet(
   const bookedByLine = new Map<string, bigint>();
   const accountRows = new Map<string, TaxLineAccount[]>();
   const unmapped: TaxUnmappedAccount[] = [];
+  const suggester = taxLineSuggester(request.form, forms, taxYear);
   let unmappedIncome = 0n;
   let unmappedExpenses = 0n;
   const ordered = runsOf(postings).sort(
@@ -423,6 +427,9 @@ function buildWorksheet(
     const shown = presented(run.account.role, run.cents);
     if (run.account.role === "expense") unmappedExpenses += shown;
     else unmappedIncome += shown;
+    // An account on another form is there by choice; any other is suggested a line when the book has one.
+    const suggestedLine =
+      run.bucket.reason === "other_form" ? undefined : suggester.suggest(run.account);
     unmapped.push({
       accountId: run.account.id,
       code: run.account.code,
@@ -434,6 +441,7 @@ function buildWorksheet(
       from: run.from,
       to: run.to,
       postings: run.postings,
+      ...(suggestedLine ? { suggestedLine } : {}),
     });
   }
 
@@ -557,19 +565,19 @@ function buildWorksheet(
         ? [
             {
               key: "meals",
-              label: `Less: meals not taken on line 24b (the ${request.mealsPercent}% limit)`,
+              label: `Meals over the ${request.mealsPercent}% limit`,
               amount: formatMoney(net.removed),
             },
           ]
         : []),
       {
         key: "unmappedIncome",
-        label: "Add: income on accounts with no line from this form",
+        label: "Income on accounts with no tax line",
         amount: formatMoney(unmappedIncome),
       },
       {
         key: "unmappedExpenses",
-        label: "Less: expenses on accounts with no line from this form",
+        label: "Expenses on accounts with no tax line",
         amount: formatMoney(-unmappedExpenses),
       },
     ],
@@ -663,7 +671,7 @@ function worksheetWarnings(input: {
     const accountCount = new Set(input.unmapped.map((row) => row.accountId)).size;
     warnings.push({
       code: "unmapped_accounts",
-      message: `${accountCount} ${plural(accountCount, "account has", "accounts have")} activity in this range and no line from ${form.name} for ${request.taxYear}: income of ${formatMoney(input.unmappedIncome)} and expenses of ${formatMoney(input.unmappedExpenses)} are not on any line above. They are listed below, never guessed. Tag them in your chart of accounts, or take them to whoever prepares the return.`,
+      message: `${accountCount} ${plural(accountCount, "account has", "accounts have")} no tax line yet.`,
     });
   }
   if (request.to > request.today)

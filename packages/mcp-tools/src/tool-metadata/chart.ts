@@ -8,6 +8,12 @@ export const chartTools: Readonly<Record<string, ToolMetadata>> = {
     description:
       "Set, change or clear an account's tags from an effective date. Tags are cashFlowClass (balance-sheet accounts only: cash, operating, investing, financing, noncash), taxLine (a form line such as scheduleC.line18; list the valid lines with rastrata_list_tax_lines first) roleKey (a key such as stripe.balance that names exactly one account) and kind (bank on an asset that is a bank account, card on a liability that is a card: Home, Reconcile and the statement import list those). Each tag has its own timeline: a new value from a date supersedes the earlier one without erasing it, and null clears a tag. Reports that read tags change from that date, and the result warns when the date falls in a closed period. A tax line is a suggestion read from the IRS form, not tax advice; say so, and do not pick one for the user without showing it. This does not change any balance or journal.",
   },
+  "accounts.setTaxLines": {
+    name: "rastrata_set_tax_lines",
+    title: "Save tax lines for several accounts",
+    description:
+      "Give several accounts their tax line at once, all or nothing: either every line is saved or none is, and a refused line says which account and why. Each line applies from the day its account opened when the account has never had a tax line; for an account that has had one, give effectiveOn. Use it for the accounts rastrata_get_tax_worksheet lists in unmapped: show the person each account with its suggestedLine (the line the book's chart template suggests, when there is one), let them confirm or change it, then save only what they approved. Never save a suggestion the person has not seen. A tax line is a suggestion read from the IRS form, not tax advice. This does not change any balance or journal.",
+  },
   "accounts.tagHistory": {
     name: "rastrata_get_account_tag_history",
     title: "Read an account's tag history",

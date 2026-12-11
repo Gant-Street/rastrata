@@ -1,74 +1,73 @@
 import { countText } from "./format";
 import type { CheckView, JobKind } from "./types";
 
-/** Every word the Backups and export screen owns, in one place. Plain and specific: what a thing is,
- * what it does and what to do next; no claim the code does not back. */
-export const words = {
-  eyebrow: "Settings",
-  title: "Backups and export",
-  intro:
-    "A backup is a complete copy of your books that you can restore if this computer fails or a file is damaged. Rastrata backs up automatically. Here you can back up now, check that a backup really works, test a restore, and take your books out as ordinary files.",
+/** How often, as a person says it: "every day", "every 6 hours", "every week". */
+export function every(hours: number): string {
+  if (hours === 1) return "every hour";
+  if (hours === 24) return "every day";
+  if (hours === 168) return "every week";
+  if (hours % 24 === 0) return `every ${hours / 24} days`;
+  return `every ${hours} hours`;
+}
 
-  // The summary
-  headlineOk: "Your books are backed up and the backup has been checked",
-  headlineReview: "Your backups need attention",
+const capital = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+
+/** Every word the Backups and export screen owns, in one place. Plain and specific: whether the books are safe
+ * now, and what to do only when something is wrong. Backups run in the background, so the page says that they
+ * do and asks for nothing else (rulings, 2026-12-10). No sentence here comes from the service: a warning is
+ * said in these words, by its kind. */
+export const words = {
+  title: "Backups and export",
+
+  // The status
+  headlineOk: "Your books are backed up",
+  headlineFirst: "Your first backup runs soon",
+  headlineNever: "Your books have not been backed up yet",
   headlineError: "Your books are not safely backed up",
-  noWarnings: "Nothing needs attention.",
-  goodToKnow: "Good to know",
+  /** What runs by itself, said once. */
+  scheduleOn: (hours: number, checks: boolean) =>
+    `Rastrata backs up your books ${every(hours)}${checks ? " and checks each backup" : ""}.`,
+  scheduleOff: "Automatic backups are off, so Rastrata backs up only when you ask.",
+  notRunning: "Automatic backups are off until you restart Rastrata.",
+  lastBackup: "Last backup",
+  nextBackup: "Next backup",
+  folder: "Backups go to",
+  none: "None yet",
+  checkedOk: "It passed its check.",
+  checkedFailed: "It failed its check.",
+  checkedNot: "It has not been checked yet.",
+  fileMissing: "Its file is missing.",
+  sameDisk:
+    "Your backups are on the same disk as your books. Copy the backup folder to another drive.",
+  /** The problems, each said in one or two sentences with what to do. */
+  missingNewest: "The newest backup is missing from the backup folder. Make a new backup.",
+  failedCheck: (when: string) => `The backup made ${when} failed its check. Make a new backup.`,
+  automaticFailed: (when: string | null) =>
+    `The last automatic backup${when ? ` ${when}` : ""} did not finish.`,
+  noSpace: (needed: string, free: string) =>
+    `The backup drive needs about ${needed} and has ${free} free. Free some space, then back up again.`,
+  backUpAgain: "Back up again now.",
+  drillFailed:
+    "The last restore test failed, so a backup may not rebuild your books. Make a new backup, then test a restore again.",
+  ahead:
+    "Your newest backup is newer than your books, so your books may have been replaced by an older copy. Check both before you rely on either.",
+  stale: (when: string) => `The last check of your backups was ${when}.`,
+  checkNow: "Check now",
+  checking: "Checking…",
   statusLoading: "Checking your backups…",
-  statusFailed: "The backup status could not be read",
+  statusFailed: "We could not load your backups",
   statusFailedBody: "Your books have not been changed. Try again.",
   retry: "Try again",
   unavailable: "Backups are not available here",
-  unavailableBody:
-    "This service cannot make backups or exports. Run the local Rastrata service to use them.",
+  unavailableBody: "This copy of Rastrata cannot make backups or exports.",
   needsBook: "Set up a book first",
   needsBookBody: "There is nothing to back up until a book is set up.",
 
-  // Facts
-  factsTitle: "Where you stand",
-  newestBackup: "Newest backup",
-  lastVerified: "Last verified backup",
-  lastRestoreTest: "Last restore test",
-  automatic: "Automatic backups",
-  folder: "Backup folder",
-  none: "None yet",
-  neverTested: "Never tested",
-  changesSince: (count: number) =>
-    count === 0
-      ? "No changes since this backup"
-      : `${countText(count)} change${count === 1 ? "" : "s"} since this backup`,
-  verifiedWhen: (relative: string) => `verified ${relative}`,
-  replayTook: (time: string) => `The check took ${time}`,
-  backupMade: (when: string) => `Backup made ${when}`,
-  folderNote:
-    "Copy this folder to another drive or to storage you trust. A backup on the same disk as your books does not protect you if that disk fails. Backups are not encrypted.",
-  autoOn: (hours: number) => `On: about every ${hours === 24 ? "day" : `${hours} hours`}`,
-  autoOff: "Off",
-  autoNotRunning: "On, but the timer is not running in this service",
-  lastRun: (relative: string, ok: boolean) =>
-    ok ? `Last run ${relative}, finished` : `Last run ${relative}, did not finish`,
-  testPassed: (relative: string) => `Passed ${relative}`,
-  testFailed: (relative: string) => `Failed ${relative}`,
-  testCompared: (accounts: number, changes: number | null) =>
-    `Compared ${countText(accounts)} account${accounts === 1 ? "" : "s"} with your books${
-      changes ? `; ${countText(changes)} later change${changes === 1 ? "" : "s"} not compared` : ""
-    }`,
-
-  // Actions
-  actionsTitle: "Check your backups",
+  // The page's button
   backUpNow: "Back up now",
-  backUpNowHint: "Copies the whole book. It does not change your books or interrupt your work.",
-  verify: "Check the newest backup",
-  verifyHint:
-    "Opens a copy of the backup and replays every entry in your ledger to prove it is whole. It takes longer for a bigger book.",
-  drill: "Test a restore",
-  drillHint:
-    "Restores the newest backup into a temporary folder, as a real restore would, and compares it with your books. Your books are not touched.",
-  exportNow: "Export my books",
-  exportHint: "Writes your books as ordinary files you can read without Rastrata.",
-  busy: "Another job is running. Wait for it to finish.",
-  needsBackup: "Back up first: there is no backup to use.",
+  backUpFirst: "Make your first backup",
+  backingUp: "Backing up…",
+  backUpNowHint: "Copies your whole book. You can keep working while it runs.",
 
   // A running job
   jobTitle: (kind: JobKind) =>
@@ -80,40 +79,40 @@ export const words = {
     })[kind],
   jobStays: "Your books stay usable while this runs.",
   jobReplayNote:
-    "A check replays every entry in your ledger, so it takes longer for a bigger book: about a second for every thousand entries, and much longer for a book made by an earlier version of Rastrata.",
+    "A check reads every entry in your books, so it takes longer for a bigger book: about a second for every thousand entries, and longer for a book made by an earlier version of Rastrata.",
   jobProgress: (done: number, total: number) => `${countText(done)} of ${countText(total)}`,
   jobElapsed: (time: string) => `${time} so far`,
   jobRemaining: (time: string) => `about ${time} left (an estimate)`,
   jobStarting: "Starting…",
-  jobStillGoing:
-    "This is taking longer than the screen waited. The job is still running in the service; this page keeps asking and will show the result.",
   jobUncertain:
     "The connection dropped, so the result is not known yet. The job may still be running. Reconnect to ask again; nothing is started twice.",
   reconnect: "Reconnect",
-  jobFailed: (message: string) => `It did not finish: ${message}`,
-  jobFromElsewhere: "A job started by the automatic backups or the command line is running.",
+  jobFailed: "It did not finish",
+  jobFailedNoSpace: (needed: string, free: string) =>
+    `The backup drive needs about ${needed} and has ${free} free. Free some space, then try again.`,
+  jobFailedOther: "Your books have not been changed. Try again.",
+  jobFromElsewhere: "This was started outside this page. Your books stay usable while it runs.",
 
   // Results
   resultBackup: "Backup made",
-  resultVerifyPassed: "The backup passed every check",
-  resultVerifyFailed: "The backup failed a check. Do not rely on it",
-  resultDrillPassed: "The restore test passed: the backup rebuilds your books",
-  resultDrillFailed: "The restore test failed. A backup that does not restore is not a safety net",
-  resultExport: "Export written",
+  resultVerifyPassed: "The backup passed its check",
+  resultVerifyFailed: "The backup failed its check. Make a new backup.",
+  resultDrillPassed: "The restore test passed",
+  resultDrillPassedBody: "The backup rebuilds the same books.",
+  resultDrillFailed: "The restore test failed. Make a new backup, then test a restore again.",
+  resultExport: "Export made",
   resultExportBody: (folder: string) => `It is in ${folder}.`,
   checksTitle: "What was checked",
-  showChecks: "Show what was checked",
   checkPassed: "Passed",
   checkFailed: "Failed",
   checkSkipped: "Skipped",
-  nextAfterFail: "Your books are fine. Make a new backup now.",
+  checkTook: (time: string) => `The check took ${time}.`,
   dismiss: "Dismiss",
 
   // The list
   listTitle: "Your backups",
+  listCount: (count: number) => `Your backups (${countText(count)})`,
   listEmpty: "No backups yet",
-  listEmptyBody:
-    "Back up now to make the first one. Automatic backups also start on their own once the service has been running for a few minutes.",
   caption: "Backups, newest first",
   scrollLabel: "Backups, scroll sideways on a narrow screen",
   colMade: "Made",
@@ -134,72 +133,54 @@ export const words = {
     failed: "Failed",
     missing: "File missing",
   },
+  check: "Check",
+  testRestore: "Test restore",
   verifyRow: (when: string) => `Check the backup made ${when}`,
   drillRow: (when: string) => `Test a restore of the backup made ${when}`,
-  rowFailedHint: "The details say which check failed.",
   unrecordedTitle: "Files in the backup folder that are not backups",
   unrecordedBody:
-    "These have no valid record beside them, so Rastrata will not use or restore them. Leave them alone or remove them yourself.",
+    "Rastrata will not use or restore these. Leave them alone or remove them yourself.",
   showAll: (count: number) => `Show all ${count} backups`,
   showFewer: "Show fewer",
 
   // Settings
-  settingsTitle: "Automatic backups",
-  settingsIntro:
-    "Rastrata backs up on its own while the service is running, and once more when it stops. These settings need your own access: an agent cannot change them.",
-  settingsOwnerOnly: "Changing these settings needs owner access.",
-  settingsOwnerOnlyBody:
-    "This connection cannot change them. They are shown so you can see how backups are kept.",
-  scheduleTitle: "Schedule",
-  warnTitle: "Warnings",
-  enabled: "Back up automatically",
-  interval: "Back up every (hours)",
-  intervalHint: "From 1 to 720. Rastrata makes a new backup only if something has changed.",
-  onShutdown: "Also back up when the service stops",
-  verifyAfter: "Check each automatic backup",
-  verifyAfterHint:
-    "Uses spare time in the background. It also repeats the check daily on a backup that has not changed.",
-  keepTitle: "How many automatic backups to keep",
-  keepHint:
-    "The newest backup of each of the last days, weeks and months is kept. Backups you make by hand, the newest backup and the newest verified one are never removed.",
-  keepDaily: "Daily backups to keep",
-  keepWeekly: "Weekly backups to keep",
-  keepMonthly: "Monthly backups to keep",
-  warnAfter: "Warn me when no backup has been checked for (hours)",
-  warnAfterHint: "From 1 to 8,760. It must be at least as long as the time between backups.",
-  save: "Save settings",
+  settingsTitle: "Backup settings",
+  schedule: "Back up automatically",
+  scheduleChoice: (hours: number) => capital(every(hours)),
+  scheduleNever: "Off",
+  settingsOwnerOnly: "Only the owner of these books can change this.",
+  save: "Save",
   saving: "Saving…",
-  saved: "Settings saved",
-  lowerWarning:
-    "Keeping fewer backups deletes older automatic backups at the next clean-up. That cannot be undone.",
-  errorTitle: "There is a problem",
-  errorRange: (label: string, low: number, high: number) =>
-    `${label} must be a whole number from ${countText(low)} to ${countText(high)}.`,
-  errorWarn:
-    "The warning time must be at least as long as the time between backups, or the book would warn about backups that are not yet due.",
-  saveFailed: "The settings could not be saved. Your settings have not changed.",
+  saved: "Saved.",
+  saveFailed: "Your backup settings were not saved. Try again.",
 
   // Export
   exportTitle: "Export your books",
   exportIntro:
-    "An export is an open copy of your books: ordinary files (JSON and CSV, with a README) that you or an accountant can read without Rastrata, and that Rastrata can rebuild a book from. It holds the books, not drafts, transactions waiting for review or settings; a backup holds those.",
-  exportListTitle: "Exports",
-  exportEmpty: "No exports yet",
-  exportCounts: (journals: number, accounts: number) =>
-    `${countText(journals)} ${journals === 1 ? "entry" : "entries"}, ${countText(accounts)} account${accounts === 1 ? "" : "s"}`,
-  exportCheck: "To check an export without Rastrata, run in its folder:",
-  exportRebuild: "To rebuild a book from it:",
-  exportNotEncrypted:
-    "The files are not encrypted and hold everything: keep them where you would keep the books themselves.",
+    "An export is a copy of your books as ordinary files that you or an accountant can open without Rastrata.",
+  exportNow: "Export my books",
+  exporting: "Exporting…",
+  lastExport: "Last export",
+  exportMade: (when: string, journals: number, accounts: number, size: string) =>
+    `Made ${when}, with ${countText(journals)} ${journals === 1 ? "entry" : "entries"} and ${countText(accounts)} account${accounts === 1 ? "" : "s"} in ${size}.`,
 
   // Restoring
-  restoreTitle: "Restoring after a bad day",
-  restoreBody:
-    "Restoring is done from the command line, with the service stopped, because it replaces files. It checks the backup first, refuses to overwrite an existing database unless you say so, keeps a copy of what it replaces and refuses a database that is open.",
-  restoreCommand: "rastrata restore latest --to PATH --replace",
-  restoreAfter:
-    "Then start the service. The first start may replay the whole ledger, which takes about as long as a check. If you changed your books after the backup was made, those changes are not in it, and an agent token you revoked since may be valid again: run rastrata tokens list.",
+  restoreHelp: "How to restore",
+  moreLabel: "Your backups and their settings",
 } as const;
+
+/** The two sizes in a "not enough free space" message ("about 17.3 MB is needed and 2.0 MB is free"), so the
+ * page can say them in its own words; null when the message is not that one. */
+export function spaceNeeded(message: string | null | undefined): {
+  readonly needed: string;
+  readonly free: string;
+} | null {
+  if (!message || !/not enough free space/i.test(message)) return null;
+  const found = /about ([0-9.,]+ ?[KMGT]?i?B) is needed and ([0-9.,]+ ?[KMGT]?i?B) is free/i.exec(
+    message,
+  );
+  return found?.[1] && found[2] ? { needed: found[1], free: found[2] } : null;
+}
 
 /** One plain line for each check of a check or a restore test: what it found, and for a failure what it
  * means. The service's own message (a SHA-256, a manifest, a chain hash, an outcome or revision number, a

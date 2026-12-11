@@ -4,11 +4,17 @@ import type {
   YearEndPlan,
   YearEndReceipt,
 } from "@rastrata/application/client-contracts";
-import { calendarWords, type PlainProblem, plainCause, type YearEndStage } from "@rastrata/ui";
+import {
+  calendarWords,
+  type CloseLinks,
+  type PlainProblem,
+  plainCause,
+  type YearEndStage,
+} from "@rastrata/ui";
 import { type Accessor, createEffect, createMemo, createSignal, untrack } from "solid-js";
 import { ApplicationRequestError, type BrowserApplicationClient } from "../../application-client";
 import { createKeyedLoader, createLoader, type Loader } from "../../loader";
-import { buildChecklist, checklistSettled, type Read } from "./checklist";
+import { buildChecklist, checklistSettled, type Read, yearLeft } from "./checklist";
 import { nameOf, toReceipt, toStatements, toYearEndPlan } from "./convert";
 
 /** The guided close of one fiscal year: what is read to fill the checklist, the plan the service
@@ -60,6 +66,8 @@ export function createYearEndController(options: {
   onChanged: () => Promise<void>;
   /** A resumed request turned out to be for another fiscal year than the one on show. */
   onYear: (year: number) => void;
+  /** Where each thing left before the year can close is done: the month card's links. */
+  links: CloseLinks;
 }) {
   const { client } = options;
   const review = createKeyedLoader(options.fiscalYear, (year) =>
@@ -101,6 +109,9 @@ export function createYearEndController(options: {
       lastPeriodLabel: last ? nameOf(last) : "the last period",
     });
   });
+  /** What is left before the year can close: what its last month waits for. The buttons wait while it is not
+   * empty. */
+  const left = createMemo(() => yearLeft(readOf(cutover), lastPeriod(), options.links));
   const statements = createMemo(() => {
     const value = review.value()?.statements;
     return value ? toStatements(value) : null;
@@ -163,7 +174,7 @@ export function createYearEndController(options: {
   }
 
   async function prepare() {
-    if (busy()) return;
+    if (busy() || left().length > 0) return;
     const text = reason().trim();
     if (!text || text.length > REASON_LIMIT) {
       setReasonError(!text ? calendarWords.yearEndReasonRequired : calendarWords.yearEndReasonLong);
@@ -201,7 +212,7 @@ export function createYearEndController(options: {
 
   async function commit() {
     const current = plan();
-    if (busy() || !current || !current.valid || !planCurrent()) return;
+    if (busy() || !current || !current.valid || !planCurrent() || left().length > 0) return;
     setError(undefined);
     setBusy(true);
     setStage("committing");
@@ -274,6 +285,7 @@ export function createYearEndController(options: {
     uncertain,
     busy,
     periodsToClose,
+    left,
     prepare,
     commit,
     resume,

@@ -89,6 +89,8 @@ export interface AutomaticView {
   readonly lastRunAt: string | null;
   readonly lastRunOk: boolean | null;
   readonly lastError: string | null;
+  /** When the next automatic backup is due, while they run; null or absent when it is not known. */
+  readonly nextRunAt?: string | null | undefined;
 }
 
 export interface SafetyStatusView {
