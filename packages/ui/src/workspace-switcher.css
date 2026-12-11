@@ -219,14 +219,45 @@
   }
 }
 
+/* A phone: the header has room the navigation no longer takes, so the name grows into it and is cut only
+   when there is truly no more. The button stays drawn the same size, and a finger has 44 px to hit. */
+@media (max-width: 56rem) {
+  .rt-ws {
+    flex: 1 1 auto;
+  }
+
+  .rt-ws-trigger {
+    position: relative;
+    max-width: none;
+  }
+
+  .rt-ws-trigger::before {
+    content: "";
+    position: absolute;
+    inset-inline: -0.25rem;
+    inset-block: calc((2.75rem - 100%) / -2);
+  }
+}
+
 @media (max-width: 40rem) {
   .rt-ws {
     padding-inline-start: 0.5rem;
   }
 
+  /* The business's name takes the room on a phone: it wraps to a second line before an ellipsis cuts it. */
   .rt-ws-trigger {
-    max-width: 8rem;
+    max-width: none;
     padding-inline: 0.375rem;
+    text-align: start;
+  }
+
+  .rt-ws-name {
+    display: -webkit-box;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
 
   .rt-ws-panel {

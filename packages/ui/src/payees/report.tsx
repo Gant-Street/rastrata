@@ -118,13 +118,11 @@ function Summary(props: { data: PayeeReportData; holds: boolean }): JSX.Element 
 }
 
 /** The proof of the report, as the statements show theirs: the profit and loss's total income is the money
- * received in the four places of this page, and its total expenses is the money spent in them. It sits
- * at the foot while it holds, where it proves the figures above it, and at the head the moment it does not,
- * where nobody can miss it. */
+ * received in the four places of this page, and its total expenses is the money spent in them. Like a
+ * statement's own check, it is said only when it fails, at the head, where nobody can miss it. */
 function Proof(props: {
   data: PayeeReportData;
   proof: ReturnType<typeof proofOf>;
-  where: "head" | "foot";
   onReload?: (() => void) | undefined;
 }): JSX.Element {
   const result = {
@@ -134,7 +132,7 @@ function Proof(props: {
     offBy: words.tieOffBy,
   };
   return (
-    <Show when={!props.proof.holds === (props.where === "head")}>
+    <Show when={!props.proof.holds}>
       <div class="rt-payees-proof" data-facts>
         <TieOut
           title={words.tieIncomeTitle}
@@ -219,7 +217,7 @@ export function PayeesReportView(props: {
           }
         >
           <Summary data={props.data} holds={proof().holds} />
-          <Proof data={props.data} proof={proof()} where="head" onReload={props.onReload} />
+          <Proof data={props.data} proof={proof()} onReload={props.onReload} />
 
           <Part title={words.payeesTitle} marker="payees">
             <Show
@@ -310,8 +308,6 @@ export function PayeesReportView(props: {
               </Show>
             </Part>
           </Show>
-
-          <Proof data={props.data} proof={proof()} where="foot" />
         </Show>
       </div>
     </ReportBusy>

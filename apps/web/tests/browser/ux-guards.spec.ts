@@ -133,7 +133,6 @@ const ROUTES: readonly Guarded[] = [
   { path: "/settings/members" },
   { path: "/settings/workspace" },
   { path: "/opening" },
-  { path: "/settings/connections" },
   { path: "/settings/backups" },
   { path: "/settings/agent" },
   { path: "/settings/bring-in" },

@@ -310,9 +310,9 @@ test("an entry's page is titled by its number, shows what it says and blanks whe
     .getByRole("button", { name: /PERSONAL GROCERY MARKET/ })
     .click();
   await page.getByRole("dialog").getByRole("link", { name: "Open full page" }).click();
-  await expect(
-    page.getByRole("heading", { level: 1, name: new RegExp(`No\\. ${grocery}`) }),
-  ).toBeVisible();
+  // The page is headed as the drawer is: what the entry was, with its number and date under it.
+  await expect(page.getByRole("heading", { level: 1, name: /GROCERY/i })).toBeVisible();
+  await expect(page.locator(".entry-facts-row")).toContainText(`No. ${grocery}`);
   // Normal posted entries carry no status badge beside the title.
   await expect(page.locator("main .rt-page-status")).toHaveCount(0);
   await expect(page.getByText("PERSONAL GROCERY MARKET")).toBeVisible();
@@ -661,13 +661,13 @@ test("an account's register shows its transactions with a running balance, and e
   await page.getByRole("menuitem", { name: "Export CSV" }).click();
   const file = await download;
   expect(file.suggestedFilename()).toMatch(
-    /^account-register-\d{4}-\d{2}-\d{2}-to-\d{4}-\d{2}-\d{2}\.csv$/,
+    /^account-1000-\d{4}-\d{2}-\d{2}-to-\d{4}-\d{2}-\d{2}\.csv$/,
   );
   const text = (await readFile((await file.path()) as string, "utf8")).replace(/^﻿/, "");
   expect(text).toContain("LINEAR ORBIT");
   expect(text).not.toContain("March depreciation");
   await expect(
-    page.getByRole("status").filter({ hasText: /^Exported account-register-/ }),
+    page.getByRole("status").filter({ hasText: /^Downloaded account-1000-/ }),
   ).toBeVisible();
 
   // A range the person chooses: nothing before March, so the period is empty.
@@ -860,7 +860,9 @@ test("a new entry is typed with the keyboard, balances in the bar and posts in o
   await expect(rowOf(page, "Printer ink")).toContainText("Software and subscriptions");
   // The toast leads to the entry.
   await page.getByRole("status").getByRole("button", { name: "View" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: `No. ${number}` })).toBeVisible();
+  // Its page is headed by its description, as its drawer is, with its number under it.
+  await expect(page.getByRole("heading", { level: 1, name: "Printer ink" })).toBeVisible();
+  await expect(page.locator(".entry-facts-row")).toContainText(`No. ${number}`);
 });
 
 test("Post that cannot go lists what to fix, keeps what was typed, and a draft opens again from the list", async ({

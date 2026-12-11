@@ -213,7 +213,12 @@ function AccomplishedStates() {
       <EmptyState mark="caught-up" tone="accomplished" title="All clear" headingLevel={2}>
         Nothing needs you right now.
       </EmptyState>
-      <EmptyState mark="balanced" tone="accomplished" title="Balanced to the cent" headingLevel={2}>
+      <EmptyState
+        mark="balanced"
+        tone="accomplished"
+        title="Checking is reconciled"
+        headingLevel={2}
+      >
         Checking matches its October statement, and the reconciliation is saved.
       </EmptyState>
       <EmptyState

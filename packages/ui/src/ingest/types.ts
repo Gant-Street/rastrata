@@ -239,6 +239,13 @@ export interface InboxFilterState {
   /** Only the lines one payout books, whatever has become of them: the provider id of the payout. Set from
    * a payout's detail. */
   readonly coveredBy: string;
+  /** Money in, money out, or both (empty). */
+  readonly direction: "" | "in" | "out";
+  /** The smallest and largest amount, whichever way the money went, as wire amounts; empty for no bound. */
+  readonly minAmount: string;
+  readonly maxAmount: string;
+  /** Only what has a suggestion, only what needs a category, or both (empty). */
+  readonly suggestion: "" | "suggested" | "needs";
   readonly sort: "date_desc" | "date_asc" | "amount_desc" | "amount_asc" | "confidence_desc";
 }
 
@@ -249,6 +256,10 @@ export const emptyFilters: InboxFilterState = {
   from: "",
   to: "",
   coveredBy: "",
+  direction: "",
+  minAmount: "",
+  maxAmount: "",
+  suggestion: "",
   sort: "date_desc",
 };
 

@@ -9,8 +9,10 @@ import {
   entryIds,
   entryProblems,
   entryTotals,
+  entryWords,
   ErrorSummary,
   JournalLines,
+  Notice,
   TextField,
   UiProvider,
 } from "../../src";
@@ -68,6 +70,8 @@ type Preview = {
   /** The form opened for a source: the event the entry records, shown under "Where this entry came from". */
   source?: { id: string; description: string; evidence: string };
   description?: string;
+  /** Post came back with warnings that do not stop it: the bar waits for a yes. */
+  warnings?: readonly string[];
 };
 
 /** The form's fields, lines and bar, with nothing behind them: Save draft and Post only say what they would
@@ -83,6 +87,8 @@ function EntryForm(props: Preview) {
   const [attempt, setAttempt] = createSignal(0);
   const [sourceOpen, setSourceOpen] = createSignal(true);
   const [said, setSaid] = createSignal("");
+  const [warned, setWarned] = createSignal<readonly string[]>(props.warnings ?? []);
+  const w = entryWords;
   const source = () => ({
     id: props.source?.id ?? "",
     description: props.source?.description ?? "",
@@ -183,16 +189,32 @@ function EntryForm(props: Preview) {
             />
           )}
         </Show>
+        <Show when={warned().length > 0}>
+          <Notice title={w.review.warningsTitle} tone="attention" role="status">
+            <ul>
+              {warned().map((warning) => (
+                <li>{warning}</li>
+              ))}
+            </ul>
+          </Notice>
+        </Show>
         <p role="status" class="rt-hint">
           {said()}
         </p>
+        {/* While warnings wait for a yes, the bar's one main button is that yes, and Keep editing goes back. */}
         <EntryBar
           totals={entryTotals(lines())}
           currency="USD"
           busy={null}
           cancelHref="/journal"
           onSaveDraft={() => ask("draft")}
-          onPost={() => ask("post")}
+          onPost={() => {
+            if (warned().length > 0) setWarned([]);
+            ask("post");
+          }}
+          postLabel={warned().length > 0 ? w.review.postAnyway : undefined}
+          onKeepEditing={warned().length > 0 ? () => setWarned([]) : undefined}
+          keepEditingLabel={w.review.back}
         />
       </form>
     </Frame>
@@ -278,6 +300,19 @@ export const ClosedAccountInADraft: Story = {
       { accountId: "old", debit: "75.00", credit: "" },
       { accountId: "bank", debit: "", credit: "75.00" },
     ],
+  },
+};
+
+/** Post came back with a warning that does not stop it: the bar's button is Post anyway, with Keep editing
+ * beside it. */
+export const WarningsToRead: Story = {
+  args: {
+    description: "Annual software renewal",
+    start: [
+      { accountId: "software", debit: "2400.00", credit: "" },
+      { accountId: "bank", debit: "", credit: "2400.00" },
+    ],
+    warnings: ["This entry is dated more than 90 days from today. Check the date before you post."],
   },
 };
 

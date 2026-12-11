@@ -31,6 +31,20 @@ export interface Category {
   readonly direction?: "to" | "from";
 }
 
+/** Whether a suggestion comes from a rule or a match, not a guess: a rule's, an entry already booked,
+ * a transfer between your own accounts, a duplicate from another source, or a payout a provider
+ * reported. A guess (learned from history, or what a merchant usually is) waits for a person. The same
+ * test as the service's (packages/application/src/ingest/suggested-by.ts), which is what decides. */
+export const fromRuleOrMatch = (suggestion: {
+  readonly proposer: string;
+  readonly kind: string;
+}): boolean =>
+  suggestion.kind === "match" ||
+  suggestion.kind === "event" ||
+  suggestion.proposer.startsWith("rule:") ||
+  suggestion.proposer.startsWith("plugin:") ||
+  ["journal-match", "transfer", "duplicate", "stripe"].includes(suggestion.proposer);
+
 const waiting = (item: InboxItemView): boolean =>
   item.status === "new" || item.status === "proposed";
 
@@ -52,7 +66,11 @@ export function categoryOf(item: InboxItemView, nameOf: (accountId: string) => s
   const decided = waiting(item) ? undefined : item.decision?.kind;
   if (kind === "match" || decided === "match") return { kind: "match", names: [] };
   if (kind === "exclude" || decided === "exclude") return { kind: "exclude", names: [] };
-  if (item.line.kind === "event") return { kind: "event", names: [] };
+  // A provider's entry is said as one only when it is suggested or decided: a payout nothing was suggested
+  // for has no category yet, and its row says so the way its pane does.
+  if (item.line.kind === "event" && (!waiting(item) || item.suggestion !== undefined))
+    return { kind: "event", names: [] };
+  if (item.line.kind === "event") return { kind: "none", names: [] };
   const others = legsOf(item).filter((leg) => leg.accountId !== item.ledgerAccountId);
   const names = [...new Set(others.map((leg) => nameOf(leg.accountId)))];
   if (names.length === 0) return { kind: "none", names: [] };

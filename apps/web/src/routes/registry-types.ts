@@ -60,6 +60,9 @@ export interface NewAction {
   /** Stable and unique across the app: a lane that wants to change an action edits its line. */
   readonly id: string;
   readonly label: string;
+  /** What Search calls it, when "+ New" names it as a thing ("Journal entry"): Search lists it beside pages,
+   * so it starts with a verb ("New journal entry"). Without it Search uses the label. */
+  readonly searchLabel?: string;
   /** Sorts "+ New", and Search's actions that fit a question equally: lower comes first. */
   readonly order: number;
   /** Not in "+ New": the action has a button on the page it belongs to, and Search finds it by name. */
@@ -84,6 +87,9 @@ export interface SearchHit {
   readonly id: string;
   readonly label: string;
   readonly detail?: string;
+  /** A transaction's amount, as the wire writes it (below zero for money out): shown on its own, in mono, at
+   * the end of the row, never joined to the detail. */
+  readonly amount?: string;
   readonly href?: string;
   readonly dialog?: string;
   readonly kind: "transaction" | "review" | "payee" | "account" | "page" | "action";

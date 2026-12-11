@@ -81,6 +81,24 @@ func TestRenderTextFormattersProduceCleanSwissLedgerTablesWithoutANSIOrMiddleDot
 			want:      []string{"PROFIT & LOSS", "2026-01-01 to 2026-03-31", "Consulting Revenue", "15,000.00", "Net income", "12,000.00", "═"},
 		},
 		{
+			name:      "reports profit-loss with cost of goods sold",
+			args:      []string{"reports", "profit-loss"},
+			statement: "profit-loss",
+			raw: `{"asOf":"2026-03-31","periodStart":"2026-03-01","basis":"cash","currency":"USD","tagsRevision":"5","statement":{"rows":[` +
+				`{"accountId":"4000","code":"4000","name":"Sales","role":"income","amount":"9750.00"},` +
+				`{"accountId":"5000","code":"5000","name":"Cost of goods sold: Purchases","role":"expense","group":"costOfGoodsSold","amount":"4300.00"},` +
+				`{"accountId":"6100","code":"6100","name":"Rent","role":"expense","amount":"2708.00"}],` +
+				`"revenue":"9750.00","expenses":"7008.00","netIncome":"2742.00","totals":[` +
+				`{"key":"income","label":"Total income","amount":"9750.00"},` +
+				`{"key":"costOfGoodsSold","label":"Total cost of goods sold","amount":"4300.00"},` +
+				`{"key":"grossProfit","label":"Gross profit","amount":"5450.00"},` +
+				`{"key":"operatingExpenses","label":"Total expenses","amount":"2708.00"},` +
+				`{"key":"expense","label":"Total cost of goods sold and expenses","amount":"7008.00"},` +
+				`{"key":"revenue","label":"Total income and gains","amount":"9750.00"},` +
+				`{"key":"netIncome","label":"Net income","amount":"2742.00"}]}}`,
+			want: []string{"PROFIT & LOSS", "Cost of goods sold: Purchases", "Total cost of goods sold", "4,300.00", "Gross profit", "5,450.00", "Total expenses", "2,708.00", "Net income", "2,742.00"},
+		},
+		{
 			name:      "reports trial-balance",
 			args:      []string{"reports", "trial-balance"},
 			statement: "trial-balance",

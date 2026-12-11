@@ -266,6 +266,8 @@ func reportsNarrow(data json.RawMessage, name string) json.RawMessage {
 	for _, key := range []string{
 		"asOf", "periodStart", "basis", "currency", "bookRevision", "populationHash",
 		"postingSequence", "compilerVersion", "fiscalYear", "comparison", "warnings",
+		// The tag revision the profit and loss read its cost of goods sold lines from.
+		"tagsRevision",
 	} {
 		if value, present := reports[key]; present {
 			selected[key] = value

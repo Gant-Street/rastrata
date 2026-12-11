@@ -14,10 +14,6 @@ const SHOWN_PROBLEMS = 8;
 
 type AccountView = "needs" | "auto";
 
-/** The two views of the file's accounts, each with how many it holds. */
-const needsLabel = (count: string): string => `Needs choice (${count})`;
-const autoLabel = (count: string): string => `Auto-matched (${count})`;
-
 /** Review before importing past entries: a compact 4-figure summary strip with the primary Import /
  * Cancel action bar immediately reachable at the top, and one table of the file's accounts under a
  * segment: the accounts needing a choice (pinned first, with orange status cells) or the ones matched
@@ -40,6 +36,8 @@ export function HistoryReview(props: {
   stopped?: string | undefined;
   onImport: () => void;
   onCancel?: (() => void) | undefined;
+  /** The currency the books keep, named in the figure columns' headings. */
+  currency?: string | undefined;
 }): JSX.Element {
   const busy = () => props.stage === "importing";
   const preview = () => props.preview;
@@ -249,12 +247,13 @@ export function HistoryReview(props: {
                 />
               )}
             </Show>
+            {/* What is left, beside the button it holds back, in the same count as the accounts' heading. */}
+            <Show when={!preview().ready && preview().unmapped > 0 && preview().problemCount === 0}>
+              <p class="rt-hint">
+                {w.stillToChoose(preview().unmapped, formatCount(preview().unmapped))}
+              </p>
+            </Show>
           </div>
-          <Show when={!preview().ready && preview().unmapped > 0 && preview().problemCount === 0}>
-            <p class="rt-hint">
-              {w.stillToChoose(preview().unmapped, formatCount(preview().unmapped))}
-            </p>
-          </Show>
         </div>
       </Show>
 
@@ -300,12 +299,51 @@ export function HistoryReview(props: {
           aria-labelledby="rt-history-conflicts"
         >
           <h2 id="rt-history-conflicts">{w.conflicts}</h2>
-          <For each={preview().conflicts}>
-            {(text) => <Notice title={formatFiguresInText(text)} tone="attention" />}
-          </For>
+          {/* The block is already in the attention tone: each reason is a line in it, not a box in a box. */}
+          <ul class="rt-history-conflicts">
+            <For each={preview().conflicts}>{(text) => <li>{formatFiguresInText(text)}</li>}</For>
+          </ul>
         </section>
       </Show>
 
+      <Show when={preview().accounts.length > 0}>
+        <section
+          class={
+            preview().unmapped > 0
+              ? "rt-history-block rt-history-block--attention"
+              : "rt-history-block"
+          }
+          aria-labelledby="rt-history-accounts"
+        >
+          <h2 id="rt-history-accounts">
+            {needsLook().length > 0
+              ? w.attentionHeading(preview().unmapped, formatCount(preview().unmapped))
+              : w.matchedFold(autoMatched().length, formatCount(autoMatched().length))}
+          </h2>
+          <Show when={needsLook().length > 0 && preview().unmapped === 0}>
+            <p class="rt-hint">{w.accountsReadyHint}</p>
+          </Show>
+          <Show when={needsLook().length > 0 && autoMatched().length > 0}>
+            <div class="rt-history-view">
+              <Segment
+                label={w.accounts}
+                value={view()}
+                options={[
+                  { value: "needs", label: w.toCheck(formatCount(needsLook().length)) },
+                  {
+                    value: "auto",
+                    label: w.matchedAutomatically(formatCount(autoMatched().length)),
+                  },
+                ]}
+                onChange={setChosenView}
+              />
+            </div>
+          </Show>
+          <Show when={view() === "needs"} fallback={accountRows(autoMatched, false)}>
+            {accountRows(needsLook, true)}
+          </Show>
+        </section>
+      </Show>
       <Show when={preview().years.length > 1}>
         <section class="rt-history-block" aria-labelledby="rt-history-years">
           <h2 id="rt-history-years">{w.years}</h2>
@@ -318,7 +356,7 @@ export function HistoryReview(props: {
                     {w.entries}
                   </th>
                   <th scope="col" class="rt-number">
-                    {w.debits}
+                    {w.debits(props.currency ?? "USD")}
                   </th>
                 </tr>
               </thead>
@@ -337,47 +375,6 @@ export function HistoryReview(props: {
               </tbody>
             </table>
           </section>
-        </section>
-      </Show>
-
-      <Show when={preview().accounts.length > 0}>
-        <section
-          class={
-            preview().unmapped > 0
-              ? "rt-history-block rt-history-block--attention"
-              : "rt-history-block"
-          }
-          aria-labelledby="rt-history-accounts"
-        >
-          <h2 id="rt-history-accounts">
-            {needsLook().length > 0
-              ? w.attentionHeading(
-                  preview().unmapped,
-                  formatCount(preview().unmapped),
-                  needsLook().length,
-                  formatCount(needsLook().length),
-                )
-              : w.matchedFold(autoMatched().length, formatCount(autoMatched().length))}
-          </h2>
-          <Show when={needsLook().length > 0}>
-            <p class="rt-hint">{preview().unmapped > 0 ? w.accountsHint : w.accountsReadyHint}</p>
-          </Show>
-          <Show when={needsLook().length > 0 && autoMatched().length > 0}>
-            <div class="rt-history-view">
-              <Segment
-                label={w.accounts}
-                value={view()}
-                options={[
-                  { value: "needs", label: needsLabel(formatCount(needsLook().length)) },
-                  { value: "auto", label: autoLabel(formatCount(autoMatched().length)) },
-                ]}
-                onChange={setChosenView}
-              />
-            </div>
-          </Show>
-          <Show when={view() === "needs"} fallback={accountRows(autoMatched, false)}>
-            {accountRows(needsLook, true)}
-          </Show>
         </section>
       </Show>
     </div>

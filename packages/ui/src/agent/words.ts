@@ -68,30 +68,31 @@ export const words = {
     },
   },
 
-  // Command-line connection (header CTA, modal, and local CLI card).
-  connectCli: "Connect CLI",
-  cliTitle: "Command line",
-  cliDialogTitle: "Connect command line",
-  cliDialogDescription: "Choose an access level, then run the one-time command in your terminal.",
+  // A terminal agent (the block on the hosted page, its dialog, and the block on this computer).
+  terminalTitle: "Claude Code, Codex or another terminal agent",
+  terminalBody: "Choose what it may do, then run a one-time command in your terminal.",
+  connectCli: "Connect a terminal agent",
+  cliDialogTitle: "Connect a terminal agent",
+  cliDialogDescription: "Choose what it may do, then run the one-time command in your terminal.",
   cliDialogClose: "Close",
-  getCommand: "Get command",
-  gettingCommand: "Getting command…",
+  getCommand: "Get a connect code",
+  gettingCommand: "Getting a code…",
   codeOnce: "This code works once, for ten minutes.",
   codeRanOut: "That code expired.",
   nowConnected: (name: string) => `${name} is connected.`,
   another: "Connect another",
-  install: "Install CLI",
+  install: "Install the command line tool",
   copyCommand: "Copy",
   commandCopied: "Copied",
   commandFailed: "The command could not be created. Try again.",
 
-  // Remote MCP server card (Claude, ChatGPT, Claude Code).
-  mcpTitle: "MCP server",
-  mcpClients: "Claude, ChatGPT, Claude Code",
+  // Claude or ChatGPT, by the address they connect to (Claude Code can use it too).
+  mcpTitle: "Claude or ChatGPT",
+  mcpAddress: "Connector address",
   mcpSteps: [
-    "In Claude, open Connectors and add a custom connector. In ChatGPT, enable Developer mode under Apps & Connectors and create an app.",
-    "Paste the URL above, or add it in Claude Code as an HTTP MCP server.",
-    "Sign in to Rastrata to pick your business and access level.",
+    "In Claude, open Connectors and add a custom connector. In ChatGPT, turn on Developer mode under Apps and Connectors, then create an app.",
+    "Paste the connector address. In Claude Code, add it as an HTTP MCP server instead.",
+    "Sign in to Rastrata, then choose your business and what the agent may do.",
   ] as readonly string[],
 
   // OAuth consent screen.
@@ -111,24 +112,38 @@ export const words = {
   colAgent: "Agent",
   colAccess: "Access",
   colLastUsed: "Last used",
+  colExpires: "Expires",
+  colEnded: "Ended",
+  endedTitle: "Ended",
+  /** Access given another way (the command line, the API) that is none of the three choices. */
+  customAccess: "Custom",
   connectedEmpty: "No agents connected yet.",
   connectedLoading: "Reading what is connected…",
   connectedFailed: "We could not load your connected agents",
   retry: "Try again",
   used: (age: string) => age,
   notUsed: "Never",
-  ends: (date: string) => `Ends ${date}`,
-  ended: (date: string) => `Ended ${date}`,
   disconnect: "Disconnect",
   disconnectFor: (name: string) => `Disconnect ${name}`,
   disconnecting: "Disconnecting…",
   changes: "Agent activity",
+  remove: "Remove",
+  removeFor: (name: string) => `Remove ${name}`,
+  removing: "Removing…",
+  removeFailed: (name: string) => `We could not remove ${name}. Try again.`,
+  removed: (name: string) => `${name} was removed`,
 
   // Disconnecting.
   disconnectTitle: (name: string) => `Disconnect ${name}?`,
-  disconnectBody: "It stops working within a few minutes. What it did stays in the books.",
+  /** How soon it stops: a key on a hosted workspace is good for one short-lived token after the next, so the
+   * last one it took runs out within its life (five minutes); on this computer it stops at once. */
+  disconnectBody: (minutes?: number) =>
+    minutes === undefined
+      ? "It stops working at once. What it did stays in the books."
+      : `It stops working within ${minutes} minutes. What it did stays in the books.`,
   disconnectKeep: "Cancel",
   disconnectConfirm: "Disconnect",
-  disconnectFailed: "It could not be disconnected. It is still connected.",
+  disconnectFailed: (name: string) =>
+    `${name} is still connected. We could not disconnect it just now. Try again.`,
   disconnected: (name: string) => `${name} was disconnected`,
 };

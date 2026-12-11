@@ -208,7 +208,8 @@ test("a reconciliation has a way back to Reconcile in every state, and View entr
   page,
   request,
 }) => {
-  const back = () => page.getByRole("main").getByRole("link", { name: "Reconcile", exact: true });
+  const back = () =>
+    page.getByRole("main").getByRole("link", { name: "All reconciliations", exact: true });
   // A reconciliation that cannot be opened is not a dead end.
   await page.goto("/reconcile/not-a-reconciliation");
   await expect(page.getByText("This reconciliation could not be opened")).toBeVisible();
@@ -250,7 +251,7 @@ test("a reconciliation has a way back to Reconcile in every state, and View entr
   );
   await call(request, "reconcile.complete", { id: draft.id, expectedVersion: draft.version }, true);
   await page.goto(`/reconcile/${draft.id}`);
-  await expect(page.getByRole("button", { name: "Download report" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Export" })).toBeVisible();
   await expect(back()).toHaveAttribute("href", "/reconcile");
   await page.getByRole("button", { name: /View entry Adobe Creative Cloud/ }).click();
   await expect(sheet(page).getByRole("heading", { name: "Adobe Creative Cloud" })).toBeVisible();

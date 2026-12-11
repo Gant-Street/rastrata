@@ -19,6 +19,8 @@ const checking: BankAccountLine = {
   ledger: { label: "Ramp Checking", href: "#account" },
   review: { count: 9, href: "#review" },
   balance: "48210.57",
+  // Nine transactions wait for review, so the bank's figure is not yet what the books hold.
+  reported: { label: words.bankSays, amount: "47904.12" },
   actions,
 };
 const reserve: BankAccountLine = {
@@ -56,9 +58,10 @@ const chase: BankGroup = {
 };
 const justConnected: BankGroup = {
   institution: "Ramp",
-  dateline: words.waiting,
+  // Transactions have come in already, so the bank is not said to be waiting for them.
+  dateline: null,
   accounts: [
-    { ...checking, review: { count: 41, href: "#review" }, balance: null },
+    { ...checking, review: { count: 41, href: "#review" }, balance: null, reported: null },
     {
       ...reserve,
       ledger: null,
@@ -119,11 +122,15 @@ const twoCards: BankGroup = {
     },
   ],
 };
-const member = (group: BankGroup): BankGroup => ({
-  ...group,
-  ...(group.attention ? { attention: { text: group.attention.text } } : {}),
-  accounts: group.accounts.map((account) => ({ ...account, actions: [] })),
-});
+/** What a member sees: only an owner can sign in to a bank, so a bank that needs it is said in grey, as a fact. */
+const member = (group: BankGroup): BankGroup => {
+  const { attention, ...rest } = group;
+  return {
+    ...rest,
+    ...(attention ? { note: words.ownerSignIn(group.institution) } : {}),
+    accounts: group.accounts.map((account) => ({ ...account, actions: [] })),
+  };
+};
 
 function Harness(props: { groups?: readonly BankGroup[]; member?: boolean; width?: string }) {
   return (

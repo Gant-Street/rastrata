@@ -12,27 +12,27 @@ import { blankRuleCondition, blankRuleDraft, blankRulePart, withRuleActionKind }
 
 /** The chart the stories use: grouped as the editor groups it. */
 export const expenseAccounts: readonly RuleOption[] = [
-  { value: "acct-6100", label: "6100 · Software", group: "Expenses" },
-  { value: "acct-6200", label: "6200 · Hosting", group: "Expenses" },
-  { value: "acct-6300", label: "6300 · Meals", group: "Expenses" },
-  { value: "acct-6900", label: "6900 · Personal (owner draw)", group: "Expenses" },
-  { value: "acct-4000", label: "4000 · Sales", group: "Income" },
-  { value: "acct-3100", label: "3100 · Owner contributions", group: "Equity" },
+  { value: "acct-6100", label: "6100 Software", group: "Expenses" },
+  { value: "acct-6200", label: "6200 Hosting", group: "Expenses" },
+  { value: "acct-6300", label: "6300 Meals", group: "Expenses" },
+  { value: "acct-6900", label: "6900 Personal (owner draw)", group: "Expenses" },
+  { value: "acct-4000", label: "4000 Sales", group: "Income" },
+  { value: "acct-3100", label: "3100 Owner contributions", group: "Equity" },
 ];
 
 export const transferAccounts: readonly RuleOption[] = [
-  { value: "acct-1010", label: "1010 · Checking", group: "Assets" },
-  { value: "acct-1020", label: "1020 · Savings", group: "Assets" },
-  { value: "acct-2100", label: "2100 · Credit card", group: "Liabilities" },
+  { value: "acct-1010", label: "1010 Checking", group: "Assets" },
+  { value: "acct-1020", label: "1020 Savings", group: "Assets" },
+  { value: "acct-2100", label: "2100 Credit card", group: "Liabilities" },
 ];
 
 export const allAccounts: readonly RuleOption[] = [...expenseAccounts, ...transferAccounts];
 
 /** Where bank lines land: the bank and card accounts. */
 export const lineAccounts: readonly RuleOption[] = [
-  { value: "acct-1010", label: "1010 · Checking" },
-  { value: "acct-1020", label: "1020 · Savings" },
-  { value: "acct-2100", label: "2100 · Credit card" },
+  { value: "acct-1010", label: "1010 Checking" },
+  { value: "acct-1020", label: "1020 Savings" },
+  { value: "acct-2100", label: "2100 Credit card" },
 ];
 
 export const usage = (
@@ -284,7 +284,7 @@ export const sample = (overrides: Partial<RuleSampleRow> = {}): RuleSampleRow =>
   description: "GITHUB, INC. SAN FRANCISCO CA 4829104",
   amount: "-21.00",
   outcome: "applies",
-  wouldBook: [{ account: "6100 · Software", amount: "21.00" }],
+  wouldBook: [{ account: "6100 Software", amount: "21.00" }],
   narration: "Software: GitHub",
   ...overrides,
 });
@@ -312,12 +312,12 @@ export const previewReady: RulePreviewData = {
     unusable: 1,
     truncated: false,
     samples: [
-      sample({ key: "h1", date: "2026-08-28", bookedTo: "6100 · Software" }),
+      sample({ key: "h1", date: "2026-08-28", bookedTo: "6100 Software" }),
       sample({
         key: "h2",
         date: "2026-07-28",
         description: "GITHUB INC",
-        bookedTo: "6200 · Hosting",
+        bookedTo: "6200 Hosting",
         differs: true,
       }),
       sample({
@@ -325,9 +325,9 @@ export const previewReady: RulePreviewData = {
         date: "2026-07-01",
         description: "GITHUB COPILOT",
         outcome: "shadowed",
-        detail: "By “Software (general)”",
+        detail: "Caught by Software (general)",
         wouldBook: [],
-        bookedTo: "6100 · Software",
+        bookedTo: "6100 Software",
       }),
       sample({
         key: "h4",
@@ -430,7 +430,7 @@ export const classifierReady: ClassifierView = {
     })),
     accounts: [
       {
-        account: "6100 · Software",
+        account: "6100 Software",
         scored: 120,
         proposed: 104,
         correct: 102,
@@ -438,7 +438,7 @@ export const classifierReady: ClassifierView = {
         recall: { numerator: 102, denominator: 120, basisPoints: 8500 },
       },
       {
-        account: "6300 · Meals",
+        account: "6300 Meals",
         scored: 88,
         proposed: 60,
         correct: 54,
@@ -446,7 +446,7 @@ export const classifierReady: ClassifierView = {
         recall: { numerator: 54, denominator: 88, basisPoints: 6136 },
       },
       {
-        account: "4000 · Sales",
+        account: "4000 Sales",
         scored: 3,
         proposed: 0,
         correct: 0,
@@ -455,8 +455,8 @@ export const classifierReady: ClassifierView = {
       },
     ],
     confusions: [
-      { actual: "6300 · Meals", predicted: "6900 · Personal", count: 6 },
-      { actual: "6200 · Hosting", predicted: "6100 · Software", count: 1 },
+      { actual: "6300 Meals", predicted: "6900 Personal", count: 6 },
+      { actual: "6200 Hosting", predicted: "6100 Software", count: 1 },
     ],
   },
 };

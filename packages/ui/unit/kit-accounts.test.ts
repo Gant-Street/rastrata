@@ -54,8 +54,8 @@ describe("accountOptions", () => {
 
   test("where an account sits is its parents' names, so two with one name can be told apart", () => {
     expect(byId("e1").path).toBe("Operating expenses");
-    expect(byId("e3").path).toBe("Operating expenses > Domestic");
-    expect(byId("e5").path).toBe("Operating expenses > International");
+    expect(byId("e3").path).toBe("Operating expenses, Domestic");
+    expect(byId("e5").path).toBe("Operating expenses, International");
     expect(byId("a1").path).toBeUndefined();
   });
 

@@ -5,6 +5,7 @@ import { Money } from "../money";
 import { ProblemText } from "../kit/problem-text";
 import { Notice } from "../notice";
 import type { PlainProblem } from "../problem-words";
+import { ExportMenu } from "../reports/export-menu";
 import { PageSkeleton } from "../skeleton";
 import { ReconcileEntryLink, type ReconcileOpenEntry } from "./record-lines";
 import type { ReconcileOutstandingView, ReportFileState } from "./types";
@@ -38,10 +39,8 @@ export function ReconcileOutstanding(props: {
             <span class="rt-recon-column-count">
               {words.recordCount(view().lines.length)}
               <Show when={view().lines.length > 0}>
-                {" — "}
-                <span class="rt-recon-amount">
-                  <Money value={view().total} />
-                </span>
+                {words.countAndTotal}
+                <Money value={view().total} />
               </Show>
             </span>
           )}
@@ -139,16 +138,34 @@ export function ReconcileOutstanding(props: {
   );
 }
 
-/** The page's button for the report: it saves the report as a spreadsheet. A press while the file is being
- * made does nothing, so one press is one file. */
-export function ReconcileReportButton(props: { state: ReportFileState; onDownload: () => void }) {
+/** The page's menu for the report, as Reports and Payees have it: print the record (or save it as a PDF, the
+ * paper an accountant files), or save it as a spreadsheet. While the file is being made its item waits, so one
+ * choice is one file. */
+export function ReconcileReportButton(props: {
+  state: ReportFileState;
+  onDownload: () => void;
+  /** Prints the page; the browser's own print, by default. */
+  onPrint?: (() => void) | undefined;
+  /** Start with the list open (stories). */
+  defaultOpen?: boolean | undefined;
+}) {
   return (
-    <Button
-      variant="secondary"
+    <ExportMenu
       label={words.reportAction}
-      pendingLabel={words.reportPreparing}
-      pending={props.state === "preparing"}
-      onClick={() => props.onDownload()}
+      defaultOpen={props.defaultOpen}
+      actions={[
+        {
+          id: "print",
+          label: words.reportPrint,
+          onSelect: () => (props.onPrint ?? (() => window.print()))(),
+        },
+        {
+          id: "csv",
+          label: words.reportCsv,
+          disabled: props.state === "preparing",
+          onSelect: () => props.onDownload(),
+        },
+      ]}
     />
   );
 }

@@ -115,7 +115,7 @@ test("the page is three steps and one command, which follows the choice and hold
   await expect(choices.getByRole("radio")).toHaveCount(3);
   await expect(choices.getByRole("radio", { name: /Auto/ })).toBeChecked();
   // On this computer the owner is the one asking, so there is no code and nothing to press: the command is there.
-  await expect(page.getByRole("button", { name: "Get command" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Get a connect code" })).toHaveCount(0);
   await expect(command(page)).toHaveText("rastrata connect");
   await page.getByRole("button", { name: "Copy", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Copied" })).toBeVisible();
@@ -229,7 +229,11 @@ test("an agent that is about to stop working is the one thing Home says about ag
   // The page says which, and when.
   const expiringRow = connected(page).filter({ hasText: "Ends in a week" });
   await expect(expiringRow).toContainText("Read only");
-  await expect(expiringRow).toContainText(/Never, ends [A-Z][a-z]{2} \d{1,2}, \d{4}/);
+  await expect(expiringRow).toContainText("Never");
+  // An agent that stops within a week carries the attention mark, which a screen reader says first.
+  await expect(expiringRow.locator(".rt-agent-cell-expires")).toHaveText(
+    /^(Expires: )?Needs attention: [A-Z][a-z]{2} \d{1,2}, \d{4}$/,
+  );
   await page.goto("/");
   await expect(line).toBeVisible();
   await scan(page, "light", "home-line");
@@ -255,9 +259,7 @@ test("disconnecting is keyboard-operable, safe by default, asks nothing else, an
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("alertdialog", { name: "Disconnect Agent on studio-mac?" });
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText(
-    "It stops working within a few minutes. What it did stays in the books.",
-  );
+  await expect(dialog).toContainText("It stops working at once. What it did stays in the books.");
   await expect(dialog.getByRole("textbox")).toHaveCount(0);
   // The safe choice has focus; Escape closes and returns focus to where it was.
   await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
@@ -300,7 +302,9 @@ test("a disconnect whose reply was lost says it is still connected, and trying a
   const dialog = page.getByRole("alertdialog", { name: "Disconnect Lost reply agent?" });
   await dialog.getByRole("button", { name: "Disconnect", exact: true }).click();
   await expect(
-    dialog.getByText("It could not be disconnected. It is still connected."),
+    dialog.getByText(
+      "Lost reply agent is still connected. We could not disconnect it just now. Try again.",
+    ),
   ).toBeVisible();
   await page.unroute("**/v1/tokens.revoke");
   // The same request, again: the service answers what it did the first time.
@@ -329,6 +333,8 @@ test("at 360 and 390 px wide nothing on the page is wider than the screen", asyn
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/settings/agent");
     const row = connected(page).filter({ hasText: "Agent-on-a-very-long-hostname" });
+    // Always a mode name, with what a custom set holds under it.
+    await expect(row.locator(".rt-agent-cell-access")).toContainText("Custom");
     await expect(row).toContainText("Read, Draft, Post, Configure");
     await page.getByRole("radio", { name: /Auto/ }).check({ force: true });
     await expect(command(page)).toHaveText("rastrata connect");

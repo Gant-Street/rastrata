@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { formatBytes, formatMoney } from "../src/format";
 import { safeText, shownName } from "../src/statements/format";
 import {
+  dateOrderLabels,
   emptyMapping,
   indexOf,
   isComplete,
@@ -198,4 +199,19 @@ test("a failed preview says whose fault it is", () => {
     title: "That did not go through. Try again.",
     again: true,
   });
+});
+
+test("the two date orders are named with a date from the file, as it reads in each", () => {
+  expect(dateOrderLabels("03/04/2026")).toEqual({
+    mdy: "Month first: 03/04/2026 is March 4",
+    dmy: "Day first: 03/04/2026 is April 3",
+  });
+  // A date that can only be one order names the other plainly.
+  expect(dateOrderLabels("25/03/2026")).toEqual({
+    mdy: "Month/day/year (03/25/2026)",
+    dmy: "Day first: 25/03/2026 is March 25",
+  });
+  expect(dateOrderLabels("2026-03-25").mdy).toBe("Month/day/year (03/25/2026)");
+  expect(dateOrderLabels(undefined).dmy).toBe("Day/month/year (25/03/2026)");
+  expect(dateOrderLabels("04/31/2026").mdy).toBe("Month/day/year (03/25/2026)");
 });

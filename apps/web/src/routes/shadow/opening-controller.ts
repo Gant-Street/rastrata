@@ -70,8 +70,26 @@ const shownValues = (review: Review): Record<string, string> =>
 export function createOpeningController(client: BrowserApplicationClient) {
   // Plain-signal reads: a read that is under way never suspends the page or drops the focus.
   const accounts = createLoader(() => client.read("accounts.list", {}));
+  // The books' currency, for the amount headings: read once, and the page works without it.
+  const book = createLoader(() => client.read("book.get", {}), {
+    peek: () => client.peek("book.get", {}),
+  });
   const cutoverRead = createLoader(() => client.read("cutover.get", {}));
   const calendar = createLoader(() => client.read("periods.list", {}));
+  // Past years brought in: with them the page opens on whether opening balances are needed at all. Only entries
+  // imported as history count: live entries already posted still need balances from before the first of them.
+  const pastYears = createLoader(() => client.read("history.status", {}));
+  const [historyDismissed, setHistoryDismissed] = createSignal(false);
+  const [historyStarting, setHistoryStarting] = createSignal(false);
+  const [historyStarted, setHistoryStarted] = createSignal<string | null>(null);
+  /** The books' history, when it ends: the last entry and how many entries there are. None without any. */
+  const history = createMemo(() => {
+    const status = pastYears.value();
+    if (!status?.historyImported || !status.lastEntryDate) return null;
+    const entries = status.years.reduce((sum, year) => sum + year.historyEntries, 0);
+    if (entries === 0) return null;
+    return { entries, through: status.lastEntryDate, startOn: shiftDate(status.lastEntryDate, 1) };
+  });
   const state = cutoverRead.value;
   const chart = createMemo(() => chartRows(accounts.value()?.accounts ?? []));
 
@@ -96,8 +114,11 @@ export function createOpeningController(client: BrowserApplicationClient) {
   // nearly everyone, and the person changes it only when they left their old system later. Only an
   // empty field nobody has typed in is filled.
   let typed = false;
+  // With past years brought in, it starts as the day after their last entry: live transactions take over there.
   createEffect(() => {
-    const began = calendar.value()?.calendar.booksBegan;
+    // Wait for the history to be read (or to fail), so the field is filled once, with the right day.
+    if (pastYears.loading()) return;
+    const began = history()?.startOn ?? calendar.value()?.calendar.booksBegan;
     const loaded = state();
     if (!seeded || typed || !loaded || loaded.cutover || !began || date() !== "") return;
     setDateRaw(began);
@@ -174,6 +195,7 @@ export function createOpeningController(client: BrowserApplicationClient) {
     profitLoss: words.sectionProfitLoss,
     profitLossHint: words.profitLossHint,
     amountProblem: words.amountProblem,
+    decimalsProblem: words.decimalsProblem,
   };
   const sections = createMemo(() =>
     entrySections(chart(), values(), offsetId(), showProfitLoss(), sectionText),
@@ -241,6 +263,21 @@ export function createOpeningController(client: BrowserApplicationClient) {
       if (!isUncertain(cause)) setRecordError(messageOf(cause, words.recordFailed));
       return false;
     }
+  }
+
+  /** Start live transactions the day after the history ends: save that start date, with no opening entry. */
+  async function startAfterHistory() {
+    const past = history();
+    if (!past || historyStarting()) return;
+    setHistoryStarting(true);
+    batch(() => {
+      typed = true;
+      setDateRaw(past.startOn);
+      setDateError("");
+    });
+    const saved = await saveDate();
+    setHistoryStarting(false);
+    if (saved) setHistoryStarted(past.startOn);
   }
 
   /** The one review. It reads what the balances would make, and stops there when something in them is
@@ -557,6 +594,24 @@ export function createOpeningController(client: BrowserApplicationClient) {
           ? { onReverse: () => reverse.begin(reverseTarget(entry)) }
           : {}),
       },
+      // Shown until the person chooses: no start date saved, nothing entered or handed over, nothing posted.
+      ...(history() &&
+      !historyDismissed() &&
+      !loaded?.cutover &&
+      !brought &&
+      (opening?.status ?? "none") === "none"
+        ? {
+            history: {
+              entries: history()?.entries ?? 0,
+              through: history()?.through ?? "",
+              startOn: history()?.startOn ?? "",
+              pending: historyStarting(),
+              onStart: () => void startAfterHistory(),
+              onAnyway: () => setHistoryDismissed(true),
+            },
+          }
+        : {}),
+      historyStarted: historyStarted() ?? undefined,
       cutover: {
         date: date(),
         dateError: dateError() || undefined,
@@ -585,6 +640,7 @@ export function createOpeningController(client: BrowserApplicationClient) {
         },
       },
       balances: {
+        currency: book.value()?.setup?.currency,
         sections: sections(),
         entered: figures().entered,
         totals: figures().totals,

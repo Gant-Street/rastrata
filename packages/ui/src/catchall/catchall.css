@@ -18,8 +18,9 @@
   background: var(--rt-paper);
 }
 
+/* A note that could not be read is a failure, not something that needs the person: red, never orange. */
 .rt-close-note[data-state="not_checked"] {
-  border-top-color: var(--rt-tone-attention);
+  border-top-color: var(--rt-tone-problem);
 }
 
 .rt-close-note h3 {
@@ -107,8 +108,11 @@
   outline-offset: 2px;
 }
 
+/* The plan scrolls in its own region only on a screen tall enough for the dialog's words and buttons beside
+   it, and then it takes all the height they leave. On a phone the dialog scrolls as one, so no row hides
+   below an inner edge. */
 .rt-change-scroll {
-  max-height: min(24rem, 50vh);
+  max-height: max(16rem, calc(100dvh - 22rem));
 }
 
 .rt-change-table th,
@@ -150,6 +154,17 @@
   margin: 0;
 }
 
+/* The line above the bar already says "Moving 12 of 38…": the bar's own name is for assistive technology. */
+.rt-change-working [data-scope="progress"][data-part="label"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* A long list of what was not moved scrolls in its own region, which the keyboard can reach. */
 .rt-change-left-scroll {
   max-height: 16rem;
@@ -175,6 +190,10 @@
 }
 
 @media (max-width: 40rem) {
+  .rt-change-scroll {
+    max-height: none;
+  }
+
   .rt-change-wide {
     display: none;
   }

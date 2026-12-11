@@ -234,8 +234,8 @@ describe("tax line choices", () => {
 
   test("offers only the lines that take the account's kind, labelled with the printed number", () => {
     expect(taxLineOptions([form], "income").map((item) => item.label)).toEqual([
-      "Line 1 — Gross receipts or sales",
-      "Line 2 — Returns and allowances",
+      "Line 1: Gross receipts or sales",
+      "Line 2: Returns and allowances",
     ]);
     expect(taxLineOptions([form], "expense").map((item) => item.value)).toEqual([
       "scheduleC.line8",

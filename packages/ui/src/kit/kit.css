@@ -134,8 +134,9 @@
 
 /* ---- ToneMarker --------------------------------------------------------------------------------------
    One shape and one colour per tone, so a marker means something without its colour: an orange square
-   asks for a decision, a red triangle says it failed, a blue circle is good to know, a tick is fine. The
-   slot is the same width for every tone, so labels line up whether or not a row has a marker. */
+   asks for a decision, a red triangle says it failed, an ink circle is good to know, an empty square is a
+   plain fact (as the calm Status cell is), and a tick is a check that passed. The slot is the same width for
+   every tone, so labels line up whether or not a row has a marker. */
 .rt-tone-marker {
   display: inline-grid;
   place-items: center;
@@ -172,6 +173,14 @@
 .rt-tone-marker[data-tone="info"]::before {
   background: var(--rt-tone-info);
   border-radius: 50%;
+}
+
+.rt-tone-marker[data-tone="calm"]:not([data-passed])::before {
+  content: "";
+  box-sizing: border-box;
+  width: 0.5625rem;
+  height: 0.5625rem;
+  border: 1px solid var(--rt-field-border);
 }
 
 /* ---- IndexList ---------------------------------------------------------------------------------------
@@ -473,6 +482,23 @@
   padding: 0.5625rem 0.75rem;
 }
 
+/* Try again, after the accounts could not be read: under the box, and in the open list, which covers it. */
+.rt-account-retry {
+  display: flex;
+}
+
+.rt-account-popup > .rt-account-retry {
+  padding: 0 0.75rem 0.5625rem;
+}
+
+/* A saved account that is gone needs the person: the line under the box is ink, with the attention mark. */
+.rt-account-picker > p.rt-hint[data-tone="attention"] {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  color: var(--rt-text);
+}
+
 .rt-account-list {
   min-height: 0;
   max-height: min(22rem, var(--available-height, 22rem));
@@ -502,7 +528,9 @@
 .rt-daterange {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  /* From the top: the line under From and To belongs to their group, so the bottoms do not line up. Every label
+     here is one line, so the controls still do. */
+  align-items: flex-start;
   gap: 0.5rem 1rem;
   /* A fieldset (the group's name is its legend), without the browser's border, padding and minimum width. */
   min-width: 0;
@@ -527,6 +555,31 @@
   min-width: min(10rem, 100%);
 }
 
+/* For Custom: From and To, and the line under them, as one group. It wraps to the next line whole, so the two
+   halves of one range are never apart, and what is wrong with them is said under the two of them. */
+.rt-daterange-dates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 1rem;
+  /* Two dates and the gap between them, so the group wraps on the room the two take and not on the widest
+     its contents could be. */
+  flex: 0 1 23rem;
+  min-width: 0;
+}
+
+.rt-daterange-pair {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  gap: 0.5rem 1rem;
+  min-width: 0;
+}
+
+.rt-daterange-pair .rt-daterange-date {
+  min-width: 0;
+}
+
 /* A toolbar's: about 300 px, the list across the top and From and To side by side under it. */
 .rt-daterange[data-compact] {
   width: min(100%, 18.75rem);
@@ -542,13 +595,27 @@
   min-width: 0;
 }
 
+.rt-daterange[data-compact] .rt-daterange-dates {
+  flex: 1 1 100%;
+}
+
+.rt-daterange[data-compact] .rt-daterange-pair {
+  flex: 1 1 100%;
+}
+
 /* A toolbar row's: the label beside the list and, for Custom, From and To beside that, each with its label
    beside it, so the field reads like the other choices on the row. It comes after `compact` because it wins
    when both are set. Under 40rem each takes a row of its own with its label above it: the list across the
    top, then From and To side by side. */
 .rt-daterange[data-layout="row"] {
-  align-items: center;
+  align-items: flex-start;
   width: auto;
+  gap: 0.5rem 1.25rem;
+}
+
+.rt-daterange[data-layout="row"] :is(.rt-daterange-dates, .rt-daterange-pair) {
+  flex: 0 1 auto;
+  align-items: flex-start;
   gap: 0.5rem 1.25rem;
 }
 
@@ -593,6 +660,11 @@
 
   .rt-daterange[data-layout="row"] .rt-daterange-preset {
     flex-basis: 100%;
+  }
+
+  .rt-daterange[data-layout="row"] :is(.rt-daterange-dates, .rt-daterange-pair) {
+    flex: 1 1 100%;
+    align-items: flex-end;
   }
 
   .rt-daterange[data-layout="row"] .rt-field label {

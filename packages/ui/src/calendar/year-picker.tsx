@@ -1,4 +1,5 @@
 import { Show } from "solid-js";
+import type { PeriodUnit } from "../accounting/close-words";
 import { Button } from "../button";
 import { SelectField } from "../select-field";
 import type { FiscalYearView } from "./types";
@@ -35,9 +36,9 @@ export function FiscalYearPicker(props: {
   );
 }
 
-/** The year being looked at: its dates, how many of its periods are closed, what is left, and the
- * way into closing it. The button appears once the year has ended (its last day is before today);
- * until then one sentence says when it ends. The button is disabled, with the reason beside it, when
+/** The year being looked at: its dates and how many of its periods are closed, said once in one line,
+ * what is left, and the way into closing it. The button appears once the year has ended (its last day is
+ * before today); until then the dates already say when it ends. The button is disabled, with the reason beside it, when
  * nothing is left to close, so a person never wonders why it does nothing. How far along the year is, is
  * the count of its periods; it wears no badge. */
 export function YearSummary(props: {
@@ -50,6 +51,8 @@ export function YearSummary(props: {
   secondary?: boolean | undefined;
   /** The person may close. One who may not is not offered the button. */
   mayClose?: boolean | undefined;
+  /** What the book's periods are called: months unless it is told otherwise. */
+  unit?: PeriodUnit | undefined;
   onCloseYear: () => void;
 }) {
   // A year that ended before the books began has nothing in it to close.
@@ -62,31 +65,34 @@ export function YearSummary(props: {
         </h2>
       </div>
       <p class="rt-cal-year-dates">
-        <bdi>{words.yearDates(props.year.startsOn, props.year.endsOn)}</bdi>
-        {" — "}
-        {words.progress(props.year.closedCount, props.year.periodCount)}
+        <bdi>
+          {words.yearLine(
+            props.year.startsOn,
+            props.year.endsOn,
+            props.year.closedCount,
+            props.year.periodCount,
+            props.unit,
+          )}
+        </bdi>
       </p>
       <Show when={props.year.supersededCount > 0}>
         <p class="rt-cal-note" role="status">
-          {words.supersededCount(props.year.supersededCount)}
+          {words.supersededCount(props.year.supersededCount, props.unit)}
         </p>
       </Show>
       <Show when={props.year.beforeBooks || props.year.periodsBeforeBooks > 0}>
         <p class="rt-cal-note">
           {props.year.beforeBooks
             ? words.yearBeforeBooks(props.booksBegan ?? null)
-            : words.beforeBooksNote(props.year.periodsBeforeBooks, props.booksBegan ?? null)}
+            : words.beforeBooksNote(
+                props.year.periodsBeforeBooks,
+                props.booksBegan ?? null,
+                props.unit,
+              )}
         </p>
       </Show>
-      <div class="rt-cal-year-actions">
-        <Show
-          when={props.year.ended && props.mayClose !== false}
-          fallback={
-            <Show when={!props.year.ended}>
-              <span class="rt-cal-note">{words.yearEnds(props.year.endsOn)}</span>
-            </Show>
-          }
-        >
+      <Show when={props.year.ended && props.mayClose !== false}>
+        <div class="rt-cal-year-actions">
           <Button
             id={CLOSE_YEAR_ID}
             label={
@@ -99,10 +105,10 @@ export function YearSummary(props: {
             onClick={props.onCloseYear}
           />
           <Show when={left() === 0 && !props.year.beforeBooks}>
-            <span class="rt-cal-note">{words.nothingToClose}</span>
+            <span class="rt-cal-note">{words.nothingToClose(props.unit)}</span>
           </Show>
-        </Show>
-      </div>
+        </div>
+      </Show>
     </section>
   );
 }

@@ -79,7 +79,7 @@ test("TSX and CSS refresh, compilation errors and route errors are visible in an
       homePath,
       'export function Home() { throw new Error("Synthetic route failure"); }',
     );
-    await expect(page.getByRole("heading", { name: "Unable to open this page" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "This page did not load" })).toBeVisible();
     child.kill();
     await child.exited;
     await Promise.all([stdout, stderr]);

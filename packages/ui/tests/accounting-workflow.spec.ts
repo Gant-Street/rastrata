@@ -31,16 +31,16 @@ test("account paths disambiguate names and group accounts cannot be posted to", 
   await expect(page.getByRole("option")).toHaveCount(2);
   await expect(
     page.getByRole("option", { name: "6200 · Professional services", exact: true }),
-  ).toHaveAccessibleDescription("Expenses / Domestic operations");
+  ).toHaveAccessibleDescription("In Expenses / Domestic operations");
   await expect(
     page.getByRole("option", { name: "6210 · Professional services", exact: true }),
-  ).toHaveAccessibleDescription("Expenses / International operations");
+  ).toHaveAccessibleDescription("In Expenses / International operations");
   await input.fill("International operations");
   await expect(page.getByRole("option")).toHaveCount(1);
   await input.press("ArrowDown");
   await input.press("Enter");
   await expect(input).toHaveValue("6210 · Professional services");
-  await expect(input).toHaveAccessibleDescription("Expenses / International operations");
+  await expect(input).toHaveAccessibleDescription("In Expenses / International operations");
   // The combobox may restore the selected label just after a clear (about one run in thirty);
   // clearing again until it sticks is what a person would do, and the test is about the result.
   await expect(async () => {
@@ -58,11 +58,11 @@ test("account paths disambiguate names and group accounts cannot be posted to", 
 test("an unavailable account is retained until explicitly replaced", async ({ page }) => {
   await page.goto("/iframe.html?id=components-forms--unavailable-account&viewMode=story");
   const input = page.getByRole("combobox", { name: "Account", exact: true });
-  await expect(input).toHaveAccessibleDescription(/Unavailable account.*replacement/);
+  await expect(input).toHaveAccessibleDescription(/no longer in your chart of accounts/);
   await input.fill("cash");
   await page.getByRole("option", { name: "1000 · Cash", exact: true }).click();
   await expect(input).toHaveValue("1000 · Cash");
-  await expect(input).toHaveAccessibleDescription("Assets / Current assets");
+  await expect(input).toHaveAccessibleDescription("In Assets / Current assets");
 });
 
 test("account and status filters intersect, expose hidden selections and reset together", async ({
@@ -104,10 +104,8 @@ test("posting date range filters by inclusive calendar dates and clears the cont
   await expect(page.getByRole("table").locator("tbody tr")).toHaveCount(2);
   await expect(entryButton(page, NAMES["JRN-0042"])).toBeVisible();
   await expect(entryButton(page, NAMES["JRN-0043"])).toBeVisible();
-  await expect(page.getByRole("button", { name: "Page 1 of 1", exact: true })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
+  // One page of results has no pager.
+  await expect(page.getByRole("button", { name: "Previous page" })).toHaveCount(0);
   await page.getByRole("button", { name: "Clear all filters", exact: true }).click();
   await expect(page.locator('[data-scope="date-picker"][data-part="input"]').first()).toHaveValue(
     "",

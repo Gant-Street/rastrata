@@ -60,7 +60,7 @@ Work in order. Stop at any step needing the owner and report instead of guessing
 
 1. **Check the safety net.** Run `backup.status` and report any warning verbatim. Backups run on their own and nothing waits on one; after a failure make one (`backup.create` + `backup.verify` with `configure`, else ask the owner). Never change retention or restore; on a hosted workspace `backup_unavailable` is normal. Only run `export.create` when asked.
 2. **Bring money in.** Preview every statement file first (`rastrata import FILE --account ID --dry-run=true`), read counts and hints (flip card signs with the preset named, e.g. `--preset amex-card`), then import without `--dry-run`. Pull Stripe (`rastrata stripe sync`; on hosted workspaces use `rastrata stripe pull`) and any connected bank feed (`rastrata bankfeed status`, then `rastrata bankfeed sync`). All imports queue lines in the Inbox (`inbox.summary`) and never post; overlapping files are deduplicated safely.
-3. **Let rules do the work.** Inspect `inbox.list` (`status: ["proposed"]`). Any `pending` array (and pending count) returned alongside `items` holds unsettled bank/card authorizations for visibility only — never attempt to categorize, draft, or post pending holds until they clear into `items`. Accepting (`inbox.accept`) creates drafts only (matches link without booking again). Spot-check and accept what is certain: rule decisions, transfers between own accounts, matches to hand-entered entries, and Stripe payouts. Leave classifier guesses and judgment calls for the owner with your reasons. Do not categorize one by one what a rule should handle.
+3. **Let rules do the work.** Inspect `inbox.list` (`status: ["proposed"]`). Any `pending` array (and pending count) returned alongside `items` holds unsettled bank/card authorizations for visibility only — never categorize, draft, or post pending holds until they clear into `items`. Accepting (`inbox.accept`) creates drafts only (matches link without booking again). Spot-check and accept what is certain: rules, own-account transfers, matches to hand-entered entries and Stripe payouts (bulk accept takes only these). Leave guesses and judgment calls for the owner with your reasons. Do not categorize one by one what a rule should handle.
 4. **Teach rules for exceptions.** For recurring uncategorized vendors, check `rules.list` (`usage: true`), generalize with `rules.suggest`, and dry-run with `rules.test`. Show the owner the rule and matches before calling `rules.create`. Queue judgment lines as a short list with reasons.
 5. **Draft and review.** Categorize clear lines (`inbox.categorize`), prepare effects, and post only what the owner approved and your token permits (`inbox.post`, or `journal.prepare` then `operations.commit`). Post by explicit `itemIds`, or filter with `covered: false` so payout-covered lines are not double-counted.
 6. **Reconcile.** Start each bank/card reconciliation (`reconcile.start`) with the statement's printed date and ending balance (never from the books) and clear matching lines (`reconcile.setCleared`). Difference must be exactly `0.00`. Even with `close`, finishing (`reconcile.complete`) or voiding requires explicit owner approval after showing cleared lines and difference. Report any non-zero gap and what you checked.
@@ -650,9 +650,12 @@ proposal in the Inbox and it goes through draft, prepare and commit.
   the old bookings look wrong, before you create it. Show the owner the rule and what it catches.
 - **What a rule can say.** Conditions on description, counterparty, reference (contains, is exactly,
   starts with, ends with, whole word; negated if needed), amount (an exact amount or a range, in exact
-  cents, whatever the sign), direction (`in` or `out`), account and source. Text is compared without
+  cents, whatever the sign), direction (`in` or `out`) and source. Text is compared without
   regard to case, accents or punctuation. There are no regular expressions: do not try to write one.
-  A group holds an "any of" inside an "all of". Actions: `categorize` to an account, `split` (percent,
+  A group holds an "any of" inside an "all of". To limit a rule to some of the owner's accounts, list
+  them in `accountIds`; a condition on the account is refused. A rule saved with one that could not
+  become its accounts (inside an "any of", or negated) still has it: send it back as it is or leave it
+  out, never change it. Actions: `categorize` to an account, `split` (percent,
   a fixed amount, or `rest`; exact to the cent), `transfer` between the owner's own accounts, or
   `exclude` with a reason. A narration is a template over `{merchant}`, `{description}`,
   `{counterparty}`, `{reference}`, `{date}` and `{amount}`.
@@ -709,8 +712,13 @@ through draft, prepare and commit like any entry.
 - Let rules do the daily work. Page `status: ["proposed"]`, read why a suggestion was made
   (`rastrata_get_inbox_item`: reasons, confidence, provenance), and accept in bulk only what a rule
   or the owner has already decided (`rastrata_accept_inbox_proposals` with a `proposer` and a
-  `minConfidence`). Spend your own judgement on the exceptions, and propose a rule when the same
-  exception repeats instead of judging each line.
+  `minConfidence`). Accepting by filter takes rules and matches only (an entry already booked, a
+  transfer between the owner's accounts, a duplicate, a Stripe or plugin payout); a line whose
+  suggestion is a guess (learned from history, or what a merchant usually is; `suggestedBy: "guess"`
+  lists them) is skipped with code `guess` and waits for the owner. Accept one by its item id when
+  the owner agrees, and send `includeGuesses: true` only when the owner said to take guesses in
+  bulk. Spend your own judgement on the exceptions, and propose a rule when the same exception
+  repeats instead of judging each line.
 - `rastrata_categorize_inbox_items` needs an account the owner chose or a rule decided, taken from
   `rastrata_list_accounts`; never invent one. A split must add up to the line to the cent.
 - A line with `coveredBy` (a Stripe balance transaction that a payout settles) is evidence, not a
@@ -879,6 +887,14 @@ round, convert or reclassify one yourself, and a statement is a bookkeeping repo
   fiscal year to date); `compare` is `previousPeriod` or `previousYear` for a comparison column. A
   comparison that would start before the calendar returns the warning `comparison_unavailable`, not
   zeros. Say the basis, currency, dates and book revision whenever you give a figure.
+- A business that sells goods gets cost of goods sold and gross profit on its profit and loss. An
+  expense account counts when its tax line is a cost of goods sold line (Schedule C lines 36 to 39,
+  Form 1125-A), as the chart templates set it. When one has an amount in the period or the comparison,
+  its row has `group` `costOfGoodsSold` and comes after the income, and the totals add `costOfGoodsSold`,
+  `grossProfit` and `operatingExpenses` (the other expenses). `expense` is still every expense account
+  and net income never changes. Quote `grossProfit` as returned. To move an account in or out, the owner
+  chooses its tax line on the Accounts screen; never change one to reshape a report. Keep `tagsRevision`
+  with the figures, and pass it back to reproduce the report.
 - No year is closed by posting entries. Earnings of earlier fiscal years are calculated into retained
   earnings, so the balance sheet shows "retained earnings from earlier fiscal years" and "earnings this
   fiscal year" as calculated lines. Never draft a closing entry to end a year; a period close locks the
@@ -1256,7 +1272,7 @@ Use the schedules tools whenever an upfront lump sum belongs across several mont
 When an owner runs multiple businesses (such as a holding company and operating LLCs), combine them without mixing their separate ledgers:
 
 - Export a pinned, balanced snapshot from each business with `rastrata_export_consolidation_source` (`consolidation.source`, passing `from`, `asOf`, `workspaceId`, and `name`), or run `rastrata consolidated --as-of YYYY-MM-DD` from the CLI across connected businesses.
-- Compile verified Combined Profit & Loss and Balance Sheet statements with `rastrata_compile_consolidation` (`consolidation.compile`), passing all source snapshots and any intercompany elimination pairs (for example, management fee income in Holding LLC offset against management fee expense in Studio LLC, or intercompany loans).
+- Compile verified Combined Profit & Loss and Balance Sheet statements with `rastrata_compile_consolidation` (`consolidation.compile`), passing all source snapshots and any intercompany elimination pairs (for example, management fee income in Holding LLC offset against management fee expense in Studio LLC, or intercompany loans). When a business's cost of goods sold has an amount in the dates, the combined Profit & Loss reads as one business's does: `income`, `costOfGoodsSold`, the gross profit (income less cost of goods sold), `gains` apart from income, `expenses`, net income. Quote the figures as returned.
 - Save reusable group definitions and elimination pairs with `rastrata_save_consolidation_group` (`consolidation.saveGroup`) and read them with `rastrata_list_consolidation_groups` (`consolidation.groups`).
 
 <!-- consolidation lane: end -->

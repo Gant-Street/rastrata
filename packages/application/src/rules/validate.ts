@@ -1,4 +1,5 @@
 import { parseMoney } from "../money.ts";
+import { newAccountConditions } from "./account-scope.ts";
 import { checkAllocations } from "./allocation.ts";
 import { narrationProblem } from "./narration.ts";
 import { canonicalText } from "./text.ts";
@@ -52,7 +53,7 @@ function checkCondition(
   if (!(CONDITION_FIELDS as readonly string[]).includes(condition.field)) {
     problem(
       "field",
-      "Choose what to test: description, counterparty, reference, amount, direction, account or provider",
+      "Choose what to test: description, counterparty, reference, amount, direction or provider",
     );
     return;
   }
@@ -108,13 +109,22 @@ function checkCondition(
     problem("value", "Name the source: csv, ofx, qfx, simplefin, bank or stripe");
 }
 
-/** Check a definition against the chart as it is today. `chart` maps account id to account. */
+/** What a rule that names an account in a condition is told: the accounts a rule applies to are its
+ * scope. An account condition is kept only on a rule saved with one (see account-scope.ts). */
+export const ACCOUNT_CONDITION_PROBLEM =
+  "Limit a rule to accounts with Applies to (accountIds), not with a condition";
+
+/** Check a definition against the chart as it is today. `chart` maps account id to account.
+ * `kept` is the saved rule the definition was edited from, if any: an account condition the saved rule
+ * held is still allowed, as it was; any other is a problem. */
 export function validateRule(
   rule: RuleDefinition,
   chart: ReadonlyMap<string, ChartAccount>,
+  kept?: RuleDefinition | null,
 ): RuleProblem[] {
   const out: RuleProblem[] = [];
   const add = (path: string, message: string) => out.push({ path, message });
+  for (const path of newAccountConditions(rule, kept)) add(path, ACCOUNT_CONDITION_PROBLEM);
   if (rule.name.trim() === "") add("name", "Give the rule a name");
   if (rule.name.length > MAX_RULE_NAME) add("name", `Keep the name to ${MAX_RULE_NAME} characters`);
   if (rule.note !== undefined && rule.note.length > MAX_NOTE)
@@ -203,5 +213,5 @@ export function ruleHealth(
   rule: RuleDefinition,
   chart: ReadonlyMap<string, ChartAccount>,
 ): RuleProblem[] {
-  return validateRule(rule, chart);
+  return validateRule(rule, chart, rule);
 }

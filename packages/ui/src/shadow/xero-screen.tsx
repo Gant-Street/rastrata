@@ -34,7 +34,8 @@ function stepsOf(status: XeroStatusView | null | undefined): StepItem[] {
     {
       id: "chart",
       title: words.chartTitle,
-      done: chartIn,
+      // Done only when every account that holds a balance has its match: no tick before that is true.
+      done: chartIn && (status?.counts.unmappedWithBalance ?? 0) === 0,
       said: chartIn
         ? words.saidChart(
             status?.counts.accounts ?? 0,
@@ -153,7 +154,7 @@ export function XeroScreen(props: XeroScreenProps): JSX.Element {
         <NoBook />
       </Show>
       <Show when={!props.noBook && props.state === "loading"}>
-        <PageSkeleton shape="table" label={words.loading} />
+        <PageSkeleton shape="cards" label={words.loading} />
       </Show>
       <Show when={!props.noBook && props.state === "error"}>
         <Notice title={words.importLoadFailed} tone="error" role="alert">
@@ -213,14 +214,23 @@ export function XeroScreen(props: XeroScreenProps): JSX.Element {
             </For>
           </ul>
         </Show>
-        <p class="rt-xero-next">
-          <UiLink
-            {...buttonAttrs({ variant: next() === null ? "primary" : "secondary" })}
-            href={props.links.tieout}
-          >
-            {words.compareNow}
-          </UiLink>
-        </p>
+        {/* The comparison has something to compare once the chart and a month's figures are in. */}
+        <Show
+          when={
+            props.status?.chartImportedAt != null &&
+            ((props.status?.trialBalances.length ?? 0) > 0 ||
+              (props.status?.transactions.length ?? 0) > 0)
+          }
+        >
+          <p class="rt-xero-next">
+            <UiLink
+              {...buttonAttrs({ variant: next() === null ? "primary" : "secondary" })}
+              href={props.links.tieout}
+            >
+              {words.compareNow}
+            </UiLink>
+          </p>
+        </Show>
       </Show>
     </section>
   );

@@ -63,6 +63,14 @@ test("the list has every topic under its place, one link a row, and a topic link
     "Accounts",
     "Reports",
     "Settings",
+    "Command line",
+  ]);
+  // Getting started opens on setting up the books; the terminal tutorial is last, under Command line.
+  await expect(
+    page.getByRole("list", { name: "Getting started" }).getByRole("link").first(),
+  ).toHaveText("Set up your books");
+  await expect(page.getByRole("list", { name: "Command line" }).getByRole("link")).toHaveText([
+    "Your first month on Rastrata",
   ]);
   // No group is empty, and nothing but links is in the list.
   for (const group of await groups.all())

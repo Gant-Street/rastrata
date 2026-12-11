@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { amountCents } from "../src/reports/format";
 import { monthlyCsv } from "../src/reports/monthly-csv";
-import { accounts, hostileNames, monthlyReports } from "../stories/reports/fixtures";
+import { accounts, goodsAccounts, hostileNames, monthlyReports } from "../stories/reports/fixtures";
 
 /** A CSV file read back by a reader written from RFC 4180's description, so the file is checked by
  * something that is not the code that wrote it. Cells are returned as the spreadsheet would show them
@@ -292,5 +292,83 @@ describe("the by-month CSV is safe to open in a spreadsheet", () => {
       "Q2 2025",
       "Total",
     ]);
+  });
+});
+
+describe("the by-month CSV of a profit and loss with cost of goods sold", () => {
+  const reports = monthlyReports({ accounts: goodsAccounts });
+  const rows = parse(
+    monthlyCsv({ statement: "profit-loss", bookName: "Harbor Studio", reports }).content,
+  );
+  const heading = rows.findIndex((row) => row[0] === "Account ID");
+  const body = rows.slice(heading + 1);
+
+  test("the cost of goods sold accounts have their own type and come after the income", () => {
+    const typed = body.filter((row) => /^\d{4}$/.test(row[1] ?? "")).map((row) => [row[1], row[3]]);
+    expect(typed.slice(0, 5)).toEqual([
+      ["4000", "income"],
+      ["4100", "income"],
+      ["5010", "costOfGoodsSold"],
+      ["5020", "costOfGoodsSold"],
+      ["4900", "gain"],
+    ]);
+    expect(typed.slice(5).every(([, type]) => type === "expense")).toBe(true);
+  });
+
+  test("the totals are the service's, in its order, and each adds up across the months", () => {
+    const totals = body.filter((row) => row[0] === "" && row[1] === "" && row[2]);
+    expect(totals.map((row) => row[2])).toEqual([
+      "Total income",
+      "Total cost of goods sold",
+      "Gross profit",
+      "Total gains",
+      "Total expenses",
+      "Total cost of goods sold and expenses",
+      "Total income and gains",
+      "Net income",
+    ]);
+    for (const row of totals) {
+      const months = row.slice(4, 10).reduce((all, value) => all + amountCents(value), 0n);
+      expect(months, row[2]).toBe(amountCents(row[10] ?? "x"));
+    }
+    expect(totals.find((row) => row[2] === "Gross profit")?.[10]).toBe("15049.75");
+  });
+
+  test("a month read without the group is written with its own figures, and none is made up", () => {
+    const first = reports.months[0];
+    if (!first) throw new Error("No first month");
+    const ungrouped = (zero: boolean) => ({
+      ...first,
+      data: {
+        ...first.data,
+        profitAndLoss: {
+          ...first.data.profitAndLoss,
+          rows: first.data.profitAndLoss.rows.map(({ group: _group, ...row }) =>
+            zero && (row.code === "5010" || row.code === "5020") ? { ...row, amount: "0.00" } : row,
+          ),
+          totals: first.data.profitAndLoss.totals.filter(
+            (total) => !["costOfGoodsSold", "grossProfit", "operatingExpenses"].includes(total.key),
+          ),
+        },
+      },
+    });
+    const write = (zero: boolean) =>
+      parse(
+        monthlyCsv({
+          statement: "profit-loss",
+          bookName: "Harbor Studio",
+          reports: { ...reports, months: [ungrouped(zero), ...reports.months.slice(1)] },
+        }).content,
+      );
+    const cell = (file: string[][], label: string) => file.find((row) => row[2] === label)?.[4];
+    const income = first.data.profitAndLoss.totals.find((total) => total.key === "income")?.amount;
+    const quiet = write(true);
+    expect(cell(quiet, "Total cost of goods sold")).toBe("0.00");
+    expect(cell(quiet, "Gross profit")).toBe(income);
+    // The accounts keep the range's type in every month.
+    expect(quiet.find((row) => row[1] === "5010")?.[3]).toBe("costOfGoodsSold");
+    const changed = write(false);
+    expect(cell(changed, "Total cost of goods sold")).toBe("");
+    expect(cell(changed, "Gross profit")).toBe("");
   });
 });

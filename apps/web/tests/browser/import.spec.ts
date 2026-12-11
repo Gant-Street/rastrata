@@ -98,9 +98,9 @@ const chooseFile = (page: Page, upload: ReturnType<typeof file>) =>
 /** Open the columns and options, a sheet at the side where how the file was read, its totals, the balance
  * check and the columns are. It opens by itself when the columns need choosing. */
 async function openDetails(page: Page) {
-  const sheet = page.getByRole("dialog", { name: /^(Columns & options|Import options)$/ });
+  const sheet = page.getByRole("dialog", { name: /^(Columns and options|Import options)$/ });
   if ((await sheet.count()) === 0)
-    await page.getByRole("button", { name: /^(Columns & options|Import options)$/ }).click();
+    await page.getByRole("button", { name: /^(Columns and options|Import options)$/ }).click();
   await expect(sheet).toBeVisible();
 }
 
@@ -156,7 +156,9 @@ test("a Chase statement is read, previewed, imported, and imported again without
   ]);
   // The balance check is one line on the page; how it was read, the totals and the whole balance check are
   // one click away.
-  await expect(page.locator(".rt-imp-balance-line")).toContainText("Balance check:");
+  await expect(page.locator(".rt-imp-balance-line")).toContainText(
+    "With these transactions, your books will",
+  );
   await openDetails(page);
   await expect(page.locator(".rt-imp-details")).toContainText(
     "Read as the Chase checking, savings and business checking layout",
@@ -250,19 +252,25 @@ test("a card issuer that writes charges as positive numbers is caught, and the s
   await pickAccount(page, cardName(browser));
   await chooseFile(page, file(`card_${tag}.csv`, statement));
   // The column editor opens by itself when the columns were only guessed, with the warning inside it.
-  await expect(page.getByRole("dialog", { name: "Columns & options" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Columns and options" })).toBeVisible();
   await expect(
-    page.getByText("Most transactions are positive, but on a credit card"),
+    page.getByText("Most of these look like charges written as positive numbers"),
   ).toBeVisible();
   const figures = page.getByRole("region", { name: "6 transactions in this file" });
   await expect(figures).toContainText("1,511.97");
   const columns = page.locator(".rt-imp-columns");
   await expect(columns).toBeVisible();
-  // The checkbox is a custom control: a person clicks its label.
-  await page.getByText("Flip the sign of every amount", { exact: true }).click();
-  await expect(page.getByRole("checkbox", { name: "Flip the sign of every amount" })).toBeChecked();
+  // The hint fixes what it says: one button flips the signs, and the box under More options is ticked.
+  await page
+    .getByRole("dialog", { name: "Columns and options" })
+    .getByRole("button", { name: "Flip the signs" })
+    .click();
   await expect(page.getByText("Updating the preview")).toBeHidden();
-  await expect(page.getByText("Most transactions are positive, but on a credit card")).toBeHidden();
+  await columns.getByRole("button", { name: "More options" }).click();
+  await expect(page.getByRole("checkbox", { name: "Flip the sign of every amount" })).toBeChecked();
+  await expect(
+    page.getByText("Most of these look like charges written as positive numbers"),
+  ).toBeHidden();
   await expect(figures).toContainText("\u22121,511.97");
   await expect(figures).toContainText("700.00");
   await closeDetails(page);
@@ -313,9 +321,9 @@ test("a bank's layout is chosen by name when the file does not say which bank it
   await open(page);
   await pickAccount(page, amexName(browser));
   await chooseFile(page, file(`amex_${tag}.csv`, statement));
-  await expect(page.getByRole("dialog", { name: "Columns & options" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Columns and options" })).toBeVisible();
   await expect(
-    page.getByText("Most transactions are positive, but on a credit card"),
+    page.getByText("Most of these look like charges written as positive numbers"),
   ).toBeVisible();
   const columns = page.locator(".rt-imp-columns");
   await expect(columns).toBeVisible();
@@ -328,7 +336,9 @@ test("a bank's layout is chosen by name when the file does not say which bank it
   );
   // Nothing on the screen calls the layout unverified: the person is asked to compare, not told our test state.
   await expect(page.getByText("unverified")).toHaveCount(0);
-  await expect(page.getByText("Most transactions are positive, but on a credit card")).toBeHidden();
+  await expect(
+    page.getByText("Most of these look like charges written as positive numbers"),
+  ).toBeHidden();
   const figures = page.getByRole("region", { name: "6 transactions in this file" });
   await expect(figures).toContainText("\u22121,511.97");
   await expect(figures).toContainText("700.00");
@@ -338,6 +348,8 @@ test("a bank's layout is chosen by name when the file does not say which bank it
     "data-value",
     "2",
   );
+  // The sign is one of the rarer options, folded under More options.
+  await columns.getByRole("button", { name: "More options" }).click();
   await expect(
     columns.getByRole("checkbox", { name: "Flip the sign of every amount" }),
   ).toBeChecked();
@@ -346,7 +358,7 @@ test("a bank's layout is chosen by name when the file does not say which bank it
   // Going back to the file's own header undoes it.
   await pick(page, layout, "Work it out from the file");
   await expect(
-    page.getByText("Most transactions are positive, but on a credit card"),
+    page.getByText("Most of these look like charges written as positive numbers"),
   ).toBeVisible();
   await expect(
     columns.getByRole("checkbox", { name: "Flip the sign of every amount" }),
@@ -377,7 +389,7 @@ test("a file nobody recognised is read by choosing its columns against a live pr
   await open(page);
   await pickAccount(page, bankName(browser, 3));
   await chooseFile(page, file(`neobank_${tag}.csv`, statement));
-  await expect(page.getByRole("dialog", { name: "Columns & options" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Columns and options" })).toBeVisible();
   await expect(page.locator(".rt-imp-details")).toContainText(
     "Choose which column holds the date, the amount and the description.",
   );
@@ -433,7 +445,7 @@ test("text in a file is data: it is flagged, shown as plain text, and nothing in
   await open(page);
   await pickAccount(page, bankName(browser, 4));
   await chooseFile(page, file(`hostile_${tag}.csv`, statement));
-  await expect(page.getByRole("dialog", { name: "Columns & options" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Columns and options" })).toBeVisible();
   await closeDetails(page);
   await expect(page.getByRole("heading", { name: "Check what was found" })).toBeVisible();
   const lines = page.getByRole("region", {
@@ -516,7 +528,7 @@ test("files that cannot be statements are turned away in plain words, before and
     file("mixed.csv", "Date,Description,Amount\n01/15/2026,GOOD,-1.00\n01/16/2026,BAD,1.234\n"),
   );
   // The columns were only guessed from the header, so the columns and options opened by themselves.
-  await expect(page.getByRole("dialog", { name: "Columns & options" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Columns and options" })).toBeVisible();
   await closeDetails(page);
   await expect(page.getByText("1.234 has three decimal places")).toBeVisible();
   await expect(page.getByRole("button", { name: "Import 1 transaction" })).toBeDisabled();

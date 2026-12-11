@@ -2,7 +2,8 @@
  * has one meaning and no two tones mean the same thing:
  *
  * - `calm` (grey): a fact. Nothing to do.
- * - `info` (blue): good to know. It changes nothing and needs no decision.
+ * - `info` (ink): good to know. It changes nothing and needs no decision. It was blue until 2026-11-20; blue is
+ *   now only for links and focus (design-language.md).
  * - `attention` (orange): a person must decide, or the figures on this page would change if they acted.
  * - `problem` (red): something failed or is wrong, and stays wrong until it is fixed.
  *
@@ -32,7 +33,7 @@ export function toneOf(name: ToneName | undefined, fallback: Tone): Tone {
  * kit's usage rules and a unit test all read this, so the note on what each tone means is in one place. */
 export interface ToneNote {
   readonly tone: Tone;
-  readonly colour: "grey" | "blue" | "orange" | "red";
+  readonly colour: "grey" | "ink" | "orange" | "red";
   /** What the tone says, in one line. */
   readonly means: string;
   /** What it is for. */
@@ -51,11 +52,11 @@ export const TONES: readonly ToneNote[] = [
   },
   {
     tone: "info",
-    colour: "blue",
+    colour: "ink",
     means: "Good to know. It changes nothing and needs no decision.",
     use: "How something works, what a setting does, where to find something, a note that a form is an early release.",
     never:
-      "A warning, or something that has not happened yet. Blue is also the color of links and focus, so keep it for explanation.",
+      "A warning, or something that has not happened yet. It looks like calm on a Notice, so keep it for explanation.",
   },
   {
     tone: "attention",

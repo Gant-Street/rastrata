@@ -110,25 +110,11 @@ export function resolveAuthor(access: ApplicationAccess, declared?: RuleAuthor):
       kind: "agent",
       name: `${clip(principal.label, 50)} (${describePrincipal(principal)})`,
     };
-  return cleanAuthor(declared ?? { kind: "person" });
+  // Only Rastrata itself is a service; a caller saying so is a person, as one saying nothing is.
+  return cleanAuthor(declared && declared.kind !== "service" ? declared : { kind: "person" });
 }
 
-/** Which parts of the definition differ, for the revision history. */
-export function changedFields(before: RuleDefinition, after: RuleDefinition): string[] {
-  const a = JSON.parse(definitionJson(before)) as Record<string, unknown>;
-  const b = JSON.parse(definitionJson(after)) as Record<string, unknown>;
-  const fields = [
-    "name",
-    "enabled",
-    "accountIds",
-    "match",
-    "conditions",
-    "groups",
-    "action",
-    "note",
-  ];
-  return fields.filter((field) => JSON.stringify(a[field]) !== JSON.stringify(b[field]));
-}
+export { changedFields } from "./store.ts";
 
 /** The 400 a person or agent gets for a rule that cannot be saved: every problem, with its path
  * into the request (`input.rule.conditions[0].value`). */
@@ -147,12 +133,14 @@ export function invalidRule(
   );
 }
 
-/** Check a definition against the chart, throwing `invalidRule` when it is not usable today. */
+/** Check a definition against the chart, throwing `invalidRule` when it is not usable today. `kept`
+ * is the saved rule an update replaces: the account conditions it held may stay as they were. */
 export function assertUsable(
   definition: RuleDefinition,
   chart: ReadonlyMap<string, ChartAccount>,
+  kept: RuleDefinition | null = null,
 ): void {
-  const problems = validateRule(definition, chart);
+  const problems = validateRule(definition, chart, kept);
   if (problems.length > 0) throw invalidRule(problems);
 }
 
@@ -171,7 +159,7 @@ export function toRecord(
     createdAt: rule.createdAt,
     updatedBy: rule.updatedBy,
     updatedAt: rule.updatedAt,
-    problems: rule.status === "active" ? validateRule(rule, chart) : [],
+    problems: rule.status === "active" ? validateRule(rule, chart, rule) : [],
   };
 }
 

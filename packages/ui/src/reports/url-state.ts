@@ -1,8 +1,10 @@
 import {
+  calendarBounds,
   defaultRange,
-  presetOf,
   type DateRangeValue,
   type FiscalCalendar,
+  presetRange,
+  type RangePresetId,
 } from "../kit/date-range";
 import {
   type CompareChoice,
@@ -122,9 +124,52 @@ export function defaultState(calendar?: ReportCalendar): ReportScreenState {
 export const isReportTab = (value: string | null): value is ReportTab =>
   value !== null && (REPORT_TABS as readonly string[]).includes(value);
 
+/** The periods a report offers, in order: the date field's own, the whole of this fiscal year, and every
+ * date the books cover. */
+const REPORT_PERIODS: readonly RangePresetId[] = [
+  "thisMonth",
+  "lastMonth",
+  "thisQuarter",
+  "lastQuarter",
+  "fiscalYearToDate",
+  "fiscalYear",
+  "lastFiscalYear",
+  "all",
+  "custom",
+];
+
+/** The dates a report's period stands for today, or `undefined` when the books do not cover it. All dates
+ * is the books' first day to today, or to their last day when today is past it: a report needs dates. */
+export function reportRange(
+  preset: RangePresetId,
+  calendar: FiscalCalendar,
+): DateRange | undefined {
+  if (preset === "custom") return undefined;
+  if (preset !== "all") return presetRange(preset, calendar);
+  const bounds = calendarBounds(calendar);
+  if (!bounds) return undefined;
+  const today = calendar.today;
+  return {
+    from: bounds.first,
+    to: today >= bounds.first && today < bounds.last ? today : bounds.last,
+  };
+}
+
+/** The periods to offer for these books: a period they do not cover is left out, never shown greyed with
+ * an excuse ("Last fiscal year" in the books' first year). */
+export function reportPeriods(calendar: FiscalCalendar): RangePresetId[] {
+  return REPORT_PERIODS.filter(
+    (preset) => preset === "custom" || reportRange(preset, calendar) !== undefined,
+  );
+}
+
 /** Dates as a value the field can show: the period they are, when they are one, else custom. */
 function rangeValue(dates: DateRange, calendar: ReportCalendar): DateRangeValue {
-  return { preset: presetOf(dates, calendar), ...dates };
+  const preset = REPORT_PERIODS.find((candidate) => {
+    const range = reportRange(candidate, calendar);
+    return range !== undefined && range.from === dates.from && range.to === dates.to;
+  });
+  return { preset: preset ?? "custom", ...dates };
 }
 
 function parseRange(

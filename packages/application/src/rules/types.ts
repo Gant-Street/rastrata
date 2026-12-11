@@ -34,7 +34,9 @@ export type ConditionOperator = (typeof CONDITION_OPERATORS)[number];
  *   The amount compared is the absolute amount in exact cents; use a direction condition for the
  *   sign. Never rounded, never a tolerance.
  * - direction: `is` with `value` "in" (money into the account) or "out".
- * - account: `is` with `value` the chart account id the line belongs to.
+ * - account: `is` with `value` the chart account id the line belongs to. Kept only on rules saved
+ *   with it: a rule is limited to accounts by its scope (`accountIds`), and a new account condition
+ *   is refused (see account-scope.ts).
  * - provider: `is` with `value` the source kind ("csv", "ofx", "qfx", "simplefin", "bank", "stripe").
  *
  * `negate` makes the condition true exactly when it would otherwise be false. A line without a
@@ -90,9 +92,10 @@ export interface RuleDefinition {
 }
 
 /** Who made a rule: a person at the keyboard, or an agent. Self-declared by the caller until
- * scoped tokens identify agents; the record is provenance for a reviewer, not an access control. */
+ * scoped tokens identify agents; the record is provenance for a reviewer, not an access control.
+ * `service` is Rastrata itself (a migration that moved part of a rule); no caller can declare it. */
 export interface RuleAuthor {
-  readonly kind: "person" | "agent";
+  readonly kind: "person" | "agent" | "service";
   readonly name?: string;
 }
 

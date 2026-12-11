@@ -8,6 +8,7 @@ import {
   amountBoxes,
   conditionPath,
   fieldId,
+  isKept,
   isTextField,
   opsFor,
   PROVIDERS,
@@ -45,6 +46,54 @@ const opLabel = (field: RuleFieldName, op: string): string =>
   (isTextField(field) ? words.textOps : field === "amount" ? words.amountOps : words.isOps)[op] ??
   op;
 
+/** A condition on the account, kept from a rule saved with one. A rule is limited to accounts where it
+ * applies, so this is never offered, and one a rule holds is shown as it reads and can only be removed:
+ * changing it could change what the rule matches. */
+function KeptAccountRow(props: {
+  condition: RuleConditionDraft;
+  at: RuleConditionAt;
+  name: string;
+  lead: string;
+  lineAccounts: readonly RuleOption[];
+  errors: Errors;
+  disabled?: boolean | undefined;
+  onRemove: () => void;
+}) {
+  const hintId = createUniqueId();
+  const path = (part: string) => conditionPath(props.at, part);
+  const account = () =>
+    props.lineAccounts.find((option) => option.value === props.condition.value)?.label ??
+    props.condition.value;
+  const problem = () => props.errors[path("field")] ?? props.errors[path("value")];
+  return (
+    <li class="rt-rules-condition" data-kept="">
+      <span class="rt-rules-lead">{props.lead}</span>
+      <div class="rt-rules-kept" id={fieldId(path("field"))} tabindex="-1">
+        <p class="rt-rules-kept-text">
+          <bdi>{words.keptAccount(props.condition.op, account())}</bdi>
+        </p>
+        <p class="rt-hint" id={hintId}>
+          {words.keptAccountHint}
+        </p>
+        <Show when={problem()}>
+          {(message) => <FieldError id={`${fieldId(path("field"))}-error`}>{message()}</FieldError>}
+        </Show>
+      </div>
+      <Button
+        class="rt-rules-remove"
+        iconOnly
+        variant="quiet"
+        size="sm"
+        label={words.removeCondition(props.name)}
+        aria-describedby={hintId}
+        icon={<Trash />}
+        disabled={props.disabled ?? false}
+        onClick={props.onRemove}
+      />
+    </li>
+  );
+}
+
 function ConditionRow(props: {
   condition: RuleConditionDraft;
   at: RuleConditionAt;
@@ -74,6 +123,7 @@ function ConditionRow(props: {
       ? [...known, { value: current, label: words.providers[current] ?? current }]
       : known;
   };
+  if (isKept(props.condition)) return <KeptAccountRow {...props} />;
   return (
     <li class="rt-rules-condition">
       <span class="rt-rules-lead">{props.lead}</span>
@@ -164,19 +214,6 @@ function ConditionRow(props: {
               onChange={(value) => props.onChange((condition) => ({ ...condition, value }))}
             />
           </Match>
-          <Match when={props.condition.field === "account"}>
-            <RuleSelect
-              id={fieldId(path("value"))}
-              hideLabel
-              label={named(words.accountLabel)}
-              value={props.condition.value}
-              placeholder={words.accountChoose}
-              options={props.lineAccounts}
-              disabled={props.disabled}
-              error={error("value")}
-              onChange={(value) => props.onChange((condition) => ({ ...condition, value }))}
-            />
-          </Match>
           <Match when={props.condition.field === "provider"}>
             <RuleSelect
               id={fieldId(path("value"))}
@@ -213,7 +250,7 @@ function ConditionRow(props: {
 export function RuleConditions(props: {
   draft: RuleDraft;
   onChange: (next: RuleDraft) => void;
-  /** The accounts a bank line can be on, for the "account" test. */
+  /** The accounts a bank line can be on, to name the account in a condition a saved rule kept. */
   lineAccounts: readonly RuleOption[];
   providers?: readonly string[] | undefined;
   errors: Errors;

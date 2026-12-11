@@ -11,13 +11,14 @@ import {
   untrack,
   type JSX,
 } from "solid-js";
-import { buttonAttrs } from "../button";
+import { Button, buttonAttrs } from "../button";
 import { FieldError } from "../field";
 import { Check, ChevronDown, Plus } from "../icons";
 import { useUi } from "../locale";
 import { FloatingPortal } from "../portal";
 import { type AccountOption, groupedInOrder, matchAccounts, offeredAccounts } from "./accounts";
 import { guardLateRefocus } from "./late-refocus";
+import { ToneMarker } from "./tone-marker";
 
 export type { AccountOption } from "./accounts";
 
@@ -80,6 +81,11 @@ export interface AccountPickerProps {
   /** The box's place in the tab order: a row's controls are tab stops only on the row the keyboard is on. */
   tabIndex?: number | undefined;
   state?: "ready" | "loading" | "error" | undefined;
+  /** The name of the chosen account, as the screen saved it ("Office rent 6100"), for when that account is no
+   * longer in the list: the line under the box then names it. */
+  savedName?: string | undefined;
+  /** For `state="error"`: read the accounts again. The open list then offers Try again. */
+  onRetry?: (() => void) | undefined;
 }
 
 /** The one account picker for the whole application. A combobox that opens on a click, as every account
@@ -236,13 +242,24 @@ export function AccountPicker(props: AccountPickerProps): JSX.Element {
   // Nothing is said under an empty box unless the screen asks (the list leaves out what cannot be chosen), and
   // nothing under a chosen one: its code is in the box. A chosen account that is gone is always said.
   const hint = () =>
-    unavailable() ? m().unavailable(selected()) : selected() === "" ? (props.hint ?? "") : "";
+    unavailable()
+      ? m().unavailable(props.savedName)
+      : selected() === "" && props.state !== "error"
+        ? (props.hint ?? "")
+        : "";
+  /** What is wrong, under the box: the screen's words, or, when the accounts could not be read, the kit's. */
+  const fieldError = () => props.error ?? (props.state === "error" ? m().loadError : undefined);
   const dense = () => props.compact === true || props.quiet === true;
   const showHint = () => (!dense() || unavailable()) && hint() !== "";
   /** Where a chosen account sits in the chart, said to a screen reader and not shown: two accounts can share a
    * name, and the line under the box that used to tell them apart is gone. */
-  const chosenPath = () =>
-    selected() !== "" && !unavailable() ? current()?.path || undefined : undefined;
+  const chosenPath = () => {
+    const path = selected() !== "" && !unavailable() ? current()?.path : undefined;
+    return path ? m().inPath(path) : undefined;
+  };
+  /** The quiet line under an account in the list: where it sits, in words, and why it cannot be chosen. */
+  const pathLine = (item: AccountOption) =>
+    [item.path ? m().inPath(item.path) : "", item.reason ?? ""].filter(Boolean).join(". ");
 
   return (
     <Combobox.Root
@@ -262,7 +279,7 @@ export function AccountPicker(props: AccountPickerProps): JSX.Element {
       openOnClick
       positioning={{ strategy: "fixed", gutter: 6, flip: true, hideWhenDetached: true }}
       disabled={props.disabled ?? false}
-      invalid={Boolean(props.error)}
+      invalid={Boolean(fieldError())}
       value={selected() ? [selected()] : props.allLabel !== undefined ? [ALL] : []}
       // Ark would build option ids from the account ID itself; position-based ids stay valid however an
       // account is named.
@@ -326,7 +343,11 @@ export function AccountPicker(props: AccountPickerProps): JSX.Element {
             lateRefocus = guardLateRefocus(element, () => root);
           }}
           class="rt-input"
-          placeholder={props.placeholder ?? m().placeholder}
+          placeholder={
+            unavailable() && props.savedName
+              ? props.savedName
+              : (props.placeholder ?? m().placeholder)
+          }
           tabindex={props.tabIndex}
           onFocus={(event) => {
             if (props.quiet) event.currentTarget.select();
@@ -336,7 +357,7 @@ export function AccountPicker(props: AccountPickerProps): JSX.Element {
               chosenCode() ? `${id}-code` : undefined,
               chosenPath() ? `${id}-path` : undefined,
               showHint() ? `${id}-context` : undefined,
-              props.error ? `${id}-error` : undefined,
+              fieldError() ? `${id}-error` : undefined,
             ]
               .filter(Boolean)
               .join(" ") || undefined
@@ -372,12 +393,29 @@ export function AccountPicker(props: AccountPickerProps): JSX.Element {
         </Combobox.Trigger>
       </Combobox.Control>
       <Show when={showHint()}>
-        <p id={`${id}-context`} class="rt-hint">
+        {/* A saved account that is gone needs the person, so it is said in the attention tone with its mark. */}
+        <p id={`${id}-context`} class="rt-hint" data-tone={unavailable() ? "attention" : undefined}>
+          <Show when={unavailable()}>
+            <ToneMarker tone="attention" announce={false} />
+          </Show>
           {hint()}
         </p>
       </Show>
-      <Show when={props.error}>
-        <FieldError id={`${id}-error`}>{props.error}</FieldError>
+      <Show when={fieldError()}>
+        <FieldError id={`${id}-error`}>{fieldError()}</FieldError>
+      </Show>
+      {/* A failed read is said under the box with its way out, so no screen has to build its own; the open list
+          offers the same button, since it covers this one. */}
+      <Show when={props.state === "error" && props.onRetry}>
+        <div class="rt-account-retry">
+          <Button
+            label={m().retry}
+            variant="secondary"
+            size="sm"
+            disabled={props.disabled ?? false}
+            onClick={() => props.onRetry?.()}
+          />
+        </div>
       </Show>
       <Show when={open()}>
         <FloatingPortal>
@@ -395,6 +433,16 @@ export function AccountPicker(props: AccountPickerProps): JSX.Element {
                 <p class="rt-hint" role="status">
                   {status()}
                 </p>
+              </Show>
+              <Show when={props.state === "error" && props.onRetry}>
+                <div class="rt-account-retry">
+                  <Button
+                    label={m().retry}
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => props.onRetry?.()}
+                  />
+                </div>
               </Show>
               <Combobox.Content class="rt-account-list">
                 <Show when={allEntry()}>
@@ -433,8 +481,7 @@ export function AccountPicker(props: AccountPickerProps): JSX.Element {
                                 <span class="rt-account-code">{item.code}</span>
                               </Show>
                               <small id={optionId(item)} class="rt-account-path">
-                                {item.path}
-                                {item.reason ? `${item.path ? ", " : ""}${item.reason}` : ""}
+                                {pathLine(item)}
                               </small>
                             </div>
                             <Combobox.ItemIndicator>

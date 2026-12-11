@@ -16,8 +16,8 @@ export const homeWords = {
     unreadable: "The book could not be read.",
     retry: "Try again",
     /** A person who may not set the books up (an accountant, a member) comes to a workspace whose books are not set up yet. */
-    notSetUp: "The books are not set up yet",
-    notSetUpBody: "An owner of this business sets them up first. Once they have, they are here.",
+    notSetUp: "Your books are not set up yet",
+    notSetUpBody: "The owner sets them up. You will see them here once they do.",
   },
 
   /** A new book, with nothing in it yet: the one thing to do, and two quiet lines under it. */
@@ -53,11 +53,15 @@ export const homeWords = {
     checking: "Checking…",
     /** Every check was read and none found anything: the person's own work is done. */
     noneTitle: "All clear",
-    none: "Everything in your books is up to date. New items will show up here when they need a decision.",
+    none: "Nothing needs you right now.",
     /** A new book has nothing to check yet, and is not a list of warnings. */
     noneYetTitle: "Ready when you are",
     noneYet: "Connect a bank or card, or import a statement to get started.",
     more: (hidden: number): string => `${count(hidden, "more thing", "more things")} after these.`,
+    /** Opens the rows that did not fit, in place; and folds them back. */
+    showMore: (hidden: number): string => `Show ${hidden} more`,
+    showFewer: "Show fewer",
+    moreLabel: "More things that need you",
     /** A check that could not be read says so; it never reads as "nothing". */
     unread: (names: readonly string[]): string => {
       const joined =
@@ -132,9 +136,24 @@ export const homeWords = {
       overdueVerb: "Look at payouts",
     },
 
+    /** The bank feed a person runs themselves (SimpleFIN Bridge), said by what is wrong and what to do. */
     bankfeed: {
       attention: "Your bank connection needs attention.",
       verb: "Fix it",
+      reconnect: "SimpleFIN Bridge needs you to connect again.",
+      reconnectVerb: "Reconnect",
+      /** A bank asks the owner to sign in again at SimpleFIN Bridge: the settings page says which. */
+      signIn: "A bank needs you to sign in again at SimpleFIN Bridge.",
+      signInVerb: "See which",
+      gone: "SimpleFIN Bridge no longer lists one of your accounts.",
+      goneVerb: "See which",
+      noLinks: "Your connected accounts have no place in your books yet.",
+      noLinksVerb: "Choose accounts",
+      held: "Some bank transactions could not be read exactly.",
+      heldVerb: "Look at them",
+      stale: "Nothing has come in from your bank for a while.",
+      failed: "Your last bank sync failed.",
+      seeWhy: "See why",
     },
 
     /** Hosted bank connections: what exactly is waiting, and the one thing to do about it. */
@@ -194,6 +213,8 @@ export const homeWords = {
     in: (cash: boolean): string => (cash ? "Money in" : "Income"),
     out: (cash: boolean): string => (cash ? "Money out" : "Expenses"),
     netProfit: "Net profit",
+    /** The same figure when it is below zero: a loss is said as a loss, never as a negative profit. */
+    netLoss: "Net loss",
     yearToDate: "This year",
     cashNote: (accounts: number): string =>
       accounts === 1 ? "1 cash account" : `${accounts} cash accounts`,
@@ -215,8 +236,12 @@ export const homeWords = {
     out: (cash: boolean): string => (cash ? "Money out" : "Expenses"),
     /** In less out, for the month a person points at. */
     net: "Net",
-    yearSoFar: "This year so far",
-    profit: "Profit",
+    /** The line under the chart: the net of the months it draws, so it never disagrees with the bars. */
+    window: (months: number): string => `Last ${months} months`,
+    netProfit: "Net profit",
+    netLoss: "Net loss",
+    /** Under a month whose figures could not be read, so it never reads as a month with no money. */
+    notReadShort: "Not read",
     chartLabel: (cash: boolean, months: number): string =>
       `Bar chart of ${cash ? "money in and money out" : "income and expenses"} for each of the last ${months} months. Each month is a button with its figures, and the table after it has them all.`,
     /** A month's button, for assistive technology: "October 2026: Money in 1,628.46, Money out 2,718.00,

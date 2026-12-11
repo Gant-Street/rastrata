@@ -77,7 +77,8 @@ export function WorkspaceSwitcher(props: {
         <Portal>
           <ArkMenu.Positioner>
             <ArkMenu.Content class="rt-ws-panel rt-theme">
-              <ArkMenu.ItemGroup>
+              {/* Pick one: the businesses are radio items, so the open list says which is current. */}
+              <ArkMenu.RadioItemGroup value={props.currentId ?? ""}>
                 <ArkMenu.ItemGroupLabel class="rt-ws-heading">
                   {words.heading}
                 </ArkMenu.ItemGroupLabel>
@@ -89,8 +90,9 @@ export function WorkspaceSwitcher(props: {
                     {(item) => {
                       const active = () => item.id === props.currentId;
                       return (
-                        <ArkMenu.Item
+                        <ArkMenu.RadioItem
                           value={item.id}
+                          closeOnSelect
                           class="rt-ws-item"
                           data-active={active() ? "" : undefined}
                         >
@@ -105,12 +107,12 @@ export function WorkspaceSwitcher(props: {
                               <span class="rt-ws-item-note">{words.readOnly}</span>
                             </Show>
                           </span>
-                        </ArkMenu.Item>
+                        </ArkMenu.RadioItem>
                       );
                     }}
                   </For>
                 </Show>
-              </ArkMenu.ItemGroup>
+              </ArkMenu.RadioItemGroup>
               <ArkMenu.Separator class="rt-ws-separator" />
               <Show when={props.onCreate}>
                 <ArkMenu.Item value="__create__" class="rt-ws-item rt-ws-create">

@@ -308,7 +308,9 @@ test("the owner asks to watch Other expenses from the chart, and the chart says 
   const moreMenu = () => page.getByRole("button", { name: /^More actions for / });
   await openAccount(page, "Checking");
   await moreMenu().click();
-  await expect(page.getByRole("menuitem", { name: "Edit tags", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("menuitem", { name: "Cash flow section", exact: true }),
+  ).toBeVisible();
   await expect(watchItem).toHaveCount(0);
   await page.keyboard.press("Escape");
   await openAccount(page, "Sales");
@@ -455,7 +457,7 @@ test("the first five are moved: the plan is read before anything changes, then t
   const change = dialog(page);
   await expect(change).toBeVisible();
   await expect(change).toContainText(`Change the account of ${FIRST.length} transactions`);
-  await expect(change).toContainText("Nothing is edited or deleted.");
+  await expect(change).toContainText("Nothing is deleted.");
   // The account is chosen from the keyboard: the field has the cursor, typing finds the account.
   const account = change.getByRole("combobox", { name: /^Move to account/ });
   await expect(account).toBeFocused();
@@ -490,7 +492,7 @@ test("the first five are moved: the plan is read before anything changes, then t
   await expect(
     change.getByText(`${FIRST.length} transactions moved to Software and subscriptions.`),
   ).toBeVisible();
-  await expect(change.getByText("The old entries stay in your books")).toBeVisible();
+  await expect(change.getByText("A record of the old account stays in your books.")).toBeVisible();
   await shot(page, "change-account-done");
   await scanBoth(page, "Change account, done");
   await change.getByRole("button", { name: "Done" }).click();

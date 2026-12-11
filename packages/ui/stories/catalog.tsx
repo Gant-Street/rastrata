@@ -37,7 +37,7 @@ export function Catalog(props: {
       <header class="catalog-masthead">
         <Logo />
         <div class="catalog-masthead-end">
-          <span class="catalog-meta">Color code 02 · Workshop</span>
+          <span class="catalog-meta">Workshop</span>
           <ThemeToggle />
         </div>
       </header>
@@ -48,8 +48,8 @@ export function Catalog(props: {
       </div>
       {props.children}
       <footer class="catalog-footer">
-        <span>Rastrata UI · Working Edition</span>
-        <span>Deterministic review · Not connected to live books</span>
+        <span>Rastrata UI, working edition</span>
+        <span>Not connected to live books</span>
       </footer>
     </main>
   );

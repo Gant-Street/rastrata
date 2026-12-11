@@ -87,7 +87,7 @@ test("a connection that needs attention says so on its account; Stripe says its 
 }) => {
   await page.goto(story("connections"));
   const broken = tile(page, "Rho business checking");
-  await expect(broken).toContainText("The connection needs attention");
+  await expect(broken).toContainText("The last sync from Example Bank did not finish.");
   await expect(broken).toHaveAttribute("data-attention", "");
   // Fixing it is one row of "Needs you": the cell's link is still the account.
   await expect(broken.getByRole("link")).toHaveCount(1);

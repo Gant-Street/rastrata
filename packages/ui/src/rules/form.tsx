@@ -1,4 +1,4 @@
-import { createUniqueId, For, Show, type JSX } from "solid-js";
+import { createSignal, createUniqueId, For, Show, type JSX } from "solid-js";
 import { CheckField } from "../accounting-controls";
 import { Button } from "../button";
 import { ErrorSummary, type FormError } from "../error-summary";
@@ -80,6 +80,8 @@ function Scope(props: {
  * to the control each is about; every answer that was valid stays where it was typed. */
 export function RuleForm(props: {
   mode: "new" | "edit";
+  /** The page's title where it is not "New rule" or "Edit rule": a deleted rule is titled by its name. */
+  title?: string | undefined;
   draft: RuleDraft;
   onChange: (next: RuleDraft) => void;
   /** Problems by where they sit in the rule ("conditions[0].value", "action.accountId"). */
@@ -95,12 +97,21 @@ export function RuleForm(props: {
   lineAccounts: readonly RuleOption[];
   /** Allowed source providers for the "source" condition dropdown. */
   providers?: readonly string[] | undefined;
-  split: { amount: string; onAmount: (value: string) => void; preview: RuleSplitPreview | null };
+  split: {
+    amount: string;
+    onAmount: (value: string) => void;
+    preview: RuleSplitPreview | null;
+    /** What the percentages still leave ("10"), or how far over they go ("-5"), while no part takes the rest. */
+    left?: string | undefined;
+  };
   narrationExample?: string | undefined;
   /** Notices that belong above the form: started from an Inbox line, a lost reply, a conflict. */
   banner?: JSX.Element;
   /** The live check of the rule. */
   aside?: JSX.Element;
+  /** What the live check found, in one line ("Catches 14 transactions…"). Where the check sits below the form
+   * (a phone), it is said under the conditions with a way down to it. */
+  catches?: string | undefined;
   /** Beside the title: the way back to the list, so no state of the editor (a retired rule that cannot be
    * saved included) is a dead end. */
   headerActions?: JSX.Element;
@@ -112,7 +123,10 @@ export function RuleForm(props: {
   onDelete?: (() => void) | undefined;
 }) {
   const titleId = createUniqueId();
+  const asideId = `${titleId}-check`;
   const busy = () => (props.saving ?? false) || (props.locked ?? false);
+  /** The note waits behind its button until there is one, or the person asks for it. */
+  const [noting, setNoting] = createSignal(false);
   return (
     <form
       class="rt-rules-form"
@@ -125,7 +139,7 @@ export function RuleForm(props: {
     >
       <PageHeader
         titleId={titleId}
-        title={props.mode === "new" ? words.editorNewTitle : words.editorEditTitle}
+        title={props.title ?? (props.mode === "new" ? words.editorNewTitle : words.editorEditTitle)}
         actions={props.headerActions}
       />
       {props.banner}
@@ -133,39 +147,9 @@ export function RuleForm(props: {
         <ErrorSummary errors={props.summary} attempt={props.attempt} title={words.summaryTitle} />
       </Show>
       <div class="rt-rules-editor">
+        {/* What the rule does comes first, in the order a person thinks it: when, then what, where. Its name
+            comes last, filled in from what it does on a new rule, so nobody has to invent one first. */}
         <div class="rt-rules-editor-main">
-          <section class="rt-rules-section" aria-label={words.nameTitle}>
-            <TextField
-              id={fieldId("name")}
-              label={words.name}
-              required
-              maxlength={120}
-              autocomplete="off"
-              value={props.draft.name}
-              disabled={busy()}
-              {...(props.errors.name ? { error: props.errors.name } : {})}
-              onInput={(event) =>
-                props.onChange({ ...props.draft, name: event.currentTarget.value })
-              }
-            />
-            <TextArea
-              id={fieldId("note")}
-              label={words.note}
-              maxlength={500}
-              value={props.draft.note}
-              disabled={busy()}
-              {...(props.errors.note ? { error: props.errors.note } : {})}
-              onInput={(event) =>
-                props.onChange({ ...props.draft, note: event.currentTarget.value })
-              }
-            />
-            <CheckField
-              label={words.enabled}
-              checked={props.draft.enabled}
-              disabled={busy()}
-              onChange={(enabled) => props.onChange({ ...props.draft, enabled })}
-            />
-          </section>
           <RuleConditions
             draft={props.draft}
             onChange={props.onChange}
@@ -174,13 +158,22 @@ export function RuleForm(props: {
             errors={props.errors}
             disabled={busy()}
           />
-          <Scope
-            draft={props.draft}
-            onChange={props.onChange}
-            accounts={props.lineAccounts}
-            errors={props.errors}
-            disabled={busy()}
-          />
+          <Show when={props.aside && props.catches}>
+            {/* Not a live region: the check below already announces what it found. */}
+            <p class="rt-rules-catches">
+              <span>{props.catches}</span>{" "}
+              <Button
+                variant="quiet"
+                size="sm"
+                label={words.seeMatches}
+                onClick={() => {
+                  const check = document.getElementById(asideId);
+                  check?.scrollIntoView({ block: "start" });
+                  check?.focus({ preventScroll: true });
+                }}
+              />
+            </p>
+          </Show>
           <RuleAction
             draft={props.draft}
             onChange={props.onChange}
@@ -191,9 +184,75 @@ export function RuleForm(props: {
             split={props.split}
             narrationExample={props.narrationExample}
           />
+          <Scope
+            draft={props.draft}
+            onChange={props.onChange}
+            accounts={props.lineAccounts}
+            errors={props.errors}
+            disabled={busy()}
+          />
+          <section class="rt-rules-section" aria-label={words.nameTitle}>
+            <TextField
+              id={fieldId("name")}
+              label={words.name}
+              required
+              maxlength={120}
+              autocomplete="off"
+              {...(props.mode === "new" ? { hint: words.nameHint } : {})}
+              value={props.draft.name}
+              disabled={busy()}
+              {...(props.errors.name ? { error: props.errors.name } : {})}
+              onInput={(event) =>
+                props.onChange({ ...props.draft, name: event.currentTarget.value })
+              }
+            />
+            <Show
+              when={noting() || props.draft.note !== "" || props.errors.note}
+              fallback={
+                <div>
+                  <Button
+                    variant="quiet"
+                    size="sm"
+                    label={words.addNote}
+                    disabled={busy()}
+                    onClick={() => {
+                      setNoting(true);
+                      queueMicrotask(() => document.getElementById(fieldId("note"))?.focus());
+                    }}
+                  />
+                </div>
+              }
+            >
+              <TextArea
+                id={fieldId("note")}
+                label={words.note}
+                maxlength={500}
+                value={props.draft.note}
+                disabled={busy()}
+                {...(props.errors.note ? { error: props.errors.note } : {})}
+                onInput={(event) =>
+                  props.onChange({ ...props.draft, note: event.currentTarget.value })
+                }
+              />
+            </Show>
+            {/* A new rule starts on; the switch is for a rule that exists. */}
+            <Show when={props.mode === "edit"}>
+              <CheckField
+                label={words.enabled}
+                checked={props.draft.enabled}
+                disabled={busy()}
+                onChange={(enabled) => props.onChange({ ...props.draft, enabled })}
+              />
+            </Show>
+          </section>
         </div>
         <Show when={props.aside}>
-          <aside class="rt-rules-editor-aside" aria-label={words.previewTitle}>
+          <aside
+            id={asideId}
+            tabindex="-1"
+            class="rt-rules-editor-aside"
+            aria-label={words.previewTitle}
+          >
             {props.aside}
           </aside>
         </Show>

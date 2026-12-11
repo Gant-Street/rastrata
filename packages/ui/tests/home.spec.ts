@@ -142,11 +142,15 @@ test("a failure has its own marker and says so in words", async ({ page }) => {
   await expect(first).toContainText("2 Stripe payouts do not add up.");
 });
 
-test("five rows is the most, and what does not fit is counted and said", async ({ page }) => {
+test("five rows is the most, and what does not fit opens in place", async ({ page }) => {
   await page.goto(needs("more-than-fit"));
   await expect(page.getByRole("listitem")).toHaveCount(5);
   await expect(page.locator(".rt-needs-count")).toHaveText("7");
-  await expect(page.getByText("2 more things after these.")).toBeVisible();
+  await page.getByRole("button", { name: "Show 2 more" }).click();
+  await expect(page.getByRole("listitem")).toHaveCount(7);
+  await expect(page.getByText("1 agent stops working within 14 days.")).toBeVisible();
+  await page.getByRole("button", { name: "Show fewer" }).click();
+  await expect(page.getByRole("listitem")).toHaveCount(5);
 });
 
 test("nothing to do is said once every check was read; a new book says nothing needs it yet; reading says checking", async ({
@@ -154,7 +158,7 @@ test("nothing to do is said once every check was read; a new book says nothing n
 }) => {
   await page.goto(needs("nothing-needs-you"));
   await expect(page.getByText("All clear")).toBeVisible();
-  await expect(page.getByText("Everything in your books is up to date.")).toBeVisible();
+  await expect(page.getByText("Nothing needs you right now.")).toBeVisible();
   await expect(page.locator(".rt-needs-count")).toHaveCount(0);
   await page.goto(needs("new-book"));
   await expect(page.getByText("Ready when you are")).toBeVisible();
@@ -205,8 +209,8 @@ test("six months are drawn as two bars a month, to a scale whose top is an easy 
 }) => {
   await page.goto(money("six-months"));
   await expect(page.getByRole("heading", { name: "Money in and out" })).toBeVisible();
-  // The axis names the months: nothing else says how many there are.
-  await expect(page.getByText("Last 6 months")).toHaveCount(0);
+  // The line under the chart says the months its net covers, once.
+  await expect(page.getByText("Last 6 months")).toHaveCount(1);
   const chart = page.getByRole("figure", { name: /Bar chart of money in and money out/ });
   await expect(chart).toBeVisible();
   await expect(chart.locator(".rt-inout-col")).toHaveCount(6);
@@ -257,12 +261,10 @@ test("the same figures are a table for a screen reader, and each month is an acc
   await expect(page.locator(".rt-inout-chart").getByRole("button")).toHaveCount(6);
 });
 
-test("hovering a month opens its readout card without moving the year's profit line below", async ({
-  page,
-}) => {
+test("hovering a month opens its readout card without moving the line below", async ({ page }) => {
   await page.goto(money("six-months"));
   const facts = page.locator(".rt-inout-facts");
-  await expect(facts).toHaveText(/^This year so far\s*Profit 3,278\.41$/);
+  await expect(facts).toHaveText(/^Last 6 months\s*Net profit 21,301\.41$/);
   await expect(facts.locator("dt")).toHaveCount(1);
   const before = await facts.boundingBox();
   await page.locator(".rt-inout-col").nth(2).hover();
@@ -271,7 +273,7 @@ test("hovering a month opens its readout card without moving the year's profit l
   await expect(readout).toContainText("July 2026");
   await expect(readout).toContainText("5,200.00");
   await expect(readout).toContainText("4,870.20");
-  // The year's profit line stays in place underneath.
+  // The line under the chart stays in place.
   expect(await facts.boundingBox()).toEqual(before);
   await page.mouse.move(0, 0);
   await expect(readout).toBeHidden();
@@ -287,7 +289,7 @@ test("a tap opens a month's readout card and keeps it open; a second tap closes 
   const page = await context.newPage();
   await page.goto(money("at-phone-width"));
   const facts = page.locator(".rt-inout-facts");
-  await expect(facts).toContainText("This year so far");
+  await expect(facts).toContainText("Last 6 months");
   const column = page.locator(".rt-inout-col").nth(4);
   const readout = page.locator(".rt-inout-readout");
   await column.tap();
@@ -334,7 +336,8 @@ test("nothing recorded is one sentence, not an empty plot; reading and failing s
 
 test("a loss keeps its sign, and seven-figure months do not widen the page", async ({ page }) => {
   await page.goto(money("a-loss-so-far"));
-  await expect(page.locator(".rt-inout-facts")).toContainText("Profit −1,204.55");
+  // A loss is said as a loss, over the same months as the bars.
+  await expect(page.locator(".rt-inout-facts")).toHaveText(/^Last 6 months\s*Net loss 21,301\.41$/);
   await page.goto(money("big-numbers"));
   expect(await fits(page)).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });

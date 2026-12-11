@@ -23,7 +23,7 @@ export function BookFacts(props: {
   return (
     <section class="rt-settings-block" aria-label={props.label}>
       <Show when={props.title || props.hint}>
-        <div class="rt-settings-head">
+        <div class="rt-settings-head rt-settings-head--stacked">
           <Show when={props.title}>{(title) => <h2 class="rt-settings-label">{title()}</h2>}</Show>
           <Show when={props.hint}>{(hint) => <p class="rt-settings-sub">{hint()}</p>}</Show>
         </div>

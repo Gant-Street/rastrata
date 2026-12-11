@@ -107,6 +107,36 @@ with the same number of days immediately before it; the previous-year comparison
 twelve months and keeps an end-of-month end at the end of that month (February 29 against February
 28). A comparison that would start before the calendar is a warning, never a column of zeros.
 
+## Cost of goods sold
+
+The profit and loss sets out cost of goods sold the way QuickBooks Online and Xero do: Income, Cost of goods
+sold, Gross profit, the gains, Expenses, Net income. Which accounts count is read from what the book already
+keeps, not from a new field: an expense account whose tax line, in force on the report's end date, is a cost of
+goods sold line (Schedule C Part III, lines 36 to 39; Form 1125-A, lines 2 to 5; the cost of goods sold line of
+Form 1120-S or Form 1065). The chart templates put their cost of goods sold accounts on those lines, a person
+changes one with the account's tax line, and an account with no tax line is never guessed to be one. Reading
+the line on the end date means a report for a past date groups its lines as the book did then.
+
+The group shows only when one of its accounts has an amount in the period or the comparison period. Its rows
+then carry `group: "costOfGoodsSold"`, and three totals are added: `costOfGoodsSold`, `grossProfit` (total
+income less cost of goods sold) and `operatingExpenses` (every expense less cost of goods sold). The `expense`
+total is still every expense account, so no existing figure changes what it means and net income is the same to
+the cent; the compiler checks that gross profit, plus gains, less the other expenses is net income, and refuses
+the report if it is not. With no amount in the group, the statement is byte for byte what it was. Tax lines
+are product metadata, not the kernel's, so the report carries the `tagsRevision` it read them at, and naming it
+reproduces the grouping. A close and the year-end checks read the statement without the tags; they look only
+at the figures, which are the same either way.
+
+The combined statement across businesses follows the same rule. When one business's cost of goods sold has
+an amount in the dates, it reads Income, Cost of goods sold, Gross profit, Gains, Expenses, Net income for each
+business, the eliminations and the group, so gross profit is income less cost of goods sold there too and the
+gains come after it. Without cost of goods sold, the gains stay inside Income, as they always have on that
+statement.
+
+A generic chart's "Cost of goods sold" account has no tax line, and an account brought in from Xero gets one
+only when the move-in worksheet's suggestion is accepted. Those accounts stay under Expenses until a cost of
+goods sold tax line is chosen for them.
+
 ## Shares of income
 
 Asked for with `share: "income"`, every row and total of the profit and loss also carries its share of the

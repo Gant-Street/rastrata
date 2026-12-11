@@ -199,7 +199,9 @@ const update = async (
   };
   const definition = toDefinition(wire.rule);
   const chart = await readChart(service);
-  assertUsable(definition, chart);
+  // An account condition the saved rule holds may stay as it is; none may be added or changed. The
+  // revision check below makes sure the rule checked against is the one replaced.
+  assertUsable(definition, chart, readRule(service.store, wire.ruleId));
   return service.retainRequest(operationId, "rules.update", input, () => {
     const current = activeRule(service, wire.ruleId);
     if (current.revision !== wire.expectedRevision) throw staleRule(current, wire.expectedRevision);
@@ -342,7 +344,12 @@ const test = async (input: Record<string, unknown>, { service }: SliceContext) =
   const to = wire.asOf ?? state.today();
   const days = wire.days ?? 90;
   const from = addDays(to, -(days - 1));
-  const problems = validateRule(definition, ledger.chart);
+  // A draft of a saved rule may keep the account conditions that rule holds; a new one has none.
+  const problems = validateRule(
+    definition,
+    ledger.chart,
+    candidateId !== null ? readRule(service.store, candidateId) : null,
+  );
   const blocked = problems.some((problem) =>
     STRUCTURAL.some((field) => problem.path === field || problem.path.startsWith(`${field}[`)),
   );

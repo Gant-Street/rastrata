@@ -30,6 +30,9 @@ export function EntryReview(props: {
   captionRef?: ((element: HTMLElement) => void) | undefined;
 }) {
   const caption = () => props.title ?? words.entryCaption(props.entry.date);
+  /** A heading of amounts says their unit, as every money column does. */
+  const inUnit = (heading: string) =>
+    props.entry.currency ? `${heading}, ${props.entry.currency}` : heading;
   return (
     <div class="rt-shadow-entry">
       <Show
@@ -45,10 +48,10 @@ export function EntryReview(props: {
               <tr>
                 <th scope="col">{words.account}</th>
                 <th scope="col" class="amount">
-                  {words.debit}
+                  {inUnit(words.debit)}
                 </th>
                 <th scope="col" class="amount">
-                  {words.credit}
+                  {inUnit(words.credit)}
                 </th>
               </tr>
             </thead>

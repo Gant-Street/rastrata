@@ -184,6 +184,7 @@ describe("the Inbox's list", () => {
       { minAmount: "5.00", maxAmount: "20.00" },
       { direction: "out", covered: false, status: ["new"] },
       { exclusion: "manual" },
+      { suggestedBy: "rule_or_match", status: ["proposed"] },
     ] as InboxFilter[]) {
       expect(countFromDays(store, filter), JSON.stringify(filter)).toBeNull();
       expect(findLines(store, filter, "date_desc", 1, 50), JSON.stringify(filter)).toEqual({

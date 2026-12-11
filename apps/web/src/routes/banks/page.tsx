@@ -15,7 +15,7 @@ import {
   PageSkeleton,
   SelectField,
 } from "@rastrata/ui";
-import { formatDate, formatInstant } from "@rastrata/ui/format";
+import { formatDate, formatFiguresInText, formatInstant } from "@rastrata/ui/format";
 import {
   type Accessor,
   createMemo,
@@ -274,6 +274,17 @@ function groupsOf(
                 }
               : null,
           balance: tile?.bookBalance ?? null,
+          // What the bank says it holds now, under the books' figure, only when the two differ: as the Home tiles say it.
+          reported:
+            tile &&
+            (tile.statementSource ?? "feed") === "feed" &&
+            tile.statementBalance !== undefined &&
+            tile.statementBalance !== tile.bookBalance
+              ? {
+                  label: tile.kind === "card" ? bankWords.cardSays : bankWords.bankSays,
+                  amount: tile.statementBalance,
+                }
+              : null,
           ...(row.canBook && !row.carryOn && (row.candidates.length > 0 || row.suggested !== "")
             ? {
                 choose: {
@@ -307,20 +318,27 @@ function groupsOf(
       institution,
       dateline: last
         ? (stopped ? bankWords.lastUpdated : bankWords.updated)(formatInstant(last))
-        : rows.some((row) => row.booking !== null && row.state === "active")
+        : rows.some((row) => row.booking !== null && row.state === "active") &&
+            // Waiting is said only while nothing has come in for any of its accounts, by any way.
+            !accounts.some((account) => (account.review?.count ?? 0) > 0) &&
+            !rows.some(
+              (row) =>
+                tiles.find((item) => item.accountId === row.ledgerAccountId)?.imported === true,
+            )
           ? bankWords.waiting
           : null,
       ...(canSync ? { onSync: act.sync, syncing: act.syncing } : {}),
-      ...(stopped
+      // Only an owner can sign in to the bank again: anyone else is told so in grey, and nothing turns orange for them.
+      ...(stopped?.canReconnect
         ? {
             attention: {
               text: bankWords.signInAgain,
-              ...(stopped.canReconnect
-                ? { action: { label: bankWords.signIn(institution), onSelect: act.reconnect } }
-                : {}),
+              action: { label: bankWords.signIn(institution), onSelect: act.reconnect },
             },
           }
-        : {}),
+        : stopped
+          ? { note: bankWords.ownerSignIn(institution) }
+          : {}),
       accounts,
     };
   });
@@ -393,7 +411,7 @@ function Ready(props: {
       </Show>
       <Show when={view().notes.length > 0}>
         <Notice title={words.notes} tone="info">
-          <For each={view().notes}>{(note) => <p>{note}</p>}</For>
+          <For each={view().notes}>{(note) => <p>{formatFiguresInText(note)}</p>}</For>
         </Notice>
       </Show>
 

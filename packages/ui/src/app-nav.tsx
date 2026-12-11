@@ -79,6 +79,11 @@ export function AppNav(props: {
   words?: Partial<AppNavWords> | undefined;
   /** Start with a list open (stories and tests). */
   defaultOpen?: Exclude<Open, null>;
+  /** The business whose books these are, in full: the first line of the phone's Menu, because the header
+   * has room for only part of it there. */
+  business?: string | undefined;
+  /** The books are being set up: only Help is offered, as its icon, on every screen. */
+  setup?: boolean | undefined;
 }): JSX.Element {
   const words = (): AppNavWords => ({ ...shellWords.header, ...props.words });
   const [open, setOpen] = createSignal<Open>(props.defaultOpen ?? null);
@@ -113,10 +118,16 @@ export function AppNav(props: {
     },
   });
 
-  const link = (entry: NavLinkEntry, extra = "", part?: PartProps): JSX.Element => {
+  const link = (
+    entry: NavLinkEntry,
+    extra = "",
+    part?: PartProps,
+    lead?: JSX.Element,
+  ): JSX.Element => {
     // Drawn once; the label and the count read the entry as the page changes.
     const children = (
       <>
+        {lead}
         {entry.label}
         <Show when={(entry.count ?? 0) > 0}>
           {/* A space, so a screen reader says "Transactions 8" and not "Transactions8". */}{" "}
@@ -193,10 +204,16 @@ export function AppNav(props: {
   };
 
   /** One thing "+ New" starts, in the phone's list: a link to where it happens, or a button that opens
-   * its dialog. */
+   * its dialog. It starts with the plus of the "+ New" button, so making a thing never reads as going to a
+   * place ("Account or category" under "Accounts"). */
   const action = (entry: NavActionEntry): JSX.Element =>
     entry.href !== undefined ? (
-      link({ path: entry.href, label: entry.label }, "rt-appnav-action")
+      link(
+        { path: entry.href, label: entry.label },
+        "rt-appnav-action",
+        undefined,
+        <Plus class="rt-appnav-action-icon" aria-hidden="true" />,
+      )
     ) : (
       <button
         type="button"
@@ -206,9 +223,13 @@ export function AppNav(props: {
           props.onAction?.(entry.id);
         }}
       >
+        <Plus class="rt-appnav-action-icon" aria-hidden="true" />
         {entry.label}
       </button>
     );
+
+  /** What waits in every place together: the phone's Menu button says it, as the bar does beside each. */
+  const waiting = (): number => props.sections.reduce((sum, entry) => sum + (entry.count ?? 0), 0);
 
   /** The same thing as an item of the menu. */
   const menuItem = (entry: NavActionEntry): JSX.Element => {
@@ -247,6 +268,18 @@ export function AppNav(props: {
       </Show>
     </button>
   );
+
+  // While the books are set up there are no places yet: Help is the one thing offered.
+  if (props.setup)
+    return (
+      <nav class="rt-appnav" data-setup="" aria-label={words().navigation}>
+        <Show when={props.helpHref}>
+          <div class="rt-appnav-icons">
+            {iconLink(help, () => words().help, <CircleHelp aria-hidden="true" />)}
+          </div>
+        </Show>
+      </nav>
+    );
 
   return (
     <nav class="rt-appnav" aria-label={words().navigation}>
@@ -316,15 +349,26 @@ export function AppNav(props: {
           open={open() === "menu"}
           onOpenChange={(detail) => changed("menu", detail.open)}
         >
-          <Popover.Trigger class="rt-appnav-toggle">
+          {/* The icon alone: on a phone the room goes to the business's name, and the button keeps its name. */}
+          <Popover.Trigger
+            class="rt-appnav-toggle"
+            aria-label={waiting() > 0 ? `${words().menu} ${formatCount(waiting())}` : words().menu}
+          >
             <Show when={open() === "menu"} fallback={<Menu aria-hidden="true" />}>
               <X aria-hidden="true" />
             </Show>
-            {words().menu}
+            <Show when={waiting() > 0}>
+              <span class="rt-appnav-count" aria-hidden="true">
+                {formatCount(waiting())}
+              </span>
+            </Show>
           </Popover.Trigger>
           <Portal>
             <Popover.Positioner>
               <Popover.Content class="rt-appnav-sheet rt-appnav-panel" aria-label={words().menu}>
+                <Show when={props.business}>
+                  {(name) => <p class="rt-appnav-business">{name()}</p>}
+                </Show>
                 {searchButton("rt-appnav-sheet-search", () => setOpen(null))}
                 <ul>
                   <Index each={props.sections}>{(entry) => <li>{link(live(entry))}</li>}</Index>

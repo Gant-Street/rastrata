@@ -29,9 +29,11 @@ import {
   postingId,
   semanticVersion,
 } from "@rastrata/kernel";
+import type { AccountTagMap } from "../../account-tags.ts";
 import { ApplicationError } from "../../errors.ts";
 import { formatMoney, parseMoney } from "../../money.ts";
 import { compileCoreReports } from "../../reports.ts";
+import { costOfGoodsSoldAccounts } from "../../reports/statements.ts";
 
 export interface SourceAccountSnapshot {
   readonly id: string;
@@ -41,6 +43,9 @@ export interface SourceAccountSnapshot {
   readonly periodSigned: string;
   readonly cumulativeSigned: string;
   readonly samplePostingId: string | null;
+  /** An expense account on a cost of goods sold tax line on `asOf`, which the consolidated profit and loss
+   * shows under Cost of goods sold, as the business's own does. Absent is false. */
+  readonly costOfGoodsSold?: boolean;
 }
 
 export interface SourceSnapshot {
@@ -82,6 +87,12 @@ export interface AccountOverrideInput {
 }
 
 type Classification = "asset" | "liability" | "equity" | "income" | "expense";
+/** Where a row sits in a consolidated statement: its classification, or, on a profit and loss that shows
+ * cost of goods sold, that group or the gains (which then sit after gross profit, as on a business's own
+ * statement, rather than inside income). */
+type Section = Classification | "costOfGoodsSold" | "gain";
+
+const isGainRole = (role: string): boolean => role === "gain" || role === "unrealizedGain";
 
 function roleToClassification(role: string): Classification {
   if (role === "asset") return "asset";
@@ -125,7 +136,8 @@ function decimalToCents(value: {
   return value.coefficient / 10n ** BigInt(-diff);
 }
 
-/** Extract a pinned, balanced consolidation snapshot from one book's verified state. */
+/** Extract a pinned, balanced consolidation snapshot from one book's verified state. With the book's
+ * account tags, an expense account on a cost of goods sold tax line on `asOf` is marked as one. */
 export function buildSourceSnapshot(
   state: BookState,
   input: {
@@ -134,8 +146,21 @@ export function buildSourceSnapshot(
     readonly workspaceId: string;
     readonly name: string;
   },
+  tags?: AccountTagMap,
 ): SourceSnapshot {
   const periodReport = compileCoreReports(state, input.asOf, { from: input.from });
+  const costOfGoods = tags
+    ? costOfGoodsSoldAccounts(
+        state.admissionSnapshot.accounts.map((account) => ({
+          id: account.id as string,
+          code: account.code,
+          name: account.name,
+          role: account.role,
+        })),
+        tags,
+        input.asOf,
+      )
+    : new Set<string>();
 
   // Exact cumulative signed balance (<= asOf) and period activity ([from, asOf]) per account
   // in kernel sign convention (debit positive, credit negative), plus sample posting ID.
@@ -172,6 +197,7 @@ export function buildSourceSnapshot(
       periodSigned: formatMoney(per),
       cumulativeSigned: formatMoney(cum),
       samplePostingId: samplePostingByAccount.get(acc.id as string) ?? null,
+      ...(costOfGoods.has(acc.id as string) ? { costOfGoodsSold: true } : {}),
     };
   });
 
@@ -210,6 +236,7 @@ function normalizeName(name: string): string {
 function buildUnifiedMapping(
   sources: readonly SourceSnapshot[],
   overrides: readonly AccountOverrideInput[],
+  sectionOf: (account: SourceAccountSnapshot) => Section,
 ) {
   const overrideMap = new Map<string, AccountOverrideInput>();
   for (const ov of overrides) {
@@ -221,7 +248,7 @@ function buildUnifiedMapping(
 
   for (const source of sources) {
     for (const acc of source.accounts) {
-      const cls = roleToClassification(acc.role);
+      const cls = sectionOf(acc);
       const ov = overrideMap.get(`${source.workspaceId}::${acc.code}`);
       const targetCode = ov?.targetCode ?? acc.code;
       const targetName = ov?.targetName ?? acc.name;
@@ -424,7 +451,29 @@ export function compileConsolidatedStatements(
   const targetBook = bookId("consolidation-target-book");
   const validFrom = instant("2000-01-01T00:00:00Z");
   const membersByWorkspace = new Map((input.members ?? []).map((m) => [m.workspaceId, m]));
-  const { sourceToUnified } = buildUnifiedMapping(input.sources, input.accountOverrides ?? []);
+  // Cost of goods sold is its own group only when one of its accounts has an amount in the period, as on a
+  // business's own profit and loss. The gains then come out of income into a group of their own after the
+  // gross profit, so gross profit means what it means on one business's statement: income less cost of goods
+  // sold. Otherwise every account sits where it always did, and so does every figure the kernel compiles.
+  const costOfGoodsActive = input.sources.some((source) =>
+    source.accounts.some(
+      (acc) =>
+        acc.costOfGoodsSold === true &&
+        roleToClassification(acc.role) === "expense" &&
+        parseMoney(acc.periodSigned) !== 0n,
+    ),
+  );
+  const sectionOf = (acc: SourceAccountSnapshot): Section => {
+    const cls = roleToClassification(acc.role);
+    if (!costOfGoodsActive) return cls;
+    if (cls === "expense" && acc.costOfGoodsSold === true) return "costOfGoodsSold";
+    return isGainRole(acc.role) ? "gain" : cls;
+  };
+  const { sourceToUnified } = buildUnifiedMapping(
+    input.sources,
+    input.accountOverrides ?? [],
+    sectionOf,
+  );
 
   // Build entity metadata & account lookup per source.
   const sourcesById = new Map(input.sources.map((s) => [s.workspaceId, s]));
@@ -802,10 +851,12 @@ export function compileConsolidatedStatements(
     );
   }
 
-  // Helper to assemble a statement section with per-entity columns, eliminations, and kernel totals.
+  // Helper to assemble a statement section with per-entity columns, eliminations, and kernel totals. A
+  // profit and loss section is a section of the statement (cost of goods sold apart from the expenses); a
+  // balance sheet one is a classification (every expense, for the earnings it rolls into equity).
   function buildSection(
     label: string,
-    targetClassification: Classification,
+    targetClassification: Section,
     mode: "profitLoss" | "balanceSheet",
   ) {
     const unifiedAccounts = new Map<string, UnifiedAccount>();
@@ -820,7 +871,8 @@ export function compileConsolidatedStatements(
           : parseOwnershipShare(member?.ownershipPercent);
 
       for (const acc of source.accounts) {
-        if (roleToClassification(acc.role) !== targetClassification) continue;
+        const placed = mode === "profitLoss" ? sectionOf(acc) : roleToClassification(acc.role);
+        if (placed !== targetClassification) continue;
         const unified = sourceToUnified.get(`${source.workspaceId}::${acc.id}`);
         if (!unified) continue;
         const tid = unified.targetAccountId as string;
@@ -841,7 +893,8 @@ export function compileConsolidatedStatements(
     const flip =
       targetClassification === "liability" ||
       targetClassification === "equity" ||
-      targetClassification === "income";
+      targetClassification === "income" ||
+      targetClassification === "gain";
     const toDisplay = (signedCents: bigint) => (flip ? -signedCents : signedCents);
 
     const rows = [...unifiedAccounts.values()]
@@ -895,22 +948,54 @@ export function compileConsolidatedStatements(
     };
   }
 
-  // Profit & Loss sections
+  // Profit & Loss sections: income, cost of goods sold and the gross profit it leaves, then the gains (when
+  // cost of goods sold is active and a gain has an amount), then the expenses. Net income is income less cost
+  // of goods sold, plus gains, less expenses: the same figure as income (gains included) less every expense.
   const plIncome = buildSection("Income", "income", "profitLoss");
+  const plCostOfGoods = costOfGoodsActive
+    ? buildSection("Cost of goods sold", "costOfGoodsSold", "profitLoss")
+    : undefined;
+  const plGainsSection = costOfGoodsActive
+    ? buildSection("Gains", "gain", "profitLoss")
+    : undefined;
+  const plGains = plGainsSection && plGainsSection.rows.length > 0 ? plGainsSection : undefined;
   const plExpenses = buildSection("Expenses", "expense", "profitLoss");
-  const netIncomeByEntity = input.sources.map((s) => {
-    const inc = parseMoney(
-      plIncome.byEntityTotal.find((e) => e.workspaceId === s.workspaceId)?.amount ?? "0.00",
-    );
-    const exp = parseMoney(
-      plExpenses.byEntityTotal.find((e) => e.workspaceId === s.workspaceId)?.amount ?? "0.00",
-    );
-    return { workspaceId: s.workspaceId, name: s.name, amount: formatMoney(inc - exp) };
-  });
+  const entityTotal = (
+    section:
+      | { readonly byEntityTotal: readonly { workspaceId: string; amount: string }[] }
+      | undefined,
+    workspaceId: string,
+  ): bigint =>
+    parseMoney(section?.byEntityTotal.find((e) => e.workspaceId === workspaceId)?.amount ?? "0.00");
+  const grossProfitByEntity = input.sources.map((s) => ({
+    workspaceId: s.workspaceId,
+    name: s.name,
+    amount: formatMoney(
+      entityTotal(plIncome, s.workspaceId) - entityTotal(plCostOfGoods, s.workspaceId),
+    ),
+  }));
+  const grossProfitElimCents =
+    parseMoney(plIncome.eliminationTotal) - parseMoney(plCostOfGoods?.eliminationTotal ?? "0.00");
+  const grossProfitConsolidatedCents =
+    parseMoney(plIncome.consolidatedTotal) - parseMoney(plCostOfGoods?.consolidatedTotal ?? "0.00");
+  const netIncomeByEntity = input.sources.map((s) => ({
+    workspaceId: s.workspaceId,
+    name: s.name,
+    amount: formatMoney(
+      entityTotal(plIncome, s.workspaceId) -
+        entityTotal(plCostOfGoods, s.workspaceId) +
+        entityTotal(plGains, s.workspaceId) -
+        entityTotal(plExpenses, s.workspaceId),
+    ),
+  }));
   const netIncomeElimCents =
-    parseMoney(plIncome.eliminationTotal) - parseMoney(plExpenses.eliminationTotal);
+    grossProfitElimCents +
+    parseMoney(plGains?.eliminationTotal ?? "0.00") -
+    parseMoney(plExpenses.eliminationTotal);
   const netIncomeConsolidatedCents =
-    parseMoney(plIncome.consolidatedTotal) - parseMoney(plExpenses.consolidatedTotal);
+    grossProfitConsolidatedCents +
+    parseMoney(plGains?.consolidatedTotal ?? "0.00") -
+    parseMoney(plExpenses.consolidatedTotal);
 
   // Balance Sheet sections (roll cumulative net income into Equity so Assets === Liabilities + Equity!)
   const bsAssets = buildSection("Assets", "asset", "balanceSheet");
@@ -944,9 +1029,11 @@ export function compileConsolidatedStatements(
     cumNiElim !== 0n ||
     cumNiByEntity.some((e) => parseMoney(e.amount) !== 0n)
   ) {
+    // Earnings of every year, not one account: no code of its own (no business has one), and named for
+    // what it holds, so earlier years' profit is never called this year's net income.
     equityRows.push({
-      code: "3999",
-      name: "Net income",
+      code: "",
+      name: "Retained earnings (all years)",
       role: "equity",
       byEntity: cumNiByEntity,
       elimination: formatMoney(cumNiElim),
@@ -955,7 +1042,7 @@ export function compileConsolidatedStatements(
   }
   if (nciCents !== 0n || parentEqAdjCents !== 0n) {
     equityRows.push({
-      code: "3990",
+      code: "",
       name: "Non-controlling interest",
       role: "equity",
       byEntity: input.sources.map((s) => ({
@@ -1029,6 +1116,15 @@ export function compileConsolidatedStatements(
     })),
     profitLoss: {
       income: plIncome,
+      ...(plCostOfGoods
+        ? {
+            costOfGoodsSold: plCostOfGoods,
+            grossProfitByEntity,
+            grossProfitElimination: formatMoney(grossProfitElimCents),
+            grossProfitConsolidated: formatMoney(grossProfitConsolidatedCents),
+          }
+        : {}),
+      ...(plGains ? { gains: plGains } : {}),
       expenses: plExpenses,
       netIncomeByEntity,
       netIncomeElimination: formatMoney(netIncomeElimCents),

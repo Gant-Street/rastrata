@@ -35,8 +35,9 @@ const CLASSES: readonly CashFlowClass[] = [
   "noncash",
 ];
 
-/** The name of the editor's first tab, beside "History". */
-const TAGS_TAB = "Tags";
+/** The name of the editor's first tab, beside "History": where the line is changed. No screen calls a tax
+ * line or a cash flow section a tag, and the dialog's title already names which one it is. */
+const CHANGE_TAB = "Change";
 
 type TagTab = "tags" | "history";
 
@@ -109,10 +110,12 @@ export function TagEditor(props: TagEditorProps): JSX.Element {
     const first = list[0];
     const last = list.at(-1);
     if (!first || !last) return null;
+    // Books closed by the quarter have periods of three months; the words count what was closed.
+    const unit = first.startsOn.slice(0, 7) === first.endsOn.slice(0, 7) ? "month" : "quarter";
     if (list.length === 1) {
       return {
         title: m().closedSingleTitle(first.label, formatDateRange(first.startsOn, first.endsOn)),
-        body: m().closedBody(1),
+        body: m().closedBody(1, unit),
       };
     }
     return {
@@ -120,8 +123,9 @@ export function TagEditor(props: TagEditorProps): JSX.Element {
         list.length,
         formatMonthShort(first.startsOn),
         formatMonthShort(last.endsOn),
+        unit,
       ),
-      body: m().closedBody(list.length),
+      body: m().closedBody(list.length, unit),
     };
   });
   const form = () => props.taxForms[0];
@@ -379,7 +383,11 @@ export function TagEditor(props: TagEditorProps): JSX.Element {
         value={tab()}
         onChange={(value) => setTab(value === "history" ? "history" : "tags")}
         items={[
-          { value: "tags", label: TAGS_TAB, content: tagsContent },
+          {
+            value: "tags",
+            label: CHANGE_TAB,
+            content: tagsContent,
+          },
           { value: "history", label: m().historyTitle, content: historyContent },
         ]}
       />

@@ -1257,6 +1257,7 @@ export type ConsolidationSourceAccount = {
   readonly periodSigned: string;
   readonly cumulativeSigned: string;
   readonly samplePostingId: string | null;
+  readonly costOfGoodsSold?: boolean;
 };
 export type ConsolidationSourceOutput = {
   readonly workspaceId: string;
@@ -1310,6 +1311,11 @@ export type ConsolidationStatementSection = {
 };
 export type ConsolidationProfitLoss = {
   readonly income: ConsolidationStatementSection;
+  readonly costOfGoodsSold?: ConsolidationStatementSection;
+  readonly grossProfitByEntity?: readonly ConsolidationEntityAmount[];
+  readonly grossProfitElimination?: string;
+  readonly grossProfitConsolidated?: string;
+  readonly gains?: ConsolidationStatementSection;
   readonly expenses: ConsolidationStatementSection;
   readonly netIncomeByEntity: readonly ConsolidationEntityAmount[];
   readonly netIncomeElimination: string;
@@ -1666,6 +1672,7 @@ export type InboxFilter = {
   readonly exclusion?: "manual" | "before_cutover" | "catch_up";
   readonly hasProposal?: boolean;
   readonly proposer?: string;
+  readonly suggestedBy?: "rule_or_match" | "guess";
   readonly kind?: "bankLine" | "event";
   readonly flag?: string;
   readonly covered?: boolean;
@@ -1902,6 +1909,7 @@ export type InboxAcceptInput = {
   readonly proposer?: string;
   readonly minConfidence?: number;
   readonly allowDuplicate?: boolean;
+  readonly includeGuesses?: boolean;
 };
 export type InboxFindMatchesInput = {
   readonly itemId: string;
@@ -3359,6 +3367,7 @@ export type ReportsInput = {
   readonly basis?: ReportBasis;
   readonly compare?: ReportComparisonKind;
   readonly share?: ReportShare;
+  readonly tagsRevision?: string;
 };
 export type ReportWarning = { readonly code: string; readonly message: string };
 export type FiscalYear = {
@@ -3400,6 +3409,7 @@ export type StatementRow = {
     | "expense"
     | "gain"
     | "unrealizedGain";
+  readonly group?: "costOfGoodsSold";
   readonly amount: string;
   readonly comparative?: string;
   readonly change?: string;
@@ -3462,6 +3472,7 @@ export type CoreReports = {
   readonly profitAndLoss: ProfitLoss;
   readonly balanceSheet: BalanceSheet;
   readonly comparison: ReportComparison | null;
+  readonly tagsRevision?: string;
   readonly warnings: readonly ReportWarning[];
 };
 export type CashFlowInput = {
@@ -3824,7 +3835,8 @@ export type RuleInput = {
   readonly action: RuleAction;
   readonly note?: string;
 };
-export type RuleAuthor = { readonly kind: "person" | "agent"; readonly name?: string };
+export type RuleAuthor = { readonly kind: "person" | "agent" | "service"; readonly name?: string };
+export type RuleAuthorInput = { readonly kind: "person" | "agent"; readonly name?: string };
 export type RuleProblem = { readonly path: string; readonly message: string };
 export type RuleUsage = {
   readonly matched: number;
@@ -3887,25 +3899,25 @@ export type RuleRevision = {
 export type RuleDetail = { readonly rule: RuleRecord; readonly history: readonly RuleRevision[] };
 export type RuleCreateInput = {
   readonly rule: RuleInput;
-  readonly madeBy?: RuleAuthor;
+  readonly madeBy?: RuleAuthorInput;
   readonly position?: number;
 };
 export type RuleUpdateInput = {
   readonly ruleId: string;
   readonly expectedRevision: number;
   readonly rule: RuleInput;
-  readonly madeBy?: RuleAuthor;
+  readonly madeBy?: RuleAuthorInput;
 };
 export type RuleDeleteInput = {
   readonly ruleId: string;
   readonly expectedRevision: number;
-  readonly madeBy?: RuleAuthor;
+  readonly madeBy?: RuleAuthorInput;
   readonly reason?: string;
 };
 export type RuleReorderInput = {
   readonly expectedRulesRevision: number;
   readonly orderedRuleIds: readonly string[];
-  readonly madeBy?: RuleAuthor;
+  readonly madeBy?: RuleAuthorInput;
 };
 export type RuleTestLineInput = {
   readonly description: string;

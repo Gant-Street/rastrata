@@ -15,12 +15,13 @@ export interface BulkAbilities {
   readonly restore: boolean;
 }
 
-/** "14 have a suggested category. [Accept 14 suggested]": the quick way through a first import, above the
- * list where it is seen, and the page's one main button. It acts on every suggestion in the list as it is
- * filtered, not only on this page. */
+/** "14 come from your rules or match your books. [Accept 14]": the quick way through a first import,
+ * above the list where it is seen, and the page's one main button. It acts on every suggestion a rule
+ * or a match made in the list as it is filtered, not only on this page. A guess learned from history
+ * is not counted: it waits on its own row. */
 export function AcceptBar(props: { count: number; busy?: boolean; onAccept: () => void }) {
   return (
-    <section class="rt-inbox-accept" aria-label={words.acceptAll(props.count)}>
+    <section class="rt-inbox-accept" aria-label={words.acceptAllLabel}>
       <p>{words.suggestionsReady(props.count)}</p>
       <Button
         size="sm"

@@ -11,7 +11,7 @@ const colors = [
     hex: "#000000",
     token: "--rt-black",
     ink: "light",
-    role: "Figures · Actions",
+    role: "Figures and actions",
     reason:
       "The printed fact. A public timetable has to mean what it says, so every amount and every primary action is set in black.",
     source: "SBB / Black",
@@ -70,7 +70,7 @@ const sections = [
     title: "Typography, color & density",
     desc: "One typeface set tight, five exact colors, and the figures that carry the books.",
     href: "?id=foundations-typography-color-density--review&viewMode=story",
-    tags: "Inter · Color code · Tabular",
+    tags: "Inter, Color code, Tabular",
   },
   {
     id: "02",
@@ -78,7 +78,7 @@ const sections = [
     title: "Forms & fields",
     desc: "String-preserving amounts, account selectors, dates, and recovery from mistakes.",
     href: "?id=components-forms--review&viewMode=story",
-    tags: "Field · Combobox · Date",
+    tags: "Field, Combobox, Date",
   },
   {
     id: "03",
@@ -86,7 +86,7 @@ const sections = [
     title: "Status & notices",
     desc: "Labels, persistent notices and progress. What happened, said plainly.",
     href: "?id=components-feedback--review&viewMode=story",
-    tags: "Draft · Posted · Unknown",
+    tags: "Draft, Posted, Unknown",
   },
   {
     id: "04",
@@ -94,7 +94,7 @@ const sections = [
     title: "Navigation",
     desc: "Breadcrumbs, tabs and pagination for books with long names.",
     href: "?id=patterns-navigation--review&viewMode=story",
-    tags: "Tabs · Crumbs · Pager",
+    tags: "Tabs, Crumbs, Pager",
   },
   {
     id: "05",
@@ -102,15 +102,15 @@ const sections = [
     title: "The register",
     desc: "Find, filter, inspect and change pages without losing your place.",
     href: "?id=patterns-register--review&viewMode=story",
-    tags: "Sort · Filter · Inspect",
+    tags: "Sort, Filter, Inspect",
   },
   {
     id: "06",
     tone: "black",
     title: "Journals & reports",
     desc: "Balanced entries, trial balances and double-ruled totals.",
-    href: "?id=patterns-journal--review&viewMode=story",
-    tags: "Ledger · Balance · Report",
+    href: "?id=lanes-uxaccounting-new-entry--balanced&viewMode=story",
+    tags: "Ledger, Balance, Report",
   },
 ] as const;
 
@@ -133,13 +133,13 @@ function Overview() {
       <header class="catalog-masthead">
         <Logo />
         <div class="catalog-masthead-end">
-          <span class="catalog-meta">Color code 02 · Workshop</span>
+          <span class="catalog-meta">Workshop</span>
           <ThemeToggle />
         </div>
       </header>
 
       <section class="ov-hero" aria-labelledby="ov-title">
-        <p class="tape">Design workshop · Fictional data</p>
+        <p class="tape">Design workshop with fictional data</p>
         <h1 id="ov-title">
           Books for <em>everyone.</em>
         </h1>
@@ -207,7 +207,7 @@ function Overview() {
             />
             <div class="ov-voucher-total">
               <dl style={{ margin: 0 }}>
-                <dt>Total · USD</dt>
+                <dt>Total, USD</dt>
                 <dd>4,800.00</dd>
               </dl>
               <div class="ov-voucher-status">
@@ -230,21 +230,21 @@ function Overview() {
                 <tr>
                   <th scope="col">Account</th>
                   <th scope="col" class="rt-number">
-                    Debit · USD
+                    Debit, USD
                   </th>
                   <th scope="col" class="rt-number">
-                    Credit · USD
+                    Credit, USD
                   </th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
-                  <th scope="row">1000 · Cash & Operating Account</th>
+                  <th scope="row">1000 Cash & Operating Account</th>
                   <td class="rt-number">4,800.00</td>
                   <td class="rt-number">—</td>
                 </tr>
                 <tr>
-                  <th scope="row">4000 · Professional Services Revenue</th>
+                  <th scope="row">4000 Professional Services Revenue</th>
                   <td class="rt-number">—</td>
                   <td class="rt-number">4,800.00</td>
                 </tr>
@@ -311,8 +311,8 @@ function Overview() {
       </p>
 
       <footer class="catalog-footer">
-        <span>Rastrata UI · Working edition</span>
-        <span>Deterministic review · Not connected to live books</span>
+        <span>Rastrata UI, working edition</span>
+        <span>Not connected to live books</span>
       </footer>
     </main>
   );

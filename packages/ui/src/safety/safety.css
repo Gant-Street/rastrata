@@ -320,6 +320,82 @@
   gap: var(--rt-space-2);
 }
 
+/* On a phone each backup is a stacked row, as the import years are: the date as its title, How, Size and
+   Check as label and value, and the two buttons under them. Nothing scrolls sideways. */
+@media (max-width: 40rem) {
+  .rt-safe-list .rt-table-scroll,
+  .rt-safe-list .rt-table-scroll[data-edges] {
+    display: block;
+    overflow: visible;
+  }
+
+  .rt-safe-list .rt-table-scroll[data-edges] > :first-child {
+    min-width: 0;
+  }
+
+  .rt-safe-list .rt-table-scroll[data-edges]::before,
+  .rt-safe-list .rt-table-scroll[data-edges]::after {
+    display: none;
+  }
+
+  .rt-safe-table,
+  .rt-safe-table tbody {
+    display: block;
+    min-width: 0;
+  }
+
+  .rt-safe-table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .rt-safe-table tr {
+    display: grid;
+    gap: 0.375rem;
+    padding-block: 0.875rem;
+    border-block-end: 1px solid var(--rt-divider);
+  }
+
+  .rt-safe-table th,
+  .rt-safe-table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    padding: 0;
+    border: 0;
+    text-align: end;
+  }
+
+  .rt-safe-table th[scope="row"] {
+    display: block;
+    text-align: start;
+  }
+
+  .rt-safe-table th[scope="row"] small {
+    display: inline;
+    margin-inline-start: 0.5rem;
+  }
+
+  .rt-safe-table td[data-heading]::before {
+    content: attr(data-heading);
+    color: var(--rt-muted);
+    text-align: start;
+  }
+
+  .rt-safe-table td.rt-safe-col-actions {
+    justify-content: flex-start;
+    padding-block-start: 0.25rem;
+  }
+
+  .rt-safe-check-trigger {
+    margin-inline: 0 -0.5rem;
+  }
+}
+
 .rt-safe-unrecorded h3 {
   margin: 0;
   font-size: 1rem;

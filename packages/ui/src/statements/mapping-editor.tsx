@@ -1,4 +1,7 @@
-import { createEffect, createSignal, on, Show } from "solid-js";
+import { createEffect, createSignal, For, on, Show } from "solid-js";
+import { formatDate, formatMoney } from "../format";
+import { Details } from "../kit/details";
+import { safeText } from "./format";
 import { NumberField } from "../number-field";
 import { SelectField } from "../select-field";
 import { CheckField } from "../accounting-controls";
@@ -8,6 +11,7 @@ import {
   indexOf,
   isComplete,
   joinValues,
+  dateOrderLabels,
   missingParts,
   refFor,
   splitValues,
@@ -15,7 +19,7 @@ import {
   withAmountKind,
   withOptional,
 } from "./mapping-model";
-import type { ColumnInfo, ImportMapping } from "./types";
+import type { ColumnInfo, ImportMapping, LinePreview } from "./types";
 import { words } from "./words";
 
 /** A column picker: a native select, so a keyboard, a screen reader and a phone all work, listing
@@ -50,8 +54,10 @@ function ColumnSelect(props: {
 
 function ChoiceSelect<T extends string>(props: {
   label: string;
-  value: T;
+  value: T | "";
   options: readonly { value: T; label: string }[];
+  placeholder?: string | undefined;
+  error?: string | undefined;
   disabled?: boolean | undefined;
   onChange: (value: T) => void;
 }) {
@@ -60,6 +66,8 @@ function ChoiceSelect<T extends string>(props: {
       label={props.label}
       disabled={props.disabled}
       value={props.value}
+      placeholder={props.placeholder}
+      error={props.error}
       items={props.options}
       onChange={(value) => props.onChange(value as T)}
     />
@@ -80,6 +88,10 @@ export function ImportMappingEditor(props: {
   headerRow: number;
   resetKey: string;
   disabled?: boolean | undefined;
+  /** Why the date order must be chosen (the dates fit both orders), said under the field that fixes it. */
+  dateError?: string | undefined;
+  /** The first lines as the file is read now, so a choice can be checked against them as it is made. */
+  lines?: readonly LinePreview[] | undefined;
   onChange: (mapping: ImportMapping) => void;
 }) {
   const start = () => props.mapping ?? emptyMapping(props.headerRow);
@@ -117,6 +129,15 @@ export function ImportMappingEditor(props: {
   const missing = () => missingParts(draft());
   const amount = () => draft().amount;
   const second = () => draft().description[1];
+  const dateSample = () =>
+    props.columns.find((column) => column.index === indexOf(props.columns, draft().date))
+      ?.samples[0];
+  const orders = () => dateOrderLabels(dateSample());
+  /** While the order must be chosen, the field is empty and "work it out" is not offered: it is what failed. */
+  const orderOpen = () =>
+    props.dateError !== undefined &&
+    (draft().dateOrder === undefined || draft().dateOrder === "auto");
+  const firstLines = () => (props.lines ?? []).slice(0, 3);
 
   return (
     <div class="rt-imp-mapping">
@@ -130,12 +151,14 @@ export function ImportMappingEditor(props: {
         />
         <ChoiceSelect
           label={words.dateOrder}
-          value={draft().dateOrder ?? "auto"}
+          value={orderOpen() ? "" : (draft().dateOrder ?? "auto")}
+          placeholder={words.chooseDateOrder}
+          error={orderOpen() ? props.dateError : undefined}
           disabled={props.disabled}
           options={[
-            { value: "auto", label: words.dateOrderAuto },
-            { value: "mdy", label: words.dateOrderMdy },
-            { value: "dmy", label: words.dateOrderDmy },
+            ...(orderOpen() ? [] : [{ value: "auto" as const, label: words.dateOrderAuto }]),
+            { value: "mdy", label: orders().mdy },
+            { value: "dmy", label: orders().dmy },
             { value: "ymd", label: words.dateOrderYmd },
           ]}
           onChange={(dateOrder) => change({ ...draft(), dateOrder })}
@@ -219,18 +242,6 @@ export function ImportMappingEditor(props: {
             }}
           />
         </Show>
-        <div class="rt-imp-mapping-wide">
-          <CheckField
-            label={words.flip}
-            checked={amount().invert === true}
-            disabled={props.disabled ?? false}
-            onChange={(checked) => {
-              const { invert: _gone, ...rest } = amount();
-              change({ ...draft(), amount: checked ? { ...rest, invert: true } : rest });
-            }}
-          />
-          <p class="rt-hint">{words.flipHint}</p>
-        </div>
         <ColumnSelect
           label={words.descriptionColumn}
           columns={props.columns}
@@ -242,41 +253,85 @@ export function ImportMappingEditor(props: {
             change({ ...draft(), description: first ? [first, ...rest] : rest });
           }}
         />
-        <ColumnSelect
-          label={words.descriptionExtra}
-          columns={props.columns}
-          optional
-          value={indexOf(props.columns, second())}
-          disabled={props.disabled}
-          onChange={(index) => {
-            const first = draft().description[0];
-            const extra = ref(index);
-            change({
-              ...draft(),
-              description: [...(first ? [first] : []), ...(extra ? [extra] : [])],
-            });
-          }}
-        />
-        <ColumnSelect
-          label={words.referenceColumn}
-          columns={props.columns}
-          optional
-          value={indexOf(props.columns, draft().reference)}
-          disabled={props.disabled}
-          onChange={(index) => change(withOptional(draft(), "reference", ref(index)))}
-        />
-        <ColumnSelect
-          label={words.balanceColumn}
-          columns={props.columns}
-          optional
-          value={indexOf(props.columns, draft().balance)}
-          disabled={props.disabled}
-          onChange={(index) => change(withOptional(draft(), "balance", ref(index)))}
-        />
       </div>
-      <div class="rt-imp-more">
-        <h4>{words.moreOptions}</h4>
+      <Show when={missing().length > 0}>
+        <p class="rt-hint" role="status">
+          {words.stillToChoose(missing().join(", "))}
+        </p>
+      </Show>
+      <Show when={firstLines().length > 0}>
+        <table class="rt-imp-first-rows">
+          <caption>{words.firstRows}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{words.colDate}</th>
+              <th scope="col">{words.colDescription}</th>
+              <th scope="col" class="rt-imp-first-amount">
+                {words.colAmount}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <For each={firstLines()}>
+              {(line) => (
+                <tr>
+                  <td>{formatDate(line.postedOn)}</td>
+                  <td>
+                    <bdi>{safeText(line.description)}</bdi>
+                  </td>
+                  <td class="rt-imp-first-amount">{formatMoney(line.amount)}</td>
+                </tr>
+              )}
+            </For>
+          </tbody>
+        </table>
+      </Show>
+      <Details summary={words.moreOptions} class="rt-imp-more">
+        <p class="rt-hint">{words.moreOptionsHint}</p>
         <div class="rt-imp-mapping-grid">
+          <ColumnSelect
+            label={words.descriptionExtra}
+            columns={props.columns}
+            optional
+            value={indexOf(props.columns, second())}
+            disabled={props.disabled}
+            onChange={(index) => {
+              const first = draft().description[0];
+              const extra = ref(index);
+              change({
+                ...draft(),
+                description: [...(first ? [first] : []), ...(extra ? [extra] : [])],
+              });
+            }}
+          />
+          <ColumnSelect
+            label={words.referenceColumn}
+            columns={props.columns}
+            optional
+            value={indexOf(props.columns, draft().reference)}
+            disabled={props.disabled}
+            onChange={(index) => change(withOptional(draft(), "reference", ref(index)))}
+          />
+          <ColumnSelect
+            label={words.balanceColumn}
+            columns={props.columns}
+            optional
+            value={indexOf(props.columns, draft().balance)}
+            disabled={props.disabled}
+            onChange={(index) => change(withOptional(draft(), "balance", ref(index)))}
+          />
+          <div class="rt-imp-mapping-wide">
+            <CheckField
+              label={words.flip}
+              checked={amount().invert === true}
+              disabled={props.disabled ?? false}
+              onChange={(checked) => {
+                const { invert: _gone, ...rest } = amount();
+                change({ ...draft(), amount: checked ? { ...rest, invert: true } : rest });
+              }}
+            />
+            <p class="rt-hint">{words.flipHint}</p>
+          </div>
           <NumberField
             label={words.headerRow}
             hint={words.headerRowHint}
@@ -314,12 +369,7 @@ export function ImportMappingEditor(props: {
             />
           </div>
         </div>
-      </div>
-      <Show when={missing().length > 0}>
-        <p class="rt-hint" role="status">
-          {words.stillToChoose(missing().join(", "))}
-        </p>
-      </Show>
+      </Details>
     </div>
   );
 }

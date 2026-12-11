@@ -160,7 +160,12 @@ test("the production build emits static assets, no dev runtime or private enviro
     ).toBe(true);
     expect(page.gzipBytes).toBeLessThan(95_000);
     expect(page.bytes).toBeLessThan(everything / 4);
-    for (const mark of ["Opening your book", "Page not found", "journal.list", "book.get"])
+    for (const mark of [
+      "Opening your book",
+      "There is no page at this address",
+      "journal.list",
+      "book.get",
+    ])
       expect(page.text, mark).not.toContain(mark);
     for (const asset of report.assets) {
       const code = await Bun.file(join(directory, asset.file)).text();

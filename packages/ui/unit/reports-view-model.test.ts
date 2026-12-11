@@ -9,6 +9,7 @@ import {
   balanceSheetMonthlyLines,
   cashFlowLines,
   monthsAddUp,
+  periodTotals,
   profitLossLines,
   profitLossMonthlyLines,
   shareColumns,
@@ -20,6 +21,7 @@ import {
   cashFlow,
   coreReports,
   generalLedger,
+  goodsAccounts,
   hostileNames,
   hrefs,
   manyAccounts,
@@ -39,6 +41,15 @@ const row = (lines: readonly StatementLine[], code: string) => {
 const values = (line: StatementLine | undefined) => line?.figures?.map((figure) => figure?.value);
 
 describe("the fixtures are books that tie, exactly", () => {
+  test("the studio with a print shop balances too, and its cost of goods sold is all that changed", () => {
+    const data = coreReports({ accounts: goodsAccounts, totalsFromAccounts: true });
+    const sheet = data.balanceSheet;
+    expect(amountDifference(sheet.assets, [sheet.liabilities, sheet.equity])).toBe("0.00");
+    expect(amountDifference(data.trialBalance.debit, [data.trialBalance.credit])).toBe("0.00");
+    // 13,039.60 less 9,350.25 of goods.
+    expect(data.profitAndLoss.netIncome).toBe("3689.35");
+  });
+
   test("assets equal liabilities plus equity, and debits equal credits, with and without a comparison", () => {
     for (const compare of [false, true]) {
       const data = coreReports({ compare });
@@ -317,6 +328,178 @@ describe("profit and loss lines", () => {
     expect(lines.find((line) => line.key === "none-expense")?.label).toBe(
       "No activity in these dates.",
     );
+  });
+});
+
+describe("profit and loss lines with cost of goods sold", () => {
+  const labels = (lines: readonly StatementLine[], kind: StatementLine["kind"]) =>
+    lines.filter((line) => line.kind === kind).map((line) => line.label);
+  const line = (lines: readonly StatementLine[], key: string) =>
+    lines.find((item) => item.key === key);
+
+  test("income, cost of goods sold, gross profit, gains, expenses and net income, in that order", () => {
+    const { lines } = profitLossLines(
+      coreReports({ accounts: goodsAccounts, totalsFromAccounts: true }),
+      hrefs,
+      m,
+      options,
+    );
+    expect(labels(lines, "heading")).toEqual(["Income", "Cost of goods sold", "Gains", "Expenses"]);
+    // The cost of goods sold accounts come straight after the income, whatever their codes.
+    expect(lines.filter((item) => item.code).map((item) => item.code)).toEqual([
+      "4000",
+      "4100",
+      "5010",
+      "5020",
+      "4900",
+      "5000",
+      "5100",
+      "5200",
+      "6100",
+    ]);
+    // Neither "Total income and gains" nor the total of every expense is on the screen: gross profit
+    // takes their place.
+    expect(labels(lines, "subtotal")).toEqual([
+      "Total income",
+      "Total cost of goods sold",
+      "Gross profit",
+      "Total gains",
+      "Total expenses",
+    ]);
+    // 7,250.25 + 2,100.00 of goods; 24,400.00 of income less that; the other expenses.
+    expect(values(line(lines, "total-costOfGoodsSold"))).toEqual(["9350.25"]);
+    expect(values(line(lines, "gross-profit"))).toEqual(["15049.75"]);
+    expect(values(line(lines, "total-expense"))).toEqual(["11560.40"]);
+    // 15,049.75 + 200.00 - 11,560.40: the studio's 13,039.60 less what the goods cost.
+    expect(lines.at(-1)).toMatchObject({ kind: "total", label: "Net income" });
+    expect(values(lines.at(-1))).toEqual(["3689.35"]);
+  });
+
+  test("a comparison and shares of income carry through to the new lines", () => {
+    const data = coreReports({
+      accounts: goodsAccounts,
+      totalsFromAccounts: true,
+      compare: true,
+      share: true,
+    });
+    const { lines } = profitLossLines(data, hrefs, m, options);
+    // 21,100.00 - 6,900.00 = 14,200.00 before; 849.75 more now.
+    expect(values(line(lines, "gross-profit"))).toEqual([
+      "15049.75",
+      "61.7",
+      "14200.00",
+      "67.3",
+      "849.75",
+    ]);
+    expect(values(row(lines, "5010"))).toEqual(["7250.25", "29.7", "5100.00", "24.2", "2150.25"]);
+  });
+
+  test("with nothing in cost of goods sold, the statement reads exactly as it always did", () => {
+    const idle = goodsAccounts.map((account) =>
+      account.costOfGoods ? { ...account, now: 0n, earlier: 0n } : account,
+    );
+    const quiet = profitLossLines(
+      coreReports({ accounts: idle, totalsFromAccounts: true }),
+      hrefs,
+      m,
+      options,
+    );
+    const studio = profitLossLines(coreReports(), hrefs, m, options);
+    expect(quiet.lines.map((item) => [item.kind, item.label, values(item)])).toEqual(
+      studio.lines.map((item) => [item.kind, item.label, values(item)]),
+    );
+    // The two idle accounts sit among the expenses, hidden with the other one that has no activity.
+    expect(quiet.hidden).toBe(3);
+  });
+
+  test("cost of goods sold only in the comparison period still sets out both columns", () => {
+    const earlierOnly = goodsAccounts.map((account) =>
+      account.costOfGoods ? { ...account, now: 0n } : account,
+    );
+    const compared = profitLossLines(
+      coreReports({ accounts: earlierOnly, totalsFromAccounts: true, compare: true }),
+      hrefs,
+      m,
+      options,
+    );
+    expect(values(line(compared.lines, "total-costOfGoodsSold"))).toEqual([
+      "0.00",
+      "6900.00",
+      "-6900.00",
+    ]);
+    const alone = profitLossLines(
+      coreReports({ accounts: earlierOnly, totalsFromAccounts: true }),
+      hrefs,
+      m,
+      options,
+    );
+    expect(labels(alone.lines, "heading")).toEqual(["Income", "Gains", "Expenses"]);
+  });
+
+  test("by month, every column reads the same way and the months add up to the total", () => {
+    const reports = monthlyReports({ accounts: goodsAccounts });
+    expect(monthsAddUp(reports)).toBeNull();
+    const { lines } = profitLossMonthlyLines(reports, () => hrefs, m, options);
+    const single = profitLossLines(reports.total, hrefs, m, options).lines;
+    expect(lines.map((item) => [item.kind, item.label])).toEqual(
+      single.map((item) => [item.kind, item.label]),
+    );
+    for (const key of ["total-costOfGoodsSold", "gross-profit", "total-expense"]) {
+      const figures = line(lines, key)?.figures ?? [];
+      const months = figures
+        .slice(0, -1)
+        .reduce((all, figure) => all + amountCents(figure?.value ?? "x"), 0n);
+      expect(months, key).toBe(amountCents(figures.at(-1)?.value ?? "x"));
+    }
+  });
+
+  test("a month the service read without the group says what its own figures are, and adds nothing up", () => {
+    const reports = monthlyReports({ accounts: goodsAccounts });
+    const first = reports.months[0];
+    if (!first) throw new Error("No first month");
+    // The service reads a month with no cost of goods sold without the group: no group on the rows, and
+    // only the totals it always had.
+    const plain = (amountOf: (code: string, amount: string) => string): CoreReportsData => ({
+      ...first.data,
+      profitAndLoss: {
+        ...first.data.profitAndLoss,
+        rows: first.data.profitAndLoss.rows.map(({ group: _group, ...item }) => ({
+          ...item,
+          amount: amountOf(item.code, item.amount),
+        })),
+        totals: first.data.profitAndLoss.totals.filter(
+          (total) => !["costOfGoodsSold", "grossProfit", "operatingExpenses"].includes(total.key),
+        ),
+      },
+    });
+    const goods = reports.total.profitAndLoss.rows.filter(
+      (item) => item.group === "costOfGoodsSold",
+    );
+    const quiet = plain((code, amount) => (code === "5010" || code === "5020" ? "0.00" : amount));
+    const income = quiet.profitAndLoss.totals.find((total) => total.key === "income")?.amount ?? "";
+    const expense =
+      quiet.profitAndLoss.totals.find((total) => total.key === "expense")?.amount ?? "";
+    expect(
+      periodTotals(quiet, goods)
+        .slice(-3)
+        .map((total) => [total.key, total.label, total.amount]),
+    ).toEqual([
+      ["costOfGoodsSold", "Total cost of goods sold", "0.00"],
+      ["grossProfit", "Gross profit", income],
+      ["operatingExpenses", "Total expenses", expense],
+    ]);
+    // A month whose rows the range shows under cost of goods sold but which still has an amount in one
+    // (its tax line was set later) cannot be said this way: its cells are left empty.
+    const changed = plain((_code, amount) => amount);
+    expect(periodTotals(changed, goods)).toEqual(changed.profitAndLoss.totals);
+    const laidOut = profitLossMonthlyLines(
+      { ...reports, months: [{ ...first, data: changed }, ...reports.months.slice(1)] },
+      () => hrefs,
+      m,
+      options,
+    );
+    expect(line(laidOut.lines, "gross-profit")?.figures?.[0]).toBeUndefined();
+    expect(line(laidOut.lines, "gross-profit")?.figures?.[1]).toBeDefined();
   });
 });
 

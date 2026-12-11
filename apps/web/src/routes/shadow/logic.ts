@@ -144,6 +144,15 @@ export interface SectionText {
   readonly profitLossHint: string;
   /** Said beside an amount that is not an amount. */
   readonly amountProblem: string;
+  /** Said beside an amount with more than two decimal places, which is never rounded. */
+  readonly decimalsProblem: string;
+}
+
+/** Why a typed amount does not read, as one short line: too many decimal places, or not a number at all. */
+export function amountProblemOf(typed: string, text: SectionText): string {
+  return /^[^.]*\d\.\d{3,}\)?$/.test(typed.trim().replace(/\s/g, ""))
+    ? text.decimalsProblem
+    : text.amountProblem;
 }
 
 export function entrySections(
@@ -166,7 +175,7 @@ export function entrySections(
       value: typed,
       debit: read.kind === "ok" && signed > 0n ? formatMoney(signed) : "",
       credit: read.kind === "ok" && signed < 0n ? formatMoney(-signed) : "",
-      ...(read.kind === "bad" ? { error: text.amountProblem } : {}),
+      ...(read.kind === "bad" ? { error: amountProblemOf(typed, text) } : {}),
     };
   };
   // A closed account is not offered, unless an amount has reached it (from a file): then it is

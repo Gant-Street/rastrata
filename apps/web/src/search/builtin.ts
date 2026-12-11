@@ -46,13 +46,18 @@ export function pageHits(routes: readonly NavRoute[], query: string): SearchHit[
         (order.get(left.route.nav.section) ?? 0) - (order.get(right.route.nav.section) ?? 0) ||
         left.index - right.index,
     )
-    .map(({ route }) => ({
-      id: route.path,
-      label: route.nav.label ?? route.path,
-      detail: sectionLabel(route.nav.section),
-      href: route.path,
-      kind: "page" as const,
-    }));
+    .map(({ route }) => {
+      const label = route.nav.label ?? route.path;
+      const section = sectionLabel(route.nav.section);
+      // The section is said only when it adds something: "Rules  Transactions", but "Home" once.
+      return {
+        id: route.path,
+        label,
+        ...(section !== label ? { detail: section } : {}),
+        href: route.path,
+        kind: "page" as const,
+      };
+    });
 }
 
 /** The things a person starts, by name: what "+ New" lists, and the actions that are buttons on their
@@ -65,12 +70,18 @@ export function actionHits(actions: readonly NewAction[], query: string): Search
       seen.add(action.id);
       return true;
     })
-    .map((action) => ({ action, score: matchScore(query, action.label, action.keywords) }))
+    .map((action) => ({
+      action,
+      score: Math.max(
+        matchScore(query, action.searchLabel ?? action.label, action.keywords),
+        matchScore(query, action.label, action.keywords),
+      ),
+    }))
     .filter((entry) => entry.score > 0)
     .sort((left, right) => right.score - left.score || left.action.order - right.action.order)
     .map(({ action }) => ({
       id: action.id,
-      label: action.label,
+      label: action.searchLabel ?? action.label,
       kind: "action" as const,
       ...(action.href !== undefined ? { href: action.href } : {}),
       ...(action.dialog !== undefined ? { dialog: action.dialog } : {}),

@@ -951,7 +951,8 @@ test("inside, the account menu says who is signed in and as what, Members is in 
   await page.goto(`${base}/settings`);
   const settings = page.getByRole("navigation", { name: "Settings" });
   await expect(settings.getByRole("link", { name: "Members" })).toBeVisible();
-  await expect(settings.getByRole("link", { name: "Connections" })).toHaveCount(0);
+  await expect(settings.getByRole("link", { name: "Banks and cards" })).toHaveCount(0);
+  await expect(settings.getByRole("link", { name: "Stripe" })).toHaveCount(0);
   // An agent has a key of its own here (made on the Agents page and exchanged for a short-lived token), so Agents is offered; the service keeps the backups itself, so there are none
   // to verify: the open export is on the Workspace page.
   await expect(settings.getByRole("link", { name: "Agents" })).toBeVisible();
@@ -1505,7 +1506,7 @@ test("an owner connects an agent with a code that works once: the command line e
   const watched = await watch(page);
   await startOut(page, context.request, "agnes@example.com", "Agnes Studio");
 
-  // Hosted Settings -> Agents: MCP server URL card on page, Connect CLI primary CTA in header opening the modal.
+  // Hosted Settings -> Agents: a block for Claude or ChatGPT with the connector address, and one for a terminal agent whose button opens the dialog.
   await page.goto(`${base}/settings`);
   await page
     .getByRole("navigation", { name: "Settings", exact: true })
@@ -1516,23 +1517,23 @@ test("an owner connects an agent with a code that works once: the command line e
   await expect(page.locator(".rt-agent-url")).toHaveText(`${base}/mcp`);
   await scan(page, "agents, at rest");
 
-  // Open the Connect CLI modal: owner holds all three choices, Auto (full access) selected by default.
-  await page.getByRole("button", { name: "Connect CLI" }).click();
-  const cliDialog = page.getByRole("dialog", { name: "Connect command line" });
+  // Open the terminal agent dialog: owner holds all three choices, Auto (full access) selected by default.
+  await page.getByRole("button", { name: "Connect a terminal agent" }).click();
+  const cliDialog = page.getByRole("dialog", { name: "Connect a terminal agent" });
   const choices = cliDialog.getByRole("radiogroup", { name: "Access level" });
   await expect(choices.getByRole("radio")).toHaveCount(3);
   await expect(choices.getByRole("radio", { name: /Auto/ })).toBeChecked();
   const command = cliDialog.locator(".rt-agent-code");
   await expect(command).toHaveCount(0);
   // The command needs the command line: the way to get it is beside the button, and opens in a tab of its own.
-  const install = cliDialog.getByRole("link", { name: "Install CLI" });
+  const install = cliDialog.getByRole("link", { name: "Install the command line tool" });
   await expect(install).toHaveAttribute("href", "https://rastrata.com/install/#command-line");
   await expect(install).toHaveAttribute("target", "_blank");
 
   // Connect a Prepare-only agent first to verify restricted scopes, then an Auto agent below.
   await choices.getByRole("radio", { name: /Prepare/ }).check({ force: true });
   // The one main button gives the one command. Its code is not a credential: it works once, for ten minutes.
-  await cliDialog.getByRole("button", { name: "Get command" }).click();
+  await cliDialog.getByRole("button", { name: "Get a connect code" }).click();
   await expect(command).toBeVisible();
   const shown = ((await command.textContent()) ?? "").trim();
   const code =
@@ -1543,7 +1544,7 @@ test("an owner connects an agent with a code that works once: the command line e
   // A workspace that is not at the service's own address names its address in the command.
   expect(code?.[2]).toBe(base);
   await expect(cliDialog.getByText("This code works once, for ten minutes.")).toBeVisible();
-  await expect(cliDialog.getByRole("button", { name: "Get command" })).toHaveCount(0);
+  await expect(cliDialog.getByRole("button", { name: "Get a connect code" })).toHaveCount(0);
   await scan(page, "agents, the command");
 
   // The command line, with no cookie and no page: the code for a key, named for where the agent runs.
@@ -1612,16 +1613,16 @@ test("an owner connects an agent with a code that works once: the command line e
   );
 
   // Another, with full auto access: the choice is in the code.
-  await page.getByRole("button", { name: "Connect CLI" }).click();
+  await page.getByRole("button", { name: "Connect a terminal agent" }).click();
   await choices.getByRole("radio", { name: /Auto/ }).check({ force: true });
-  await cliDialog.getByRole("button", { name: "Get command" }).click();
+  await cliDialog.getByRole("button", { name: "Get a connect code" }).click();
   await expect(command).toBeVisible();
   const next = /connect (\S+)/.exec((await command.textContent()) ?? "")?.[1];
   // Changing one's mind takes the code off the screen (it was made for the other choice), and asking again ends it.
   await choices.getByRole("radio", { name: /Read only/ }).check({ force: true });
   await expect(command).toHaveCount(0);
   await choices.getByRole("radio", { name: /Auto/ }).check({ force: true });
-  await cliDialog.getByRole("button", { name: "Get command" }).click();
+  await cliDialog.getByRole("button", { name: "Get a connect code" }).click();
   await expect(command).toBeVisible();
   const latest = /connect (\S+)/.exec((await command.textContent()) ?? "")?.[1];
   expect(latest).not.toBe(next);
@@ -1661,7 +1662,7 @@ test("an owner connects an agent with a code that works once: the command line e
   expect(watched.problems).toEqual([]);
 });
 
-test("the Agents page of a workspace whose book is not set up yet shows MCP server and Connect CLI, with nothing connected and nothing said to have failed", async ({
+test("the Agents page of a workspace whose book is not set up yet shows the connector address and the terminal agent button, with nothing connected and nothing said to have failed", async ({
   page,
   context,
 }) => {
@@ -1674,7 +1675,7 @@ test("the Agents page of a workspace whose book is not set up yet shows MCP serv
   await expect(page.locator("#main")).toBeVisible();
   await page.goto(`${base}/settings/agent`);
   await expect(page.getByRole("heading", { level: 1, name: "Agents" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Connect CLI" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Connect a terminal agent" })).toBeVisible();
   await expect(page.locator(".rt-agent-url")).toHaveText(`${base}/mcp`);
   await expect(page.getByRole("heading", { name: "Connected" })).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
@@ -1696,7 +1697,7 @@ test("Close the books in a hosted workspace asks for no backup, and the old addr
   await page.getByRole("textbox", { name: "Business name" }).fill("Nora Studio");
   for (let step = 0; step < 3; step += 1)
     await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page.getByRole("button", { name: "Create book", exact: true }).first().click();
+  await page.getByRole("button", { name: "Set up my books", exact: true }).first().click();
   await expect(page.locator(".rt-ws-name")).toHaveText("Nora Studio");
   await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
 
@@ -1742,7 +1743,7 @@ test("an accountant who joins before the books are set up is told that an owner 
   await quinn.getByRole("button", { name: "Accept and open the business" }).click();
   await expect(quinn.locator("#main")).toBeVisible();
   // An accountant may not set the books up (that is the owner's), so there is no setup to fill in: they are told who does.
-  await expect(quinn.getByText("The books are not set up yet")).toBeVisible();
+  await expect(quinn.getByText("Your books are not set up yet")).toBeVisible();
   await expect(quinn.getByRole("heading", { name: "Set up your books" })).toHaveCount(0);
   await scan(quinn, "an accountant before the books are set up");
   // What the accountant's page has read is kept on the device (the books are not set up): it is what the page opened again will start from.

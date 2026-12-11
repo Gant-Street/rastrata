@@ -1,8 +1,7 @@
 # Your first month on Rastrata
 
 This tutorial takes a new book from nothing to a reconciled month with statements, using the
-terminal. Everything here was run end to end against the real service before it was written down.
-Each step links to the how-to guide for the same task in the web app, which does the same thing.
+terminal. Each step links to the how-to guide for the same task in the web app, which does the same thing.
 
 <!-- help: skip -->
 Rastrata books and reports. It does not give tax advice, file anything or move money.
@@ -35,8 +34,8 @@ RASTRATA_LOCAL_DEV=1 RASTRATA_LOCAL_DB="$HOME/Documents/rastrata/book.sqlite" bu
 Keep your books outside the repository, and back them up (step 8). In another terminal, run
 `rastrata help`. The development service listens on `127.0.0.1:4010`.
 <!-- help: end -->
-A command that writes prints
-the operation identity it retained; if a reply is ever lost, `rastrata operations resume ID`
+A command that changes your books prints
+an ID for the change; if a reply is ever lost, `rastrata operations resume ID`
 finishes the same request and never sends a second one.
 
 ## 1. Create the book
@@ -64,7 +63,7 @@ A book that starts part-way needs two facts: the day the books start (the start 
 account held at the end of the day before. Record the day first: it becomes the start date of every
 statement source, so transactions dated before it are set aside, visibly, instead of imported.
 
-In the app, open **Settings → Import** and choose **Start from a date**. Type the start date and each
+In the app, open **Settings → Import** and choose **Opening balances**. Type the start date and each
 account's balance at the end of the day before, then press **Review the entry**: it saves the start date and
 shows the one entry the balances make, exactly as it will be posted. Read it, and press **Post opening
 balances**. Nothing is posted before that second press. If you find a mistake after posting, choose **Reverse
@@ -122,7 +121,7 @@ A rule only suggests. More: [Write bank rules](../how-to/write-bank-rules.md).
 ## 5. Work through For review
 
 ```sh
-rastrata inbox accept --status=proposed                  # take every suggestion
+rastrata inbox accept --status=proposed                  # take what rules and matches decided
 rastrata inbox categorize --text="STRIPE" --account=4000 # or choose the account yourself
 rastrata inbox exclude --text="PERSONAL" --reason="Not a business expense"
 rastrata inbox post --status=drafted                     # prepare and commit each line
@@ -172,7 +171,7 @@ More: [Back up and restore](../how-to/back-up-and-restore.md).
   <!-- help: skip -->
   See the scale limit.
   <!-- help: end -->
-- Stripe has been tested against recorded fixtures only. Try a test-mode key first
+- To try Stripe without touching real payments, connect a test-mode key first
   ([Connect Stripe](../how-to/connect-stripe.md)).
 - The service has no sign-in by default; it listens on this computer only. An agent should be given a
   scoped token, not your access ([Connect your agent](../how-to/connect-your-agent.md)).

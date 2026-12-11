@@ -1465,6 +1465,7 @@ type ConsolidationSourceAccount struct {
 	PeriodSigned     string  `json:"periodSigned"`
 	CumulativeSigned string  `json:"cumulativeSigned"`
 	SamplePostingID  *string `json:"samplePostingId"`
+	CostOfGoodsSold  *bool   `json:"costOfGoodsSold,omitempty"`
 }
 
 type ConsolidationSourceOutput struct {
@@ -1516,11 +1517,16 @@ type ConsolidationStatementSection struct {
 }
 
 type ConsolidationProfitLoss struct {
-	Income                ConsolidationStatementSection `json:"income"`
-	Expenses              ConsolidationStatementSection `json:"expenses"`
-	NetIncomeByEntity     []ConsolidationEntityAmount   `json:"netIncomeByEntity"`
-	NetIncomeElimination  string                        `json:"netIncomeElimination"`
-	NetIncomeConsolidated string                        `json:"netIncomeConsolidated"`
+	Income                  ConsolidationStatementSection  `json:"income"`
+	CostOfGoodsSold         *ConsolidationStatementSection `json:"costOfGoodsSold,omitempty"`
+	GrossProfitByEntity     *[]ConsolidationEntityAmount   `json:"grossProfitByEntity,omitempty"`
+	GrossProfitElimination  *string                        `json:"grossProfitElimination,omitempty"`
+	GrossProfitConsolidated *string                        `json:"grossProfitConsolidated,omitempty"`
+	Gains                   *ConsolidationStatementSection `json:"gains,omitempty"`
+	Expenses                ConsolidationStatementSection  `json:"expenses"`
+	NetIncomeByEntity       []ConsolidationEntityAmount    `json:"netIncomeByEntity"`
+	NetIncomeElimination    string                         `json:"netIncomeElimination"`
+	NetIncomeConsolidated   string                         `json:"netIncomeConsolidated"`
 }
 
 type ConsolidationBalanceSheet struct {
@@ -1902,6 +1908,7 @@ type InboxFilter struct {
 	Exclusion       *string   `json:"exclusion,omitempty"`
 	HasProposal     *bool     `json:"hasProposal,omitempty"`
 	Proposer        *string   `json:"proposer,omitempty"`
+	SuggestedBy     *string   `json:"suggestedBy,omitempty"`
 	Kind            *string   `json:"kind,omitempty"`
 	Flag            *string   `json:"flag,omitempty"`
 	Covered         *bool     `json:"covered,omitempty"`
@@ -2166,6 +2173,7 @@ type InboxAcceptInput struct {
 	Proposer       *string      `json:"proposer,omitempty"`
 	MinConfidence  *int         `json:"minConfidence,omitempty"`
 	AllowDuplicate *bool        `json:"allowDuplicate,omitempty"`
+	IncludeGuesses *bool        `json:"includeGuesses,omitempty"`
 }
 
 type InboxFindMatchesInput struct {
@@ -3714,12 +3722,13 @@ type ReportComparisonKind = string
 type ReportShare = string
 
 type ReportsInput struct {
-	AsOf     string                `json:"asOf"`
-	From     *string               `json:"from,omitempty"`
-	Revision *string               `json:"revision,omitempty"`
-	Basis    *ReportBasis          `json:"basis,omitempty"`
-	Compare  *ReportComparisonKind `json:"compare,omitempty"`
-	Share    *ReportShare          `json:"share,omitempty"`
+	AsOf         string                `json:"asOf"`
+	From         *string               `json:"from,omitempty"`
+	Revision     *string               `json:"revision,omitempty"`
+	Basis        *ReportBasis          `json:"basis,omitempty"`
+	Compare      *ReportComparisonKind `json:"compare,omitempty"`
+	Share        *ReportShare          `json:"share,omitempty"`
+	TagsRevision *string               `json:"tagsRevision,omitempty"`
 }
 
 type ReportWarning struct {
@@ -3755,6 +3764,7 @@ type StatementRow struct {
 	Code             string  `json:"code"`
 	Name             string  `json:"name"`
 	Role             string  `json:"role"`
+	Group            *string `json:"group,omitempty"`
 	Amount           string  `json:"amount"`
 	Comparative      *string `json:"comparative,omitempty"`
 	Change           *string `json:"change,omitempty"`
@@ -3823,6 +3833,7 @@ type CoreReports struct {
 	ProfitAndLoss   ProfitLoss        `json:"profitAndLoss"`
 	BalanceSheet    BalanceSheet      `json:"balanceSheet"`
 	Comparison      *ReportComparison `json:"comparison"`
+	TagsRevision    *string           `json:"tagsRevision,omitempty"`
 	Warnings        []ReportWarning   `json:"warnings"`
 }
 
@@ -4183,6 +4194,11 @@ type RuleAuthor struct {
 	Name *string `json:"name,omitempty"`
 }
 
+type RuleAuthorInput struct {
+	Kind string  `json:"kind"`
+	Name *string `json:"name,omitempty"`
+}
+
 type RuleProblem struct {
 	Path    string `json:"path"`
 	Message string `json:"message"`
@@ -4261,29 +4277,29 @@ type RuleDetail struct {
 }
 
 type RuleCreateInput struct {
-	Rule     RuleInput   `json:"rule"`
-	MadeBy   *RuleAuthor `json:"madeBy,omitempty"`
-	Position *int        `json:"position,omitempty"`
+	Rule     RuleInput        `json:"rule"`
+	MadeBy   *RuleAuthorInput `json:"madeBy,omitempty"`
+	Position *int             `json:"position,omitempty"`
 }
 
 type RuleUpdateInput struct {
-	RuleID           string      `json:"ruleId"`
-	ExpectedRevision int         `json:"expectedRevision"`
-	Rule             RuleInput   `json:"rule"`
-	MadeBy           *RuleAuthor `json:"madeBy,omitempty"`
+	RuleID           string           `json:"ruleId"`
+	ExpectedRevision int              `json:"expectedRevision"`
+	Rule             RuleInput        `json:"rule"`
+	MadeBy           *RuleAuthorInput `json:"madeBy,omitempty"`
 }
 
 type RuleDeleteInput struct {
-	RuleID           string      `json:"ruleId"`
-	ExpectedRevision int         `json:"expectedRevision"`
-	MadeBy           *RuleAuthor `json:"madeBy,omitempty"`
-	Reason           *string     `json:"reason,omitempty"`
+	RuleID           string           `json:"ruleId"`
+	ExpectedRevision int              `json:"expectedRevision"`
+	MadeBy           *RuleAuthorInput `json:"madeBy,omitempty"`
+	Reason           *string          `json:"reason,omitempty"`
 }
 
 type RuleReorderInput struct {
-	ExpectedRulesRevision int         `json:"expectedRulesRevision"`
-	OrderedRuleIds        []string    `json:"orderedRuleIds"`
-	MadeBy                *RuleAuthor `json:"madeBy,omitempty"`
+	ExpectedRulesRevision int              `json:"expectedRulesRevision"`
+	OrderedRuleIds        []string         `json:"orderedRuleIds"`
+	MadeBy                *RuleAuthorInput `json:"madeBy,omitempty"`
 }
 
 type RuleTestLineInput struct {

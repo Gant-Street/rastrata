@@ -52,15 +52,17 @@ export const xeroWords = {
   gapsIntro: "What the move found that is not yet right.",
   gapsLoadFailed: "The list of things to check could not be loaded. Nothing has been changed.",
   filterLegend: "Show",
-  filterOpen: (count: number) => `Open (${count})`,
-  filterClosed: (count: number) => `Closed (${count})`,
+  filterOpen: (count: number) => `To check (${count})`,
+  filterClosed: (count: number) => `Checked (${count})`,
   filterAll: "All",
+  statusOpen: "To check",
+  statusClosed: "Checked",
   gapsNone: {
-    open: "No gap is open.",
-    closed: "No gap has been closed yet.",
+    open: "Everything from Xero is checked.",
+    closed: "Nothing has been checked yet.",
     all: "Nothing to check yet.",
   },
-  gapCount: (count: number) => `${n(count)} ${plural(count, "gap", "gaps")}`,
+  gapCount: (count: number) => `${n(count)} ${plural(count, "item", "items")}`,
   kind: {
     difference: "Difference",
     unmapped: "Unmapped account",
@@ -70,52 +72,80 @@ export const xeroWords = {
   },
   sourceTieout: "Found by the comparison with Xero",
   sourceManual: "Added by hand",
+  /** Who opened or checked an item, as a person knows them: never an id. */
+  who: (principal: string) =>
+    principal === "owner" || principal === ""
+      ? "you"
+      : principal.startsWith("agent:")
+        ? "an agent"
+        : principal.startsWith("member:")
+          ? "a member"
+          : principal.startsWith("service:")
+            ? "Rastrata"
+            : principal.startsWith("plugin:")
+              ? "a plugin"
+              : principal,
   opened: (by: string, at: string) => `Opened by ${by}, ${formatInstant(at)}`,
   closed: (by: string, at: string) =>
-    at ? `Closed by ${by}, ${formatInstant(at)}` : `Closed by ${by}`,
+    at ? `Checked by ${by}, ${formatInstant(at)}` : `Checked by ${by}`,
   resolutionHeading: "What was found",
-  closeGap: "Close this gap",
-  closeFormTitle: (title: string) => `Close: ${title}`,
+  closeGap: "Mark as checked",
+  closeFormTitle: (title: string) => `Mark as checked: ${title}`,
   resolutionLabel: "What was found",
   resolutionHint:
-    "A gap is closed only with a note, so the list says what was looked at. For example: Xero entered the same fee twice; Rastrata is right (statement line 14).",
-  resolutionNeeded: "Say what was found before closing the gap (at least three characters).",
-  confirmClose: "Close gap",
-  closingGap: "Closing…",
+    "Write a note of what you found, so the list keeps it. For example: Xero entered the same fee twice; Rastrata is right (statement line 14).",
+  resolutionNeeded: "Write a note of what you found first (at least three characters).",
+  confirmClose: "Mark as checked",
+  closingGap: "Saving…",
   cancel: "Cancel",
   reopen: "Reopen",
   reopening: "Reopening…",
-  addTitle: "Add a gap",
+  /** The way to an unmapped account's match, on its item. */
+  matchAccount: "Match account",
+  addTitle: "Add an item",
   titleLabel: "Title",
-  titleNeeded: "Give the gap a title.",
+  titleNeeded: "Give the item a title.",
   detailLabel: "Detail",
   detailHint: "What you saw, where, and what you expected.",
   kindLabel: "Kind",
-  addButton: "Add gap",
+  addButton: "Add item",
   addingGap: "Adding…",
-  added: "Gap added.",
-  actionFailed: "That gap could not be changed.",
+  added: "Item added.",
+  actionFailed: "That item could not be changed.",
 
   // ---- The comparison ---------------------------------------------------------------------------
   tieNoXeroTitle: "Import your Xero files first",
   tieNoXero: "Import the Xero chart of accounts and map it to your accounts.",
   tieNoXeroAction: "Import Xero files",
   tieTitle: "Compare with Xero",
-  tieIntro:
-    "Rastrata's books against what Xero says, account by account and month by month, and only where Xero was itself reconciled.",
+  tieIntro: "Check your books against Xero, month by month.",
   tieLoadFailed: "The comparison could not be loaded. Nothing has been changed.",
   rangeLegend: "Which months",
   rangeFrom: "From",
   rangeTo: "To",
-  toleranceLabel: "Days apart",
-  toleranceHint:
-    "How many days apart a transaction in each book may be and still be the same transaction.",
   toleranceProblem: "Use a whole number of days from 0 to 14.",
+  /** What the comparison shows, and the quiet way to choose other months. */
+  rangeAll: "Showing every month Xero was reconciled.",
+  rangeSome: (from: string, to: string) =>
+    from && to
+      ? `Showing ${formatDateRange(from, to)}.`
+      : from
+        ? `Showing from ${formatDate(from)}.`
+        : `Showing up to ${formatDate(to)}.`,
+  changeMonths: "Change months",
   compare: "Compare",
   comparing: "Comparing…",
   summaryHeading: "What the comparison found",
-  nothingComparable:
-    "Nothing could be compared. Xero has to be reconciled through the end of a month, and its trial balance and account transactions imported, before that month can be checked.",
+  nothingComparable: "No month can be compared yet.",
+  /** What a month needs before it can be compared, one thing a line. */
+  comparableNeeds: [
+    "Xero's trial balance for the end of the month.",
+    "Xero's account transactions for the month.",
+    "The date Xero was reconciled through, past the end of the month.",
+  ],
+  allMatch: "Everything matches Xero.",
+  needLook: (differs: number) =>
+    `${n(differs)} ${plural(differs, "difference needs", "differences need")} a look.`,
   comparisons: (matches: number, comparable: number) =>
     `${n(matches)} of ${n(comparable)} ${plural(comparable, "comparison matches", "comparisons match")} exactly.`,
   differences: (differs: number, explained: number, unexplained: number) =>
@@ -161,22 +191,25 @@ export const xeroWords = {
   colCredit: "Credit",
   side: { xero: "Only in Xero", rastrata: "Only in Rastrata" },
   unmappedHeading: "Xero accounts with a balance and no account here",
-  unmappedHint: "Map each one to an account of the book, or leave it out on purpose.",
+  unmappedLine: (name: string, code: string) => `${name} (${code}) has`,
+  unmappedTail: "in Xero and no account here.",
+  matchAccounts: "Match accounts",
   colXeroAccount: "Xero account",
   colBalance: "Balance",
   noPeriods: "No period has figures from Xero yet.",
   noAmount: "No figure",
   recordHeading: "Record what was found",
-  recordIntro:
-    "Adds each transaction in one book and not the other, each difference the transactions could not explain, and each unmapped Xero account with a balance to your things to check. A gap is added once: recording again adds only what is new, and never reopens one that was closed.",
+  recordIntro: "Each difference is added once.",
   record: "Add to Things to check",
   recording: "Adding…",
   recorded: (added: number, existing: number) =>
-    `${n(added)} ${plural(added, "gap was", "gaps were")} added; ${n(existing)} ${plural(existing, "was", "were")} already in the log.`,
+    `${n(added)} ${plural(added, "item was", "items were")} added. ${n(existing)} ${plural(existing, "was", "were")} already on the list.`,
   openGaps: "Open Things to check",
   openXero: "Open the Xero import",
 
   // ---- The Xero import --------------------------------------------------------------------------
+  /** What a file's problems are called on its step, where nothing is posted. */
+  fileIssues: { errors: "Fix this file first", warnings: "Good to know" },
   importTitle: "Import from Xero",
   importIntro:
     "Read Xero's exports and check them against your books. Nothing here writes to Xero or needs its login: you choose a file, it is read and shown to you, and only then is it kept. What proves the move is that every account reconciles to its statement; Xero is a second check.",
@@ -188,13 +221,11 @@ export const xeroWords = {
   change: "Change",
   /** A finished step, in a few words. */
   saidChart: (accounts: number, unmapped: number, withBalance: number) =>
-    `${n(accounts)} ${plural(accounts, "account", "accounts")}, ${
-      withBalance > 0
-        ? `${n(withBalance)} with a balance to decide`
-        : unmapped > 0
-          ? `${n(unmapped)} not matched`
-          : "all matched"
-    }`,
+    withBalance > 0
+      ? `${n(withBalance)} ${plural(withBalance, "account needs", "accounts need")} a match`
+      : unmapped > 0
+        ? `${n(accounts)} ${plural(accounts, "account", "accounts")}, ${n(unmapped)} not matched`
+        : "All matched",
   saidReconciled: (accounts: number, through: string) =>
     `${n(accounts)} ${plural(accounts, "account", "accounts")}, through ${through}`,
   statusChart: (when: string) => `Chart of accounts imported ${when}.`,
@@ -226,17 +257,15 @@ export const xeroWords = {
   nothingKept: "Nothing has been kept yet.",
 
   chartTitle: "Chart of accounts",
-  chartIntro: "Each Xero account is matched to an account of your book.",
-  chartKind: "Xero's chart of accounts (Accounting, Chart of accounts, Export)",
-  chartCounts: (accounts: number, certain: number, likely: number, check: number) =>
-    `${n(accounts)} ${plural(accounts, "account", "accounts")}: ${n(certain)} certain, ${n(likely)} likely, ${n(check)} to check.`,
+  chartIntro: "We match each Xero account to one in your books.",
+  chartKind: "In Xero, go to Accounting, then Chart of accounts, then Export.",
   groupDecide: "Needs your decision",
   groupLikely: "Likely matches",
   groupCertain: "Certain matches",
   groupLeftOut: "Left out on purpose",
   groupSummary: (name: string, count: number, decided: number) =>
     `${name} (${n(count)}${decided > 0 ? `, ${n(decided)} decided` : ""})`,
-  decidedTag: "Decided by you",
+  decidedTag: "Your choice",
   colXeroCode: "Xero",
   colXeroName: "Name",
   colXeroType: "Type",
@@ -264,10 +293,10 @@ export const xeroWords = {
     `Leave out the ${n(count)} ${plural(count, "row", "rows")} that could not be read`,
   skipUnreadableHint: "A file with unreadable rows is kept only if you agree to leave them out.",
   acceptLikely: "Also keep the likely matches as shown",
-  keepMapping: "Keep the mapping",
-  keepingMapping: "Keeping…",
+  keepMapping: "Save matches",
+  keepingMapping: "Saving…",
   mappingKept: (saved: number) =>
-    `Mapping kept: ${n(saved)} ${plural(saved, "choice", "choices")} saved.`,
+    `Matches saved: ${n(saved)} ${plural(saved, "choice", "choices")}.`,
   archivedTag: "Archived in Xero",
   systemTag: "System account",
   bankTag: "Bank account",
@@ -292,7 +321,8 @@ export const xeroWords = {
     `The start date is one day after ${formatDate(dayBefore)}, but this trial balance is as of ${formatDate(asOf)}. It is right for the comparison, not for opening balances.`,
   tbCaption: "Accounts in the trial balance",
   colTbAccount: "Xero account",
-  colTbNet: "Debit less credit",
+  colTbDebit: "Debit",
+  colTbCredit: "Credit",
   colTbStatus: "Used as",
   colTbMapsTo: "Maps to",
   colTbBalance: "Opening balance",
@@ -321,6 +351,7 @@ export const xeroWords = {
   useAsOpening: "Use as opening balances",
   useAsOpeningHint: "The entry is reviewed before anything is posted.",
   keepForComparison: "Keep for the comparison",
+  keepForComparisonOnly: "Keep for the comparison only",
   keepingFile: "Keeping…",
   fileKept: (name: string) => `${name} is kept for the comparison.`,
 

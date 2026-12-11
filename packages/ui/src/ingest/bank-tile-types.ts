@@ -31,6 +31,9 @@ export interface BankTileData {
     /** `setup`: Stripe has a key that works, and its accounts are not chosen yet. It is the next step, not
      * a fault, so the tile names the step and does not say the connection needs attention. */
     readonly state: "connected" | "attention" | "not_connected" | "setup";
+    /** What is wrong, in words, when the state is `attention` ("The last sync from Example Bank did not finish.");
+     * without it the tile says only that the connection needs attention. */
+    readonly problem?: string;
     /** When it last read, as an instant. */
     readonly syncedAt?: string;
   };

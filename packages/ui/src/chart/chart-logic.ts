@@ -110,7 +110,7 @@ export function taxLineOptions(forms: readonly TaxFormChoice[], role: string): T
       .filter((line) => line.roles.includes(role))
       .map((line) => ({
         value: line.id,
-        label: `Line ${line.number} — ${line.label}`,
+        label: `Line ${line.number}: ${line.label}`,
         group: form.name,
         note: line.note,
       })),

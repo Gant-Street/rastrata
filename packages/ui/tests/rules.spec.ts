@@ -97,7 +97,7 @@ test("each rule says when it applies and what it then suggests, in words, and wh
     await expect(head.getByRole("columnheader", { name, exact: true })).toBeVisible();
   const github = page.locator("tbody tr", { hasText: "GitHub subscriptions" }).first();
   await expect(github.locator(".rt-rules-when")).toContainText("Description contains “GITHUB”");
-  await expect(github.locator(".rt-rules-then")).toHaveText("Software");
+  await expect(github.locator(".rt-rules-then bdi")).toHaveText("Software");
   // A person who wrote it is "You"; an agent is named. A rule limited to accounts says which.
   await expect(page.locator("tbody tr", { hasText: "Stripe payouts" }).first()).toContainText(
     "You,",
@@ -184,11 +184,20 @@ test("the classifier has nothing to press, except when a history is too long to 
   await expect(page.getByText(/trained/)).toHaveCount(0);
 });
 
-test("a rule that cannot be applied is flagged in words", async ({ page }) => {
+test("a rule that cannot be applied is flagged in words, and only while it is on", async ({
+  page,
+}) => {
   await page.goto(story("list--default"));
-  const row = page.locator("tbody tr", { hasText: "Old vendor" });
-  await expect(row.getByText("Needs attention")).toBeVisible();
-  await expect(row.getByText("Subscriptions is closed").first()).toBeVisible();
+  // Switched off, it decides nothing: its problems are said, with no mark that it needs you.
+  const off = page.locator("tbody tr", { hasText: "Old vendor" });
+  await expect(off.getByText("Subscriptions is closed").first()).toBeVisible();
+  await expect(off.getByText("Needs attention")).toHaveCount(0);
+
+  await page.goto(story("list--long-content"));
+  const on = page.locator("tbody tr", { has: page.getByText("Needs attention") }).first();
+  await expect(on).toBeVisible();
+  // More problems than fit are a link to the rule, where they are fixed.
+  await expect(on.getByRole("link", { name: /^2 more problems/ })).toBeVisible();
 });
 
 test("conditions are added, changed and removed, and an amount test shows its boxes", async ({
@@ -251,15 +260,41 @@ test("only one part of a split can take the rest", async ({ page }) => {
   await expect(page.getByLabel("Part 2: Percent")).toBeVisible();
 });
 
-test("a description field is inserted where the cursor is", async ({ page }) => {
+test("a detail from the transaction is inserted in the memo where the cursor is", async ({
+  page,
+}) => {
   await page.goto(story("editor--categorize"));
-  const narration = page.getByLabel("Description for the entry");
+  const narration = page.getByLabel("Memo (optional)");
   await narration.fill("Software: ");
   await narration.focus();
   await page.keyboard.press("End");
-  await page.getByRole("button", { name: "Insert {date}" }).click();
+  await page.getByRole("button", { name: "Insert", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Date" }).click();
   await expect(narration).toHaveValue("Software: {date}");
   await expect(narration).toBeFocused();
+});
+
+test("a new rule asks what it does first, waits for a memo or a note to be asked for, and names itself", async ({
+  page,
+}) => {
+  await page.goto(story("editor--new-rule"));
+  const fields = page.locator(".rt-rules-editor-main");
+  const when = await fields.getByRole("heading", { name: "When a transaction" }).boundingBox();
+  const name = await page.getByLabel("Name", { exact: true }).boundingBox();
+  expect(when?.y ?? Infinity).toBeLessThan(name?.y ?? 0);
+  // Nothing is marked yet, so the check says what to do rather than what to fix.
+  await expect(
+    page.getByText("Fill in the rule to see which transactions it matches."),
+  ).toBeVisible();
+  // A new rule starts on: the switch is for a rule that exists.
+  await expect(page.getByLabel("On", { exact: true })).toHaveCount(0);
+  // The memo and the note wait behind their buttons.
+  await expect(page.getByLabel("Memo (optional)")).toHaveCount(0);
+  await page.getByRole("button", { name: "Add a memo" }).click();
+  await expect(page.getByLabel("Memo (optional)")).toBeFocused();
+  await expect(page.getByLabel("Note (optional)")).toHaveCount(0);
+  await page.getByRole("button", { name: "Add a note" }).click();
+  await expect(page.getByLabel("Note (optional)")).toBeFocused();
 });
 
 test("Enter in the try-a-transaction box tries it instead of saving the rule", async ({ page }) => {

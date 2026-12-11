@@ -943,14 +943,17 @@ export function JournalRegister(props: JournalRegisterProps) {
               <span class="rt-description" dir="auto">
                 {m().summary(filteredCount(), props.context.currency)}
               </span>
-              <Pager
-                count={filteredCount()}
-                pageSize={pageSize()}
-                page={props.server?.page ?? table.atoms.pagination.get().pageIndex + 1}
-                onPageChange={(page) =>
-                  props.server ? props.server.onChange({ page }) : table.setPageIndex(page - 1)
-                }
-              />
+              {/* One page has nowhere to go: the pager shows only when there is a second page. */}
+              <Show when={filteredCount() > pageSize()}>
+                <Pager
+                  count={filteredCount()}
+                  pageSize={pageSize()}
+                  page={props.server?.page ?? table.atoms.pagination.get().pageIndex + 1}
+                  onPageChange={(page) =>
+                    props.server ? props.server.onChange({ page }) : table.setPageIndex(page - 1)
+                  }
+                />
+              </Show>
             </div>
           </Show>
         </Show>

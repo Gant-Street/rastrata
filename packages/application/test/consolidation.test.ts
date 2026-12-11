@@ -14,7 +14,12 @@ afterEach(() => {
 
 async function openCompany(
   name: string,
-  extraAccounts: readonly { code: string; name: string; role: string }[] = [],
+  extraAccounts: readonly {
+    code: string;
+    name: string;
+    role: string;
+    tags?: { taxLine: string };
+  }[] = [],
 ) {
   const dir = mkdtempSync(join(tmpdir(), "rastrata-cons-"));
   const service = await LocalBookService.open(join(dir, "book.sqlite"), {
@@ -250,5 +255,219 @@ describe("consolidation slice", () => {
     expect(out.balanceSheet.liabilities.consolidatedTotal).toBe("0.00");
     expect(out.balanceSheet.equity.consolidatedTotal).toBe("106000.00");
     expect(out.balanceSheet.balances).toBe(true);
+  });
+
+  test("a business's cost of goods sold gets its own section and gross profit, and net income does not move", async () => {
+    // The shop's purchases account is on Schedule C line 36, as the template puts it.
+    const shop = await openCompany("Shop LLC", [
+      {
+        code: "5000",
+        name: "Cost of goods sold: Purchases",
+        role: "expense",
+        tags: { taxLine: "scheduleC.line36" },
+      },
+    ]);
+    const studio = await openCompany("Studio LLC");
+    await shop.post("2026-02-01", "Sales", "1000", "4000", "20000.00");
+    await shop.post("2026-02-03", "Stock", "5000", "1000", "8000.00");
+    await shop.post("2026-02-05", "Rent", "6000", "1000", "2000.00");
+    await studio.post("2026-02-01", "Client project", "1000", "4000", "10000.00");
+    await studio.post("2026-02-10", "Software", "6000", "1000", "1000.00");
+    const range = { from: "2026-01-01", asOf: "2026-03-31" };
+    type Source = { accounts: { code: string; costOfGoodsSold?: boolean }[] };
+    const sShop = await shop.call<Source>("consolidation.source", {
+      ...range,
+      workspaceId: "shop",
+    });
+    const sStudio = await studio.call<Source>("consolidation.source", {
+      ...range,
+      workspaceId: "studio",
+    });
+    expect(sShop.body.data.accounts.find((a) => a.code === "5000")?.costOfGoodsSold).toBe(true);
+    expect(
+      sShop.body.data.accounts.find((a) => a.code === "6000")?.costOfGoodsSold,
+    ).toBeUndefined();
+    type Section = { consolidatedTotal: string; rows: { code: string }[] };
+    type Compiled = {
+      compilationHash: string;
+      profitLoss: {
+        income: Section;
+        costOfGoodsSold?: Section;
+        grossProfitByEntity?: { workspaceId: string; amount: string }[];
+        grossProfitConsolidated?: string;
+        expenses: Section;
+        netIncomeByEntity: { workspaceId: string; amount: string }[];
+        netIncomeConsolidated: string;
+      };
+      balanceSheet: unknown;
+    };
+    const compile = (sources: unknown[]) =>
+      shop.call<Compiled>("consolidation.compile", { ...range, sources });
+    const grouped = (await compile([sShop.body.data, sStudio.body.data])).body.data.profitLoss;
+    expect(grouped.income.consolidatedTotal).toBe("30000.00");
+    expect(grouped.costOfGoodsSold?.rows.map((row) => row.code)).toEqual(["5000"]);
+    expect(grouped.costOfGoodsSold?.consolidatedTotal).toBe("8000.00");
+    // 30,000.00 of income less 8,000.00: the shop's 12,000.00 and the studio's 10,000.00.
+    expect(grouped.grossProfitConsolidated).toBe("22000.00");
+    expect(grouped.grossProfitByEntity?.map((cell) => cell.amount)).toEqual([
+      "12000.00",
+      "10000.00",
+    ]);
+    // Rent 2,000.00 and software 1,000.00.
+    expect(grouped.expenses.consolidatedTotal).toBe("3000.00");
+    expect(grouped.netIncomeConsolidated).toBe("19000.00");
+    expect(grouped.netIncomeByEntity.map((cell) => cell.amount)).toEqual(["10000.00", "9000.00"]);
+
+    // The same books read without the mark: every expense under Expenses, and the same net income.
+    const strip = (source: Source) => ({
+      ...source,
+      accounts: source.accounts.map(({ costOfGoodsSold: _mark, ...account }) => account),
+    });
+    const plain = (await compile([strip(sShop.body.data), sStudio.body.data])).body.data.profitLoss;
+    expect(plain.costOfGoodsSold).toBeUndefined();
+    expect(plain.expenses.consolidatedTotal).toBe("11000.00");
+    expect(plain.netIncomeConsolidated).toBe(grouped.netIncomeConsolidated);
+    expect(plain.netIncomeByEntity).toEqual(grouped.netIncomeByEntity);
+  });
+
+  test("a cost of goods sold account with nothing in the period leaves the statement as it was, gains in income", async () => {
+    const shop = await openCompany("Shop LLC", [
+      {
+        code: "5000",
+        name: "Cost of goods sold: Purchases",
+        role: "expense",
+        tags: { taxLine: "scheduleC.line36" },
+      },
+      { code: "4900", name: "Gain on sale of equipment", role: "gain" },
+    ]);
+    await shop.post("2026-02-01", "Sales", "1000", "4000", "20000.00");
+    await shop.post("2026-02-05", "Rent", "6000", "1000", "2000.00");
+    await shop.post("2026-02-07", "Sold the old oven", "1000", "4900", "700.00");
+    const range = { from: "2026-01-01", asOf: "2026-03-31" };
+    const source = (
+      await shop.call<{ accounts: { costOfGoodsSold?: boolean }[] }>("consolidation.source", range)
+    ).body.data;
+    expect(source.accounts.some((account) => account.costOfGoodsSold === true)).toBe(true);
+    const stripped = {
+      ...source,
+      accounts: source.accounts.map(({ costOfGoodsSold: _mark, ...account }) => account),
+    };
+    const compile = async (sources: unknown[]) => {
+      const res = await shop.call<Record<string, unknown>>("consolidation.compile", {
+        ...range,
+        sources,
+      });
+      expect(res.status).toBe(200);
+      return res.body.data;
+    };
+    // Byte for byte what it was, the kernel's compilation hash included.
+    const compiled = await compile([source]);
+    expect(compiled).toEqual(await compile([stripped]));
+    // The gain stays in income, where it always was on a statement with no gross profit.
+    const profitLoss = compiled.profitLoss as {
+      income: { rows: { code: string }[]; consolidatedTotal: string };
+      gains?: unknown;
+    };
+    expect(profitLoss.income.rows.map((row) => row.code)).toEqual(["4000", "4900"]);
+    expect(profitLoss.income.consolidatedTotal).toBe("20700.00");
+    expect(profitLoss.gains).toBeUndefined();
+  });
+
+  test("gains sit after gross profit, apart from income, for each business, the eliminations and the group", async () => {
+    const cost = {
+      code: "5000",
+      name: "Cost of goods sold: Purchases",
+      role: "expense",
+      tags: { taxLine: "scheduleC.line36" },
+    };
+    const gain = { code: "4900", name: "Gain on sale of equipment", role: "gain" };
+    const shop = await openCompany("Shop LLC", [cost, gain]);
+    const kitchen = await openCompany("Kitchen LLC", [cost, gain]);
+    // The shop: 20,000.00 of sales, 8,000.00 of stock, a 1,500.00 gain and 2,000.00 of rent.
+    await shop.post("2026-02-01", "Sales", "1000", "4000", "20000.00");
+    await shop.post("2026-02-03", "Stock", "5000", "1000", "8000.00");
+    await shop.post("2026-02-04", "Sold the old van", "1000", "4900", "1500.00");
+    await shop.post("2026-02-05", "Rent", "6000", "1000", "2000.00");
+    // The kitchen: 12,000.00 of sales, 3,000.00 of food, a 500.00 gain and 1,000.00 of software.
+    await kitchen.post("2026-02-01", "Catering", "1000", "4000", "12000.00");
+    await kitchen.post("2026-02-03", "Food", "5000", "1000", "3000.00");
+    await kitchen.post("2026-02-04", "Sold the old oven", "1000", "4900", "500.00");
+    await kitchen.post("2026-02-10", "Software", "6000", "1000", "1000.00");
+    const range = { from: "2026-01-01", asOf: "2026-03-31" };
+    type Source = { netIncome: string; accounts: { costOfGoodsSold?: boolean }[] };
+    const sShop = (
+      await shop.call<Source>("consolidation.source", { ...range, workspaceId: "shop" })
+    ).body.data;
+    const sKitchen = (
+      await kitchen.call<Source>("consolidation.source", { ...range, workspaceId: "kitchen" })
+    ).body.data;
+    type Section = {
+      rows: { code: string }[];
+      byEntityTotal: { amount: string }[];
+      eliminationTotal: string;
+      consolidatedTotal: string;
+    };
+    type ProfitLoss = {
+      income: Section;
+      costOfGoodsSold?: Section;
+      grossProfitByEntity?: { amount: string }[];
+      grossProfitElimination?: string;
+      grossProfitConsolidated?: string;
+      gains?: Section;
+      expenses: Section;
+      netIncomeByEntity: { amount: string }[];
+      netIncomeElimination: string;
+      netIncomeConsolidated: string;
+    };
+    const compile = async (sources: unknown[]) => {
+      const res = await shop.call<{ profitLoss: ProfitLoss }>("consolidation.compile", {
+        ...range,
+        sources,
+      });
+      expect(res.status).toBe(200);
+      return res.body.data.profitLoss;
+    };
+    const totals = (section: Section | undefined) => [
+      ...(section?.byEntityTotal.map((cell) => cell.amount) ?? []),
+      section?.eliminationTotal,
+      section?.consolidatedTotal,
+    ];
+    const grouped = await compile([sShop, sKitchen]);
+    // Income is sales only: the gains are their own section.
+    expect(grouped.income.rows.map((row) => row.code)).toEqual(["4000"]);
+    expect(totals(grouped.income)).toEqual(["20000.00", "12000.00", "0.00", "32000.00"]);
+    expect(totals(grouped.costOfGoodsSold)).toEqual(["8000.00", "3000.00", "0.00", "11000.00"]);
+    // Gross profit is income less cost of goods sold, as on each business's own statement.
+    expect([
+      ...(grouped.grossProfitByEntity?.map((cell) => cell.amount) ?? []),
+      grouped.grossProfitElimination,
+      grouped.grossProfitConsolidated,
+    ]).toEqual(["12000.00", "9000.00", "0.00", "21000.00"]);
+    expect(grouped.gains?.rows.map((row) => row.code)).toEqual(["4900"]);
+    expect(totals(grouped.gains)).toEqual(["1500.00", "500.00", "0.00", "2000.00"]);
+    expect(totals(grouped.expenses)).toEqual(["2000.00", "1000.00", "0.00", "3000.00"]);
+    // 12,000.00 + 1,500.00 - 2,000.00 and 9,000.00 + 500.00 - 1,000.00: each business's own net income.
+    expect(grouped.netIncomeByEntity.map((cell) => cell.amount)).toEqual(["11500.00", "8500.00"]);
+    expect(grouped.netIncomeByEntity.map((cell) => cell.amount)).toEqual([
+      sShop.netIncome,
+      sKitchen.netIncome,
+    ]);
+    expect(grouped.netIncomeConsolidated).toBe("20000.00");
+
+    // Without the cost of goods sold marks the statement is what it always was: the gains inside income and
+    // every expense together. Net income is the same to the cent.
+    const strip = (source: Source) => ({
+      ...source,
+      accounts: source.accounts.map(({ costOfGoodsSold: _mark, ...account }) => account),
+    });
+    const plain = await compile([strip(sShop), strip(sKitchen)]);
+    expect(plain.gains).toBeUndefined();
+    expect(plain.costOfGoodsSold).toBeUndefined();
+    expect(plain.income.rows.map((row) => row.code)).toEqual(["4000", "4900"]);
+    expect(totals(plain.income)).toEqual(["21500.00", "12500.00", "0.00", "34000.00"]);
+    expect(totals(plain.expenses)).toEqual(["10000.00", "4000.00", "0.00", "14000.00"]);
+    expect(plain.netIncomeByEntity).toEqual(grouped.netIncomeByEntity);
+    expect(plain.netIncomeElimination).toBe(grouped.netIncomeElimination);
+    expect(plain.netIncomeConsolidated).toBe(grouped.netIncomeConsolidated);
   });
 });

@@ -9,6 +9,7 @@ import { Pager } from "../pager";
 import type { AccountStatusRow, ReconciliationRow } from "./types";
 import { words } from "./words";
 import { formatDate, formatMoney } from "../format";
+import { Money } from "../money";
 import { DateValue } from "../date-value";
 import { scrollEdges } from "../scroll-edges";
 
@@ -109,10 +110,12 @@ export function ReconcileStatusTable(props: {
                             <>
                               <DateValue value={date()} />
                               <Show when={row.lastReconciledBalance}>
-                                {" — "}
-                                <span class="rt-recon-amount">
-                                  {formatMoney(row.lastReconciledBalance as string)}
-                                </span>
+                                {(balance) => (
+                                  <>
+                                    {`, ${words.endingAt} `}
+                                    <Money value={balance()} />
+                                  </>
+                                )}
                               </Show>
                             </>
                           )}
@@ -234,7 +237,7 @@ export function ReconcileHistory(props: {
           }
         >
           <div class="rt-table-scroll" ref={scrollEdges}>
-            <table class="rt-table">
+            <table class="rt-table rt-recon-history">
               <caption class="rt-sr-only">{words.historyCaption}</caption>
               <thead>
                 <tr>
@@ -253,7 +256,7 @@ export function ReconcileHistory(props: {
                 <For each={props.rows}>
                   {(row) => (
                     <tr>
-                      <th scope="row">
+                      <th scope="row" class="rt-recon-h-statement">
                         <UiLink href={row.href}>
                           <DateValue value={row.statementDate} />
                           <span class="rt-sr-only">
@@ -262,12 +265,22 @@ export function ReconcileHistory(props: {
                           </span>
                         </UiLink>
                       </th>
-                      <td>
+                      <td class="rt-recon-h-account">
                         <bdi>{row.account}</bdi>
                       </td>
-                      <td class="amount rt-recon-amount">{formatMoney(row.statementBalance)}</td>
-                      <td class="amount">{row.lineCount}</td>
-                      <td>
+                      <td
+                        class="amount rt-recon-amount rt-recon-h-balance"
+                        data-heading={words.statementBalance}
+                      >
+                        <Money value={row.statementBalance} />
+                      </td>
+                      <td class="amount rt-recon-h-lines">
+                        <span class="rt-recon-h-count">{row.lineCount}</span>
+                        <span class="rt-recon-h-phrase">
+                          {words.historyTransactions(row.lineCount)}
+                        </span>
+                      </td>
+                      <td class="rt-recon-h-status">
                         <Show
                           when={row.status !== "completed"}
                           fallback={<span>{words.completed}</span>}

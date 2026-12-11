@@ -262,10 +262,12 @@ function Today(props: { setup: BookSetup; role?: BookContext["member"]; focusTit
         });
       }
       if (readMoney.profit !== null) {
+        // A loss is said as a loss, with the figure as an amount: never "Net profit -1,204.55".
+        const loss = readMoney.profit.startsWith("-") && !/^-0+(\.0+)?$/.test(readMoney.profit);
         items.push({
           id: "profit",
-          label: homeWords.summary.netProfit,
-          value: readMoney.profit,
+          label: loss ? homeWords.summary.netLoss : homeWords.summary.netProfit,
+          value: loss ? readMoney.profit.slice(1) : readMoney.profit,
           note: homeWords.summary.yearToDate,
           href: "/reports?tab=profit-loss",
         });
@@ -319,6 +321,7 @@ function Today(props: { setup: BookSetup; role?: BookContext["member"]; focusTit
                 rows={needs()?.rows ?? []}
                 total={needs()?.total ?? 0}
                 hidden={needs()?.hidden ?? 0}
+                more={needs()?.more ?? []}
                 unread={
                   needs()?.unread ??
                   (facts.error() !== undefined && !facts.value()
@@ -339,11 +342,6 @@ function Today(props: { setup: BookSetup; role?: BookContext["member"]; focusTit
                       : "loading"
                 }
                 months={money.value()?.months ?? []}
-                profit={
-                  showKpi() && kpiItems().some((item) => item.id === "profit")
-                    ? null
-                    : (money.value()?.profit ?? null)
-                }
                 any={money.value()?.any ?? false}
                 cash={(props.setup.basis ?? "accrual") === "cash"}
                 currency={props.setup.currency}

@@ -68,10 +68,10 @@ test.describe("AccountPicker", () => {
     await input.fill("professional services");
     await expect(page.getByRole("option")).toHaveCount(2);
     await expect(option(page, "Professional services, 6310")).toHaveAccessibleDescription(
-      "Operating expenses > Domestic operations",
+      "In Operating expenses, Domestic operations",
     );
     await expect(option(page, "Professional services, 6410")).toHaveAccessibleDescription(
-      "Operating expenses > International operations",
+      "In Operating expenses, International operations",
     );
     await input.fill("professional intern");
     await expect(page.getByRole("option")).toHaveCount(1);
@@ -133,7 +133,7 @@ test.describe("AccountPicker", () => {
     await expect(input).toBeFocused();
     // In the box, after the name: the code, muted, as the list shows it. Nothing under the box; a screen
     // reader also hears where the account sits, which tells two accounts of one name apart.
-    await expect(input).toHaveAccessibleDescription("6200 Operating expenses");
+    await expect(input).toHaveAccessibleDescription("6200 In Operating expenses");
     await expect(page.locator(".rt-account-chosen .rt-account-code")).toHaveText("6200");
     await expect(page.locator(".rt-account-picker > p.rt-hint")).toHaveCount(0);
 
@@ -228,7 +228,7 @@ test.describe("AccountPicker", () => {
     await page.getByRole("button", { name: "Show accounts" }).click();
     await expect(
       page.locator(".rt-account-popup").getByRole("status").filter({ hasText: /\S/ }),
-    ).toContainText("could not be loaded");
+    ).toContainText("Your accounts didn't load");
   });
 
   test("what is wrong is said beside the field and with it", async ({ page }) => {
@@ -511,7 +511,7 @@ test.describe("AccountPicker", () => {
   test("a chosen account that no longer exists is still said in a dense row", async ({ page }) => {
     await page.goto(story("lanes-uxkit-accountpicker--compact-unavailable"));
     const input = picker(page, "Account for line 3");
-    await expect(input).toHaveAccessibleDescription(/Unavailable account.*replacement/);
+    await expect(input).toHaveAccessibleDescription(/no longer in your chart of accounts/);
     await expect(page.locator(".rt-account-picker[data-compact] > p.rt-hint")).toHaveCount(1);
   });
 

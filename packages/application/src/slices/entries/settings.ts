@@ -216,7 +216,12 @@ export function updateBook(
   // A name is one line of plain text: no control or direction-changing characters, no runs of space.
   const name = input.name === undefined ? undefined : sanitizeText(input.name, 120);
   if (name !== undefined && name.length < 2)
-    throw new ApplicationError("invalid_input", "A business name needs at least two characters.");
+    throw new ApplicationError(
+      "invalid_input",
+      "A business name needs at least two characters.",
+      400,
+      [{ path: "name", message: "Use at least two characters." }],
+    );
   const nextPolicies = input.policies === undefined ? undefined : normalizePolicies(input.policies);
   const store = settingsStore(service);
   return service.retainRequest(operationId, "book.update", input, () => {

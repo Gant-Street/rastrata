@@ -189,8 +189,8 @@ test("the small form opens on the date for an account's row, and on the account 
 test("a start whose reply was lost is resumed, and starting another waits", async ({ page }) => {
   await page.goto(parts("start-dialog-with-a-lost-reply"));
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText("Previous reconciliation needs confirmation")).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Check status" })).toBeEnabled();
+  await expect(dialog.getByText("We could not confirm this reconciliation started")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Check whether it started" })).toBeEnabled();
   await expect(dialog.getByRole("button", { name: "Start reconciling" })).toBeDisabled();
 });
 
@@ -212,7 +212,8 @@ test("the accounts come first, each with one button, and a book with none says w
   await expect(table.getByRole("row", { name: /^Savings/ })).toContainText("All reconciled");
 
   await page.goto(parts("status-table-empty"));
-  await expect(page.getByText("No accounts to reconcile yet")).toBeVisible();
+  await expect(page.getByText("Nothing to reconcile yet")).toBeVisible();
+  await expect(page.getByText("Import a bank statement and match it here.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Import statement" })).toHaveAttribute(
     "href",
     "/import",
@@ -245,37 +246,32 @@ test("an unsaved or uncertain change freezes the controls and says why", async (
 // The report on a finished reconciliation: uncleared transactions and the button that saves it.
 const record = (id: string) => `/iframe.html?id=lanes-reconcile-report--${id}&viewMode=story`;
 
-test("the report is downloaded from the keyboard alone, one press is one file, and the page says what became of it", async ({
+test("the report is printed or downloaded from the keyboard alone, one choice is one file, and the page says what became of it", async ({
   page,
   browserName,
 }) => {
   await page.goto(record("downloading-the-report"));
-  const button = page.getByRole("button", { name: "Download report" });
+  const button = page.getByRole("button", { name: "Export" });
   await expect(button).toBeVisible();
   const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
   await page.keyboard.press(tab);
   await expect(button).toBeFocused();
   await page.keyboard.press("Enter");
-  // While the file is made the button says so, is busy and ignores a second press; focus stays where it was.
-  const busy = page.getByRole("button", { name: "Preparing the report…" });
-  await expect(busy).toHaveAttribute("aria-busy", "true");
-  await expect(busy).toBeFocused();
+  // Paper first, as Reports and Payees offer it, then the spreadsheet.
+  const items = page.getByRole("menuitem");
+  await expect(items).toHaveText(["Print or save as PDF", "Download CSV"]);
+  await page.getByRole("menuitem", { name: "Download CSV" }).click();
+  // While the file is made the page says so in the live region that is always present.
   await expect(
     page.getByRole("status").filter({ hasText: "Preparing the report…" }),
   ).toBeAttached();
-  await page.keyboard.press("Enter");
-  // Saved is said once the file is there, where a person looks and in the live region that is always present.
+  // Saved is said once the file is there, where a person looks and in the live region.
   await expect(page.locator(".rt-recon-report-saved")).toHaveText(
     "Saved reconciliation-1000-2026-01-31.csv. It opens in any spreadsheet.",
   );
   await expect(
     page.getByRole("status").filter({ hasText: "Saved reconciliation-1000-2026-01-31.csv" }),
   ).toBeAttached();
-  await expect(page.getByRole("button", { name: "Download report" })).toBeFocused();
-  await expect(page.getByRole("button", { name: "Download report" })).not.toHaveAttribute(
-    "aria-busy",
-    "true",
-  );
 });
 
 test("a file that could not be made says why, says nothing in the books changed, and the button can be pressed again", async ({
@@ -289,7 +285,7 @@ test("a file that could not be made says why, says nothing in the books changed,
   );
   await expect(failed).toContainText("Nothing in your books has changed. Try again.");
   await expect(failed).not.toContainText("The service could not be reached.");
-  await expect(page.getByRole("button", { name: "Download report" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Export" })).toBeEnabled();
   await expect(page.locator(".rt-recon-report-saved")).toHaveCount(0);
 });
 
@@ -334,15 +330,20 @@ test("uncleared transactions have a tie-out summary above, a table under it, and
   await expect(alert.getByRole("button", { name: "Try again" })).toBeVisible();
 });
 
-test("many transactions scroll inside their own box, awkward text stays text, and a phone has no sideways scroll", async ({
+test("many transactions scroll inside their own box on a desktop and with the page on a phone, awkward text stays text, and a phone has no sideways scroll", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(record("many-transactions"));
   const section = page.getByRole("region", { name: "Uncleared transactions" });
   await expect(section.getByRole("row")).toHaveCount(401);
   const box = section.locator(".rt-recon-scroll");
   expect(await box.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+  // On a phone a box inside the page is a second scroll to fight: the list is part of the page.
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await box.evaluate((element) => element.scrollHeight <= element.clientHeight + 1)).toBe(
+    true,
+  );
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );

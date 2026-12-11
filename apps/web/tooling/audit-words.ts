@@ -301,7 +301,6 @@ const routes = [
   "/tie-out",
   "/gaps",
   "/settings",
-  "/settings/connections",
   "/settings/move",
   "/settings/stripe",
   "/settings/bankfeed",

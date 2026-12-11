@@ -1,7 +1,7 @@
 /** Every word the shadow lane's components own, in one place, in plain terms: say what happened and
  * what to do next, and never claim an outcome that is not confirmed. Data (account names, amounts,
  * dates) is never in this file. The product books and reports; it gives no tax advice. */
-import { formatDate } from "../format";
+import { formatCount, formatDate } from "../format";
 
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
 
@@ -12,8 +12,7 @@ export const words = {
   openingIntro:
     "Start the books from what the business holds on the day you leave your old system.",
   loading: "Loading your accounts…",
-  noBookTitle: "There is no book yet",
-  noBookBody: "These screens work on your books. Set up your books first, then come back.",
+  noBookTitle: "Set up your books first",
   noBookLink: "Set up your books",
   loadFailed: "Your accounts could not be loaded. Nothing has been changed.",
   requestFailed: "That request did not complete. Nothing was changed.",
@@ -27,12 +26,22 @@ export const words = {
     `${count} ${plural(count, "account", "accounts")}, starting ${formatDate(date)}`,
   change: "Change",
   stepsLabel: "Opening balances, step by step",
+  /** The books already hold past years: opening balances may not be needed. */
+  historyTitle: (entries: number, through: string) =>
+    `Your books already have ${formatCount(entries)} ${entries === 1 ? "entry" : "entries"} up to ${formatDate(through)}.`,
+  historyBody: "You may not need opening balances. Live transactions can start the day after.",
+  historyStart: (on: string) => `Start live transactions on ${formatDate(on)}`,
+  historyStarting: "Saving…",
+  historyAnyway: "Enter balances anyway",
+  historyStarted: (on: string) =>
+    `Live transactions start on ${formatDate(on)}. If you still need opening balances, enter them below.`,
   dateLabel: "Start date",
   dateNeeded: "Choose the start date.",
   /** The one line over the table: the day the balances are for, which is the day before the start date. */
   balancesOn: (dayBefore: string) =>
-    `Enter each account's balance at the end of ${formatDate(dayBefore)}, as your statement shows it.`,
-  balancesIntro: "Enter each account's balance at the end of the day before the start date.",
+    `Enter each account's balance at the end of ${formatDate(dayBefore)}, as your statement shows it. A balance below zero, like an overdrawn account, takes a minus sign.`,
+  balancesIntro:
+    "Enter each account's balance at the end of the day before the start date. A balance below zero, like an overdrawn account, takes a minus sign.",
   statementsLegend: "Start these accounts on this date",
   /** What the start date does to each source of an account's statements, one plain sentence each. */
   effectSetAside: (count: number) =>
@@ -66,6 +75,9 @@ export const words = {
 
   // The balances table
   balancesCaption: "Opening balances by account",
+  findAccount: "Find an account",
+  findAccountPlaceholder: "Name or number",
+  noAccountFound: "No account matches. Accounts with a balance stay in the list.",
   account: "Account",
   balance: "Balance",
   debit: "Debit",
@@ -74,8 +86,9 @@ export const words = {
   debits: "Debits",
   credits: "Credits",
   balanceFor: (account: string) => `Balance for ${account}`,
-  amountProblem:
-    "Enter an amount such as 1,234.56. Use a minus sign or brackets for the unusual side. Amounts are never rounded: use two decimal places at most.",
+  /** Said under an amount that is not one: one short line for each cause. */
+  amountProblem: "Enter a number, like 1,234.56.",
+  decimalsProblem: "Use two decimal places at most.",
   sectionAssets: "Assets",
   sectionLiabilities: "Liabilities",
   sectionEquity: "Equity",

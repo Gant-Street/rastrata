@@ -1,9 +1,12 @@
 import { createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js";
+import { Button } from "../button";
+import { Dialog } from "../dialog";
 import { SelectField } from "../select-field";
 import { TextField } from "../text-field";
 import { type Choice, sinceChoices, whatChoices, whoChoices } from "./logic";
 import type { MakerCountView, MakerView } from "./types";
 import {
+  DEFAULT_STATE,
   isSinceChoice,
   isStartDate,
   isWhatGroup,
@@ -21,7 +24,9 @@ const asItem = (choice: Choice) => ({
 
 export const SEARCH_DELAY_MS = 300;
 
-/** Compact toolbar row at the top of the Activity sheet: Range, Actor, Type, and Search. */
+/** Compact toolbar row at the top of the Activity sheet: Range, Actor, Type, and Search. On a phone the
+ * list comes first: Search and one Filters button (with how many are set), which opens Range, Actor and
+ * Type in a sheet. */
 export function ChangesFilters(props: {
   state: ChangesScreenState;
   actors: readonly MakerCountView[];
@@ -52,16 +57,17 @@ export function ChangesFilters(props: {
   const since = createMemo(() => sinceChoices(props.state.since).map(asItem));
   const who = createMemo(() => whoChoices(props.actors, props.caller, props.state.who).map(asItem));
   const what = createMemo(() => whatChoices().map(asItem));
+  const [sheet, setSheet] = createSignal(false);
+  /** How many of Range, Actor and Type differ from where the list starts. */
+  const set = () =>
+    [
+      props.state.since !== DEFAULT_STATE.since,
+      props.state.who !== DEFAULT_STATE.who,
+      props.state.what !== DEFAULT_STATE.what,
+    ].filter(Boolean).length;
 
-  return (
-    <form
-      class="rt-changes-filters"
-      aria-label={words.filtersLabel}
-      onSubmit={(event) => {
-        event.preventDefault();
-        send(typed());
-      }}
-    >
+  const selects = () => (
+    <>
       <SelectField
         label={words.since}
         items={since()}
@@ -90,6 +96,19 @@ export function ChangesFilters(props: {
             props.onChange({ what: next });
         }}
       />
+    </>
+  );
+
+  return (
+    <form
+      class="rt-changes-filters"
+      aria-label={words.filtersLabel}
+      onSubmit={(event) => {
+        event.preventDefault();
+        send(typed());
+      }}
+    >
+      <div class="rt-changes-filter-selects">{selects()}</div>
       <TextField
         label={words.search}
         type="search"
@@ -100,6 +119,25 @@ export function ChangesFilters(props: {
         value={typed()}
         onInput={(event) => type(event.currentTarget.value)}
       />
+      <div class="rt-changes-filter-toggle">
+        <Button
+          type="button"
+          variant="secondary"
+          label={set() > 0 ? words.filtersSet(set()) : words.filters}
+          aria-haspopup="dialog"
+          onClick={() => setSheet(true)}
+        />
+        <Dialog
+          open={sheet()}
+          onOpenChange={setSheet}
+          placement="end"
+          title={words.filters}
+          closeLabel={words.close}
+          class="rt-changes-filter-sheet"
+        >
+          {selects()}
+        </Dialog>
+      </div>
     </form>
   );
 }

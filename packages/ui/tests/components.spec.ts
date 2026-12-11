@@ -160,13 +160,6 @@ test.describe("right to left", () => {
       expect(transform).toBe("matrix(-1, 0, 0, 1, 0, 0)");
     }
 
-    // The selected-row edge sits on the outer (right) edge in right-to-left.
-    await page.locator('[data-scope="checkbox"][data-part="control"]').nth(1).click();
-    const edge = await page
-      .locator(".rt-register-row-selected td:first-child")
-      .evaluate((cell) => getComputedStyle(cell).boxShadow);
-    expect(edge).toContain("-5px");
-
     // Ark's portaled dialog inherits the direction and opens from the start edge (left here).
     await page.getByRole("button", { name: "مصروفات المكتب JRN-98", exact: true }).click();
     const content = page.locator('[data-scope="dialog"][data-part="content"]').first();

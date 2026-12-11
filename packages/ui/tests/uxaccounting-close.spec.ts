@@ -185,25 +185,27 @@ test("closed months are a view with Reopen, which opens first when a close no lo
     "aria-selected",
     "true",
   );
-  await expect(page.getByText("2 closes no longer match the books")).toBeVisible();
+  await expect(
+    page.getByText("2 months changed after they were closed", { exact: true }),
+  ).toBeVisible();
   await expect(
     page.locator(".rt-close-closed-list li").filter({ hasText: "May 2026" }),
-  ).toContainText("Its close no longer matches the books");
+  ).toContainText("Changed after it closed");
 });
 
 const yearTab = (page: Page) => page.getByRole("tab", { name: "Fiscal years" });
 
-test("the fiscal year is a view that says when the year ends, and holds the way into closing it", async ({
+test("the fiscal year is a view that says its dates once, and holds the way into closing it", async ({
   page,
 }) => {
   await page.goto(story("things-left"));
   await expect(yearTab(page)).toHaveAttribute("aria-selected", "false");
   await yearTab(page).click();
   const year = page.getByRole("region", { name: "Fiscal year 2026" });
-  await expect(year).toContainText("0 of 12 periods closed");
-  // The year has not ended: no button, one sentence that says when it does, and no badge.
+  await expect(year).toContainText("Jan 1 to Dec 31, 2026. 0 of 12 months closed.");
+  // The year has not ended: no button, its dates said once, and no badge.
   await expect(year.getByRole("button")).toHaveCount(0);
-  await expect(year).toContainText("This year ends on Dec 31, 2026.");
+  await expect(year).not.toContainText("This year ends on");
   await expect(year.getByText("Open", { exact: true })).toHaveCount(0);
 
   // A year that has ended is open, with its button; while a month can still be closed, the card's button
@@ -244,7 +246,8 @@ test("the fiscal year is a view that says when the year ends, and holds the way 
 test("the calendar and the history of closes sit with the fiscal year", async ({ page }) => {
   await page.goto(story("ready-to-close"));
   await yearTab(page).click();
-  await expect(page.getByText("Later years are added as your entries need them.")).toBeVisible();
+  // A January calendar says nothing of what it covers: the year above already says its dates.
+  await expect(page.getByText("Later years are added as your entries need them.")).toHaveCount(0);
   await expect(page.getByRole("list", { name: "Period change history" })).toContainText(
     "A supplier restated March",
   );

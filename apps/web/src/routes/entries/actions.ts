@@ -9,6 +9,7 @@ export const ENTRY_ACTIONS: readonly NewAction[] = [
   {
     id: "transaction",
     label: "Transaction",
+    searchLabel: "New transaction",
     order: 10,
     dialog: "transaction",
     keywords: ["money in", "money out", "record", "cash", "manual"],

@@ -112,7 +112,9 @@ test("an account that could not be checked says so and offers nothing it cannot 
   ).toBeVisible();
   await expect(region.getByRole("link")).toHaveCount(0);
   await expect(region.getByText("This does not stop you closing the month.")).toHaveCount(0);
-  await expect(region.getByText("Your books have not been changed.")).toBeVisible();
+  await expect(region.getByText(/Your books are unchanged\./)).toBeVisible();
+  // A failure to read is said in the failure tone, with the one thing to do about it.
+  await expect(region.getByRole("button", { name: "Try again" })).toBeVisible();
 });
 
 test("what a bank wrote is text: markup is shown, and long text wraps inside its note", async ({
@@ -221,7 +223,7 @@ test("a plan where nothing can move offers no way to move it", async ({ page }) 
   await expect(
     dialog.getByText("This transaction cannot be moved to Software and subscriptions."),
   ).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Nothing to move" })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: /^Move/ })).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "Back" })).toBeEnabled();
 });
 
@@ -233,7 +235,7 @@ test("a warning is said before the transactions are moved, in words about reconc
   const dialog = page.getByRole("dialog");
   const warning = dialog.getByRole("status").filter({ hasText: "Before you move them" });
   await expect(warning).toContainText("finished reconciliation");
-  await expect(warning).toContainText("two more items to reconcile on the next statement");
+  await expect(warning).toContainText("adds two lines to check on your next statement");
 });
 
 test("text a bank wrote is shown as text in a plan, whatever it holds, and no longer than a line can hold", async ({
@@ -259,7 +261,9 @@ test("a change that was only partly done says what is on the new account, what i
     dialog.getByText("2 transactions moved to Software and subscriptions."),
   ).toBeVisible();
   await expect(dialog.getByText("2 transactions were not moved:")).toBeVisible();
-  await expect(dialog.getByText("Ready to post", { exact: true })).toBeVisible();
+  // One that is off the old account but not on the new one says so, never "ready to post".
+  await expect(dialog.getByText("Not posted yet", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Ready to post", { exact: true })).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "Done" })).toBeVisible();
 });
 

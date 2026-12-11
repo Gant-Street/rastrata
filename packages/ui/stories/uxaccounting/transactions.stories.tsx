@@ -116,8 +116,9 @@ function Transactions(props: {
           {done()} chosen in this preview. No entries changed.
         </p>
       </Show>
-      <output class="rt-hint" aria-label="What the filters chose" style={{ display: "block" }}>
-        {`dates ${from() || "all"} to ${to() || "all"} · account ${accountId() || "all"} · status ${status() || "all"}`}
+      {/* What the filters chose, for the Storybook specs to read: off screen, so the story looks like the app. */}
+      <output class="rt-sr-only" aria-label="What the filters chose">
+        {`dates ${from() || "all"} to ${to() || "all"}, account ${accountId() || "all"}, status ${status() || "all"}`}
       </output>
     </Frame>
   );

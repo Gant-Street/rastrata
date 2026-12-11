@@ -89,7 +89,7 @@ function suggestionWords(row: ChartPreview["accounts"][number]): string | null {
   if (!suggestion || row.accountId !== null || row.skip) return null;
   const kind = ROLE_WORDS[suggestion.role] ?? "an";
   const like = suggestion.like ? ` like ${suggestion.like}` : "";
-  return `Nothing in your book resembles it. Create ${kind} account${like}, then choose it here.`;
+  return `Nothing in your books resembles it. Create ${kind} account${like}, then choose it here.`;
 }
 
 export function accountViews(preview: ChartPreview, decisions: Decisions): XeroAccountView[] {

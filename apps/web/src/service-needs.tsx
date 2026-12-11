@@ -1,4 +1,6 @@
 import { buttonAttrs, Notice, PageHeader } from "@rastrata/ui";
+import { useRouter } from "@tanstack/solid-router";
+import { onMount } from "solid-js";
 import { AppLink } from "./app-link";
 import { type Need, capabilities, has } from "./capabilities";
 import type { Screen } from "./routes/screen";
@@ -7,7 +9,7 @@ import type { Screen } from "./routes/screen";
  * an address that was typed or bookmarked, and it says so and, where there is one, offers the way that works. */
 const STAND_INS: Readonly<
   Record<
-    Exclude<Need, "accounts" | "stripeApp">,
+    Exclude<Need, "accounts" | "stripeApp" | "billing" | "bankfeed">,
     {
       title: string;
       description: string;
@@ -42,19 +44,13 @@ const STAND_INS: Readonly<
     action: { label: "Open For review", href: "/inbox" },
   },
   // A service whose control plane has no keys for Stripe, or that has no accounts, cannot connect a bank for the person.
+  // A service that reads a bank through SimpleFIN Bridge sends the address to that page instead (Unavailable).
   banks: {
     title: "Banks and cards",
-    description: "Import your bank and card transactions automatically.",
+    description: "Where your bank and card transactions come from.",
     notice: "Bank and card connections are not available here",
-    body: "This service cannot connect a bank or card for your books. Bring transactions in from the statement files your bank or card issuer gives you.",
+    body: "Bring transactions in from the statement files your bank or card issuer gives you.",
     action: { label: "Import statement", href: "/import" },
-  },
-  // A service that does not charge for workspaces has no trial and no subscription to show.
-  billing: {
-    title: "Billing",
-    description: "Your trial and subscription.",
-    notice: "There is nothing to pay for here",
-    body: "This service does not charge.",
   },
   // A hosted service keeps the backups of a book itself: the log is the backup.
   backups: {
@@ -80,8 +76,30 @@ export function whenTheServiceCan(need: keyof typeof STAND_INS, Page: Screen): S
   return Object.assign(guarded, Page.preload ? { preload: Page.preload } : {});
 }
 
+/** A Settings page that the service cannot have at all: Members where there are no accounts (a person's own computer),
+ * Billing where nothing is charged. Its address, typed or bookmarked, opens Settings, as Linear and Stripe do, rather
+ * than a page outside the Settings list. */
+export function orSettings(need: Need, Page: Screen): Screen {
+  const guarded = () => (has(capabilities(), need) ? <Page /> : <ToSettings />);
+  return Object.assign(guarded, Page.preload ? { preload: Page.preload } : {});
+}
+
+function ToSettings() {
+  const router = useRouter();
+  onMount(() => router.history.replace("/settings"));
+  return null;
+}
+
 function Unavailable(props: { readonly need: keyof typeof STAND_INS }) {
   const words = STAND_INS[props.need];
+  const router = useRouter();
+  // Banks and cards on a service that reads a bank through SimpleFIN Bridge is that page: a typed or bookmarked
+  // address goes there, and nothing says a bank cannot be connected.
+  const moved = props.need === "banks" && has(capabilities(), "connections");
+  onMount(() => {
+    if (moved) router.history.replace("/settings/bankfeed");
+  });
+  if (moved) return null;
   return (
     <section aria-labelledby="unavailable-title">
       <PageHeader titleId="unavailable-title" title={words.title} description={words.description} />

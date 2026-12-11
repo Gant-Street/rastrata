@@ -5,12 +5,16 @@ import {
   createSignal,
   createUniqueId,
   For,
+  onCleanup,
+  onMount,
   Show,
 } from "solid-js";
 import { RowCheck } from "../row-check";
 import { PageSkeleton } from "../skeleton";
 import { words } from "./words";
-import { formatDate, formatMoney, formatMoneyAbsolute } from "../format";
+import { formatDate, formatMoneyAbsolute } from "../format";
+import { Money } from "../money";
+import { withoutSign } from "./format";
 import { DateValue } from "../date-value";
 import {
   ReconcileEntryLink,
@@ -50,6 +54,9 @@ export function ReconcileLines(props: {
   const [current, setCurrent] = createSignal(0);
   const [scrollTop, setScrollTop] = createSignal(0);
   const [viewportHeight, setViewportHeight] = createSignal(640);
+  /** A row's height as drawn: one line on a wide screen, two where a phone stacks the date under the
+   * description. Measured, so the space kept for the rows not drawn matches the rows that are. */
+  const [rowHeight, setRowHeight] = createSignal(ROW_HEIGHT_PX);
   let anchor = 0;
   let shiftHeld = false;
   let body: HTMLTableSectionElement | undefined;
@@ -78,14 +85,16 @@ export function ReconcileLines(props: {
       if (total <= VIRTUAL_THRESHOLD) return { start: 0, end: total };
       const top = scrollTop();
       const height = Math.max(viewportHeight(), 320);
-      const firstVisible = Math.floor(top / ROW_HEIGHT_PX);
-      const visibleCount = Math.ceil(height / ROW_HEIGHT_PX);
+      const firstVisible = Math.floor(top / rowHeight());
+      const visibleCount = Math.ceil(height / rowHeight());
       let start = Math.max(0, firstVisible - OVERSCAN_ROWS);
       let end = Math.min(total, firstVisible + visibleCount + OVERSCAN_ROWS);
-      // Keep the keyboard-focused row mounted even if scrolled slightly out of range.
-      const focused = current();
-      if (focused < start) start = Math.max(0, focused - 5);
-      if (focused >= end) end = Math.min(total, focused + 6);
+      // Keep the keyboard-focused row mounted even if scrolled out of range, while focus is in the list.
+      if (body?.contains(document.activeElement)) {
+        const focused = current();
+        if (focused < start) start = Math.max(0, focused - 5);
+        if (focused >= end) end = Math.min(total, focused + 6);
+      }
       return { start, end };
     },
     undefined,
@@ -95,20 +104,47 @@ export function ReconcileLines(props: {
     const { start, end } = windowRange();
     return props.lines.slice(start, end);
   });
-  const topSpacerHeight = () => windowRange().start * ROW_HEIGHT_PX;
+  const topSpacerHeight = () => windowRange().start * rowHeight();
   const bottomSpacerHeight = () =>
-    Math.max(0, (props.lines.length - windowRange().end) * ROW_HEIGHT_PX);
+    Math.max(0, (props.lines.length - windowRange().end) * rowHeight());
+
+  /** Whether the column scrolls inside its own box (a wide screen) or with the page (a phone, where the
+   * page has one scroll and the difference stays in reach at the bottom). */
+  const ownScroll = () =>
+    scroller !== undefined && scroller.scrollHeight > scroller.clientHeight + 1;
+  const measure = () => {
+    const row = body?.querySelector<HTMLTableRowElement>("tr:not(.rt-recon-spacer)");
+    const height = row?.getBoundingClientRect().height ?? 0;
+    if (height > 0 && Math.abs(height - rowHeight()) > 1) setRowHeight(height);
+  };
+  createEffect(() => {
+    if (virtualized() && visibleLines().length > 0) queueMicrotask(measure);
+  });
+  // When the page scrolls the rows, the window of drawn rows follows the page.
+  onMount(() => {
+    const follow = () => {
+      if (!virtualized() || !body || ownScroll()) return;
+      setScrollTop(Math.max(0, -body.getBoundingClientRect().top));
+      setViewportHeight(window.innerHeight);
+    };
+    window.addEventListener("scroll", follow, { passive: true });
+    window.addEventListener("resize", follow, { passive: true });
+    onCleanup(() => {
+      window.removeEventListener("scroll", follow);
+      window.removeEventListener("resize", follow);
+    });
+  });
 
   const rowInput = (index: number) =>
     body?.querySelector<HTMLInputElement>(`input[data-index="${index}"]`) ?? null;
   const focusRow = (index: number) => {
     const target = Math.min(Math.max(index, 0), props.lines.length - 1);
     setCurrent(target);
-    if (virtualized() && scroller) {
-      const targetTop = target * ROW_HEIGHT_PX;
+    if (virtualized() && scroller && ownScroll()) {
+      const targetTop = target * rowHeight();
       const viewTop = scroller.scrollTop;
       const viewBottom = viewTop + scroller.clientHeight;
-      if (targetTop < viewTop || targetTop + ROW_HEIGHT_PX > viewBottom) {
+      if (targetTop < viewTop || targetTop + rowHeight() > viewBottom) {
         const nextTop = Math.max(0, targetTop - Math.floor(scroller.clientHeight / 2));
         scroller.scrollTop = nextTop;
         setScrollTop(nextTop);
@@ -160,8 +196,8 @@ export function ReconcileLines(props: {
         <span class="rt-recon-column-count">
           {words.columnCount(props.selectedCount, props.totalCount)}
           <Show when={props.totalCount > 0}>
-            {" — "}
-            <span class="rt-recon-amount">{formatMoney(props.selectedTotal)}</span>
+            {words.countAndTotal}
+            <Money value={props.selectedTotal} />
           </Show>
         </span>
       </header>
@@ -202,7 +238,7 @@ export function ReconcileLines(props: {
               }
             }}
           >
-            <table class="rt-table rt-recon-table">
+            <table class="rt-table rt-recon-table rt-recon-ticks">
               <caption class="rt-sr-only">
                 {words.tableCaption(props.title, props.lines.length)}
               </caption>
@@ -224,8 +260,12 @@ export function ReconcileLines(props: {
                       }
                     />
                   </th>
-                  <th scope="col">{words.date}</th>
-                  <th scope="col">{words.description}</th>
+                  <th scope="col" class="rt-recon-date">
+                    {words.date}
+                  </th>
+                  <th scope="col" class="rt-recon-description">
+                    {words.description}
+                  </th>
                   <th scope="col" class="amount">
                     {words.amount}
                   </th>
@@ -288,7 +328,9 @@ export function ReconcileLines(props: {
                           </label>{" "}
                           <ReconcileEntryLink line={line} onOpenEntry={props.onOpenEntry} />
                         </td>
-                        <td class="amount rt-recon-amount">{formatMoneyAbsolute(line.amount)}</td>
+                        <td class="amount rt-recon-amount">
+                          <Money value={withoutSign(line.amount)} />
+                        </td>
                       </tr>
                     );
                   }}

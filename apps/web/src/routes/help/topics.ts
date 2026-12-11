@@ -10,15 +10,23 @@
 /** Who reads Help: a person on the hosted service, or one who runs Rastrata on their own computer. */
 export type HelpAudience = "hosted" | "installed";
 
-export type HelpGroupId = "start" | "transactions" | "accounts" | "reports" | "settings";
+export type HelpGroupId =
+  | "start"
+  | "transactions"
+  | "accounts"
+  | "reports"
+  | "settings"
+  | "commandLine";
 
-/** The groups of the list, in order: where to start, then the four places' own (Home has none) and Settings. */
+/** The groups of the list, in order: where to start, then the four places' own (Home has none), Settings,
+ * and last what is done from a terminal, which Help in the web app does not open on. */
 export const helpGroups: readonly { readonly id: HelpGroupId; readonly label: string }[] = [
   { id: "start", label: "Getting started" },
   { id: "transactions", label: "Transactions" },
   { id: "accounts", label: "Accounts" },
   { id: "reports", label: "Reports" },
   { id: "settings", label: "Settings" },
+  { id: "commandLine", label: "Command line" },
 ];
 
 export interface HelpTopic {
@@ -49,13 +57,6 @@ export interface HelpDocument {
 }
 
 export const helpTopics: readonly HelpTopic[] = [
-  {
-    id: "your-first-month",
-    file: "tutorials/your-first-month.md",
-    title: "Your first month on Rastrata",
-    group: "start",
-    only: "installed",
-  },
   {
     id: "set-up-your-books",
     file: "how-to/set-up-your-books.md",
@@ -99,6 +100,20 @@ export const helpTopics: readonly HelpTopic[] = [
     group: "transactions",
   },
   {
+    id: "connect-your-bank",
+    file: "how-to/connect-your-bank.md",
+    title: "Connect a bank or card",
+    group: "accounts",
+    only: "hosted",
+  },
+  {
+    id: "connect-your-bank",
+    file: "how-to/connect-your-bank-through-simplefin.md",
+    title: "Connect your bank through SimpleFIN",
+    group: "accounts",
+    only: "installed",
+  },
+  {
     id: "reconcile-an-account",
     file: "how-to/reconcile-an-account.md",
     title: "Reconcile a bank or card account",
@@ -134,20 +149,6 @@ export const helpTopics: readonly HelpTopic[] = [
     renamed: true,
     group: "accounts",
     only: "hosted",
-  },
-  {
-    id: "connect-your-bank",
-    file: "how-to/connect-your-bank.md",
-    title: "Connect a bank or card",
-    group: "accounts",
-    only: "hosted",
-  },
-  {
-    id: "connect-your-bank",
-    file: "how-to/connect-your-bank-through-simplefin.md",
-    title: "Connect your bank through SimpleFIN",
-    group: "accounts",
-    only: "installed",
   },
   {
     id: "stripe-booking",
@@ -204,13 +205,13 @@ export const helpTopics: readonly HelpTopic[] = [
     id: "bring-in-history",
     file: "how-to/bring-in-history.md",
     title: "Import historical books",
-    group: "settings",
+    group: "start",
   },
   {
     id: "move-from-xero",
     file: "how-to/move-from-xero.md",
     title: "Migrate from Xero",
-    group: "settings",
+    group: "start",
   },
   {
     id: "change-your-books-after-you-have-entries",
@@ -263,6 +264,14 @@ export const helpTopics: readonly HelpTopic[] = [
     file: "how-to/restore-a-backup.md",
     title: "Restore a backup",
     group: "settings",
+    only: "installed",
+  },
+  // The terminal tutorial: last, under its own heading, so Help in the web app opens on its screens.
+  {
+    id: "your-first-month",
+    file: "tutorials/your-first-month.md",
+    title: "Your first month on Rastrata",
+    group: "commandLine",
     only: "installed",
   },
 ];

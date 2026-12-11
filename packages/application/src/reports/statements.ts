@@ -8,6 +8,8 @@ import type {
   StatementTotal,
   TrialBalance,
 } from "../client-contracts.gen.ts";
+import type { AccountTagMap } from "../account-tags.ts";
+import { knownTaxLine } from "../chart/tax-lines.ts";
 import { ApplicationError } from "../errors.ts";
 import { formatMoney } from "../money.ts";
 import { isProfitLossRole, presented, type AccountRole, type ChartAccount } from "./chart.ts";
@@ -162,6 +164,7 @@ const PROFIT_LOSS_GROUPS: readonly (readonly [AccountRole, string])[] = [
   ["unrealizedGain", "Total unrealised gains"],
   ["expense", "Total expenses"],
 ];
+const GROUP_LABEL: ReadonlyMap<AccountRole, string> = new Map(PROFIT_LOSS_GROUPS);
 
 /** What a share of income is taken of: the "Total income" line of a profit and loss, which is the accounts
  * of type income (gains are their own lines and are not income here). */
@@ -210,17 +213,85 @@ export function shareWarnings(
   return warnings;
 }
 
+/** The accounts a profit and loss shows under cost of goods sold, from what the book already knows: an
+ * expense account whose tax line, in force on `asOf`, is a cost of goods sold line of its form (Schedule C
+ * Part III, lines 36 to 39; Form 1125-A, lines 2 to 5; or the cost of goods sold line of Form 1120-S or
+ * Form 1065). The chart templates put their cost of goods sold accounts on those lines, and a person
+ * moves an account in or out by choosing its tax line. An account without a tax line is never guessed to
+ * be one. The tags are read on the report's end date, as the chart is, so a report for a past date
+ * groups its lines as the book did then. */
+export function costOfGoodsSoldAccounts(
+  accounts: readonly ChartAccount[],
+  tags: AccountTagMap,
+  asOf: string,
+): ReadonlySet<string> {
+  const found = new Set<string>();
+  for (const account of accounts) {
+    if (account.role !== "expense") continue;
+    const line = tags.tagsFor(account.id, asOf).taxLine;
+    if (line !== undefined && knownTaxLine(line)?.kind === "costOfGoods") found.add(account.id);
+  }
+  return found;
+}
+
+/** The figures of the cost of goods sold group of one period: what the group's accounts add up to, the gross
+ * profit (total income less it) and the expenses after it (every expense less it). */
+interface CostOfGoodsFigures {
+  readonly costOfGoodsSold: bigint;
+  readonly grossProfit: bigint;
+  readonly operatingExpenses: bigint;
+}
+
+function costOfGoodsFigures(
+  figures: ProfitLossFigures,
+  costOfGoods: ReadonlySet<string>,
+): CostOfGoodsFigures {
+  let costOfGoodsSold = 0n;
+  for (const id of costOfGoods) costOfGoodsSold += figures.rows.get(id) ?? 0n;
+  const grossProfit = totalIncome(figures) - costOfGoodsSold;
+  const operatingExpenses = figures.expenses - costOfGoodsSold;
+  // Regrouping moves lines and never changes what the statement adds up to.
+  const gains = (figures.roles.get("gain") ?? 0n) + (figures.roles.get("unrealizedGain") ?? 0n);
+  if (grossProfit + gains - operatingExpenses !== figures.netIncome)
+    throw doesNotTie("Gross profit does not tie to net income");
+  return { costOfGoodsSold, grossProfit, operatingExpenses };
+}
+
+/** The order of a profit and loss once it shows cost of goods sold: income, then cost of goods sold and the
+ * gross profit it leaves, then gains, then the other expenses. */
+const GROUPED_ORDER: Readonly<Record<string, number>> = {
+  income: 0,
+  costOfGoodsSold: 1,
+  gain: 2,
+  unrealizedGain: 3,
+  expense: 4,
+};
+
 /** The profit and loss. With `share` set to `income`, every row and total also carries its share of the
  * total income of its own period (`share`), and of the comparison period's (`comparativeShare`),
  * wherever that period has income greater than zero. Otherwise the statement is exactly what it
- * always was. */
+ * always was.
+ *
+ * `costOfGoods` names the accounts that are cost of goods sold (see `costOfGoodsSoldAccounts`). When one
+ * of them has an amount in the period or the comparison period, the statement reads the way QuickBooks
+ * Online and Xero lay it out: Income, Cost of goods sold, Gross profit, the gains, Expenses, Net income.
+ * Those rows carry `group: "costOfGoodsSold"` and come after the income; the totals gain
+ * `costOfGoodsSold` (Total cost of goods sold), `grossProfit` (Gross profit) and `operatingExpenses`
+ * (Total expenses: the expenses after gross profit). `expense` stays the total of every expense account,
+ * cost of goods sold included, under its own label, so no figure changes what it means and net income is
+ * the same to the cent. With none of them active, the statement is exactly what it always was. */
 export function renderProfitLoss(
   accounts: readonly ChartAccount[],
   current: ProfitLossFigures,
   previous?: ProfitLossFigures,
   share: ReportShare = "none",
+  costOfGoods: ReadonlySet<string> = new Set(),
 ): ProfitLoss {
   const basis = share === "income" ? shareBasis(current, previous) : undefined;
+  const active = [...costOfGoods].some(
+    (id) => (current.rows.get(id) ?? 0n) !== 0n || (previous?.rows.get(id) ?? 0n) !== 0n,
+  );
+  const grouped = (account: ChartAccount) => active && costOfGoods.has(account.id);
   const rows: StatementRow[] = [];
   for (const account of accounts) {
     if (!isProfitLossRole(account.role)) continue;
@@ -229,6 +300,7 @@ export function renderProfitLoss(
       code: account.code,
       name: account.name,
       role: account.role,
+      ...(grouped(account) ? { group: "costOfGoodsSold" as const } : {}),
       ...figure(
         current.rows.get(account.id) ?? 0n,
         previous && (previous.rows.get(account.id) ?? 0n),
@@ -236,19 +308,54 @@ export function renderProfitLoss(
       ),
     });
   }
+  // The rows keep the chart's order inside each group (the sort is stable).
+  if (active)
+    rows.sort(
+      (left, right) =>
+        (GROUPED_ORDER[left.group ?? left.role] ?? 0) -
+        (GROUPED_ORDER[right.group ?? right.role] ?? 0),
+    );
+  const roleTotal = (role: AccountRole, label = GROUP_LABEL.get(role) ?? role) =>
+    total(
+      role,
+      label,
+      current.roles.get(role) ?? 0n,
+      previous && (previous.roles.get(role) ?? 0n),
+      basis,
+    );
+  // Income and expenses always show; gains only when the chart has gain accounts.
+  const has = (role: AccountRole) => accounts.some((item) => item.role === role);
   const totals: StatementTotal[] = [];
-  for (const [role, label] of PROFIT_LOSS_GROUPS) {
-    // Income and expenses always show; gains only when the chart has gain accounts.
-    if (role !== "income" && role !== "expense" && !accounts.some((item) => item.role === role))
-      continue;
+  if (!active) {
+    for (const [role] of PROFIT_LOSS_GROUPS) {
+      if (role !== "income" && role !== "expense" && !has(role)) continue;
+      totals.push(roleTotal(role));
+    }
+  } else {
+    const now = costOfGoodsFigures(current, costOfGoods);
+    const before = previous && costOfGoodsFigures(previous, costOfGoods);
     totals.push(
+      roleTotal("income"),
       total(
-        role,
-        label,
-        current.roles.get(role) ?? 0n,
-        previous && (previous.roles.get(role) ?? 0n),
+        "costOfGoodsSold",
+        "Total cost of goods sold",
+        now.costOfGoodsSold,
+        before?.costOfGoodsSold,
         basis,
       ),
+      total("grossProfit", "Gross profit", now.grossProfit, before?.grossProfit, basis),
+    );
+    if (has("gain")) totals.push(roleTotal("gain"));
+    if (has("unrealizedGain")) totals.push(roleTotal("unrealizedGain"));
+    totals.push(
+      total(
+        "operatingExpenses",
+        "Total expenses",
+        now.operatingExpenses,
+        before?.operatingExpenses,
+        basis,
+      ),
+      roleTotal("expense", "Total cost of goods sold and expenses"),
     );
   }
   totals.push(

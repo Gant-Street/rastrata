@@ -23,7 +23,7 @@ const coreReportsJSON = `{"compilerVersion":"rastrata-core-report-v2","populatio
 	`"debit":"1000000000000000.01","credit":"1000000000000000.01","balanced":true,"fiscalYearStart":"2026-01-01","retainedEarnings":null},` +
 	`"profitAndLoss":{"rows":[{"accountId":"4000","code":"4000","name":"Sales","role":"income","amount":"10.00"}],"revenue":"10.00","expenses":"0.00","netIncome":"10.00","totals":[]},` +
 	`"balanceSheet":{"rows":[],"assets":"0.00","liabilities":"0.00","equity":"0.00","currentEarnings":"0.00","balanced":true,"contributedEquity":"0.00","priorEarnings":"0.00","difference":"0.00","totals":[]},` +
-	`"comparison":null,"warnings":[]}`
+	`"comparison":null,"warnings":[],"tagsRevision":"4"}`
 
 const cashFlowJSON = `{"compilerVersion":"rastrata-cash-flow-v1","populationHash":"` + reportsHash + `","ledgerPopulationHash":"` + reportsHash + `","tagMapHash":"` + reportsHash + `","tagsRevision":"0",` +
 	`"bookRevision":"5","postingSequence":"3","asOf":"2026-06-30","periodStart":"2026-01-01","currency":"USD","basis":"cash","fiscalYear":` + reportsFiscalYear + `,` +
@@ -134,7 +134,7 @@ func TestReportsSendsTheRangeBasisAndComparisonAndNarrowsOneStatement(t *testing
 	if err := json.Unmarshal([]byte(out), &envelope); err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"asOf", "periodStart", "basis", "currency", "bookRevision", "populationHash", "fiscalYear", "statement"} {
+	for _, key := range []string{"asOf", "periodStart", "basis", "currency", "bookRevision", "populationHash", "fiscalYear", "tagsRevision", "statement"} {
 		if _, present := envelope.Data[key]; !present {
 			t.Fatalf("narrowed statement lacks %s: %s", key, out)
 		}

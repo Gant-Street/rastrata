@@ -7483,6 +7483,9 @@
               "type": "null"
             }
           ]
+        },
+        "costOfGoodsSold": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -7648,9 +7651,7 @@
       "properties": {
         "code": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+          "maxLength": 120
         },
         "name": {
           "type": "string",
@@ -7737,6 +7738,27 @@
       "type": "object",
       "properties": {
         "income": {
+          "$ref": "#/$defs/ConsolidationStatementSection"
+        },
+        "costOfGoodsSold": {
+          "$ref": "#/$defs/ConsolidationStatementSection"
+        },
+        "grossProfitByEntity": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConsolidationEntityAmount"
+          },
+          "maxItems": 50
+        },
+        "grossProfitElimination": {
+          "type": "string",
+          "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{2}$"
+        },
+        "grossProfitConsolidated": {
+          "type": "string",
+          "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{2}$"
+        },
+        "gains": {
           "$ref": "#/$defs/ConsolidationStatementSection"
         },
         "expenses": {
@@ -9811,6 +9833,13 @@
           "type": "string",
           "maxLength": 100
         },
+        "suggestedBy": {
+          "type": "string",
+          "enum": [
+            "rule_or_match",
+            "guess"
+          ]
+        },
         "kind": {
           "type": "string",
           "enum": [
@@ -11033,6 +11062,9 @@
           "maximum": 100
         },
         "allowDuplicate": {
+          "type": "boolean"
+        },
+        "includeGuesses": {
           "type": "boolean"
         }
       },
@@ -18756,6 +18788,10 @@
         },
         "share": {
           "$ref": "#/$defs/ReportShare"
+        },
+        "tagsRevision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,18})$"
         }
       },
       "required": [
@@ -18920,6 +18956,12 @@
             "expense",
             "gain",
             "unrealizedGain"
+          ]
+        },
+        "group": {
+          "type": "string",
+          "enum": [
+            "costOfGoodsSold"
           ]
         },
         "amount": {
@@ -19222,6 +19264,10 @@
               "type": "null"
             }
           ]
+        },
+        "tagsRevision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,18})$"
         },
         "warnings": {
           "type": "array",
@@ -20985,6 +21031,27 @@
           "type": "string",
           "enum": [
             "person",
+            "agent",
+            "service"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 80
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "RuleAuthorInput": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "person",
             "agent"
           ]
         },
@@ -21396,7 +21463,7 @@
           "$ref": "#/$defs/RuleInput"
         },
         "madeBy": {
-          "$ref": "#/$defs/RuleAuthor"
+          "$ref": "#/$defs/RuleAuthorInput"
         },
         "position": {
           "type": "integer",
@@ -21427,7 +21494,7 @@
           "$ref": "#/$defs/RuleInput"
         },
         "madeBy": {
-          "$ref": "#/$defs/RuleAuthor"
+          "$ref": "#/$defs/RuleAuthorInput"
         }
       },
       "required": [
@@ -21452,7 +21519,7 @@
           "maximum": 2147483647
         },
         "madeBy": {
-          "$ref": "#/$defs/RuleAuthor"
+          "$ref": "#/$defs/RuleAuthorInput"
         },
         "reason": {
           "type": "string",
@@ -21484,7 +21551,7 @@
           "maxItems": 500
         },
         "madeBy": {
-          "$ref": "#/$defs/RuleAuthor"
+          "$ref": "#/$defs/RuleAuthorInput"
         }
       },
       "required": [
@@ -35243,7 +35310,7 @@
     },
     {
       "name": "consolidation.compile",
-      "description": "Compile verified consolidated Profit & Loss and Balance Sheet statements across multiple businesses with intercompany eliminations using the accounting kernel.",
+      "description": "Compile verified consolidated Profit & Loss and Balance Sheet statements across multiple businesses with intercompany eliminations using the accounting kernel. When a business's expense account on a cost of goods sold tax line has an amount in the period, the profit and loss adds a Cost of goods sold section and the gross profit it leaves (income less cost of goods sold), then a Gains section when a gain has an amount, and Expenses holds the rest; net income does not change.",
       "permission": "read",
       "writes": false,
       "input": {
@@ -35507,7 +35574,7 @@
     },
     {
       "name": "inbox.accept",
-      "description": "Turn the top proposal on each selected item into a draft entry, or into a match to an existing entry. Posts nothing.",
+      "description": "Turn the top proposal on each selected item into a draft entry, or into a match to an existing entry. Posts nothing. By filter it takes rules and matches only (an entry already booked, a transfer between the owner's own accounts, a duplicate, a Stripe or plugin payout) and skips each guess (learned from history or a common merchant) with code guess, unless includeGuesses is true; by itemIds it takes each named line's suggestion.",
       "permission": "draft",
       "writes": true,
       "input": {
@@ -36119,7 +36186,7 @@
     },
     {
       "name": "reports.get",
-      "description": "Compile the trial balance, profit and loss and balance sheet under one population: profit and loss for any from..asOf range (default the fiscal year to date), the trial balance and balance sheet as of asOf, earnings of earlier fiscal years rolled forward by computation, optional prior-period or prior-year columns. Set share to income to add, to each profit and loss line and total, its share of the statement's total income as a percentage with one decimal (share, and comparativeShare for a comparison column, each against its own period's income), worked out from integers and rounded half away from zero; when total income is zero or less no share is returned and a warning says why. Fails with basis_unavailable for a basis the book does not keep and calendar_not_configured for a date outside its fiscal calendar.",
+      "description": "Compile the trial balance, profit and loss and balance sheet under one population: profit and loss for any from..asOf range (default the fiscal year to date), the trial balance and balance sheet as of asOf, earnings of earlier fiscal years rolled forward by computation, optional prior-period or prior-year columns. When an expense account whose tax line on asOf is a cost of goods sold line (Schedule C lines 36 to 39, Form 1125-A lines 2 to 5) has an amount in the period, the profit and loss reads Income, Cost of goods sold, Gross profit, gains, Expenses, Net income: those rows carry group costOfGoodsSold and the totals add costOfGoodsSold, grossProfit and operatingExpenses, while expense stays the total of every expense account and net income does not change; tagsRevision pins the tax lines it was grouped by. Set share to income to add, to each profit and loss line and total, its share of the statement's total income as a percentage with one decimal (share, and comparativeShare for a comparison column, each against its own period's income), worked out from integers and rounded half away from zero; when total income is zero or less no share is returned and a warning says why. Fails with basis_unavailable for a basis the book does not keep and calendar_not_configured for a date outside its fiscal calendar.",
       "permission": "read",
       "writes": false,
       "input": {
@@ -36167,7 +36234,7 @@
     },
     {
       "name": "reports.export",
-      "description": "Render one statement (trial-balance, profit-loss, balance-sheet, cash-flow or general-ledger) as CSV text headed by its book revision, range, basis and population hash. Text cells that a spreadsheet could run as a formula are neutralised with a leading quote. For the profit-loss, share set to income adds a column for each line's share of total income (and one for the comparison's). For a person or an accountant; read the JSON statements to analyse figures.",
+      "description": "Render one statement (trial-balance, profit-loss, balance-sheet, cash-flow or general-ledger) as CSV text headed by its book revision, range, basis and population hash. Text cells that a spreadsheet could run as a formula are neutralised with a leading quote. For the profit-loss, share set to income adds a column for each line's share of total income (and one for the comparison's), and a row shown under cost of goods sold has the Type costOfGoodsSold. For a person or an accountant; read the JSON statements to analyse figures.",
       "permission": "read",
       "writes": false,
       "input": {
@@ -36239,7 +36306,7 @@
     },
     {
       "name": "rules.create",
-      "description": "Create a rule. Conditions test the description, counterparty, reference, amount, direction, account or provider; the action categorises, splits (exact to the cent), marks a transfer or excludes. Text is compared without regard to case, accents or punctuation. Records who made it: an agent token is always recorded as that agent; the owner as a person unless it says otherwise. The rule only proposes; nothing is booked.",
+      "description": "Create a rule. Conditions test the description, counterparty, reference, amount, direction or provider, and accountIds limits the rule to some accounts (an account condition is refused); the action categorises, splits (exact to the cent), marks a transfer or excludes. Text is compared without regard to case, accents or punctuation. Records who made it: an agent token is always recorded as that agent; the owner as a person unless it says otherwise. The rule only proposes; nothing is booked.",
       "permission": "draft",
       "writes": true,
       "input": {
@@ -36251,7 +36318,7 @@
     },
     {
       "name": "rules.update",
-      "description": "Replace a rule's definition. Supply the revision you read (expectedRevision); a stale revision is refused so two writers cannot overwrite each other. History keeps every earlier revision.",
+      "description": "Replace a rule's definition. Supply the revision you read (expectedRevision); a stale revision is refused so two writers cannot overwrite each other. History keeps every earlier revision. An account condition the saved rule holds may stay exactly as it is or be removed; none can be added or changed.",
       "permission": "draft",
       "writes": true,
       "input": {
@@ -36287,7 +36354,7 @@
     },
     {
       "name": "rules.test",
-      "description": "Dry-run a stored or draft rule against the inbox and the posted history: how many lines it matches, how many an earlier rule would take instead, whether past bookings agree, with samples. Changes nothing.",
+      "description": "Dry-run a stored or draft rule against the inbox and the posted history: how many lines it matches, how many an earlier rule would take instead, whether past bookings agree, with samples. A draft is checked as rules.create or rules.update would check it, so an account condition is a problem unless the stored rule (ruleId) holds it. Changes nothing.",
       "permission": "read",
       "writes": false,
       "input": {

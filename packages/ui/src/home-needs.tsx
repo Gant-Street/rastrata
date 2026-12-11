@@ -1,4 +1,5 @@
-import { createUniqueId, For, type JSX, Show } from "solid-js";
+import { Collapsible } from "@ark-ui/solid/collapsible";
+import { createSignal, createUniqueId, For, type JSX, Show } from "solid-js";
 import { PageSkeleton } from "./skeleton";
 import { Button, buttonAttrs } from "./button";
 import { EmptyState } from "./kit/empty-state";
@@ -20,6 +21,8 @@ export function NeedsYou(props: {
   total: number;
   /** How many of them are not shown. */
   hidden: number;
+  /** The rows that did not fit: "Show 2 more" opens them in place. Without them the count is said. */
+  more?: readonly NeedRowView[] | undefined;
   state: "loading" | "ready";
   /** What could not be checked, in a sentence, or null. */
   unread?: string | null | undefined;
@@ -30,6 +33,7 @@ export function NeedsYou(props: {
   headingLevel?: 2 | 3;
 }): JSX.Element {
   const headingId = createUniqueId();
+  const [moreOpen, setMoreOpen] = createSignal(false);
   const empty = () => props.rows.length === 0 && !props.unread;
   const sheetTone = () =>
     props.unread ? "problem" : props.state === "ready" && props.total > 0 ? "attention" : undefined;
@@ -103,8 +107,31 @@ export function NeedsYou(props: {
             </ul>
           </Show>
         </Show>
-        <Show when={props.hidden > 0}>
-          <p class="rt-needs-more">{words.more(props.hidden)}</p>
+        <Show
+          when={(props.more?.length ?? 0) > 0}
+          fallback={
+            <Show when={props.hidden > 0}>
+              <p class="rt-needs-more">{words.more(props.hidden)}</p>
+            </Show>
+          }
+        >
+          {/* Five rows by default; the rest open in place, under them, and fold back. */}
+          <Collapsible.Root
+            class="rt-needs-fold"
+            open={moreOpen()}
+            onOpenChange={(detail) => setMoreOpen(detail.open)}
+            lazyMount
+            unmountOnExit
+          >
+            <Collapsible.Content>
+              <ul class="rt-needs-list rt-needs-list-more" aria-label={words.moreLabel}>
+                <For each={props.more}>{(row) => <NeedRow row={row} main={false} />}</For>
+              </ul>
+            </Collapsible.Content>
+            <Collapsible.Trigger {...buttonAttrs({ variant: "quiet", size: "sm" })}>
+              {moreOpen() ? words.showFewer : words.showMore(props.more?.length ?? 0)}
+            </Collapsible.Trigger>
+          </Collapsible.Root>
         </Show>
       </Show>
     </section>

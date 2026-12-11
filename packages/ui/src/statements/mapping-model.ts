@@ -1,4 +1,6 @@
+import { monthName } from "../format";
 import type { AmountMapping, ColumnInfo, ColumnRef, ImportMapping } from "./types";
+import { words } from "./words";
 
 /** The pure half of the column editor: turning a person's choices into the mapping the service
  * reads, and the mapping back into choices. No component state lives here, so the rules are tested
@@ -131,4 +133,29 @@ export function withAmountColumn(
 ): AmountMapping {
   const { [field]: _dropped, ...rest } = amount;
   return (ref ? { ...rest, [field]: ref } : rest) as AmountMapping;
+}
+
+/** The most days each month can have, February in a leap year. */
+const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] as const;
+
+/** How a date like 03/04/2026 reads in each order, from a date in the file: "Month first: 03/04/2026 is March 4". A
+ * date that is not written that way, or cannot be read in an order, keeps the order's own name. */
+export function dateOrderLabels(sample: string | undefined): { mdy: string; dmy: string } {
+  const plain = { mdy: words.dateOrderMdy, dmy: words.dateOrderDmy };
+  const parts = /^(\d{1,2})([/.-])(\d{1,2})\2(\d{2}|\d{4})$/.exec((sample ?? "").trim());
+  if (!parts) return plain;
+  const first = Number(parts[1]);
+  const second = Number(parts[3]);
+  const read = (month: number, day: number) => {
+    // A day the month does not have (31 April) is no reading of the date. February has its 29th, as a leap year does.
+    if (month < 1 || month > 12 || day < 1 || day > (DAYS_IN_MONTH[month - 1] ?? 0)) return null;
+    return `${monthName(month)} ${day}`;
+  };
+  const asMdy = read(first, second);
+  const asDmy = read(second, first);
+  const text = parts[0];
+  return {
+    mdy: asMdy ? words.monthFirst(text, asMdy) : plain.mdy,
+    dmy: asDmy ? words.dayFirst(text, asDmy) : plain.dmy,
+  };
 }

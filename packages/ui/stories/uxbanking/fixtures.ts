@@ -98,7 +98,12 @@ export const feedBroken: BankTileData = {
   accountId: "acc_1001",
   name: "Rho business checking",
   toReview: 2,
-  connection: { kind: "feed", state: "attention", syncedAt: "2026-10-01T08:00:00.000Z" },
+  connection: {
+    kind: "feed",
+    state: "attention",
+    problem: "The last sync from Example Bank did not finish.",
+    syncedAt: "2026-10-01T08:00:00.000Z",
+  },
 };
 
 export const everyKind: readonly BankTileData[] = [checking, savings, card, stripeIdle];

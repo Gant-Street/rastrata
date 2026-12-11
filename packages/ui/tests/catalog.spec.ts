@@ -29,7 +29,7 @@ test("failed account loading can recover without inventing or dropping an accoun
   await page.goto("/iframe.html?id=components-forms--failed-accounts&viewMode=story");
   await page.getByRole("button", { name: "Show accounts" }).click();
   await expect(page.getByRole("status").filter({ hasText: /\S/ })).toContainText(
-    "Accounts could not be loaded",
+    "Your accounts didn't load",
   );
   await expect(page.getByRole("option")).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -121,13 +121,16 @@ test("calendar permits keyboard date selection and exposes a named popup", async
   await page.getByRole("button", { name: "Open calendar", exact: true }).first().click();
   const popup = page.locator('[data-scope="date-picker"][data-part="content"]').first();
   await expect(popup).toBeVisible();
-  await expect(popup.locator('[data-part="table-cell-trigger"][data-focus]')).toBeFocused();
+  await expect(
+    popup.locator('[data-part="table-cell-trigger"][data-view="day"][data-focus]'),
+  ).toBeFocused();
   await page.keyboard.press("ArrowRight");
-  await expect(popup.locator('[data-part="table-cell-trigger"][data-focus]')).toHaveAttribute(
-    "data-value",
-    "2026-09-24",
-  );
-  await expect(popup.locator('[data-part="table-cell-trigger"][data-focus]')).toBeFocused();
+  await expect(
+    popup.locator('[data-part="table-cell-trigger"][data-view="day"][data-focus]'),
+  ).toHaveAttribute("data-value", "2026-09-24");
+  await expect(
+    popup.locator('[data-part="table-cell-trigger"][data-view="day"][data-focus]'),
+  ).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(input).not.toHaveValue(before);
   await expect(popup).toBeHidden();
@@ -253,51 +256,7 @@ test("register search, sorting, pagination, selection and empty recovery are fun
   );
 });
 
-test("journal edits preserve focus and exact strings, invalidate fixture totals and keep posting disabled", async ({
-  page,
-}) => {
-  await page.goto("/iframe.html?id=patterns-journal--review&viewMode=story");
-  await expect(page.getByRole("button", { name: "Review posting" })).toBeEnabled();
-  const debit = page.getByRole("textbox", { name: "Debit for line 1", exact: true });
-  await debit.fill("");
-  await debit.pressSequentially("9007199254740993.123456789");
-  await expect(debit).toBeFocused();
-  await expect(debit).toHaveValue("9007199254740993.123456789");
-  await expect(page.getByText("Awaiting evaluation", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Review posting" })).toBeDisabled();
-  await page.getByRole("button", { name: "Add line", exact: true }).click();
-  await expect(page.getByRole("textbox", { name: "Debit for line 3", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Remove line 3", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Add line", exact: true })).toBeFocused();
-  await expect(debit).toHaveValue("9007199254740993.123456789");
-  await page.getByRole("button", { name: "Save draft", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: /\S/ })).toContainText("preview only");
-});
-
-test("balanced fixture can be reviewed, but unbalanced fixture cannot be posted", async ({
-  page,
-}) => {
-  await page.goto("/iframe.html?id=patterns-journal--review&viewMode=story");
-  await page.getByRole("button", { name: "Review posting" }).click();
-  await expect(page.getByRole("dialog", { name: "Review this posting" })).toBeVisible();
-  await page.getByRole("button", { name: "Confirm preview posting" }).click();
-  await expect(page.getByRole("status").filter({ hasText: /\S/ })).toContainText(
-    "Preview entry posted",
-  );
-  await page.goto("/iframe.html?id=patterns-journal--unbalanced&viewMode=story");
-  await expect(page.getByRole("button", { name: "Review posting" })).toBeDisabled();
-  await expect(page.getByText(/difference of USD 8.40/)).toBeVisible();
-});
-
-test("report expansion and tab navigation retain their correct semantics", async ({ page }) => {
-  await page.goto("/iframe.html?id=patterns-report--review&viewMode=story");
-  await page.getByRole("button", { name: "Assets", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Assets", exact: true })).toHaveAttribute(
-    "aria-expanded",
-    "false",
-  );
-  await expect(page.getByRole("rowheader", { name: "1000 · Cash", exact: true })).toHaveCount(0);
-  await expect(page.locator("tfoot")).toContainText("2,578.40");
+test("tab navigation retains its correct semantics", async ({ page }) => {
   await page.goto("/iframe.html?id=patterns-navigation--review&viewMode=story");
   await page.getByRole("tab", { name: "All entries" }).focus();
   await page.keyboard.press("ArrowRight");
@@ -318,8 +277,6 @@ test("catalog pages fit narrow viewports with table overflow contained", async (
     "components-overlays--review",
     "patterns-navigation--review",
     "patterns-register--review",
-    "patterns-journal--review",
-    "patterns-report--review",
   ]) {
     await page.goto(`/iframe.html?id=${story}&viewMode=story`);
     await expect(page.locator("main h1")).toBeVisible();

@@ -13,7 +13,7 @@ export const words = {
   eyebrow: "Automation",
   intro:
     "A rule suggests the same category for the same merchant every time. The first enabled rule that matches a transaction decides what is suggested for it, so put the specific rules above the general ones. A rule only suggests: nothing is recorded until you accept the suggestion.",
-  pageLine: "Rules suggest a category for each imported transaction.",
+  pageLine: "Rules sort repeat transactions for you.",
   newRule: "New rule",
   retry: "Try again",
   resume: "Check status",
@@ -44,6 +44,8 @@ export const words = {
   columnRule: "Name",
   columnWhen: "When",
   columnThen: "Then",
+  /** Before what a rule suggests where a phone stacks the row: "Then: Software". */
+  thenLine: "Then: ",
   columnUsed: "Used",
   columnSwitch: "On or off",
   performance: "Performance",
@@ -90,11 +92,13 @@ export const words = {
   doesNothingYet: "Not complete yet",
   scopeAll: "Every account",
   scopeSomeAccounts: (count: number) => `${count} accounts`,
-  shadowedBy: (name: string) => `By “${name}”`,
+  shadowedBy: (name: string) => `Caught by ${name}`,
   savedNotice: (name: string) => `Saved “${name}”.`,
   untitled: "Untitled rule",
   madeByPerson: "You",
   madeByAgent: (name: string | undefined) => (name ? `Agent: ${name}` : "An agent"),
+  /** A change Rastrata made to the rule itself (it moved an account condition to where the rule applies). */
+  madeByRastrata: "Rastrata",
   changedOn: (date: string) => `Changed ${formatDate(date)}`,
   never: "No transactions yet",
   lastMatchedLabel: "Last matched",
@@ -102,13 +106,12 @@ export const words = {
   whenAnd: "and",
   whenOr: "or",
   lastMatched: (date: string) => `Last ${formatDate(date)}`,
-  moreProblems: (count: number) => `and ${count} more`,
+  moreProblems: (count: number) => `${count} more ${plural(count, "problem", "problems")}`,
   listEmptyTitle: "No rules yet",
   listEmptyBody:
     "Automate repeat expenses and income. Save a rule while reviewing a transaction, or create one now.",
   listLoading: "Loading rules…",
-  listFailedTitle: "The rules could not be loaded",
-  listFailedBody: "Your rules have not been changed.",
+  listFailedTitle: "The rules didn't load",
 
   // The editor
   editorNewTitle: "New rule",
@@ -116,6 +119,16 @@ export const words = {
   nameTitle: "About this rule",
   name: "Name",
   note: "Note (optional)",
+  addNote: "Add a note",
+  /** Under the conditions on a phone, after what the check found: the way down to it. */
+  seeMatches: "See them",
+  nameHint: "Filled in from what the rule does. Change it if you like.",
+  /** A new rule's name, made from what it does until the person types one: "Github to Software". */
+  suggestedName: (text: string, does: string | undefined) => {
+    const start = text.trim();
+    const lead = `${start.charAt(0).toUpperCase()}${start.slice(1).toLowerCase()}`;
+    return does ? `${lead} to ${does}` : lead;
+  },
   enabled: "On",
   whenTitle: "When a transaction",
   conditionsHint: "Text is compared without regard to case, accents or punctuation.",
@@ -193,8 +206,10 @@ export const words = {
   directionChoose: "Choose a direction",
   directionIn: "Money comes in",
   directionOut: "Money goes out",
-  accountLabel: "The transaction is on",
-  accountChoose: "Choose an account",
+  /** A condition on the account, kept from a rule saved with one: shown as it is, never changed. */
+  keptAccount: (op: string, account: string) =>
+    `Account ${op === "not:is" ? "is not" : "is"} ${account}`,
+  keptAccountHint: "You can remove this condition, but not change it.",
   providerLabel: "The transaction came from",
   providerChoose: "Choose a source",
   scopeTitle: "Applies to",
@@ -212,13 +227,14 @@ export const words = {
   actionAccount: "Account",
   actionAccountChoose: "Choose an account",
   actionTransferAccount: "The other account",
-  actionTransferHint:
-    "An asset or liability account of your own, such as savings or a credit card.",
+  actionTransferHint: "Another account you own, like savings or a credit card.",
   actionReason: "Reason",
   actionReasonHint: "Why this is not a business transaction. It is kept with the decision.",
   splitTitle: "The split",
-  splitHint:
-    "Fixed amounts come first. Percentages then divide what remains, and the part that takes the rest gets any cents the rounding leaves, so the parts always add up exactly.",
+  splitHint: "Fixed amounts come off first. Percentages split what's left.",
+  /** What the percentages still leave, said live under the parts while they do not reach 100%. */
+  splitLeft: (percent: string) => `${percent}% left`,
+  splitOver: (percent: string) => `${percent}% over`,
   splitAdd: "Add a part",
   splitRemove: (position: number) => `Remove part ${position}`,
   splitPart: (position: number) => `Part ${position}`,
@@ -235,9 +251,19 @@ export const words = {
   splitPartDefault: (position: number) => `Part ${position}`,
   splitExample: (total: string) => `On a transaction of ${total} the parts are`,
   splitTotal: "Total",
-  narration: "Description for the entry (optional)",
-  narrationInsertGroup: "Insert a field",
-  narrationInsert: (field: string) => `Insert {${field}}`,
+  narration: "Memo (optional)",
+  narrationHint: "The text on the entry. It can take a detail from each transaction.",
+  addMemo: "Add a memo",
+  narrationInsertGroup: "Insert",
+  /** The details a memo can take, by their plain names. */
+  narrationFieldNames: {
+    merchant: "Merchant",
+    description: "Bank description",
+    counterparty: "Counterparty",
+    reference: "Reference",
+    date: "Date",
+    amount: "Amount",
+  } as Readonly<Record<string, string>>,
   narrationFields: [
     "merchant",
     "description",
@@ -255,11 +281,10 @@ export const words = {
   summaryTitle: "Fix these before saving",
   failed: "The rule could not be saved.",
   deleteRule: "Delete rule",
-  deleteTitle: "Delete this rule?",
-  deleteBody:
-    "The rule stops suggesting at once. Its history stays readable, but it cannot be switched back on. If you may want it again, switch it off instead.",
-  deleteReason: "Why is it being retired?",
-  deleteReasonHint: "Optional. It is kept in the rule's history.",
+  deleteTitle: (name: string) => `Delete ${name}?`,
+  deleteBody: "It stops suggesting now. To pause it instead, switch it off.",
+  deleteReason: "Note (optional)",
+  deleteReasonHint: "It is kept in the rule's history.",
   deleteConfirm: "Delete rule",
   deleting: "Deleting…",
   deleteFailedTitle: "The rule was not deleted",
@@ -283,28 +308,28 @@ export const words = {
   // The preview
   previewTitle: "What this rule would do",
   previewIdle: "Fill in the rule to see which transactions it matches.",
-  previewIncomplete: "Complete the highlighted parts to see which transactions it matches.",
+  /** Only once a save has marked the fields: before that, nothing is marked, and `previewIdle` is said. */
+  previewIncomplete: "Fix the fields marked in red to see what it matches.",
   previewLoading: "Checking the rule against your transactions…",
   previewUpdating: "Checking again…",
-  previewFailedTitle: "The rule could not be checked",
-  previewFailed: "Nothing has been saved. Try again.",
-  previewMatches: (matched: number, considered: number, days: number) =>
-    `Matches ${grouped(matched)} of the ${grouped(considered)} ${plural(considered, "transaction", "transactions")} waiting for review and from the last ${days} days.`,
-  previewInbox: (matched: number, considered: number) =>
-    `${grouped(matched)} of the ${grouped(considered)} ${plural(considered, "transaction", "transactions")} waiting for review.`,
-  previewPosted: (matched: number, considered: number, days: number) =>
-    `${grouped(matched)} of the ${grouped(considered)} ${plural(considered, "transaction", "transactions")} posted in the last ${days} days.`,
-  previewAgreement: (agreed: number, differed: number) =>
-    `${agreed} of the ${agreed + differed} matching posted transactions were recorded where this rule would record them.`,
-  previewAgreementDiffers: (differed: number) =>
-    `${differed} ${plural(differed, "was", "were")} recorded somewhere else. Check the samples before saving.`,
-  previewShadowed: (count: number) =>
-    `${count} ${plural(count, "transaction matches", "transactions match")} but an earlier rule decides ${plural(count, "it", "them")} first.`,
-  previewUnusable: (count: number) =>
-    `${count} ${plural(count, "transaction matches", "transactions match")} but the rule cannot be applied to ${plural(count, "it", "them")}.`,
+  previewFailedTitle: "The rule couldn't be checked",
   previewNone: "No transaction in this window matches the rule.",
-  previewPosition: (position: number) => `It sits at position ${position} in the order.`,
-  previewChangesNothing: "Checking a rule changes nothing.",
+  /** The one line over the list: what the rule catches, and where those transactions are. */
+  previewCatches: (inbox: number, history: number, days: number) => {
+    const total = inbox + history;
+    if (total === 0) return `Catches nothing in the last ${days} days.`;
+    const what = `${grouped(total)} ${plural(total, "transaction", "transactions")}`;
+    if (history === 0) return `Catches ${what} waiting for review.`;
+    if (inbox === 0) return `Catches ${what} from the last ${days} days.`;
+    return `Catches ${what}: ${grouped(inbox)} waiting for review and ${grouped(history)} from the last ${days} days.`;
+  },
+  /** Said under it only when something is not as the rule would have it. */
+  previewWentElsewhere: (count: number) =>
+    `${grouped(count)} ${plural(count, "was", "were")} recorded somewhere else before. Check ${plural(count, "it", "them")} below.`,
+  previewCaughtEarlier: (count: number) =>
+    `${grouped(count)} ${plural(count, "is", "are")} caught first by an earlier rule.`,
+  previewCannotApply: (count: number) =>
+    `${grouped(count)} cannot be decided by this rule. See why below.`,
   windowLabel: "Look back",
   windowDays: (days: number) => `${days} days`,
   samplesInbox: "Waiting for review",
@@ -314,6 +339,9 @@ export const words = {
   samplesTruncated:
     "More transactions are waiting for review than one check reads, so the counts cover the first only.",
   sampleWould: "Would suggest",
+  /** What the rule would make of a sample: "Would be Software". */
+  sampleWouldBe: (accounts: readonly string[]) => `Would be ${accounts.join(", ")}`,
+  sampleCannot: (reason: string) => `Cannot apply: ${reason}`,
   sampleBooked: "Recorded to",
   sampleDiffers: "Recorded elsewhere",
   sampleAmount: "Amount",
@@ -357,8 +385,11 @@ export const words = {
     exclude: "leaving it out of the books",
   } as Readonly<Record<string, string>>,
   tryWouldDo: (kind: string) => `It would suggest ${kind}.`,
-  tryNarration: "Description for the entry:",
-  tryNeedsRule: "Complete the rule first, then try a transaction.",
+  tryWouldGo: (account: string) => `Would go to ${account}.`,
+  tryMatchesNoAction: "Matches. Choose a category to see what it would do.",
+  tryNarration: "Memo:",
+  tryNeedsRule: "Finish the conditions first, then test a transaction.",
+  tryNeedsParts: "Choose an account for each part of the split first.",
   tryFailed: "The transaction could not be tried. Nothing has been saved.",
   tryNeedsDescription: "Type a description to try.",
   tryNeedsAmount:
@@ -527,4 +558,20 @@ export function ruleNotes(list: readonly string[], context: NoteContext = {}): s
     if (text !== null && !said.includes(text)) said.push(text);
   }
   return said;
+}
+
+/** "90.00" as a person writes a percentage: "90", or "33.5" and "33.33" where there are hundredths. */
+export const plainPercent = (value: string): string =>
+  value.includes(".") ? value.replace(/0+$/, "").replace(/\.$/, "") : value;
+
+/** A problem the shared checks found in a draft rule, in the app's words where the check's own are written for
+ * the service. */
+export function ruleProblem(message: string): string {
+  const percentages =
+    /^The percentages add up to ([\d.]+); they must total 100\.00, or one part must take the rest$/.exec(
+      message,
+    );
+  if (percentages)
+    return `The parts add up to ${plainPercent(percentages[1] ?? "")}%. Make them 100%, or let one part take the rest.`;
+  return message;
 }

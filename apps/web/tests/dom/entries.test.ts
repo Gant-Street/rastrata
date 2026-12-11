@@ -489,6 +489,6 @@ test("a name that is too short is refused where it is typed, and nothing is sent
   await page.goto("/settings");
   await page.getByLabel("Business name").fill("A");
   await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByText("Enter a name of at least two characters.").first()).toBeVisible();
+  await expect(page.getByText("Use at least two characters.").first()).toBeVisible();
   expect((await api(request, "book.get", {})).setup.name).toBe("Willow Lane Studio");
 });

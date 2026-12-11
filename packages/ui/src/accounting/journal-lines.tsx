@@ -1,6 +1,7 @@
 import { createSignal, Index, Show, type JSX } from "solid-js";
 import { Button } from "../button";
 import { FieldError } from "../field";
+import { formatMoney } from "../format";
 import { Plus, Trash } from "../icons";
 import { AccountPicker, type AccountOption } from "../kit/account-picker";
 import { entryAmountProblem, entryIds, normalizeEntryAmount, type EntryLine } from "./entry-logic";
@@ -22,8 +23,8 @@ export interface JournalLinesProps {
   onRemove: (index: number) => void;
 }
 
-/** An amount box: right-aligned figures, named for its line, tidied into two decimals when it is left
- * ("100" becomes "100.00"). What is wrong with it is said beside it once it has been left, or at once
+/** An amount box: right-aligned figures, named for its line, tidied into two decimals and thousands separators
+ * when it is left ("1250" becomes "1,250.00"). What is wrong with it is said beside it once it has been left, or at once
  * after a refused Save draft or Post. */
 function AmountBox(props: {
   id: string;
@@ -55,8 +56,11 @@ function AmountBox(props: {
         onInput={(event) => props.onInput(event.currentTarget.value)}
         onBlur={(event) => {
           setLeft(true);
+          // Written as the bar below writes it, with its thousands separators ("1,250.50"); every reading of the
+          // line takes the separators out again, so the amount sent is the same exact figure.
           const tidy = normalizeEntryAmount(event.currentTarget.value);
-          if (tidy !== undefined && tidy !== event.currentTarget.value) props.onTidy(tidy);
+          const shown = tidy ? formatMoney(tidy) : tidy;
+          if (shown !== undefined && shown !== event.currentTarget.value) props.onTidy(shown);
         }}
       />
       <Show when={said()}>
@@ -87,6 +91,10 @@ export function JournalLines(props: JournalLinesProps): JSX.Element {
         {(line, index) => {
           const number = index + 1;
           const say = (id: string) => props.problems?.[id];
+          // A draft can hold an account that was closed after it was saved: the form knows, so it says so on
+          // the line at once, not only once Post is refused.
+          const closed = () =>
+            props.accounts.find((account) => account.value === line().accountId)?.disabled === true;
           return (
             // biome-ignore lint/a11y/useSemanticElements: the row is a layout grid, and a fieldset brings its own legend, border and minimum width (and is not a reliable grid container in every engine); the group only names the line for a screen reader
             <div class="rt-entry-line" role="group" aria-label={w.group(number)}>
@@ -99,7 +107,7 @@ export function JournalLines(props: JournalLinesProps): JSX.Element {
                 state={props.accountState}
                 value={line().accountId}
                 disabled={props.disabled}
-                error={say(entryIds.account(index))}
+                error={say(entryIds.account(index)) ?? (closed() ? w.closedAccount : undefined)}
                 onChange={(accountId) => props.onChange(index, { accountId })}
               />
               <AmountBox

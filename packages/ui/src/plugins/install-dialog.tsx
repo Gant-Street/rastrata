@@ -10,6 +10,7 @@ import {
 import { CopyButton } from "../agent/copy";
 import { Button, buttonAttrs } from "../button";
 import { Dialog, DialogClose } from "../dialog";
+import { UiLink } from "../kit/link";
 import { Notice } from "../notice";
 import { Tabs } from "../tabs";
 import { TextArea, TextField } from "../text-field";
@@ -76,12 +77,25 @@ function parseManifestJson(raw: string): {
 
 type InstallTab = "catalog" | "custom";
 
+/** The plugin the command line example installs: the first in the catalog that is not connected another way
+ * (Stripe once it is connected in Settings), or Stripe where there is no catalog. */
+export function cliExamplePlugin(
+  catalog: readonly PluginCatalogEntry[] | undefined,
+  connectedElsewhere: Readonly<Record<string, string>> | undefined,
+): string {
+  const entries = catalog ?? [];
+  return (entries.find((entry) => !connectedElsewhere?.[entry.id]) ?? entries[0])?.id ?? "stripe";
+}
+
 /** Ark Dialog with two tabs: the verified catalog, installed in one click, and a custom manifest for local,
  * custom and agent-built plugins. With no catalog there is only the manifest, and no tabs. */
 export function InstallPluginDialog(props: {
   open: boolean;
   catalog?: readonly PluginCatalogEntry[] | undefined;
   installedIds?: readonly string[] | undefined;
+  /** Catalog plugins already connected another way, each with the address of the page that looks after it (Stripe,
+   * once it is connected: `/settings/stripe`). Its card opens that page in place of Install. */
+  connectedElsewhere?: Readonly<Record<string, string>> | undefined;
   pending?: boolean | undefined;
   error?: string | null | undefined;
   onClose: () => void;
@@ -94,6 +108,8 @@ export function InstallPluginDialog(props: {
   const [tab, setTab] = createSignal<InstallTab>("catalog");
   const parsed = createMemo(() => parseManifestJson(rawJson()));
   const catalog = () => props.catalog ?? [];
+  const cliCommand = () =>
+    words.cliInstallCommand(cliExamplePlugin(props.catalog, props.connectedElsewhere));
   const installedSet = createMemo(() => new Set(props.installedIds ?? []));
   /** The manifest is what an Install in the footer would install: its tab is shown, or it is all there is. */
   const onCustom = () => catalog().length === 0 || tab() === "custom";
@@ -153,6 +169,7 @@ export function InstallPluginDialog(props: {
           <For each={filteredCatalog()}>
             {(entry) => {
               const installed = () => installedSet().has(entry.id);
+              const opens = () => (installed() ? undefined : props.connectedElsewhere?.[entry.id]);
               const hosts = () =>
                 entry.manifest.domains.length > 0
                   ? entry.manifest.domains.join(", ")
@@ -165,26 +182,45 @@ export function InstallPluginDialog(props: {
                   <div class="rt-plugin-catalog-info">
                     <div class="rt-plugin-catalog-head">
                       <strong>{entry.name}</strong>
-                      <span class="rt-plugin-meta">v{entry.version}</span>
+                      <Show when={opens()}>
+                        <span class="rt-plugin-quiet">{words.catalogConnected}</span>
+                      </Show>
                     </div>
                     <p class="rt-plugin-catalog-desc">{entry.description}</p>
-                    <p class="rt-plugin-catalog-hosts">
-                      {words.previewHosts}: {hosts()}
-                    </p>
+                    <Show when={entry.manifest.domains.length > 0}>
+                      <p class="rt-plugin-catalog-hosts">{words.catalogHosts(hosts())}</p>
+                    </Show>
                   </div>
                   <div class="rt-plugin-catalog-action">
                     <Show
                       when={!installed()}
                       fallback={<span class="rt-plugin-quiet">{words.catalogInstalled}</span>}
                     >
-                      <Button
-                        size="sm"
-                        label={words.installSubmit}
-                        pendingLabel={words.installing}
-                        pending={(props.pending ?? false) && installingId() === entry.id}
-                        disabled={props.pending ?? false}
-                        onClick={() => installManifest(entry.manifest)}
-                      />
+                      <Show
+                        when={opens()}
+                        fallback={
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            label={words.installSubmit}
+                            pendingLabel={words.installing}
+                            pending={(props.pending ?? false) && installingId() === entry.id}
+                            disabled={props.pending ?? false}
+                            onClick={() => installManifest(entry.manifest)}
+                          />
+                        }
+                      >
+                        {(href) => (
+                          <UiLink
+                            {...buttonAttrs({ variant: "secondary", size: "sm" })}
+                            href={href()}
+                            aria-label={words.catalogOpenLabel(entry.name)}
+                            onClick={() => props.onClose()}
+                          >
+                            {words.catalogOpen}
+                          </UiLink>
+                        )}
+                      </Show>
                     </Show>
                   </div>
                 </li>
@@ -242,10 +278,10 @@ export function InstallPluginDialog(props: {
         <p class="rt-plugins-cli-label">{words.cliInstallLabel}</p>
         <div class="rt-plugins-code-row">
           <code class="rt-plugins-code" tabindex="0">
-            {words.cliInstallCommand}
+            {cliCommand()}
           </code>
           <CopyButton
-            text={words.cliInstallCommand}
+            text={cliCommand()}
             label={words.copyCommand}
             copiedLabel={words.commandCopied}
           />

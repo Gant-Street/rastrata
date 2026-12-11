@@ -209,45 +209,54 @@ test("a rule is written, checked against the book before it is saved, and saved"
   await page.goto("/rules");
   await page.getByRole("link", { name: "New rule" }).first().click();
   await expect(page.getByRole("heading", { name: "New rule", level: 1 })).toBeFocused();
-  // Nothing can be checked yet.
+  // Nothing can be checked yet, and nothing is marked: the check says what to do.
   await expect(
-    page.getByText("Complete the highlighted parts to see which transactions it matches."),
+    page.getByText("Fill in the rule to see which transactions it matches."),
   ).toBeVisible();
+  // What the rule does comes before its name, and a new rule has no switch: it starts on.
+  const when = await page.getByRole("heading", { name: "When a transaction" }).boundingBox();
+  const named = await page.getByLabel("Name", { exact: true }).boundingBox();
+  expect(when?.y ?? Infinity).toBeLessThan(named?.y ?? 0);
+  await expect(page.getByLabel("On", { exact: true })).toHaveCount(0);
 
   // Saving an empty rule lists every problem, takes focus, and links to each control.
   await page.getByRole("button", { name: "Create rule" }).click();
   const summary = page.getByRole("region", { name: "Fix these before saving" });
   await expect(summary).toBeFocused();
-  await expect(summary.getByRole("link", { name: "Give the rule a name" })).toBeVisible();
+  // The summary follows the form, top to bottom: what the rule looks for first, its name last.
+  const links = summary.getByRole("link");
+  await expect(links.first()).toHaveText(/^Enter some text/);
+  await expect(links.last()).toHaveText("Give the rule a name");
   await expect(summary.getByRole("link", { name: "Choose an account" })).toBeVisible();
+  // Once a save has marked the fields, the check says to fix them.
+  await expect(
+    page.getByText("Fix the fields marked in red to see what it matches."),
+  ).toBeVisible();
   await summary.getByRole("link", { name: "Give the rule a name" }).click();
   await expect(page.getByLabel("Name", { exact: true })).toBeFocused();
 
-  await page.getByLabel("Name", { exact: true }).fill("GitHub subscriptions");
   await page.getByLabel("Condition 1: Text to look for").fill("github");
+  // The name is made from what the rule looks for, until a person types one of their own.
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Github");
   // The check runs once typing pauses: 4 posted transactions and 1 in For review say GitHub.
-  await expect(
-    page.getByText(
-      "Matches 5 of the 14 transactions waiting for review and from the last 90 days.",
-    ),
-  ).toBeVisible();
-  await expect(page.getByText("1 of the 5 transactions waiting for review.")).toBeVisible();
-  await expect(page.getByText("4 of the 9 transactions posted in the last 90 days.")).toBeVisible();
+  await expect(page.locator(".rt-rules-preview-headline")).toHaveText(
+    "Catches 5 transactions: 1 waiting for review and 4 from the last 90 days.",
+  );
 
   await pick(page, page.getByRole("combobox", { name: "Account", exact: true }), "6100 Software");
-  // Three of the four posted transactions were recorded to Software; one went to Hosting, and the check says so.
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue(/^Github to .*Software$/);
+  await page.getByLabel("Name", { exact: true }).fill("GitHub subscriptions");
+  // One of the four posted transactions went to Hosting, and the check says so under its one line.
   await expect(
-    page.getByText(
-      "3 of the 4 matching posted transactions were recorded where this rule would record them.",
-    ),
+    page.getByText("1 was recorded somewhere else before. Check it below."),
   ).toBeVisible();
-  await expect(
-    page.getByText("1 was recorded somewhere else. Check the samples before saving."),
-  ).toBeVisible();
+  await expect(page.getByText(/It sits at position|Checking a rule changes nothing/)).toHaveCount(
+    0,
+  );
   // Only the one transaction that went to Hosting is flagged, and it says where it went.
   await expect(page.getByText("Recorded elsewhere")).toHaveCount(1);
   await expect(page.locator(".rt-rules-sample-booked", { hasText: "Hosting" })).toBeVisible();
-  await expect(page.getByText("Would suggest").first()).toBeVisible();
+  await expect(page.getByText(/^Would be .*Software$/).first()).toBeVisible();
 
   // Both themes, and a phone's width, pass the scan and do not overflow.
   for (const theme of ["light", "dark"] as const) {
@@ -264,7 +273,7 @@ test("a rule is written, checked against the book before it is saved, and saved"
   // The row says when it applies and what it then suggests, in words, and who made it.
   const row = page.locator("tbody tr", { hasText: "GitHub subscriptions" });
   await expect(row.locator(".rt-rules-when")).toContainText("Description contains “github”");
-  await expect(row.locator(".rt-rules-then")).toHaveText("Software");
+  await expect(row.locator(".rt-rules-then bdi")).toHaveText("Software");
   await expect(row).toContainText("You,");
   // Measured over For review and the last 90 days: it matched 5 transactions and decided all 5.
   await expect(row.locator(".rt-rules-used")).toHaveText(/^5/);
@@ -400,10 +409,13 @@ test("a rule is opened, edited, tried on a transaction, and saved with its histo
   await expect(page.getByText("Revision 1")).toHaveCount(0);
   await expect(page.getByText("Created.")).toBeVisible();
 
-  // A description with a field; the check shows how it reads on the first transaction the rule applies to.
-  await page.getByLabel("Description for the entry").fill("Software: ");
-  await page.getByRole("button", { name: "Insert {merchant}" }).click();
-  await expect(page.getByLabel("Description for the entry")).toHaveValue("Software: {merchant}");
+  // A memo with a detail from the transaction; the check shows how it reads on the first transaction the rule
+  // applies to. The memo waits behind its button until it is asked for.
+  await page.getByRole("button", { name: "Add a memo" }).click();
+  await page.getByLabel("Memo (optional)").fill("Software: ");
+  await page.getByRole("button", { name: "Insert", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Merchant" }).click();
+  await expect(page.getByLabel("Memo (optional)")).toHaveValue("Software: {merchant}");
   await expect(page.getByText("On the first matching transaction this reads:")).toBeVisible();
   await expect(page.getByText(/Software: Git[Hh]ub/).first()).toBeVisible();
 
@@ -413,8 +425,8 @@ test("a rule is opened, edited, tried on a transaction, and saved with its histo
   await page.getByLabel("Amount", { exact: true }).last().fill("-12.40");
   await page.getByRole("button", { name: "Test" }).click();
   await expect(page.getByText("The rule applies to this transaction.")).toBeVisible();
-  await expect(page.getByText("description contains “github”").first()).toBeVisible();
-  await expect(page.getByText("Software 12.40")).toBeVisible();
+  await expect(page.getByText("Description contains “github”").first()).toBeVisible();
+  await expect(page.getByText(/^Would go to .*Software\.$/)).toBeVisible();
   await page.getByLabel("Description", { exact: true }).last().fill("NETFLIX.COM");
   await page.getByLabel("Description", { exact: true }).last().press("Enter");
   await expect(page.getByText("The rule does not match this transaction.")).toBeVisible();
@@ -481,6 +493,7 @@ test("a rule changed elsewhere while it is being edited is not overwritten", asy
     },
     crypto.randomUUID(),
   );
+  await page.getByRole("button", { name: "Add a note" }).click();
   await page.getByLabel("Note").fill("My note");
   await page.getByRole("button", { name: "Save rule" }).click();
   await expect(page.getByText("This rule changed while you were editing")).toBeVisible();
@@ -531,7 +544,8 @@ test("hostile text in a rule is only ever text", async ({ page }) => {
     .getByLabel("Condition 1: Text to look for")
     .fill("$(rm -rf /) {{amount}} <script>window.__pwned=2</script> .*");
   await pick(page, page.getByRole("combobox", { name: "Account", exact: true }), "6900 Personal");
-  await page.getByLabel("Description for the entry").fill("<b>{description}</b>");
+  await page.getByRole("button", { name: "Add a memo" }).click();
+  await page.getByLabel("Memo (optional)").fill("<b>{description}</b>");
   await page.getByRole("button", { name: "Create rule" }).click();
   await expect(page.getByRole("link", { name })).toBeVisible();
   expect(
@@ -541,7 +555,7 @@ test("hostile text in a rule is only ever text", async ({ page }) => {
   // Open it again: the same text comes back as text, and the check treats it as words to look for.
   await page.getByRole("link", { name }).click();
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue(name);
-  await expect(page.getByLabel("Description for the entry")).toHaveValue("<b>{description}</b>");
+  await expect(page.getByLabel("Memo (optional)")).toHaveValue("<b>{description}</b>");
   expect(
     await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned),
   ).toBeUndefined();
@@ -583,15 +597,17 @@ test("a rule is deleted after a confirmation that names what it does", async ({
   await page.goto("/rules");
   await page.getByRole("link", { name: "Netflix" }).click();
   await page.getByRole("button", { name: "Delete rule" }).click();
-  const dialog = page.getByRole("alertdialog", { name: "Delete this rule?" });
+  const dialog = page.getByRole("alertdialog", { name: "Delete Netflix?" });
   await expect(dialog).toBeVisible();
   // The safe choice has the first focus, and the alternative is named.
   await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
-  await expect(dialog.getByText("If you may want it again, switch it off instead.")).toBeVisible();
+  await expect(
+    dialog.getByText("It stops suggesting now. To pause it instead, switch it off."),
+  ).toBeVisible();
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toHaveCount(0);
   await page.getByRole("button", { name: "Delete rule" }).click();
-  await page.getByLabel("Why is it being retired?").fill("Cancelled the subscription");
+  await dialog.getByLabel("Note (optional)").fill("Cancelled the subscription");
   await dialog.getByRole("button", { name: "Delete rule" }).click();
   await expect(page).toHaveURL(/\/rules$/);
   await expect(page.getByRole("link", { name: "Netflix" })).toHaveCount(0);
@@ -600,6 +616,10 @@ test("a rule is deleted after a confirmation that names what it does", async ({
   // It stays readable, with the reason, and cannot be edited.
   await page.goto(`/rules/${gone.rules[0].id}`);
   await expect(page.getByText("This rule has been deleted")).toBeVisible();
+  // Titled by its name; it decides nothing, so its switch shows off, and nothing on it is orange.
+  await expect(page.getByRole("heading", { name: "Netflix", level: 1 })).toBeVisible();
+  await expect(page.getByLabel("On", { exact: true })).not.toBeChecked();
+  await expect(page.locator('.rt-notice[data-tone="attention"]')).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Delete rule" })).toHaveCount(0);
   await expect(page.getByLabel("Name", { exact: true })).toBeDisabled();
   await expect(page.getByText("Deleted.")).toBeVisible();
@@ -621,7 +641,7 @@ test("every Rules page passes the accessibility scan in both themes and fits a p
       if (route === "/rules")
         await expect(page.getByRole("link", { name: first.name })).toBeVisible();
       if (route.startsWith("/rules/") && route !== "/rules/new")
-        await expect(page.getByText(/Matches \d+ of the \d+ transactions/)).toBeVisible();
+        await expect(page.locator(".rt-rules-preview-headline")).toContainText("Catches");
       await inTheme(page, theme);
       await scan(page, `${route} (${theme})`);
     }
@@ -664,11 +684,9 @@ test("a rule is written and saved from the keyboard alone, in an order that make
   );
   await page.goto("/rules/new");
   await expect(page.getByRole("heading", { name: "New rule", level: 1 })).toBeFocused();
-  // From the heading, a few Tab presses reach the first field, then the conditions, the account and
-  // the button. Nothing needs a pointer.
-  expect(await tabTo(page, "rule-name", 4)).toBeLessThanOrEqual(3);
-  await page.keyboard.type("Hosting by keyboard");
-  await tabTo(page, "rule-conditions-0-field", 8);
+  // From the heading, a few Tab presses reach the conditions, then the account, the name and the button.
+  // Nothing needs a pointer.
+  expect(await tabTo(page, "rule-conditions-0-field", 4)).toBeLessThanOrEqual(3);
   // A select is changed by typing: "Description" is already chosen. Move on to the text.
   await tabTo(page, "rule-conditions-0-value", 4);
   await page.keyboard.type("aws emea");
@@ -683,8 +701,12 @@ test("a rule is written and saved from the keyboard alone, in an order that make
     "6200",
   );
   // The live check has answered by the time the button is reached.
-  await expect(page.getByText(/Matches \d+ of the \d+ transactions/)).toBeVisible();
-  await tabTo(page, "rule-action-narration", 3);
+  await expect(page.locator(".rt-rules-preview-headline")).toContainText("Catches");
+  // The name was made from what the rule does; it is changed like any field.
+  await tabTo(page, "rule-name", 8);
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue(/^Aws emea to /);
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("Hosting by keyboard");
   await page.keyboard.press("Tab");
   // The insert buttons, then the actions at the end of the form; Enter on Create rule saves.
   for (let presses = 0; presses < 30; presses++) {

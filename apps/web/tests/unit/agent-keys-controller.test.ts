@@ -15,6 +15,7 @@ import {
   type AgentKeysState,
   type AgentKeysView,
   CHOICES,
+  tooManyCodes,
 } from "../../src/agent-keys-controller";
 
 const ok = <T>(value: T): Result<T> => ({ ok: true, value });
@@ -229,7 +230,7 @@ test("the button asks for a code with the choice's permissions, once however oft
   expect(view().choice).toBe("read-only");
 });
 
-test("a sign-in that is too old is said as that, with the way to fix it; any other refusal is said in the service's words", async () => {
+test("a sign-in that is too old is said as that, with the way to fix it; too many codes says how long to wait; any other refusal is said in the service's words", async () => {
   let refusal = no(403, "session_not_fresh", "Sign in again first.");
   const { controller, view } = setUp({ code: () => refusal });
   await controller.load();
@@ -237,10 +238,58 @@ test("a sign-in that is too old is said as that, with the way to fix it; any oth
   expect(view().needsSignIn).toBe(true);
   expect(view().problem).toBeNull();
   expect(view().code).toBeNull();
-  refusal = no(429, "too_many_requests", "You have asked for a lot of codes just now.");
+  refusal = {
+    ok: false,
+    status: 429,
+    code: "too_many_requests",
+    message: "Try again later.",
+    retryAfter: 540,
+  };
   expect(await controller.getCommand()).toBe(false);
   expect(view().needsSignIn).toBe(false);
-  expect(view().problem).toBe("You have asked for a lot of codes just now.");
+  expect(view().problem).toBe("You asked for too many codes. Try again in 9 minutes.");
+  refusal = no(429, "too_many_requests", "Try again later.");
+  expect(await controller.getCommand()).toBe(false);
+  expect(view().problem).toBe("You asked for too many codes. Try again in an hour.");
+  refusal = no(403, "scope_not_held", "An agent cannot be given close.");
+  expect(await controller.getCommand()).toBe(false);
+  expect(view().problem).toBe("An agent cannot be given close.");
+});
+
+test("how long to wait after too many codes is said in whole minutes", () => {
+  expect(tooManyCodes(30)).toBe("You asked for too many codes. Try again in a minute.");
+  expect(tooManyCodes(61)).toBe("You asked for too many codes. Try again in 2 minutes.");
+});
+
+test("an agent whose access ran out is removed with no question, and a failure keeps it listed and names it", async () => {
+  let fail = true;
+  const { controller, calls, view } = setUp({
+    keys: [
+      key("0000000000000009", {
+        name: "Old trial",
+        status: "expired",
+        expiresAt: "2026-11-10T09:00:00.000Z",
+      }),
+    ],
+    revoke: () => (fail ? no(503, "unavailable") : ok({ ok: true })),
+  });
+  await controller.load();
+  const row = view().rows[0];
+  if (!row) throw new Error("no row");
+  expect(row.status).toBe("expired");
+  expect(await controller.remove(row)).toBe(false);
+  expect(view().removeFailed).toBe("Old trial");
+  expect(view().removing).toBeNull();
+  expect(view().rows).toHaveLength(1);
+  fail = false;
+  expect(await controller.remove(row)).toBe(true);
+  expect(calls.filter((call) => call.startsWith("revoke"))).toEqual([
+    "revoke 0000000000000009",
+    "revoke 0000000000000009",
+  ]);
+  expect(view().removeFailed).toBeNull();
+  expect(view().rows).toEqual([]);
+  expect(view().announcement).toBe("Old trial was removed");
 });
 
 test("a person who comes back from signing in again finds the choice they had made", async () => {
@@ -275,7 +324,7 @@ test("while a code shows, the page asks whether it was used: the agent that used
   expect(view().connected).toBe("Agent on studio-mac");
   expect(view().announcement).toBe("Agent on studio-mac is connected");
   expect(view().rows.map((row) => row.name)).toContain("Agent on studio-mac");
-  // Reopening the Connect CLI dialog clears the completed notice while keeping any active code untouched.
+  // Reopening the terminal agent dialog clears the completed notice while keeping any active code untouched.
   controller.resetConnect();
   expect(view().connected).toBeNull();
   // Asking for another clears what was said about the last.

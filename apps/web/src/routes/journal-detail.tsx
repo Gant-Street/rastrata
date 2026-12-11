@@ -23,9 +23,9 @@ import {
   useUi,
 } from "@rastrata/ui";
 import type { ApplicationOutputs } from "@rastrata/application/client-contracts";
-import { useParams } from "@tanstack/solid-router";
+import { useParams, useRouter } from "@tanstack/solid-router";
 import { createMemo, createSignal, For, Show } from "solid-js";
-import { AppLink } from "../app-link";
+import { AppLink, goTo } from "../app-link";
 import { BrowserApplicationClient } from "../application-client";
 import { createKeyedLoader, createLoader } from "../loader";
 import { createReverseController } from "./reverse";
@@ -36,10 +36,9 @@ import { uploadEvidence } from "./statements/upload";
 
 type Correction = NonNullable<ApplicationOutputs["journal.get"]["correction"]>;
 
-/** The screens an entry is opened from, and what the way back to each is called. The longest prefix wins, so
- * the list of transactions is not taken for another entry. */
+/** The screens an entry is opened from, and what the way back to each is called. The list of transactions is
+ * not one of them: Transactions, marked in the bar, is the way back to it (ruling of 2026-11-18). */
 const BACK_LABELS: readonly (readonly [RegExp, string])[] = [
-  [/^\/journal(\?|$)/, "All transactions"],
   [/^\/journal\//, "Back to transaction"],
   [/^\/ledger(\?|$)/, "Back to account"],
   [/^\/reports\/payees(\?|$)/, "Back to payees"],
@@ -51,13 +50,12 @@ const BACK_LABELS: readonly (readonly [RegExp, string])[] = [
 
 /** Where the way back from an entry leads, and what it is called. `back` in the address is data: only a path
  * of this app's that an entry is opened from is taken (never another site, `//`, a backslash or a space);
- * anything else, or nothing, is the list of transactions. */
-export function journalBack(value: string | null): { href: string; label: string } {
-  const fallback = { href: "/journal", label: "All transactions" };
-  if (value === null || value.includes("//") || /[\s\\#]/.test(value)) return fallback;
+ * anything else, or nothing, has no way back of its own: the bar is the way back. */
+export function journalBack(value: string | null): { href: string; label: string } | undefined {
+  if (value === null || value.includes("//") || /[\s\\#]/.test(value)) return undefined;
   for (const [pattern, label] of BACK_LABELS)
     if (pattern.test(value)) return { href: value, label };
-  return fallback;
+  return undefined;
 }
 
 export function JournalDetailPage() {
@@ -65,6 +63,7 @@ export function JournalDetailPage() {
   const toast = useToast();
   const w = accountingWords.entry;
   const params = useParams({ strict: false });
+  const router = useRouter();
   const scope = new URLSearchParams(window.location.search);
   const client = new BrowserApplicationClient(window.localStorage);
   // A pinned revision only when the address names one (the list pins the revision it was read at). A
@@ -193,6 +192,30 @@ export function JournalDetailPage() {
       toast.show({ message: w.reversedToast });
     },
   });
+  /** What the entry was, in a person's words: the page's title, as it is the drawer's. */
+  const described = () => {
+    const current = named();
+    return current
+      ? formatTransactionDescription(
+          plainNarration(
+            current.narration,
+            current.id,
+            current.correction ? [current.correction as Correction] : [],
+            entryNumber,
+          ),
+        )
+      : "";
+  };
+  /** An entry can be spread over months, as from the drawer, by someone who may post and while it is not reversed. */
+  const spreadable = () => {
+    const current = named();
+    return (
+      current !== undefined &&
+      !reportScoped &&
+      current.correction === null &&
+      Boolean(book.value()?.permissions?.includes("post"))
+    );
+  };
   /** A reversal is of an entry no reversal has linked, seen as the book stands now: a page pinned to an
    * older revision (a report's, or the list's as it was read) does not know of a reversal made since. */
   const reversible = () => {
@@ -209,26 +232,41 @@ export function JournalDetailPage() {
 
   return (
     <section class="app-journal-detail rt-acct-page" aria-labelledby="entry-title">
+      {/* One head wherever an entry opens: what it was as the title, its number and date under it, and the
+          same actions as the drawer beside the list. */}
       <PageHeader
         titleId="entry-title"
-        title={named() ? entryNumber(named()?.postingSequence ?? "") : w.titleWhileLoading}
-        description={
-          named()
-            ? formatTransactionDescription(
-                plainNarration(
-                  named()?.narration ?? "",
-                  named()?.id ?? "",
-                  named()?.correction ? [named()?.correction as Correction] : [],
-                  entryNumber,
-                ),
-              )
-            : undefined
+        title={
+          named() ? described() || entryNumber(named()?.postingSequence ?? "") : w.titleWhileLoading
         }
         actions={
           <>
-            <AppLink {...buttonAttrs({ variant: "secondary", size: "sm" })} href={back.href}>
-              {back.label}
-            </AppLink>
+            <Show when={back}>
+              {(way) => (
+                <AppLink {...buttonAttrs({ variant: "secondary", size: "sm" })} href={way().href}>
+                  {way().label}
+                </AppLink>
+              )}
+            </Show>
+            <Show when={spreadable()}>
+              <Button
+                variant="secondary"
+                size="sm"
+                label={w.spread}
+                onClick={() => {
+                  const current = named();
+                  if (!current) return;
+                  const params = new URLSearchParams({
+                    new: "1",
+                    journalId: current.id,
+                    amount: moneySum(current.lines.map((line) => line.debit)),
+                    name: described(),
+                    date: current.date,
+                  });
+                  goTo(router, `/schedules?${params.toString()}`);
+                }}
+              />
+            </Show>
             <Show when={reversible()}>
               <Button
                 id="reverse-entry"
@@ -279,12 +317,16 @@ export function JournalDetailPage() {
             {(current) => (
               <>
                 <p class="entry-facts-row">
+                  <span>{entryNumber(current().postingSequence)}</span>
                   <span>
                     <DateValue value={current().date} />
                   </span>
-                  <span>
-                    <bdi>{current().currency}</bdi>
-                  </span>
+                  {/* The currency is said only when it is not the one nearly every book keeps. */}
+                  <Show when={current().currency !== "USD"}>
+                    <span>
+                      <bdi>{current().currency}</bdi>
+                    </span>
+                  </Show>
                   <span>
                     {w.recorded} {formatInstant(current().recordedAt)}
                   </span>

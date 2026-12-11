@@ -13,6 +13,22 @@
   white-space: nowrap;
 }
 
+/* On a touch screen the figure is pressed over its whole row's height, not only on its digits: the target
+   reaches out to 44px tall without moving anything (Apple's and Material's guidance for a finger). */
+@media (pointer: coarse) {
+  .rt-amount-link {
+    position: relative;
+  }
+
+  .rt-amount-link::after {
+    content: "";
+    position: absolute;
+    inset: 50% -0.5rem auto;
+    height: 44px;
+    transform: translateY(-50%);
+  }
+}
+
 /* A share of income is set like an amount, in the same tabular figures; a line with no share says so with a
    dash that is quiet, because it is not a figure. */
 .rt-share {
@@ -549,9 +565,10 @@
   margin-block: 1rem;
 }
 
-/* Figures being read again stay in place. Nothing shows for a quick read; after a fifth of a second
-   the accent colour sweeps along the statement's heavy top rule, so slow figures are seen to be on
-   their way and no text is dimmed (a faded figure would fail contrast). */
+/* Figures being read again stay in place. Nothing shows for a quick read; after a fifth of a second the
+   statement's ink top rule is drawn heavier across once, quick and then slower, and held, so slow figures
+   are seen to be on their way, with no loop and no colour but ink (blue is for links and focus), and no
+   text is dimmed (a faded figure would fail contrast). */
 .rt-report-busy {
   position: relative;
 }
@@ -567,13 +584,13 @@
   z-index: 1;
   height: 3px;
   pointer-events: none;
-  background-image: linear-gradient(90deg, transparent, var(--rt-accent), transparent);
-  background-repeat: no-repeat;
-  background-size: 40% 100%;
+  background: var(--rt-ink);
+  transform: scaleX(0);
+  transform-origin: left center;
   opacity: 0;
   animation:
     rt-busy-appear 0s linear 200ms forwards,
-    rt-busy-sweep 1.1s ease-in-out 200ms infinite;
+    rt-busy-draw 1.6s cubic-bezier(0.2, 0.7, 0.3, 1) 200ms forwards;
 }
 
 @keyframes rt-busy-appear {
@@ -582,18 +599,15 @@
   }
 }
 
-@keyframes rt-busy-sweep {
-  from {
-    background-position: -40% 0;
-  }
+@keyframes rt-busy-draw {
   to {
-    background-position: 140% 0;
+    transform: scaleX(1);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .rt-report-busy[aria-busy="true"]::before {
-    background-size: 100% 100%;
+    transform: none;
     animation: rt-busy-appear 0s linear 200ms forwards;
   }
 }

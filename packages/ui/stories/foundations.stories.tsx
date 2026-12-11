@@ -10,12 +10,12 @@ type FoundationArgs = {
 
 // Fictional, balanced postings. Display strings only; no accounting implementation.
 const postings = [
-  ["22 Sep", "JRN-0043", "Office supplies", "6100 · Office expenses", "128.40", "—"],
-  ["22 Sep", "JRN-0043", "Office supplies", "1000 · Cash", "—", "128.40"],
-  ["21 Sep", "JRN-0042", "Customer payment", "1000 · Cash", "2,450.00", "—"],
-  ["21 Sep", "JRN-0042", "Customer payment", "1100 · Accounts receivable", "—", "2,450.00"],
-  ["20 Sep", "JRN-0041", "September accrual", "6200 · Professional services", "320.00", "—"],
-  ["20 Sep", "JRN-0041", "September accrual", "2100 · Accrued expenses", "—", "320.00"],
+  ["22 Sep", "JRN-0043", "Office supplies", "6100 Office expenses", "128.40", "—"],
+  ["22 Sep", "JRN-0043", "Office supplies", "1000 Cash", "—", "128.40"],
+  ["21 Sep", "JRN-0042", "Customer payment", "1000 Cash", "2,450.00", "—"],
+  ["21 Sep", "JRN-0042", "Customer payment", "1100 Accounts receivable", "—", "2,450.00"],
+  ["20 Sep", "JRN-0041", "September accrual", "6200 Professional services", "320.00", "—"],
+  ["20 Sep", "JRN-0041", "September accrual", "2100 Accrued expenses", "—", "320.00"],
 ];
 
 const colorRoles = [
@@ -84,7 +84,7 @@ function Foundations(props: FoundationArgs) {
       <header class="workshop-masthead">
         <Logo />
         <div class="catalog-masthead-end">
-          <span class="edition">Design study 02 / Color code</span>
+          <span class="edition">Color code design study</span>
           <ThemeToggle />
         </div>
       </header>
@@ -95,7 +95,9 @@ function Foundations(props: FoundationArgs) {
           Five exact colors. Books for everyone. Engineering with ambition. Public information you
           can trust.
         </p>
-        <p class="preview-note">Design preview · Fictional data · No connection to your books</p>
+        <p class="preview-note">
+          A design preview with fictional data, not connected to your books.
+        </p>
       </div>
 
       <div class="palette-strip">
@@ -119,21 +121,20 @@ function Foundations(props: FoundationArgs) {
       <section class="journal-sheet" aria-labelledby="journal-title">
         <div class="section-heading">
           <div>
-            <p class="eyebrow">01 / In practice</p>
+            <p class="eyebrow">In practice</p>
             <h2 id="journal-title">General journal</h2>
           </div>
           <span class="journal-period">September 2026 / USD</span>
         </div>
         <div class="journal-summary">
-          <span>
-            3 posted entries <span aria-hidden="true">·</span> 6 postings
-          </span>
+          <span>3 posted entries</span>
+          <span>6 postings</span>
           <span>All amounts in USD</span>
         </div>
         <p class="table-scroll-hint">Scroll the table to see debit and credit →</p>
         <section class="table-scroll" aria-label="General journal postings" tabindex="0">
           <table>
-            <caption class="sr-only">Sample general journal · September 2026 · USD</caption>
+            <caption class="sr-only">Sample general journal for September 2026, in USD</caption>
             <thead>
               <tr>
                 <th scope="col">Date / Entry</th>
@@ -182,7 +183,7 @@ function Foundations(props: FoundationArgs) {
 
       <section class="review-grid" aria-label="Typography and entry controls">
         <div class="type-specimen">
-          <p class="eyebrow">02 / Typography</p>
+          <p class="eyebrow">Typography</p>
           <h2>One typeface. Clear priorities.</h2>
           <p class="muted">
             Inter throughout. Regular for reading, medium for controls, semibold for emphasis.
@@ -206,7 +207,7 @@ function Foundations(props: FoundationArgs) {
             setFeedback("Draft saved in this preview only. Reloading clears it.");
           }}
         >
-          <p class="eyebrow">03 / Entry controls</p>
+          <p class="eyebrow">Entry controls</p>
           <h2>A place for every detail.</h2>
           <TextField
             label="Reference"
@@ -236,7 +237,7 @@ function Foundations(props: FoundationArgs) {
       </section>
 
       <section aria-labelledby="color-title">
-        <p class="eyebrow">04 / The specification</p>
+        <p class="eyebrow">The specification</p>
         <h2 id="color-title">The source chooses the shade.</h2>
         <p class="muted">
           These are published digital values, not colors sampled from photographs or matched by eye.
@@ -277,7 +278,7 @@ function Foundations(props: FoundationArgs) {
       </section>
       <footer class="workshop-footer">
         <span>Rastrata / Foundation study</span>
-        <span>Color code 02 · Open for review</span>
+        <span>Open for review</span>
       </footer>
     </main>
   );

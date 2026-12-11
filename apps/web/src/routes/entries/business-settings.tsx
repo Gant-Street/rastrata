@@ -42,6 +42,7 @@ export function BusinessSettings(props: { readonly part: "business" | "accountin
   const [pending, setPending] = createSignal(false);
   const [message, setMessage] = createSignal("");
   const [error, setError] = createSignal("");
+  const [nameError, setNameError] = createSignal<string | undefined>(undefined);
   const [uncertain, setUncertain] = createSignal(false);
   const [read, setRead] = createSignal(businessName() !== undefined);
 
@@ -87,11 +88,18 @@ export function BusinessSettings(props: { readonly part: "business" | "accountin
     }
     setPending(true);
     setError("");
+    setNameError(undefined);
     setMessage("");
     try {
       finish(await client.write("book.update", changes, WORKFLOW));
     } catch (cause) {
       if (cause instanceof ApplicationRequestError && cause.uncertain) setUncertain(true);
+      // A refusal about the name is said under the field; the notice above says only that nothing was saved.
+      const aboutName =
+        cause instanceof ApplicationRequestError
+          ? cause.details.find((detail) => detail.path === "name")
+          : undefined;
+      setNameError(aboutName?.message);
       setError(cause instanceof Error ? cause.message : businessWords.failed);
     } finally {
       setPending(false);
@@ -160,6 +168,7 @@ export function BusinessSettings(props: { readonly part: "business" | "accountin
             pending={pending()}
             message={message() || undefined}
             error={error() || undefined}
+            nameError={nameError()}
             uncertain={uncertain()}
             onResume={() => void resume()}
             onSave={(next) => void save(next)}

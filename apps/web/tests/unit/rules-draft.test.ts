@@ -23,8 +23,11 @@ import {
   problemsOf,
   revisionsOf,
   rowOf,
+  ruleOf,
+  splitLeft,
   splitPreview,
   stamp,
+  suggestedName,
   summaryOf,
   tryOf,
 } from "../../src/routes/rules/draft";
@@ -314,6 +317,21 @@ describe("a rule becomes a draft, and back", () => {
   });
 });
 
+describe("a new rule's name", () => {
+  test("is made from the first text it looks for and the account it suggests", () => {
+    expect(suggestedName(github(), chart)).toBe(`Github to ${chart.label("a-6100")}`);
+    const noAccount = { ...github(), action: { ...github().action, accountId: "" } };
+    expect(suggestedName(noAccount, chart)).toBe("Github");
+    // Nothing to name it by yet: the field stays empty rather than inventing a name.
+    expect(suggestedName(blankDraft(), chart)).toBe("");
+    const negated = {
+      ...github(),
+      conditions: github().conditions.map((condition) => ({ ...condition, op: "not:contains" })),
+    };
+    expect(suggestedName(negated, chart)).toBe("");
+  });
+});
+
 describe("problems", () => {
   test("a good rule has none", () => {
     expect(problemsOf(github(), chart)).toEqual([]);
@@ -352,10 +370,23 @@ describe("problems", () => {
       },
     };
     const errors = errorsOf(problemsOf(draft, chart));
-    expect(errors["action.allocations"]).toContain("add up to 90.00");
+    expect(errors["action.allocations"]).toBe(
+      "The parts add up to 90%. Make them 100%, or let one part take the rest.",
+    );
+    // The percentages left are said live, as a person writes them.
+    expect(splitLeft(draft)).toBe("10");
+    expect(
+      splitLeft({
+        ...draft,
+        action: {
+          ...draft.action,
+          parts: draft.action.parts.map((part) => ({ ...part, value: "55" })),
+        },
+      }),
+    ).toBe("-10");
   });
 
-  test("problems with the same place are joined, and the summary links to a control that exists", () => {
+  test("problems with the same place are joined, and the summary links to a control that exists, in the form's order", () => {
     const problems = [
       { path: "accountIds[0]", message: "That account is not in the chart" },
       { path: "accountIds[1]", message: "That account is not in the chart" },
@@ -367,11 +398,41 @@ describe("problems", () => {
       conditions: "Use at most 10 groups",
       "conditions[0].value": "Enter some text",
     });
+    // The summary follows the form, top to bottom: the conditions, then the accounts the rule applies to.
     expect(summaryOf(problems).map((entry) => entry.id)).toEqual([
-      "rule-accountIds",
-      "rule-accountIds",
-      "rule-conditions",
       "rule-conditions-0-value",
+      "rule-conditions",
+      "rule-accountIds",
+      "rule-accountIds",
+    ]);
+  });
+
+  test("a saved rule keeps its account condition as it was; a new rule cannot have one", () => {
+    const saved: RuleInput = {
+      name: "Cloud",
+      match: "any",
+      conditions: [
+        { field: "description", operator: "contains", value: "aws" },
+        { field: "account", operator: "is", value: "a-2100" },
+      ],
+      action: { kind: "categorize", accountId: "a-6100" },
+    };
+    const draft = draftOf(saved);
+    // The rule as it was saved, which is what the editor is given to keep.
+    const kept = ruleOf(draft);
+    expect(problemsOf(draft, chart, kept)).toEqual([]);
+    expect(problemsOf(draft, chart).map((problem) => problem.path)).toEqual([
+      "conditions[1].field",
+    ]);
+    // Removing it is always fine; it cannot be changed to another account.
+    expect(problemsOf({ ...draft, conditions: draft.conditions.slice(0, 1) }, chart, kept)).toEqual(
+      [],
+    );
+    const other = draft.conditions.map((condition, index) =>
+      index === 1 ? { ...condition, value: "a-1010" } : condition,
+    );
+    expect(problemsOf({ ...draft, conditions: other }, chart, kept).map((p) => p.path)).toEqual([
+      "conditions[1].field",
     ]);
   });
 
@@ -702,7 +763,7 @@ describe("what the lists and checks show", () => {
     expect(applies).toMatchObject({ bookedTo: "Meals", differs: true });
     expect(shadowed).toMatchObject({
       outcome: "shadowed",
-      detail: "By “Software (general)”",
+      detail: "Caught by Software (general)",
       bookedTo: "Software",
       differs: false,
     });

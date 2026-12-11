@@ -28,6 +28,7 @@ function Harness(props: {
   pending?: boolean;
   message?: string;
   error?: string;
+  nameError?: string;
   uncertain?: boolean;
   dir?: "rtl";
 }) {
@@ -41,6 +42,7 @@ function Harness(props: {
           pending={props.pending}
           message={message()}
           error={props.error}
+          nameError={props.nameError}
           uncertain={props.uncertain}
           onSave={(values) => {
             setNow(values);
@@ -77,8 +79,41 @@ export const Saving: Story = { args: { pending: true } };
 
 export const Saved: Story = { args: { message: "Saved." } };
 
+/** The service refused the name: the banner says nothing was saved, and the reason is under the field,
+ * which has the cursor. */
 export const Refused: Story = {
-  args: { error: "A business name needs at least two characters. Nothing was changed." },
+  args: {
+    saved: { ...saved, name: "W" },
+    error: "A business name needs at least two characters.",
+    nameError: "Use at least two characters.",
+  },
+};
+
+/** A refusal that is not about one field is said in the banner. */
+export const RefusedOther: Story = {
+  args: { error: "The book is closed through March. Nothing was changed." },
+};
+
+/** Legal details filled in: the state fields show the state by name and store its two-letter code. */
+export const LegalDetails: Story = {
+  args: {
+    saved: {
+      ...saved,
+      entity: {
+        legalName: "Willow Lane Studio LLC",
+        ein: "12-3456789",
+        entityType: "single_member_llc",
+        formationState: "DE",
+        contactEmail: "books@example.com",
+        address: {
+          line1: "100 Main Street",
+          city: "Austin",
+          state: "TX",
+          postalCode: "78701",
+        },
+      },
+    },
+  },
 };
 
 export const ReplyLost: Story = { args: { uncertain: true } };

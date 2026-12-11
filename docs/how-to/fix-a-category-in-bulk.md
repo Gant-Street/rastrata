@@ -9,7 +9,7 @@ Rastrata never edits posted entries in place. Moving a transaction reverses the 
 1. Open **Transactions → All** and filter or search for the transactions you want to move.
 2. Check the boxes next to the posted bank or card transactions (or click **Select page**). Up to 500 transactions can be moved in one batch.
 3. Click **Change account**, pick the destination account, and optionally add a reason.
-4. Click **Show what will happen** to preview every row before anything changes, then click **Move N transactions**.
+4. Click **Show what will happen** to preview every row before anything changes, then click **Move 8 transactions** (the number is how many you selected).
 
 Splits, transfers, Stripe payouts, manual journal entries, and entries inside a closed month cannot be bulk-moved. For those, undo or reverse them individually, or reopen the closed month first under [Close the books](close-a-fiscal-year.md).
 

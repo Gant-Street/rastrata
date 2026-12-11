@@ -429,8 +429,8 @@ export function createAccountEditing(options: {
           <Dialog
             open
             placement="end"
-            title="Edit tags"
-            closeLabel="Close the tag editor"
+            title={w.tagsFor(account().role)}
+            closeLabel="Close this panel"
             onOpenChange={(open) => {
               if (!open) closeTagEditor();
             }}

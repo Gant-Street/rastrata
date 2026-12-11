@@ -274,12 +274,6 @@ export const exemptions: readonly Exemption[] = [
       "the place is one page since step 4 of the plan of 2026-11-11 (the bank and card accounts, then the Chart of accounts as its second section), so the page carries the place's name",
   },
   {
-    rule: "narration",
-    file: "packages/ui/src/tax/words.ts",
-    text: "Columns: Entry, Date, Narration",
-    reason: "the column names of the adjusting-entries file, which keeps its own names",
-  },
-  {
     rule: "lines",
     file: "packages/ui/src/tax/words.ts",
     text: "1 line",
@@ -329,6 +323,11 @@ export interface CodeFirst {
 export const codeFirstIsFine: readonly CodeFirst[] = [
   // The reports show an account's code, muted, beside its name.
   {
+    file: "apps/web/src/routes/ledger.tsx",
+    line: "pinned && code",
+    why: "a figure opened from a report is headed by its account as the report names it, code and name",
+  },
+  {
     file: "packages/ui/src/reports/ledger-table.tsx",
     why: "a report names an account with its code",
   },
@@ -337,10 +336,6 @@ export const codeFirstIsFine: readonly CodeFirst[] = [
     why: "a report row names an account with its code",
   },
   { file: "packages/ui/src/reports/views.tsx", why: "a report names an account with its code" },
-  {
-    file: "packages/ui/src/reports/activity-view.tsx",
-    why: "the account's activity report is titled with its code",
-  },
   // The chart of accounts shows every code.
   {
     file: "packages/ui/src/accounting/chart-words.ts",

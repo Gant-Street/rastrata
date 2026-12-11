@@ -123,7 +123,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** The small form over the page, opened from an account's row: the account is chosen, so the cursor starts on
- * the date. */
+ * the date. Under the account it says where this reconciliation starts, so the statement's opening balance can
+ * be checked against it before any work begins. */
 export const StartDialogForAnAccount: Story = {
   render: () => (
     <Frame>
@@ -133,6 +134,7 @@ export const StartDialogForAnAccount: Story = {
         onOpenChange={() => {}}
         accounts={accounts}
         account="1000"
+        beginning={{ balance: "1190.00", date: "2026-01-31" }}
         onSubmit={() => {}}
       />
     </Frame>
@@ -216,6 +218,7 @@ export const StartDialogWithImportedBalance: Story = {
         accounts={accounts}
         account="1000"
         hint={{ date: "2026-01-31", balance: "1190.00" }}
+        beginning={{ balance: "0.00", date: null }}
         onSubmit={() => {}}
       />
     </Frame>
@@ -399,6 +402,8 @@ export const FinishDialog: Story = {
     </Frame>
   ),
 };
+/** Finishing was refused because a transaction here was reconciled somewhere else: the dialog says so, and its
+ * main button refreshes the transactions instead of trying to finish again. */
 export const FinishDialogFailed: Story = {
   render: () => (
     <Frame>
@@ -418,6 +423,7 @@ export const FinishDialogFailed: Story = {
           },
           { fallback: reconcileWords.finishFailed, words: reconcileWords.problems },
         )}
+        onRefresh={() => {}}
         onConfirm={() => {}}
       />
     </Frame>

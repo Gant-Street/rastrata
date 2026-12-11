@@ -4,11 +4,19 @@ Open **Reports** to view live financial statements built directly from your post
 
 ## Available statements
 
-- **Profit and loss:** Income, cost of goods sold, expenses, and net profit for any date range.
+- **Profit and loss:** Income, cost of goods sold, gross profit, expenses, and net income for any date range.
 - **Balance sheet:** Assets, liabilities, and equity as of the end date, including live calculated retained earnings and current-year net income.
 - **Cash flow:** Indirect cash flow statement grouped into operating, investing, and financing activities based on each account's cash-flow tag.
 - **Trial balance:** Debit and credit balance of every account as of the end date, verified to balance.
 - **General ledger:** Opening balance, every posting, running balance, and closing balance per account.
+
+## Cost of goods sold and gross profit
+
+If you sell goods, what those goods cost you shows on its own, right after your income. Under it is your gross profit: your income less that cost. Your other expenses come next, then net income.
+
+An account counts as cost of goods sold when its tax line is a cost of goods sold line, like Schedule C lines 36 to 39 or Form 1125-A. The chart templates set this for you. To move an account in or out, open **Accounts**, select the account, open its **More actions** menu, and choose **Tax line**.
+
+When none of those accounts has an amount in your dates, the statement reads as it always did. Setting the lines out this way never changes your net income. In a CSV file, their Type is `costOfGoodsSold`. The combined statement across your businesses sets them out the same way.
 
 ## Choose dates, compare, and customize
 

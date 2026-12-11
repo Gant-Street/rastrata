@@ -28,7 +28,7 @@ export const gaps: readonly GapView[] = [
     kind: "difference",
     title: "1000 Business checking: a transaction in Xero and not in Rastrata, Aug 14, 2026",
     detail:
-      'Xero has a payment of 49.99 dated 2026-08-14, "Hosting", and Rastrata has nothing for that amount within 3 days. Check the statement for that day.',
+      'Xero has a payment of 49.99 dated Aug 14, 2026, "Hosting", and Rastrata has nothing for that amount within 3 days. Check the statement for that day.',
     source: "tieout",
     status: "open",
     openedAt: "2026-09-02T14:05:00.000Z",
@@ -93,6 +93,7 @@ const gapsBase: GapsScreenProps = {
   actionError: null,
   onClose: noop,
   onReopen: noop,
+  links: { xero: "#xero" },
   add: {
     title: "",
     detail: "",
@@ -121,10 +122,13 @@ export const gapsScreen = {
       detail: "The studio sells prints; Xero tracks them as inventory items.",
     },
   },
-  titleMissing: { ...gapsBase, add: { ...gapsBase.add, titleError: "Give the gap a title." } },
+  titleMissing: { ...gapsBase, add: { ...gapsBase.add, titleError: "Give it a title." } },
   closeFailed: {
     ...gapsBase,
-    actionError: { id: 7, message: "A gap is closed only with a resolution." },
+    actionError: {
+      id: 7,
+      message: "Write a note of what was found before marking it checked. A few words are enough.",
+    },
   },
   busy: { ...gapsBase, busyId: 8 },
   uncertain: { ...gapsBase, uncertain: { resuming: false } },
@@ -430,7 +434,7 @@ export const chartRows: readonly XeroAccountView[] = [
     type: "Revenue",
     balance: "-125.00",
     suggestion:
-      "Nothing in your book resembles it. Create an income account like Other income, then choose it here.",
+      "Nothing in your books resembles it. Create an income account like Other income, then choose it here.",
   }),
   account({
     code: "489",
@@ -479,7 +483,7 @@ export const chartStep: ChartStepView = {
       {
         severity: "warning",
         code: "archived_account",
-        message: "999 Suspense is archived in Xero.",
+        message: "Suspense (999) is archived in Xero.",
         row: 8,
       },
     ],

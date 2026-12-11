@@ -152,6 +152,26 @@ export const History: Story = {
   ),
 };
 
+/** Rastrata moved a rule's account condition to where the rule applies: the revision says who and why. */
+export const HistoryMovedByRastrata: Story = {
+  render: () => (
+    <Frame>
+      <RuleHistory
+        revisions={[
+          {
+            revision: 2,
+            by: { kind: "service", name: "Rastrata" },
+            at: "2026-12-11 08:00",
+            changed: ["accountIds", "conditions"],
+            note: "Moved the account condition to the accounts this rule applies to. It matches the same transactions as before.",
+          },
+          ...revisions.slice(2),
+        ]}
+      />
+    </Frame>
+  ),
+};
+
 export const HistoryEmpty: Story = {
   render: () => (
     <Frame>

@@ -95,7 +95,8 @@ const month = (
   income: string | null,
   expenses: string | null,
   note?: string,
-): MoneyMonthView => ({ month: key, name, short, income, expenses, note });
+  gap?: "before" | "unread",
+): MoneyMonthView => ({ month: key, name, short, income, expenses, note, gap });
 
 export const sixMonths: MoneyMonthView[] = [
   month("2026-05", "May 2026", "May", "6300.00", "2100.00"),
@@ -107,9 +108,9 @@ export const sixMonths: MoneyMonthView[] = [
 ];
 
 export const beforeBooks: MoneyMonthView[] = [
-  month("2026-05", "May 2026", "May", null, null, homeWords.money.beforeBooks),
-  month("2026-06", "June 2026", "Jun", null, null, homeWords.money.beforeBooks),
-  month("2026-07", "July 2026", "Jul", null, null, homeWords.money.beforeBooks),
+  month("2026-05", "May 2026", "May", null, null, homeWords.money.beforeBooks, "before"),
+  month("2026-06", "June 2026", "Jun", null, null, homeWords.money.beforeBooks, "before"),
+  month("2026-07", "July 2026", "Jul", null, null, homeWords.money.beforeBooks, "before"),
   month("2026-08", "August 2026", "Aug", "1200.00", "300.00"),
   month("2026-09", "September 2026", "Sep", "0.00", "0.00"),
   month("2026-10", "October 2026", "Oct", "4170.00", "2682.44"),
@@ -117,8 +118,13 @@ export const beforeBooks: MoneyMonthView[] = [
 
 export const oneNotRead: MoneyMonthView[] = sixMonths.map((entry) =>
   entry.month === "2026-07"
-    ? month(entry.month, entry.name, entry.short, null, null, homeWords.money.notRead)
+    ? month(entry.month, entry.name, entry.short, null, null, homeWords.money.notRead, "unread")
     : entry,
+);
+
+/** Six months where more went out than came in. */
+export const aLoss: MoneyMonthView[] = sixMonths.map((entry) =>
+  month(entry.month, entry.name, entry.short, entry.expenses, entry.income),
 );
 
 export const allZero: MoneyMonthView[] = sixMonths.map((entry) =>

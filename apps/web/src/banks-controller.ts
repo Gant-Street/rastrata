@@ -156,6 +156,15 @@ export function problemWords(code: string | null): string | null {
   return "The last reading did not finish. It is tried again by itself.";
 }
 
+/** What saving the answers says: "Saved." when nothing is left, else how many were saved and which still wait. */
+export function savedNotice(saved: number, left: readonly string[]): string {
+  if (left.length === 0) return "Saved.";
+  const names = left.length === 1 ? left[0] : `${left.slice(0, -1).join(", ")} and ${left.at(-1)}`;
+  return `Saved ${saved} ${saved === 1 ? "account" : "accounts"}. ${names} still ${
+    left.length === 1 ? "needs a place" : "need a place"
+  } in your books.`;
+}
+
 export interface BankRow {
   readonly id: string;
   readonly institution: string;
@@ -479,7 +488,18 @@ export class BanksController {
     // The transactions that are waiting at Stripe are read now and not at the next reading; the book has the accounts booked either way.
     const id = this.#options.control.scope();
     if (saved > 0 && id !== null) await this.#options.control.bankReadNow(id);
-    await this.#after(saved + skipped > 0 ? "Saved." : null, error, notes);
+    // An account the person left unanswered is named, so "Saved." never reads as if every account were placed.
+    const views = this.#state.step === "ready" ? this.#state.view.rows : [];
+    const left = choices
+      .filter((item) => item.choice === "")
+      .map((item) => views.find((row) => row.id === item.account))
+      .filter((row): row is BankRow => row !== undefined)
+      .map((row) => (row.ending ? `${row.name} ${row.ending}` : row.name));
+    await this.#after(
+      saved + skipped > 0 ? savedNotice(saved + skipped, left) : null,
+      error,
+      notes,
+    );
     return error === null;
   }
 

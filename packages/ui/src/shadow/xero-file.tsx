@@ -64,9 +64,16 @@ export function SkipUnreadable(props: { keep: KeepView }): JSX.Element {
  * column that was expected and is not here is the usual difference between Xero's documentation and a
  * real export, so it is one disclosure away before anything is kept. The headers are the file's own
  * text, shown as text. */
-export function ColumnsRead(props: { columns: readonly ColumnView[] }): JSX.Element {
+export function ColumnsRead(props: {
+  columns: readonly ColumnView[];
+  /** The columns the file must have: with all of them found, how the columns were read is not shown. */
+  required?: readonly string[] | undefined;
+}): JSX.Element {
+  const missing = () =>
+    props.required === undefined ||
+    props.required.some((field) => !props.columns.some((column) => column.field === field));
   return (
-    <Show when={props.columns.length > 0}>
+    <Show when={props.columns.length > 0 && missing()}>
       <Details flush summary={words.columnsRead(props.columns.length)}>
         <p class="rt-hint">{words.columnsHint}</p>
         <section

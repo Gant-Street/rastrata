@@ -23,7 +23,7 @@ Moving from QuickBooks, Wave, or another system? See [Migrate your books with an
 
 ### Start from a cutover date
 
-The steps below use the CLI; the same workflow is available in the web app under **Settings → Import** (**Start from a date**, **Compare with Xero**, and **Things to check**).
+The steps below use the CLI; the same workflow is available in the web app under **Settings → Import** (**Opening balances**, **Import from Xero**, **Compare with Xero**, and **Things to check**).
 
 ## Prerequisites
 

@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { Account } from "./account";
 import { wipeDevice } from "./copy";
 import { fetchConsentScreen, GateScreen } from "./gate";
-import { GateController } from "./gate-controller";
+import { askedFor, GateController } from "./gate-controller";
 import { identifyHostedUser, scheduleHostedObservability } from "./observability-hook";
 import { takeReturnPath } from "./return-after-sign-in";
 import { readService } from "./service-state";
@@ -30,6 +30,7 @@ if (window.location.pathname === "/oauth/authorize") fetchConsentScreen();
 try {
   const service = await readService();
   if (service.accounts) {
+    const asked = askedFor(window.location.search);
     const account = new Account({
       copy: { unlock: () => {}, giveUp: () => {}, forget: wipeDevice },
     });
@@ -40,7 +41,7 @@ try {
       go: (path) => window.location.assign(path === "/" ? (takeReturnPath() ?? path) : path),
       path: window.location.pathname,
       search: window.location.search,
-      choose: new URLSearchParams(window.location.search).has("choose"),
+      choose: asked.choose,
     });
     controller.subscribe((state) => {
       if (state.step === "workspaces" || state.step === "oauth") {
@@ -51,7 +52,7 @@ try {
     render(
       () => (
         <UiProvider locale="en-US">
-          <GateScreen controller={controller} />
+          <GateScreen controller={controller} account={asked.account} />
         </UiProvider>
       ),
       root,

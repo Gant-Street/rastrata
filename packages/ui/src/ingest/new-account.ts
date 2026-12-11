@@ -72,6 +72,9 @@ function idOf(key: string): string {
  * connection is placed on Banks and cards before anything is read); a key of another shape is named by the
  * provider's id for the account. */
 export function sourceName(source: Pick<InboxSourceView, "accountKey">): SourceName {
+  // Stripe's key names its account by Stripe's own id (`stripe:acct_…:usd`): it is called Stripe.
+  if (source.accountKey.startsWith("stripe:"))
+    return { text: "Stripe", name: "Stripe", ending: null, kind: "bank" };
   const match = OFX_KEY.exec(source.accountKey);
   if (!match) {
     const id = idOf(source.accountKey);

@@ -1,17 +1,17 @@
-import type { JSX } from "solid-js";
+import { type JSX, Show } from "solid-js";
 import type { CalendarView } from "./types";
 import { words } from "./words";
 
-/** What the calendar covers, in one line, and that it grows on its own: an entry dated after its last day
- * adds the fiscal years it needs (2026-11-05), so there is nothing here to press. A year that does not
- * start in January is named, because January is what everyone expects. */
+/** When a fiscal year starts, said only for a year that does not start in January, because January is what
+ * everyone expects. What the calendar covers is not said: it grows on its own (an entry dated after its last
+ * day adds the fiscal years it needs, 2026-11-05), so there is nothing here to press, and the year above
+ * already says its dates. */
 export function CalendarLine(props: { calendar: CalendarView }): JSX.Element {
   const starts = () => words.yearStarts(props.calendar.fiscalYearStartMonth);
   return (
-    <p>
-      <bdi>{words.coverage(props.calendar.firstDate, props.calendar.lastDate)}</bdi> {words.grows}
-      {starts() ? ` ${starts()}` : ""}
-    </p>
+    <Show when={starts()}>
+      <p>{starts()}</p>
+    </Show>
   );
 }
 

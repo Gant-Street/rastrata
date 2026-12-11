@@ -137,7 +137,7 @@ export function summarisePayout(
   if (amount === null)
     return {
       kind: "invalid",
-      message: `Payout ${payout.id} has an amount that cannot be written exactly.`,
+      message: "This payout has an amount that cannot be written exactly.",
     };
 
   if (payout.currency !== context.bookCurrency.toUpperCase()) {
@@ -152,11 +152,11 @@ export function summarisePayout(
           kind: "held",
           reason: "other_currency",
           line,
-          message: `Payout ${payout.id} is in ${payout.currency}, not the book's ${context.bookCurrency}. It is held for review and never converted.`,
+          message: `This payout is in ${payout.currency}, not the book's ${context.bookCurrency}. It is held for review and never converted.`,
         }
       : {
           kind: "invalid",
-          message: `Payout ${payout.id} has an amount that cannot be written exactly.`,
+          message: "This payout has an amount that cannot be written exactly.",
         };
   }
   if (!payout.automatic || payout.reconciliationStatus === "not_applicable") {
@@ -171,11 +171,12 @@ export function summarisePayout(
           kind: "held",
           reason: "manual",
           line,
-          message: `Payout ${payout.id} was made by hand, so Stripe does not say which transactions it paid out. It is held for you to categorise.`,
+          message:
+            "This payout was made by hand, so Stripe does not say which transactions it paid out. It is held for you to categorise.",
         }
       : {
           kind: "invalid",
-          message: `Payout ${payout.id} has an amount that cannot be written exactly.`,
+          message: "This payout has an amount that cannot be written exactly.",
         };
   }
 
@@ -184,7 +185,7 @@ export function summarisePayout(
   if (members.length === 0)
     return {
       kind: "empty",
-      message: `Stripe lists no transactions for payout ${payout.id}, so there is nothing to book.`,
+      message: "Stripe lists no transactions for this payout, so there is nothing to book.",
     };
 
   const splits: {
@@ -201,7 +202,7 @@ export function summarisePayout(
   for (const member of members) {
     const split = splitMember(member.transaction, context);
     if (split.kind === "invalid")
-      return { kind: "invalid", message: `Payout ${payout.id} cannot be booked: ${split.message}` };
+      return { kind: "invalid", message: `This payout cannot be booked: ${split.message}` };
     net += split.netCents;
     if (split.taxNotReported) taxNotReported++;
     if (split.refundTaxNotSplit) refundTaxNotSplit++;
@@ -220,7 +221,7 @@ export function summarisePayout(
       memberNetCents: net,
       differenceCents: amount - net,
       memberCount: members.length,
-      message: `Payout ${payout.id}: the ${members.length} transactions Stripe says it paid out add up to ${formatMoney(net)}, not the payout's ${formatMoney(amount)}.`,
+      message: `The ${members.length} transactions in this payout add up to ${formatMoney(net)}, not ${formatMoney(amount)}.`,
     };
 
   // The payout's entry is the transactions' legs added role by role.
@@ -249,7 +250,7 @@ export function summarisePayout(
   const total = summaryLegs.reduce((sum, leg) => sum + BigInt(leg.amount.replace(".", "")), 0n);
   if (total !== 0n) throw new Error(`Stripe payout ${payout.id} does not balance`);
   if (summaryLegs.length < 2)
-    return { kind: "invalid", message: `Payout ${payout.id} has nothing to book.` };
+    return { kind: "invalid", message: "This payout has nothing to book." };
 
   const hash = membersHash(
     payout.id,

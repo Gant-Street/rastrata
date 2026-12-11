@@ -35,6 +35,13 @@ jobs:
       - run: bun ci
       - run: bun run gate
       - run: bun run --cwd apps/terminal typecheck
+      - name: Bubblewrap, so the plugin sandbox tests run in a real sandbox
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: go test ./...
         working-directory: apps/terminal
+        env:
+          RASTRATA_TEST_PLUGIN_SANDBOX: required
       - run: git diff --exit-code

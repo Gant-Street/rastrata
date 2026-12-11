@@ -1,7 +1,8 @@
+import { isBalanceSheetType } from "../chart/chart-logic";
+
 /** Every word the Chart of accounts page, its drawers and the account register say, in the product's vocabulary
  * (Chart of accounts, transactions, Start date). Data (account names, codes, balances, dates) is never in this
  * file. */
-
 export const chartWords = {
   /** The place is Accounts; the list of categories on it is the Chart of accounts. */
   title: "Accounts",
@@ -12,8 +13,8 @@ export const chartWords = {
   exportCsv: "Export CSV",
   exportedCsv: (file: string) => `Downloaded ${file}.`,
   loading: "Reading your accounts…",
-  noBookTitle: "No book connected",
-  noBookBody: "Set up a book first.",
+  noBookTitle: "Set up your business first",
+  noBookBody: "Add your business to see its accounts.",
   failedTitle: "Accounts unavailable",
   failedBody: "The chart could not be loaded. Nothing has changed.",
   retry: "Try again",
@@ -26,8 +27,10 @@ export const chartWords = {
   actions: {
     edit: "Edit account",
     reopen: "Reopen account",
-    tags: "Edit tags",
   },
+  /** The tag editor's name for an account of this role, in its menu item and its title: a tax line for
+   * income and expense, a cash flow section for the balance sheet. No screen calls either a tag. */
+  tagsFor: (role: string) => (isBalanceSheetType(role) ? "Cash flow section" : "Tax line"),
   added: (name: string) => `Added ${name}.`,
   addedTagsLost: (name: string, problem: string) =>
     `Added ${name}, but its tags were not saved${problem ? `: ${problem}` : ""}. Open the account to set them.`,
@@ -210,8 +213,8 @@ export const chartWords = {
     detailClosed: "Closed",
     detailMonthEnd: "Month end",
     export: "Export",
-    exporting: "Exporting…",
-    exported: (file: string) => `Exported ${file}.`,
+    exporting: "Preparing the file…",
+    exported: (file: string) => `Downloaded ${file}.`,
     exportFailed: "The file could not be made. Nothing was changed.",
     range: "Dates",
   },

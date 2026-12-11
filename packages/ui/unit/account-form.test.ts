@@ -88,12 +88,16 @@ test("the tags follow the kind: cash flow for the balance sheet, a tax line for 
     kind: "card",
     cashFlowClass: "financing",
   });
-  expect(newAccountTags(values({ kind: "asset" }))).toEqual({});
+  // Any other balance sheet account gets its type's usual class, so it is never Not classified.
+  expect(newAccountTags(values({ kind: "asset" }))).toEqual({ cashFlowClass: "operating" });
+  expect(newAccountTags(values({ kind: "liability" }))).toEqual({ cashFlowClass: "operating" });
   expect(newAccountTags(values({ kind: "expense", taxLine: "scheduleC.line18" }))).toEqual({
     taxLine: "scheduleC.line18",
   });
   // A tax line is not kept for a balance sheet account, nor a cash-flow class for an expense.
-  expect(newAccountTags(values({ kind: "equity", taxLine: "scheduleC.line18" }))).toEqual({});
+  expect(newAccountTags(values({ kind: "equity", taxLine: "scheduleC.line18" }))).toEqual({
+    cashFlowClass: "financing",
+  });
   expect(newAccountTags(values({ kind: "expense", cashFlowClass: "cash" }))).toEqual({});
   expect(newAccountTags(values({ roleKey: " stripe.balance " }))).toEqual({
     roleKey: "stripe.balance",

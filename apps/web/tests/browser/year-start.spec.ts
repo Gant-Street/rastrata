@@ -20,7 +20,7 @@ test("the fiscal year is changed in Settings, reviewed first, and is fixed once 
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.getByRole("heading", { name: /Step 4 of 4/ })).toBeVisible();
-  await page.getByRole("button", { name: "Create book", exact: true }).first().click();
+  await page.getByRole("button", { name: "Set up my books", exact: true }).first().click();
   await expect(page.locator(".app-book-name")).toHaveText("October Studio");
   // The bank account this flow posts to: a template carries none, so it is added on the chart, as a person adds their own.
   await page.goto("/accounts");

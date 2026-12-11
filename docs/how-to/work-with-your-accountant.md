@@ -7,8 +7,8 @@ You can also invite your CPA directly into your business at no extra cost ([Invi
 
 ## Download the CPA packet
 
-1. Open **Reports → Export & CPA** and select the **tax year**.
-2. Click **Download CPA packet (zip)** to export one self-contained archive containing:
+1. Open **Reports → For your accountant** and select the **tax year**.
+2. Click **Download the zip** to export one self-contained archive containing:
    - Financial statements (Profit and loss, Balance sheet, Cash flow, Trial balance, General ledger)
    - Tax worksheet, 1099 vendor schedules, and sales tax summary
    - Chart of accounts (`chart-of-accounts.csv`) and complete journal (`journal.csv`)
@@ -21,11 +21,11 @@ Everything in the archive is plain CSV and Markdown; your accountant needs no sp
 
 ## Import CPA adjusting entries
 
-Your accountant can send back year-end adjustments (depreciation, accruals, reclassifications) using `adjusting-entries-template.csv` with five columns: `Entry`, `Date` (`YYYY-MM-DD`), `Narration`, `Account` (account code), `Debit`, and `Credit`.
+Your accountant can send back year-end adjustments (depreciation, accruals, reclassifications) using `adjusting-entries-template.csv` with six columns: `Entry`, `Date` (`YYYY-MM-DD`), `Narration`, `Account` (the account code), `Debit` and `Credit`.
 
-1. On **Reports → Export & CPA**, select the CSV file under **Import CPA adjusting entries** and click **Check the file**.
+1. On **Reports → For your accountant**, select the CSV file under **Import adjusting entries** and click **Check the file**. **Download a sample file** beside it gives you the empty template.
 2. Review the preview. Rastrata validates every account code, date, and debit/credit balance before importing anything.
-3. Click **Import N entries as drafts**. Imported adjustments always arrive as unposted drafts in **Transactions** so you can review and post them yourself.
+3. Click **Import 3 entries as drafts** (the number is how many entries the file holds). Imported adjustments always arrive as unposted drafts in **Transactions** so you can review and post them yourself.
 
 If an adjustment falls in a closed month, reopen the month under [Close the books](close-a-fiscal-year.md) before posting the draft.
 

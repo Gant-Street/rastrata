@@ -1,4 +1,4 @@
-import { whenTheServiceCan } from "../../service-needs.tsx";
+import { orSettings } from "../../service-needs.tsx";
 import type { LaneUi } from "../registry.ts";
 import { screen } from "../screen.ts";
 
@@ -10,7 +10,7 @@ export const ui: LaneUi = {
   routes: [
     {
       path: "/settings/billing",
-      component: whenTheServiceCan("billing", BillingPage),
+      component: orSettings("billing", BillingPage),
       nav: {
         section: "settings",
         label: "Billing",

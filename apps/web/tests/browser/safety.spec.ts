@@ -198,7 +198,7 @@ test("a book never backed up says so plainly; backing up, checking, testing a re
   await expect(checked).toHaveCount(0);
 
   // A restore test rebuilds the books from the backup and compares them with the live books.
-  await table.getByRole("button", { name: /^Test a restore of the backup made / }).click();
+  await table.getByRole("button", { name: /^Test restore of the backup made / }).click();
   const drilled = page.getByRole("region", { name: "The restore test passed" });
   await expect(drilled).toBeVisible({ timeout: 60_000 });
   await expect(drilled).toContainText("The backup rebuilds the same books.");

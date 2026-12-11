@@ -37,6 +37,9 @@ test("a file with no header at all is recognised, and columns are then named by 
   const without = parse(text);
   expect(without.csv?.headerRow).toBe(0);
   expect(without.diagnostics.count("mapping_needed")).toBe(1);
+  expect(messages(without, "error")).toContain(
+    "This file has no column names. Choose each column by its first value.",
+  );
   expect(without.csv?.columns.map((column) => column.index)).toEqual([1, 2, 3]);
   expect(without.csv?.columns[0]?.samples[0]).toBe("01/15/2026");
   const mapping: CsvMapping = {
@@ -404,4 +407,11 @@ test("a large file's lines and balances stay consistent", () => {
   expect(result.lines).toHaveLength(5000);
   expect(result.csv?.chain?.breakCount).toBe(0);
   expect(result.lines.map(({ line }) => String(parseMoney(line.amount)))).toEqual(expected);
+});
+
+test("columns that cannot be found are named by their field, in one plain sentence", () => {
+  const both = parse("When,Note,Sum\n01/15/2026,Rent,-750.00\n");
+  expect(messages(both, "error")).toContain("Choose the date and amount columns.");
+  const amount = parse("Date,Note,Total\n01/15/2026,Rent,-750.00\n");
+  expect(messages(amount, "error")).toContain("Choose the amount column.");
 });

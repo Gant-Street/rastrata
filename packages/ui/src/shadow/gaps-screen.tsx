@@ -10,7 +10,9 @@ import {
   type JSX,
 } from "solid-js";
 import { PageSkeleton } from "../skeleton";
-import { Button } from "../button";
+import { Button, buttonAttrs } from "../button";
+import { formatFiguresInText } from "../format";
+import { UiLink } from "../kit/link";
 import { Notice, Status } from "../notice";
 import { Segment } from "../segment";
 import { TextArea, TextField } from "../text-field";
@@ -28,6 +30,8 @@ const FILTERS: readonly GapFilter[] = ["open", "closed", "all"];
  * it has been written. */
 function GapCard(props: {
   gap: GapView;
+  /** Where an unmapped account is matched, for its item's own action. */
+  xeroHref?: string | undefined;
   busy: boolean;
   error: string | undefined;
   held: boolean;
@@ -67,15 +71,21 @@ function GapCard(props: {
     if (wasBusy) props.onGone();
   });
   const open = () => props.gap.status === "open";
+  /** What the comparison wrote has its dates and amounts shown as everywhere else; what a person typed is left as
+   * they typed it. */
+  const shown = (text: string) =>
+    props.gap.source === "tieout" ? formatFiguresInText(text) : text;
   return (
     <li class="rt-xero-gap" data-status={props.gap.status}>
       <article aria-labelledby={`${uid}-title`}>
         <header>
           <h3 id={`${uid}-title`} tabindex="-1" ref={heading}>
-            <bdi>{props.gap.title}</bdi>
+            <bdi>{shown(props.gap.title)}</bdi>
           </h3>
           <p class="rt-xero-tags">
-            <Status tone={open() ? "review" : "neutral"}>{open() ? "Open" : "Closed"}</Status>
+            <Status tone={open() ? "review" : "neutral"}>
+              {open() ? words.statusOpen : words.statusClosed}
+            </Status>
             <Status>{words.kind[props.gap.kind]}</Status>
             <span class="rt-hint">
               {props.gap.source === "tieout" ? words.sourceTieout : words.sourceManual}
@@ -84,10 +94,10 @@ function GapCard(props: {
         </header>
         <Show when={props.gap.detail}>
           <p class="rt-xero-detail">
-            <bdi>{props.gap.detail}</bdi>
+            <bdi>{shown(props.gap.detail)}</bdi>
           </p>
         </Show>
-        <p class="rt-hint">{words.opened(props.gap.openedBy, props.gap.openedAt)}</p>
+        <p class="rt-hint">{words.opened(words.who(props.gap.openedBy), props.gap.openedAt)}</p>
         <Show when={!open() && props.gap.resolution}>
           {(resolutionText) => (
             <div class="rt-xero-resolution">
@@ -96,7 +106,7 @@ function GapCard(props: {
                 <bdi>{resolutionText()}</bdi>
               </p>
               <p class="rt-hint">
-                {words.closed(props.gap.closedBy ?? "", props.gap.closedAt ?? "")}
+                {words.closed(words.who(props.gap.closedBy ?? ""), props.gap.closedAt ?? "")}
               </p>
             </div>
           )}
@@ -118,6 +128,13 @@ function GapCard(props: {
             when={asking()}
             fallback={
               <div class="rt-shadow-actions">
+                <Show when={props.gap.kind === "unmapped" && props.xeroHref}>
+                  {(href) => (
+                    <UiLink {...buttonAttrs({ variant: "secondary" })} href={href()}>
+                      {words.matchAccount}
+                    </UiLink>
+                  )}
+                </Show>
                 <Button
                   variant="secondary"
                   label={words.closeGap}
@@ -193,6 +210,15 @@ export function GapsScreen(props: GapsScreenProps): JSX.Element {
   });
   const held = () => props.uncertain !== null;
   const total = () => props.counts.open + props.counts.closed;
+  // Adding an item is behind its button; the form stays open while it holds something, or after one was added.
+  let addHeading: HTMLHeadingElement | undefined;
+  const [addOpen, setAdding] = createSignal(false);
+  const adding = () =>
+    addOpen() ||
+    props.add.title !== "" ||
+    props.add.detail !== "" ||
+    props.add.done ||
+    props.add.error !== undefined;
   const filterLabel = (filter: GapFilter): string =>
     filter === "open"
       ? words.filterOpen(props.counts.open)
@@ -214,7 +240,7 @@ export function GapsScreen(props: GapsScreenProps): JSX.Element {
         <NoBook />
       </Show>
       <Show when={!props.noBook && props.state === "loading"}>
-        <PageSkeleton shape="table" label={words.loading} />
+        <PageSkeleton shape="cards" label={words.loading} />
       </Show>
       <Show when={!props.noBook && props.state === "error"}>
         <Notice title={words.gapsLoadFailed} tone="error" role="alert">
@@ -256,13 +282,14 @@ export function GapsScreen(props: GapsScreenProps): JSX.Element {
           />
           <Show
             when={props.gaps.length > 0}
-            fallback={<p class="rt-hint">{words.gapsNone[props.filter]}</p>}
+            fallback={<p class="rt-xero-gaps-none">{words.gapsNone[props.filter]}</p>}
           >
             <ul class="rt-xero-gaps">
               <For each={props.gaps}>
                 {(gap) => (
                   <GapCard
                     gap={gap}
+                    xeroHref={props.links?.xero}
                     busy={props.busyId === gap.id}
                     error={
                       !held() && props.actionError?.id === gap.id
@@ -280,56 +307,75 @@ export function GapsScreen(props: GapsScreenProps): JSX.Element {
           </Show>
         </section>
 
-        <section class="rt-shadow-step" aria-labelledby={`${uid}-add`}>
-          <h2 id={`${uid}-add`}>{words.addTitle}</h2>
-          <form
-            class="rt-xero-add"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!props.add.pending && !held()) props.add.onSubmit();
-            }}
-            noValidate
-          >
-            <TextField
-              label={words.titleLabel}
-              required
-              value={props.add.title}
-              onInput={(event) => props.add.onTitle(event.currentTarget.value)}
-              {...(props.add.titleError ? { error: props.add.titleError } : {})}
-            />
-            <SelectField
-              label={words.kindLabel}
-              value={props.add.kind}
-              items={KINDS.map((kind) => ({ value: kind, label: words.kind[kind] }))}
-              onChange={(value) => props.add.onKind(value as GapKind)}
-            />
-            <TextArea
-              label={words.detailLabel}
-              hint={words.detailHint}
-              value={props.add.detail}
-              onInput={(event) => props.add.onDetail(event.currentTarget.value)}
-            />
-            <Show when={props.add.error && !props.uncertain}>
-              <Notice title={words.requestFailed} tone="error" role="alert">
-                {props.add.error}
-              </Notice>
-            </Show>
+        <Show
+          when={adding()}
+          fallback={
             <div class="rt-shadow-actions">
               <Button
-                type="submit"
-                label={words.addButton}
-                pendingLabel={words.addingGap}
-                pending={props.add.pending}
+                variant="secondary"
+                label={words.addTitle}
                 disabled={held()}
+                onClick={() => {
+                  setAdding(true);
+                  queueMicrotask(() => addHeading?.focus());
+                }}
               />
             </div>
-            <Show when={props.add.done}>
-              <p role="status" class="rt-hint">
-                {words.added}
-              </p>
-            </Show>
-          </form>
-        </section>
+          }
+        >
+          <section class="rt-shadow-step" aria-labelledby={`${uid}-add`}>
+            <h2 id={`${uid}-add`} tabindex="-1" ref={addHeading}>
+              {words.addTitle}
+            </h2>
+            <form
+              class="rt-xero-add"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!props.add.pending && !held()) props.add.onSubmit();
+              }}
+              noValidate
+            >
+              <TextField
+                label={words.titleLabel}
+                required
+                value={props.add.title}
+                onInput={(event) => props.add.onTitle(event.currentTarget.value)}
+                {...(props.add.titleError ? { error: props.add.titleError } : {})}
+              />
+              <SelectField
+                label={words.kindLabel}
+                value={props.add.kind}
+                items={KINDS.map((kind) => ({ value: kind, label: words.kind[kind] }))}
+                onChange={(value) => props.add.onKind(value as GapKind)}
+              />
+              <TextArea
+                label={words.detailLabel}
+                hint={words.detailHint}
+                value={props.add.detail}
+                onInput={(event) => props.add.onDetail(event.currentTarget.value)}
+              />
+              <Show when={props.add.error && !props.uncertain}>
+                <Notice title={words.requestFailed} tone="error" role="alert">
+                  {props.add.error}
+                </Notice>
+              </Show>
+              <div class="rt-shadow-actions">
+                <Button
+                  type="submit"
+                  label={words.addButton}
+                  pendingLabel={words.addingGap}
+                  pending={props.add.pending}
+                  disabled={held()}
+                />
+              </div>
+              <Show when={props.add.done}>
+                <p role="status" class="rt-hint">
+                  {words.added}
+                </p>
+              </Show>
+            </form>
+          </section>
+        </Show>
       </Show>
     </section>
   );

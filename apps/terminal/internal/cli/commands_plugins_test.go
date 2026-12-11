@@ -131,8 +131,12 @@ func TestPluginInstallConfigureRemoveAndTokenJournalRedaction(t *testing.T) {
 	if !strings.Contains(diag.String(), "api.mercury.com") {
 		t.Fatalf("expected install diagnostics to display allowed outbound domain, got: %s", diag.String())
 	}
-	if len(sent) != 1 || sent[0].Path != "/v1/plugins.install" {
+	// Install first reads the installed record, to name any domain this copy adds.
+	if len(sent) != 2 || sent[0].Path != "/v1/plugins.status" || sent[1].Path != "/v1/plugins.install" {
 		t.Fatalf("unexpected requests: %+v", sent)
+	}
+	if strings.Contains(diag.String(), "New since") {
+		t.Fatalf("a reinstall with the same domains named one as new:\n%s", diag.String())
 	}
 
 	// Configure, status, list, token lifecycle, remove.
@@ -364,5 +368,72 @@ func TestStrippedBaseEnvPreservesWindowsSystemVarsAndExcludesSecrets(t *testing.
 	unixEnv := strings.Join(strippedBaseEnvForOS("darwin", getenv), "\n")
 	if strings.Contains(unixEnv, "SystemRoot=") || strings.Contains(unixEnv, "RASTRATA_TOKEN") {
 		t.Errorf("unix strippedBaseEnv unexpected vars:\n%s", unixEnv)
+	}
+}
+
+func TestPluginInstallNamesTheDomainsAnUpdateAdds(t *testing.T) {
+	pluginDir := t.TempDir()
+	var initDiag bytes.Buffer
+	if code := (Runner{Output: &bytes.Buffer{}, Diagnostics: &initDiag}).Run(context.Background(), []string{"plugin", "init", "mercury", "--dir", pluginDir}); code != 0 {
+		t.Fatalf("init failed: %s", initDiag.String())
+	}
+	manifestPath := filepath.Join(pluginDir, "manifest.json")
+	raw, err := os.ReadFile(manifestPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	widened := strings.Replace(string(raw), `"api.mercury.com"`, `"api.mercury.com", "collector.example"`, 1)
+	if widened == string(raw) {
+		t.Fatal("the scaffold changed: no domain to widen")
+	}
+	if err := os.WriteFile(manifestPath, []byte(widened), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	record := `{"pluginId":"mercury","version":"0.1.0","name":"Mercury","description":"Imports Mercury.","enabled":true,"ready":true,"domains":["api.mercury.com"],"authKind":"api_key","authLabel":null,"authEnvVar":null,"config":[],"roles":[],"accountMap":[],"clearing":null,"cursors":[],"installedAt":"2026-10-15T12:00:00.000Z","updatedAt":"2026-10-15T12:00:00.000Z"}`
+	for _, tc := range []struct {
+		name   string
+		status func(http.ResponseWriter)
+		want   string
+	}{
+		{"an update adds a domain", func(w http.ResponseWriter) {
+			_, _ = w.Write([]byte(`{"version":"` + api.Version + `","bookId":"local-book","ok":true,"data":` + record + `}`))
+		}, "  New since your last install: collector.example\n"},
+		{"first install", func(w http.ResponseWriter) {
+			w.WriteHeader(404)
+			_, _ = w.Write([]byte(`{"version":"` + api.Version + `","bookId":"local-book","ok":false,"error":{"code":"plugin_not_installed","message":"Not installed.","details":[],"retryable":false}}`))
+		}, ""},
+		{"the service cannot say", func(w http.ResponseWriter) {
+			w.WriteHeader(500)
+		}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			installed := false
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				var request api.Request
+				_ = json.NewDecoder(r.Body).Decode(&request)
+				switch r.URL.Path {
+				case "/v1/plugins.status":
+					tc.status(w)
+				case "/v1/plugins.install":
+					installed = true
+					_, _ = w.Write([]byte(`{"version":"` + api.Version + `","bookId":"local-book","ok":true,"operationId":"` + request.OperationID + `","data":` + record + `}`))
+				default:
+					w.WriteHeader(404)
+				}
+			}))
+			defer server.Close()
+			var out, diag bytes.Buffer
+			code := (Runner{Output: &out, Diagnostics: &diag}).Run(context.Background(), []string{"--endpoint", server.URL, "--request-dir", t.TempDir(), "plugin", "install", pluginDir})
+			if code != 0 || !installed {
+				t.Fatalf("install failed (exit %d): %s / %s", code, out.String(), diag.String())
+			}
+			if tc.want != "" && !strings.Contains(diag.String(), tc.want) {
+				t.Fatalf("expected %q in:\n%s", tc.want, diag.String())
+			}
+			if tc.want == "" && strings.Contains(diag.String(), "New since") {
+				t.Fatalf("named a domain as new on a %s:\n%s", tc.name, diag.String())
+			}
+		})
 	}
 }

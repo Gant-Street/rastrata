@@ -13,7 +13,7 @@ import {
 } from "../../src/routes/ingest/view";
 
 // What the For review view of Transactions asks the service for, and how it reads its address. The same
-// filter drives the list, "select all matching" and "Accept N suggested", so each of them means what the
+// filter drives the list, "select all matching" and "Accept N", so each of them means what the
 // list shows. (What is posted is the list of all transactions, the other page; the views of this one are
 // what waits for review, what is ready to post and what was set aside.)
 
@@ -69,6 +69,34 @@ test("the account the strip chose narrows by chart account, and Stripe by provid
   const every = serverFilter("review", emptyFilters);
   expect(every.ledgerAccountId).toBeUndefined();
   expect(every.provider).toBeUndefined();
+});
+
+test("money in or out, the amount bounds and whether a suggestion is there are sent as the service filters them", () => {
+  expect(
+    serverFilter("review", {
+      ...emptyFilters,
+      direction: "out",
+      minAmount: "50.00",
+      maxAmount: "1200.00",
+      suggestion: "needs",
+    }),
+  ).toMatchObject({
+    direction: "out",
+    minAmount: "50.00",
+    maxAmount: "1200.00",
+    hasProposal: false,
+  });
+  expect(serverFilter("review", { ...emptyFilters, suggestion: "suggested" }).hasProposal).toBe(
+    true,
+  );
+  // Nothing chosen sends none of them.
+  const every = serverFilter("review", emptyFilters);
+  expect([every.direction, every.minAmount, every.maxAmount, every.hasProposal]).toEqual([
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+  ]);
 });
 
 test("search text, dates and a provider account are sent as the service filters them", () => {

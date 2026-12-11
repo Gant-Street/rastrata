@@ -362,14 +362,10 @@ test("the four calls go to the control plane's paths with the workspace in the b
   ]);
 });
 
-test("the Stripe page is offered by either way to have Stripe: a tab of Settings where the service has the button, a page under Connections where it keeps a credential", () => {
-  // The page is a tab of Settings where the service has the button and no Connections page; and a page under Connections where it has that.
+test("the Stripe page is offered by either way to have Stripe, as the same entry of Settings: where the service has the button and where it keeps a credential", () => {
+  // One entry, named Stripe under Connections, on the hosted service and on a person's own computer alike (the change of 2026-12-11 to the Settings map).
   const routes: NavRoute[] = [
-    {
-      path: "/settings/stripe",
-      nav: { section: "settings", parent: "/settings/connections", needs: "connections" },
-    },
-    { path: "/settings/stripe", nav: { section: "settings", label: "Stripe", needs: "stripeApp" } },
+    { path: "/settings/stripe", nav: { section: "settings", label: "Stripe", needs: "stripe" } },
   ];
   const base = {
     accounts: true,
@@ -386,8 +382,8 @@ test("the Stripe page is offered by either way to have Stripe: a tab of Settings
   ).toEqual(["Stripe"]);
   expect(
     availableRoutes(routes, { ...base, connections: true, stripeApp: false }).map(
-      (r) => r.nav.parent,
+      (r) => r.nav.label,
     ),
-  ).toEqual(["/settings/connections"]);
+  ).toEqual(["Stripe"]);
   expect(availableRoutes(routes, { ...base, connections: false, stripeApp: false })).toEqual([]);
 });

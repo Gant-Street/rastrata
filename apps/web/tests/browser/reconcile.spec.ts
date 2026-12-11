@@ -88,11 +88,13 @@ test("a statement is reconciled from the keyboard, finished, then voided with a 
   await expect(page.locator('[data-need="reconcile"]')).toHaveCount(0);
   await page.goto("/reconcile");
   await expect(page.getByRole("heading", { name: "Reconcile", level: 1 })).toBeVisible();
-  await expect(page.getByText("No accounts to reconcile yet")).toBeVisible();
+  await expect(page.getByText("Nothing to reconcile yet")).toBeVisible();
   await expect(page.getByText("All reconciled")).toHaveCount(0);
   await expect(
-    page.getByText("Check an account against its statement.", { exact: true }),
+    page.getByText("Match your books to your bank statement.", { exact: true }),
   ).toBeVisible();
+  // On the first day there is no history to show, so the page is the accounts alone.
+  await expect(page.getByRole("heading", { name: "Reconciliation history" })).toHaveCount(0);
 
   // "Reconcile an account" opens a small form. Starting with a bad balance explains itself and keeps
   // what was typed.
@@ -214,10 +216,13 @@ test("a statement is reconciled from the keyboard, finished, then voided with a 
   await sheet.getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
-  // Download report, from the keyboard alone: the file is the service's, with a byte order mark added so that
-  // a spreadsheet reads it right.
-  await page.getByRole("button", { name: "Download report" }).focus();
+  // Export, from the keyboard alone: Print or save as PDF first, then the spreadsheet, which is the service's
+  // file with a byte order mark added so that a spreadsheet reads it right.
+  await page.getByRole("button", { name: "Export" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem")).toHaveText(["Print or save as PDF", "Download CSV"]);
   const saving = page.waitForEvent("download");
+  await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   const file = await saving;
   expect(file.suggestedFilename()).toBe("reconciliation-1000-2026-01-31.csv");
@@ -291,7 +296,8 @@ test("a statement is reconciled from the keyboard, finished, then voided with a 
     }),
   ).toBeVisible();
   const voidedSave = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download report" }).click();
+  await page.getByRole("button", { name: "Export" }).click();
+  await page.getByRole("menuitem", { name: "Download CSV" }).click();
   const voidedFile = readFileSync(await (await voidedSave).path(), "utf8");
   expect(voidedFile).toContain("Status,voided");
   expect(voidedFile).toContain("Void reason,Wrong statement balance");
@@ -440,7 +446,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
       .toBe(true);
-    await expect(page.getByRole("button", { name: "Download report" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Export" })).toBeVisible();
     if (theme === "light")
       await page.screenshot({
         path: test.info().outputPath("reconcile-record-phone.png"),

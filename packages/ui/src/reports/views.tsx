@@ -1,5 +1,7 @@
 import { createMemo, createUniqueId, type JSX, Show } from "solid-js";
-import { buttonAttrs } from "../button";
+import { Button, buttonAttrs } from "../button";
+import { chartGroupOf, normalBalance } from "../chart/chart-logic";
+import { EmptyState } from "../kit";
 import { UiLink } from "../kit/link";
 import { useUi } from "../locale";
 import { Notice } from "../notice";
@@ -14,7 +16,7 @@ import type {
 } from "./data";
 import { amountDifference } from "./format";
 import { LedgerAccounts, LedgerLines } from "./ledger-table";
-import { describeRange } from "./period";
+import { describeDate, describeRange } from "./period";
 import { ReportContext } from "./report-context";
 import { ReportWarnings } from "./report-state";
 import { StatementTable, type StatementLine } from "./statement-table";
@@ -35,6 +37,27 @@ interface ViewProps {
   bookName?: string | undefined;
   /** Omit the inner statement heading when the page header already shows it. */
   hideTitle?: boolean | undefined;
+  /** Read the report again, offered where its figures disagree with themselves. */
+  onReload?: (() => void) | undefined;
+}
+
+/** The way to act on a statement whose figures disagree with themselves: read it again. */
+function Reload(props: { onReload?: (() => void) | undefined }) {
+  const ui = useUi();
+  return (
+    <Show when={props.onReload}>
+      {(reload) => (
+        <p class="rt-report-reload">
+          <Button
+            variant="secondary"
+            size="sm"
+            label={ui.messages.reports.states.reload}
+            onClick={() => reload()()}
+          />
+        </p>
+      )}
+    </Show>
+  );
 }
 
 interface TableViewProps extends ViewProps {
@@ -63,14 +86,20 @@ function Context(props: {
   );
 }
 
-function ComparedWith(props: { data: CoreReportsData | CashFlowData }) {
+function ComparedWith(props: {
+  data: CoreReportsData | CashFlowData;
+  /** A statement of one day (the balance sheet) is compared with one day, not a range. */
+  oneDay?: boolean | undefined;
+}) {
   const ui = useUi();
   return (
     <Show when={props.data.comparison}>
       {(comparison) => (
         <p class="rt-hint">
           {ui.messages.reports.views.comparedWith(
-            describeRange({ from: comparison().periodStart, to: comparison().asOf }),
+            props.oneDay
+              ? describeDate(comparison().asOf)
+              : describeRange({ from: comparison().periodStart, to: comparison().asOf }),
           )}
         </p>
       )}
@@ -144,8 +173,11 @@ export function BalanceSheetView(props: TableViewProps & { data: CoreReportsData
         hideTitle={props.hideTitle}
       />
       <ReportWarnings warnings={props.data.warnings} />
-      <Show when={difference() !== "0.00"}>{tie()}</Show>
-      <ComparedWith data={props.data} />
+      <Show when={difference() !== "0.00"}>
+        {tie()}
+        <Reload onReload={props.onReload} />
+      </Show>
+      <ComparedWith data={props.data} oneDay />
       <StatementTable
         caption={`${m().statements.balanceSheet}, ${period()}`}
         captionHidden
@@ -185,7 +217,10 @@ export function TrialBalanceView(props: TableViewProps & { data: CoreReportsData
         hideTitle={props.hideTitle}
       />
       <ReportWarnings warnings={props.data.warnings} />
-      <Show when={difference() !== "0.00"}>{tie()}</Show>
+      <Show when={difference() !== "0.00"}>
+        {tie()}
+        <Reload onReload={props.onReload} />
+      </Show>
       <StatementTable
         caption={`${m().statements.trialBalance}, ${period()}`}
         captionHidden
@@ -255,17 +290,25 @@ export function CashFlowView(props: ViewProps & { data: CashFlowData }) {
       <Show
         when={props.data.available}
         fallback={
-          <>
-            <Notice title={m().cashFlow.unavailableTitle} tone="attention" role="status">
-              <p>{props.data.reason}</p>
-              {tagAction()}
-            </Notice>
-            <ReportWarnings warnings={props.data.warnings} />
-          </>
+          // One block, in the app's words: what is missing and the one way to fix it. The accounts that need
+          // a section are said with the statement they are about, never without it.
+          <Notice title={m().cashFlow.unavailableTitle} tone="attention" role="status">
+            <p>{m().cashFlow.unavailableBody}</p>
+            <Show when={props.hrefs.tagAccounts}>
+              {(href) => (
+                <UiLink {...buttonAttrs({ variant: "secondary", size: "sm" })} href={href()}>
+                  {m().cashFlow.markCash}
+                </UiLink>
+              )}
+            </Show>
+          </Notice>
         }
       >
         <ReportWarnings warnings={props.data.warnings} action={tagAction()} />
-        <Show when={difference() !== "0.00"}>{tie()}</Show>
+        <Show when={difference() !== "0.00"}>
+          {tie()}
+          <Reload onReload={props.onReload} />
+        </Show>
         <ComparedWith data={props.data} />
         <StatementTable
           caption={`${m().statements.cashFlow}, ${period()}`}
@@ -315,6 +358,22 @@ export function GeneralLedgerView(
   );
   const first = () => (props.data.page - 1) * props.data.pageSize + 1;
   const last = () => Math.min(props.data.count, props.data.page * props.data.pageSize);
+  /** Each account's kind, so a balance is said in its normal sign: revenue, a liability and equity read as
+   * positive figures, as the profit and loss, the balance sheet and an account's own page say them. A
+   * balance is negative only when the account runs against its side. Debits and credits stay as they are. */
+  const groups = createMemo(
+    () =>
+      new Map(
+        props.data.accounts.map((account) => [
+          account.accountId,
+          chartGroupOf(account.role ?? "asset"),
+        ]),
+      ),
+  );
+  const normal = (accountId: string, balance: string) =>
+    normalBalance(balance, groups().get(accountId) ?? "asset");
+  /** Nothing in the range at all: said once for the whole report, not under each of its two tables. */
+  const empty = () => props.data.accounts.length === 0 && props.data.count === 0;
   return (
     <div class="rt-report">
       <Context
@@ -325,74 +384,76 @@ export function GeneralLedgerView(
         id={id}
         hideTitle={props.hideTitle}
       />
-      <Show
-        when={props.hideTitle}
-        fallback={<h3 class="rt-report-subtitle">{m().ledger.accounts}</h3>}
-      >
-        <h2 class="rt-report-subtitle">{m().ledger.accounts}</h2>
-      </Show>
-      <LedgerAccounts
-        caption={`${m().ledger.accounts}, ${period()}`}
-        captionHidden
-        currency={props.data.currency}
-        accounts={props.data.accounts.map((account) => ({
-          key: account.accountId,
-          code: account.code,
-          name: account.name,
-          opening: account.openingBalance,
-          debit: account.totalDebit,
-          credit: account.totalCredit,
-          closing: account.closingBalance,
-          lines: account.lineCount,
-          href: props.hrefs.account(account.accountId, "range", "current"),
-          balanceKind: account.balanceKind,
-        }))}
-      />
-      <Show
-        when={props.hideTitle}
-        fallback={<h3 class="rt-report-subtitle">{m().ledger.lines}</h3>}
-      >
-        <h2 class="rt-report-subtitle">{m().ledger.lines}</h2>
-      </Show>
-      <Show when={props.data.count > 0}>
-        <p class="rt-hint" role="status">
-          {m().ledger.position(first(), last(), props.data.count)}
-        </p>
-      </Show>
-      <LedgerLines
-        caption={`${m().ledger.lines}, ${period()}`}
-        captionHidden
-        lines={props.data.lines.map((line) => ({
-          key: line.postingId,
-          journalId: line.journalId,
-          accountKey: line.accountId,
-          account: names().get(line.accountId) ?? "Unavailable account",
-          date: line.date,
-          sequence: line.postingSequence,
-          entryHref: props.hrefs.entry?.(line.journalId),
-          description: line.narration,
-          debit: line.debit,
-          credit: line.credit,
-          balance: line.runningBalance,
-        }))}
-        onOpenEntry={
-          props.onOpenEntry
-            ? (row, trigger) => {
-                const raw = linesByPosting().get(row.key);
-                if (raw) props.onOpenEntry?.(raw.journalId, raw, trigger);
-              }
-            : undefined
-        }
-      />
-      <Show when={props.data.count > props.data.pageSize}>
-        <div class="rt-report-no-print">
-          <Pager
-            count={props.data.count}
-            page={props.data.page}
-            pageSize={props.data.pageSize}
-            onPageChange={props.onPage}
-          />
-        </div>
+      <Show when={!empty()} fallback={<EmptyState>{m().ledger.none}</EmptyState>}>
+        <Show
+          when={props.hideTitle}
+          fallback={<h3 class="rt-report-subtitle">{m().ledger.accounts}</h3>}
+        >
+          <h2 class="rt-report-subtitle">{m().ledger.accounts}</h2>
+        </Show>
+        <LedgerAccounts
+          caption={`${m().ledger.accounts}, ${period()}`}
+          captionHidden
+          currency={props.data.currency}
+          accounts={props.data.accounts.map((account) => ({
+            key: account.accountId,
+            code: account.code,
+            name: account.name,
+            opening: normal(account.accountId, account.openingBalance),
+            debit: account.totalDebit,
+            credit: account.totalCredit,
+            closing: normal(account.accountId, account.closingBalance),
+            lines: account.lineCount,
+            href: props.hrefs.account(account.accountId, "range", "current"),
+            balanceKind: account.balanceKind,
+          }))}
+        />
+        <Show
+          when={props.hideTitle}
+          fallback={<h3 class="rt-report-subtitle">{m().ledger.lines}</h3>}
+        >
+          <h2 class="rt-report-subtitle">{m().ledger.lines}</h2>
+        </Show>
+        <Show when={props.data.count > 0}>
+          <p class="rt-hint" role="status">
+            {m().ledger.position(first(), last(), props.data.count)}
+          </p>
+        </Show>
+        <LedgerLines
+          caption={`${m().ledger.lines}, ${period()}`}
+          captionHidden
+          lines={props.data.lines.map((line) => ({
+            key: line.postingId,
+            journalId: line.journalId,
+            accountKey: line.accountId,
+            account: names().get(line.accountId) ?? "Unavailable account",
+            date: line.date,
+            sequence: line.postingSequence,
+            entryHref: props.hrefs.entry?.(line.journalId),
+            description: line.narration,
+            debit: line.debit,
+            credit: line.credit,
+            balance: normal(line.accountId, line.runningBalance),
+          }))}
+          onOpenEntry={
+            props.onOpenEntry
+              ? (row, trigger) => {
+                  const raw = linesByPosting().get(row.key);
+                  if (raw) props.onOpenEntry?.(raw.journalId, raw, trigger);
+                }
+              : undefined
+          }
+        />
+        <Show when={props.data.count > props.data.pageSize}>
+          <div class="rt-report-no-print">
+            <Pager
+              count={props.data.count}
+              page={props.data.page}
+              pageSize={props.data.pageSize}
+              onPageChange={props.onPage}
+            />
+          </div>
+        </Show>
       </Show>
     </div>
   );
@@ -432,6 +493,7 @@ export function ProfitLossMonthlyView(props: MonthlyViewProps) {
       <Show when={disagrees()}>
         <Notice title={copy().doNotAddTitle} tone="problem" role="alert">
           <p>{copy().doNotAdd}</p>
+          <Reload onReload={props.onReload} />
         </Notice>
       </Show>
       <StatementTable
@@ -472,6 +534,7 @@ export function BalanceSheetMonthlyView(props: MonthlyViewProps) {
       <Show when={unbalanced()}>
         <Notice title={copy().notBalancedTitle} tone="problem" role="alert">
           <p>{m().tie.notBalancedBody}</p>
+          <Reload onReload={props.onReload} />
         </Notice>
       </Show>
       <StatementTable

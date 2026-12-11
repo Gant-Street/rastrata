@@ -55,16 +55,28 @@ data in the repository: nothing is fetched, and nothing about your book leaves i
 
 Its suggestions are named `starter` in the data (`inbox list`, `inbox show`, the API), which is how an
 agent tells a starter suggestion from a learned one: `--proposer=starter` picks them, and
-`--min-confidence=60` leaves them out. In the browser, "Accept N suggested" counts them like any other,
-and accepting a line goes through the book's setting for what Accept does (post it, undoable, or keep a
-draft), so a wrong guess is one Undo away and nothing was posted without a person pressing Accept.
+`--min-confidence=60` leaves them out. A starter suggestion is a guess, as a learned one is: "Accept N"
+above the rows counts and takes only what rules and matches decided, and an accept by filter skips a
+guess (code `guess`) unless `includeGuesses` says to take it. A guess is accepted on its own row, through
+the book's setting for what Accept does (post it, undoable, or keep a draft), so a wrong guess is one Undo
+away and nothing was posted without a person pressing Accept.
 
 ## How a rule decides
 
-A rule has conditions on one bank line (description, counterparty, reference, amount, direction, the
-account it is on, where it came from), an optional limit to some accounts, an action, and a place in
-an order. For each line the **first enabled rule, in order, whose scope and conditions match decides**.
-Rules below it are not consulted, which is why a specific rule belongs above a general one.
+A rule has conditions on one bank line (description, counterparty, reference, amount, direction,
+where it came from), an optional limit to some accounts (its scope, "Applies to"), an action, and a
+place in an order. For each line the **first enabled rule, in order, whose scope and conditions match
+decides**. Rules below it are not consulted, which is why a specific rule belongs above a general one.
+
+The account a line is on is said only by the scope. Rules used to be able to say it with a condition
+too, and the two could disagree. A condition on the account is now refused on a new rule. When a book
+opens, the rules lane moves each saved one to the scope where that matches exactly the same lines: a
+condition every match must meet (at the top of an "all of" rule, or in an "all of" group inside one),
+naming one account that the scope already allows, on a rule that would still test something else and
+does not book to that same account. The move is a new revision made by Rastrata, with a note, and
+shows in the activity log. Any other account condition (inside an "any of", negated, two different
+accounts, or one the scope leaves out, which today matches nothing) is kept exactly as it was: the
+editor shows it as text, and it can be removed but not changed. Nothing a rule matches changes.
 
 Three consequences are worth stating because they were decisions, not accidents:
 
@@ -119,7 +131,8 @@ of an example amount.
 
 ### Who made a rule
 
-Every rule and every revision records who made it, person or agent, and when. With a scoped agent
+Every rule and every revision records who made it, person or agent, and when. A revision Rastrata
+made itself (moving an account condition to the scope) says so, with why. With a scoped agent
 token the author is always that agent and cannot be changed by the request: an agent cannot present
 itself as a person. With the owner's own access the author is whatever `madeBy` says (a person if
 nothing is said), which is self-reported; it is provenance for a reviewer, not an access control.

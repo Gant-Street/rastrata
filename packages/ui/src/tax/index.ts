@@ -5,6 +5,7 @@ export {
   attentionCount,
   describeCheck,
   emptyVendorValues,
+  vendorNameFromPayee,
   groupChecks,
   hasVendorErrors,
   isNegativeAmount,

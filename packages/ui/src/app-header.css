@@ -102,25 +102,45 @@
   }
 }
 
-/* On a phone the wordmark, the name and the Menu button share one line; the name yields space (an ellipsis)
-   so Menu and the account trigger never collide with it. */
+/* On a phone the wordmark, the name and the Menu button share one line. The Menu button is its icon alone, and
+   the name takes the room: it wraps to a second line before an ellipsis cuts it. */
 @media (max-width: 56rem) {
   .app-header {
     gap: 0 0.75rem;
   }
 
+  /* The name inside cuts itself with an ellipsis, so the brand clips nothing: the switcher's 44 px
+     target reaches past its drawing. */
   .app-header .app-brand {
     flex: 1 1 auto;
-    overflow: hidden;
+    gap: 0 0.625rem;
   }
 
   .app-header .app-book-name {
+    display: -webkit-box;
     max-width: none;
+    padding-inline-start: 0.625rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
 
   /* Centred on the Menu button's 44 px line. */
   .app-header .app-header-account {
     padding-bottom: calc(0.375rem - 1px);
+  }
+
+  /* The account button keeps its 32 px drawing and gives a finger 44 px. */
+  .app-header .app-header-account .rt-account-trigger {
+    position: relative;
+  }
+
+  .app-header .app-header-account .rt-account-trigger::before {
+    content: "";
+    position: absolute;
+    inset: -0.375rem;
   }
 
   .app-header .rt-appnav + .app-header-account {

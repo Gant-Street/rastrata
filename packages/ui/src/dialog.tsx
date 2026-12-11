@@ -24,8 +24,11 @@ export type DialogProps = {
   /** Renders a trigger button when the dialog manages its own open state. */
   triggerLabel?: string;
   triggerVariant?: ButtonVariant;
-  /** Adds a close button in the header, with this accessible name. */
+  /** The name of the close button (the X in the header). Default: the kit's "Close". */
   closeLabel?: string;
+  /** Whether the header has a close button. Default: yes when `closeLabel` is given, and otherwise yes except for
+   * an `alertdialog`, which is answered with one of its own buttons, and a dialog Escape cannot close (a sign-in). */
+  closable?: boolean;
   initialFocusEl?: () => HTMLElement | null;
   finalFocusEl?: () => HTMLElement | null;
   /** Whether a click outside the dialog closes it (default true). A form someone has typed into turns it
@@ -43,9 +46,34 @@ export type DialogProps = {
   class?: string;
 };
 
-/** Modal dialog. Ark keeps focus, dismissal and stacking; this owns the look and the copy. */
+/** What a person can reach with Tab, in the order Tab reaches it. */
+const TABBABLE =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Modal dialog. Ark keeps focus, dismissal and stacking; this owns the look and the copy. Every dialog that is not
+ * an `alertdialog` has a close button in its header, as every dialog in the kit's sources does, so the corner a
+ * person reaches for is never empty. */
 export function Dialog(props: DialogProps) {
   const ui = useUi();
+  let content: HTMLElement | undefined;
+  const showClose = () =>
+    props.closable ??
+    (props.closeLabel !== undefined ||
+      (props.role !== "alertdialog" && props.closeOnEscape !== false));
+  // A dialog that asks for no close button by name gets one by default, and it does not take the focus a dialog
+  // opens with: that stays on the first thing under the header (a field, a button), as it was before it had one.
+  const firstUnderHeader = (): HTMLElement | null => {
+    for (const part of content?.querySelectorAll<HTMLElement>(
+      ".rt-dialog-toolbar, .rt-dialog-body, .rt-dialog-actions",
+    ) ?? []) {
+      const found = part.querySelector<HTMLElement>(TABBABLE);
+      if (found) return found;
+    }
+    return null;
+  };
+  const initialFocusEl = () =>
+    props.initialFocusEl ??
+    (props.closeLabel === undefined && showClose() ? firstUnderHeader : undefined);
   const body = () => (
     <>
       <ArkDialog.Backdrop class="rt-backdrop" data-opaque={props.opaque ? "" : undefined} />
@@ -53,6 +81,9 @@ export function Dialog(props: DialogProps) {
         class={`rt-positioner${props.placement === "end" ? " rt-inspector-positioner" : ""}`}
       >
         <ArkDialog.Content
+          ref={(element: HTMLElement) => {
+            content = element;
+          }}
           class={[
             "rt-dialog",
             "rt-theme",
@@ -69,7 +100,7 @@ export function Dialog(props: DialogProps) {
           </Show>
           <div class="rt-dialog-header">
             <ArkDialog.Title>{props.title}</ArkDialog.Title>
-            <Show when={props.closeLabel}>
+            <Show when={showClose()}>
               <ArkDialog.CloseTrigger
                 {...buttonAttrs({ variant: "quiet", iconOnly: true })}
                 aria-label={props.closeLabel ?? ui.messages.dialog.close}
@@ -99,7 +130,7 @@ export function Dialog(props: DialogProps) {
       {...(props.role ? { role: props.role } : {})}
       {...(props.open !== undefined ? { open: props.open } : {})}
       {...(props.defaultOpen !== undefined ? { defaultOpen: props.defaultOpen } : {})}
-      {...(props.initialFocusEl ? { initialFocusEl: props.initialFocusEl } : {})}
+      {...(initialFocusEl() ? { initialFocusEl: initialFocusEl() } : {})}
       {...(props.finalFocusEl ? { finalFocusEl: props.finalFocusEl } : {})}
       {...(props.closeOnInteractOutside !== undefined
         ? { closeOnInteractOutside: props.closeOnInteractOutside }

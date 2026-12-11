@@ -222,9 +222,9 @@ test("a first import is worked through from the keyboard: suggestions, Accept al
   await expect(page.getByRole("option", { name: "Checking" })).toBeVisible();
   await expect(page.getByRole("option", { name: "Savings" })).toBeVisible();
   await page.keyboard.press("Escape");
-  // Above the rows: how many have a suggested category (twelve by the rule, and the two halves of the
+  // Above the rows: how many a rule or a match decided (twelve by the rule, and the two halves of the
   // transfer), and the one button for them.
-  await expect(page.getByText("14 have a suggested category.")).toBeVisible();
+  await expect(page.getByText("14 come from your rules or match your books.")).toBeVisible();
   // The columns say which way the money went, and a list of every account says which account.
   const head = page.locator(".rt-inbox-table thead");
   for (const name of ["Date", "Description", "Category", "Spent, USD", "Received, USD"])
@@ -245,11 +245,36 @@ test("a first import is worked through from the keyboard: suggestions, Accept al
   await page.keyboard.press("Escape");
   await expect(page.locator(".rt-inbox-selection")).toHaveCount(0);
 
+  // The Filter fold narrows on the server: money in or out, an amount from and to, and whether a
+  // transaction has a suggestion or needs a category.
+  await page.getByRole("button", { name: /^Filter/ }).click();
+  const fold = page.locator(".rt-inbox-filter-more");
+  await fold.getByRole("combobox", { name: "Money in or out" }).click();
+  await page.getByRole("option", { name: "Money in", exact: true }).click();
+  await settled(page);
+  await expect(rows(page)).toHaveCount(2);
+  const amountFrom = fold.getByRole("textbox", { name: "Amount from" });
+  await amountFrom.fill("1000");
+  await amountFrom.press("Enter");
+  await settled(page);
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page).first()).toContainText("CLIENT PAYMENT 17");
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await fold.getByRole("combobox", { name: "Category" }).click();
+  await page.getByRole("option", { name: "Needs a category" }).click();
+  await settled(page);
+  await expect(rows(page)).toHaveCount(12);
+  await expect(page.getByRole("region", { name: "From your rules and matches" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await settled(page);
+  await expect(rows(page)).toHaveCount(26);
+  await page.getByRole("button", { name: /^Filter/ }).click();
+
   // Search narrows to the rule's transactions; each has its category on the row, filled in, with no
   // confidence number and no second control for the reason.
   await search(page, "github");
   await expect(rows(page)).toHaveCount(12);
-  await expect(page.getByText("12 have a suggested category.")).toBeVisible();
+  await expect(page.getByText("12 come from your rules or match your books.")).toBeVisible();
   const first = rows(page).first();
   await expect(categoryOf(first).getByRole("combobox")).toHaveValue("Software");
   await expect(first.locator(".rt-inbox-col-spent")).not.toHaveText("");
@@ -274,10 +299,11 @@ test("a first import is worked through from the keyboard: suggestions, Accept al
   );
   await page.keyboard.press("Escape");
 
-  // One button above the list accepts every suggestion in what is shown, and says how many.
-  const bar = page.getByRole("region", { name: "Accept 12 suggested" });
-  await expect(bar).toContainText("12 have a suggested category.");
-  await bar.getByRole("button", { name: "Accept 12 suggested" }).click();
+  // One button above the list accepts every suggestion a rule or a match made in what is shown, and
+  // says how many.
+  const bar = page.getByRole("region", { name: "From your rules and matches" });
+  await expect(bar).toContainText("12 come from your rules or match your books.");
+  await bar.getByRole("button", { name: "Accept 12", exact: true }).click();
   await expect(toast(page)).toContainText("Posted 12 transactions.");
   await expect(toast(page).getByRole("button", { name: "Undo" })).toBeVisible();
   await expect(view(page, /^For review/)).toContainText("14");
@@ -842,7 +868,9 @@ test("a Stripe payout is one entry; the transactions it books are covered, liste
 
   // A payout's pane says what it books: the transactions are the evidence for its entry, not work to decide.
   await page.goto(`/inbox?item=${encodeURIComponent(id)}`);
-  await expect(page.getByText(new RegExp(`Books ${booked} transactions?\\.`))).toBeVisible();
+  await expect(
+    page.getByText(new RegExp(`This payout includes ${booked} transactions?\\.`)),
+  ).toBeVisible();
 
   // The transactions it books are listed on request, each saying what covers it, none offering a decision.
   await page.getByRole("button", { name: "Show the transactions it books" }).click();
@@ -853,9 +881,7 @@ test("a Stripe payout is one entry; the transactions it books are covered, liste
     await expect(row.getByText("Covered", { exact: true })).toBeVisible();
   }
   await rows(page).first().locator(".rt-inbox-description").click();
-  await expect(
-    page.getByText("This transaction is booked together with its payout."),
-  ).toBeVisible();
+  await expect(page.getByText("This transaction is booked with its payout.")).toBeVisible();
   await scan(page, "covered transaction");
   await rows(page)
     .first()

@@ -12,15 +12,23 @@ import type { CompareChoice } from "./period";
 export function CompareMenu(props: {
   value: CompareChoice;
   onChange: (value: CompareChoice) => void;
+  /** The comparisons these dates have something to read for. Default: both. */
+  offered?: readonly CompareChoice[] | undefined;
   disabled?: boolean | undefined;
 }): JSX.Element {
   const ui = useUi();
   const c = () => ui.messages.reports.compare;
-  const items = () => [
-    { value: "none" as const, label: c().none },
-    { value: "previousPeriod" as const, label: c().previousPeriod },
-    { value: "previousYear" as const, label: c().previousYear },
-  ];
+  const items = () =>
+    [
+      { value: "none" as const, label: c().none },
+      { value: "previousPeriod" as const, label: c().previousPeriod },
+      { value: "previousYear" as const, label: c().previousYear },
+    ].filter(
+      (item) =>
+        item.value === "none" ||
+        item.value === props.value ||
+        (props.offered ?? ["previousPeriod", "previousYear"]).includes(item.value),
+    );
   const triggerLabel = () => {
     if (props.value === "previousPeriod") return c().previousPeriod;
     if (props.value === "previousYear") return c().previousYear;

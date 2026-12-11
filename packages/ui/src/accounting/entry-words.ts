@@ -13,11 +13,11 @@ export const entryWords = {
     "A draft keeps what you typed without touching your balances. Posting adds the entry to your books; to correct it afterwards, reverse it.",
   ],
   loading: "Reading your accounts…",
-  bookFailedTitle: "The book could not be read",
+  bookFailedTitle: "Your books could not be read",
   bookFailedBody: "Nothing was changed.",
   retry: "Try again",
-  noBookTitle: "No book connected",
-  noBookBody: "Set up a book before creating entries.",
+  noBookTitle: "Set up your business first",
+  noBookBody: "Add your business before you record entries.",
   draftChip: "Draft",
 
   fields: {
@@ -44,6 +44,8 @@ export const entryWords = {
     removeLine: (number: number) => `Remove line ${number}`,
     removeShort: "Remove",
     addLine: "Add line",
+    /** Said on a line of a saved draft whose account was closed since, before Post is pressed. */
+    closedAccount: "This account is closed. Choose another one.",
     amountPlaceholder: "0.00",
     accountsLoading: "Reading your accounts…",
     newAccount: "New account",

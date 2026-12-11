@@ -5,7 +5,8 @@ import { EmptyState } from "../kit";
 import { UiLink } from "../kit/link";
 import { useUi } from "../locale";
 import { Notice } from "../notice";
-import { formatFiguresInText } from "../format";
+import { formatDate, formatFiguresInText } from "../format";
+import { calendarFacts } from "../tax/problems";
 
 /** A report that is not on screen yet, or cannot be: compiling, failed, outside the calendar, older
  * than the book, or of uncertain age. Each says what is true and what to do, and none shows a figure
@@ -21,6 +22,15 @@ export function ReportState(props: {
 }) {
   const ui = useUi();
   const t = () => ui.messages.reports.states;
+  /** Dates the books do not cover: the days they do, read from the service's sentence, and what to do. The
+   * service's own sentence is not shown (it speaks of extending a calendar, which a person never does). */
+  const calendarText = () => {
+    const facts = calendarFacts({ code: "calendar_not_configured", message: props.detail ?? "" });
+    const day = (text: string) => (/^\d{4}-\d{2}-\d{2}$/.test(text) ? formatDate(text) : text);
+    return facts.first !== undefined && facts.last !== undefined
+      ? t().calendarBody(day(facts.first), day(facts.last))
+      : t().calendarChoose;
+  };
   return (
     <Show
       when={props.state !== "loading"}
@@ -52,17 +62,23 @@ export function ReportState(props: {
                   ? t().staleTitle
                   : t().uncertainTitle
           }
-          tone={props.state === "calendar" ? "attention" : "problem"}
+          // Books that changed after a report was read are a fact to know, not a failure: an ink notice.
+          tone={
+            props.state === "calendar" ? "attention" : props.state === "stale" ? "info" : "problem"
+          }
           role={props.state === "failed" || props.state === "uncertain" ? "alert" : "status"}
         >
-          <p>
-            {props.detail ??
-              (props.state === "failed"
-                ? t().failedBody
-                : props.state === "stale"
-                  ? t().staleBody
-                  : "")}
-          </p>
+          <Show
+            when={
+              props.state === "stale"
+                ? ""
+                : props.state === "calendar"
+                  ? calendarText()
+                  : (props.detail ?? (props.state === "failed" ? t().failedBody : ""))
+            }
+          >
+            {(body) => <p>{body()}</p>}
+          </Show>
           <Show when={props.onRetry}>
             <Button
               variant="secondary"
@@ -93,6 +109,9 @@ export function ReportBusy(props: { busy: boolean; children: JSX.Element }) {
  * figure. Every other warning states a fact (there is nothing to compare with) and is a plain note. */
 const ATTENTION = new Set(["unclassified_accounts"]);
 
+/** Warnings the report's row of choices says, so the statement does not say them twice. */
+const SAID_IN_THE_CONTROLS: ReadonlySet<string> = new Set(["comparison_unavailable"]);
+
 /** Warnings the service attached to a report (an account that needs a tag, a comparison that is not
  * possible), each as a plain sentence under the heading it belongs to. Orange is for the ones that
  * would change the figures if acted on; the rest are notes. */
@@ -103,10 +122,13 @@ export function ReportWarnings(props: {
 }) {
   const ui = useUi();
   const titles = () => ui.messages.reports.warningTitles;
+  // That a comparison reaches before the books' first day is said once, under the row of choices where the
+  // comparison is chosen, and not again over the statement.
+  const shown = () => props.warnings.filter((warning) => !SAID_IN_THE_CONTROLS.has(warning.code));
   return (
-    <Show when={props.warnings.length > 0}>
+    <Show when={shown().length > 0}>
       <div class="rt-report-warnings">
-        <For each={props.warnings}>
+        <For each={shown()}>
           {(warning) => (
             <Notice
               title={titles()[warning.code] ?? titles().fallback ?? ""}

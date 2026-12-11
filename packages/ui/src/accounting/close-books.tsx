@@ -2,7 +2,7 @@ import { children, createMemo, createSignal, createUniqueId, For, Show, type JSX
 import { Button, buttonAttrs } from "../button";
 import { CalendarLine } from "../calendar/calendar-panel";
 import { PeriodHistoryList } from "../calendar/period-history";
-import { periodActionId } from "../calendar/period-table";
+import { periodActionId } from "../calendar/period-action";
 import type { CalendarView, FiscalYearView, HistoryEntry } from "../calendar/types";
 import { FiscalYearPicker, YearSummary } from "../calendar/year-picker";
 import { CloseNotes } from "../catchall/close-notes";
@@ -224,7 +224,7 @@ export function CloseCard(props: CloseCardProps): JSX.Element {
         {(due) => <CloseDueLine due={due()} />}
       </Show>
       <Show when={props.state === "ready"}>
-        <CloseNotes notes={props.notes ?? []} />
+        <CloseNotes notes={props.notes ?? []} onRetry={props.onRetry} />
         <Show when={(props.look ?? []).length > 0}>
           <div class="rt-close-look">
             <Details summary={w.look((props.look ?? []).length)}>
@@ -364,7 +364,7 @@ export function ClosedMonths(props: {
       <div class="rt-close-closed">
         <Show when={stale() > 0}>
           <p class="rt-close-stale" role="status">
-            {w.stale(stale())}
+            {w.stale(stale(), props.unit)}
           </p>
         </Show>
         <ul class="rt-close-closed-list" aria-label={w.title(props.months.length, props.unit)}>
@@ -418,6 +418,7 @@ export function CloseYear(props: {
   main?: boolean | undefined;
   /** The person may close. */
   mayClose?: boolean | undefined;
+  unit?: PeriodUnit | undefined;
   onCloseYear: () => void;
 }): JSX.Element {
   return (
@@ -435,22 +436,35 @@ export function CloseYear(props: {
         blocked={props.blocked ?? false}
         secondary={props.main !== true}
         mayClose={props.mayClose}
+        unit={props.unit}
         onCloseYear={props.onCloseYear}
       />
     </div>
   );
 }
 
-/** What the calendar covers, and every close and reopening the book has recorded: a record to look
- * something up in, under the year. */
+/** When a fiscal year starts (only when it is not January), and every close and reopening the book has
+ * recorded: a record to look something up in, under the year. Who made each change is on the list of
+ * changes, which the history links to with only the closes and reopenings shown. */
 export function CloseCalendar(props: {
   calendar: CalendarView;
   history: readonly HistoryEntry[];
+  /** Where the closes and reopenings are listed with who made each one. */
+  whoHref?: string | undefined;
 }): JSX.Element {
   return (
     <div class="rt-close-calendar">
       <CalendarLine calendar={props.calendar} />
       <PeriodHistoryList entries={props.history} />
+      <Show when={props.history.length > 0 ? props.whoHref : undefined}>
+        {(href) => (
+          <p class="rt-close-who">
+            <UiLink {...buttonAttrs({ variant: "secondary", size: "sm" })} href={href()}>
+              {closeWords.calendar.who}
+            </UiLink>
+          </p>
+        )}
+      </Show>
     </div>
   );
 }

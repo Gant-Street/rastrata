@@ -3,6 +3,7 @@ import {
   AgentConnectedList,
   AgentDisconnectDialog,
   AgentMcpCard,
+  AgentTerminalCard,
   agentDisconnectId,
   agentWords,
   Button,
@@ -44,8 +45,9 @@ function takeResume(): AgentChoiceId | undefined {
 }
 
 /** Settings, Agents: on a hosted workspace, follows mature incumbent conventions (Midday, Linear,
- * Stripe, GitHub): connected agents table first when populated, compact MCP server card for Claude,
- * ChatGPT, and Claude Code, and a `Connect CLI` primary action opening a one-time command dialog. */
+ * Stripe, GitHub): connected agents table first when populated, then a block for each kind of agent named
+ * for the tool a person uses: Claude or ChatGPT (the connector address), and a terminal agent (a button that
+ * opens the one-time command dialog). */
 export function AgentsPage() {
   const account = currentAccount();
   return (
@@ -89,6 +91,8 @@ function KeysBody(props: {
           disconnecting: null,
           disconnectPending: false,
           disconnectFailed: false,
+          removing: null,
+          removeFailed: null,
           announcement: "",
         });
       }
@@ -132,20 +136,6 @@ function KeysBody(props: {
         titleId="agent-access-title"
         title={agentWords.title}
         description={agentWords.intro}
-        actions={
-          <Show when={state().step !== "problem"}>
-            <Button
-              type="button"
-              variant="primary"
-              label={agentWords.connectCli}
-              disabled={!view()}
-              onClick={() => {
-                props.controller.resetConnect();
-                setCliOpen(true);
-              }}
-            />
-          </Show>
-        }
       />
       <Show when={state().step === "loading"}>
         <PageSkeleton shape="table" label={words.loading} />
@@ -203,11 +193,20 @@ function Ready(props: {
         rows={props.view.rows}
         disconnecting={props.view.disconnectPending ? props.view.disconnecting?.id : undefined}
         onDisconnect={(row) => props.controller.askDisconnect(row)}
+        onRemove={(row) => void props.controller.remove(row)}
+        removing={props.view.removing ?? undefined}
+        removeFailed={props.view.removeFailed ?? undefined}
         changesHref={
           props.view.canSeeChanges && props.view.rows.length > 0 ? "/changes?who=agent" : undefined
         }
       />
       <AgentMcpCard url={`${window.location.origin}/mcp`} />
+      <AgentTerminalCard
+        onConnect={() => {
+          props.controller.resetConnect();
+          props.onCliOpenChange(true);
+        }}
+      />
       <AgentCliDialog
         open={props.cliOpen}
         onOpenChange={props.onCliOpenChange}
@@ -238,6 +237,9 @@ function Ready(props: {
       </AgentCliDialog>
       <AgentDisconnectDialog
         agent={props.view.disconnecting}
+        // A key is good for one short-lived token after the next; the last one it took lives five minutes
+        // (AGENT_TOKEN_TTL_SECONDS in the application package).
+        stopsWithinMinutes={5}
         pending={props.view.disconnectPending}
         failed={props.view.disconnectFailed}
         onConfirm={() => void props.controller.disconnect()}

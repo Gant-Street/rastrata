@@ -15,6 +15,9 @@ export function AgentDisconnectDialog(props: {
   failed?: boolean | undefined;
   onConfirm: () => void;
   onCancel: () => void;
+  /** How many minutes it may still act for after it is disconnected (a hosted workspace's token life). Left
+   * out where it stops at once. */
+  stopsWithinMinutes?: number | undefined;
 }) {
   let keep: HTMLButtonElement | undefined;
   return (
@@ -25,7 +28,7 @@ export function AgentDisconnectDialog(props: {
       }}
       role="alertdialog"
       title={props.agent ? words.disconnectTitle(props.agent.name) : ""}
-      description={words.disconnectBody}
+      description={words.disconnectBody(props.stopsWithinMinutes)}
       initialFocusEl={() => keep ?? null}
       footer={
         <>
@@ -49,7 +52,7 @@ export function AgentDisconnectDialog(props: {
       }
     >
       <Show when={props.failed}>
-        <Notice title={words.disconnectFailed} tone="error" role="alert" />
+        <Notice title={words.disconnectFailed(props.agent?.name ?? "")} tone="error" role="alert" />
       </Show>
     </Dialog>
   );

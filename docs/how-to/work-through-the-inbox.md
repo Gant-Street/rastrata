@@ -6,7 +6,8 @@ Transactions from your bank, credit cards, and Stripe arrive in **Transactions â
 
 Open **Transactions**. Each row shows the date, description, category, and amount.
 
-- **Suggested category:** Rastrata suggests categories using your rules, past payees, transfers between your own accounts, and common US merchants. Click **Accept** on a row, or click **Accept N suggested** at the top to post every suggested transaction at once.
+- **Suggested category:** Rastrata suggests categories using your rules, past payees, transfers between your own accounts, and common US merchants. Click **Accept** on a row. Or click **Accept 12** at the top to post at once every transaction your rules decided or Rastrata matched (an entry already in your books, a transfer between your own accounts, a Stripe payout). The number counts only those.
+- **Guesses wait for you:** A category learned from your history (the row says **Learned from your history**) or the one a common merchant usually has is a guess. **Accept 12** leaves guesses alone. Check each one and click **Accept** on its row.
 - **Uncategorized:** Pick a category from the dropdown and click **Accept**.
 - **Split:** Click a row to open its detail panel and split the amount across multiple categories. The parts must add up to the full transaction amount.
 - **Transfers:** Transfers between two accounts in your books link together automatically; accept either side to record both.
@@ -30,7 +31,7 @@ Matching books nothing new: the transaction is accounted for by the entry you ch
 
 Use search and the account or date filters to narrow the list, then:
 
-- Click **Accept N suggested** to post every suggested item matching your current filter.
+- Click **Accept 12** to post every transaction matching your current filter that your rules decided or Rastrata matched. Guesses stay for you to check.
 - Select rows with checkboxes (or **Select all matching**) to categorize or exclude a batch together.
 
 ## Stripe payouts
@@ -70,10 +71,12 @@ Switch to the **All** tab to browse every posted entry in your books, newest fir
 ```sh
 rastrata inbox summary
 rastrata inbox list
-rastrata inbox accept --all-suggested
+rastrata inbox accept --status=proposed
 rastrata inbox post
 rastrata inbox undo ITEM_ID --reason "Wrong category"
 ```
+
+By filter, `inbox accept` takes what your rules decided and what Rastrata matched, as **Accept 12** does. A guess is skipped with the code `guess`. Accept one by its id, or add `--guesses` when you mean to take every guess too. `rastrata inbox list --suggested-by=guess` lists them.
 
 To find and match an entry by hand from the command line, send the transaction's id, then the entry you chose:
 

@@ -1,3 +1,4 @@
+import { readAccountTags } from "../../account-tags.ts";
 import { describePrincipal } from "../../agent/principal.ts";
 import { ApplicationError } from "../../errors.ts";
 import { calendarCoverage } from "../../calendar/kernel-calendar.ts";
@@ -26,12 +27,17 @@ export const consolidationHandlers: SliceHandlers = {
     const yearStart = `${raw.asOf.slice(0, 4)}-01-01`;
     const cov = calendarCoverage(aggregate.state.periods);
     const from = raw.from ?? (yearStart >= cov.startsOn ? yearStart : cov.startsOn);
-    return buildSourceSnapshot(aggregate.state, {
-      from,
-      asOf: raw.asOf,
-      workspaceId: raw.workspaceId?.trim() || "local",
-      name: raw.name?.trim() || setup.name,
-    });
+    // The tax lines say which expense accounts are cost of goods sold, as on the business's own report.
+    return buildSourceSnapshot(
+      aggregate.state,
+      {
+        from,
+        asOf: raw.asOf,
+        workspaceId: raw.workspaceId?.trim() || "local",
+        name: raw.name?.trim() || setup.name,
+      },
+      readAccountTags(service.store),
+    );
   },
 
   "consolidation.compile": async (input, { service, access }) => {

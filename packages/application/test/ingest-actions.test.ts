@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import type { Proposal } from "../src/ingest-types.ts";
+import type { Proposal, ProposedLeg } from "../src/ingest-types.ts";
 import { deriveUuid } from "../src/ingest/hash.ts";
 import { ingestRuntime } from "../src/slices/ingest/store.ts";
 import { postBulk } from "./support/bulk-book.ts";
@@ -1224,4 +1224,168 @@ test("a suggestion's links are kept on the decision and the Inbox still lists an
     )
     .run(id);
   expect((await f.call("inbox.list", {})).body.ok).toBe(true);
+});
+
+/** Suggestions from every kind of proposer, chosen by the line's first word: a rule's, a guess learned
+ * from history, a common-merchant guess, a Stripe deposit pairing, a duplicate, and a line whose top
+ * suggestion is a guess with a Stripe pairing below it. */
+function everyKind(): void {
+  const suggestion = (proposer: string, confidence: number, legs: ProposedLeg[]): Proposal => ({
+    proposer,
+    kind: "categorize",
+    confidence,
+    reasons: [`Suggested by ${proposer}`],
+    legs,
+  });
+  undo.push(
+    registerProposer({
+      name: "example.every-kind",
+      revision: () => "1",
+      create: () => ({
+        name: "example.every-kind",
+        propose: (item): Proposal[] => {
+          if (item.line.kind !== "bankLine" || item.ledgerAccountId === null) return [];
+          const own = item.ledgerAccountId;
+          const amount = item.line.amount;
+          const legsOf = (to: string): ProposedLeg[] => [
+            { accountId: own, amount },
+            { accountId: to, amount: amount.startsWith("-") ? amount.slice(1) : `-${amount}` },
+          ];
+          const word = item.line.description.split(" ")[0];
+          if (word === "RULE") return [suggestion("rule:r1", 1, legsOf("5000"))];
+          if (word === "LEARNED") return [suggestion("classifier", 0.92, legsOf("5100"))];
+          if (word === "MERCHANT") return [suggestion("starter", 0.5, legsOf("5200"))];
+          if (word === "PAYOUT") return [suggestion("stripe", 0.97, legsOf("1100"))];
+          if (word === "TWICE")
+            return [
+              { proposer: "duplicate", kind: "exclude", confidence: 0.9, reasons: ["Twice"] },
+            ];
+          if (word === "BOTH")
+            return [
+              suggestion("classifier", 0.95, legsOf("5100")),
+              suggestion("stripe", 0.6, legsOf("1100")),
+            ];
+          return [];
+        },
+      }),
+    }),
+  );
+}
+
+test("accepting by filter takes rules and matches, and leaves each guess for a person", async () => {
+  const f = await ingestFixture();
+  everyKind();
+  const { journalId, item: matched } = await handEnteredSubscription(f, "30.00", "saas");
+  const ids = importLines(f, [
+    { date: "2026-02-01", amount: "-10.00", description: "RULE GITHUB" },
+    { date: "2026-02-02", amount: "-11.00", description: "LEARNED BLUE BOTTLE" },
+    { date: "2026-02-03", amount: "-12.00", description: "MERCHANT USPS" },
+    { date: "2026-02-04", amount: "500.00", description: "PAYOUT STRIPE" },
+    { date: "2026-02-05", amount: "-13.00", description: "TWICE FIGMA" },
+    { date: "2026-02-06", amount: "14.00", description: "BOTH DEPOSIT" },
+    { date: "2026-02-07", amount: "-15.00", description: "NOTHING HERE" },
+  ]);
+  const [rule, learned, merchant, payout, twice, both] = ids as [
+    string,
+    string,
+    string,
+    string,
+    string,
+    string,
+  ];
+  const listed = async (filter: Json) =>
+    ((await f.call("inbox.list", { filter, pageSize: 50 })).body.data.items as Json[])
+      .map((item) => item.id)
+      .sort();
+  // The list tells them apart by the suggestion each line shows.
+  expect(await listed({ suggestedBy: "rule_or_match" })).toEqual(
+    [matched, rule, payout, twice].sort(),
+  );
+  expect(await listed({ suggestedBy: "guess" })).toEqual([learned, merchant, both].sort());
+  const proposed = (await f.call("inbox.list", { filter: { status: ["proposed"] } })).body.data;
+  expect(proposed.count).toBe(7);
+
+  // By filter, with the count the person saw: the rules and matches are taken, each guess is left
+  // with its reason, and nothing is left to do.
+  const accepted = await act(f, "inbox.accept", {
+    filter: { status: ["proposed"] },
+    expectedCount: 7,
+  });
+  expect(accepted).toMatchObject({ applied: 4, skipped: 3, failed: 0, remaining: 0 });
+  const outcome = Object.fromEntries(
+    accepted.results.map((result: Json) => [result.itemId, [result.outcome, result.code ?? null]]),
+  );
+  expect(outcome).toEqual({
+    [matched]: ["applied", null],
+    [rule]: ["applied", null],
+    [payout]: ["applied", null],
+    [twice]: ["applied", null],
+    [learned]: ["skipped", "guess"],
+    [merchant]: ["skipped", "guess"],
+    [both]: ["skipped", "guess"],
+  });
+  const guess = accepted.results.find((result: Json) => result.itemId === learned);
+  expect(guess.message).toContain("includeGuesses");
+  expect((await f.call("inbox.get", { itemId: matched })).body.data.item).toMatchObject({
+    status: "posted",
+    journalId,
+  });
+  expect((await f.call("inbox.get", { itemId: twice })).body.data.item.status).toBe("excluded");
+  for (const id of [learned, merchant, both])
+    expect((await f.call("inbox.get", { itemId: id })).body.data.item.status).toBe("proposed");
+
+  // A guess is one press away on its own line.
+  const one = await act(f, "inbox.accept", { itemIds: [learned] });
+  expect(one.results[0]).toMatchObject({ outcome: "applied", status: "drafted" });
+  // Naming the proposer that would take the line's lower suggestion takes that one, a match.
+  const paired = await act(f, "inbox.accept", { filter: {}, proposer: "stripe" });
+  expect(paired.results).toEqual([
+    expect.objectContaining({ itemId: both, outcome: "applied", status: "drafted" }),
+  ]);
+  expect((await f.call("inbox.get", { itemId: both })).body.data.item.decision.by).toBe("stripe");
+  // Guesses by filter only when told; the same request again is the first answer.
+  const leftAlone = await act(f, "inbox.accept", { filter: {}, proposer: "starter" });
+  expect(leftAlone).toMatchObject({ applied: 0, skipped: 1, remaining: 0 });
+  const operationId = uuid();
+  const told = await act(f, "inbox.accept", { filter: {}, includeGuesses: true }, operationId);
+  expect(told).toMatchObject({ applied: 1, skipped: 0 });
+  expect(await act(f, "inbox.accept", { filter: {}, includeGuesses: true }, operationId)).toEqual(
+    told,
+  );
+  expect((await f.call("inbox.list", { filter: { status: ["proposed"] } })).body.data.count).toBe(
+    0,
+  );
+});
+
+test("the count of rules and matches is exactly what accepting them takes, a step at a time", async () => {
+  const f = await ingestFixture();
+  everyKind();
+  importLines(
+    f,
+    Array.from({ length: 30 }, (_, index) => ({
+      date: `2026-03-${String(index + 1).padStart(2, "0")}`,
+      amount: `-${index + 1}.00`,
+      description: `${["RULE", "LEARNED", "MERCHANT", "BOTH", "TWICE"][index % 5]} ${index}`,
+    })),
+  );
+  const filter = { status: ["proposed"], suggestedBy: "rule_or_match" };
+  const shown = (await f.call("inbox.list", { filter, pageSize: 1 })).body.data.count;
+  expect(shown).toBe(12);
+  let applied = 0;
+  let first = true;
+  for (;;) {
+    const step = await act(f, "inbox.accept", {
+      filter,
+      ...(first ? { expectedCount: shown } : {}),
+      limit: 5,
+    });
+    first = false;
+    expect(step.skipped).toBe(0);
+    applied += step.applied;
+    if (step.remaining === 0) break;
+  }
+  expect(applied).toBe(shown);
+  expect((await f.call("inbox.list", { filter: { suggestedBy: "guess" } })).body.data.count).toBe(
+    18,
+  );
 });

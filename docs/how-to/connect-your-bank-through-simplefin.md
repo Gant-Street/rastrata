@@ -52,7 +52,7 @@ disable it at the Bridge and create another.
 
 ## 2. Connect it to Rastrata
 
-In the app, open **Settings, Connections**, then **Banks and cards**. Paste the setup token into the masked field
+In the app, open **Settings**, then **Banks and cards**. Paste the setup token into the masked field
 and press **Connect**. The field is emptied the moment you press it, and the token is never shown again. **How to
 connect**, beside it, opens this page.
 

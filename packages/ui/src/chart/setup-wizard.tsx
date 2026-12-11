@@ -251,7 +251,11 @@ export function SetupWizard(props: SetupWizardProps): JSX.Element {
   const summary = () => {
     const span = fiscalYearSpan(choices.firstYear, choices.startMonth);
     const template = props.templates.find((item) => item.id === choices.templateId);
-    const added = props.addOns.filter((item) => addOn(item.id)).map((item) => item.name);
+    // Stripe is asked as a question ("I take payments through Stripe"), so the review answers it the same way.
+    const stripe = props.addOns.find((item) => item.id === "online-business");
+    const added = props.addOns
+      .filter((item) => item.id !== "online-business" && addOn(item.id))
+      .map((item) => item.name);
     return [
       { key: "business", term: m().review.business, value: choices.name.trim() },
       {
@@ -266,12 +270,19 @@ export function SetupWizard(props: SetupWizardProps): JSX.Element {
         value: choices.basis === "cash" ? m().books.cash : m().books.accrual,
       },
       { key: "kind", term: m().review.kind, value: template?.name ?? "" },
-      {
-        key: "addOns",
-        term: m().review.addOns,
-        value: added.length > 0 ? added.join(", ") : m().review.none,
-      },
-    ] as const;
+      ...(stripe
+        ? [
+            {
+              key: "stripe",
+              term: m().review.stripe,
+              value: addOn(stripe.id) ? m().review.yes : m().review.no,
+            },
+          ]
+        : []),
+      ...(added.length > 0
+        ? [{ key: "addOns", term: m().review.addOns, value: added.join(", ") }]
+        : []),
+    ];
   };
   const primaryForm = () => chart.taxForms[0];
   /** The button that goes on from a step. On the review step it is Create book, at the foot after the
@@ -395,7 +406,7 @@ export function SetupWizard(props: SetupWizardProps): JSX.Element {
               </Show>
               <Show when={!props.loading && props.addOns.length > 0}>
                 <fieldset class="rt-choice-cards">
-                  <legend class="rt-choice-cards-legend">{m().kind.addOnLegend}</legend>
+                  <legend class="rt-sr-only">{m().kind.addOnLegend}</legend>
                   <For each={props.addOns}>
                     {(item) => (
                       <ChoiceCheck

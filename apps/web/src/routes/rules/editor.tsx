@@ -23,7 +23,16 @@ import {
   Tabs,
 } from "@rastrata/ui";
 import { useParams } from "@tanstack/solid-router";
-import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  onCleanup,
+  onMount,
+  Show,
+  untrack,
+} from "solid-js";
 import { AppLink, useGoTo } from "../../app-link";
 import { BrowserApplicationClient } from "../../application-client";
 import { capabilities } from "../../capabilities.ts";
@@ -37,7 +46,10 @@ import {
   previewOf,
   problemsOf,
   revisionsOf,
+  ruleOf,
+  splitLeft,
   splitPreview,
+  suggestedName,
   summaryOf,
   tryOf,
 } from "./draft.ts";
@@ -47,7 +59,7 @@ import { codeOf, isUncertain, loadChart, messageOf, peekChart, retained } from "
 const DAY_CHOICES = [30, 90, 180, 365] as const;
 const PAUSE = 350;
 
-type Banner = { title: string; tone: "info" | "review"; paragraphs: readonly string[] };
+type Banner = { title: string; tone: "info" | "review" | "calm"; paragraphs: readonly string[] };
 type Start = {
   draft: RuleDraft;
   revision: number | null;
@@ -55,6 +67,10 @@ type Start = {
   history: RuleRevisionRow[];
   banner?: Banner;
 };
+
+/** A stored rule as the editor holds it. A deleted rule decides nothing, so its switch shows off. */
+const storedDraft = (rule: RuleRecord): RuleDraft =>
+  rule.status === "deleted" ? { ...draftOf(rule), enabled: false } : draftOf(rule);
 
 /** What the editor starts from: the stored rule when editing; a draft made from an Inbox line when
  * it was opened with `?item=`; otherwise a blank rule. A line that cannot be read, or cannot be
@@ -67,7 +83,7 @@ async function begin(
   if (ruleId) {
     const detail = await client.read("rules.get", { ruleId });
     return {
-      draft: draftOf(detail.rule),
+      draft: storedDraft(detail.rule),
       revision: detail.rule.revision,
       status: detail.rule.status,
       history: revisionsOf(detail.history),
@@ -75,7 +91,7 @@ async function begin(
         ? {
             banner: {
               title: words.deletedTitle,
-              tone: "review" as const,
+              tone: "calm" as const,
               paragraphs: [words.deletedBody],
             },
           }
@@ -159,7 +175,7 @@ function Editor(props: { ruleId?: string }) {
         const cached = client.peek?.("rules.get", { ruleId: props.ruleId });
         if (cached) {
           return {
-            draft: draftOf(cached.rule),
+            draft: storedDraft(cached.rule),
             revision: cached.rule.revision,
             status: cached.rule.status,
             history: revisionsOf(cached.history),
@@ -167,7 +183,7 @@ function Editor(props: { ruleId?: string }) {
               ? {
                   banner: {
                     title: words.deletedTitle,
-                    tone: "review" as const,
+                    tone: "calm" as const,
                     paragraphs: [words.deletedBody],
                   },
                 }
@@ -193,7 +209,9 @@ function Editor(props: { ruleId?: string }) {
               tone="error"
               role="alert"
             >
-              <p>{start.error() ? words.ruleFailedBody : words.listFailedBody}</p>
+              <Show when={start.error()}>
+                <p>{words.ruleFailedBody}</p>
+              </Show>
               <Button
                 variant="secondary"
                 label={words.retry}
@@ -243,6 +261,19 @@ function EditorForm(props: {
   const chart = props.chart;
   const goTo = useGoTo();
   const [draft, setDraft] = createSignal(props.start.draft);
+  // A new rule is named from what it does until the person types a name of their own (or one came with it).
+  const [named, setNamed] = createSignal(
+    props.ruleId !== undefined || props.start.draft.name.trim() !== "",
+  );
+  const changeDraft = (next: RuleDraft) => {
+    if (next.name !== draft().name) setNamed(next.name.trim() !== "");
+    setDraft(next);
+  };
+  createEffect(() => {
+    if (named()) return;
+    const name = suggestedName(draft(), chart);
+    if (name !== untrack(draft).name) setDraft((current) => ({ ...current, name }));
+  });
   const [attempted, setAttempted] = createSignal(false);
   const [attempt, setAttempt] = createSignal(0);
   const [saving, setSaving] = createSignal(false);
@@ -276,7 +307,9 @@ function EditorForm(props: {
 
   // ---- What is wrong, and what is shown of it ------------------------------------------------------
 
-  const problems = createMemo(() => problemsOf(draft(), chart));
+  // A saved rule may keep the account conditions it was saved with, as they were; a new one has none.
+  const kept = props.ruleId !== undefined ? ruleOf(props.start.draft) : null;
+  const problems = createMemo(() => problemsOf(draft(), chart, kept));
   // Problems appear once a save has been tried, and then follow the draft as it is fixed.
   const shown = createMemo(() => (attempted() ? problems() : []));
   const errors = createMemo(() => errorsOf(shown()));
@@ -345,10 +378,13 @@ function EditorForm(props: {
   onCleanup(() => {
     asked = Number.MAX_SAFE_INTEGER;
   });
-  // A draft the service cannot read at all is one that is not finished, not one that failed.
+  // A draft the service cannot read at all is one that is not finished, not one that failed. Until a save has
+  // marked its fields it is said as not yet filled in, since nothing on the form is marked to fix.
   const previewState = () =>
     blocked() || codeOf(checkFailure()) === "invalid_input"
-      ? "incomplete"
+      ? attempted()
+        ? "incomplete"
+        : "idle"
       : checkFailure()
         ? "error"
         : wanted()?.key !== settled()?.key || checking()
@@ -375,8 +411,9 @@ function EditorForm(props: {
     }
     setTryErrors(mistakes);
     if (mistakes.description || mistakes.amount) return;
-    if (problems().some((problem) => problem.path !== "name")) {
-      setTryProblem(words.tryNeedsRule);
+    // The conditions are all a test needs: with no category chosen yet it says whether they catch the line.
+    if (blocked()) {
+      setTryProblem(problems().some(isStructural) ? words.tryNeedsRule : words.tryNeedsParts);
       return;
     }
     setTrying(true);
@@ -557,8 +594,9 @@ function EditorForm(props: {
     <div ref={page}>
       <RuleForm
         mode={props.ruleId ? "edit" : "new"}
+        {...(retired && draft().name.trim() ? { title: draft().name } : {})}
         draft={draft()}
-        onChange={setDraft}
+        onChange={changeDraft}
         errors={errors()}
         summary={summary()}
         attempt={attempt()}
@@ -577,7 +615,11 @@ function EditorForm(props: {
         split={{
           amount: splitAmount(),
           onAmount: setSplitAmount,
-          preview: splitPreview(draft(), splitAmount(), chart),
+          // The example says nothing of a split the form already says is wrong under its parts.
+          preview: errors()["action.allocations"]
+            ? null
+            : splitPreview(draft(), splitAmount(), chart),
+          left: splitLeft(draft()),
         }}
         narrationExample={narrationExample()}
         banner={banner}
@@ -591,6 +633,12 @@ function EditorForm(props: {
             {words.rulesLink}
           </AppLink>
         }
+        catches={(() => {
+          const found = previewState() === "ready" ? preview() : null;
+          return found
+            ? words.previewCatches(found.inbox.matched, found.history.matched, found.days)
+            : undefined;
+        })()}
         aside={
           retired ? undefined : (
             <Tabs

@@ -161,8 +161,7 @@ export const unknownPreview = base({
   diagnostics: [
     {
       severity: "error",
-      message:
-        "Could not tell which column holds the date, the amount or the amount (or a debit column and a credit column). Choose the columns below.",
+      message: "Choose the date and amount columns.",
     },
   ],
   sample: { count: 0, page: 1, pageSize: 25, lines: [] },
@@ -224,9 +223,25 @@ export const errorsPreview = base({
   ],
 });
 
+/** A file whose dates all fit both orders (03/04/2026): the order is left to work out, which is what fails. */
 export const blockedPreview = base({
   valid: false,
   skippable: false,
+  file: { sha256: "b".repeat(64), size: 120, mediaType: "text/csv", name: "activity.csv" },
+  detection: { how: "detected", headerRow: 1 },
+  mapping: {
+    headerRow: 1,
+    delimiter: ",",
+    date: { header: "Date", index: 1 },
+    dateOrder: "auto",
+    amount: { kind: "signed", amount: { header: "Amount", index: 3 } },
+    description: [{ header: "Description", index: 2 }],
+  },
+  columns: [
+    { index: 1, header: "Date", samples: ["03/04/2026", "05/04/2026", "11/04/2026"] },
+    { index: 2, header: "Description", samples: ["OFFICE RENT", "COFFEE", "TRANSFER"] },
+    { index: 3, header: "Amount", samples: ["-750.00", "-4.50", "200.00"] },
+  ],
   counts: {
     rows: 3,
     lines: 0,
@@ -315,7 +330,7 @@ export const duplicatesPreview = base({
     skipped: 0,
   },
   newTotals: { moneyIn: "0.00", moneyOut: "0.00", net: "0.00", inCount: 0, outCount: 0 },
-  hints: ["Every line in this file was already imported. Nothing new would be added."],
+  hints: ["Every transaction in this file was already imported. Nothing new would be added."],
   sample: {
     count: 14,
     page: 1,
@@ -362,7 +377,7 @@ export const cardPreview = base({
   file: { sha256: "c".repeat(64), size: 900, mediaType: "text/csv", name: "amex-activity.csv" },
   detection: { how: "detected" },
   hints: [
-    "Most lines are positive, but on a credit card most lines are charges, which are negative here. If these are charges, the issuer shows them as positive: choose to flip the signs (American Express does this).",
+    "Most of these look like charges written as positive numbers. If they are, flip the signs (American Express writes charges this way).",
   ],
   balances: [],
   sample: {

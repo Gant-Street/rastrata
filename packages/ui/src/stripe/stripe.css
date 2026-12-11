@@ -367,11 +367,13 @@
   .rt-stripe-page {
     gap: 2rem;
   }
+  /* The dateline wraps under the name, and the menu stays at the end of the title row. */
   .rt-stripeacct-meta {
     flex-direction: row;
     justify-content: space-between;
     align-items: baseline;
     flex-basis: 100%;
+    order: 1;
     margin-inline-start: 0;
     text-align: start;
   }
@@ -395,6 +397,12 @@
   .rt-stripeacct-status {
     grid-area: status;
     font-size: 0.8125rem;
+  }
+  /* A payout's link is as easy to hit with a thumb as a button: 44px tall, and it looks the same. */
+  .rt-stripeacct-status a {
+    display: inline-block;
+    padding-block: 0.75rem;
+    margin-block: -0.75rem;
   }
   .rt-stripe-empty > .rt-button,
   .rt-stripe-key .rt-bankacct-buttons > .rt-button {

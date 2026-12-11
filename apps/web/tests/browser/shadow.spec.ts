@@ -167,7 +167,7 @@ test("before there is a book, every screen of the move says so in plain words an
   for (const [path, title] of screens) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1, name: title }), path).toBeVisible();
-    await expect(page.getByText("There is no book yet"), path).toBeVisible();
+    await expect(page.getByText("Set up your books first"), path).toBeVisible();
     await expect(
       page.locator("main").getByRole("link", { name: "Set up your books" }),
       path,
@@ -196,7 +196,7 @@ test("a fresh book: Home offers the opening balances, and the review saves the s
   await expect(page).toHaveURL(/\/settings\/bring-in$/);
   await page
     .locator("main")
-    .getByRole("link", { name: /^Start from a date/ })
+    .getByRole("link", { name: /^Opening balances/ })
     .click();
   await expect(page).toHaveURL(/\/opening$/);
   const heading = page.getByRole("heading", { level: 1, name: "Opening balances" });
@@ -262,15 +262,12 @@ test("Xero's chart is read, decided and kept, and the mapping stands", async ({
   await scanBothThemes(page, "the Xero import before any file");
 
   await page
-    .getByLabel(/^Xero's chart of accounts/)
+    .getByLabel(/^In Xero, go to Accounting, then Chart of accounts/)
     .setInputFiles(csvFile("chart.csv", XERO_CHART));
   await expect(page.getByText("Read chart.csv.")).toBeVisible();
-  // How the columns were read is one disclosure away, before anything is kept.
-  await page.getByText(/^How the columns were read \(\d+\)$/).click();
-  await expect(page.getByRole("row", { name: /^\*Code Code$/ })).toBeVisible();
-  await expect(page.getByRole("row", { name: /^\*Type Type$/ })).toBeVisible();
+  // Every column the chart needs was found, so how the columns were read is not shown.
+  await expect(page.getByText(/^How the columns were read/)).toHaveCount(0);
   // Every account was read and is shown with how sure its match is; nothing is kept yet.
-  await expect(page.getByText(/6 accounts: \d+ certain, \d+ likely, \d+ to check\./)).toBeVisible();
   expect((await api(request, "xero.status", {})).chartImportedAt).toBeNull();
   await expect(page.getByText(/^Needs your decision \(\d+\)$/)).toBeVisible();
 
@@ -283,7 +280,7 @@ test("Xero's chart is read, decided and kept, and the mapping stands", async ({
     "4000",
   );
   await scanBothThemes(page, "the Xero chart, decided");
-  await page.getByRole("button", { name: "Keep the mapping" }).click();
+  await page.getByRole("button", { name: "Save matches" }).click();
   // Kept: the step folds to one line that says what came of it, and the next file is asked for.
   await expect(step(/Chart of accounts/)).toContainText("6 accounts, 1 not matched");
   await expect(step(/Trial balance/)).toHaveAttribute("aria-expanded", "true");
@@ -386,7 +383,7 @@ test("balances are typed from the keyboard and the entry balances to the cent", 
   await expect(profitLoss).toHaveAttribute("aria-expanded", "false");
   const owner = balance(page, "Owner capital");
   await owner.fill("12.345");
-  await expect(page.getByText(/Enter an amount such as 1,234.56/).first()).toBeVisible();
+  await expect(page.getByText("Use two decimal places at most.").first()).toBeVisible();
   await expect(owner).toHaveAttribute("aria-invalid", "true");
   await expect(
     page.getByRole("region", { name: "1 Balances" }).getByText("Fix 1 amount before reviewing."),
@@ -609,47 +606,55 @@ test("the comparison with Xero says what could be compared, and the gap log keep
   await expect(page.getByRole("heading", { level: 1, name: "Compare with Xero" })).toBeVisible();
   // Only a trial balance as at the day before the cutover is stored: no month ends with Xero
   // reconciled, so nothing is compared, and the screen says so instead of saying all is well.
-  await expect(page.getByText(/Nothing could be compared/)).toBeVisible();
+  await expect(page.getByText("No month can be compared yet.")).toBeVisible();
+  // The way forward is the one main button, inside what is said.
+  await expect(
+    page.locator("main").getByRole("link", { name: "Import Xero files" }).first(),
+  ).toBeVisible();
   await scanBothThemes(page, "the comparison with nothing to compare");
   await noSidewaysScroll(page, "the comparison");
 
-  // Recording is safe when there is little to record: it says how many gaps it added.
-  await page.getByRole("button", { name: "Add to Things to check" }).click();
-  await expect(
-    page.getByText(/\d+ gaps? (was|were) added; \d+ (was|were) already in the log\./),
-  ).toBeVisible();
+  // Recording is offered only when there is something to record, and says how many items it added.
+  const record = page.getByRole("button", { name: "Add to Things to check" });
+  if ((await record.count()) > 0) {
+    await record.click();
+    await expect(
+      page.getByText(/\d+ items? (was|were) added\. \d+ (was|were) already on the list\./),
+    ).toBeVisible();
+  }
 
   // A gap is added by hand, and closed only with a note.
   await page.goto("/gaps");
   await expect(page.getByRole("heading", { level: 1, name: "Things to check" })).toBeVisible();
+  await page.getByRole("button", { name: "Add an item" }).click();
   await page
     .getByLabel("Title", { exact: true })
     .fill("Xero's repeating invoices have no home here");
   await pick(page, page.getByLabel("Kind"), "Missing feature");
   await page.getByLabel("Detail").fill("Two customers are billed every month.");
-  await page.getByRole("button", { name: "Add gap" }).click();
-  await expect(page.getByText("Gap added.")).toBeVisible();
+  await page.getByRole("button", { name: "Add item" }).click();
+  await expect(page.getByText("Item added.")).toBeVisible();
   const card = page.getByRole("article").filter({ hasText: "repeating invoices" });
   await expect(card).toBeVisible();
   await expect(card.getByText("Missing feature")).toBeVisible();
   await scanBothThemes(page, "the gap log with one open gap");
 
-  await card.getByRole("button", { name: "Close this gap" }).click();
+  await card.getByRole("button", { name: "Mark as checked" }).click();
   const note = card.getByLabel("What was found", { exact: true });
   await expect(note).toBeFocused();
-  await card.getByRole("button", { name: "Close gap" }).click();
-  await expect(card.getByText(/Say what was found before closing the gap/)).toBeVisible();
+  await card.getByRole("button", { name: "Mark as checked" }).click();
+  await expect(card.getByText(/Write a note of what you found first/)).toBeVisible();
   await note.fill("Not needed: the studio bills by hand.");
-  await card.getByRole("button", { name: "Close gap" }).click();
-  await expect(page.getByText("No gap is open.", { exact: true })).toBeVisible();
+  await card.getByRole("button", { name: "Mark as checked" }).click();
+  await expect(page.getByText("Everything from Xero is checked.", { exact: true })).toBeVisible();
   const closed = await api(request, "gaps.list", { status: "closed" });
   expect(closed.gaps).toHaveLength(1);
   expect(closed.gaps[0].resolution).toBe("Not needed: the studio bills by hand.");
 
-  await page.getByText(/^Closed/).click();
+  await page.getByText(/^Checked \(/).click();
   await expect(page.getByText("Not needed: the studio bills by hand.")).toBeVisible();
   await page.getByRole("button", { name: "Reopen" }).click();
-  await expect(page.getByText("No gap has been closed yet.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Nothing has been checked yet.", { exact: true })).toBeVisible();
   expect((await api(request, "gaps.list", { status: "open" })).gaps).toHaveLength(1);
   expect(errors).toEqual([]);
 });

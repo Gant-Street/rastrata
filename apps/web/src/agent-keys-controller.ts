@@ -71,6 +71,9 @@ export interface AgentKeysView {
   readonly disconnecting: AgentConnectedRow | null;
   readonly disconnectPending: boolean;
   readonly disconnectFailed: boolean;
+  /** The ended agent being taken off the list, and the name of one that could not be. */
+  readonly removing: string | null;
+  readonly removeFailed: string | null;
   /** Said to a screen reader: what has just happened. */
   readonly announcement: string;
 }
@@ -88,6 +91,13 @@ export interface AgentKeysOptions {
   readonly choice?: AgentChoiceId | undefined;
   /** Last known view for this workspace, so returning to Agents paints on Frame 0 while `load()` confirms. */
   readonly initial?: AgentKeysView;
+}
+
+/** The words for a person who asked for too many codes, with how long to wait when the service said. */
+export function tooManyCodes(retryAfterSeconds: number | null): string {
+  if (retryAfterSeconds === null) return "You asked for too many codes. Try again in an hour.";
+  const minutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
+  return `You asked for too many codes. Try again in ${minutes === 1 ? "a minute" : `${minutes} minutes`}.`;
 }
 
 /** What the list calls the person an agent acts for, when it is not the one reading it. */
@@ -199,6 +209,8 @@ export class AgentKeysController {
         disconnecting: held?.disconnecting ?? null,
         disconnectPending: held?.disconnectPending ?? false,
         disconnectFailed: held?.disconnectFailed ?? false,
+        removing: held?.removing ?? null,
+        removeFailed: held?.removeFailed ?? null,
         announcement: held?.announcement ?? "",
       },
     });
@@ -249,7 +261,10 @@ export class AgentKeysController {
 
   #refused(failure: Extract<Result<unknown>, { ok: false }>): void {
     const stale = failure.code === "session_not_fresh";
-    this.#change({ problem: stale ? null : failure.message, needsSignIn: stale, code: null });
+    // Too many codes: said with how long to wait, from the service's own window.
+    const problem =
+      failure.code === "too_many_requests" ? tooManyCodes(failure.retryAfter) : failure.message;
+    this.#change({ problem: stale ? null : problem, needsSignIn: stale, code: null });
   }
 
   /** While a code is on the screen the page asks, every few seconds: was it used, or has it run out? A code that was used is taken away and its agent named; one that
@@ -277,6 +292,20 @@ export class AgentKeysController {
       this.#change({ code: null, ranOut: true });
       return false;
     }
+    return true;
+  }
+
+  /** Take an agent whose access ran out off the list. It cannot act already, so nothing is asked first. */
+  async remove(row: AgentConnectedRow): Promise<boolean> {
+    if (this.#state.step !== "ready" || this.#state.view.removing !== null) return false;
+    this.#change({ removing: row.id, removeFailed: null });
+    const answer = await this.#account.revokeAgentKey(row.id);
+    if (!answer.ok) {
+      this.#change({ removing: null, removeFailed: row.name });
+      return false;
+    }
+    this.#change({ removing: null, announcement: `${row.name} was removed` });
+    await this.load();
     return true;
   }
 

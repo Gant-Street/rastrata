@@ -168,6 +168,29 @@ export function salesPeriods(
 const SALES_TAX_NAME = /sales\s*tax/i;
 
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
+
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+/** A period's key as a person says it in a sentence: "2026-06" is "June 2026" and "2026-Q2" is "Q2 2026". */
+const periodWords = (key: string): string => {
+  const month = /^(\d{4})-(\d{2})$/.exec(key);
+  if (month) return `${MONTHS[Number(month[2]) - 1] ?? month[2]} ${month[1]}`;
+  const quarter = /^(\d{4})-(Q[1-4])$/.exec(key);
+  if (quarter) return `${quarter[2]} ${quarter[1]}`;
+  return key;
+};
 const clip = (text: string, max: number): string =>
   text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
 
@@ -375,10 +398,10 @@ export function analyzeSalesTax(state: BookState, request: SalesTaxRequest): Sal
       code: "stripe_differs",
       message: `In ${differing
         .slice(0, 4)
-        .map((period) => period.key)
+        .map((period) => periodWords(period.key))
         .join(
           ", ",
-        )}${differing.length > 4 ? " and more" : ""} the account took a different amount from Stripe payouts than Stripe reported on them. A journal may have been changed or reversed after the payout was booked. Look at the postings.`,
+        )}${differing.length > 4 ? " and more" : ""} the account took a different amount from Stripe payouts than Stripe reported on them. A journal may have been changed or reversed after the payout was booked.`,
     });
   if (!stripeRead)
     warnings.push({
@@ -392,7 +415,7 @@ export function analyzeSalesTax(state: BookState, request: SalesTaxRequest): Sal
       code: "negative_balance",
       message: `The account shows more tax paid or returned than collected at the end of ${negative
         .slice(0, 4)
-        .map((period) => period.key)
+        .map((period) => periodWords(period.key))
         .join(
           ", ",
         )}${negative.length > 4 ? " and more" : ""}. That can be an overpayment, a payment recorded twice, or tax collected before the books start.`,
@@ -400,7 +423,7 @@ export function analyzeSalesTax(state: BookState, request: SalesTaxRequest): Sal
   if (request.stripe?.taxNotReported)
     warnings.push({
       code: "stripe_tax_not_reported",
-      message: `${request.stripe.taxNotReported} ${plural(request.stripe.taxNotReported, "Stripe charge has", "Stripe charges have")} no tax figure from Stripe and ${plural(request.stripe.taxNotReported, "is", "are")} flagged in the Inbox. Their whole amount is booked as sales, never guessed.`,
+      message: `${request.stripe.taxNotReported} ${plural(request.stripe.taxNotReported, "Stripe charge has", "Stripe charges have")} no tax figure from Stripe and ${plural(request.stripe.taxNotReported, "is", "are")} flagged in the Inbox. Their whole amount is booked as sales.`,
     });
   if (request.to > request.today)
     warnings.push({

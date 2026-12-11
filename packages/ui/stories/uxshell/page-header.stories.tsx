@@ -53,7 +53,6 @@ export const WithStatus: Story = {
   args: {
     title: "Journal entry",
     status: "Draft",
-    back: { label: "Transactions", href: "/journal" },
     actions: (
       <>
         <Button variant="secondary" label="Save draft" />
@@ -69,12 +68,11 @@ export const WithDescription: Story = {
   args: { title: "Connections", description: "Where transactions can come from besides files." },
 };
 
-/** Home's "Today" is 56 px. */
+/** Home's "Today" is 56 px, with the day beside it and no line under it, as Home is. */
 export const Home: Story = {
   args: {
     size: "home",
     title: "Today",
-    description: "Willow Lane Studio · Cash basis · Fiscal year 2026",
     actions: <span>Sunday, Oct 4, 2026</span>,
   },
 };

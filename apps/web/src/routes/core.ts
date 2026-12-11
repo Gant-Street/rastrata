@@ -136,6 +136,7 @@ export const ui: LaneUi = {
     {
       id: "journal-entry",
       label: "Journal entry",
+      searchLabel: "New journal entry",
       order: 40,
       href: "/journal/new",
       keywords: [
@@ -150,14 +151,16 @@ export const ui: LaneUi = {
     },
     {
       id: "account",
-      label: "Account",
+      // An account or a category: the same chart holds both, and "Account" alone reads like the place.
+      label: "Account or category",
+      searchLabel: "New account or category",
       order: 50,
       href: "/accounts?new=1",
       keywords: ["chart of accounts", "category", "new account", "bank account", "credit card"],
     },
     {
       id: "schedule",
-      label: "Schedule",
+      label: "New schedule",
       order: 95,
       href: "/schedules?new=1",
       searchOnly: true,

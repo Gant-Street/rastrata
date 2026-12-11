@@ -384,8 +384,9 @@ test("booking says when another source already feeds the chart account, and from
   });
   const booked = await w.book("fca_checking", "1000", "2026-10-01");
   expect(booked.notes).toHaveLength(1);
-  expect(booked.notes[0]).toContain("Another source already feeds 1000 Business Checking (csv");
-  expect(booked.notes[0]).toContain("first day of 2026-10-03");
+  expect(booked.notes[0]).toBe(
+    "Statement files already brought in transactions for 1000 Business Checking up to 2026-10-02, so any dates both cover will wait for review twice. To avoid that, change its first day to 2026-10-03.",
+  );
 });
 
 test("unbooking stops queuing and keeps what is already in the Inbox", async () => {
@@ -490,7 +491,7 @@ test("an earlier connection's last line sets the first day of a new connection t
   await w.ok("banks.unbook", { account: "fca_two" });
   const explicit = await w.book("fca_two", "1000", "2026-10-01");
   expect(explicit.account.booking.startOn).toBe("2026-10-01");
-  expect(explicit.notes.join(" ")).toContain("would be queued twice");
+  expect(explicit.notes.join(" ")).toContain("will wait for review twice");
   expect(explicit.notes.join(" ")).toContain("2026-10-13");
 });
 

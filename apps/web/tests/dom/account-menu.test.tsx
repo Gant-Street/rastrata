@@ -29,15 +29,20 @@ test("before there is a book the page has no footer, and the account menu is alr
   await expect(page.getByRole("heading", { name: "Set up your books" })).toBeVisible();
   await expect(page.locator(".app-footer")).toHaveCount(0);
   await expect(page.getByRole("contentinfo")).toHaveCount(0);
-  // The first run's header is the wordmark and the account menu: no Help, no Settings yet.
-  await expect(headerHelp(page)).toHaveCount(0);
+  // The first run's header is the wordmark, Help (on setting up the books) and the account menu: no
+  // Settings yet.
+  await expect(headerHelp(page)).toHaveAttribute("href", /set-up-your-books/);
+  await expect(
+    page.locator("header.app-header").getByRole("link", { name: "Settings", exact: true }),
+  ).toHaveCount(0);
   const trigger = accountButton(page);
   await expect(trigger).toHaveAccessibleName("Account");
   await trigger.click();
   await expect(trigger).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByRole("radiogroup", { name: "Theme" })).toBeVisible();
-  // The development service signs no one in: nothing to sign out of.
+  // The development service signs no one in: nothing to sign out of, and no account of one's own.
   await expect(page.getByRole("menuitem", { name: "Sign out" })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Account" })).toHaveCount(0);
 });
 
 test("a book is set up through the API", async ({ request }) => {
@@ -144,9 +149,9 @@ test("a service reading its books says so in one banner at the top, and nothing 
 // ---- The account menu on its own -----------------------------------------------------------------------------------
 
 test("the initials come from the address: two names, one name, or a person icon", () => {
-  expect(accountInitials("eric.lawson@example.com")).toBe("EL");
-  expect(accountInitials("eric_lawson@example.com")).toBe("EL");
-  expect(accountInitials("eric-lawson@example.com")).toBe("EL");
+  expect(accountInitials("jane.smith@example.com")).toBe("JS");
+  expect(accountInitials("jane_smith@example.com")).toBe("JS");
+  expect(accountInitials("jane-smith@example.com")).toBe("JS");
   expect(accountInitials("eric@example.com")).toBe("E");
   expect(accountInitials(undefined)).toBe("");
   expect(accountInitials("")).toBe("");
@@ -156,6 +161,7 @@ function drawn(props: {
   email?: string;
   role?: string;
   note?: string;
+  accountHref?: string;
   billing?: AccountBilling;
   onSignOut?: () => void;
   themes?: AccountTheme[];
@@ -167,6 +173,7 @@ function drawn(props: {
         email={props.email}
         role={props.role}
         note={props.note}
+        accountHref={props.accountHref}
         billing={props.billing}
         theme={theme()}
         onTheme={(value) => {
@@ -180,9 +187,9 @@ function drawn(props: {
 }
 
 test("the trigger shows the initials, or a person icon when no address is known, and is named for the person", () => {
-  drawn({ email: "eric.lawson@example.com" });
-  const two = screen.getByRole("button", { name: "Account: eric.lawson@example.com" });
-  expect(two.textContent).toBe("EL");
+  drawn({ email: "jane.smith@example.com" });
+  const two = screen.getByRole("button", { name: "Account: jane.smith@example.com" });
+  expect(two.textContent).toBe("JS");
   document.body.innerHTML = "";
 
   drawn({ email: "eric@example.com" });
@@ -227,13 +234,49 @@ test("the menu says who and as what with no middle dot, switches the theme in pl
   await waitFor(() => expect(trigger.getAttribute("aria-expanded")).toBe("false"));
 });
 
+test("where people sign in with accounts, Account opens the account's own page, between who is signed in and the theme", async () => {
+  const user = userEvent.setup();
+  drawn({
+    email: "ann.lee@example.com",
+    role: "Owner",
+    accountHref: "/start?account=1",
+    onSignOut: () => undefined,
+  });
+  await user.click(screen.getByRole("button", { name: "Account: ann.lee@example.com" }));
+  const menu = await screen.findByRole("menu");
+  const item = screen.getByRole("menuitem", { name: "Account" });
+  expect(item.tagName).toBe("A");
+  expect(item.getAttribute("href")).toBe("/start?account=1");
+  // In order: who, Account, the theme, Sign out.
+  const order = [
+    menu.querySelector(".rt-account-identity"),
+    item,
+    menu.querySelector(".rt-account-theme"),
+    screen.getByRole("menuitem", { name: "Sign out" }),
+  ];
+  for (const [index, element] of order.entries())
+    if (index > 0)
+      expect(
+        (order[index - 1] as Element).compareDocumentPosition(element as Element) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+});
+
+test("with no account's page (a person's own computer, a service that takes only the owner's key) there is no Account item", async () => {
+  const user = userEvent.setup();
+  drawn({ email: "ann.lee@example.com", role: "Owner", onSignOut: () => undefined });
+  await user.click(screen.getByRole("button", { name: "Account: ann.lee@example.com" }));
+  await screen.findByRole("menu");
+  expect(screen.queryByRole("menuitem", { name: "Account" })).toBeNull();
+});
+
 test("with no address the menu shows the note about the service, and no Sign out when there is nothing to leave", async () => {
   const user = userEvent.setup();
-  drawn({ note: "Runs on this computer only. The owner lock is on" });
+  drawn({ note: "Runs only on this computer. Only the owner can open it." });
   await user.click(screen.getByRole("button", { name: "Account" }));
   const menu = await screen.findByRole("menu");
   expect(menu.querySelector(".rt-account-note")?.textContent).toBe(
-    "Runs on this computer only. The owner lock is on",
+    "Runs only on this computer. Only the owner can open it.",
   );
   expect(menu.querySelector(".rt-account-email")).toBeNull();
   expect(screen.queryByRole("menuitem", { name: "Sign out" })).toBeNull();

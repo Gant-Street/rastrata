@@ -49,6 +49,8 @@ export interface Needs {
   readonly total: number;
   /** How many are not shown. */
   readonly hidden: number;
+  /** The rows that are not shown, in order: Home opens them in place on request. */
+  readonly more: readonly NeedRowView[];
   /** What could not be checked, in words, or null when every check was read. */
   readonly unread: string | null;
   /** The book has nothing in it yet, so there is nothing to check. */
@@ -227,16 +229,34 @@ function bankfeedRow(facts: HomeFacts): Candidate | null {
   const failed = summary.lastSync?.ok === false;
   if (summary.needsYou === 0 && !failed) return null;
   const words = homeWords.needs.bankfeed;
+  // What is wrong, said by the first thing the feed asks for, so the button names the step.
+  const codes = facts.bankfeed.value.attention
+    .filter((item) => item.severity !== "info")
+    .map((item) => item.code);
+  const said = ((): readonly [string, string] => {
+    if (codes.some((code) => RECONNECT.has(code))) return [words.reconnect, words.reconnectVerb];
+    if (codes.includes("bridge_connection")) return [words.signIn, words.signInVerb];
+    if (codes.includes("account_gone")) return [words.gone, words.goneVerb];
+    if (codes.includes("no_links")) return [words.noLinks, words.noLinksVerb];
+    if (codes.includes("transactions_held")) return [words.held, words.heldVerb];
+    if (failed) return [words.failed, words.seeWhy];
+    if (codes.includes("stale")) return [words.stale, words.seeWhy];
+    return [words.attention, words.verb];
+  })();
   return {
     id: "bankfeed",
     kind: "problem",
     order: 20,
     tone: failed ? "problem" : "attention",
-    text: words.attention,
-    verb: words.verb,
+    text: said[0],
+    verb: said[1],
     href: "/settings/bankfeed",
   };
 }
+
+/** What the bank feed says when the owner has to connect it again: Rastrata's saved access to SimpleFIN
+ * Bridge is gone or refused. (A bank that wants a sign-in at the Bridge is `bridge_connection`.) */
+const RECONNECT = new Set(["credential_unusable", "credential_missing", "bridge_access"]);
 
 /** Hosted bank connections (Stripe Financial Connections), said exactly: a bank that needs the owner to sign in again,
  * connected accounts that are not in the books yet, or transactions that could not be read exactly. An account the
@@ -517,6 +537,9 @@ export function needsYou(
     rows: shown.map(({ id, tone, text, verb, href }) => ({ id, tone, text, verb, href })),
     total: sorted.length,
     hidden: sorted.length - shown.length,
+    more: sorted
+      .slice(MAX_ROWS)
+      .map(({ id, tone, text, verb, href }) => ({ id, tone, text, verb, href })),
     unread,
     isNew,
   };

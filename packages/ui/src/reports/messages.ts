@@ -16,7 +16,10 @@ export const reportsMessages = {
     statements: "Statements",
     detail: "Detail",
     taxTime: "Tax time",
+    schedules: "Schedules",
+    schedulesNote: "Prepaid costs, depreciation and deferred income, month by month.",
     byPayee: "Money by payee",
+    byPayeeNote: "Who you paid, and who paid you.",
     activity: "Activity",
     taxWorksheet: "Tax worksheet",
     yearEndPack: "Year-end pack",
@@ -40,6 +43,7 @@ export const reportsMessages = {
   },
   groups: {
     income: "Income",
+    costOfGoodsSold: "Cost of goods sold",
     gain: "Gains",
     unrealizedGain: "Unrealized gains",
     expense: "Expenses",
@@ -81,7 +85,8 @@ export const reportsMessages = {
     none: "None",
     previousPeriod: "Previous period",
     previousYear: "Previous year",
-    unavailable: "There is nothing to compare with before the book's first fiscal period.",
+    /** Said once, under the row of choices, when the comparison chosen reaches before the books' first day. */
+    unavailable: (first: string) => `Your books start ${first}.`,
   },
   /** The % of income choice on the profit and loss, and its column. */
   share: {
@@ -115,8 +120,7 @@ export const reportsMessages = {
     notAvailable: "A report by month is not available for this statement.",
     tooManyTitle: "That is too many months to lay out",
     doNotAddTitle: "The months do not add up to the total",
-    doNotAdd:
-      "The monthly figures do not add up to the total. Do not rely on this report: read it again.",
+    doNotAdd: "Don't rely on this report until it adds up. Reload it to read the figures again.",
     notBalancedTitle: "A month does not balance",
   },
   /** A report with a column for each fiscal quarter. */
@@ -126,8 +130,7 @@ export const reportsMessages = {
     loading: "the quarterly figures",
     tooManyTitle: "That is too many quarters to lay out",
     doNotAddTitle: "The quarters do not add up to the total",
-    doNotAdd:
-      "The quarterly figures do not add up to the total. Do not rely on this report: read it again.",
+    doNotAdd: "Don't rely on this report until it adds up. Reload it to read the figures again.",
     notBalancedTitle: "A quarter does not balance",
   },
   header: {
@@ -152,12 +155,12 @@ export const reportsMessages = {
    * when it holds, and the difference with a warning when it does not. */
   tie: {
     balanced: "Balanced.",
-    notBalanced: "Does not balance",
-    difference: "Difference",
+    notBalanced: "Out of balance",
+    difference: "Off by",
     equals: "equals",
     plus: "plus",
     notBalancedBody:
-      "These figures should always agree. Do not rely on this report; try reloading or contact support.",
+      "Don't rely on this report until it balances. Reload it to read the figures again.",
   },
   actions: {
     print: "Print or save as PDF",
@@ -169,16 +172,21 @@ export const reportsMessages = {
   states: {
     loading: (what: string) => `Loading ${what}…`,
     updating: "Updating the report for the new dates…",
-    failedTitle: "The report could not be loaded",
-    failedBody: "Your books have not been changed. Try again.",
+    /** A failed read changes nothing, and the button says what to do, so the title is all that is said. */
+    failedTitle: "The report didn't load",
+    failedBody: "",
     retry: "Try again",
-    noBookTitle: "No book connected",
-    noBookBody: "Set up a book to see its reports.",
+    noBookTitle: "Set up your business first",
+    noBookBody: "Add your business to see its reports.",
     noBookAction: "Go to Home",
-    calendarTitle: "Those dates are outside the book's fiscal calendar",
-    staleTitle: "The book has changed",
-    staleBody: "This report is older than the book. Read it again to see the current figures.",
-    reread: "Read the report again",
+    calendarTitle: "Those dates are outside your books",
+    calendarBody: (first: string, last: string) =>
+      `Your books run from ${first} to ${last}. Choose dates in that range.`,
+    calendarChoose: "Choose dates your books cover.",
+    staleTitle: "Your books changed after this report opened.",
+    reread: "Refresh",
+    /** The way to read a report again whose figures disagree with themselves. */
+    reload: "Reload",
     uncertainTitle: "The report may be out of date",
   },
   warningTitles: {
@@ -199,7 +207,9 @@ export const reportsMessages = {
     endOfPeriod: "Cash at the end of the period",
     netChange: "Net change in cash",
     tiesToBalanceSheet: "Equals the cash on the balance sheet",
-    unavailableTitle: "The cash flow cannot be shown yet",
+    unavailableTitle: "No account counts as cash yet",
+    unavailableBody: "Mark your bank accounts as cash to see this report.",
+    markCash: "Mark bank accounts",
     tagAccounts: "Tag accounts",
     notClassifiedFlag: "Needs a tag",
     adjustments: "Adjustments for non-cash items",
@@ -246,6 +256,6 @@ export const reportsMessages = {
       "Starts each fiscal year at zero: earnings of earlier years are in retained earnings.",
     position: (from: number, to: number, total: number) =>
       `Showing ${from} to ${to} of ${total} transactions.`,
-    none: "No postings in these dates.",
+    none: "Nothing was recorded in these dates.",
   },
 };

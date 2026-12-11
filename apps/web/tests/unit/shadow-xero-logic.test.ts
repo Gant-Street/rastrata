@@ -142,7 +142,7 @@ test("what to create for an account nothing resembles is said in words, and only
   });
   const [first, second] = accountViews(preview([unmatched, matched]), {});
   expect(first?.suggestion).toBe(
-    "Nothing in your book resembles it. Create an income account like Other income, then choose it here.",
+    "Nothing in your books resembles it. Create an income account like Other income, then choose it here.",
   );
   expect(second?.suggestion).toBeNull();
 });

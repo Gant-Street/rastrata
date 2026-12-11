@@ -545,7 +545,7 @@ test("a transaction reconciled to a statement is moved with a warning that two m
   const [warning] = plan.results[0].warnings;
   expect(warning.code).toBe("cleared_posting_corrected");
   expect(warning.message).toContain("Mar 31, 2026");
-  expect(warning.message).toContain("two more items to reconcile on the next statement");
+  expect(warning.message).toContain("adds two lines to check on your next statement");
   const done = await act(f, "inbox.recategorize", { itemIds: [id], accountId: "3000" });
   expect(done.results[0]).toMatchObject({ outcome: "applied" });
   expect(done.results[0].warnings[0].code).toBe("cleared_posting_corrected");

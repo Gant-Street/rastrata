@@ -18,9 +18,49 @@ async function box(locator: import("@playwright/test").Locator) {
 const category = (row: import("@playwright/test").Locator) =>
   row.locator(".rt-inbox-col-category").getByRole("combobox");
 
+test("For review narrows by money in or out, an amount, a suggestion and a period", async ({
+  page,
+}) => {
+  await page.goto(story("default"));
+  await expect(rows(page).first()).toBeVisible();
+  const all = await rows(page).count();
+  await page.getByRole("button", { name: /^Filter/ }).click();
+  const fold = page.locator(".rt-inbox-filter-more");
+  // The dates are one field with ready-made periods, as on All transactions; every date to start.
+  await expect(fold.getByRole("combobox", { name: "Dates" })).toHaveText(/All dates/);
+  await fold.getByRole("combobox", { name: "Money in or out" }).click();
+  await page.getByRole("option", { name: "Money out", exact: true }).click();
+  for (const row of await rows(page).all()) {
+    await expect(row.locator(".rt-inbox-col-received")).toHaveText("");
+  }
+  // An amount bound is read exactly when the field is left; what is not an amount says so.
+  const from = fold.getByRole("textbox", { name: "Amount from" });
+  await from.fill("fifty");
+  await from.press("Tab");
+  await expect(fold.getByText("Type an amount, like 50.00.")).toBeVisible();
+  await from.fill("1,000");
+  await from.press("Enter");
+  await expect(from).toHaveValue("1,000.00");
+  await expect(fold.getByText("Type an amount, like 50.00.")).toHaveCount(0);
+  await expect.poll(() => rows(page).count()).toBeLessThan(all);
+  await from.fill("");
+  await from.press("Enter");
+  await fold.getByRole("combobox", { name: "Category" }).click();
+  await page.getByRole("option", { name: "Needs a category" }).click();
+  // What needs a category has no suggestion to accept.
+  await expect(page.getByRole("region", { name: "From your rules and matches" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Filter, 2 on" })).toBeVisible();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(rows(page)).toHaveCount(all);
+});
+
 test("a payout says how many transactions it books and can show just those", async ({ page }) => {
   await page.goto(story("payout-and-its-lines"));
-  await expect(page.getByText(/Books 4 transactions\./)).toBeVisible();
+  await expect(
+    page.getByText(
+      /This payout includes 4 transactions\. Book the payout and they are booked with it\./,
+    ),
+  ).toBeVisible();
   await expect(rows(page)).toHaveCount(8);
 
   await page.getByRole("button", { name: "Show the transactions it books" }).click();
@@ -41,11 +81,7 @@ test("a covered transaction says it follows its payout and offers nothing of its
   page,
 }) => {
   await page.goto(story("covered-line"));
-  await expect(
-    page.getByText(
-      "This transaction is booked together with its payout. Decide the payout and this follows it.",
-    ),
-  ).toBeVisible();
+  await expect(page.getByText("This transaction is booked with its payout.")).toBeVisible();
   // Its own pane has no decision to make, and its row has no button.
   await expect(
     pane(page).getByRole("button", { name: /^(Accept|Categorize|Exclude)/ }),
@@ -246,7 +282,7 @@ test("the whole reason is in the pane, with the rule it came from, and the row h
   await expect(pane(page)).toContainText("14 earlier transactions");
 });
 
-test("Accept is on the row and says what it did; a row with no suggestion needs a category first; the bar accepts every suggestion", async ({
+test("Accept is on the row and says what it did; a row with no suggestion needs a category first; the bar accepts what rules and matches decided", async ({
   page,
 }) => {
   await page.goto(story("default"));
@@ -266,10 +302,17 @@ test("Accept is on the row and says what it did; a row with no suggestion needs 
   await expect(accept).toBeEnabled();
   await accept.click();
   await expect(note(page)).toContainText("Posted the transactions");
-  // One button above the list acts on every suggestion, and says how many.
-  const bar = page.getByRole("region", { name: "Accept 6 suggested" });
-  await expect(bar).toContainText("6 have a suggested category.");
-  await bar.getByRole("button", { name: "Accept 6 suggested" }).click();
+  // One button above the list acts on every suggestion a rule or a match made, and says how many: the
+  // guess learned from history (Sweetgreen) is not counted, and keeps its own Accept on its row.
+  const bar = page.getByRole("region", { name: "From your rules and matches" });
+  await expect(bar).toContainText("5 come from your rules or match your books.");
+  await expect(
+    rows(page)
+      .filter({ hasText: "SWEETGREEN" })
+      .first()
+      .getByRole("button", { name: /^Accept SWEETGREEN/ }),
+  ).toBeEnabled();
+  await bar.getByRole("button", { name: "Accept 5", exact: true }).click();
   await expect(note(page)).toContainText("Posted the transactions");
 });
 

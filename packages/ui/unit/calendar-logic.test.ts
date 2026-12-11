@@ -182,16 +182,21 @@ test("the calendar warns a month before it runs out and says when it has", () =>
 test("words name months and pluralise, and never print a bare 1 periods", () => {
   expect(monthName(1)).toBe("January");
   expect(monthName(10)).toBe("October");
-  expect(words.progress(1, 1)).toBe("1 of 1 period closed");
-  expect(words.progress(5, 12)).toBe("5 of 12 periods closed");
+  expect(words.progress(1, 1)).toBe("1 of 1 month closed");
+  expect(words.progress(5, 12)).toBe("5 of 12 months closed");
+  expect(words.progress(1, 4, "quarter")).toBe("1 of 4 quarters closed");
+  // The year's dates are said once, with how far it is closed.
+  expect(words.yearLine("2026-01-01", "2026-12-31", 0, 12)).toBe(
+    "Jan 1 to Dec 31, 2026. 0 of 12 months closed.",
+  );
   // January is what everyone expects, so nothing is said of it; another month is named.
   expect(words.yearStarts(1)).toBe("");
   expect(words.yearStarts(10)).toContain("October");
-  expect(words.supersedesTitle(1)).toContain("close of 1 later period");
-  expect(words.supersedesTitle(2)).toContain("closes of 2 later periods");
-  expect(words.coverage("2026-01-01", "2026-12-31")).toMatch(/^Covers .*2026\.$/);
-  expect(words.coverage("2026-01-01", "2026-12-31")).not.toContain("fiscal year");
-  // The calendar grows itself: the one sentence after the coverage says so, and nothing offers to extend it.
-  expect(words.grows).toBe("Later years are added as your entries need them.");
+  // Reopening names the later months that will need closing again.
+  expect(words.supersedesTitle(["April 2028"])).toBe("April 2028 will need closing again");
+  expect(words.supersedesTitle(["April 2028", "May 2028", "June 2028"])).toBe(
+    "April 2028, May 2028 and June 2028 will need closing again",
+  );
+  // The calendar grows itself: nothing offers to extend it.
   expect(Object.keys(words).some((key) => /extend/i.test(key))).toBe(false);
 });

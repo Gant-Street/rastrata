@@ -36,8 +36,8 @@ const Frame = (props: { children: JSX.Element }) => (
 const splitExample: RuleSplitPreview = {
   total: "120.00",
   parts: [
-    { account: "6300 · Meals", amount: "72.00" },
-    { account: "6900 · Personal (owner draw)", amount: "48.00" },
+    { account: "6300 Meals", amount: "72.00" },
+    { account: "6900 Personal (owner draw)", amount: "48.00" },
   ],
 };
 
@@ -50,8 +50,11 @@ function Editor(props: {
   summary?: readonly FormError[];
   preview?: RulePreviewState;
   split?: RuleSplitPreview | null;
+  left?: string;
   saving?: boolean;
   locked?: boolean;
+  title?: string;
+  retired?: boolean;
   banner?: JSX.Element;
   narrationExample?: string;
   tryResult?: RuleTryResult | null;
@@ -69,6 +72,7 @@ function Editor(props: {
   return (
     <RuleForm
       mode={props.mode ?? "new"}
+      title={props.title}
       draft={draft()}
       onChange={setDraft}
       errors={props.errors ?? {}}
@@ -77,47 +81,64 @@ function Editor(props: {
       accounts={expenseAccounts}
       transferAccounts={transferAccounts}
       lineAccounts={lineAccounts}
-      split={{ amount: amount(), onAmount: setAmount, preview: props.split ?? null }}
+      split={{
+        amount: amount(),
+        onAmount: setAmount,
+        preview: props.split ?? null,
+        left: props.left,
+      }}
       narrationExample={props.narrationExample}
+      catches={
+        (props.preview ?? "ready") === "ready"
+          ? words.previewCatches(
+              previewReady.inbox.matched,
+              previewReady.history.matched,
+              previewReady.days,
+            )
+          : undefined
+      }
       banner={props.banner}
       saving={props.saving}
       locked={props.locked}
       cancelHref="/rules"
       onSubmit={() => {}}
-      onDelete={props.mode === "edit" ? () => {} : undefined}
+      onDelete={props.mode === "edit" && !props.retired ? () => {} : undefined}
       aside={
-        <Tabs
-          label={words.asideTabs}
-          defaultValue={props.tryOpen ? "try" : "matches"}
-          items={[
-            {
-              value: "matches",
-              label: words.matchesTab,
-              content: (
-                <RulePreview
-                  state={props.preview ?? "ready"}
-                  data={previewReady}
-                  days={days()}
-                  dayChoices={[30, 90, 180, 365]}
-                  onDays={setDays}
-                />
-              ),
-            },
-            {
-              value: "try",
-              label: words.tryTab,
-              content: (
-                <RuleTryLine
-                  values={values()}
-                  onChange={setValues}
-                  accounts={lineAccounts}
-                  onRun={() => {}}
-                  result={props.tryResult ?? null}
-                />
-              ),
-            },
-          ]}
-        />
+        // A deleted rule has nothing to check, as in the app.
+        props.retired ? undefined : (
+          <Tabs
+            label={words.asideTabs}
+            defaultValue={props.tryOpen ? "try" : "matches"}
+            items={[
+              {
+                value: "matches",
+                label: words.matchesTab,
+                content: (
+                  <RulePreview
+                    state={props.preview ?? "ready"}
+                    data={previewReady}
+                    days={days()}
+                    dayChoices={[30, 90, 180, 365]}
+                    onDays={setDays}
+                  />
+                ),
+              },
+              {
+                value: "try",
+                label: words.tryTab,
+                content: (
+                  <RuleTryLine
+                    values={values()}
+                    onChange={setValues}
+                    accounts={lineAccounts}
+                    onRun={() => {}}
+                    result={props.tryResult ?? null}
+                  />
+                ),
+              },
+            ]}
+          />
+        )
       }
     />
   );
@@ -135,7 +156,7 @@ type Story = StoryObj<typeof meta>;
 export const NewRule: Story = {
   render: () => (
     <Frame>
-      <Editor initial={blankRuleDraft} preview="incomplete" />
+      <Editor initial={blankRuleDraft} preview="idle" />
     </Frame>
   ),
 };
@@ -155,8 +176,8 @@ export const Categorize: Story = {
           held: ["description contains “github”", "direction is out"],
           missed: [],
           wouldBook: [
-            { account: "1010 · Checking", amount: "-21.00" },
-            { account: "6100 · Software", amount: "21.00" },
+            { account: "1010 Checking", amount: "-21.00" },
+            { account: "6100 Software", amount: "21.00" },
           ],
           kind: "booking it to an account",
           narration: "Software: GitHub",
@@ -194,19 +215,15 @@ export const SplitThatDoesNotAddUp: Story = {
         }}
         errors={{
           "action.allocations":
-            "The percentages add up to 90.00; they must total 100.00, or one part must take the rest",
+            "The parts add up to 90%. Make them 100%, or let one part take the rest.",
         }}
         summary={[
           {
             id: "rule-action-allocations",
-            message:
-              "The percentages add up to 90.00; they must total 100.00, or one part must take the rest",
+            message: "The parts add up to 90%. Make them 100%, or let one part take the rest.",
           },
         ]}
-        split={{
-          problem:
-            "The percentages add up to 90.00; they must total 100.00, or one part must take the rest",
-        }}
+        left="10"
       />
     </Frame>
   ),
@@ -315,12 +332,14 @@ export const Retired: Story = {
   render: () => (
     <Frame>
       <Editor
-        initial={githubDraft}
+        initial={() => ({ ...githubDraft(), enabled: false })}
+        title={githubDraft().name}
         mode="edit"
         locked
+        retired
         banner={
-          <Notice title="This rule has been deleted" tone="review" role="status">
-            <p>It no longer suggests anything and cannot be edited.</p>
+          <Notice title={words.deletedTitle} tone="calm" role="status">
+            <p>{words.deletedBody}</p>
           </Notice>
         }
       />
@@ -365,6 +384,29 @@ export const LimitedToAnAccount: Story = {
       <Editor
         initial={() => ({ ...githubDraft(), scope: "some", accountIds: ["acct-1010"] })}
         errors={{ accountIds: "Limit a rule to at most 50 accounts, or leave it for all" }}
+      />
+    </Frame>
+  ),
+};
+
+/** A rule saved with a condition on the account that could not move to where the rule applies (it is
+ * one of two ways to match): it is shown as it reads, and can be removed but not changed. */
+export const KeptAccountCondition: Story = {
+  render: () => (
+    <Frame>
+      <Editor
+        mode="edit"
+        initial={() => ({
+          ...githubDraft(),
+          name: "Cloud bills",
+          note: "",
+          match: "any",
+          conditions: [
+            { ...blankRuleCondition("description"), op: "contains", value: "aws" },
+            { ...blankRuleCondition("account"), op: "is", value: "acct-2100" },
+          ],
+          action: { ...githubDraft().action, accountId: "acct-6200", narration: "" },
+        })}
       />
     </Frame>
   ),

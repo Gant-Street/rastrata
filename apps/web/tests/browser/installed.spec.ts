@@ -110,7 +110,7 @@ const ROUTES = [
   "/reconcile/not-a-reconciliation",
   "/cutover",
   "/opening",
-  // Settings: the hub (Business, Members, Connections, Bring in your books) and the pages that sit in it. (Members says it is not here: the installed service has no accounts.)
+  // Settings: the hub (Business, Members, Banks and cards, Stripe, Import) and the pages that sit in it. (Members opens Settings: the installed service has no accounts.)
   "/settings",
   "/settings/accounting",
   "/settings/members",
@@ -141,14 +141,14 @@ const ROUTES = [
 ];
 
 /** Opens every route and says which did not open as a screen: a bad status, the app's own error page
- * ("Unable to open this page"), or no main region. */
+ * ("This page did not load"), or no main region. */
 async function brokenScreens(page: import("@playwright/test").Page): Promise<string[]> {
   const failed: string[] = [];
   for (const route of ROUTES) {
     const response = await page.goto(`${base}${route}`);
     if (response?.status() !== 200) failed.push(`${route}: status ${response?.status()}`);
     await page.waitForLoadState("networkidle");
-    if (await page.getByRole("alert").filter({ hasText: "Unable to open this page" }).count())
+    if (await page.getByRole("alert").filter({ hasText: "This page did not load" }).count())
       failed.push(`${route}: the app could not open it`);
     else if (!(await page.locator("main").count())) failed.push(`${route}: no main region`);
   }
@@ -231,7 +231,7 @@ async function accountMenu(page: Page) {
 test("the account menu says the owner lock is on", async ({ page }) => {
   await page.goto(`${base}/`);
   const menu = await accountMenu(page);
-  await expect(menu).toContainText("The owner lock is on");
+  await expect(menu).toContainText("Only the owner can open it.");
   await expect(menu).not.toContainText("Authentication is not configured");
 });
 
@@ -256,7 +256,7 @@ test("a banner at the top says the service is reading the books, and goes when i
   await expect(banner).toContainText("Reading your books, about 40 seconds");
   now = "ready";
   await expect(banner).toHaveCount(0, { timeout: 10_000 });
-  await expect(await accountMenu(page)).toContainText("The owner lock is on");
+  await expect(await accountMenu(page)).toContainText("Only the owner can open it.");
   // A service that could not read them says so, and where to look.
   now = "failed";
   await page.reload();

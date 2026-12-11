@@ -12,8 +12,7 @@ export const words = {
     worksheet: "Your books arranged by the lines of your return, for whoever prepares it.",
     vendors: "Who was paid how much from the accounts that hold contractor payments.",
     sales: "What your books recorded as sales tax, by period.",
-    export:
-      "Statements, tax worksheet, 1099s, sales tax, full ledger, reconciliations, and an adjusting-entries template in one zip.",
+    export: "One zip with what your accountant asks for at year end.",
   },
 
   // The year and shared tax navigation
@@ -22,12 +21,12 @@ export const words = {
   tabWorksheet: "Worksheet",
   tabVendors: "1099 vendors",
   tabSales: "Sales tax",
-  tabExport: "Export & CPA",
+  tabExport: "For your accountant",
   /** Each tool is a page of its own under Reports, named as the list of reports names it. */
   pageWorksheet: "Tax worksheet",
   pageVendors: "1099 vendors",
   pageSales: "Sales tax",
-  pageExport: "Export for your CPA",
+  pageExport: "For your accountant",
   /** The one menu of downloads in the row of choices. */
   exportMenu: "Export",
   backToReports: "Reports",
@@ -35,9 +34,8 @@ export const words = {
   failed: "This could not be read.",
   retry: "Try again",
   noBook: "No book is connected.",
-  noBookTitle: "No book connected",
-  noBookBody:
-    "Set up a book first. The tax tools read a book's accounts, tags and postings, so there is nothing for them to work from until one exists.",
+  noBookTitle: "Set up your business first",
+  noBookBody: "Add your business, and its tax figures show up here.",
   noBookLink: "Go to Home",
   /** A year the books do not cover is a fact about the books, said in one sentence with one way forward. */
   calendarStarts: (year: number) => `Your books start in ${year}.`,
@@ -192,12 +190,12 @@ export const words = {
   packStale: "The books have changed since this was built. Download it again.",
   packSaved: (name: string) => `Saved ${name}.`,
   packFailed: "The pack could not be built.",
-  cpaPacketDownload: "Download CPA packet (zip)",
-  cpaPacketBuilding: "Building CPA packet…",
-  cpaPacketFailed: "The CPA packet could not be built.",
+  cpaPacketDownload: "Download the zip",
+  cpaPacketBuilding: "Building the zip…",
+  cpaPacketFailed: "The zip could not be built.",
   otherExports: "Other exports",
-  exportYearEnd: "Year-end summary pack (zip)",
-  exportAccountant: "Accountant workpapers pack (zip)",
+  exportYearEnd: "Year-end summary only (zip)",
+  exportAccountant: "Workpapers only (zip)",
   exportTemplate: "Adjusting entries template (CSV)",
   exportFilesTitle: (name: string) => `In ${name}`,
 
@@ -256,8 +254,15 @@ export const words = {
   payeeDates: "Dates",
   payeeAmbiguous: "Matches more than one vendor, so it is given to none",
   payeeMakeVendor: (payee: string) => `Add a vendor: ${payee}`,
-  totalsLine: (counted: string, card: string, other: string) =>
-    `In the marked accounts, counted ${counted}. By card or payment app ${card}, which the processor reports. Other ${other}.`,
+  /** What the marked accounts paid, said once under the list; an amount that is nothing is not said. */
+  totalsLine: (counted: string, card: string | null, other: string | null) =>
+    [
+      `Counted ${counted}.`,
+      card ? `Card and app payments of ${card} are reported by the processor.` : "",
+      other ? `Other payments of ${other} are left out.` : "",
+    ]
+      .filter(Boolean)
+      .join(" "),
   exportVendors: "Vendor list (CSV)",
   exportPayments: "Payments (CSV)",
 
@@ -265,9 +270,8 @@ export const words = {
   formVendorNew: "Add a vendor",
   formVendorEdit: "Edit a vendor",
   formName: "Name",
-  formPayees: "Payee texts",
-  formPayeesHint:
-    "Words that appear whole and in order in a bank transaction's name or description, one per line: jane doe. At least three characters each.",
+  formPayees: "Bank names",
+  formPayeesHint: "One per line, as it shows on your statement.",
   formReporting: "Does it need a 1099?",
   formReason: "Why not",
   formW9: "W-9",
@@ -302,7 +306,7 @@ export const words = {
   formUncertain: "We could not confirm whether this vendor saved. Save again to check.",
   formFailed: "The vendor could not be saved. Nothing was changed.",
   formNameRequired: "Give the vendor a name.",
-  formPayeeShort: "Each payee text needs at least three characters.",
+  formPayeeShort: "Each bank name needs at least three characters.",
   formReasonRequired: "Say why it does not need a 1099.",
   formW9OnBad: "Enter a valid date, or leave it empty.",
   formDialogClose: "Close",
@@ -347,6 +351,8 @@ export const words = {
   salesCandidates: "Could be your sales tax account",
   chooseSalesAccount: "Choose your sales tax account",
   salesCandidateSuggested: "Its name says sales tax",
+  /** The way to the entries behind a period where Stripe and the account differ. */
+  salesOpenPeriod: (period: string) => `Open ${period} in the account`,
   salesStripeSummary: (payouts: number) =>
     payouts === 1
       ? "1 Stripe payout booked in the range."
@@ -363,10 +369,12 @@ export const words = {
   salesAccounts: "The account",
 
   // The accountant's adjusting entries coming back
-  accountantBringTitle: "Import CPA adjusting entries",
+  accountantBringTitle: "Import adjusting entries",
   fileLabel: "Adjusting entries file (CSV)",
   fileHint:
-    "One row for each line of an entry. Columns: Entry, Date, Narration, Account, Debit, Credit.",
+    "One row for each line of an entry, with account codes from your chart of accounts. The sample file shows the columns and how to write each date.",
+  /** The empty file with its columns, beside the button that chooses one. */
+  fileSample: "Download a sample file",
   fileChoose: "Choose a file",
   fileCheck: "Check the file",
   fileChecking: "Checking the file…",
@@ -381,8 +389,7 @@ export const words = {
   previewInvalid: (count: number) => `${count} with a problem`,
   previewNothingNew:
     "Everything in this file was imported before, so there is nothing new to import.",
-  previewBlocked:
-    "Nothing can be imported until every problem is fixed: an accountant's entries are a set, and half a set can be worse than none.",
+  previewBlocked: "Fix these rows to import. We import all the entries or none.",
   statusNew: "New",
   statusAlready: "Already imported",
   statusConflict: "In conflict",

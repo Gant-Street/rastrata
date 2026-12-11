@@ -65,7 +65,7 @@ export const AccrualOctoberStart: Story = {
   },
 };
 
-/** The summary and Create book; the chart is folded under its heading, for whoever wants to look, as a list
+/** The summary and Set up my books; the chart is folded under its heading, for whoever wants to look, as a list
  * with each account's tax line and nothing to edit. The summary says when the books start. */
 export const ReviewAndCreate: Story = {
   args: { initialStep: 3, initial: { ...named, addOns: ["online-business"] } },
@@ -75,7 +75,7 @@ export const ReviewAccrualBook: Story = {
   args: { initialStep: 3, initial: { ...named, basis: "accrual" } },
 };
 
-/** The chart is still being built: the step says so and Create book waits. */
+/** The chart is still being built: the step says so and Set up my books waits. */
 export const BuildingTheChart: Story = {
   args: { initialStep: 3, initial: named, loadChart: () => new Promise(() => {}) },
 };

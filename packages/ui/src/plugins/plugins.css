@@ -75,8 +75,9 @@
   box-shadow: var(--rt-shadow-inset);
   color: var(--rt-text);
   font: 400 0.8125rem / 1.45 var(--rt-mono);
-  overflow-x: auto;
-  white-space: nowrap;
+  /* The command wraps inside its field on a phone, so none of it is cut off. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 /* Installed plugin sheet: elevated paper with one 2px rule over the block; orange when it needs you. */

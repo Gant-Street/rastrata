@@ -14,6 +14,7 @@ import { Button, buttonAttrs } from "../button";
 import type { LoadEvidence } from "../accounting/evidence-display";
 import type { UploadedEvidenceReceipt } from "../accounting/entry-notes";
 import { Dialog } from "../dialog";
+import type { FiscalCalendar } from "../kit/date-range";
 import { FilterFold } from "../kit/filter-fold";
 import { browserKeeps, UiLink } from "../kit/link";
 import { Notice } from "../notice";
@@ -29,7 +30,13 @@ import {
   InboxSelectionBar,
   InboxUncertain,
 } from "./bulk";
-import { categoryOf, hasCategoryField, nameOfAccount, suggestedCategory } from "./category";
+import {
+  categoryOf,
+  fromRuleOrMatch,
+  hasCategoryField,
+  nameOfAccount,
+  suggestedCategory,
+} from "./category";
 import { type CategorizeChoice, InboxDetail, type InboxLinks } from "./detail";
 import {
   CategorizeDialog,
@@ -108,6 +115,9 @@ export function InboxWorkspace(props: {
   onTab: (tab: InboxTab) => void;
   filters: InboxFilterState;
   onFilters: (patch: Partial<InboxFilterState>) => void;
+  /** The book's fiscal calendar and today, for the periods of the date filter. Without it the filter is
+   * From and To. */
+  calendar?: FiscalCalendar | undefined;
   /** The accounts that have transactions, for the one select the list can be narrowed with. It shows
    * only when there is more than one (or when the list is already narrowed to an account). */
   accountChoices: readonly AccountChoiceItem[];
@@ -202,6 +212,8 @@ export function InboxWorkspace(props: {
   /** The category chosen on a row and not accepted yet, by the transaction's id. */
   const [choices, setChoices] = createSignal<ReadonlyMap<string, string>>(new Map());
   let searchInput: HTMLInputElement | undefined;
+  /** The list's own keys, for a key pressed while the keyboard is outside the list. */
+  let listKeys: ((event: KeyboardEvent) => boolean) | undefined;
   let heading: HTMLHeadingElement | undefined;
   let root: HTMLDivElement | undefined;
 
@@ -270,7 +282,7 @@ export function InboxWorkspace(props: {
     const source = props.sources.find(
       (entry) => entry.provider === item.line.provider && entry.accountKey === item.line.accountKey,
     );
-    return source ? sourceLabel(source) : item.line.accountKey;
+    return source ? sourceLabel(source) : sourceName(item.line).text;
   };
   const pendingAccountLabel = (item: InboxPendingView): string => {
     const name = accountName(item.ledgerAccountId);
@@ -278,7 +290,7 @@ export function InboxWorkspace(props: {
     const source = props.sources.find(
       (entry) => entry.provider === item.provider && entry.accountKey === item.accountKey,
     );
-    return source ? sourceLabel(source) : item.accountKey;
+    return source ? sourceLabel(source) : sourceName(item).text;
   };
   const categoryFor = (item: InboxItemView) =>
     categoryOf(item, (id) => nameOfAccount(props.accounts, id));
@@ -363,11 +375,16 @@ export function InboxWorkspace(props: {
     const chosen = overridesOf(mine);
     props.actions.accept(what, undefined, chosen.size > 0 ? { chosen } : undefined);
   };
-  /** "Accept N suggested": every suggestion in the list as it is filtered. One whose category was
-   * changed on its row is booked with the row's. */
+  /** "Accept N": every suggestion from a rule or a match in the list as it is filtered. A guess waits
+   * for its own row. One whose category was changed on its row is booked with the row's. */
   const acceptSuggested = () => {
     const chosen = overridesOf(
-      props.items.filter((item) => item.status === "proposed" && item.suggestion !== undefined),
+      props.items.filter(
+        (item) =>
+          item.status === "proposed" &&
+          item.suggestion !== undefined &&
+          fromRuleOrMatch(item.suggestion),
+      ),
     );
     props.actions.accept({ kind: "matching", count: props.suggestions }, undefined, {
       suggestionsOnly: true,
@@ -544,6 +561,13 @@ export function InboxWorkspace(props: {
     if (event.key === "/" && free && !event.defaultPrevented) {
       event.preventDefault();
       searchInput?.focus();
+    } else if (
+      free &&
+      !event.defaultPrevented &&
+      /^[jkxace]$/i.test(event.key) &&
+      listKeys?.(event)
+    ) {
+      event.preventDefault();
     } else if (event.key === "?" && free && !event.defaultPrevented) {
       event.preventDefault();
       setShortcutsOpen(true);
@@ -692,6 +716,8 @@ export function InboxWorkspace(props: {
             <InboxFilterPanel
               filters={props.filters}
               sources={props.sources}
+              calendar={props.calendar}
+              suggestions={props.tab === "review"}
               sourceLabel={sourceLabel}
               onChange={props.onFilters}
               onSourceSettings={(source) => {
@@ -792,6 +818,9 @@ export function InboxWorkspace(props: {
             onToggle={props.onToggle}
             onAction={onRowAction}
             onRetry={props.onRetry}
+            keys={(press) => {
+              listKeys = press;
+            }}
             empty={
               <InboxEmpty
                 tab={props.tab}

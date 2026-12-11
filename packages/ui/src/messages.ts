@@ -31,9 +31,13 @@ export const defaultMessages = {
     label: "Account",
     placeholder: "Search by name or code",
     show: "Show accounts",
-    unavailable: (_id?: string) => "Unavailable account. Choose a replacement account.",
+    /** A saved choice whose account is no longer offered (closed or removed), named when the screen knows it. */
+    unavailable: (name?: string) =>
+      `${name ? name : "This account"} is no longer in your chart of accounts. Choose another one.`,
     loading: "Loading accounts…",
-    loadError: "Accounts could not be loaded. Try again.",
+    /** Under the box when the accounts could not be read; the open list offers Try again. */
+    loadError: "Your accounts didn't load.",
+    retry: "Try again",
     noMatch: "No matching accounts. Try another name or code.",
     // The kit's picker (kit/account-picker.tsx) adds these.
     none: "There are no accounts yet.",
@@ -43,6 +47,8 @@ export const defaultMessages = {
     /** Nothing matches, where the entry under the words adds what was typed. */
     noMatchNamed: (typed: string) => `No account called "${typed}".`,
     closed: "Closed account",
+    /** Where an account sits in the chart, under its name in the list: "In Operating expenses, International". */
+    inPath: (path: string) => `In ${path}`,
     /** The heading each kind of account is listed under. */
     headings: {
       asset: "Assets",

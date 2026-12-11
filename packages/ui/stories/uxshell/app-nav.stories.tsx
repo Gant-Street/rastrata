@@ -31,8 +31,9 @@ export const NewOpen: Story = {
 };
 /** With no actions at all there is no button. */
 export const NoActions: Story = { args: { current: "/", name: "Willow Lane Studio", actions: [] } };
-/** On a phone (56rem or narrower) the bar is one Menu button holding Search, every place and "+ New"
- * (resize the window to see it; it is open here so the list can be read). */
+/** On a phone (56rem or narrower) the bar is one Menu button holding the business's whole name, Search,
+ * every place and "+ New", each new thing with its plus; the button says how many wait for review (resize
+ * the window to see it; it is open here so the list can be read). */
 export const PhoneMenuOpen: Story = {
   args: { current: "/reconcile", name: "Willow Lane Studio", defaultOpen: "menu", reviewCount: 8 },
 };
@@ -44,5 +45,6 @@ export const LongBookName: Story = {
     reviewCount: 128,
   },
 };
-/** Before a book exists the header is only the wordmark and the account menu. */
+/** Before a book exists the header is the wordmark, Help (which opens on setting up the books) and the
+ * account menu. */
 export const BeforeABook: Story = { args: { current: "/", withoutNav: true } };

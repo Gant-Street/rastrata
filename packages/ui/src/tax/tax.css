@@ -136,6 +136,7 @@
 
 .rt-tax-checklist-title {
   margin: 0;
+  font-size: 1rem;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
@@ -418,6 +419,8 @@
 
 /* The button that opens the accounts behind a line looks like a link and acts like a disclosure. */
 .rt-tax-toggle,
+/* A row's name that opens it is read as text, ink and plain, and shown to be a link by the pointer or the
+   keyboard being on it, like every other row name that is a link (base.css). */
 .rt-tax-linkbutton {
   padding: 0;
   border: 0;
@@ -425,10 +428,22 @@
   font: inherit;
   font-size: 0.8125rem;
   font-weight: 700;
-  color: var(--rt-accent);
-  text-decoration: underline;
-  text-underline-offset: 0.18em;
+  color: inherit;
+  text-decoration: none;
   cursor: pointer;
+}
+
+.rt-theme .rt-tax-payeelink {
+  color: inherit;
+  text-decoration: none;
+}
+
+.rt-tax-linkbutton:is(:hover, :focus-visible),
+.rt-theme .rt-tax-payeelink:is(:hover, :focus-visible) {
+  color: var(--rt-accent-hover);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
 }
 
 .rt-tax-linkbutton {
@@ -522,6 +537,14 @@
   min-width: 0;
   padding-top: var(--rt-space-4);
   border-top: var(--rt-rule);
+}
+
+/* A section's heading inside the page is a step under the page's title, the size of the worksheet's. */
+.rt-tax-pack > h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 .rt-tax-pack > p,

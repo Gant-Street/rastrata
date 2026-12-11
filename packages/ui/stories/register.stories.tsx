@@ -7,6 +7,7 @@ import {
   type RegisterEntry,
   UiProvider,
 } from "../src";
+import { Pager } from "../src/pager";
 import { Catalog } from "./catalog";
 import { accounts } from "./accounts";
 import { registerEntries } from "./register-data";
@@ -38,7 +39,7 @@ function Register(props: {
           description: "Changes stay in this preview; reloading clears them.",
           savedMessage: "Draft saved in this preview.",
         }}
-        newEntryHref="?id=patterns-journal--review&viewMode=story"
+        newEntryHref="?id=lanes-uxaccounting-new-entry--empty&viewMode=story"
         footnote="Search, sort, filter, inspect entries, and change pages. All actions stay in this preview."
         onRetry={() => setState("ready")}
         onReviewSelected={(ids) => setReviewed(`Selected: ${ids.join(", ")}. No entries changed.`)}
@@ -183,6 +184,8 @@ export const RightToLeft: Story = {
             savedMessage: "Saved.",
           }}
         />
+        {/* Three entries fit one page, which has no pager; a longer list's arrows flip with the page too. */}
+        <Pager count={12} page={2} pageSize={4} onPageChange={() => undefined} />
       </Catalog>
     </UiProvider>
   ),

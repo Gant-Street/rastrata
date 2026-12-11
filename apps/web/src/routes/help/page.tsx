@@ -26,7 +26,19 @@ const words = {
   failedTitle: "This topic could not be opened",
   failedBody: "Nothing was changed. Try again in a moment.",
   retry: "Try again",
+  contents: "On this page",
 };
+
+/** The headings a topic is cut into, read from its text: the list beside it on a wide screen. */
+const headingsOf = (document: HelpDocument): { id: string; text: string }[] =>
+  document.blocks.flatMap((block) => {
+    if (block.kind !== "prose") return [];
+    const parsed = new DOMParser().parseFromString(block.html, "text/html");
+    return [...parsed.querySelectorAll("h2[id]")].map((heading) => ({
+      id: heading.id,
+      text: heading.textContent?.trim() ?? "",
+    }));
+  });
 
 const link = (props: IndexLinkProps): JSX.Element => <AppLink {...props} />;
 
@@ -42,7 +54,7 @@ export function HelpPage() {
   return (
     <section class="app-help" aria-labelledby="help-title">
       <PageHeader titleId="help-title" title={words.title} />
-      <div class="rt-index-groups">
+      <div class="rt-sheet app-help-list rt-index-groups">
         <For each={groups}>
           {(group) => (
             <section aria-labelledby={`help-${group.id}`}>
@@ -114,7 +126,7 @@ export function HelpTopicPage() {
     ),
   );
   return (
-    <section class="app-help" aria-labelledby="help-title">
+    <section class="app-help app-help-page" aria-labelledby="help-title">
       <Show
         when={topic()}
         fallback={
@@ -146,17 +158,33 @@ export function HelpTopicPage() {
                 }
               >
                 {(document) => (
-                  <article class="rt-prose-page">
-                    <For each={document().blocks}>
-                      {(block) =>
-                        block.kind === "code" ? (
-                          <ProseCode text={block.text} />
-                        ) : (
-                          <Prose html={block.html} onNavigate={go} />
-                        )
-                      }
-                    </For>
-                  </article>
+                  <div class="app-help-topic">
+                    <article class="rt-sheet rt-prose-page app-help-sheet">
+                      <For each={document().blocks}>
+                        {(block) =>
+                          block.kind === "code" ? (
+                            <ProseCode text={block.text} />
+                          ) : (
+                            <Prose html={block.html} onNavigate={go} />
+                          )
+                        }
+                      </For>
+                    </article>
+                    <Show when={headingsOf(document()).length > 1}>
+                      <nav class="app-help-contents" aria-label={words.contents}>
+                        <p class="app-help-contents-title">{words.contents}</p>
+                        <ul>
+                          <For each={headingsOf(document())}>
+                            {(heading) => (
+                              <li>
+                                <a href={`#${heading.id}`}>{heading.text}</a>
+                              </li>
+                            )}
+                          </For>
+                        </ul>
+                      </nav>
+                    </Show>
+                  </div>
                 )}
               </Show>
             </Loading>

@@ -206,8 +206,8 @@ test("when SimpleFIN Bridge says a bank needs the owner, the page says which ban
 
   await page.goto("/");
   const line = page.locator('[data-need="bankfeed"]');
-  await expect(line).toContainText("Your bank connection needs attention.");
-  await line.getByRole("link", { name: /^Fix it/ }).click();
+  await expect(line).toContainText("A bank needs you to sign in again at SimpleFIN Bridge.");
+  await line.getByRole("link", { name: /^See which/ }).click();
   await expect(page).toHaveURL(/\/settings\/bankfeed$/);
 
   // The Bridge recovers; asking again clears it.

@@ -66,7 +66,13 @@ const routes: readonly NavRoute[] = [
 
 const actions: readonly NewAction[] = [
   { id: "spend", label: "Spend money", order: 20, dialog: "spend" },
-  { id: "journal-entry", label: "Journal entry", order: 40, href: "/journal/new" },
+  {
+    id: "journal-entry",
+    label: "Journal entry",
+    searchLabel: "New journal entry",
+    order: 40,
+    href: "/journal/new",
+  },
   {
     id: "reconcile-account",
     label: "Reconcile an account",
@@ -126,6 +132,9 @@ describe("the pages and the actions", () => {
       detail: "Transactions",
       kind: "page",
     });
+    // A page named like its section says the name once.
+    expect(hits.find((hit) => hit.label === "Home")).not.toHaveProperty("detail");
+    expect(hits.find((hit) => hit.label === "Reports")).not.toHaveProperty("detail");
   });
 
   test("a page with no name is not listed, and a named page under another is, after its section's tabs", () => {
@@ -169,6 +178,13 @@ describe("the pages and the actions", () => {
       "reconcile-account",
       "bank-rule",
     ]);
+  });
+
+  test("an action + New names as a thing starts with a verb in Search, and is found by either name", () => {
+    expect(actionHits(actions, "journal")).toEqual([
+      { id: "journal-entry", label: "New journal entry", kind: "action", href: "/journal/new" },
+    ]);
+    expect(actionHits(actions, "new jour").map((hit) => hit.id)).toEqual(["journal-entry"]);
   });
 
   test("an action registered twice is found once", () => {
@@ -515,6 +531,8 @@ describe("book search sources", () => {
       ["item-1", "Stripe payout (1 transaction)", "/inbox?item=item-1"],
       ["item-2", "FIGMA INC", "/inbox?tab=ready&item=item-2"],
     ]);
+    // The date and the signed amount are facts of their own, never joined with a dash.
+    expect(hits[1]).toMatchObject({ detail: "Mar 21, 2026", amount: "-45.00" });
   });
 
   test("accountsSource reads through held memory without forcing a network refresh", async () => {

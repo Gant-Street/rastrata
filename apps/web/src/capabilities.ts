@@ -2,8 +2,8 @@
  * synchronously: the navigation leaves out a page the service cannot back, and a screen does not offer a button that could only fail.
  *
  *  - `accounts`: people sign in with accounts, so a workspace has members (Settings, Members).
- *  - `connections`: the service can keep a bank or Stripe credential for the book (Settings, Connections). One with many books in a process cannot.
- *  - `banks`: an owner can connect a bank in Stripe's window, and its transactions arrive in the Inbox (Settings, Bank accounts). Only a hosted service with accounts whose control plane
+ *  - `connections`: the service can keep a bank or Stripe credential for the book (Settings, Banks and cards through SimpleFIN Bridge, Stripe and Plugins). One with many books in a process cannot.
+ *  - `banks`: an owner can connect a bank in Stripe's window, and its transactions arrive in the Inbox (Settings, Banks and cards). Only a hosted service with accounts whose control plane
  *    has Stripe's keys; the page learns it from the control plane (`GET /auth/config`), not from the service.
  *  - `billing`: the service charges for workspaces: each has a trial and a subscription (Settings, Billing). Only a hosted service with accounts whose control plane has Stripe's keys; the page
  *    learns it from the control plane (`GET /auth/config`), not from the service.
@@ -23,12 +23,18 @@ export interface Capabilities {
   readonly backups: boolean;
 }
 
-/** What a route needs of the service: one of the capabilities, or `stripe`, which is either of the two ways to have Stripe (a credential kept by the service, or the button). */
-export type Need = keyof Capabilities | "stripe";
+/** What a route needs of the service: one of the capabilities; `stripe`, which is either of the two ways to have Stripe (a credential kept by the service, or the button); or
+ * `bankfeed`, a bank read through SimpleFIN Bridge with a credential the service keeps, where it cannot connect one in Stripe's window (`banks`). The two bank pages are both
+ * named Banks and cards, and a service lists the one it has: SimpleFIN only where Financial Connections is not (the ruling of 2026-10-06). */
+export type Need = keyof Capabilities | "stripe" | "bankfeed";
 
 /** Whether the service can give what a route needs. */
 export const has = (capabilities: Capabilities, need: Need): boolean =>
-  need === "stripe" ? capabilities.connections || capabilities.stripeApp : capabilities[need];
+  need === "stripe"
+    ? capabilities.connections || capabilities.stripeApp
+    : need === "bankfeed"
+      ? capabilities.connections && !capabilities.banks
+      : capabilities[need];
 
 /** The installed application and the development servers: no accounts, and a credential can be kept. */
 const unlearned: Capabilities = {

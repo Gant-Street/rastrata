@@ -1,3 +1,5 @@
+import { xeroWords } from "@rastrata/ui";
+import { plainCause } from "@rastrata/ui/problem-words";
 import type { GapFilter, GapKind, GapsScreenProps } from "@rastrata/ui/shadow/types";
 import { batch, createMemo, createSignal, onMount } from "solid-js";
 import { ApplicationRequestError, type BrowserApplicationClient } from "../../application-client";
@@ -10,8 +12,14 @@ export const GAP_ADD_WORKFLOW = "shadow:gap-add";
 export const GAP_UPDATE_WORKFLOW = "shadow:gap-update";
 const WORKFLOWS = [GAP_ADD_WORKFLOW, GAP_UPDATE_WORKFLOW] as const;
 
+/** What a refusal says, in the app's words: never the service's own message, which is written for
+ * agents and names gaps by number. */
+const PROBLEMS = {
+  resolution_required: xeroWords.resolutionNeeded,
+  gap_not_found: "That is no longer on the list. Reload the page.",
+} as const;
 const messageOf = (cause: unknown, fallback: string): string =>
-  cause instanceof Error && cause.message ? cause.message : fallback;
+  plainCause(cause, fallback, PROBLEMS).text;
 const isUncertain = (cause: unknown): boolean =>
   cause instanceof ApplicationRequestError && cause.uncertain;
 
@@ -54,7 +62,7 @@ export function createGapsController(client: BrowserApplicationClient) {
   async function add() {
     if (adding()) return;
     if (title().trim() === "") {
-      setTitleError("Give the gap a title.");
+      setTitleError(xeroWords.titleNeeded);
       return;
     }
     setTitleError("");
@@ -79,7 +87,7 @@ export function createGapsController(client: BrowserApplicationClient) {
       });
       await list.reload();
     } catch (cause) {
-      if (!isUncertain(cause)) setAddError(messageOf(cause, "The gap could not be added."));
+      if (!isUncertain(cause)) setAddError(messageOf(cause, "That was not added. Try again."));
     } finally {
       syncPending();
       setAdding(false);
@@ -99,7 +107,7 @@ export function createGapsController(client: BrowserApplicationClient) {
       await list.reload();
     } catch (cause) {
       if (!isUncertain(cause))
-        setActionError({ id, message: messageOf(cause, "That gap could not be changed.") });
+        setActionError({ id, message: messageOf(cause, xeroWords.actionFailed) });
     } finally {
       syncPending();
       setBusyId(null);

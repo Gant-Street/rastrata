@@ -31,11 +31,11 @@ test("a file of entries is previewed, its accounts are chosen, and its entries a
   await chooseRadio(page, "Other business");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page.getByRole("button", { name: "Create book", exact: true }).first().click();
+  await page.getByRole("button", { name: "Set up my books", exact: true }).first().click();
   await expect(page.locator(".app-book-name")).toHaveText("October Studio");
 
   await page.goto("/settings/history");
-  await expect(page.getByRole("heading", { name: "Bring in history", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Import", level: 1 })).toBeVisible();
   await page.locator('input[type="file"]').first().setInputFiles(file);
   await expect(page.getByText("Jan 2, 2022 – Mar 5, 2022")).toBeVisible();
 
@@ -55,10 +55,10 @@ test("a file of entries is previewed, its accounts are chosen, and its entries a
   await expect(posted("1234 Business Checking")).toHaveAttribute("data-value", "+asset");
   await expect(posted("Accounts Receivable (A/R)")).toHaveAttribute("data-value", "+asset");
   await expect(posted("Rent & Lease")).toHaveAttribute("data-value", "6100");
-  await page.getByRole("radio", { name: "Auto-matched (1)" }).check({ force: true });
+  await page.getByRole("radio", { name: "Matched automatically (1)" }).check({ force: true });
   await expect(posted("Sales")).toHaveAttribute("data-value", "4000");
   await expect(page.getByRole("button", { name: "Import 3 entries" })).toBeEnabled();
-  await page.getByRole("radio", { name: /^Needs choice/ }).check({ force: true });
+  await page.getByRole("radio", { name: /^To check/ }).check({ force: true });
 
   await pick(page, posted("Rent & Lease"), "Add as an expense account");
   await expect(page.getByRole("button", { name: "Import 3 entries" })).toBeEnabled();

@@ -13,7 +13,12 @@ import { createLoader } from "../../loader";
 import { currentRole, may } from "../../role";
 import { workspaceReadOnly } from "../../standing";
 import { OFFICIAL_PLUGIN_CATALOG } from "./catalog";
-import { pluginAccountOptions, toPluginDetailItem, toPluginTokenItem } from "./controller";
+import {
+  pluginAccountOptions,
+  stripeConnected,
+  toPluginDetailItem,
+  toPluginTokenItem,
+} from "./controller";
 
 /** Settings -> Plugins: native schema-driven management screen for installed ingestion plugins,
  * role/account bindings, and plugin-scoped `rsp_` access tokens. */
@@ -28,6 +33,14 @@ export function PluginsPage() {
   const chart = createLoader(() => client.read("accounts.list", {}), {
     peek: () => client.peek("accounts.list", {}),
   });
+  // Stripe connected in Settings (by its key, or linked) is not offered again in the catalog: its card opens Settings,
+  // Stripe in place of Install, so the same payouts cannot come in twice. A status that cannot be read offers Install.
+  const stripe = createLoader(() => client.read("stripe.status", {}), {
+    peek: () => client.peek("stripe.status", {}),
+  });
+  const connectedElsewhere = createMemo(() =>
+    stripeConnected(stripe.value()) ? { stripe: "/settings/stripe" } : undefined,
+  );
   const pluginsLoader = createLoader(
     async () => {
       const listed = await client.read("plugins.list", {});
@@ -291,6 +304,7 @@ export function PluginsPage() {
       }}
       plugins={plugins()}
       catalog={OFFICIAL_PLUGIN_CATALOG}
+      connectedElsewhere={connectedElsewhere()}
       accounts={accounts()}
       loading={pluginsLoader.loading() && pluginsLoader.value() === undefined}
       error={pluginsLoader.error() ? "Plugins could not be read right now." : null}

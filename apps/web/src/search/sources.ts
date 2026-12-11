@@ -1,5 +1,5 @@
 import { formatTransactionDescription } from "@rastrata/ui/entries/display";
-import { formatDate, formatMoney } from "@rastrata/ui/format";
+import { formatDate } from "@rastrata/ui/format";
 import type { BrowserApplicationClient } from "../application-client.ts";
 import type { SearchHit, SearchSource } from "../routes/registry-types.ts";
 import { matchScore } from "./builtin.ts";
@@ -34,7 +34,8 @@ export const reviewSource: SearchSource = {
       (item): SearchHit => ({
         id: item.id,
         label: formatTransactionDescription(item.line.description),
-        detail: `${formatDate(item.line.date)} — ${formatMoney(item.line.amount)}`,
+        detail: formatDate(item.line.date),
+        amount: item.line.amount,
         href:
           item.status === "drafted"
             ? `/inbox?tab=ready&item=${encodeURIComponent(item.id)}`
@@ -57,18 +58,16 @@ export const transactionsSource: SearchSource = {
     const page = await client.read("journal.list", { page: 1, text }, { signal });
     return page.entries.slice(0, MOST).map((entry): SearchHit => {
       const draft = entry.status === "Draft";
-      const facts = [
-        formatDate(entry.isoDate),
-        draft ? "Draft" : formatMoney(entry.amount),
-        ...(entry.postingSequence ? [`No. ${entry.postingSequence}`] : []),
-      ];
       return {
         id: entry.id,
         label:
           formatTransactionDescription(entry.description?.trim() || "") ||
           entry.reference.trim() ||
           formatDate(entry.isoDate),
-        detail: facts.join(" — "),
+        // The date, and a draft says so; the amount is in its own column. A posting number means nothing
+        // to most people and is not shown.
+        detail: draft ? `Draft dated ${formatDate(entry.isoDate)}` : formatDate(entry.isoDate),
+        ...(draft ? {} : { amount: entry.amount }),
         href: draft
           ? `/journal/new?draft=${encodeURIComponent(entry.id)}`
           : `/journal/${encodeURIComponent(entry.id)}`,

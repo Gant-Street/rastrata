@@ -34,7 +34,7 @@ export const ui: LaneUi = {
   newActions: [
     {
       id: "bank-rule",
-      label: "Bank rule",
+      label: "New bank rule",
       order: 80,
       // The Rules page has the button; Search finds it by name.
       searchOnly: true,

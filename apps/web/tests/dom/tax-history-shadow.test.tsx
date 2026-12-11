@@ -787,10 +787,10 @@ describe("Wave 3 & 4 polish: Tax", () => {
           cpa += 1;
         }}
         others={[
-          { id: "pack", label: "Year-end summary pack (zip)", onSelect: () => undefined },
+          { id: "pack", label: "Year-end summary only (zip)", onSelect: () => undefined },
           {
             id: "accountant",
-            label: "Accountant workpapers pack (zip)",
+            label: "Workpapers only (zip)",
             onSelect: () => undefined,
           },
           { id: "template", label: "Adjusting entries template (CSV)", onSelect: () => undefined },
@@ -798,7 +798,7 @@ describe("Wave 3 & 4 polish: Tax", () => {
       />
     ));
 
-    const primary = screen.getByRole("button", { name: "Download CPA packet (zip)" });
+    const primary = screen.getByRole("button", { name: "Download the zip" });
     expect(primary.getAttribute("data-variant")).toBe("primary");
     fireEvent.click(primary);
     expect(cpa).toBe(1);
@@ -1102,7 +1102,7 @@ describe("Wave 3 & 4 polish: Tax", () => {
 
       const nav = screen.getByRole("navigation", { name: "Tax pages" });
       const labels = Array.from(nav.querySelectorAll("a")).map((link) => link.textContent?.trim());
-      expect(labels).toEqual(["Worksheet", "1099 vendors", "Sales tax", "Export & CPA"]);
+      expect(labels).toEqual(["Worksheet", "1099 vendors", "Sales tax", "For your accountant"]);
       expect(screen.getByRole("link", { name: "Sales tax" }).getAttribute("aria-current")).toBe(
         "page",
       );
@@ -1124,12 +1124,12 @@ describe("Wave 3 & 4 polish: Tax", () => {
       expect(document.querySelectorAll(".rt-tax-readiness").length).toBe(1);
       expect(document.querySelector(".app-tax details")).toBeNull();
 
-      fireEvent.click(screen.getByRole("link", { name: "Export & CPA" }));
+      fireEvent.click(screen.getByRole("link", { name: "For your accountant" }));
       await waitFor(() =>
-        expect(screen.getByRole("heading", { level: 1, name: "Export for your CPA" })).toBeTruthy(),
+        expect(screen.getByRole("heading", { level: 1, name: "For your accountant" })).toBeTruthy(),
       );
-      expect(screen.queryByRole("heading", { level: 2, name: "Export for your CPA" })).toBeNull();
-      expect(screen.getByRole("button", { name: "Download CPA packet (zip)" })).toBeTruthy();
+      expect(screen.queryByRole("heading", { level: 2, name: "For your accountant" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Download the zip" })).toBeTruthy();
       expect(screen.getByRole("button", { name: "Other exports" })).toBeTruthy();
       expect(screen.queryByRole("button", { name: /Build/ })).toBeNull();
     } finally {
@@ -1251,8 +1251,8 @@ describe("Wave 3 & 4 polish: Shadow & Xero", () => {
   test("GapsScreen avoids double formatInstant and omits empty status spacer", () => {
     const { container } = wrap(() => <GapsScreen {...gapsProps} />);
 
-    expect(container.textContent).toContain("Opened by owner,");
-    expect(container.textContent).toContain("Closed by owner,");
+    expect(container.textContent).toContain("Opened by you,");
+    expect(container.textContent).toContain("Checked by you,");
     expect(container.querySelector("form.rt-xero-add p[role='status']")).toBeNull();
   });
 
@@ -1261,11 +1261,11 @@ describe("Wave 3 & 4 polish: Shadow & Xero", () => {
 
     expect(container.textContent).not.toContain("·");
     expect(container.textContent).not.toMatch(/\bas at\b/i);
+    // An answered row says only that it is the person's choice: no badge, and no second word for it.
     expect(
-      Array.from(container.querySelectorAll(".rt-xero-confidence")).map((el) =>
-        el.textContent?.trim(),
-      ),
-    ).toContain("Certain");
+      Array.from(container.querySelectorAll(".rt-xero-how")).map((el) => el.textContent?.trim()),
+    ).toContain("Your choice");
+    expect(container.querySelectorAll(".rt-xero-confidence")).toHaveLength(0);
     expect(
       Array.from(container.querySelectorAll(".rt-status")).map((el) => el.textContent?.trim()),
     ).not.toContain("Certain");

@@ -5,9 +5,8 @@ import { Notice } from "../notice";
 import { TextArea } from "../text-field";
 import { words } from "./words";
 
-/** The confirmation before a rule is retired. The safe choice, Cancel, takes the first focus; what
- * deleting does (the rule stops suggesting at once, its history stays, it cannot be switched back
- * on) is said before the button, and so is the alternative that keeps the rule. */
+/** The confirmation before a rule is deleted, with its name in the title. The safe choice, Cancel, takes the first
+ * focus; what deleting does is said before the button, and so is the switch that only pauses the rule. */
 export function RuleDeleteDialog(props: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -25,8 +24,7 @@ export function RuleDeleteDialog(props: {
       open={props.open}
       onOpenChange={props.onOpenChange}
       role="alertdialog"
-      title={words.deleteTitle}
-      description={<bdi>{props.name}</bdi>}
+      title={words.deleteTitle(props.name)}
       initialFocusEl={() => cancel ?? null}
       footer={
         <>

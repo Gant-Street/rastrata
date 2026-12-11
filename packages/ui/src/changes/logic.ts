@@ -83,22 +83,21 @@ export interface Choice {
   readonly label: string;
 }
 
-const total = (actors: readonly MakerCountView[]): number =>
-  actors.reduce((sum, actor) => sum + actor.count, 0);
-
 /** Actor filter choices: All actors, kind groups when >1 exists, then each individual actor with count. */
 export function whoChoices(
   actors: readonly MakerCountView[],
   caller: MakerView | undefined,
   selected: string,
 ): readonly Choice[] {
-  const choices: Choice[] = [{ value: "", label: `${words.anyone} (${total(actors)})` }];
+  // "All actors" and a kind of maker carry no figure: a count there reads as a number of people. Each maker
+  // has the count of their changes, as on the strip of makers under the filters.
+  const choices: Choice[] = [{ value: "", label: words.anyone }];
   for (const [kind, label] of [
     ["person", words.people],
     ["agent", words.agents],
   ] as const) {
     const of = actors.filter((actor) => actor.by.kind === kind);
-    if (of.length > 1) choices.push({ value: kind, label: `${label} (${total(of)})` });
+    if (of.length > 1) choices.push({ value: kind, label });
   }
   for (const actor of actors) {
     const name = makerName(actor.by, caller);
@@ -106,12 +105,9 @@ export function whoChoices(
       actor.by.kind === "agent" &&
       !isCaller(actor.by, caller) &&
       !labelMentionsAgent(actor.by.label)
-        ? ` — ${words.agentRole}`
+        ? `, ${words.agentRole.toLowerCase()}`
         : "";
-    choices.push({
-      value: whoValue(actor.by),
-      label: `${name}${suffix} (${actor.count})`,
-    });
+    choices.push({ value: whoValue(actor.by), label: `${name}${suffix} (${actor.count})` });
   }
   if (selected !== "" && !choices.some((choice) => choice.value === selected))
     choices.push({ value: selected, label: `${nameOfValue(selected)} (0)` });

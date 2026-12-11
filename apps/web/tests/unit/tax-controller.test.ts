@@ -54,7 +54,7 @@ test("four tools, in the order a person gets a year ready", () => {
   expect([...TAX_TABS]).toEqual(["worksheet", "vendors", "sales", "export"]);
 });
 
-test("the old year-end pack and accountant pack addresses land on Export & CPA, keeping the rest", () => {
+test("the old year-end pack and accountant pack addresses land on For your accountant, keeping the rest", () => {
   expect(parseTaxState("?tab=pack")).toMatchObject({ tab: "export" });
   expect(parseTaxState("?tab=accountant")).toMatchObject({ tab: "export" });
   expect(parseTaxState("?tab=pack&year=2025&form=form1065")).toEqual({

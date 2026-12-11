@@ -11,7 +11,10 @@ export const catchallWords = {
     holdsTitle: (account: string) => `Money is collecting in ${account}`,
     holds: (account: string, amount: string, count: number, period: string, soFar: boolean) =>
       `${account} holds ${amount} from ${count} ${plural(count, "transaction", "transactions")} in ${period}${soFar ? " so far" : ""}.`,
-    largestHeading: "Where most of it went",
+    /** Over the payees that took the most: where an expense account's money went, or where an income
+     * account's came from. */
+    largestHeading: (role: "expense" | "income") =>
+      role === "income" ? "Where most of it came from" : "Where most of it went",
     unnamed: "not named yet",
     ambiguous: "matches more than one payee",
     reassure:
@@ -19,8 +22,9 @@ export const catchallWords = {
     see: "See these transactions",
     seeIn: (account: string) => `See these transactions in ${account}`,
     notCheckedTitle: (account: string) => `${account} could not be checked`,
-    notChecked: (account: string, period: string) =>
-      `What ${account} took in ${period} could not be read, so it is not known whether money is collecting there. Your books have not been changed.`,
+    notChecked: (_account: string, period: string) =>
+      `Its figures for ${period} could not be read. Your books are unchanged.`,
+    retry: "Try again",
   },
 
   /** Changing the account of posted transactions from Transactions. */
@@ -34,15 +38,15 @@ export const catchallWords = {
     cancel: "Cancel",
     back: "Back",
     done: "Done",
-    intro:
-      "Choose the account these transactions should be on. You will see what happens to each one before anything changes.",
-    how: "Nothing is edited or deleted. Each old entry stays in your books, a linked entry cancels it, and a new entry is made on the new account.",
+    intro: (count: number) =>
+      count === 1
+        ? "Choose the account this transaction should be on. You will see what changes before anything is saved."
+        : "Choose the account these transactions should be on. You will see what happens to each one before anything changes.",
+    how: "Nothing is deleted. Your books keep a record of the old account.",
     capped: (included: number, left: number) =>
       `This change takes ${included} transactions at a time. The first ${included} are included; ${left} more were selected. Select them again afterwards.`,
     accountLabel: "Move to account",
     accountRequired: "Choose the account to move them to.",
-    accountsFailed: "The accounts could not be read, so none can be chosen.",
-    accountsRetry: "Read the accounts again",
     reasonLabel: "Reason",
     reasonHint: "Optional. Kept in each transaction's history.",
     show: "Show what will happen",
@@ -66,7 +70,7 @@ export const catchallWords = {
       notMoved: "Not moved",
       left: {
         review: "Waiting for review again: categorize it",
-        ready: "Ready to post",
+        ready: "Not posted yet",
       },
       all: (count: number, target: string) =>
         count === 1
@@ -80,10 +84,10 @@ export const catchallWords = {
           : `None of the ${total} transactions can be moved to ${target}.`,
       warnings: "Before you move them",
       confirm: (count: number) => `Move ${count} ${plural(count, "transaction", "transactions")}`,
-      confirmNone: "Nothing to move",
     },
 
     working: (done: number, total: number) => `Moving ${done} of ${total}…`,
+    /** The progress bar's name, for assistive technology: the line above it says the count. */
     workingLabel: "Moving transactions",
     uncertainTitle: "Could not confirm your last change",
     uncertain:
@@ -103,7 +107,7 @@ export const catchallWords = {
       notMovedList: "The transactions that were not moved",
       toast: (count: number, target: string) =>
         `${count} ${plural(count, "transaction", "transactions")} moved to ${target}.`,
-      stays: "The old entries stay in your books, each with a linked entry that cancels it.",
+      stays: "A record of the old account stays in your books.",
     },
   },
 

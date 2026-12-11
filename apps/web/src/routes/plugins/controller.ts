@@ -5,6 +5,14 @@ import type {
 } from "@rastrata/application/client-contracts";
 import type { PluginAccountOption, PluginDetailItem, PluginTokenItem } from "@rastrata/ui";
 
+/** Whether Stripe is connected in Settings, Stripe: a key the service keeps, or a linked account. Not while its status
+ * is unread. */
+export function stripeConnected(
+  status: { readonly key: { readonly present: boolean }; readonly link?: unknown } | undefined,
+): boolean {
+  return status !== undefined && (status.key.present || (status.link ?? null) !== null);
+}
+
 /** Map chart accounts from `accounts.list` into options for plugin role & bank pickers. */
 export function pluginAccountOptions(
   accounts: readonly AccountRow[] | undefined,

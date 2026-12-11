@@ -80,8 +80,8 @@ test("a posting the books turn down leaves the transaction ready to post in For 
   const [result] = report.results as Json[];
   expect(result).toMatchObject({ outcome: "failed", status: "drafted", fromAccountId: FROM });
   expect(typeof result?.reversalJournalId).toBe("string");
-  expect(result?.message).toContain("The old entry was reversed, but the new entry was not posted");
-  expect(result?.message).toContain("The transaction is ready to post.");
+  expect(result?.message).toContain("but not yet on");
+  expect(result?.message).toContain("Reopen March 2026 first");
   // The books keep what was done: the original and its reversal, and no new entry. The money is on no
   // account until the transaction is posted again, and the transaction is where a person sees it.
   expect(await journalCount(f)).toBe(3);

@@ -2,6 +2,8 @@ import { Popover } from "@ark-ui/solid/popover";
 import { createEffect, createUniqueId, For, on, Show, type JSX } from "solid-js";
 import { CloseLeftBlock } from "../accounting/close-books";
 import type { CloseLine } from "../accounting/close-logic";
+import type { PeriodUnit } from "../accounting/close-words";
+import { Details } from "../kit/details";
 import { Button, buttonAttrs } from "../button";
 import { FloatingPortal } from "../portal";
 import { StepIndicator } from "../chart/step-indicator";
@@ -45,7 +47,7 @@ const notedSteps = (plan: YearEndPlanView): number =>
  * that go with it. The notes are advisories (a reconciliation not done, a period not over): a year
  * of twelve periods can have twelve long ones, so each row's count opens its own in a small floating
  * panel (the rows stay one line tall), and the line above the table says that they exist. */
-export function YearEndPlanTable(props: { plan: YearEndPlanView }) {
+export function YearEndPlanTable(props: { plan: YearEndPlanView; unit?: PeriodUnit | undefined }) {
   return (
     <section
       class="rt-table-scroll rt-cal-scroll"
@@ -57,7 +59,9 @@ export function YearEndPlanTable(props: { plan: YearEndPlanView }) {
         <caption class="rt-sr-only">{words.planTitle}</caption>
         <thead>
           <tr>
-            <th scope="col">{words.stepColumn}</th>
+            <th scope="col">
+              {props.unit === "quarter" ? words.stepColumnQuarter : words.stepColumn}
+            </th>
             <th scope="col">{words.commandColumn}</th>
             <th scope="col">{words.warningsColumn}</th>
           </tr>
@@ -117,10 +121,12 @@ export function YearEndPlanTable(props: { plan: YearEndPlanView }) {
 }
 
 /** Closing a fiscal year, as three steps on one page: check the books, say why, review the
- * prepared year-end and close. Nothing here changes the books until the last button, and that one
- * names the year. A write that was sent and not answered is shown first, with the only thing that can
- * safely be done about it: resume it. Once the year-end has run, the page says what happened and
- * nothing else, so it never shows a checklist or a plan as if they were still to come. */
+ * prepared year-end and close. Once the year-end is prepared, the checklist and the year's figures fold
+ * to one line ("1 ready. 4 need a look.") so the plan and its button are near the top. A year with
+ * nothing to close says so first, in place of the steps. Nothing here changes the books until the last
+ * button, and that one names the year. A write that was sent and not answered is shown first, with the
+ * only thing that can safely be done about it: resume it. Once the year-end has run, the page says what
+ * happened and nothing else, so it never shows a checklist or a plan as if they were still to come. */
 export function YearEndFlow(props: {
   fiscalYear: number;
   startsOn: string;
@@ -155,6 +161,8 @@ export function YearEndFlow(props: {
   onReviewAgain: () => void;
   /** Leaves the flow after a year-end that closed only part of the year. Left out, it goes where `onBack` goes. */
   onDone?: (() => void) | undefined;
+  /** What the book's periods are called: months unless it is told otherwise. */
+  unit?: PeriodUnit | undefined;
 }): JSX.Element {
   let heading: HTMLHeadingElement | undefined;
   let planHeading: HTMLHeadingElement | undefined;
@@ -177,19 +185,40 @@ export function YearEndFlow(props: {
   const listId = createUniqueId();
   const waiting = () => (props.left ?? []).length > 0;
   const describedBy = () => (waiting() ? `${leftId} ${listId}` : undefined);
+  /** The checklist as one line, once the year-end is prepared and the checklist has been read. */
+  const folded = () => props.plan !== null && props.checklist.length > 0;
+  const checklistLine = () =>
+    words.checklistFolded(
+      props.checklist.filter((item) => item.state === "ready").length,
+      props.checklist.filter((item) => item.state === "attention" || item.state === "unavailable")
+        .length,
+    );
+  const checklist = () => (
+    <>
+      <YearEndChecklist items={props.checklist} />
+      <Show when={props.statements}>
+        {(statements) => <YearStatements statements={statements()} />}
+      </Show>
+    </>
+  );
   return (
     <section class="rt-cal-flow" aria-labelledby="rt-cal-flow-title">
       <h2 id="rt-cal-flow-title" tabindex="-1" ref={heading}>
         {words.yearEndTitle(props.fiscalYear)}
       </h2>
       <p class="rt-cal-lead">
-        <bdi>{formatDateRange(props.startsOn, props.endsOn)}</bdi>
-        <Show when={!nothing()}>
-          {" — "}
-          {words.yearEndLead(closes())}
-        </Show>
+        <bdi>{formatDateRange(props.startsOn, props.endsOn)}</bdi>.
+        <Show when={!nothing()}> {words.yearEndLead(closes(), props.unit)}</Show>
       </p>
-      <Show when={!nothing()}>
+      <Show
+        when={!nothing()}
+        fallback={
+          <Notice title={words.nothingToCloseTitle} role="status">
+            <p>{words.yearEndNothing(props.unit)}</p>
+            <Button label={words.back} variant="secondary" onClick={props.onBack} />
+          </Notice>
+        }
+      >
         <StepIndicator
           label={words.stepsLabel}
           steps={words.steps}
@@ -218,26 +247,26 @@ export function YearEndFlow(props: {
         </Notice>
       </Show>
 
-      <Show when={!finished()}>
+      <Show when={!finished() && !nothing()}>
         <section class="rt-cal-step" aria-labelledby="rt-cal-checklist-title">
           <h3 id="rt-cal-checklist-title">{words.checklist}</h3>
-          <p class="rt-cal-note">{words.checklistLead}</p>
-          <YearEndChecklist items={props.checklist} />
-          <Show when={props.statements}>
-            {(statements) => <YearStatements statements={statements()} />}
+          <Show
+            when={folded()}
+            fallback={
+              <>
+                <p class="rt-cal-note">{words.checklistLead}</p>
+                {checklist()}
+              </>
+            }
+          >
+            <Details summary={checklistLine()} class="rt-cal-checklist-fold">
+              {checklist()}
+            </Details>
           </Show>
         </section>
 
-        <Show when={nothing()}>
-          <Notice title={words.nothingToCloseTitle} role="status">
-            <p>{words.yearEndNothing}</p>
-            <Button label={words.back} variant="secondary" onClick={props.onBack} />
-          </Notice>
-        </Show>
-
         <form
           class="rt-cal-step"
-          hidden={nothing()}
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
@@ -297,9 +326,9 @@ export function YearEndFlow(props: {
               <h3 tabindex="-1" ref={planHeading}>
                 {words.planTitle}
               </h3>
-              <p>{words.planLead(plan().closes)}</p>
+              <p>{words.planLead(plan().closes, props.unit)}</p>
               <Show when={plan().superseded > 0}>
-                <p class="rt-cal-note">{words.planReopen(plan().superseded)}</p>
+                <p class="rt-cal-note">{words.planReopen(plan().superseded, props.unit)}</p>
               </Show>
               <Show when={!plan().valid}>
                 <Notice title={words.planInvalid} tone="error" role="alert">
@@ -315,9 +344,9 @@ export function YearEndFlow(props: {
                 </Notice>
               </Show>
               <Show when={notedSteps(plan()) > 0}>
-                <p class="rt-cal-note">{words.planNotes(notedSteps(plan()))}</p>
+                <p class="rt-cal-note">{words.planNotes(notedSteps(plan()), props.unit)}</p>
               </Show>
-              <YearEndPlanTable plan={plan()} />
+              <YearEndPlanTable plan={plan()} unit={props.unit} />
               <Show when={!props.planCurrent}>
                 <p role="status">{words.inputsChanged}</p>
               </Show>
@@ -357,6 +386,7 @@ export function YearEndFlow(props: {
                       receipt().total,
                       receipt().stoppedAt ?? null,
                       receipt().changed ?? false,
+                      props.unit,
                     ),
                     ...(receipt().raw ? { raw: receipt().raw } : {}),
                   }}
@@ -377,7 +407,7 @@ export function YearEndFlow(props: {
             }
           >
             <Notice title={words.doneTitle(props.fiscalYear)} role="status">
-              <p>{words.doneBody(receipt().closed)}</p>
+              <p>{words.doneBody(receipt().closed, props.unit)}</p>
               <div class="rt-cal-actions">
                 <Show when={props.statements}>
                   {(statements) => (

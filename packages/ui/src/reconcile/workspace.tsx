@@ -15,6 +15,7 @@ import type {
 } from "./types";
 import { words } from "./words";
 import { formatMoneyAbsolute, isNegativeMoney } from "../format";
+import { Money } from "../money";
 
 export type ReconcileWorkspaceProps = {
   account: ReconcileAccountInfo;
@@ -31,8 +32,11 @@ export type ReconcileWorkspaceProps = {
   saveState: SaveState;
   /** The books changed after the lines were read. */
   stale: boolean;
-  /** Advisory notes from the service, shown before finishing. */
+  /** Advisory notes on the draft, in the app's words (`words.warnings` by their code), shown before finishing. */
   warnings?: readonly string[];
+  /** What the page has to say about the last change: it was refused and what is stored was read again. */
+  notice?: string | undefined;
+  onDismissNotice?: () => void;
   /** Freeze every control, for example while an original request must be resumed. */
   disabled?: boolean;
   finish: ReconcileFinish;
@@ -133,7 +137,22 @@ export function ReconcileWorkspace(props: ReconcileWorkspaceProps) {
 
   return (
     <div class="rt-recon-workspace" ref={root}>
-      <ReconcileSummary figures={props.figures} />
+      <Show when={props.notice}>
+        <Notice title={words.noticeTitle} tone="review" role="alert">
+          <p>{props.notice}</p>
+          <Show when={props.onDismissNotice}>
+            <Button
+              variant="secondary"
+              label={words.dismiss}
+              onClick={() => props.onDismissNotice?.()}
+            />
+          </Show>
+        </Notice>
+      </Show>
+      <ReconcileSummary
+        figures={props.figures}
+        waiting={props.stale ? "stale" : props.saveState === "saving" ? "saving" : undefined}
+      />
       <Show when={props.stale}>
         <Notice title={words.staleTitle} tone="review">
           <p>{words.staleBody}</p>
@@ -164,6 +183,7 @@ export function ReconcileWorkspace(props: ReconcileWorkspaceProps) {
           label={words.find}
           type="search"
           autocomplete="off"
+          placeholder={words.findPlaceholder}
           hint={words.findHint}
           value={query()}
           disabled={props.state === "loading" || props.state === "error"}
@@ -234,8 +254,26 @@ export function ReconcileWorkspace(props: ReconcileWorkspaceProps) {
           onOpenEntry={props.onOpenEntry}
         />
       </div>
+      {/* On a phone the figures above scroll away: the difference and Finish stay at the foot of the screen
+          while the transactions scroll. The row below holds Finish on a wider screen. */}
+      <div
+        class="rt-recon-phonebar"
+        data-balanced={props.figures.difference === "0.00" ? "" : undefined}
+      >
+        <p class="rt-recon-phonebar-figure">
+          <span class="rt-recon-label">{words.differenceShort}</span>
+          <Money value={props.figures.difference} />
+        </p>
+        <Button
+          label={words.finish}
+          disabled={props.finish.disabled}
+          aria-describedby={hintId}
+          onClick={props.finish.onFinish}
+        />
+      </div>
       <div class="rt-recon-actions">
         <Button
+          class="rt-recon-finish"
           label={words.finish}
           disabled={props.finish.disabled}
           aria-describedby={hintId}
@@ -245,6 +283,7 @@ export function ReconcileWorkspace(props: ReconcileWorkspaceProps) {
           {props.finish.hint}
         </p>
         <Button
+          class="rt-recon-discard"
           variant="quiet"
           label={words.discard}
           disabled={props.saveState === "saving"}

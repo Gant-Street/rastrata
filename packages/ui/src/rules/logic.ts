@@ -6,4 +6,4 @@
 export * from "./draft";
 export { basisText, percentOfCounts, ratioText } from "./format";
 export type * from "./types";
-export { words } from "./words";
+export { plainPercent, ruleProblem, words } from "./words";

@@ -25,9 +25,11 @@ const boolean: Schema = { type: "boolean" };
 const sharePercent: Schema = { type: "string", pattern: "^-?(0|[1-9][0-9]*)\\.[0-9]$" };
 
 /** The honest-statements contract: every statement is a pure function of one book revision, a date
- * range, the book's basis and (for the cash-flow statement) the account tags in force. Each carries
- * the population hash of exactly those inputs, so a figure can be reproduced and drilled into. Money
- * is a decimal string with two places; nothing here is a number a client may parse. */
+ * range, the book's basis and the account tags in force (the cash-flow statement's classes, and the tax
+ * lines that put an expense account under the profit and loss's cost of goods sold). Each carries the
+ * population hash of the postings it adds up, so a figure can be reproduced and drilled into; the
+ * tags revision it was grouped by pins the rest. Money is a decimal string with two places; nothing here
+ * is a number a client may parse. */
 const definitions: Readonly<Record<string, Schema>> = {
   ReportBasis: { type: "string", enum: ["accrual", "cash"] },
   ReportComparisonKind: { type: "string", enum: ["none", "previousPeriod", "previousYear"] },
@@ -42,6 +44,8 @@ const definitions: Readonly<Record<string, Schema>> = {
       basis,
       compare: ref("ReportComparisonKind"),
       share: ref("ReportShare"),
+      /** Pins the account tags the profit and loss groups its cost of goods sold by. */
+      tagsRevision: revision,
     },
     ["asOf"],
   ),
@@ -69,13 +73,18 @@ const definitions: Readonly<Record<string, Schema>> = {
   /** `share` and `comparativeShare` are on the profit and loss only, and only when the request asked for
    * `share: "income"` and the period (or its comparison) has income greater than zero: the line's
    * amount (or comparison) as a percentage of that period's total income, to one decimal, a tie
-   * going away from zero. */
+   * going away from zero.
+   *
+   * `group` is on the profit and loss only: `costOfGoodsSold` on an expense account shown under Cost of
+   * goods sold, because its tax line on the report's end date is a cost of goods sold line and the group
+   * has an amount in the period or the comparison period. Absent, a row sits under its role. */
   StatementRow: object(
     {
       accountId: id,
       code: id,
       name: text(120),
       role,
+      group: { type: "string", enum: ["costOfGoodsSold"] },
       amount: signedMoney,
       comparative: signedMoney,
       change: signedMoney,
@@ -110,6 +119,13 @@ const definitions: Readonly<Record<string, Schema>> = {
     fiscalYearStart: date,
     retainedEarnings: nullable(ref("TrialBalanceEarnings")),
   }),
+  /** `revenue`, `expenses` and `netIncome` are every income and gain, every expense (cost of goods sold
+   * included) and their difference. The totals are keyed: `income`, `gain` and `unrealizedGain` when the
+   * chart has them, `expense` (every expense account), `revenue` (Total income and gains) and `netIncome`.
+   * When cost of goods sold has an amount in the period or the comparison period, the totals read in the
+   * statement's order with three more: `costOfGoodsSold`, `grossProfit` (total income less cost of goods
+   * sold) and `operatingExpenses` (Total expenses: the expenses after gross profit), and `expense` is
+   * labelled Total cost of goods sold and expenses. Net income is the same either way. */
   ProfitLoss: object({
     rows: array(ref("StatementRow")),
     revenue: signedMoney,
@@ -129,22 +145,42 @@ const definitions: Readonly<Record<string, Schema>> = {
     difference: signedMoney,
     totals: array(ref("StatementTotal"), 16),
   }),
-  CoreReports: object({
-    compilerVersion: text(80),
-    populationHash: hash,
-    bookRevision: revision,
-    postingSequence: revision,
-    asOf: date,
-    periodStart: date,
-    currency: text(3),
-    basis,
-    fiscalYear: ref("FiscalYear"),
-    trialBalance: ref("TrialBalance"),
-    profitAndLoss: ref("ProfitLoss"),
-    balanceSheet: ref("BalanceSheet"),
-    comparison: nullable(ref("ReportComparison")),
-    warnings: array(ref("ReportWarning"), 16),
-  }),
+  CoreReports: object(
+    {
+      compilerVersion: text(80),
+      populationHash: hash,
+      bookRevision: revision,
+      postingSequence: revision,
+      asOf: date,
+      periodStart: date,
+      currency: text(3),
+      basis,
+      fiscalYear: ref("FiscalYear"),
+      trialBalance: ref("TrialBalance"),
+      profitAndLoss: ref("ProfitLoss"),
+      balanceSheet: ref("BalanceSheet"),
+      comparison: nullable(ref("ReportComparison")),
+      /** The account tags the profit and loss was grouped by (see StatementRow `group`). */
+      tagsRevision: revision,
+      warnings: array(ref("ReportWarning"), 16),
+    },
+    [
+      "compilerVersion",
+      "populationHash",
+      "bookRevision",
+      "postingSequence",
+      "asOf",
+      "periodStart",
+      "currency",
+      "basis",
+      "fiscalYear",
+      "trialBalance",
+      "profitAndLoss",
+      "balanceSheet",
+      "comparison",
+      "warnings",
+    ],
+  ),
 
   CashFlowInput: object(
     {
@@ -488,7 +524,7 @@ export const reportsSchema: SliceSchema = {
   operations: [
     operation(
       "reports.get",
-      "Compile the trial balance, profit and loss and balance sheet under one population: profit and loss for any from..asOf range (default the fiscal year to date), the trial balance and balance sheet as of asOf, earnings of earlier fiscal years rolled forward by computation, optional prior-period or prior-year columns. Set share to income to add, to each profit and loss line and total, its share of the statement's total income as a percentage with one decimal (share, and comparativeShare for a comparison column, each against its own period's income), worked out from integers and rounded half away from zero; when total income is zero or less no share is returned and a warning says why. Fails with basis_unavailable for a basis the book does not keep and calendar_not_configured for a date outside its fiscal calendar.",
+      "Compile the trial balance, profit and loss and balance sheet under one population: profit and loss for any from..asOf range (default the fiscal year to date), the trial balance and balance sheet as of asOf, earnings of earlier fiscal years rolled forward by computation, optional prior-period or prior-year columns. When an expense account whose tax line on asOf is a cost of goods sold line (Schedule C lines 36 to 39, Form 1125-A lines 2 to 5) has an amount in the period, the profit and loss reads Income, Cost of goods sold, Gross profit, gains, Expenses, Net income: those rows carry group costOfGoodsSold and the totals add costOfGoodsSold, grossProfit and operatingExpenses, while expense stays the total of every expense account and net income does not change; tagsRevision pins the tax lines it was grouped by. Set share to income to add, to each profit and loss line and total, its share of the statement's total income as a percentage with one decimal (share, and comparativeShare for a comparison column, each against its own period's income), worked out from integers and rounded half away from zero; when total income is zero or less no share is returned and a warning says why. Fails with basis_unavailable for a basis the book does not keep and calendar_not_configured for a date outside its fiscal calendar.",
       "read",
       "ReportsInput",
       false,
@@ -520,7 +556,7 @@ export const reportsSchema: SliceSchema = {
     ),
     operation(
       "reports.export",
-      "Render one statement (trial-balance, profit-loss, balance-sheet, cash-flow or general-ledger) as CSV text headed by its book revision, range, basis and population hash. Text cells that a spreadsheet could run as a formula are neutralised with a leading quote. For the profit-loss, share set to income adds a column for each line's share of total income (and one for the comparison's). For a person or an accountant; read the JSON statements to analyse figures.",
+      "Render one statement (trial-balance, profit-loss, balance-sheet, cash-flow or general-ledger) as CSV text headed by its book revision, range, basis and population hash. Text cells that a spreadsheet could run as a formula are neutralised with a leading quote. For the profit-loss, share set to income adds a column for each line's share of total income (and one for the comparison's), and a row shown under cost of goods sold has the Type costOfGoodsSold. For a person or an accountant; read the JSON statements to analyse figures.",
       "read",
       "ReportExportInput",
       false,

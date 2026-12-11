@@ -151,6 +151,9 @@
 .rt-inbox-filter-more {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  /* Each field keeps its own height, so fields of different makes line up along the top and Custom's From
+     and To hang below the period. */
+  align-items: start;
   gap: var(--rt-space-4);
   padding: var(--rt-space-3) 1rem;
   background: var(--rt-well);
@@ -159,6 +162,24 @@
 
 .rt-inbox-filter-more[hidden] {
   display: none;
+}
+
+/* The period field fills its cell like the selects beside it. */
+.rt-inbox-filter-more .rt-daterange[data-compact] {
+  width: 100%;
+}
+
+/* The two bounds of the amount, side by side in one cell, in mono like every figure. */
+.rt-inbox-filter-amounts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--rt-space-2);
+}
+
+.rt-inbox-filter-amounts input.rt-inbox-filter-amount {
+  font-family: var(--rt-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
 }
 
 .rt-inbox-filter-clear {
@@ -179,7 +200,7 @@
   border-bottom: 1px solid var(--rt-divider);
 }
 
-/* "14 have a suggested category. [Accept 14 suggested]": recessed action strip above the table header. */
+/* "14 come from your rules or match your books. [Accept 14]": recessed action strip above the table header. */
 .rt-inbox-accept {
   display: flex;
   flex-wrap: wrap;
@@ -370,10 +391,6 @@
   letter-spacing: var(--rt-label-tracking);
   text-transform: uppercase;
   white-space: nowrap;
-}
-
-.rt-inbox-pending-mobile-account {
-  display: none;
 }
 
 /* "Where you are" is marked only while it means something: the transaction that is open beside the list,
@@ -936,6 +953,14 @@ a.rt-inbox-menu-link:visited {
   color: var(--rt-muted);
 }
 
+/* Under a category learned from earlier transactions, tight to the field it is about. */
+.rt-inbox-category-learned {
+  display: block;
+  margin-top: -0.375rem;
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+}
+
 .rt-inbox-col-category .rt-inbox-category-name {
   display: block;
 }
@@ -1124,11 +1149,37 @@ a.rt-inbox-menu-link:visited {
   list-style: none;
 }
 
+/* The parts are a grid of two columns, the category and the amount, under one row of headings. The amount
+   column is wide enough for 1,000,000.00, and its figures are mono and line up on the right. The last
+   column is the remove button, or the room it takes. */
+.rt-inbox-split-head,
 .rt-inbox-split-part {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 7rem auto;
+  grid-template-columns: minmax(0, 1fr) 9.5rem 2rem;
   gap: var(--rt-space-2);
   align-items: end;
+}
+
+.rt-inbox-split-part {
+  align-items: center;
+}
+
+.rt-inbox-split-head {
+  margin-bottom: calc(var(--rt-space-2) * -1);
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-inbox-split-head span:nth-child(2) {
+  text-align: end;
+}
+
+.rt-inbox-split-part input.rt-inbox-split-amount {
+  font-family: var(--rt-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
 }
 
 /* What is wrong with a part's amount, under the part, across its width. */
@@ -1308,8 +1359,9 @@ a.rt-inbox-menu-link:visited {
     gap: 0 var(--rt-space-3);
   }
 
+  .rt-inbox-split-head,
   .rt-inbox-split-part {
-    grid-template-columns: minmax(0, 1fr) 6rem auto;
+    grid-template-columns: minmax(0, 1fr) 9rem 2rem;
   }
 
   /* A phone has no tick boxes: a transaction is its two lines, and several at once are accepted with the
@@ -1326,17 +1378,9 @@ a.rt-inbox-menu-link:visited {
       "cat act";
   }
 
-  /* The first line: the description, cut to one line, and its date after it. The account's name gives
-     way: on a phone the row stays two lines. */
-  .rt-inbox-table tbody td.rt-inbox-description {
-    display: grid;
-    grid-template-columns: minmax(0, auto) auto;
-    justify-content: start;
-    align-items: baseline;
-    column-gap: 0.5rem;
-  }
-
-  .rt-inbox-description > .rt-inbox-open .rt-inbox-clamp,
+  /* The description, on up to two lines so a merchant is read whole, and under it the date and, when the
+     list holds more than one account's, the account: the same merchant on two cards is told apart. A
+     pending hold keeps its one line. */
   .rt-inbox-description > .rt-inbox-pending-title .rt-inbox-clamp {
     display: block;
     overflow: hidden;
@@ -1344,26 +1388,8 @@ a.rt-inbox-menu-link:visited {
     white-space: nowrap;
   }
 
-  .rt-inbox-pending-mobile-account {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   .rt-inbox-description > .rt-inbox-source {
-    margin-top: 0;
-    flex-wrap: nowrap;
     white-space: nowrap;
-  }
-
-  .rt-inbox-description > .rt-inbox-refused,
-  .rt-inbox-description > .rt-inbox-flags {
-    grid-column: 1 / -1;
-  }
-
-  .rt-inbox-account-name {
-    display: none;
   }
 
   /* On phones keep the paperclip mark beside the date without crowding the merchant name; screen

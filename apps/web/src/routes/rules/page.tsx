@@ -100,7 +100,8 @@ export function RulesPage() {
     return {
       rules: current.count,
       enabled: current.enabled,
-      attention: current.rules.filter((rule) => rule.problems.length > 0).length,
+      // A rule that is off decides nothing, so it is not counted as needing attention.
+      attention: current.rules.filter((rule) => rule.enabled && rule.problems.length > 0).length,
       window: window
         ? {
             days: window.days,

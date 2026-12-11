@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { Amount, ReportContext, ReportState, ReportWarnings, TieOut } from "../../src";
+import { Amount, buttonAttrs, ReportContext, ReportState, ReportWarnings, TieOut } from "../../src";
 import { Frame } from "./frame";
 
 function States() {
@@ -86,7 +86,11 @@ export const Warnings: Story = {
               "The book's fiscal calendar starts on 2025-10-01, so there is no year before 2025-10-01 to compare with.",
           },
         ]}
-        action={<a href="/accounts">Tag accounts</a>}
+        action={
+          <a {...buttonAttrs({ variant: "secondary", size: "sm" })} href="/accounts">
+            Tag accounts
+          </a>
+        }
       />
     </Frame>
   ),

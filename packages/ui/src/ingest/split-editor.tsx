@@ -25,6 +25,9 @@ export function SplitEditor(props: {
   /** Add a category from a part's list ("New category…"): the host opens its form with what was typed, and
    * calls `chosen` with the new account's id once it is saved, which that part then holds. */
   onCreate?: ((typed: string, chosen: (accountId: string) => void) => void) | undefined;
+  /** The host already shows "Split" over the editor (the pane's own heading): the legend is then for
+   * assistive technology only, so the word is not shown twice. */
+  hideLegend?: boolean | undefined;
 }) {
   const check = createMemo(() => checkSplit(props.total, props.parts));
   const said = createMemo(() => splitSaid(props.total, props.parts));
@@ -42,16 +45,22 @@ export function SplitEditor(props: {
     props.onChange(props.parts.map((part, at) => (at === index ? { ...part, ...patch } : part)));
   return (
     <fieldset class="rt-inbox-split" disabled={props.disabled ?? false}>
-      <legend>{words.splitTitle}</legend>
+      <legend class={props.hideLegend ? "rt-sr-only" : undefined}>{words.splitTitle}</legend>
       <p class="rt-inbox-split-total">
         <span>{words.lineTotal}</span>
         <strong class="rt-inbox-amount">{formatMoney(props.total)}</strong>
       </p>
+      {/* One row of headings over the parts; each part's own fields are named for assistive technology. */}
+      <div class="rt-inbox-split-head" aria-hidden="true">
+        <span>{words.category}</span>
+        <span>{words.amount}</span>
+      </div>
       <ol class="rt-inbox-split-parts">
         <For each={props.parts}>
           {(part, index) => (
             <li class="rt-inbox-split-part">
               <AccountPicker
+                hideLabel
                 label={words.splitAccount(index() + 1)}
                 accounts={props.accounts}
                 value={part.accountId}
@@ -65,6 +74,7 @@ export function SplitEditor(props: {
                 }
               />
               <TextField
+                hideLabel
                 label={words.splitAmount(index() + 1)}
                 inputmode="decimal"
                 autocomplete="off"

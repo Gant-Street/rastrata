@@ -61,8 +61,6 @@ const stories = [
     "split-entry",
     "right-to-left",
   ].map((name) => `patterns-register--${name}`),
-  ...["review", "unbalanced", "posted"].map((name) => `patterns-journal--${name}`),
-  "patterns-report--review",
   ...["editing", "empty-editable", "populated"].map((name) => `accounting-entrynotes--${name}`),
   ...[
     "connected",

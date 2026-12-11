@@ -16,7 +16,8 @@ import {
  * the other lists). `report`: tabs, a toolbar and a statement's rows, a label on the left and a figure on the right.
  * `statement`: the statement alone, under tabs and a toolbar that are already on screen. `form`: labels and fields
  * (a setting, an entry, a rule). `tiles`: a row of cards (the bank accounts on Home). `chart`: one block where a chart
- * will be (money in and out). */
+ * will be (money in and out). `facts`: a paper sheet with a heading and three label and value lines (the status of
+ * the backups). */
 export type SkeletonShape =
   | "page"
   | "cards"
@@ -26,7 +27,8 @@ export type SkeletonShape =
   | "rows"
   | "form"
   | "tiles"
-  | "chart";
+  | "chart"
+  | "facts";
 
 /** How long a read may take before anything is drawn: a page that is quick shows no flash. */
 const DELAY_MS = 200;
@@ -144,6 +146,21 @@ function Outline(props: { shape: SkeletonShape }) {
       <Match when={props.shape === "statement"}>
         <div class="rt-page-skeleton-body rt-skeleton-report" aria-hidden="true">
           <StatementRows />
+        </div>
+      </Match>
+      <Match when={props.shape === "facts"}>
+        <div class="rt-page-skeleton-body rt-skeleton-sheet" aria-hidden="true">
+          <div class="rt-skeleton rt-skeleton-heading" style={{ width: "40%" }} />
+          <div class="rt-skeleton rt-skeleton-cell" style={{ width: "60%" }} />
+          {blocks(3, (index) => (
+            <div class="rt-skeleton-fact">
+              <div class="rt-skeleton rt-skeleton-cell" style={{ width: "6rem" }} />
+              <div
+                class="rt-skeleton rt-skeleton-cell"
+                style={{ width: `${[30, 24, 55][index]}%` }}
+              />
+            </div>
+          ))}
         </div>
       </Match>
       <Match when={props.shape === "rows"}>

@@ -3,7 +3,7 @@ import { accessNote, readingNote, unreadableNote } from "../../src/access-note";
 
 test("the account menu says what is true of the service the page talks to", () => {
   // The installed service is locked: the menu says so, and does not call itself a development build.
-  expect(accessNote("key")).toBe("Runs on this computer only. The owner lock is on");
+  expect(accessNote("key")).toBe("Runs only on this computer. Only the owner can open it.");
   expect(accessNote("key")).not.toContain("development");
   expect(accessNote("key")).not.toContain("not configured");
   // The development API is open, and the page never calls itself a development build.

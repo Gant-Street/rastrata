@@ -441,7 +441,7 @@ async function book(
       startOn <= lastEarlierBank
     )
       notes.push(
-        `An earlier connection fed ${target.code} ${target.name} with lines up to ${lastEarlierBank}. A new connection brings the same transactions with new identifiers, so the ones from your first day to then would be queued twice. Book it again with a first day of ${addDays(lastEarlierBank, 1)} to avoid that.`,
+        `An earlier connection already brought in transactions for ${target.code} ${target.name} up to ${lastEarlierBank}, so the ones from ${startOn} to then will wait for review twice. To avoid that, change its first day to ${addDays(lastEarlierBank, 1)}.`,
       );
     for (const other of sources?.sources ?? [])
       if (
@@ -451,9 +451,11 @@ async function book(
         (other.lastLineOn === null || startOn <= other.lastLineOn)
       )
         notes.push(
-          `Another source already feeds ${target.code} ${target.name} (${other.provider}, lines from ${other.firstLineOn ?? "?"} to ${other.lastLineOn ?? "?"}). Sources are separate and Rastrata does not match one against the other, so the same transactions would be queued twice for any dates both cover.${
+          `${sourceName(other.provider)} already brought in transactions for ${target.code} ${target.name}${
+            other.lastLineOn ? ` up to ${other.lastLineOn}` : ""
+          }, so any dates both cover will wait for review twice.${
             other.lastLineOn
-              ? ` Book it again with a first day of ${addDays(other.lastLineOn, 1)} to start after the last imported line.`
+              ? ` To avoid that, change its first day to ${addDays(other.lastLineOn, 1)}.`
               : ""
           }`,
         );
@@ -469,6 +471,15 @@ async function book(
       notes: notes.slice(0, 10).map((note) => sanitizeText(note, 700)),
     };
   });
+}
+
+/** Where another source's lines came from, as a person names it: "Statement files", never the provider's id. */
+function sourceName(provider: string): string {
+  if (provider === "csv" || provider === "ofx" || provider === "qfx") return "Statement files";
+  if (provider === "simplefin") return "SimpleFIN Bridge";
+  if (provider === "stripe") return "Stripe";
+  if (provider === "ramp") return "Ramp";
+  return "Another source";
 }
 
 /** Stop queuing lines from an account. Lines already imported stay in the Inbox and in the books; the Inbox's own record of the account (its chart account and first day) is

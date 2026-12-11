@@ -28,6 +28,7 @@ export const kitMessages = {
       thisQuarter: "This quarter",
       lastQuarter: "Last quarter",
       fiscalYearToDate: "This fiscal year to date",
+      fiscalYear: "This fiscal year",
       lastFiscalYear: "Last fiscal year",
       custom: "Custom",
       all: "All dates",

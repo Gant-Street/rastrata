@@ -16,6 +16,7 @@ import {
   LinkProvider,
   Logo,
   Notice,
+  PageHeader,
   SectionTabs,
   ShortcutsDialog,
   useToast,
@@ -40,7 +41,7 @@ import { AppLink, goTo, intendTo, onIntent } from "./app-link";
 import { BrowserApplicationClient, WRITE_EVENT } from "./application-client";
 import { BillingBanner } from "./billing-banner";
 import { accountBillingFor, bannerFor, headerTrialFor } from "./billing-controller";
-import { currentAccount } from "./boot";
+import { ACCOUNT_PATH, currentAccount } from "./boot";
 import { capabilities } from "./capabilities";
 import { announceChanged, clearMemory, keyOf } from "./held";
 import { reportHostedRenderError } from "./observability-hook";
@@ -50,10 +51,11 @@ import { endOpening, fromOpening } from "./opening";
 import { availableRoutes, buildHeader, buildNewActions, pageNameOf, sectionLabel } from "./nav";
 import { createNavCounts } from "./nav-counts";
 import { preloadAddress } from "./preload";
+import { screen } from "./routes/screen";
 import { allDialogs, allNewActions, navRoutes, searchSourcesFor } from "./routes/all";
 import { Home } from "./routes/home";
 import { helpAudience } from "./routes/help/audience";
-import { helpHref } from "./routes/help/pages";
+import { helpHref, helpTopicHref } from "./routes/help/pages";
 import { lanes, type SearchSource } from "./routes/registry";
 import {
   AccountsPage,
@@ -91,11 +93,17 @@ import {
 } from "./standing";
 import { ROLE_LABEL } from "./members-controller";
 import { chooseTheme, currentTheme } from "./theme-switch";
-import { CreateWorkspaceDialog } from "./workspace-create-dialog";
 
 /** "⌘K" on a Mac, "Ctrl K" elsewhere: the keys that open Search, as the platform writes them. */
 const searchShortcut = (): string =>
   /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "⌘K" : "Ctrl K";
+
+/** Starting another business is rare, so its dialog is not in the page's first script (docs/reference/program/
+ * performance.md, "The critical script"): it is a file of its own, fetched when it is first wanted. */
+const CreateWorkspaceDialog = screen(
+  () => import("./workspace-create-dialog"),
+  "CreateWorkspaceDialog",
+);
 
 function Shell() {
   const location = useLocation();
@@ -257,6 +265,8 @@ function Shell() {
             ...source,
             search: async (query: string, c: BrowserApplicationClient, signal: AbortSignal) => {
               const found = await source.search(query, c, signal);
+              // A touch screen has no keyboard to take shortcuts from: it is not offered them.
+              if (window.matchMedia?.("(pointer: coarse)").matches) return found;
               const score =
                 query.trim() === "?"
                   ? 4
@@ -351,7 +361,8 @@ function Shell() {
     ready: hasBook,
     page: () => location().pathname,
   });
-  const header = createMemo(() => buildHeader(routes, location().pathname, counts()));
+  // The whole address: an account opened from a report keeps Reports marked (its `back=`).
+  const header = createMemo(() => buildHeader(routes, location().href, counts()));
   const newActions = buildNewActions(allNewActions);
 
   // Where the person is, in words: the page's name ("For review", "Move from Xero"), or for a page with
@@ -628,6 +639,8 @@ function Shell() {
               <AccountMenu
                 email={who()?.email}
                 role={roleLabel()}
+                // Where people sign in with accounts, the account's own page (passkeys, signing out of every browser, deleting it) is the sign-in page's.
+                accountHref={account ? ACCOUNT_PATH : undefined}
                 note={who() ? undefined : accessNote(book.value()?.ownerAccess, signedIn())}
                 billing={(() => {
                   const row = accountBillingFor(standing.value());
@@ -643,8 +656,31 @@ function Shell() {
             </>
           }
         >
-          <Show when={!firstRun()}>
+          <Show
+            when={!firstRun()}
+            fallback={
+              // Setting up the books: Help stays, and opens on how to set them up.
+              <AppNav
+                setup
+                sections={[]}
+                newActions={[]}
+                helpHref={helpTopicHref("set-up-your-books", helpAudience())}
+                onSearch={() => undefined}
+                renderLink={(entry, extras) => (
+                  <AppLink
+                    href={entry.path}
+                    {...extras.attrs}
+                    class={extras.class}
+                    onClick={extras.onClick}
+                  >
+                    {extras.children}
+                  </AppLink>
+                )}
+              />
+            }
+          >
             <AppNav
+              business={bookName() ?? currentWorkspaceName() ?? undefined}
               sections={header().sections}
               settings={header().settings}
               helpHref={helpHref(location().pathname, location().searchStr, helpAudience())}
@@ -740,12 +776,15 @@ function Shell() {
           />
         </Show>
         <Show when={account && creatingWorkspace()}>
-          <CreateWorkspaceDialog
-            open={true}
-            account={account as NonNullable<typeof account>}
-            onClose={() => setCreatingWorkspace(false)}
-            onOpened={() => window.location.assign("/")}
-          />
+          {/* Fetched when it is first wanted, as every dialog is: until it is here nothing shows. */}
+          <Suspense fallback={null}>
+            <CreateWorkspaceDialog
+              open={true}
+              account={account as NonNullable<typeof account>}
+              onClose={() => setCreatingWorkspace(false)}
+              onOpened={() => window.location.assign("/")}
+            />
+          </Suspense>
         </Show>
         <Show when={dialogEntry()}>
           {(entry) => (
@@ -773,27 +812,31 @@ function Shell() {
   );
 }
 
+/** A page that failed to draw: the page header and one sheet, what happened in a sentence, and the way
+ * on (try again) with the way out beside it. */
 function RouteErrorView(props: { readonly reset?: () => void }) {
   return (
-    <section role="alert">
-      <h1>Unable to open this page</h1>
-      <p>Something went wrong while loading this view.</p>
-      <div style={{ display: "flex", gap: "0.75rem", "flex-wrap": "wrap", "margin-top": "1rem" }}>
-        <Button
-          label="Try again"
-          onClick={() => {
-            if (props.reset) props.reset();
-            else window.location.reload();
-          }}
-        />
-        <Button
-          variant="secondary"
-          label="Go home"
-          onClick={() => {
-            if (window.location.pathname === "/") window.location.reload();
-            else window.location.assign("/");
-          }}
-        />
+    <section class="app-missing" role="alert" aria-labelledby="app-missing-title">
+      <PageHeader titleId="app-missing-title" title="This page did not load" />
+      <div class="rt-sheet app-missing-sheet">
+        <p>Nothing in your books has changed.</p>
+        <div class="app-missing-actions">
+          <Button
+            label="Try again"
+            onClick={() => {
+              if (props.reset) props.reset();
+              else window.location.reload();
+            }}
+          />
+          <Button
+            variant="secondary"
+            label="Go to Home"
+            onClick={() => {
+              if (window.location.pathname === "/") window.location.reload();
+              else window.location.assign("/");
+            }}
+          />
+        </div>
       </div>
     </section>
   );
@@ -801,14 +844,17 @@ function RouteErrorView(props: { readonly reset?: () => void }) {
 
 const rootRoute = createRootRoute({
   component: Shell,
+  // An address with no page: the page header and one sheet, as a missing Help topic is, and one way on.
   notFoundComponent: () => (
-    <section>
-      <h1>Page not found</h1>
-      <p>Check the address.</p>
-      <div style={{ "margin-top": "1rem" }}>
-        <Link {...buttonAttrs({ variant: "secondary" })} to="/">
-          Go home
-        </Link>
+    <section class="app-missing" aria-labelledby="app-missing-title">
+      <PageHeader titleId="app-missing-title" title="There is no page at this address" />
+      <div class="rt-sheet app-missing-sheet">
+        <p>The link may be old or mistyped.</p>
+        <div class="app-missing-actions">
+          <Link {...buttonAttrs({ variant: "primary" })} to="/">
+            Go to Home
+          </Link>
+        </div>
       </div>
     </section>
   ),

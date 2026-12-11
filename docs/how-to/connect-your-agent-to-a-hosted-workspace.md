@@ -4,7 +4,7 @@ Connect Claude, ChatGPT, Claude Code, Codex, opencode, or any agent that speaks 
 
 ## Connect Claude, ChatGPT, or Claude Code (MCP)
 
-To connect without installing the CLI, use the remote MCP server URL shown under **Settings → Agents → MCP server**:
+To connect without installing the CLI, use the connector address shown under **Settings → Agents → Claude or ChatGPT**:
 
 ```
 https://app.rastrata.com/mcp
@@ -54,13 +54,13 @@ rastrata login
 
 Your browser opens Rastrata. Sign in if asked, pick a business, and choose one of three access levels:
 
-- **Auto (full access)** *(default for owners and admins)*: sets up, imports, posts, corrects, reconciles, and closes periods. Every change is logged under the agent's name in **Reports → Activity**.
+- **Auto**, full access (the default for owners and admins): sets up, imports, posts, corrects, reconciles, and closes periods. Every change is logged under the agent's name in **Reports → Activity**.
 - **Prepare, for my approval** *(default for members and accountants)*: reads and drafts entries; nothing posts until you accept it.
 - **Read only**: reads balances, transactions, and reports without changing anything.
 
 In every mode, agents can never connect other agents, invite members, change billing, or delete a business. Once approved, `rastrata` stores a 90-day scoped credential privately on your machine (never in your repo). To add agent instructions for Claude Code, Codex, and opencode inside a project folder, pass `--agent all` or run `rastrata agent init`. Pass `--name "Claude Code on my laptop"` to label the connection.
 
-> **Headless or SSH session?** Open **Settings → Agents → Connect CLI**, copy the 10-minute one-time code, and run `rastrata connect R7K2-9QDM-4XHT`.
+> **Headless or SSH session?** Open **Settings → Agents**, choose **Connect a terminal agent**, then **Get a connect code**, and run the command it shows, such as `rastrata connect R7K2-9QDM-4XHT`. The code works once, for ten minutes.
 
 ## Working across multiple businesses
 

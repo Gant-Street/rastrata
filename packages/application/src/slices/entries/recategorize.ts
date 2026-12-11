@@ -100,6 +100,9 @@ export function onMoveStep(service: ApplicationService, checkpoint: MoveCheckpoi
 
 const label = (account: ChartAccount): string =>
   `${account.code} ${sanitizeText(account.name, 60)}`;
+/** An account as a sentence a person reads says it: by its name. */
+const named = (account: ChartAccount | undefined): string =>
+  account ? sanitizeText(account.name, 60) : "the old account";
 
 const NOT_POSTED: Record<string, string> = {
   new: "This transaction is waiting for review, so there is nothing to move. Categorize it there.",
@@ -172,7 +175,7 @@ function describe(row: ItemRow): Pick<
 /** The note on a transaction whose bank side is on a finished reconciliation. */
 const clearedWarning = (statementDate: string): Warning => ({
   code: "cleared_posting_corrected",
-  message: `This transaction is on a finished reconciliation (statement ending ${proseDate(statementDate)}). Moving it leaves the balance of the bank account as it was. The reversal and the new entry are two more items to reconcile on the next statement.`,
+  message: `This transaction is on a finished reconciliation (statement ending ${proseDate(statementDate)}). Moving it leaves the bank balance as it was, and adds two lines to check on your next statement.`,
 });
 
 const skipWith = (
@@ -669,7 +672,7 @@ async function drive(run: Run, plan: MovePlan): Promise<Result> {
         if (made.outcome !== "applied")
           return leftAs(
             made.code ?? "categorize_refused",
-            `The old entry was reversed, but the transaction could not be categorized to the new account: ${made.message ?? "no reason was given"} It is waiting for review again.`,
+            `It is off ${named(from)} but could not be put on ${named(target)}: ${made.message ?? "no reason was given"} It is waiting for review again.`,
             seen.reversalJournalId,
           );
         await stop("after", "categorize");
@@ -686,7 +689,7 @@ async function drive(run: Run, plan: MovePlan): Promise<Result> {
           if ((await observe(run, plan)).at !== "post") continue;
           return leftAs(
             posted.code ?? "posting_refused",
-            `The old entry was reversed, but the new entry was not posted: ${posted.message ?? "no reason was given"} The transaction is ready to post.`,
+            `It is off ${named(from)} but not yet on ${named(target)}. ${posted.message ?? "The books gave no reason."}`,
             seen.reversalJournalId,
           );
         }

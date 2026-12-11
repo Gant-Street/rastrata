@@ -28,12 +28,21 @@ export function permissionList(permissions: readonly TokenPermission[]): string 
   return permissions.map((permission) => permissionWords[permission].name).join(", ");
 }
 
-/** What a set of permissions is called: the choice it is ("Prepare"), or its permissions by name for a
+const choiceOf = (permissions: readonly TokenPermission[]): AgentChoice | undefined => {
+  const held = [...permissions].sort().join(",");
+  return AGENT_CHOICES.find((item) => [...item.permissions].sort().join(",") === held);
+};
+
+/** What a set of permissions is called: always a mode name, the choice it is ("Prepare"), or "Custom" for a
  * set made another way (the command line, the API). */
 export function accessName(permissions: readonly TokenPermission[]): string {
-  const held = [...permissions].sort().join(",");
-  const choice = AGENT_CHOICES.find((item) => [...item.permissions].sort().join(",") === held);
-  return choice ? words.choices[choice.id].name : permissionList(permissions);
+  const choice = choiceOf(permissions);
+  return choice ? words.choices[choice.id].name : words.customAccess;
+}
+
+/** For a "Custom" set, what it holds by name ("Read, Draft, Post"), said under the mode; nothing for a mode. */
+export function accessDetail(permissions: readonly TokenPermission[]): string | undefined {
+  return choiceOf(permissions) ? undefined : permissionList(permissions);
 }
 
 /** The command a person runs. A workspace at the service's own address needs only the code; any other
@@ -73,20 +82,31 @@ export function connectedRows(
     }));
 }
 
-/** Last-used / expiry cell text for a connected agent row. */
+/** When an agent was last used: how long ago, or "Never". */
 export function lastUsedText(row: AgentConnectedRow, now: Date): string {
-  if (row.status === "expired") return words.ended(formatDate(row.expiresAt));
-  const used = row.lastUsedAt ? words.used(formatAge(row.lastUsedAt, now)) : words.notUsed;
-  if (Date.parse(row.expiresAt) - now.getTime() <= EXPIRING_SOON_DAYS * 86_400_000) {
-    const ends = words.ends(formatDate(row.expiresAt));
-    return `${used}, ${ends.charAt(0).toLowerCase()}${ends.slice(1)}`;
-  }
-  return used;
+  return row.lastUsedAt ? words.used(formatAge(row.lastUsedAt, now)) : words.notUsed;
+}
+
+/** When it stops working, or stopped: the day, in its own column. */
+export function expiresText(row: AgentConnectedRow): string {
+  return formatDate(row.expiresAt);
+}
+
+/** Whether it stops working within the next few days, so that the date is said with the attention mark. */
+export function expiresSoon(row: AgentConnectedRow, now: Date): boolean {
+  return (
+    row.status === "active" &&
+    Date.parse(row.expiresAt) - now.getTime() <= EXPIRING_SOON_DAYS * 86_400_000
+  );
 }
 
 /** Compact single-line summary for narrow screens or assistive labels. */
 export function connectedLine(row: AgentConnectedRow, now: Date): string {
-  const parts = [accessName(row.permissions), lastUsedText(row, now)];
+  const parts = [
+    accessName(row.permissions),
+    lastUsedText(row, now),
+    `${row.status === "active" ? words.colExpires : words.colEnded} ${expiresText(row)}`,
+  ];
   if (row.owner) parts.push(row.owner);
   return parts.join(", ");
 }

@@ -106,7 +106,7 @@ export type RuleRow = {
     overridden: number;
     lastMatchedOn: string | null;
   } | null;
-  madeBy: { kind: "person" | "agent"; name?: string | undefined };
+  madeBy: { kind: "person" | "agent" | "service"; name?: string | undefined };
   /** YYYY-MM-DD. */
   changedOn: string;
   /** What is wrong with the rule today, in words. Empty means it can be applied. */
@@ -197,7 +197,8 @@ export type RuleTryResult = {
 
 export type RuleRevisionRow = {
   revision: number;
-  by: { kind: "person" | "agent"; name?: string | undefined };
+  /** `service` is Rastrata itself: a change it made to the rule (moving a condition, say). */
+  by: { kind: "person" | "agent" | "service"; name?: string | undefined };
   /** An instant as the viewer reads it: "Oct 4, 2026, 7:50 AM". */
   at: string;
   changed: readonly string[];

@@ -1,5 +1,6 @@
 import type { ApplicationOutputs } from "@rastrata/application/client-contracts";
 import {
+  Button,
   TaxAdjustmentsImport,
   TaxExportPanel,
   taxWords,
@@ -270,6 +271,14 @@ export function ExportTab(props: {
           onResume={() => void resume()}
           onFile={(chosen) => void choose(chosen)}
           onImport={() => void importFile()}
+          extra={
+            <Button
+              variant="quiet"
+              label={taxWords.fileSample}
+              disabled={phase() === "checking" || phase() === "importing"}
+              onClick={downloadTemplate}
+            />
+          }
         />
       </section>
     </div>

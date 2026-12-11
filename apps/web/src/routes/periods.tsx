@@ -78,6 +78,16 @@ function leftLinks(): CloseLinks {
   };
 }
 
+/** Where every close and reopening is listed with who made it: the list of changes, from the start of the
+ * books, with only the closes and reopenings shown. */
+function periodChangesHref(): string | undefined {
+  const routes = availableRoutes(
+    lanes.flatMap((lane) => lane.routes),
+    capabilities(),
+  ).map((route) => route.path);
+  return routes.includes("/changes") ? "/changes?since=all&what=periods" : undefined;
+}
+
 /** Where the transactions behind a note are listed: Transactions, with the account and the month already
  * chosen. Transactions is one of the application's own screens, so it is always there. */
 const noteLinks: NoteLinks = {
@@ -261,6 +271,7 @@ export function PeriodsPage() {
   const closed = createMemo(() => closedMonths(periods()));
   const through = createMemo(() => closedThrough(periods()));
   const links = leftLinks();
+  const whoHref = periodChangesHref();
   const varLinks = varianceLinks();
   const unit = () => unitOf(list.value()?.calendar.periodModel);
 
@@ -494,7 +505,11 @@ export function PeriodsPage() {
             onPrepare={() => void changes.prepare()}
             onCommit={() => void changes.commit()}
             onCancel={cancelChange}
-            {...(operation === "close" ? { submitLabel: words.changeClose(nameOf(period())) } : {})}
+            submitLabel={
+              operation === "close"
+                ? words.changeClose(nameOf(period()))
+                : words.changeReopen(nameOf(period()))
+            }
           />
         )}
       </Show>
@@ -624,6 +639,7 @@ export function PeriodsPage() {
                           blocked={changes.blocked() || running()}
                           main={card() === null}
                           mayClose={mayClose()}
+                          unit={unit()}
                           onCloseYear={openYearEnd}
                         />
                       )}
@@ -650,6 +666,7 @@ export function PeriodsPage() {
                     <CloseCalendar
                       calendar={toCalendar(current())}
                       history={toHistory(current())}
+                      whoHref={whoHref}
                     />
                   }
                 />

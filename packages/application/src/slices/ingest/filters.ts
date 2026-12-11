@@ -6,6 +6,7 @@ import { likePattern, normalizeForKey } from "../../ingest/text.ts";
 import { isMoney, parseMoney } from "../../money.ts";
 import type { ApplicationBinding } from "../../storage.ts";
 import type { InboxFilter } from "../../client-contracts.gen.ts";
+import { ruleOrMatchSql } from "../../ingest/suggested-by.ts";
 
 export interface Where {
   readonly sql: string;
@@ -61,6 +62,15 @@ export function buildWhere(filter: InboxFilter = {}): Where {
       "EXISTS (SELECT 1 FROM app_ingest_proposals p WHERE p.item_id = i.id AND p.rank = 0 AND (p.proposer = ? OR p.proposer LIKE ? ESCAPE '\\'))",
       filter.proposer,
       `${filter.proposer.replace(/[\\%_]/g, "\\$&")}:%`,
+    );
+  // The suggestion the line shows (the top one) comes from a rule or a match, or is a guess.
+  if (filter.suggestedBy === "rule_or_match")
+    add(
+      `EXISTS (SELECT 1 FROM app_ingest_proposals p WHERE p.item_id = i.id AND p.rank = 0 AND ${ruleOrMatchSql("p")})`,
+    );
+  if (filter.suggestedBy === "guess")
+    add(
+      `EXISTS (SELECT 1 FROM app_ingest_proposals p WHERE p.item_id = i.id AND p.rank = 0 AND NOT ${ruleOrMatchSql("p")})`,
     );
   if (filter.flag !== undefined) {
     if (FLAG.test(filter.flag)) add("i.flags LIKE ?", `%"${filter.flag}"%`);

@@ -2,7 +2,7 @@
 
 A reconciliation checks one account in your books against a statement your bank or card issuer sent you. You enter the statement end date and ending balance, check off the transactions that appear on the statement, and finish once the difference is exactly **0.00**.
 
-Finished reconciliations are immutable. If you ever need to redo one, void it with a reason and reconcile again.
+A finished reconciliation cannot be changed. To redo one, void it, say why, and reconcile again.
 
 ## What you need
 
@@ -29,7 +29,7 @@ Rastrata requires an exact **0.00** difference before completing a reconciliatio
 
 ## Download a reconciliation report
 
-Open any completed reconciliation under **Earlier reconciliations** to review its **Uncleared transactions** and click **Download report** to export a CSV showing cleared transactions, uncleared items, and the tie-out between your statement balance and book balance. All reconciliations for a tax year are also included in the [CPA packet](work-with-your-accountant.md).
+Open any completed reconciliation under **Earlier reconciliations** to review its **Uncleared transactions**. Click **Export**, then **Download CSV** for a file showing cleared transactions, uncleared items, and the tie-out between your statement balance and book balance, or **Print or save as PDF** for a copy to keep. All reconciliations for a tax year are also included in the [CPA packet](work-with-your-accountant.md).
 
 ## Voiding a reconciliation
 

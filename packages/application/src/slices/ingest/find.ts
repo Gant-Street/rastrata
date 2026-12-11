@@ -29,6 +29,7 @@ export function countFromDays(store: ApplicationStore, filter: InboxFilter): num
     filter.coveredBy !== undefined ||
     filter.hasProposal !== undefined ||
     filter.proposer !== undefined ||
+    filter.suggestedBy !== undefined ||
     filter.flag !== undefined
   )
     return null;

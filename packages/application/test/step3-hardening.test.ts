@@ -414,8 +414,7 @@ describe("period lock enforcement across reconcile, undo, match and account tags
     );
     expect(tagWarned.status).toBe(200);
     expect(tagWarned.body.data.warnings).toHaveLength(1);
-    expect(tagWarned.body.data.warnings[0]).toContain("closed period");
-    expect(tagWarned.body.data.warnings[0]).toContain("February 2026");
+    expect(tagWarned.body.data.warnings[0]).toContain("February 2026 is closed");
   });
 
   test("unlinking a matched hand-entry in a locked period fails with fiscal_period_admission", async () => {

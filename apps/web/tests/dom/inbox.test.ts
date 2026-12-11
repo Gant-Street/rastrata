@@ -196,9 +196,9 @@ test("a first import is worked through from the keyboard: suggestions, Accept al
   await expect(page.getByRole("option", { name: "Checking" })).toBeVisible();
   await expect(page.getByRole("option", { name: "Savings" })).toBeVisible();
   await page.keyboard.press("Escape");
-  // Above the rows: how many have a suggested category (twelve by the rule, and the two halves of the
+  // Above the rows: how many a rule or a match decided (twelve by the rule, and the two halves of the
   // transfer), and the one button for them.
-  await expect(page.getByText("14 have a suggested category.")).toBeVisible();
+  await expect(page.getByText("14 come from your rules or match your books.")).toBeVisible();
   // The columns say which way the money went, and a list of every account says which account.
   const head = page.locator(".rt-inbox-table thead");
   for (const name of ["Date", "Description", "Category", "Spent, USD", "Received, USD"])
@@ -223,7 +223,7 @@ test("a first import is worked through from the keyboard: suggestions, Accept al
   // confidence number and no second control for the reason.
   await search(page, "github");
   await expect(rows(page)).toHaveCount(12);
-  await expect(page.getByText("12 have a suggested category.")).toBeVisible();
+  await expect(page.getByText("12 come from your rules or match your books.")).toBeVisible();
   const first = rows(page).first();
   await expect(categoryOf(first).getByRole("combobox")).toHaveValue("Software");
   await expect(first.locator(".rt-inbox-col-spent")).not.toHaveText("");
@@ -248,10 +248,11 @@ test("a first import is worked through from the keyboard: suggestions, Accept al
   );
   await page.keyboard.press("Escape");
 
-  // One button above the list accepts every suggestion in what is shown, and says how many.
-  const bar = page.getByRole("region", { name: "Accept 12 suggested" });
-  await expect(bar).toContainText("12 have a suggested category.");
-  await bar.getByRole("button", { name: "Accept 12 suggested" }).click();
+  // One button above the list accepts every suggestion a rule or a match made in what is shown, and
+  // says how many.
+  const bar = page.getByRole("region", { name: "From your rules and matches" });
+  await expect(bar).toContainText("12 come from your rules or match your books.");
+  await bar.getByRole("button", { name: "Accept 12", exact: true }).click();
   await expect(toast(page)).toContainText("Posted 12 transactions.");
   await expect(toast(page).getByRole("button", { name: "Undo" })).toBeVisible();
   await expect(view(page, /^For review/)).toContainText("14");

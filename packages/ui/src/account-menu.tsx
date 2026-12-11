@@ -46,9 +46,11 @@ const ROW_KEYS = new Set([
 ]);
 
 /**
- * The person's own menu at the far end of the header: who is signed in and as what, the theme, and the way out.
- * The trigger is their initials on an ink square (a person icon when no address is known). It is Ark's menu: the
- * theme is a row of three segments that switches at once and leaves the menu open; Sign out is the one item.
+ * The person's own menu at the far end of the header: who is signed in and as what, their account, the theme, and
+ * the way out. The trigger is their initials on an ink square (a person icon when no address is known). It is Ark's
+ * menu: Account is a link to the account's own page (its passkeys, signing out of every browser, deleting it), on a
+ * service where people sign in with accounts; the theme is a row of three segments that switches at once and leaves
+ * the menu open; Sign out is the last item.
  */
 export function AccountMenu(props: {
   /** The signed-in person's address. */
@@ -57,6 +59,9 @@ export function AccountMenu(props: {
   role?: string | undefined;
   /** What to say about who can use this service when there is no address ("Signed in as the owner"). */
   note?: string | undefined;
+  /** The account's own page (passkeys, signing out of every browser, deleting the account): only where people sign in
+   * with accounts. With none, there is no Account item. */
+  accountHref?: string | undefined;
   /** Quiet single-line trial or billing status row for the billing owner (primary path on phones). */
   billing?: AccountBilling | undefined;
   theme: AccountTheme;
@@ -83,6 +88,10 @@ export function AccountMenu(props: {
       positioning={{ strategy: "fixed", placement: "bottom-end", gutter: 6, flip: true }}
       open={open()}
       onOpenChange={(detail) => setOpen(detail.open)}
+      // The account's page is the sign-in page's, outside the application: the browser loads it.
+      navigate={(details) => {
+        if (details.href) window.location.assign(details.href);
+      }}
       onSelect={(detail) => {
         if (detail.value === "billing") props.billing?.onOpen();
         else if (detail.value === "sign-out") props.onSignOut?.();
@@ -110,6 +119,28 @@ export function AccountMenu(props: {
                 </Show>
               </div>
               <ArkMenu.Separator class="rt-account-sep" />
+            </Show>
+            <Show when={props.accountHref}>
+              {(href) => (
+                <>
+                  <ArkMenu.Item
+                    value="account"
+                    asChild={(part) => (
+                      <a
+                        {...(part() as JSX.AnchorHTMLAttributes<HTMLAnchorElement>)}
+                        class="rt-account-item"
+                        href={href()}
+                      >
+                        <User aria-hidden="true" />
+                        <span>{words.account}</span>
+                      </a>
+                    )}
+                  />
+                  <Show when={!props.billing}>
+                    <ArkMenu.Separator class="rt-account-sep" />
+                  </Show>
+                </>
+              )}
             </Show>
             <Show when={props.billing}>
               {(billing) => (

@@ -44,7 +44,8 @@ const fitsWidth = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
 /** The review step's one Create book, at the foot after the folded chart. */
-const createBook = (page: Page) => page.getByRole("button", { name: "Create book", exact: true });
+const createBook = (page: Page) =>
+  page.getByRole("button", { name: "Set up my books", exact: true });
 
 /** The chart opens in a sheet at the side of the review step: open it to read the accounts. */
 async function openChart(page: Page): Promise<void> {
@@ -103,9 +104,14 @@ test("the setup wizard builds a Schedule C online business, with the keyboard, a
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Set up your books" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Step 1 of 4: Your business" })).toBeVisible();
-  // Before a book exists the header is only the wordmark: no sections, no Search, no New.
+  // Before a book exists the header is the wordmark and Help, on setting up: no sections, no Search, no New.
   await expect(page.getByRole("link", { name: "Rastrata" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Main navigation" })).toHaveCount(0);
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await expect(nav.getByRole("link")).toHaveCount(1);
+  await expect(nav.getByRole("link", { name: "Help", exact: true })).toHaveAttribute(
+    "href",
+    /set-up-your-books$/,
+  );
   const name = page.getByRole("textbox", { name: "Business name" });
 
   await test.step("step 1: a missing name is explained, linked from a summary, and keeps what was typed", async () => {
@@ -169,9 +175,7 @@ test("the setup wizard builds a Schedule C online business, with the keyboard, a
     await expect(
       page.getByText("You record invoices and bills yourself, as journal entries."),
     ).toBeVisible();
-    await expect(
-      page.getByText("This cannot be changed after the book is created", { exact: true }),
-    ).toBeVisible();
+    await expect(page.getByText("You can't change this later", { exact: true })).toBeVisible();
     // The fiscal year is not a question: no field, and no mention of it, on this step.
     await expect(page.getByRole("spinbutton", { name: "First fiscal year" })).toHaveCount(0);
     await expect(page.getByText(/fiscal year/i)).toHaveCount(0);
@@ -212,7 +216,7 @@ test("the setup wizard builds a Schedule C online business, with the keyboard, a
     await expect(page.getByRole("button", { name: /Change/ })).toHaveCount(0);
     await expect(page.getByText("January 2026", { exact: true })).toBeVisible();
     await expect(
-      page.getByText("The currency and basis cannot be changed after the book is created."),
+      page.getByText("You can't change the currency or accounting method later."),
     ).toBeVisible();
   });
 
@@ -232,9 +236,9 @@ test("the setup wizard builds a Schedule C online business, with the keyboard, a
     await expect(page.getByText(/Role: /)).toHaveCount(0);
     const row = (text: string) => page.locator(".rt-chart-preview-row", { hasText: text });
     // 2026 is the year Schedule C splits interest: "Other" interest is line 16c, not 16b.
-    await expect(row("Interest expense")).toContainText("Line 16c — Interest: Other");
-    await expect(row("Stripe fees")).toContainText("Line 10 — Commissions and fees");
-    await expect(row("Software and subscriptions")).toContainText("Line 27b — Other expenses");
+    await expect(row("Interest expense")).toContainText("Line 16c: Interest: Other");
+    await expect(row("Stripe fees")).toContainText("Line 10: Commissions and fees");
+    await expect(row("Software and subscriptions")).toContainText("Line 27b: Other expenses");
     // A balance-sheet account reports on no line.
     await expect(row("Stripe balance")).not.toContainText("Line ");
     await scan(page, "step 4");
@@ -288,11 +292,11 @@ test("the setup wizard builds a Schedule C online business, with the keyboard, a
     });
     // From the foot, so the refusal that appears above the chart has to be brought into view.
     await createBook(page).click();
-    await expect(page.getByText("The book was not created")).toBeVisible();
+    await expect(page.getByText("Your books were not set up")).toBeVisible();
     await expect(
       page.getByText("Account 4000: Gross receipts or sales (line 1) takes an income account."),
     ).toBeVisible();
-    await expect(page.getByText("The book was not created")).toBeInViewport();
+    await expect(page.getByText("Your books were not set up")).toBeInViewport();
     await expect(page.getByRole("button", { name: "Check status" })).toHaveCount(0);
     // The person's choices are all still there.
     await expect(page.getByText("Example Studio LLC", { exact: true })).toBeVisible();
@@ -427,7 +431,10 @@ test("the setup wizard builds a Schedule C online business, with the keyboard, a
     for (const href of new Set(hrefs)) {
       await page.goto(href);
       await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
-      await expect(page.getByRole("heading", { name: "Page not found" }), href).toHaveCount(0);
+      await expect(
+        page.getByRole("heading", { name: "There is no page at this address" }),
+        href,
+      ).toHaveCount(0);
     }
     await page.goto("/");
     await expect(start).toBeVisible();
@@ -502,11 +509,11 @@ test("the Accounts screen shows every tag, finds accounts, and edits tags from a
     ((await api("accounts.list")).data.accounts as { code: string; tags: object }[]).find(
       (account) => account.code === code,
     )?.tags;
-  /** The tag editor of an account: its own page, header More menu, then Edit tags. */
+  /** The tag editor of an account: its own page, header More menu, then Tax line or Cash flow section. */
   const editTags = async (name: string) => {
     await openAccount(page, name);
     await page.getByRole("button", { name: /^More actions for / }).click();
-    await page.getByRole("menuitem", { name: "Edit tags", exact: true }).click();
+    await page.getByRole("menuitem", { name: /^(Tax line|Cash flow section)$/ }).click();
   };
   const history = async (id: string) =>
     (await api("accounts.tagHistory", { accountId: id })).data.events as {
@@ -546,7 +553,7 @@ test("the Accounts screen shows every tag, finds accounts, and edits tags from a
 
   await test.step("every tag is in words in the account's tag editor, and in the books", async () => {
     await editTags("Stripe balance");
-    const dialog = page.getByRole("dialog", { name: "Edit tags" });
+    const dialog = page.getByRole("dialog", { name: /^(Tax line|Cash flow section)$/ });
     await expect(dialog.getByLabel("Cash flow")).toHaveAttribute("data-value", "cash");
     await expect(dialog.getByLabel("Role key")).toHaveCount(0);
     await page.keyboard.press("Escape");
@@ -614,8 +621,8 @@ test("the Accounts screen shows every tag, finds accounts, and edits tags from a
     const open = page.getByRole("button", { name: /^More actions for / });
     await open.focus();
     await page.keyboard.press("Enter");
-    await page.getByRole("menuitem", { name: "Edit tags", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "Edit tags" });
+    await page.getByRole("menuitem", { name: /^(Tax line|Cash flow section)$/ }).click();
+    const dialog = page.getByRole("dialog", { name: /^(Tax line|Cash flow section)$/ });
     await expect(dialog).toBeVisible();
     // Only the tag that applies to an expense is offered, and only lines that take an expense.
     await expect(dialog.getByLabel("Cash flow")).toHaveCount(0);
@@ -624,22 +631,22 @@ test("the Accounts screen shows every tag, finds accounts, and edits tags from a
     await expect(page.getByRole("option").first()).toBeVisible();
     const lines = await page.getByRole("option").allTextContents();
     expect(lines.some((text) => text.startsWith("Line 27b"))).toBe(true);
-    expect(lines.some((text) => text.startsWith("Line 1 —"))).toBe(false);
+    expect(lines.some((text) => text.startsWith("Line 1:"))).toBe(false);
     await putAway(page);
     await pick(page, dialog.getByLabel("Tax line", { exact: true }), { value: "scheduleC.line18" });
     // The history is its own tab.
     await dialog.getByRole("tab", { name: "History" }).click();
-    await expect(dialog.getByText(/Schedule C line 27b — Other expenses/)).toBeVisible();
-    await expect(dialog.getByText("Set when the book was created")).toBeVisible();
-    await dialog.getByRole("tab", { name: "Tags" }).click();
+    await expect(dialog.getByText(/Schedule C line 27b: Other expenses/)).toBeVisible();
+    await expect(dialog.getByText("Set when your books were set up")).toBeVisible();
+    await dialog.getByRole("tab", { name: "Change" }).click();
     await dialog.getByRole("button", { name: "Change effective date" }).click();
     await dialog.getByLabel("Effective from").fill("2026-07-01");
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
     await expect(dialog.getByText("Saved", { exact: true })).toBeVisible();
     await expect(dialog.getByText(`Applies from ${shown.date("2026-07-01")}.`)).toBeVisible();
     await dialog.getByRole("tab", { name: "History" }).click();
-    await expect(dialog.getByText(/Schedule C line 18 — Office expense/)).toBeVisible();
-    await dialog.getByRole("tab", { name: "Tags" }).click();
+    await expect(dialog.getByText(/Schedule C line 18: Office expense/)).toBeVisible();
+    await dialog.getByRole("tab", { name: "Change" }).click();
     expect(
       (await history("6200")).map((event) => [event.source, event.value, event.effectiveOn]),
     ).toEqual([
@@ -662,7 +669,7 @@ test("the Accounts screen shows every tag, finds accounts, and edits tags from a
 
   await test.step("saving tags from the UI preserves internal role keys without exposing them", async () => {
     await editTags("Stripe balance");
-    const dialog = page.getByRole("dialog", { name: "Edit tags" });
+    const dialog = page.getByRole("dialog", { name: /^(Tax line|Cash flow section)$/ });
     await expect(dialog.getByLabel("Cash flow")).toHaveAttribute("data-value", "cash");
     await expect(dialog.getByLabel("Role key")).toHaveCount(0);
     await pick(page, dialog.getByLabel("Cash flow"), { value: "operating" });
@@ -680,7 +687,7 @@ test("the Accounts screen shows every tag, finds accounts, and edits tags from a
 
   await test.step("a lost reply is resumed, never replaced, and applies exactly once", async () => {
     await editTags("Advertising and marketing");
-    const dialog = page.getByRole("dialog", { name: "Edit tags" });
+    const dialog = page.getByRole("dialog", { name: /^(Tax line|Cash flow section)$/ });
     await pick(page, dialog.getByLabel("Tax line", { exact: true }), { value: "scheduleC.line22" });
     await dialog.getByRole("button", { name: "Change effective date" }).click();
     await dialog.getByLabel("Effective from").fill("2026-08-01");
@@ -718,7 +725,7 @@ test("the Accounts screen shows every tag, finds accounts, and edits tags from a
     expect(committed.data.disposition).toBe("committed");
     await page.reload();
     await editTags("Advertising and marketing");
-    const dialog = page.getByRole("dialog", { name: "Edit tags" });
+    const dialog = page.getByRole("dialog", { name: /^(Tax line|Cash flow section)$/ });
     // A different line from the one in force then (8), so the change is real and reaches January.
     await pick(page, dialog.getByLabel("Tax line", { exact: true }), { value: "scheduleC.line18" });
     await dialog.getByRole("button", { name: "Change effective date" }).click();
@@ -747,7 +754,9 @@ test("the Accounts screen shows every tag, finds accounts, and edits tags from a
     expect(await fitsWidth(page)).toBe(true);
     await editTags("Stripe balance");
     await scan(page, "an account's page with its tag editor open");
-    await expect(page.getByRole("dialog", { name: "Edit tags" })).toBeVisible();
+    await expect(
+      page.getByRole("dialog", { name: /^(Tax line|Cash flow section)$/ }),
+    ).toBeVisible();
     expect(await fitsWidth(page)).toBe(true);
     await page.keyboard.press("Escape");
     await page.setViewportSize({ width: 1280, height: 900 });

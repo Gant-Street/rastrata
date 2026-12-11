@@ -71,14 +71,11 @@ test.describe("TanStack register with Ark controls", () => {
     await next.click();
     const search = page.getByRole("searchbox", { name: "Search transactions" });
     await search.fill("OPENING");
-    await expect(page.getByRole("button", { name: "Page 1 of 1", exact: true })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText("Opening balance adjustment");
-    await expect(previous).toBeDisabled();
-    await expect(next).toBeDisabled();
+    // One page of results has no pager.
+    await expect(previous).toHaveCount(0);
+    await expect(next).toHaveCount(0);
     await search.fill("no matching entry");
     await page.getByRole("button", { name: "Clear search" }).click();
     await expect(search).toHaveValue("");

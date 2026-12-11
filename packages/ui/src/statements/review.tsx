@@ -7,7 +7,7 @@ import {
   formatDateRange,
   formatFiguresInText,
   formatMoney,
-  formatMoneyAbsolute,
+  moneyDifference,
   transactionsIn,
 } from "../format";
 import { Notice } from "../notice";
@@ -139,8 +139,57 @@ export function ImportReview(props: {
         : "",
       endsAt: endsAt(),
     });
+  /** The service's hints, less the one that repeats what the lead says of a file with nothing new. */
+  const hints = () =>
+    newCount() === 0 && p().counts.lines > 0
+      ? p().hints.filter((hint) => !hint.startsWith(words.alreadyAllHint))
+      : p().hints;
   /** What stands in the way, or should be read before importing: never a note. */
   const troubles = () => p().diagnostics.filter((item) => item.severity !== "info");
+  /** The dates cannot say their own order: the Date order field says so, where it is chosen. */
+  const dateError = () => {
+    const problem = troubles().find(
+      (item) =>
+        item.message.startsWith(words.ambiguousDates) || item.message.startsWith(words.mixedDates),
+    );
+    if (!problem) return undefined;
+    return problem.message.startsWith(words.ambiguousDates)
+      ? words.dateOrderNeeded
+      : problem.message;
+  };
+  /** A card whose charges look written as positive numbers: the signs can be flipped from the hint itself. */
+  const flip = () => {
+    const mapping = p().mapping;
+    if (!isCsv() || !mapping || mapping.amount.invert === true) return undefined;
+    return () => props.onMapping({ ...mapping, amount: { ...mapping.amount, invert: true } });
+  };
+  const hintList = () => (
+    <Notice title={words.hints} tone="review">
+      <ul class="rt-imp-hints" data-facts>
+        <For each={hints()}>
+          {(hint) => (
+            <li>
+              {formatFiguresInText(transactionsIn(hint))}
+              <Show when={hint.startsWith(words.flippedSigns) && flip()}>
+                {(act) => (
+                  <>
+                    {" "}
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      label={words.flipSigns}
+                      disabled={props.committing === true}
+                      onClick={() => act()()}
+                    />
+                  </>
+                )}
+              </Show>
+            </li>
+          )}
+        </For>
+      </ul>
+    </Notice>
+  );
   const notes = () => p().diagnostics.filter((item) => item.severity === "info");
   // The columns and options open by themselves when the person has something to do there (the columns were
   // guessed or could not be told apart), once each time that becomes true, and then stay as they leave them:
@@ -159,7 +208,7 @@ export function ImportReview(props: {
     if (!check || check.ledger === null || check.difference === null) return "";
     return check.difference === "0.00"
       ? words.balanceAgrees
-      : words.balanceOff(formatMoneyAbsolute(check.difference));
+      : words.balanceOff(formatMoney(moneyDifference(check.reported, [check.difference])));
   };
 
   return (
@@ -199,15 +248,7 @@ export function ImportReview(props: {
         </Show>
       </Show>
 
-      <Show when={p().hints.length > 0 && !detailsShown()}>
-        <Notice title={words.hints} tone="review">
-          <ul class="rt-imp-hints" data-facts>
-            <For each={p().hints}>
-              {(hint) => <li>{formatFiguresInText(transactionsIn(hint))}</li>}
-            </For>
-          </ul>
-        </Notice>
-      </Show>
+      <Show when={hints().length > 0 && !detailsShown()}>{hintList()}</Show>
 
       <Show when={troubles().length > 0}>
         <ImportDiagnostics
@@ -277,15 +318,16 @@ export function ImportReview(props: {
         finalFocusEl={() => optionsButton ?? null}
       >
         <div class="rt-imp-details">
-          <Show when={p().hints.length > 0}>
-            <Notice title={words.hints} tone="review">
-              <ul class="rt-imp-hints" data-facts>
-                <For each={p().hints}>
-                  {(hint) => <li>{formatFiguresInText(transactionsIn(hint))}</li>}
-                </For>
-              </ul>
-            </Notice>
+          {/* What stops the file being read is said here too, where it is fixed: the page under the sheet is dimmed. */}
+          <Show when={p().counts.lines === 0 && troubles().length > 0 && !dateError()}>
+            <ImportDiagnostics
+              diagnostics={troubles()}
+              errors={p().errors}
+              warnings={p().warnings}
+              infos={0}
+            />
           </Show>
+          <Show when={hints().length > 0}>{hintList()}</Show>
           <section aria-labelledby={`${uid}-read`}>
             <h3 id={`${uid}-read`}>{words.readAs}</h3>
             <p class="rt-imp-read" data-facts>
@@ -332,6 +374,8 @@ export function ImportReview(props: {
                   headerRow={p().mapping?.headerRow ?? p().detection.headerRow ?? 0}
                   resetKey={props.resetKey}
                   disabled={props.committing}
+                  dateError={dateError()}
+                  lines={p().sample.lines}
                   onChange={props.onMapping}
                 />
                 <Show when={props.save}>

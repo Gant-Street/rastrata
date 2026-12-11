@@ -65,7 +65,7 @@ export function updateGap(context: SliceContext, input: GapUpdateInput): Gap {
   if (input.status === "closed" && resolution.length < 3)
     throw new ApplicationError(
       "resolution_required",
-      "Say what was found when closing a gap: a few words are enough",
+      "Write a note of what was found before marking it checked. A few words are enough.",
       400,
     );
   return store.setGapStatus(

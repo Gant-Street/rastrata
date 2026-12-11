@@ -29,6 +29,8 @@ const instant = text(40);
 const name120: Schema = { ...text(120), minLength: 1 };
 const reasonText = text(500);
 
+/** `account` is read on rules saved with it and kept as it was on an update; a new one is refused.
+ * A rule is limited to accounts by `accountIds`. */
 const conditionField: Schema = {
   type: "string",
   enum: ["description", "counterparty", "reference", "amount", "direction", "account", "provider"],
@@ -38,7 +40,10 @@ const conditionOperator: Schema = {
   enum: ["contains", "equals", "startsWith", "endsWith", "wholeWord", "range", "is"],
 };
 const matchMode: Schema = { type: "string", enum: ["all", "any"] };
-const authorKind: Schema = { type: "string", enum: ["person", "agent"] };
+/** Who made a rule or a revision: a person, an agent, or Rastrata itself (`service`: a migration).
+ * A caller declares only a person or an agent. */
+const authorKind: Schema = { type: "string", enum: ["person", "agent", "service"] };
+const declaredKind: Schema = { type: "string", enum: ["person", "agent"] };
 const ruleStatus: Schema = { type: "string", enum: ["active", "deleted"] };
 
 /** Percent of what remains after fixed amounts: 0.01 to 100.00, at most two decimals. */
@@ -93,6 +98,8 @@ const ruleDefinitions: Readonly<Record<string, Schema>> = {
     ["name", "action"],
   ),
   RuleAuthor: object({ kind: authorKind, name: text(80) }, ["kind"]),
+  /** Who a caller says is making a change (`madeBy`): a person or an agent. */
+  RuleAuthorInput: object({ kind: declaredKind, name: text(80) }, ["kind"]),
   RuleProblem: object({ path: text(200), message: text(400) }),
   /** How a rule behaved over the window of `rules.list`: the lines waiting in the Inbox and the
    * posted lines of the last days. A rule that matches nothing is dead; one that matches lines but
@@ -208,7 +215,7 @@ const ruleDefinitions: Readonly<Record<string, Schema>> = {
   RuleCreateInput: object(
     {
       rule: ref("RuleInput"),
-      madeBy: ref("RuleAuthor"),
+      madeBy: ref("RuleAuthorInput"),
       /** 1-based place among the active rules; the end when omitted. */
       position: { type: "integer", minimum: 1, maximum: 500 },
     },
@@ -219,12 +226,12 @@ const ruleDefinitions: Readonly<Record<string, Schema>> = {
       ruleId: id,
       expectedRevision: version,
       rule: ref("RuleInput"),
-      madeBy: ref("RuleAuthor"),
+      madeBy: ref("RuleAuthorInput"),
     },
     ["ruleId", "expectedRevision", "rule"],
   ),
   RuleDeleteInput: object(
-    { ruleId: id, expectedRevision: version, madeBy: ref("RuleAuthor"), reason: reasonText },
+    { ruleId: id, expectedRevision: version, madeBy: ref("RuleAuthorInput"), reason: reasonText },
     ["ruleId", "expectedRevision"],
   ),
   RuleReorderInput: object(
@@ -232,7 +239,7 @@ const ruleDefinitions: Readonly<Record<string, Schema>> = {
       expectedRulesRevision: count,
       /** Every active rule exactly once, highest priority first. */
       orderedRuleIds: array(id, 500),
-      madeBy: ref("RuleAuthor"),
+      madeBy: ref("RuleAuthorInput"),
     },
     ["expectedRulesRevision", "orderedRuleIds"],
   ),
@@ -498,7 +505,7 @@ export const rulesSchema: SliceSchema = {
     ),
     operation(
       "rules.create",
-      "Create a rule. Conditions test the description, counterparty, reference, amount, direction, account or provider; the action categorises, splits (exact to the cent), marks a transfer or excludes. Text is compared without regard to case, accents or punctuation. Records who made it: an agent token is always recorded as that agent; the owner as a person unless it says otherwise. The rule only proposes; nothing is booked.",
+      "Create a rule. Conditions test the description, counterparty, reference, amount, direction or provider, and accountIds limits the rule to some accounts (an account condition is refused); the action categorises, splits (exact to the cent), marks a transfer or excludes. Text is compared without regard to case, accents or punctuation. Records who made it: an agent token is always recorded as that agent; the owner as a person unless it says otherwise. The rule only proposes; nothing is booked.",
       "draft",
       "RuleCreateInput",
       true,
@@ -506,7 +513,7 @@ export const rulesSchema: SliceSchema = {
     ),
     operation(
       "rules.update",
-      "Replace a rule's definition. Supply the revision you read (expectedRevision); a stale revision is refused so two writers cannot overwrite each other. History keeps every earlier revision.",
+      "Replace a rule's definition. Supply the revision you read (expectedRevision); a stale revision is refused so two writers cannot overwrite each other. History keeps every earlier revision. An account condition the saved rule holds may stay exactly as it is or be removed; none can be added or changed.",
       "draft",
       "RuleUpdateInput",
       true,
@@ -530,7 +537,7 @@ export const rulesSchema: SliceSchema = {
     ),
     operation(
       "rules.test",
-      "Dry-run a stored or draft rule against the inbox and the posted history: how many lines it matches, how many an earlier rule would take instead, whether past bookings agree, with samples. Changes nothing.",
+      "Dry-run a stored or draft rule against the inbox and the posted history: how many lines it matches, how many an earlier rule would take instead, whether past bookings agree, with samples. A draft is checked as rules.create or rules.update would check it, so an account condition is a problem unless the stored rule (ruleId) holds it. Changes nothing.",
       "read",
       "RuleTestInput",
       false,

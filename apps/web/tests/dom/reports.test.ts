@@ -294,7 +294,8 @@ test("the toolbar is usable from the keyboard alone: its choices, the Export lis
     "Safari's default Tab order skips links and buttons (Option+Tab reaches them), and this test walks it with Tab.",
   );
   await page.clock.setFixedTime(TODAY);
-  await page.goto("/reports?tab=profit-loss");
+  // June has earlier dates in the books to compare with, so Compare is one of the choices.
+  await page.goto("/reports?tab=profit-loss&from=2026-06-01&to=2026-06-30");
   // From the title, Tab walks the statement switcher and then reaches each toolbar choice in order.
   await page.getByRole("heading", { name: "Profit and loss", level: 1 }).focus();
   for (const label of [
@@ -563,8 +564,10 @@ test("% of income: the keyboard turns it on and off from View, and focus comes b
   await expect(viewButton(page)).toBeFocused();
   await expect(shareHeaders(page)).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: "with % of income" })).toHaveCount(0);
-  // It is the choice after Compare, and the one before Export, in the order a person tabs.
-  await page.getByRole("button", { name: /^Compare\b/ }).focus();
+  // It is the choice after the dates, and the one before Export, in the order a person tabs. The books start
+  // on the first day of these dates, so there is nothing to compare them with and Compare is not offered.
+  await expect(page.getByRole("button", { name: /^Compare\b/ })).toHaveCount(0);
+  await list(page, "Date range").focus();
   await page.keyboard.press("Tab");
   await expect(viewButton(page)).toBeFocused();
   await page.keyboard.press("Tab");
@@ -609,7 +612,8 @@ test("by month: a figure leads to the transactions of its own month, in that mon
   expect(address.searchParams.get("from")).toBe("2026-03-01");
   expect(address.searchParams.get("to")).toBe("2026-03-31");
   expect(address.searchParams.get("population")).toBe(march.populationHash);
-  expect(address.searchParams.get("back")).toBe("/reports?tab=profit-loss&by=month");
+  // The way back names the account, so the figure that was pressed has the focus again on return.
+  expect(address.searchParams.get("back")).toBe("/reports?tab=profit-loss&by=month&focus=4000");
   await expect(page.getByRole("region", { name: /^Transactions of / })).toContainText(
     "March design fees",
   );
@@ -705,9 +709,12 @@ test("by month: the CSV is the months as they are on screen, with what each colu
   for (const line of text.split("\r\n"))
     for (const cell of line.split(","))
       if (!/^-?\d+\.\d{2}$/.test(cell)) expect(cell, line).not.toMatch(/^[=+\-@]/);
-  await expect(page.locator(".rt-report-actions")).toContainText(
-    "Downloaded profit-loss-by-month-2025-10-01-to-2026-06-15.csv.",
-  );
+  await expect(page.locator(".rt-report-actions")).not.toContainText("Downloaded");
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: "Downloaded profit-loss-by-month-2025-10-01-to-2026-06-15.csv." }),
+  ).toBeVisible();
 });
 
 test("by month: internal revisions and column fingerprints stay out of the UI", async ({

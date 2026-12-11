@@ -15,6 +15,10 @@ import { readService } from "./service-state.ts";
 /** The address of the page that signs people in and lets them choose a workspace: always the sign-in page, whoever asks. */
 export const START_PATH = "/start";
 
+/** The account's own page (its passkeys, signing out of every browser, deleting it): the sign-in page, opened on it. The
+ * account menu's Account goes there (gate-controller.ts, `askedFor`). */
+export const ACCOUNT_PATH = `${START_PATH}?account=1`;
+
 let account: Account | null = null;
 let observability: ObservabilityConfig | null = null;
 

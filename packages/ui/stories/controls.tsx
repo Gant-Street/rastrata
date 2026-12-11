@@ -8,9 +8,9 @@ export function AccountPicker(props: Omit<ComponentProps<typeof SharedAccountPic
 }
 
 export const currencies = [
-  { label: "USD · US dollar", value: "USD" },
-  { label: "EUR · Euro", value: "EUR" },
-  { label: "JPY · Japanese yen", value: "JPY" },
+  { label: "US dollar (USD)", value: "USD" },
+  { label: "Euro (EUR)", value: "EUR" },
+  { label: "Japanese yen (JPY)", value: "JPY" },
 ];
 export function CurrencySelect() {
   return (

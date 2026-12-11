@@ -308,7 +308,7 @@ describe("the sales-tax summary", () => {
       stripeDifference: "-2.00",
     });
     const warning = summary.warnings.find((w) => w.code === "stripe_differs");
-    expect(warning?.message).toContain("2026-06");
+    expect(warning?.message).toContain("June 2026");
     // A month with no Stripe payout has nothing to compare.
     expect(periodOf(summary, "2026-04")).toMatchObject({
       stripeBooked: "0.00",

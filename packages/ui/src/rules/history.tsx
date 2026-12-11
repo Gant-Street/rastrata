@@ -3,7 +3,11 @@ import type { RuleRevisionRow } from "./types";
 import { words } from "./words";
 
 const who = (by: RuleRevisionRow["by"]) =>
-  by.kind === "agent" ? words.madeByAgent(by.name) : words.madeByPerson;
+  by.kind === "agent"
+    ? words.madeByAgent(by.name)
+    : by.kind === "service"
+      ? words.madeByRastrata
+      : words.madeByPerson;
 
 function what(revision: RuleRevisionRow): string {
   if (revision.changed.includes("created")) return words.historyCreated;

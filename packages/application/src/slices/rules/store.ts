@@ -7,10 +7,11 @@ import {
   type TrainingExample,
 } from "../../rules/classifier.ts";
 import type { Position } from "../../reports/ledger-history.ts";
+import { moveAccountConditions } from "../../rules/account-scope.ts";
 import type { EvaluationReport } from "../../rules/evaluate.ts";
 import type { Rule, RuleAuthor, RuleDefinition } from "../../rules/types.ts";
 import type { ApplicationStore } from "../../storage.ts";
-import { migrate, sliceState } from "../state.ts";
+import { type MigrationStep, migrate, sliceState } from "../state.ts";
 import type { ApplicationService } from "../../service.ts";
 
 /** Product state for the rules lane, in the application's own SQLite store (never the kernel's).
@@ -62,6 +63,45 @@ export const MIGRATIONS: readonly string[] = [
   `ALTER TABLE rules_example ADD COLUMN source_id TEXT`,
 ];
 
+/** Rastrata itself, as the maker of a change no person or agent asked for (a migration). */
+export const RASTRATA: RuleAuthor = { kind: "service", name: "Rastrata" };
+
+/** The note on the revision that moved a rule's account condition into its scope. */
+export const MOVED_ACCOUNT_NOTE =
+  "Moved the account condition to the accounts this rule applies to. It matches the same transactions as before.";
+
+/** Every step, in order: the SQL above, then the steps that change stored rules. `now` stamps the
+ * revisions a step records. */
+export function rulesMigrations(now: () => string): readonly MigrationStep[] {
+  return [
+    ...MIGRATIONS,
+    // The Account condition is no longer offered (rules/account-scope.ts). Each active rule whose
+    // account condition can become its scope without changing a line it matches gets a new revision
+    // that does so, made by Rastrata, which the rule's history and the changes list show. A rule whose
+    // condition cannot move is left exactly as it was; a deleted rule is history and is not touched.
+    (store) => moveStoredAccountConditions(store, now()),
+  ];
+}
+
+function moveStoredAccountConditions(store: ApplicationStore, at: string): void {
+  let moved = 0;
+  for (const rule of readRules(store, "active")) {
+    const next = moveAccountConditions(rule);
+    if (next === null) continue;
+    const stored: StoredRule = {
+      ...rule,
+      ...next,
+      revision: rule.revision + 1,
+      updatedBy: RASTRATA,
+      updatedAt: at,
+    };
+    saveRule(store, stored);
+    appendRevision(store, stored, changedFields(rule, next), MOVED_ACCOUNT_NOTE);
+    moved += 1;
+  }
+  if (moved > 0) bumpRulesRevision(store);
+}
+
 /** The most active rules a book may hold. Every line is tested against every rule, so the bound
  * keeps a run of thousands of lines fast and predictable. */
 export const MAX_ACTIVE_RULES = 500;
@@ -75,7 +115,11 @@ export interface RulesState {
 
 export function rulesState(service: ApplicationService): RulesState {
   return sliceState(service, "rules", (store) => {
-    migrate(store, "rules", MIGRATIONS);
+    migrate(
+      store,
+      "rules",
+      rulesMigrations(() => service.now()),
+    );
     return { now: () => service.now(), today: () => service.today() } satisfies RulesState;
   });
 }
@@ -194,6 +238,23 @@ export function definitionJson(rule: RuleDefinition): string {
     },
     ...(rule.note !== undefined ? { note: rule.note } : {}),
   });
+}
+
+/** Which parts of the definition differ, for the revision history. */
+export function changedFields(before: RuleDefinition, after: RuleDefinition): string[] {
+  const a = JSON.parse(definitionJson(before)) as Record<string, unknown>;
+  const b = JSON.parse(definitionJson(after)) as Record<string, unknown>;
+  const fields = [
+    "name",
+    "enabled",
+    "accountIds",
+    "match",
+    "conditions",
+    "groups",
+    "action",
+    "note",
+  ];
+  return fields.filter((field) => JSON.stringify(a[field]) !== JSON.stringify(b[field]));
 }
 
 export function saveRule(store: ApplicationStore, rule: StoredRule): void {

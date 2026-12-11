@@ -38,6 +38,10 @@ import { addressFor, addressForTab, scopedCounts, serverFilter, viewFromAddress 
  * reply is resumed under its original identity, never replaced. */
 const WORKFLOW = "inbox:action";
 const PAGE_SIZE = 50;
+/** The transactions "Accept N" counts and accepts: those whose suggestion a rule or a match made (an
+ * entry already in the books, a transfer between your own accounts, a duplicate, a payout). A guess
+ * learned from history waits on its own row. */
+export const SUGGESTED = { hasProposal: true, suggestedBy: "rule_or_match" } as const;
 /** Quietly check for newly synced pending or settled transactions while Transactions stays open. */
 const LIVE_REFRESH_MS = 60_000;
 /** Transactions per call: drafting is quick, posting goes through the ledger and is not. A call is one entry of the log, which the hosted tail holds to a megabyte as stored: accepting a payout
@@ -137,13 +141,18 @@ const isUnfiltered = (filters: InboxFilterState): boolean =>
   filters.to === "" &&
   filters.source === "" &&
   filters.account === "" &&
-  filters.coveredBy === "";
+  filters.coveredBy === "" &&
+  filters.direction === "" &&
+  filters.minAmount === "" &&
+  filters.maxAmount === "" &&
+  filters.suggestion === "";
 
 export function createInbox(options: InboxOptions = {}) {
   const client = new BrowserApplicationClient(window.localStorage);
   const view = viewFromAddress(window.location.search);
+  // What "Accept N" counts and takes: suggestions from rules and matches. A guess waits on its row.
   const suggestionsInput = (filterState: InboxFilterState): InboxListInput => ({
-    filter: { ...serverFilter("review", filterState), hasProposal: true },
+    filter: { ...serverFilter("review", filterState), ...SUGGESTED },
     pageSize: 1,
   });
 
@@ -245,7 +254,8 @@ export function createInbox(options: InboxOptions = {}) {
   /** How many suggestions are ready in what the list shows: the number on "Accept N suggested". Asked
    * of the service with the same filter, so it is exactly what accepting would act on. */
   async function loadSuggestions(mine: number) {
-    if (tab() !== "review" || filters().coveredBy !== "") {
+    // Narrowed to what needs a category, nothing shown has a suggestion to accept.
+    if (tab() !== "review" || filters().coveredBy !== "" || filters().suggestion === "needs") {
       setSuggestions(0);
       return;
     }
@@ -634,7 +644,7 @@ export function createInbox(options: InboxOptions = {}) {
       : {
           filter: {
             ...serverFilter(tab(), filters()),
-            ...(suggestionsOnly ? { hasProposal: true } : {}),
+            ...(suggestionsOnly ? SUGGESTED : {}),
           },
           expectedCount: target.count,
         };
@@ -917,6 +927,11 @@ export function createInbox(options: InboxOptions = {}) {
         {
           ...(proposalId ? { proposalId } : {}),
           ...(accepting?.allowDuplicate ? { allowDuplicate: true } : {}),
+          // Every transaction that matches, selected on purpose and counted as that: each is accepted as
+          // its row reads, a guess included. "Accept N" counts and takes rules and matches only.
+          ...(target.kind === "matching" && !accepting?.suggestionsOnly
+            ? { includeGuesses: true }
+            : {}),
         },
         accepting?.suggestionsOnly ?? false,
         accepting?.chosen,
@@ -1036,9 +1051,10 @@ export function createInbox(options: InboxOptions = {}) {
     setTab: (value: InboxTab) => {
       if (value === tab()) return;
       // A view is a list of its own: the transactions one payout books, shown from the view before,
-      // are let go with it.
+      // are let go with it, and so is "Has a suggestion", which only For review offers.
       batch(() => {
         if (filters().coveredBy !== "") setFilters({ coveredBy: "" });
+        if (value !== "review" && filters().suggestion !== "") setFilters({ suggestion: "" });
         setTabSignal(value);
       });
       rememberTab(value);

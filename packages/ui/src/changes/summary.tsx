@@ -1,6 +1,7 @@
 import { For, type JSX, Show } from "solid-js";
 import { Button } from "../button";
 import { formatDate } from "../format";
+import { isStartDate } from "./url-state";
 import { changesInWindow, isCaller, labelMentionsAgent, makerName, whoValue } from "./logic";
 import type { ChangeListView, MakerView } from "./types";
 import { words } from "./words";
@@ -9,6 +10,8 @@ import { words } from "./words";
 export function ChangesSummary(props: {
   list: ChangeListView;
   timeZone?: string | undefined;
+  /** Where the list starts, as the address says it (`look`, `close`, a date…). */
+  since?: string | undefined;
   selectedWho?: string | undefined;
   filtered?: boolean | undefined;
   onSelectWho?: ((who: string) => void) | undefined;
@@ -16,7 +19,10 @@ export function ChangesSummary(props: {
   /** Optional inline review notice or status rendered beneath the strip. */
   footer?: JSX.Element;
 }) {
-  const all = () => changesInWindow(props.list);
+  // Never fewer in all than are listed: a page past the end still says how many there are.
+  const all = () => Math.max(changesInWindow(props.list), props.list.count);
+  /** Where the list starts, in the app's words: the last review, the day the books began, or the day the
+   * address names (as the person wrote it, not as the service's UTC day). */
   const since = () => {
     const window = props.list.window;
     const review = props.list.lastReview;
@@ -25,7 +31,14 @@ export function ChangesSummary(props: {
       const localDay = formatDate(review.at, { timeZone: props.timeZone });
       return words.sinceSentence(`last review (${localDay})`);
     }
-    const start = words.sinceSentence(window.since);
+    const start =
+      window.sinceRevision === "0" && window.sinceAt === null
+        ? review === null && (props.since ?? "look") === "look"
+          ? words.sinceStartNeverReviewed
+          : words.sinceStart
+        : props.since !== undefined && isStartDate(props.since)
+          ? words.sinceSentence(formatDate(props.since))
+          : words.sinceSentence(window.since);
     return window.until === null ? start : `${start}, ${words.untilSentence(window.until)}`;
   };
   // Count every actor so counts add up to the window total; group unattributed entries under System.

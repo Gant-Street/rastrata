@@ -1,7 +1,8 @@
 import { createUniqueId, For, Show } from "solid-js";
 import type { ReconcileLine } from "./types";
 import { words } from "./words";
-import { formatMoney, formatMoneyAbsolute } from "../format";
+import { withoutSign as absolute } from "./format";
+import { Money } from "../money";
 import { DateValue } from "../date-value";
 import { UiLink } from "../kit/link";
 import { scrollEdges } from "../scroll-edges";
@@ -86,8 +87,8 @@ export function ReconcileRecordLines(props: {
         <span class="rt-recon-column-count">
           {words.recordCount(props.lines.length)}
           <Show when={props.lines.length > 0}>
-            {" — "}
-            <span class="rt-recon-amount">{formatMoney(props.total)}</span>
+            {words.countAndTotal}
+            <Money value={props.total} />
           </Show>
         </span>
       </header>
@@ -120,7 +121,9 @@ export function ReconcileRecordLines(props: {
                       <bdi>{line.description}</bdi>{" "}
                       <ReconcileEntryLink line={line} onOpenEntry={props.onOpenEntry} />
                     </td>
-                    <td class="amount rt-recon-amount">{formatMoneyAbsolute(line.amount)}</td>
+                    <td class="amount rt-recon-amount">
+                      <Money value={absolute(line.amount)} />
+                    </td>
                   </tr>
                 )}
               </For>

@@ -4,7 +4,7 @@ import { formatDate, formatDateRange, formatMonth, moneyDifference } from "../fo
 import { EmptyState } from "../kit";
 import { UiLink } from "../kit/link";
 import { Money } from "../money";
-import { Notice, Status } from "../notice";
+import { Notice } from "../notice";
 import { ReportBusy } from "../reports/report-state";
 import type { SegmentOption } from "../segment";
 import { salesPeriodLabel } from "./logic";
@@ -45,6 +45,20 @@ export function TaxSalesView(props: {
       </UiLink>
     );
   const first = () => props.data.accounts[0];
+  /** Only an account whose name says sales tax could be the one: any other liability (unearned revenue, a
+   * loan) never holds it, so it is not offered. */
+  const likely = () => props.data.candidates.filter((candidate) => candidate.suggested);
+  /** Where Stripe and the account differ, the first such period opens in the account, to see its entries. */
+  const differingAction = () => {
+    const account = first();
+    const period = props.data.periods.find((each) => each.stripeDifference !== "0.00");
+    if (!account || !period || !props.activityHref || props.data.accounts.length !== 1)
+      return undefined;
+    return link(
+      props.activityHref(account.accountId, period.from, period.to),
+      words.salesOpenPeriod(salesPeriodLabel(period, formatMonth, formatDate)),
+    );
+  };
   const showStripe = () => props.data.stripe.read && props.data.stripe.payouts > 0;
   const omitted = () => props.omitWarnings ?? SAID_BY_THE_CHECKS;
   const taxNotReportedAlreadyShown = () =>
@@ -53,7 +67,11 @@ export function TaxSalesView(props: {
   return (
     <ReportBusy busy={props.busy ?? false}>
       <div class="rt-tax-sales">
-        <TaxWarnings warnings={props.data.warnings} omit={omitted()} />
+        <TaxWarnings
+          warnings={props.data.warnings}
+          omit={omitted()}
+          actions={{ stripe_differs: differingAction() }}
+        />
         <Show
           when={props.data.accounts.length > 0}
           fallback={
@@ -70,17 +88,13 @@ export function TaxSalesView(props: {
               >
                 {words.salesNoAccount}
               </EmptyState>
-              <Show when={props.data.candidates.length > 0}>
+              <Show when={likely().length > 0}>
                 <h3>{words.salesCandidates}</h3>
                 <ul class="rt-tax-candidates">
-                  <For each={props.data.candidates}>
+                  <For each={likely()}>
                     {(candidate) => (
                       <li>
                         <span class="rt-code">{candidate.code}</span> {candidate.name}
-                        <Show when={candidate.suggested}>
-                          {" "}
-                          <Status>{words.salesCandidateSuggested}</Status>
-                        </Show>
                       </li>
                     )}
                   </For>

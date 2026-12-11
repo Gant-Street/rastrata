@@ -132,6 +132,12 @@
   .rt-kpi-item {
     padding: 0.875rem 1rem 1rem;
   }
+
+  /* An odd figure out spans the row, so two columns never end in an empty cell that looks like a figure
+     that did not load. */
+  .rt-kpi-item:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
 }
 
 @container rt-home (max-width: 22rem) {
@@ -416,6 +422,29 @@
   font-size: 0.875rem;
 }
 
+/* The rows that did not fit carry on the list without a second ink rule, and the quiet button that opens
+   and folds them sits under the last row. */
+.rt-needs-fold {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+}
+
+.rt-needs-fold > [data-part="content"] {
+  justify-self: stretch;
+  margin-top: -0.5rem;
+}
+
+.rt-needs-list-more {
+  border-top: 0;
+}
+
+/* Its words line up with the rows' markers above it. */
+.rt-needs-fold > [data-part="trigger"] {
+  margin-inline-start: -0.625rem;
+}
+
 /* ---- Money in and out ----------------------------------------------------------------------- */
 
 .rt-inout {
@@ -568,6 +597,53 @@
   color: var(--rt-muted);
 }
 
+/* The months before the books began: one shaded run in the well colour, labelled once, so they never
+   read as months with no money. */
+.rt-inout-before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 0.5rem;
+  box-sizing: border-box;
+  background: var(--rt-well);
+  font: 500 0.6875rem / 1.3 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--rt-muted);
+  pointer-events: none;
+}
+
+/* A month that could not be read: a dashed outline where its bars would stand, and "Not read" under its
+   name. */
+.rt-inout-unread {
+  display: block;
+  flex: none;
+  box-sizing: border-box;
+  width: calc(2.75rem + 2px);
+  height: 40%;
+  border: 1.5px dashed var(--rt-muted);
+}
+
+.rt-inout-col[data-gap="unread"] .rt-inout-bar {
+  display: none;
+}
+
+/* Room for the second line under a month that could not be read. */
+.rt-inout-plot:has([data-gap="unread"]) {
+  margin-block-end: 2.5rem;
+}
+
+.rt-inout-month-note {
+  display: block;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
 .rt-inout-col[data-seen] .rt-inout-month {
   font-weight: 700;
   color: var(--rt-ink);
@@ -608,6 +684,10 @@
 
   .rt-inout-bar {
     width: 1rem;
+  }
+
+  .rt-inout-unread {
+    width: calc(2rem + 2px);
   }
 }
 

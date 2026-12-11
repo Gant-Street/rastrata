@@ -23,7 +23,7 @@ const meta = {
   args: {
     state: "done",
     result: commitResult,
-    inboxLink: <Link>Open the Inbox</Link>,
+    inboxLink: <Link>Review transactions</Link>,
     onAnother: () => {},
     onResume: () => {},
   },
@@ -76,7 +76,7 @@ export const HistoryEmpty: Story = {
 export const HistoryFailed: Story = {
   render: () => (
     <Frame width="56rem">
-      <ImportHistoryList rows={[]} state="error" />
+      <ImportHistoryList rows={[]} state="error" onRetry={() => {}} />
     </Frame>
   ),
 };

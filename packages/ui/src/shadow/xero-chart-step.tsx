@@ -81,7 +81,7 @@ function AccountRow(props: {
   // What to do about the row: shown under its name, and on a phone under its picker (one of the two is shown).
   const hint = (where: "beside" | "under") => (
     <>
-      <Show when={row().suggestion}>
+      <Show when={row().suggestion && row().value === ""}>
         <small class={`rt-xero-hint-${where}`}>
           <bdi>{row().suggestion}</bdi>
         </small>
@@ -138,11 +138,10 @@ function AccountRow(props: {
         />
         {hint("under")}
       </td>
+      {/* Once the person has answered, the row says only that: no orange cell, and no second word for it. */}
       <td role="cell" class="rt-xero-how">
-        <ConfidenceTag row={row()} />
-        <Show when={row().value !== ""}>
-          {" "}
-          <small>{words.decidedTag}</small>
+        <Show when={row().value === ""} fallback={<small>{words.decidedTag}</small>}>
+          <ConfidenceTag row={row()} />
         </Show>
       </td>
     </tr>
@@ -272,16 +271,8 @@ export function ChartStep(props: { step: ChartStepView }): JSX.Element {
       <Show when={step().preview}>
         {(preview) => (
           <>
-            <p>
-              {words.chartCounts(
-                preview().counts.accounts,
-                preview().counts.certain,
-                preview().counts.likely,
-                preview().counts.check,
-              )}
-            </p>
-            <ColumnsRead columns={preview().columns} />
-            <IssueList issues={preview().issues} />
+            <ColumnsRead columns={preview().columns} required={["code", "name", "type"]} />
+            <IssueList issues={preview().issues} titles={words.fileIssues} />
             <GroupedAccounts step={step()} rows={preview().rows} />
             <Show when={preview().source === "file"}>
               <CheckField

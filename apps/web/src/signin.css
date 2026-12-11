@@ -191,9 +191,12 @@ ol {
   overflow-wrap: anywhere;
   color: var(--rt-ink);
 }
+/* The check is drawn only when Cloudflare needs the person (interaction-only), so it keeps no room otherwise. */
 .gate-captcha {
-  min-height: 65px;
   line-height: 0;
+}
+.gate-captcha:empty {
+  display: none;
 }
 .gate-captcha iframe {
   display: block;

@@ -19,7 +19,11 @@ const sameIds = (left: readonly string[], right: readonly string[]) =>
   left.length === right.length && left.every((id, at) => id === right[at]);
 
 const author = (by: RuleRow["madeBy"]) =>
-  by.kind === "agent" ? words.madeByAgent(by.name) : words.madeByPerson;
+  by.kind === "agent"
+    ? words.madeByAgent(by.name)
+    : by.kind === "service"
+      ? words.madeByRastrata
+      : words.madeByPerson;
 
 /** The rules in the order they are tried: the first enabled rule that matches a transaction decides, so
  * the order is the point of the screen. Each row says its name, when it applies and what it then suggests
@@ -93,7 +97,6 @@ export function RuleList(props: {
         fallback={
           props.state === "error" ? (
             <Notice title={words.listFailedTitle} tone="error" role="alert">
-              <p>{words.listFailedBody}</p>
               <Show when={props.onRetry}>
                 <Button variant="secondary" label={words.retry} onClick={() => props.onRetry?.()} />
               </Show>
@@ -180,7 +183,7 @@ export function RuleList(props: {
                               />
                             </span>
                           </td>
-                          <th scope="row" class="rt-rules-name" data-then={row().does}>
+                          <th scope="row" class="rt-rules-name">
                             <UiLink href={row().href}>
                               <bdi>{row().name}</bdi>
                             </UiLink>
@@ -192,9 +195,13 @@ export function RuleList(props: {
                                 <bdi>{row().note}</bdi>
                               </small>
                             </Show>
+                            {/* A rule that is off decides nothing, so its problems are said quietly, with
+                                no mark that it needs you. The rule's page is where they are fixed. */}
                             <Show when={row().problems.length > 0}>
                               <span class="rt-rules-problems">
-                                <Status tone="review">{words.stateAttention}</Status>
+                                <Show when={row().enabled}>
+                                  <Status tone="review">{words.stateAttention}</Status>
+                                </Show>
                                 <ul>
                                   <For each={row().problems.slice(0, 2)}>
                                     {(problem) => (
@@ -204,7 +211,12 @@ export function RuleList(props: {
                                     )}
                                   </For>
                                   <Show when={row().problems.length > 2}>
-                                    <li>{words.moreProblems(row().problems.length - 2)}</li>
+                                    <li>
+                                      <UiLink href={row().href}>
+                                        {words.moreProblems(row().problems.length - 2)}
+                                        <span class="rt-sr-only"> {row().name}</span>
+                                      </UiLink>
+                                    </li>
                                   </Show>
                                 </ul>
                               </span>
@@ -219,6 +231,7 @@ export function RuleList(props: {
                             </Show>
                           </td>
                           <td class="rt-rules-then">
+                            <span class="rt-rules-then-label">{words.thenLine}</span>
                             <bdi>{row().does}</bdi>
                           </td>
                           <td class="amount rt-rules-used">

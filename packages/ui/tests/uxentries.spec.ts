@@ -304,7 +304,7 @@ test.describe("the Business and Accounting forms", () => {
     await name.fill("W");
     await expect(save).toBeEnabled();
     await save.click();
-    await expect(page.getByText("Enter a name of at least two characters.").first()).toBeVisible();
+    await expect(page.getByText("Use at least two characters.").first()).toBeVisible();
     await expect(name).toHaveAttribute("aria-invalid", "true");
   });
 

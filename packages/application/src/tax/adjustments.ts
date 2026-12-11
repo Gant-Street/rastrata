@@ -579,7 +579,7 @@ export function parseAdjustments(text: string, lookups: Lookups): ParsedAdjustme
           problem(
             "error",
             "account_unknown",
-            `${shown(line.account)} is not an account code in the chart on ${accountDate}. Use a code from chart-of-accounts.csv.`,
+            `There is no account ${shown(line.account)} in your chart of accounts on ${accountDate}.`,
             { ...where, row: line.row, column: "Account" },
           ),
         );

@@ -3,6 +3,7 @@ import { shown } from "../tests/support/shown";
 import {
   MAX_MONTH_COLUMNS,
   MAX_QUARTER_COLUMNS,
+  comparisonStart,
   describeDate,
   describeRange,
   monthWindows,
@@ -21,6 +22,34 @@ const october = (year: number): FiscalYearSpan => ({
   year,
   startsOn: `${year}-10-01`,
   endsOn: `${year + 1}-09-30`,
+});
+
+describe("a comparison starts where the service starts it", () => {
+  test("whole months compare with as many months before, other dates with as many days", () => {
+    expect(comparisonStart("previousPeriod", { from: "2026-03-01", to: "2026-03-31" })).toBe(
+      "2026-02-01",
+    );
+    expect(comparisonStart("previousPeriod", { from: "2026-01-01", to: "2026-03-31" })).toBe(
+      "2025-10-01",
+    );
+    expect(comparisonStart("previousPeriod", { from: "2026-06-01", to: "2026-06-15" })).toBe(
+      "2026-05-17",
+    );
+    expect(comparisonStart("previousPeriod", { from: "2025-10-01", to: "2026-06-15" })).toBe(
+      "2025-01-16",
+    );
+    expect(comparisonStart("previousPeriod", { from: "2024-03-01", to: "2024-03-10" })).toBe(
+      "2024-02-20",
+    );
+  });
+  test("a year before is the same day a year earlier, or the month's last day", () => {
+    expect(comparisonStart("previousYear", { from: "2026-01-01", to: "2026-03-31" })).toBe(
+      "2025-01-01",
+    );
+    expect(comparisonStart("previousYear", { from: "2024-02-29", to: "2024-03-10" })).toBe(
+      "2023-02-28",
+    );
+  });
 });
 
 describe("the fiscal year a date is in", () => {

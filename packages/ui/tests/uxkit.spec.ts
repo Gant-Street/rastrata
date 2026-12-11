@@ -47,7 +47,7 @@ const noSidewaysScroll = async (page: Page): Promise<boolean> => {
   );
 };
 
-const FINGERPRINT = "61e985c0f2b94d3a7e18a5c46d09b3f7a2e4cc1d8b50e7f9a3d62c8b1f04e7a9";
+const BANK_REFERENCE = "482019374";
 
 /** Record what is written to the clipboard instead of using the real one, so a test is the same in every
  * browser and needs no permission. */
@@ -80,33 +80,33 @@ test.describe("Details", () => {
       button.locator(".rt-details-chevron").evaluate((icon) => getComputedStyle(icon).transform);
     expect(await turned(inner)).toBe("none");
     expect(await turned(outer)).not.toBe("none");
-    await expect(page.getByText("7 accounts", { exact: true })).toBeVisible();
+    await expect(page.getByText("3 accounts", { exact: true })).toBeVisible();
     await inner.click();
     await expect.poll(() => turned(inner)).not.toBe("none");
-    await expect(page.getByText("7 accounts", { exact: true })).toBeHidden();
+    await expect(page.getByText("3 accounts", { exact: true })).toBeHidden();
   });
 
   test("it is closed until asked, opens and closes from the keyboard, and the preview goes while open", async ({
     page,
   }) => {
     await page.goto(story("lanes-uxkit-details--default"));
-    const toggle = page.getByRole("button", { name: "Report details", exact: true });
+    const toggle = page.getByRole("button", { name: "Transaction details", exact: true });
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await expect(page.getByText("Book revision 24 · fingerprint 61e985c0…")).toBeVisible();
-    await expect(page.getByText("Compiler version")).toBeHidden();
+    await expect(page.getByText("Imported from your October statement")).toBeVisible();
+    await expect(page.getByText("What the bank wrote")).toBeHidden();
 
     await toggle.focus();
     await page.keyboard.press("Enter");
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByText("Compiler version")).toBeVisible();
-    await expect(page.getByText("Book revision 24 · fingerprint 61e985c0…")).toBeHidden();
+    await expect(page.getByText("What the bank wrote")).toBeVisible();
+    await expect(page.getByText("Imported from your October statement")).toBeHidden();
     const controlled = await toggle.getAttribute("aria-controls");
     expect(controlled).toBeTruthy();
     await expect(page.locator(`[id="${controlled}"]`)).toBeVisible();
 
     await page.keyboard.press("Space");
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await expect(page.getByText("Compiler version")).toBeHidden();
+    await expect(page.getByText("What the bank wrote")).toBeHidden();
     await expect(toggle).toBeFocused();
   });
 
@@ -117,21 +117,23 @@ test.describe("Details", () => {
     await recordClipboard(page);
     await page.clock.install();
     await page.goto(story("lanes-uxkit-details--default"));
-    const copy = page.getByRole("button", { name: "Copy fingerprint", exact: true });
+    const copy = page.getByRole("button", { name: "Copy bank reference", exact: true });
     await expect(copy).toHaveText("Copy");
-    await page.getByRole("button", { name: "Report details", exact: true }).focus();
+    await page.getByRole("button", { name: "Transaction details", exact: true }).focus();
     await page.keyboard.press(tabKey(browserName));
     await expect(copy).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("status").filter({ hasText: "Copied fingerprint" })).toBeAttached();
-    await expect(page.getByRole("button", { name: "Copied fingerprint", exact: true })).toHaveText(
-      "Copied",
-    );
-    expect(await page.evaluate(() => window.__copied)).toEqual([FINGERPRINT]);
+    await expect(
+      page.getByRole("status").filter({ hasText: "Copied bank reference" }),
+    ).toBeAttached();
+    await expect(
+      page.getByRole("button", { name: "Copied bank reference", exact: true }),
+    ).toHaveText("Copied");
+    expect(await page.evaluate(() => window.__copied)).toEqual([BANK_REFERENCE]);
     // It goes back to Copy by itself after a few seconds.
     await freeze(page);
     await page.clock.runFor(3_000);
-    await expect(page.getByRole("button", { name: "Copy fingerprint", exact: true })).toHaveText(
+    await expect(page.getByRole("button", { name: "Copy bank reference", exact: true })).toHaveText(
       "Copy",
     );
   });
@@ -147,15 +149,14 @@ test.describe("Details", () => {
       document.execCommand = () => false;
     });
     await page.goto(story("lanes-uxkit-details--default"));
-    await page.getByRole("button", { name: "Copy fingerprint", exact: true }).click();
+    await page.getByRole("button", { name: "Copy bank reference", exact: true }).click();
     await expect(page.getByRole("alert")).toHaveText(/Could not copy/);
     await expect(page.getByText("Copied")).toHaveCount(0);
     // It opens, so the value can be selected by hand.
-    await expect(page.getByRole("button", { name: "Report details", exact: true })).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
-    await expect(page.getByText(FINGERPRINT)).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Transaction details", exact: true }),
+    ).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByText(BANK_REFERENCE, { exact: true })).toBeVisible();
   });
 
   test("a value inside the list copies on its own button, named for what it copies", async ({
@@ -163,15 +164,10 @@ test.describe("Details", () => {
   }) => {
     await recordClipboard(page);
     await page.goto(story("lanes-uxkit-details--open"));
-    await page.getByRole("button", { name: "Copy source event", exact: true }).click();
-    expect(await page.evaluate(() => window.__copied)).toEqual([
-      "stripe:payout:po_1Qx7hVLk3d9Wm2Zt",
-    ]);
-    await page.getByRole("button", { name: "Copy fingerprint", exact: true }).click();
-    expect(await page.evaluate(() => window.__copied)).toEqual([
-      "stripe:payout:po_1Qx7hVLk3d9Wm2Zt",
-      FINGERPRINT,
-    ]);
+    await page.getByRole("button", { name: "Copy check number", exact: true }).click();
+    expect(await page.evaluate(() => window.__copied)).toEqual(["10482"]);
+    await page.getByRole("button", { name: "Copy bank reference", exact: true }).click();
+    expect(await page.evaluate(() => window.__copied)).toEqual(["10482", BANK_REFERENCE]);
   });
 
   test("a long key and a long label wrap inside a phone and never widen the page", async ({
@@ -632,8 +628,13 @@ test.describe("Tones", () => {
     await expect(page.locator(".rt-sr-only", { hasText: "Needs attention:" })).toHaveCount(1);
     await expect(page.locator(".rt-sr-only", { hasText: "Problem:" })).toHaveCount(1);
     await expect(page.locator(".rt-sr-only", { hasText: "Good to know:" })).toHaveCount(1);
-    // The calm marker is a tick and says nothing.
-    await expect(page.locator('.rt-tone-marker[data-tone="calm"] svg')).toHaveCount(1);
+    // The calm marker is an empty square and says nothing; only a check that passed is a tick.
+    await expect(page.locator('.rt-tone-marker[data-tone="calm"] svg')).toHaveCount(0);
+    expect(
+      await page
+        .locator('.rt-tone-marker[data-tone="calm"]')
+        .evaluate((node) => getComputedStyle(node, "::before").borderTopWidth),
+    ).toBe("1px");
   });
 
   test("a long name wraps in a Notice, a chip and a row on a phone", async ({ page }) => {

@@ -10,7 +10,7 @@ export interface AccountOption {
   readonly label: string;
   /** The account number, shown muted after the name and matched by search ("1000"). */
   readonly code?: string | undefined;
-  /** A quieter line under the name: where it sits ("Expenses > Software") or what it is. */
+  /** A quieter line under the name: where it sits ("Expenses, Software") or what it is. */
   readonly path?: string | undefined;
   /** The heading it is listed under ("Bank accounts", "Expenses"). */
   readonly group?: string | undefined;
@@ -42,7 +42,7 @@ export interface AccountWords {
 }
 
 /** The accounts a picker offers, from the rows `accounts.list` returns: the name, the code, where it sits
- * (its parents, "Expenses > Software"), the heading its kind is listed under, and the two things a picker
+ * (its parents, "Expenses, Software"), the heading its kind is listed under, and the two things a picker
  * must know and a row does not say outright: whether it is a group (some other account is under it) and
  * whether it is closed. The order is the order of the rows. */
 export function accountOptions(
@@ -62,7 +62,8 @@ export function accountOptions(
       seen.add(parent.id);
       parent = parent.parentId ? byId.get(parent.parentId) : undefined;
     }
-    return names.length > 0 ? names.join(" > ") : undefined;
+    // In words, not with a separator sign: "Operating expenses, International".
+    return names.length > 0 ? names.join(", ") : undefined;
   };
   return rows.map((row) => {
     const path = pathOf(row);

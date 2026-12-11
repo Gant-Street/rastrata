@@ -12,6 +12,9 @@ import { formatMoney } from "../format";
  * pattern and never shown as markup. This is a panel, not a form of its own (it sits inside the
  * rule form, as the editor's second tab beside what the rule matches), so Enter here tries the
  * line and does not save the rule. */
+/** A condition as the service says it ("money goes out"), as a line of its own: "Money goes out". */
+const sentenceCase = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+
 export function RuleTryLine(props: {
   values: RuleTryValues;
   onChange: (next: RuleTryValues) => void;
@@ -27,14 +30,19 @@ export function RuleTryLine(props: {
   const enter = () => {
     if (!props.pending) props.onRun();
   };
+  /** The rule matched, but says nothing of what it would do: no category has been chosen yet. */
+  const undecided = (result: RuleTryResult) =>
+    result.outcome === "applies" && !result.kind && result.wouldBook.length === 0;
   const sentence = (result: RuleTryResult) =>
-    result.outcome === "applies"
-      ? words.tryApplies
-      : result.outcome === "shadowed"
-        ? words.tryShadowed(result.detail ?? "")
-        : result.outcome === "unusable"
-          ? words.tryUnusable(result.detail)
-          : words.tryNoMatch;
+    undecided(result)
+      ? words.tryMatchesNoAction
+      : result.outcome === "applies"
+        ? words.tryApplies
+        : result.outcome === "shadowed"
+          ? words.tryShadowed(result.detail ?? "")
+          : result.outcome === "unusable"
+            ? words.tryUnusable(result.detail)
+            : words.tryNoMatch;
   return (
     <section class="rt-rules-try" aria-label={words.tryTitle}>
       <div class="rt-rules-try-body">
@@ -87,9 +95,11 @@ export function RuleTryLine(props: {
             {(result) => (
               <>
                 <p class="rt-rules-try-outcome">
-                  <Status tone={result().outcome === "applies" ? "neutral" : "review"}>
-                    {words.outcomeWord[result().outcome]}
-                  </Status>{" "}
+                  <Show when={!undecided(result())}>
+                    <Status tone={result().outcome === "applies" ? "neutral" : "review"}>
+                      {words.outcomeWord[result().outcome]}
+                    </Status>{" "}
+                  </Show>
                   <bdi>{sentence(result())}</bdi>
                 </p>
                 <Show when={result().held.length > 0}>
@@ -99,7 +109,7 @@ export function RuleTryLine(props: {
                       <For each={result().held}>
                         {(item) => (
                           <li>
-                            <bdi>{item}</bdi>
+                            <bdi>{sentenceCase(item)}</bdi>
                           </li>
                         )}
                       </For>
@@ -113,15 +123,21 @@ export function RuleTryLine(props: {
                       <For each={result().missed}>
                         {(item) => (
                           <li>
-                            <bdi>{item}</bdi>
+                            <bdi>{sentenceCase(item)}</bdi>
                           </li>
                         )}
                       </For>
                     </ul>
                   </div>
                 </Show>
-                <Show when={result().kind}>{(kind) => <p>{words.tryWouldDo(kind())}</p>}</Show>
-                <Show when={result().wouldBook.length > 0}>
+                {/* One account is said as where it would go; a split lists its parts. */}
+                <Show when={result().wouldBook.length === 1 ? result().wouldBook[0] : undefined}>
+                  {(leg) => <p>{words.tryWouldGo(leg().account)}</p>}
+                </Show>
+                <Show when={result().wouldBook.length !== 1 && result().kind}>
+                  {(kind) => <p>{words.tryWouldDo(kind())}</p>}
+                </Show>
+                <Show when={result().wouldBook.length > 1}>
                   <ul class="rt-rules-legs">
                     <For each={result().wouldBook}>
                       {(leg) => (

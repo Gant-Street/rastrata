@@ -8,7 +8,7 @@ import {
   reconcileWords as words,
   type ReconciliationRow,
 } from "@rastrata/ui";
-import { createMemo, createSignal, onMount } from "solid-js";
+import { createMemo, createSignal, onMount, Show } from "solid-js";
 import { BrowserApplicationClient } from "../../application-client";
 import { createKeyedLoader, createLoader } from "../../loader";
 import { hasRetainedStart, StartReconciliation } from "./start";
@@ -98,22 +98,25 @@ export function ReconcilePage() {
         onRetry={() => void status.reload()}
         onStart={(account) => setForm({ open: true, account })}
       />
-      <ReconcileHistory
-        rows={historyRows()}
-        count={history.value()?.count ?? 0}
-        page={page()}
-        pageSize={history.value()?.pageSize ?? 25}
-        state={
-          history.error() !== undefined
-            ? "error"
-            : history.value() === undefined
-              ? "loading"
-              : "ready"
-        }
-        busy={history.loading() && history.value() !== undefined}
-        onPageChange={setPage}
-        onRetry={() => void history.reload()}
-      />
+      {/* Earlier reconciliations, once there are any: on the first day the page is the accounts alone. */}
+      <Show when={history.value()?.count !== 0 || page() !== 1}>
+        <ReconcileHistory
+          rows={historyRows()}
+          count={history.value()?.count ?? 0}
+          page={page()}
+          pageSize={history.value()?.pageSize ?? 25}
+          state={
+            history.error() !== undefined
+              ? "error"
+              : history.value() === undefined
+                ? "loading"
+                : "ready"
+          }
+          busy={history.loading() && history.value() !== undefined}
+          onPageChange={setPage}
+          onRetry={() => void history.reload()}
+        />
+      </Show>
       <StartReconciliation
         open={form().open}
         account={form().account || undefined}

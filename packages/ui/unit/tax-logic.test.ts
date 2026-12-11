@@ -4,6 +4,7 @@ import {
   attentionCount,
   describeCheck,
   emptyVendorValues,
+  vendorNameFromPayee,
   groupChecks,
   hasVendorErrors,
   PAYEE_MAX,
@@ -95,11 +96,18 @@ describe("the vendor form", () => {
       reporting: "undecided",
       w9: "not_requested",
     });
+    // The bank's capitals are tidied for the name; the text the bank wrote is kept to match by.
     expect(emptyVendorValues("ZELLE TO JANE DOE")).toMatchObject({
-      name: "ZELLE TO JANE DOE",
+      name: "Zelle To Jane Doe",
       payees: "ZELLE TO JANE DOE",
     });
     expect(emptyVendorValues("y".repeat(300)).name).toHaveLength(120);
+  });
+
+  test("a vendor's name starts from the bank's text in ordinary capitals, without a number at the end", () => {
+    expect(vendorNameFromPayee("SOMEONE NEW LLC 0042")).toBe("Someone New LLC");
+    expect(vendorNameFromPayee("Blue Bottle Coffee")).toBe("Blue Bottle Coffee");
+    expect(vendorNameFromPayee("1234")).toBe("1234");
   });
 
   test("says what is wrong next to the field, and nothing when the form can be sent", () => {

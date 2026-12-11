@@ -59,6 +59,9 @@ function Items(props: { issues: readonly IssueView[] }) {
 export function IssueList(props: {
   issues: readonly IssueView[];
   only?: "error" | "warning" | undefined;
+  /** What the boxes are called where nothing is posted (a file being read): the opening entry's titles otherwise.
+   * There a note is only good to know, so it is not marked as needing the person. */
+  titles?: { readonly errors: string; readonly warnings: string } | undefined;
 }) {
   const of = (severity: IssueView["severity"]) =>
     props.only !== undefined && props.only !== severity
@@ -68,12 +71,15 @@ export function IssueList(props: {
     <Show when={of("error").length > 0 || of("warning").length > 0}>
       <div class="rt-shadow-issue-groups">
         <Show when={of("error").length > 0}>
-          <Notice title={words.errorsTitle} tone="error" role="alert">
+          <Notice title={props.titles?.errors ?? words.errorsTitle} tone="error" role="alert">
             <Items issues={of("error")} />
           </Notice>
         </Show>
         <Show when={of("warning").length > 0}>
-          <Notice title={words.warningsTitle} tone="review">
+          <Notice
+            title={props.titles?.warnings ?? words.warningsTitle}
+            tone={props.titles ? "info" : "review"}
+          >
             <Items issues={of("warning")} />
           </Notice>
         </Show>

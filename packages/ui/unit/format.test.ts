@@ -135,6 +135,16 @@ describe("money", () => {
     );
   });
 
+  test("the example after a date format stays as it is typed, so copying it works", () => {
+    expect(
+      formatFiguresInText('"31/12/2026" is not a date. Use YYYY-MM-DD, for example 2026-12-31.'),
+    ).toBe('"31/12/2026" is not a date. Use YYYY-MM-DD, for example 2026-12-31.');
+    // A day in a sentence that names no format is still shown like every other day.
+    expect(formatFiguresInText("Use YYYY-MM-DD. It was booked on 2026-12-31.")).toBe(
+      "Use YYYY-MM-DD. It was booked on Dec 31, 2026.",
+    );
+  });
+
   test("an instant in a sentence the service wrote is shown as every other instant is, on the viewer's clock", () => {
     inZone("UTC", () => {
       expect(

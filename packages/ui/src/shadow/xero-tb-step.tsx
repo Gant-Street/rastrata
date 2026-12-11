@@ -11,6 +11,12 @@ import { ColumnsRead, FileChoice, SkipUnreadable } from "./xero-file";
 import { xeroWords as words } from "./xero-words";
 import { scrollEdges } from "../scroll-edges";
 
+const DASH = "—";
+
+/** The side of the trial balance a row's figure is on: its debit less its credit, read as a person reads the report. */
+const sideOf = (net: string): "debit" | "credit" | null =>
+  /^-?0+(\.0+)?$/.test(net) ? null : net.startsWith("-") ? "credit" : "debit";
+
 const ORDERS: readonly { value: DateOrder; label: string }[] = [
   { value: "mdy", label: words.tbOrderMdy },
   { value: "dmy", label: words.tbOrderDmy },
@@ -23,19 +29,31 @@ const ORDERS: readonly { value: DateOrder; label: string }[] = [
 export function TrialBalanceStep(props: { step: TbStepView }): JSX.Element {
   const uid = createUniqueId();
   const step = () => props.step;
+  // How dates read is asked only when the file's date could be read the other way too: none could be read, or
+  // its day is 12 or less and is not its month. A date on the 13th or later has one reading, and the default
+  // stands until a file is read.
+  const askOrder = () => {
+    const preview = step().preview;
+    if (!preview) return false;
+    if (!preview.asOf) return true;
+    const [, month, day] = preview.asOf.split("-").map(Number);
+    return day !== undefined && day <= 12 && day !== month;
+  };
   return (
     <section class="rt-shadow-step" aria-labelledby={`${uid}-title`}>
       <h2 id={`${uid}-title`}>{words.tbTitle}</h2>
       <p class="rt-hint">{words.tbIntro}</p>
       <FileChoice step={step()} label={words.tbKind} />
       <div class="rt-xero-options">
-        <SelectField
-          label={words.tbOrder}
-          hint={words.tbOrderHint}
-          value={step().dateOrder}
-          items={ORDERS}
-          onChange={(value) => step().onDateOrder(value as DateOrder)}
-        />
+        <Show when={askOrder()}>
+          <SelectField
+            label={words.tbOrder}
+            hint={words.tbOrderHint}
+            value={step().dateOrder}
+            items={ORDERS}
+            onChange={(value) => step().onDateOrder(value as DateOrder)}
+          />
+        </Show>
         <CheckField
           label={words.tbIncludePl}
           hint={words.tbIncludePlHint}
@@ -60,7 +78,7 @@ export function TrialBalanceStep(props: { step: TbStepView }): JSX.Element {
               />
             </Show>
             <ColumnsRead columns={preview().columns} />
-            <IssueList issues={preview().issues} />
+            <IssueList issues={preview().issues} titles={words.fileIssues} />
             <section
               class="rt-table-scroll"
               tabindex="0"
@@ -78,7 +96,10 @@ export function TrialBalanceStep(props: { step: TbStepView }): JSX.Element {
                       {words.colTbAccount}
                     </th>
                     <th scope="col" role="columnheader" class="rt-number">
-                      {words.colTbNet}
+                      {words.colTbDebit}
+                    </th>
+                    <th scope="col" role="columnheader" class="rt-number">
+                      {words.colTbCredit}
                     </th>
                     <th scope="col" role="columnheader">
                       {words.colTbStatus}
@@ -101,8 +122,15 @@ export function TrialBalanceStep(props: { step: TbStepView }): JSX.Element {
                             {row.name}
                           </bdi>
                         </th>
-                        <td role="cell" class="rt-number" data-label={words.colTbNet}>
-                          <Money value={row.net} />
+                        <td role="cell" class="rt-number" data-label={words.colTbDebit}>
+                          <Show when={sideOf(row.net) === "debit"} fallback={DASH}>
+                            <Money value={row.net} />
+                          </Show>
+                        </td>
+                        <td role="cell" class="rt-number" data-label={words.colTbCredit}>
+                          <Show when={sideOf(row.net) === "credit"} fallback={DASH}>
+                            <Money value={row.net.slice(1)} />
+                          </Show>
                         </td>
                         <td role="cell">
                           <Status tone={row.status === "unmapped" ? "review" : "neutral"}>
@@ -158,20 +186,39 @@ export function TrialBalanceStep(props: { step: TbStepView }): JSX.Element {
                 {step().keep.error}
               </Notice>
             </Show>
+            {/* A trial balance as of the day before the start date is for the opening balances: that is its main
+                button, and keeping it for the comparison only is the second. */}
             <div class="rt-shadow-actions">
-              <Button
-                label={words.keepForComparison}
-                pendingLabel={words.keepingFile}
-                pending={step().keep.pending}
-                disabled={!step().keep.canKeep}
-                onClick={() => step().keep.onKeep()}
-              />
-              <Button
-                variant="secondary"
-                label={words.useAsOpening}
-                disabled={!step().canUseAsOpening}
-                onClick={() => step().onUseAsOpening()}
-              />
+              <Show
+                when={step().canUseAsOpening}
+                fallback={
+                  <>
+                    <Button
+                      label={words.keepForComparison}
+                      pendingLabel={words.keepingFile}
+                      pending={step().keep.pending}
+                      disabled={!step().keep.canKeep}
+                      onClick={() => step().keep.onKeep()}
+                    />
+                    <Button
+                      variant="secondary"
+                      label={words.useAsOpening}
+                      disabled
+                      onClick={() => step().onUseAsOpening()}
+                    />
+                  </>
+                }
+              >
+                <Button label={words.useAsOpening} onClick={() => step().onUseAsOpening()} />
+                <Button
+                  variant="secondary"
+                  label={words.keepForComparisonOnly}
+                  pendingLabel={words.keepingFile}
+                  pending={step().keep.pending}
+                  disabled={!step().keep.canKeep}
+                  onClick={() => step().keep.onKeep()}
+                />
+              </Show>
             </div>
             <p class="rt-hint">{words.useAsOpeningHint}</p>
             <Show when={step().keep.message}>

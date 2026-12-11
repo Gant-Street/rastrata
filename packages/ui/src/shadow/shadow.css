@@ -213,6 +213,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
+  text-align: start;
   padding: 0;
   border: 0;
   background: transparent;
@@ -447,8 +448,13 @@
     min-width: 0;
   }
 
-  /* A group's name that wraps (the year to date) reads from the start, as every other heading does. */
+  /* A group's name that wraps (the year to date) reads from the start, as every other heading does, with its
+     chevron at the start; the whole row is the target, as tall as a thumb. */
   .rt-shadow-disclosure {
+    display: flex;
+    width: 100%;
+    min-height: 2.75rem;
+    justify-content: flex-start;
     text-align: start;
   }
 
@@ -533,4 +539,24 @@ a.rt-shadow-menu-link:visited {
   margin-top: var(--rt-space-3);
   padding-top: var(--rt-space-4);
   border-top: 1px solid var(--rt-divider);
+}
+
+/* The books already hold past years: one calm sheet in place of the steps, with what it means and two ways on. */
+.rt-shadow-history > p {
+  margin: 0;
+  max-width: 60ch;
+}
+
+/* The start date just saved from that sheet, said once over the steps. */
+.rt-shadow-history-done {
+  margin: 0 0 var(--rt-space-3);
+}
+
+/* A long chart's rows that the find box leaves out: gone on a phone too, where each row is laid out as a grid. */
+.rt-shadow-balances tr[hidden] {
+  display: none;
+}
+
+.rt-shadow-stepbody .rt-list-search {
+  max-width: 28rem;
 }

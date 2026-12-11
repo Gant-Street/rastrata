@@ -101,8 +101,25 @@ export type GateState =
       readonly choice: OAuthChoiceId;
       readonly error?: string;
     }
-  | { readonly step: "problem"; readonly message: string; readonly retry: boolean }
+  | {
+      readonly step: "problem";
+      readonly message: string;
+      readonly retry: boolean;
+      /** What went wrong, as the page's heading, where it is known ("This invitation has expired"). Without one
+       * the page says "Sign-in did not finish". */
+      readonly title?: string;
+    }
   | { readonly step: "done" };
+
+/** The headings of the failures the page can name. */
+export const PROBLEM_TITLES = {
+  incomplete: "This link is not complete",
+  connect: "We could not connect your chat application",
+  invitationMissing: "We could not find this invitation",
+  invitationExpired: "This invitation has expired",
+  invitationUsed: "This invitation has been used",
+  fallback: "Sign-in did not finish",
+} as const;
 
 const wait = (milliseconds: number, then: () => void): (() => void) => {
   const timer = setTimeout(then, milliseconds);
@@ -118,6 +135,15 @@ function codeProblem(failure: Extract<Result<unknown>, { ok: false }>): string {
   if (failure.code === "OTP_EXPIRED" || failure.code === "TOO_MANY_ATTEMPTS")
     return "That code has run out. Ask for a new one.";
   return failure.message;
+}
+
+/** What the address of the sign-in page asks for (signin-main.tsx). `choose`, the application's "All businesses", lists the
+ * businesses and opens none of them; `account`, the account menu's Account (`ACCOUNT_PATH`), opens the account's own page
+ * (passkeys, signing out of every browser, deleting the account) over that list, so it opens none either. */
+export function askedFor(search: string): { readonly choose: boolean; readonly account: boolean } {
+  const query = new URLSearchParams(search);
+  const account = query.has("account");
+  return { choose: account || query.has("choose"), account };
 }
 
 export interface GateOptions {
@@ -224,7 +250,8 @@ export class GateController {
       if (!clientId || !redirectUri || !codeChallenge || !codeChallengeMethod) {
         this.#set({
           step: "problem",
-          message: "This connection link is incomplete. Start again from your chat application.",
+          title: PROBLEM_TITLES.incomplete,
+          message: "Start again from your chat application.",
           retry: false,
         });
         return;
@@ -244,26 +271,35 @@ export class GateController {
     if (token) {
       const peek = await account.peekInvitation(token);
       if (!peek.ok) {
-        this.#set({
-          step: "problem",
-          message:
-            peek.status === 404
-              ? "This invitation does not exist. The link may be incomplete: ask whoever sent it for another."
-              : peek.message,
-          retry: peek.status !== 404,
-        });
+        this.#set(
+          peek.status === 404
+            ? {
+                step: "problem",
+                title: PROBLEM_TITLES.invitationMissing,
+                message: "The link may be incomplete. Ask whoever sent it for another.",
+                retry: false,
+              }
+            : { step: "problem", message: peek.message, retry: true },
+        );
         return;
       }
       this.#invitation = { view: peek.value, token };
       if (peek.value.state !== "pending") {
-        this.#set({
-          step: "problem",
-          message:
-            peek.value.state === "expired"
-              ? "This invitation has expired. Ask whoever sent it for a new one."
-              : "This invitation has been used.",
-          retry: false,
-        });
+        this.#set(
+          peek.value.state === "expired"
+            ? {
+                step: "problem",
+                title: PROBLEM_TITLES.invitationExpired,
+                message: "Ask whoever sent it for a new one.",
+                retry: false,
+              }
+            : {
+                step: "problem",
+                title: PROBLEM_TITLES.invitationUsed,
+                message: "An invitation works once. If you still need one, ask whoever sent it.",
+                retry: false,
+              },
+        );
         return;
       }
     }
@@ -549,6 +585,7 @@ export class GateController {
     if (!params || !inspect) {
       this.#set({
         step: "problem",
+        title: PROBLEM_TITLES.connect,
         message: "Connecting chat applications is not available here.",
         retry: false,
       });
@@ -558,6 +595,7 @@ export class GateController {
     if (!result.ok) {
       this.#set({
         step: "problem",
+        title: PROBLEM_TITLES.connect,
         message: result.message,
         retry: result.status === 0 || result.status >= 500,
       });
@@ -765,12 +803,15 @@ export class GateController {
     const current = this.#state;
     const answer = await this.#options.account.acceptInvitation(current.token);
     if (!answer.ok) {
-      if (
-        answer.code === "invitation_expired" ||
-        answer.code === "invitation_used" ||
-        answer.code === "invitation_not_found"
-      )
-        this.#set({ step: "problem", message: answer.message, retry: false });
+      const title =
+        answer.code === "invitation_expired"
+          ? PROBLEM_TITLES.invitationExpired
+          : answer.code === "invitation_used"
+            ? PROBLEM_TITLES.invitationUsed
+            : answer.code === "invitation_not_found"
+              ? PROBLEM_TITLES.invitationMissing
+              : undefined;
+      if (title) this.#set({ step: "problem", title, message: answer.message, retry: false });
       else this.#set({ ...current, error: answer.message });
       return;
     }

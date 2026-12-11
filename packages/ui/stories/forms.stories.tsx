@@ -4,6 +4,7 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import {
   AccountPicker as SharedAccountPicker,
   Button,
+  DateField,
   PasswordField,
   SelectField,
   TextArea,
@@ -11,11 +12,13 @@ import {
   UiProvider,
 } from "../src";
 import { Catalog, Specimen } from "./catalog";
-import { AccountPicker, CalendarField, CheckField, CurrencySelect, currencies } from "./controls";
+import { AccountPicker, CheckField, CurrencySelect, currencies } from "./controls";
 
 function Forms() {
   const [exact, setExact] = createSignal("9007199254740993.123456789");
   const [accountId, setAccountId] = createSignal("");
+  const [posted, setPosted] = createSignal("2026-09-23");
+  const [statement, setStatement] = createSignal("2026-09-30");
   return (
     <Catalog
       section="02 / Forms"
@@ -86,8 +89,14 @@ function Forms() {
         note="Type a date or use the calendar. Date-only values are not timestamps."
       >
         <div class="catalog-split">
-          <CalendarField defaultDateValues={["2026-09-23"]} />
-          <CalendarField range defaultDateValues={["2026-09-01", "2026-09-30"]} />
+          <DateField label="Posting date" value={posted()} onChange={setPosted} />
+          <DateField
+            label="Statement ending date"
+            value={statement()}
+            onChange={setStatement}
+            min="2026-09-01"
+            max="2026-09-30"
+          />
         </div>
       </Specimen>
       <Specimen
@@ -166,6 +175,7 @@ function ControlledFieldsExample() {
   const [accountId, setAccountId] = createSignal("");
   const [items, setItems] = createSignal(currencies.slice(0, 1));
   const [currency, setCurrency] = createSignal("USD");
+  const [postingDate, setPostingDate] = createSignal("");
   return (
     <Catalog
       section="02 / Controlled fields"
@@ -200,11 +210,12 @@ function ControlledFieldsExample() {
             Currency in the form: {currency()}
           </output>
         </div>
-        <CalendarField
+        <DateField
           label="Posting date"
+          value={postingDate()}
+          onChange={setPostingDate}
           min="2026-09-01"
           max="2026-09-30"
-          focusedDate="2026-09-15"
         />
         <SharedAccountPicker
           label="Account with an awkward ID"

@@ -3,7 +3,6 @@ import { DateValue } from "../date-value";
 import { listAccountLabel } from "../entries/display";
 import { For, type JSX, onMount, Show } from "solid-js";
 import { Button } from "../button";
-import { formatMoney } from "../format";
 import { Notice } from "../notice";
 import { PageSkeleton } from "../skeleton";
 import type { HistoryRow, ImportCommitData } from "./types";
@@ -26,7 +25,6 @@ export function ImportResult(props: {
   onAnother: () => void;
 }) {
   const waiting = () => props.result?.waiting ?? 0;
-  const difference = () => props.result?.balances[0]?.difference ?? null;
   let heading: HTMLHeadingElement | undefined;
   // The person pressed Import and the form they were in is gone: focus goes to what replaced it.
   onMount(() => heading?.focus());
@@ -66,12 +64,6 @@ export function ImportResult(props: {
               <dd>{props.result?.counts.excluded}</dd>
             </div>
           </Show>
-          <Show when={difference() !== null}>
-            <div>
-              <dt>{words.balanceDifference}</dt>
-              <dd class="rt-imp-money">{formatMoney(difference() as string)}</dd>
-            </div>
-          </Show>
         </dl>
         <div class="rt-imp-commit-actions">
           <Show when={props.onNext && props.nextLabel}>
@@ -81,8 +73,13 @@ export function ImportResult(props: {
               onClick={() => props.onNext?.()}
             />
           </Show>
-          {props.inboxLink}
-          <Button label={words.importAnother} variant="secondary" onClick={props.onAnother} />
+          {/* With nothing waiting there is nothing to review: the next thing is another file. */}
+          <Show when={waiting() > 0}>{props.inboxLink}</Show>
+          <Button
+            label={words.importAnother}
+            variant={waiting() > 0 || (props.onNext && props.nextLabel) ? "secondary" : "primary"}
+            onClick={props.onAnother}
+          />
         </div>
       </section>
     </Show>
@@ -93,12 +90,20 @@ export function ImportResult(props: {
 export function ImportHistoryList(props: {
   rows: readonly HistoryRow[];
   state?: "ready" | "loading" | "error";
+  /** Read the history again, after it could not be loaded. */
+  onRetry?: (() => void) | undefined;
 }) {
   return (
     <section class="rt-imp-history" aria-labelledby="rt-imp-history-title">
       <h2 id="rt-imp-history-title">{words.historyTitle}</h2>
       <Show when={props.state === "error"}>
-        <Notice title={words.historyFailed} tone="error" role="alert" />
+        <Notice title={words.historyFailed} tone="error" role="alert">
+          <Show when={props.onRetry}>
+            {(retry) => (
+              <Button variant="secondary" label={words.historyAgain} onClick={() => retry()()} />
+            )}
+          </Show>
+        </Notice>
       </Show>
       <Show when={props.state === "loading"}>
         <PageSkeleton shape="rows" label="Loading recent imports…" />

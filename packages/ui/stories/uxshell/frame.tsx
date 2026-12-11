@@ -61,7 +61,7 @@ const tabNames: Record<string, readonly (readonly [string, string])[]> = {
 export const newActions: readonly NavActionEntry[] = [
   { id: "transaction", label: "Transaction" },
   { id: "journal-entry", label: "Journal entry", href: "/journal/new" },
-  { id: "account", label: "Account", href: "/accounts?new=1" },
+  { id: "account", label: "Account or category", href: "/accounts?new=1" },
 ];
 
 /** The header as the application draws it, with the section's tab row under it and a line of "page" under
@@ -161,7 +161,7 @@ export function Frame(props: {
           }
           account={
             <AccountMenu
-              email={props.email ?? "eric.lawson@example.com"}
+              email={props.email ?? "jane.smith@example.com"}
               role={props.role ?? "Owner"}
               theme={theme()}
               onTheme={setTheme}
@@ -169,8 +169,21 @@ export function Frame(props: {
             />
           }
         >
-          <Show when={!props.withoutNav}>
+          <Show
+            when={!props.withoutNav}
+            fallback={
+              <AppNav
+                setup
+                sections={[]}
+                newActions={[]}
+                helpHref="/help/set-up-your-books"
+                onSearch={() => undefined}
+                renderLink={renderLink}
+              />
+            }
+          >
             <AppNav
+              business={props.name}
               sections={sections()}
               settings={settings()}
               helpHref="/help"

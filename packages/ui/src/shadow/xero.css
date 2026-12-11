@@ -48,6 +48,13 @@
   justify-self: start;
 }
 
+/* Nothing left to check: said plainly in the middle of the sheet, not as a hint. */
+.rt-xero-gaps-none {
+  margin: 0;
+  padding: var(--rt-space-6) 0;
+  text-align: center;
+}
+
 .rt-xero-gaps {
   list-style: none;
   margin: 0;
@@ -92,6 +99,18 @@
   display: grid;
   gap: var(--rt-space-4);
   max-width: 36rem;
+}
+
+/* What the comparison shows, in a sentence, with the quiet way to choose other months beside it. */
+.rt-xero-range-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+.rt-xero-range-line p {
+  margin: 0;
+  color: var(--rt-muted);
 }
 
 .rt-xero-range {

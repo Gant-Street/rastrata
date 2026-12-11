@@ -13,7 +13,7 @@ export const ui: LaneUi = {
   newActions: [
     {
       id: "import-statement",
-      label: "Import statement",
+      label: "Import a statement",
       order: 60,
       searchOnly: true,
       href: "/import",

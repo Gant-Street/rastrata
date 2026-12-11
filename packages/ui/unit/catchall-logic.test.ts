@@ -83,6 +83,7 @@ describe("the notes on a month", () => {
       id: "catchall_holds_money-6290",
       state: "found",
       accountName: "Other expenses",
+      role: "expense",
       title: "Money is collecting in Other expenses",
       text: "Other expenses holds 1,240.00 from 31 transactions in March 2026.",
       // The figures of the places stay as the service wrote them: the screen sets them.
@@ -120,8 +121,9 @@ describe("the notes on a month", () => {
       id: "catchall_not_checked-6290",
       state: "not_checked",
       accountName: "Other expenses",
+      role: "expense",
       title: "Other expenses could not be checked",
-      text: "What Other expenses took in March 2026 could not be read, so it is not known whether money is collecting there. Your books have not been changed.",
+      text: "Its figures for March 2026 could not be read. Your books are unchanged.",
       largest: [],
     });
   });
@@ -213,7 +215,7 @@ describe("a change of account", () => {
     const split = doneSplit(done);
     expect(split.moved.map((r) => r.id)).toEqual(["a"]);
     expect(split.notMoved.map((r) => r.id)).toEqual(["b", "c", "d"]);
-    expect(leftWords("ready")).toBe("Ready to post");
+    expect(leftWords("ready")).toBe("Not posted yet");
     expect(leftWords("review")).toBe("Waiting for review again: categorize it");
     expect(leftWords(undefined)).toBeUndefined();
   });

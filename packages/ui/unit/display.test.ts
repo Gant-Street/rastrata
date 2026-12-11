@@ -35,3 +35,19 @@ test("Stripe payout IDs are stripped from displayed transaction descriptions", (
   expect(formatTransactionDescription("Stripe payout po_1Nxyz")).toBe("Stripe payout");
   expect(formatTransactionDescription("LINEAR ORBIT")).toBe("LINEAR ORBIT");
 });
+
+test("a Stripe line reads as what it is, without Stripe's identifiers or the plugin's own notes", () => {
+  expect(formatTransactionDescription("Stripe charge txn_3Q0A1b2c")).toBe("Stripe charge");
+  expect(formatTransactionDescription("Stripe refund ch_3Q0A")).toBe("Stripe refund");
+  expect(
+    formatTransactionDescription("Stripe payout po_1QZ9 held for review: no itemised legs"),
+  ).toBe("Stripe payout");
+  expect(formatTransactionDescription("Manual Stripe payout po_1QZ9: held for review")).toBe(
+    "Manual Stripe payout",
+  );
+  expect(
+    formatTransactionDescription("Stripe payout po_1QZ9 in EUR (book is USD): held for review"),
+  ).toBe("Stripe payout in EUR (book is USD)");
+  // Text that is not Stripe's keeps words that only look like an identifier.
+  expect(formatTransactionDescription("ACME in_store PURCHASE")).toBe("ACME in_store PURCHASE");
+});

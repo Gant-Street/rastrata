@@ -154,6 +154,7 @@ function Loaded(props: ChangesWorkspaceProps & { list: ChangeListView }) {
         <ChangesSummary
           list={props.list}
           timeZone={props.timeZone}
+          since={props.state.since}
           selectedWho={props.state.who}
           filtered={showInlineClear()}
           onSelectWho={(who) => props.onChange({ who })}
@@ -161,7 +162,7 @@ function Loaded(props: ChangesWorkspaceProps & { list: ChangeListView }) {
           footer={
             <ReviewBar
               embedded
-              verdict={verdict()}
+              verdict={empty() ? NOT_NOW : verdict()}
               look={props.look}
               lastReview={props.list.lastReview}
               asOf={props.list.asOf}

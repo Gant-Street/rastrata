@@ -132,6 +132,14 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A transaction's amount, at the end of its row in mono, so a column of them lines up. */
+.rt-search .rt-search-option-amount {
+  margin-inline-start: auto;
+  font: 500 0.875rem / 1.4 var(--rt-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .rt-search .rt-search-option[aria-selected="true"] {
   background: var(--rt-pressed);
   border-inline-start-color: var(--rt-ink);

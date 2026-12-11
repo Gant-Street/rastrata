@@ -1,5 +1,4 @@
 // Components for this lane. Export them here; the package index re-exports this file.
-export { AccountActivityView } from "./activity-view";
 export { Amount } from "./amount";
 export type {
   AccountActivityData,
@@ -23,6 +22,7 @@ export {
 export {
   MAX_MONTH_COLUMNS,
   MAX_QUARTER_COLUMNS,
+  comparisonStart,
   describeDate,
   describeRange,
   monthWindows,
@@ -56,6 +56,8 @@ export {
   defaultState,
   isReportTab,
   parseState,
+  reportPeriods,
+  reportRange,
   serializeState,
   type ReportCalendar,
   type ReportColumns,

@@ -10,7 +10,8 @@ export const bankWords = {
     account: "Account",
     books: "In your books",
     review: "To review",
-    balance: (currency: string) => `Balance, ${currency}`,
+    /** What the books hold: the bank's own figure, when it differs, is said under it ("Bank says"). */
+    balance: (currency: string) => `Balance in books, ${currency}`,
   },
   ending: "ending",
   /** After a count, where the column's heading is not shown (a phone). */
@@ -35,6 +36,11 @@ export const bankWords = {
   waiting: "Waiting for transactions",
   disconnected: "Disconnected",
   signInAgain: "Needs you to sign in again",
+  /** What a member reads where only an owner can sign in to the bank: a fact, not a task of theirs. */
+  ownerSignIn: (bank: string) => `An owner needs to sign in to ${bank} again.`,
+  /** Under the books' figure, where the bank's own differs: as the Home tiles say it. */
+  bankSays: "Bank says",
+  cardSays: "Card says",
   signIn: (bank: string) => `Sign in to ${bank}`,
   newAccount: (name: string) => `New account: ${name}`,
   skip: "Skip",

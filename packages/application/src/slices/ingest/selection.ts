@@ -34,6 +34,8 @@ export interface Eligibility {
    * not take the call's turns again and again; a selection by ids still takes them, because a
    * person who names a line wants it tried. */
   readonly settled?: string;
+  /** The values `settled` binds, in order. */
+  readonly settledBindings?: readonly ApplicationBinding[];
   /** SQL (over alias `i`) for the lines to do after the others: those an earlier attempt failed on,
    * but that may pass now. Only the order of a selection by filter. */
   readonly later?: string;
@@ -202,11 +204,12 @@ export function resolveSelection(
   const statuses = eligible.statuses.map(() => "?").join(", ");
   const narrow = `${where.sql} AND i.covered_by IS NULL AND i.status IN (${statuses})${eligible.sql ? ` AND ${eligible.sql}` : ""}`;
   const bindings = [...where.bindings, ...eligible.statuses, ...(eligible.bindings ?? [])];
+  const settledBindings = eligible.settled ? (eligible.settledBindings ?? []) : [];
   const settledCount = eligible.settled
     ? (
         store
           .query(`SELECT COUNT(*) AS n FROM ${ITEM_FROM} WHERE ${narrow} AND (${eligible.settled})`)
-          .get(...bindings) as { n: number }
+          .get(...bindings, ...settledBindings) as { n: number }
       ).n
     : 0;
   const settledRows =
@@ -215,13 +218,14 @@ export function resolveSelection(
           .query(
             `SELECT ${ITEM_COLUMNS} FROM ${ITEM_FROM} WHERE ${narrow} AND (${eligible.settled}) ORDER BY i.seq LIMIT ?`,
           )
-          .all(...bindings, SETTLED_LISTED) as ItemRow[])
+          .all(...bindings, ...settledBindings, SETTLED_LISTED) as ItemRow[])
       : [];
   // What a call works on leaves the settled alone; they are reported, not counted as left to do.
   const open = eligible.settled ? `${narrow} AND NOT (${eligible.settled})` : narrow;
+  const openBindings = [...bindings, ...settledBindings];
   const eligibleCount = store
     .query(`SELECT COUNT(*) AS n FROM ${ITEM_FROM} WHERE ${open}`)
-    .get(...bindings) as { n: number };
+    .get(...openBindings) as { n: number };
   if (selection.expectedCount !== undefined) {
     const total = store
       .query(`SELECT COUNT(*) AS n FROM ${ITEM_FROM} WHERE ${where.sql}`)
@@ -244,7 +248,7 @@ export function resolveSelection(
       .query(
         `SELECT ${ITEM_COLUMNS} FROM ${ITEM_FROM} WHERE ${open}${extra} ORDER BY i.seq LIMIT ?`,
       )
-      .all(...bindings, count) as ItemRow[];
+      .all(...openBindings, count) as ItemRow[];
   // Lines that have not failed come first, in the order they arrived; the ones that failed before come
   // after them, so that a line which keeps failing never keeps the others from being reached.
   const rows = eligible.later ? take(` AND NOT (${eligible.later})`, limit) : take("", limit);

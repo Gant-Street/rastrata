@@ -80,28 +80,6 @@ export const settingsWords = {
       note: "Everything that does not match yet.",
     },
   },
-  connections: {
-    title: "Connections",
-    description: "Where transactions can come from besides files you import.",
-    help: "A connection imports transactions by itself, so you do not download and import a file each time. Nothing is posted by a connection: everything it brings waits for you to review it.",
-    bank: "Banks and cards",
-    stripe: "Stripe",
-    notConnected: "Not connected",
-    connected: "Connected",
-    checking: "Checking…",
-    failed: "Could not be read",
-    needsAttention: "Needs attention",
-    set: "Set up",
-    open: "Open",
-    bankBody: "Reads your bank's transactions through SimpleFIN Bridge, on this computer.",
-    stripeBody: "Reads every charge, fee, refund and payout from Stripe, on this computer.",
-    accountsLinked: (count: number) =>
-      count === 1 ? "1 account linked" : `${count} accounts linked`,
-    lastRead: (when: string) => `Last read ${when}`,
-    neverRead: "Not read yet",
-    keyMode: (mode: string) =>
-      mode ? `${mode[0]?.toUpperCase() ?? ""}${mode.slice(1)} key` : "Key",
-  },
   /** The two role changes Members asks about first (member-role.tsx); every other change is made as it is picked. */
   members: {
     roleOf: (email: string) => `Role of ${email}`,

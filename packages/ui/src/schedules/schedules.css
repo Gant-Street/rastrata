@@ -52,7 +52,7 @@
 
 .rt-schedules-kpi {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   background: var(--rt-paper);
   border-top: 2px solid var(--rt-ink);
   border-inline: 1px solid var(--rt-line);
@@ -86,6 +86,13 @@
   font-weight: 600;
   color: var(--rt-ink);
   line-height: 1.2;
+}
+
+.rt-schedules-kpi-foot {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0.5rem 1.25rem;
+  border-top: 1px solid var(--rt-line);
 }
 
 .rt-schedules-kpi-value[data-muted="true"] {

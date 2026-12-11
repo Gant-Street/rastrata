@@ -36,11 +36,14 @@ export function actorOf(principal: string, label?: string): ActorRef {
   }
 }
 
-/** The maker of a rule, as the rules lane records it: a person or an agent, with a name. */
+/** The maker of a rule, as the rules lane records it: a person or an agent, with a name, or Rastrata
+ * itself (`service`, a migration). */
 export function authorOf(author: {
   readonly kind: string;
   readonly name?: string | undefined;
 }): ActorRef {
+  if (author.kind === "service")
+    return { kind: "service", label: cleanLabel(author.name, "Rastrata") };
   const label = cleanLabel(author.name, author.kind === "agent" ? "agent" : "person");
   if (author.kind === "agent") return { kind: "agent", label };
   if (author.kind === "person") return { kind: "person", label };

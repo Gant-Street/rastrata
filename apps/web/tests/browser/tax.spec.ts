@@ -135,9 +135,9 @@ test("before there is a book, the Tax screen says so plainly instead of erroring
   });
   await page.goto("/tax");
   await expect(page.getByRole("heading", { level: 1, name: "Tax worksheet" })).toBeVisible();
-  const notice = page.getByRole("status").filter({ hasText: "No book connected" });
+  const notice = page.getByRole("status").filter({ hasText: "Set up your business first" });
   await expect(notice).toBeVisible();
-  await expect(notice).toContainText("Set up a book first");
+  await expect(notice).toContainText("Add your business");
   await expect(notice.getByRole("link", { name: "Go to Home" })).toHaveAttribute("href", "/");
   // It is a state of the books, not a failure: no alert, no retry, none of the tools.
   await expect(page.getByRole("alert")).toHaveCount(0);
@@ -477,16 +477,16 @@ test("the year-end pack is one press from the export page, shown file by file an
   page,
   request,
 }) => {
-  // The old address of the year-end pack lands on Export for your CPA.
+  // The old address of the year-end pack lands on For your accountant.
   await page.goto("/tax?tab=pack");
-  await expect(page.getByRole("heading", { level: 1, name: "Export for your CPA" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "For your accountant" })).toBeVisible();
   await expect(page).toHaveURL(/tab=export/);
   // One obvious way out: the CPA packet is the main button; there is no Build step before a download.
-  await expect(page.getByRole("button", { name: "Download CPA packet (zip)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Download the zip" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Build/ })).toHaveCount(0);
   const saved = await download(
     page,
-    fromMenu(page, "Other exports", "Year-end summary pack (zip)"),
+    fromMenu(page, "Other exports", "Year-end summary only (zip)"),
   );
   const built = await api(request, "taxPack.build", { taxYear: TODAY_YEAR, mealsPercent: 50 });
   await expect(
@@ -589,7 +589,7 @@ test("1099 vendors: mark an account, add a vendor from the keyboard, change it, 
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog.getByRole("link", { name: "Give the vendor a name." })).toBeVisible();
   await dialog.getByLabel("Name", { exact: true }).fill("Jane Doe Design");
-  await dialog.getByLabel("Payee texts").fill("jane doe");
+  await dialog.getByLabel("Bank names").fill("jane doe");
   await dialog.getByRole("combobox", { name: /Does it need a 1099/ }).click();
   await page.getByRole("option", { name: "Needs a 1099" }).click();
   await dialog.getByRole("combobox", { name: "W-9", exact: true }).click();
@@ -678,13 +678,10 @@ test("the accountant's pack is saved as a zip, and an adjusting-entry file is ch
   page,
   request,
 }) => {
-  // The old address of the accountant pack lands on Export for your CPA too.
+  // The old address of the accountant pack lands on For your accountant too.
   await page.goto("/tax?tab=accountant");
-  await expect(page.getByRole("heading", { level: 1, name: "Export for your CPA" })).toBeVisible();
-  const saved = await download(
-    page,
-    fromMenu(page, "Other exports", "Accountant workpapers pack (zip)"),
-  );
+  await expect(page.getByRole("heading", { level: 1, name: "For your accountant" })).toBeVisible();
+  const saved = await download(page, fromMenu(page, "Other exports", "Workpapers only (zip)"));
   const accountant = await api(request, "taxAccountant.build", { taxYear: TODAY_YEAR });
   await expect(
     page.getByText(`${accountant.files.length} files, all from one version of your books.`),
@@ -703,9 +700,7 @@ test("the accountant's pack is saved as a zip, and an adjusting-entry file is ch
   );
   // The CPA packet carries everything, in one press.
   const cpa = readZip(
-    await download(page, () =>
-      page.getByRole("button", { name: "Download CPA packet (zip)" }).click(),
-    ),
+    await download(page, () => page.getByRole("button", { name: "Download the zip" }).click()),
   );
   expect([...cpa.keys()].some((name) => name.endsWith("/manifest.json"))).toBe(true);
   expect(template.subarray(3).toString("utf8")).toBe(
@@ -742,7 +737,7 @@ test("the accountant's pack is saved as a zip, and an adjusting-entry file is ch
   const preview = page.getByRole("region", { name: "What importing would do", exact: true });
   await expect(preview).toBeVisible();
   await expect(preview).toContainText("Row 2");
-  await expect(preview).toContainText('"9999" is not an account code');
+  await expect(preview).toContainText('There is no account "9999" in your chart of accounts');
   await expect(preview).toContainText('"31/12/2026" is not a date');
   await expect(page.getByRole("button", { name: /^Import \d+ entr/ })).toHaveCount(0);
   // The preview, with its statuses and problems, is readable in both themes and passes the scan.
@@ -793,10 +788,10 @@ test("the screen works from the keyboard alone, in both themes and at a phone's 
     .focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/reports$/);
-  await page.getByRole("link", { name: "Export for your CPA", exact: true }).focus();
+  await page.getByRole("link", { name: "For your accountant", exact: true }).focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/tab=export/);
-  await expect(page.getByRole("heading", { level: 1, name: "Export for your CPA" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "For your accountant" })).toBeVisible();
   await expect(page.getByRole("tab")).toHaveCount(0);
   for (const value of ["light", "dark"] as const) {
     for (const tab of ["worksheet", "vendors", "sales", "export"]) {

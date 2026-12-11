@@ -1,4 +1,4 @@
-import { InboxWorkspace, inboxWords, undoWords, useToast } from "@rastrata/ui";
+import { InboxWorkspace, inboxWords, localToday, undoWords, useToast } from "@rastrata/ui";
 import { createMemo, onMount } from "solid-js";
 import { AppLink } from "../../app-link";
 import { acceptMode, bookSettingsNow } from "../../book-settings";
@@ -56,6 +56,19 @@ export function InboxPage() {
     peek: () => inbox.client.peek("book.get", {}),
   });
   const currency = () => book.value()?.setup?.currency ?? undefined;
+  // The book's fiscal calendar, for the periods of the date filter (as All transactions has them).
+  const periods = createLoader(() => inbox.client.read("reports.calendar", {}), {
+    peek: () => inbox.client.peek("reports.calendar", {}),
+  });
+  const calendar = () => {
+    const read = periods.value();
+    return read
+      ? {
+          years: read.fiscalYears.map(({ startsOn, endsOn }) => ({ startsOn, endsOn })),
+          today: localToday(),
+        }
+      : undefined;
+  };
   const banking = bankingSummary();
   // Show what is known at once; only refresh the full 6-RPC banking summary when it is over 30s
   // old (every write reloads it immediately via `rastrata:write`), so visiting Transactions never
@@ -95,6 +108,7 @@ export function InboxPage() {
       onTab={inbox.setTab}
       filters={inbox.filters()}
       onFilters={inbox.setFilters}
+      calendar={calendar()}
       accountChoices={accountChoices()}
       sources={inbox.sources()}
       accounts={inbox.accounts()}

@@ -231,16 +231,31 @@ func usePluginTestNetwork(t *testing.T, providerAddr string, caFile string, with
 	})
 }
 
+// pluginSandboxRequired is true where CI sets RASTRATA_TEST_PLUGIN_SANDBOX=required (the Linux job,
+// with bubblewrap installed). There a missing or broken sandbox, or a missing Bun, fails these tests
+// instead of quietly skipping the half of them that runs plugins in the sandbox.
+func pluginSandboxRequired() bool {
+	return os.Getenv("RASTRATA_TEST_PLUGIN_SANDBOX") == "required"
+}
+
 func requireBun(t *testing.T) {
 	t.Helper()
 	if _, err := exec.LookPath("bun"); err != nil {
+		if pluginSandboxRequired() {
+			t.Fatal("RASTRATA_TEST_PLUGIN_SANDBOX=required, but bun is not on PATH")
+		}
 		t.Skip("bun is not on PATH")
 	}
 }
 
-// haveRealPluginSandbox reports whether this computer runs plugins in a sandbox.
-func haveRealPluginSandbox() bool {
-	kind, _, _ := choosePluginSandbox(context.Background())
+// haveRealPluginSandbox reports whether this computer runs plugins in a sandbox, and fails the test
+// when one is required and there is none.
+func haveRealPluginSandbox(t *testing.T) bool {
+	t.Helper()
+	kind, _, note := choosePluginSandbox(context.Background())
+	if kind == pluginSandboxNone && pluginSandboxRequired() {
+		t.Fatalf("RASTRATA_TEST_PLUGIN_SANDBOX=required, but plugins would run unsandboxed here: %s", note)
+	}
 	return kind != pluginSandboxNone
 }
 
@@ -436,7 +451,7 @@ func runPluginScenario(t *testing.T, scenario pluginScenario, dryRun, withoutSan
 
 func TestPluginSyncGivesTheSameResultsWithAndWithoutTheSandbox(t *testing.T) {
 	requireBun(t)
-	sandboxed := haveRealPluginSandbox()
+	sandboxed := haveRealPluginSandbox(t)
 	if !sandboxed {
 		t.Logf("no sandbox on this computer: checking the unsandboxed path only")
 	}
@@ -533,7 +548,7 @@ export default definePlugin({
 
 func TestPluginSandboxBlocksWhatAPluginMayNotDo(t *testing.T) {
 	requireBun(t)
-	if !haveRealPluginSandbox() {
+	if !haveRealPluginSandbox(t) {
 		t.Skip("no plugin sandbox on this computer")
 	}
 	dir := scaffoldLinkedPlugin(t, "hostile-test", "bank")

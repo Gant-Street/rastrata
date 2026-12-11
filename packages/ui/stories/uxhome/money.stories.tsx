@@ -1,7 +1,7 @@
 import type { JSX } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { type MoneyMonthView, MoneyInOut, UiProvider } from "../../src";
-import { allZero, beforeBooks, bigNumbers, oneNotRead, sixMonths } from "./fixtures";
+import { allZero, aLoss, beforeBooks, bigNumbers, oneNotRead, sixMonths } from "./fixtures";
 
 function Frame(props: { children: JSX.Element; width?: string | undefined }) {
   return (
@@ -18,7 +18,6 @@ function Money(props: {
   state?: "loading" | "ready" | "error";
   cash?: boolean;
   any?: boolean;
-  profit?: string | null;
   width?: string;
 }) {
   return (
@@ -29,7 +28,6 @@ function Money(props: {
         cash={props.cash ?? true}
         currency="USD"
         any={props.any ?? true}
-        profit={props.profit === undefined ? "3278.41" : props.profit}
         onRetry={() => undefined}
       />
     </Frame>
@@ -45,7 +43,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "Six months of money in (solid bars) and money out (hatched bars), square, on a grid cut in four. Each month is a button: pointing at it, focusing it (the arrows move between months) or tapping it opens one card above it with the month's in, out and net, and the other months step back. The line under the chart is the profit of the year so far and never changes while a person looks. The same figures are a table for a screen reader.",
+          "Six months of money in (solid bars) and money out (hatched bars), square, on a grid cut in four. Each month is a button: pointing at it, focusing it (the arrows move between months) or tapping it opens one card above it with the month's in, out and net, and the other months step back. The line under the chart is the net of the months drawn, a loss said as a loss, and never changes while a person looks. A month that could not be read is a dashed outline marked Not read; the months before the books began are shaded and labelled. The same figures are a table for a screen reader.",
       },
     },
   },
@@ -58,24 +56,27 @@ export const SixMonths: Story = { args: { months: sixMonths } };
 /** An accrual book says income and expenses, because those are not money. */
 export const AccrualBook: Story = { args: { months: sixMonths, cash: false } };
 
-/** Months before the books began are not drawn as zero: the table says why there is no figure. */
+/** Months before the books began are not drawn as zero: they are one shaded run, labelled once. */
 export const BooksBeganRecently: Story = { args: { months: beforeBooks } };
 
-/** A month whose read failed says so in the table instead of showing a figure, and the rest are drawn. */
+/** A month whose read failed is a dashed outline marked "Not read", and the line under the chart is left
+ * out, because a total without that month would disagree with the bars. */
 export const OneMonthCouldNotBeRead: Story = { args: { months: oneNotRead } };
 
 /** Nothing recorded in six months is one sentence, not an empty plot. (Home leaves the section out.) */
-export const NothingRecorded: Story = { args: { months: allZero, any: false, profit: "0.00" } };
+export const NothingRecorded: Story = { args: { months: allZero, any: false } };
 
 export const Reading: Story = { args: { months: [], state: "loading" } };
 
 export const Failed: Story = { args: { months: [], state: "error" } };
 
-/** A loss is a negative profit with its sign. */
-export const ALossSoFar: Story = { args: { months: sixMonths, profit: "-1204.55" } };
+/** More went out than came in over the six months: the line under the chart says "Net loss" and the
+ * amount, never a negative profit. */
+export const ALossSoFar: Story = { args: { months: aLoss } };
 
-/** Seven-figure months keep the scale readable, and the line under the chart on one line. */
-export const BigNumbers: Story = { args: { months: bigNumbers, profit: "16000000.00" } };
+/** Seven-figure months keep the scale short ("8M"), inside the card, and the line under the chart on
+ * one line. */
+export const BigNumbers: Story = { args: { months: bigNumbers } };
 
 /** A phone: the six pairs of bars still fit, with room for the scale. */
 export const AtPhoneWidth: Story = { args: { months: sixMonths, width: "22rem" } };

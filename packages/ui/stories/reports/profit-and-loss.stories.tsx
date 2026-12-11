@@ -2,7 +2,15 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { createSignal } from "solid-js";
 import { ProfitLossView, ReportBusy } from "../../src";
 import { Frame } from "./frame";
-import { type Account, accounts, coreReports, hostileNames, hrefs, manyAccounts } from "./fixtures";
+import {
+  type Account,
+  accounts,
+  coreReports,
+  goodsAccounts,
+  hostileNames,
+  hrefs,
+  manyAccounts,
+} from "./fixtures";
 
 function Statement(props: {
   compare?: boolean;
@@ -30,7 +38,7 @@ function Statement(props: {
           checked={showZero()}
           onChange={(event) => setShowZero(event.currentTarget.checked)}
         />
-        Show accounts with no activity
+        Show zero-balance accounts
       </label>
       <ProfitLossView data={data()} hrefs={hrefs} bookName="Harbor Studio" showZero={showZero()} />
     </Frame>
@@ -70,6 +78,20 @@ export const BeingReadAgain: Story = {
       </ReportBusy>
     </Frame>
   ),
+};
+
+// ---- Cost of goods sold ---------------------------------------------------------------------------
+// Accounts on a cost of goods sold tax line (Schedule C lines 36 to 39, Form 1125-A) are set out the way
+// QuickBooks Online and Xero do it, whenever one has an amount in the dates.
+
+/** The studio with a print shop: Income, Cost of goods sold, Gross profit, Gains, Expenses, Net income. */
+export const WithCostOfGoodsSold: Story = {
+  render: () => <Statement list={goodsAccounts} totalsFromAccounts />,
+};
+
+/** The same against the six months before, each amount with its share of its own period's income. */
+export const WithCostOfGoodsSoldComparedAsAShareOfIncome: Story = {
+  render: () => <Statement list={goodsAccounts} totalsFromAccounts compare share />,
 };
 
 /** Nothing was posted in these dates: every group says so. */

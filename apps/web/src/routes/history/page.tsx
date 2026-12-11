@@ -57,7 +57,7 @@ const uploadMessage = (cause: unknown): string =>
     ? "That file is more than the book can take in one go. Export the history in parts of a few years each, and bring in each part, oldest first."
     : messageOf(cause, "The file could not be uploaded. Try again.");
 
-/** Settings, Bring in history route wrapper. */
+/** Settings, Import at its older address (/settings/history). */
 export function HistoryPage() {
   return <HistoryWorkspace />;
 }
@@ -126,7 +126,7 @@ export function HistoryWorkspace(props: { title?: string } = {}) {
   const hasYears = createMemo(() => years().length > 0);
   const allClosed = createMemo(() => hasYears() && years().every((year) => year.closed));
   const lastEntryDate = createMemo(() => status.value()?.lastEntryDate ?? null);
-  const bankHref = () => (capabilities().accounts ? "/settings/banks" : "/settings/connections");
+  const bankHref = () => (capabilities().accounts ? "/settings/banks" : "/settings/bankfeed");
   const singleReviewYear = createMemo(() => {
     const p = preview();
     return p && p.years.length === 1 ? (p.years[0]?.fiscalYear ?? null) : null;
@@ -136,6 +136,18 @@ export function HistoryWorkspace(props: { title?: string } = {}) {
     if (target === null) return false;
     return years().some((y) => y.fiscalYear === target && y.closed);
   });
+
+  // An account that differs from the old books opens its ledger for the compared year, up to the date compared.
+  const compareLedger = (code: string): string | undefined => {
+    const account = (chart.value()?.accounts ?? []).find((each) => each.code === code);
+    if (!account) return undefined;
+    const year = years().find((each) => each.fiscalYear === compareYear());
+    const to = tieOut()?.asOf ?? (asOf() || year?.endsOn);
+    const query = new URLSearchParams({ accountId: account.id });
+    if (year) query.set("from", year.startsOn);
+    if (to) query.set("to", to);
+    return `/ledger?${query.toString()}`;
+  };
 
   // The accounts a line can be posted to, names first.
   const options = () =>
@@ -527,13 +539,19 @@ export function HistoryWorkspace(props: { title?: string } = {}) {
     }
   }
 
-  const overflowActions = (includeStartFromDate: boolean) => [
-    ...(includeStartFromDate
+  // The other ways in, each by its page's own name. On the empty page the first two are buttons beside the menu.
+  const overflowActions = (includeOtherWays: boolean) => [
+    ...(includeOtherWays
       ? [
           {
             id: "opening",
             label: words.startFromDate,
             onSelect: () => goTo("/opening"),
+          },
+          {
+            id: "import-xero",
+            label: words.importXero,
+            onSelect: () => goTo("/xero"),
           },
         ]
       : []),
@@ -572,6 +590,9 @@ export function HistoryWorkspace(props: { title?: string } = {}) {
             <div class="rt-history-head-actions">
               <AppLink {...buttonAttrs({ variant: "secondary" })} href="/opening">
                 {words.startFromDate}
+              </AppLink>
+              <AppLink {...buttonAttrs({ variant: "secondary" })} href="/xero">
+                {words.importXero}
               </AppLink>
               <RowMenu
                 id="history-more-empty"
@@ -788,6 +809,7 @@ export function HistoryWorkspace(props: { title?: string } = {}) {
           yearClosed={compareYearClosed()}
           result={tieOut()}
           link={link}
+          accountHref={compareLedger}
         />
       </Show>
     </section>

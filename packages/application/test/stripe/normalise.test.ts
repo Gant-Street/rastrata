@@ -400,7 +400,7 @@ test("a payout's transactions add up to the payout amount, to the cent, and one 
   expect(outcome.kind).toBe("mismatch");
   if (outcome.kind === "mismatch") {
     expect(outcome.differenceCents).toBe(1912n);
-    expect(outcome.message).toMatch(/add up to 74\.19, not the payout's 93\.31/);
+    expect(outcome.message).toMatch(/add up to 74\.19, not 93\.31\./);
   }
 });
 

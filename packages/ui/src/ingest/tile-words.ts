@@ -31,6 +31,11 @@ export const tileWords = {
   finishStripeSetup: "Finish setting up Stripe",
 
   connectionAttention: "The connection needs attention",
+  /** What a connection that needs attention says on its tile, where the cause is known. */
+  connectionStopped: "Reconnect your bank to keep this account up to date.",
+  readFailed: (bank: string) => `The last sync from ${bank} did not finish.`,
+  stripeKeyProblem: "Reconnect Stripe to keep this account up to date.",
+  stripeReadFailed: "The last sync from Stripe did not finish.",
 
   // Account type labels for grouping, and per-account Show/hide popover on Home.
   groups: {

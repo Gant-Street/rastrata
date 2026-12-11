@@ -590,7 +590,7 @@ test("a payout whose transactions do not add up is reported with the difference,
   const page = (await w.call("stripe.payouts", { filter: "mismatch" })).body.data;
   expect(page.count).toBe(1);
   expect(page.payouts[0]).toMatchObject({ id: target.id, booking: "mismatch", difference: "1.00" });
-  expect(page.payouts[0].reason).toMatch(/add up to 93\.31, not the payout's 94\.31/);
+  expect(page.payouts[0].reason).toMatch(/add up to 93\.31, not 94\.31\./);
   expect(run.body.data.run.notes.join(" ")).toMatch(/add up to 93\.31/);
   expect((await w.call("stripe.status")).body.data.payouts).toMatchObject({
     booked: 5,

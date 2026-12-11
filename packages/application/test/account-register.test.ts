@@ -120,8 +120,8 @@ test("the general ledger's file can be of one account, and is not for any other 
   expect(one.content).toContain("1212.50");
   expect(whole.content).toContain("Printer paper");
   expect(one.content.split("\n").length).toBeLessThan(whole.content.split("\n").length);
-  // Its name is fixed words and dates: no part of the book is in it.
-  expect(one.filename).toBe("account-register-2026-01-01-to-2026-01-31.csv");
+  // Its name is fixed words, the account's code and dates: no name a person or a bank wrote is in it.
+  expect(one.filename).toBe("account-1000-2026-01-01-to-2026-01-31.csv");
   expect(whole.filename).toBe("general-ledger-2026-01-01-to-2026-01-31.csv");
   // Another statement is of the whole book, and says so.
   const refused = await f.call("reports.export", {

@@ -82,6 +82,7 @@ const wholeFormatters = new Map<string, Intl.NumberFormat>();
 const centsFormatters = new Map<string, Intl.NumberFormat>();
 const plainNoGroupFormatters = new Map<string, Intl.NumberFormat>();
 const countFormatters = new Map<string, Intl.NumberFormat>();
+const compactFormatters = new Map<string, Intl.NumberFormat>();
 const percentFormatters = new Map<string, Intl.NumberFormat>();
 const bytesFormatter = new Intl.NumberFormat("en-US", {
   minimumFractionDigits: 1,
@@ -172,6 +173,10 @@ const INSTANT_IN_TEXT =
  * calendar day: "2026-02-30" stays as it is. */
 const DATE_IN_TEXT = /(?<![\w-])\d{4}-\d{2}-\d{2}(?![\w-])/g;
 
+/** A sentence that names the format a date is typed in ("Use YYYY-MM-DD, for example 2026-12-31."): a day
+ * after it in the same sentence is the example of that format, and is shown as it is typed. */
+const FORMAT_NAMED = /YYYY-MM-DD[^.!?]*$/;
+
 /** What the service calls three things, which the screens call something else (the plan's "One vocabulary").
  * The service speaks the language of the API and the command line: `inbox`, `cutover`, the bank feed. A
  * rule keeps the capital of the word it replaces. The Inbox is a tab called For review, and a sentence does not
@@ -260,7 +265,8 @@ export function transactionsIn(text: string): string {
  * application's (`inAppWords`) and its figures are shown the way every other figure is shown: "Debits are
  * 12500.00 and credits are -3.50" becomes "Debits are 12,500.00 and credits are −3.50", "last
  * compared at 2026-10-04T18:57:24.887Z" becomes "last compared at Oct 4, 2026, 6:57 PM" (on the
- * viewer's clock), and "posted on 2026-10-04" becomes "posted on Oct 4, 2026". Only a complete amount,
+ * viewer's clock), and "posted on 2026-10-04" becomes "posted on Oct 4, 2026", while the example after a format
+ * ("Use YYYY-MM-DD, for example 2026-12-31.") stays as it is typed. Only a complete amount,
  * instant or calendar day is touched, so versions, ids and hashes stay as they are. Use it where the
  * service's own words reach a screen (never on text a person typed); a figure on its own goes through
  * `formatMoney`, `formatDate` or `formatInstant`. */
@@ -268,7 +274,9 @@ export function formatFiguresInText(text: string, locale = "en-US"): string {
   return inAppWords(text.replace(FOR_A_SCRIPT, ""))
     .replace(INSTANT_IN_TEXT, (instant) => formatInstant(instant))
     .replace(AMOUNT_IN_TEXT, (amount) => formatMoney(amount, locale))
-    .replace(DATE_IN_TEXT, (date) => formatDate(date));
+    .replace(DATE_IN_TEXT, (date, offset: number, whole: string) =>
+      FORMAT_NAMED.test(whole.slice(0, offset)) ? date : formatDate(date),
+    );
 }
 
 /** A wire amount as whole cents. Throws for text that is not an amount, because arithmetic on a
@@ -301,6 +309,17 @@ export function moneySum(values: readonly string[]): string {
 export function formatCount(value: number, locale = "en-US"): string {
   const tag = usableLocale(locale);
   return cached(countFormatters, tag, () => new Intl.NumberFormat(tag)).format(value);
+}
+
+/** A whole number in short form, as a chart's scale says it: "8M", "1.5K". Not for money a person reads
+ * as an amount. */
+export function formatCompactCount(value: number, locale = "en-US"): string {
+  const tag = usableLocale(locale);
+  return cached(
+    compactFormatters,
+    tag,
+    () => new Intl.NumberFormat(tag, { notation: "compact", maximumFractionDigits: 1 }),
+  ).format(value);
 }
 
 /** A currency named as a person says it of more than one of its units: "EUR" is "euros", "GBP" is

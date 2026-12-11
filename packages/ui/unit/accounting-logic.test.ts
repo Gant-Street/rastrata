@@ -25,6 +25,9 @@ const accounts = [
   choice("6200", "Software and subscriptions", true, "expense"),
   choice("6090", "Office expense", true, "expense"),
   choice("2000", "Business credit card", true, "liability"),
+  choice("2400", "Unearned revenue", true, "liability"),
+  choice("1300", "Prepaid insurance", true, "asset"),
+  choice("6100", "Insurance expense", true, "expense"),
   choice("7000", "Legacy account", false, "asset"),
 ];
 const line = (accountId: string, debit: string | null, credit: string | null): JournalLine => ({
@@ -64,6 +67,24 @@ describe("the accounts of an entry read as money moving", () => {
     );
     expect(flow.from).toEqual(["Sales"]);
     expect(flow.to).toEqual(["Business checking"]);
+  });
+
+  test("income earned from what was held reads from the liability to the income", () => {
+    const flow = accountFlow(
+      { lines: [line("2400", "500.00", null), line("4000", null, "500.00")] },
+      accounts,
+    );
+    expect(flow.from).toEqual(["Unearned revenue"]);
+    expect(flow.to).toEqual(["Sales"]);
+  });
+
+  test("a prepaid cost used up reads from the prepaid account to the expense", () => {
+    const flow = accountFlow(
+      { lines: [line("6100", "100.00", null), line("1300", null, "100.00")] },
+      accounts,
+    );
+    expect(flow.from).toEqual(["Prepaid insurance"]);
+    expect(flow.to).toEqual(["Insurance expense"]);
   });
 
   test("a split lists each account once, in the order the entry names them", () => {

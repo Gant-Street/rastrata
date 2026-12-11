@@ -191,6 +191,7 @@ function Page(props: Preview) {
               booksBegan="2026-01-01"
               main={props.card == null}
               mayClose={props.mayClose}
+              unit={props.unit}
               onCloseYear={() => setSaid("Year-end in this preview.")}
             />
           }
@@ -203,7 +204,13 @@ function Page(props: Preview) {
               unit={props.unit}
             />
           }
-          history={<CloseCalendar calendar={CALENDAR} history={props.history ?? []} />}
+          history={
+            <CloseCalendar
+              calendar={CALENDAR}
+              history={props.history ?? []}
+              whoHref="/changes?since=all&what=periods"
+            />
+          }
         />
       </div>
       <p role="status" class="rt-hint">

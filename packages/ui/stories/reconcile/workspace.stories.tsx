@@ -1,6 +1,12 @@
 import { createMemo, createSignal, Show } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { type ReconcileLine, ReconcileWorkspace, type SaveState, UiProvider } from "../../src";
+import {
+  type ReconcileLine,
+  ReconcileWorkspace,
+  reconcileWords,
+  type SaveState,
+  UiProvider,
+} from "../../src";
 import {
   cardLines,
   columnTotals,
@@ -23,6 +29,7 @@ type Scenario = {
   stale?: boolean;
   state?: "ready" | "loading" | "error";
   warnings?: string[];
+  notice?: string;
   locale?: string;
 };
 
@@ -55,6 +62,8 @@ function Harness(props: Scenario) {
           stale={props.stale ?? false}
           {...(props.state ? { state: props.state } : {})}
           {...(props.warnings ? { warnings: props.warnings } : {})}
+          notice={props.notice}
+          onDismissNotice={() => setMessage("Dismiss hides the notice in the application.")}
           finish={{
             disabled: !ready() || !saved() || (props.stale ?? false),
             hint: ready()
@@ -155,8 +164,14 @@ export const SaveUncertain: Story = {
   },
 };
 
+/** A tick the service refused: the page says so above the figures and shows what is stored, read again. */
 export const SaveFailed: Story = {
-  args: { lines: january, statementBalance: januaryBalance, selected: ["p1"], saveState: "failed" },
+  args: {
+    lines: january,
+    statementBalance: januaryBalance,
+    selected: ["p1"],
+    notice: reconcileWords.tickNotSaved,
+  },
 };
 
 /** New entries arrived after the lines were read: Finish waits for a refresh. */
@@ -169,13 +184,18 @@ export const Stale: Story = {
   },
 };
 
+/** The draft's own warnings, as the page words them by their code: an earlier reconciliation was voided after
+ * the transactions were read (`baseline_changed`, which also marks the draft stale), and cleared transactions
+ * that are no longer in the books (`selection_stale`). */
 export const WithWarnings: Story = {
   args: {
     lines: january,
     statementBalance: januaryBalance,
     selected: january.map((line) => line.id),
+    stale: true,
     warnings: [
-      "1000 Checking: 2 postings dated through 2026-01-31 are not on a reconciliation (never reconciled). Outstanding items are normal; unexpected ones are worth finding.",
+      reconcileWords.warnings.baseline_changed ?? "",
+      reconcileWords.warnings.selection_stale ?? "",
     ],
   },
 };

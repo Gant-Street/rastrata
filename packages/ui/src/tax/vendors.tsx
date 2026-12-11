@@ -3,7 +3,7 @@ import { createEffect, createMemo, createSignal, createUniqueId, For, Show } fro
 import { CheckField } from "../accounting-controls";
 import { Button } from "../button";
 import { Dialog } from "../dialog";
-import { formatCount, formatDate, formatDateRange, formatMoney } from "../format";
+import { formatCount, formatDate, formatDateRange, formatMoney, isZeroMoney } from "../format";
 import { EmptyState, ListSearch, ToneMarker } from "../kit";
 import { UiLink } from "../kit/link";
 import { Money } from "../money";
@@ -23,6 +23,10 @@ import type {
 import { SAID_BY_THE_CHECKS, TaxWarnings } from "./warnings";
 import { TaxNotesTip } from "./worksheet";
 import { words } from "./words";
+
+/** What the 1099 list leaves unsaid: what the checks above it say, and that the books are kept on the accrual
+ * basis (a fact about every report of such books, said nowhere as a disclaimer since 2026-12-01). */
+const VENDORS_OMIT: readonly string[] = [...SAID_BY_THE_CHECKS, "accrual_basis"];
 
 const REPORTING_WORD: Record<TaxVendorReporting, string> = {
   yes: words.reportingYes,
@@ -168,6 +172,7 @@ function VendorRow(props: {
               {" "}
               <small>
                 <UiLink
+                  class="rt-tax-payeelink"
                   href={href()(vendor().id)}
                   aria-label={words.vendorPayeeLinkFor(vendor().name)}
                 >
@@ -292,7 +297,7 @@ export function TaxVendorsView(props: {
   return (
     <ReportBusy busy={props.busy ?? false}>
       <div class="rt-tax-vendors">
-        <TaxWarnings warnings={props.data.warnings} omit={SAID_BY_THE_CHECKS} />
+        <TaxWarnings warnings={props.data.warnings} omit={VENDORS_OMIT} />
         <section class="rt-kpi rt-tax-kpi rt-tax-vendorsummary" aria-label={words.summaryVendors}>
           <dl class="rt-kpi-grid" style={{ "--rt-kpi-cols": 3 }}>
             <div class="rt-kpi-item" data-kpi="threshold">
@@ -468,8 +473,8 @@ export function TaxVendorsView(props: {
           <p class="rt-tax-totals" data-facts="">
             {words.totalsLine(
               formatMoney(props.data.totals.counted),
-              formatMoney(props.data.totals.card),
-              formatMoney(props.data.totals.other),
+              isZeroMoney(props.data.totals.card) ? null : formatMoney(props.data.totals.card),
+              isZeroMoney(props.data.totals.other) ? null : formatMoney(props.data.totals.other),
             )}
           </p>
         </Show>

@@ -6,6 +6,7 @@ import {
   RulePreview,
   type RuleTryResult,
   RuleTryLine,
+  rulesWords as words,
   UiProvider,
 } from "../../src";
 import {
@@ -152,11 +153,27 @@ export const TryALineApplies: Story = {
       <Try
         result={{
           outcome: "applies",
-          held: ["description contains “github”", "direction is out"],
+          held: ["description contains “github”", "money goes out"],
           missed: [],
-          wouldBook: [{ account: "6100 · Software", amount: "21.00" }],
+          wouldBook: [{ account: "6100 Software", amount: "21.00" }],
           kind: "booking it to an account",
           narration: "Software: GitHub",
+        }}
+      />
+    </Frame>
+  ),
+};
+
+/** The conditions catch the line, but no category is chosen yet: the test still says so. */
+export const TryALineNoCategoryYet: Story = {
+  render: () => (
+    <Frame>
+      <Try
+        result={{
+          outcome: "applies",
+          held: ["description contains “github”", "money goes out"],
+          missed: [],
+          wouldBook: [],
         }}
       />
     </Frame>
@@ -169,7 +186,7 @@ export const TryALineDoesNotMatch: Story = {
       <Try
         result={{
           outcome: "no_match",
-          held: ["direction is out"],
+          held: ["money goes out"],
           missed: ["description contains “github”"],
           wouldBook: [],
         }}
@@ -213,7 +230,7 @@ export const TryALineCannotApply: Story = {
 export const TryALineProblem: Story = {
   render: () => (
     <Frame>
-      <Try problem="Complete the rule first, then try a line." />
+      <Try problem={words.tryNeedsRule} />
     </Frame>
   ),
 };
@@ -229,7 +246,7 @@ export const HostileText: Story = {
             "description contains “<img src=x onerror=alert(1)> {{amount}} $(rm -rf /) ' OR 1=1 --”",
           ],
           missed: [],
-          wouldBook: [{ account: "6100 · <b>Software</b>", amount: "21.00" }],
+          wouldBook: [{ account: "6100 <b>Software</b>", amount: "21.00" }],
           kind: "booking it to an account",
           narration: "<script>alert(1)</script> WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
         }}

@@ -176,7 +176,8 @@ export function shouldIncludePending(filter: InboxFilter, page: number): boolean
   if (filter.covered === true || filter.coveredBy) return false;
   if (filter.exclusion !== undefined) return false;
   if (filter.hasProposal === true) return false;
-  if (filter.proposer !== undefined || filter.flag !== undefined) return false;
+  if (filter.proposer !== undefined || filter.suggestedBy !== undefined) return false;
+  if (filter.flag !== undefined) return false;
   if (filter.kind === "event") return false;
   if (filter.status && filter.status.length > 0) {
     return filter.status.includes("new") || filter.status.includes("proposed");

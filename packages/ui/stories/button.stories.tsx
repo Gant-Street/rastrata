@@ -12,6 +12,14 @@ const meta = {
     variant: { control: "inline-radio", options: ["primary", "secondary", "quiet", "danger"] },
     size: { control: "inline-radio", options: ["sm", "md", "lg"] },
   },
+  // Inside the app's theme, as every screen shows a button: its type, its icon size (18px) and its colours.
+  decorators: [
+    (Story) => (
+      <div class="rt-theme" style={{ padding: "1rem", background: "transparent" }}>
+        <Story />
+      </div>
+    ),
+  ],
   parameters: {
     layout: "centered",
     docs: {

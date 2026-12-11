@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Gant-Street/rastrata/apps/terminal/internal/agentkit"
 	"github.com/Gant-Street/rastrata/apps/terminal/internal/api"
@@ -273,6 +274,22 @@ func runPluginStatus(r Runner, ctx context.Context, o Options, c *api.Client) in
 	return pluginCall(r, ctx, o, c, "plugins.status", map[string]any{"pluginId": pluginID})
 }
 
+// pluginDomainsAddedSinceInstall names the domains this copy of a plugin reaches that its installed
+// record does not, so a reinstall after an update shows what is new rather than only the whole
+// list. A first install, or a service that cannot say, names none and the install goes on.
+func pluginDomainsAddedSinceInstall(ctx context.Context, c *api.Client, manifest pluginManifestFile) []string {
+	if c == nil {
+		return nil
+	}
+	short, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	approval, err := clientPluginApproval(c, manifest.ID)(short)
+	if err != nil || !approval.Installed {
+		return nil
+	}
+	return unapprovedPluginDomains(manifest.Domains, approval.Domains)
+}
+
 func runPluginInstall(r Runner, ctx context.Context, o Options, c *api.Client) int {
 	const usage = "plugin install <slug-or-dir-or-manifest.json> [--registry URL-OR-FILE] [--map R=A,...] [--account K=A[@D],...] [--config K=V,...] [--disabled]"
 	if len(o.Args) != 3 {
@@ -291,6 +308,9 @@ func runPluginInstall(r Runner, ctx context.Context, o Options, c *api.Client) i
 	}
 	fmt.Fprintf(r.Diagnostics, "Installing %s (%s v%s) from %s\n", manifest.Name, manifest.ID, manifest.Version, manifestPath)
 	fmt.Fprintf(r.Diagnostics, "  Allowed outbound domains: %s\n", domains)
+	if added := pluginDomainsAddedSinceInstall(ctx, c, manifest); len(added) > 0 {
+		fmt.Fprintf(r.Diagnostics, "  New since your last install: %s\n", strings.Join(added, ", "))
+	}
 	if len(manifest.Roles) > 0 {
 		roleKeys := make([]string, 0, len(manifest.Roles))
 		for _, role := range manifest.Roles {

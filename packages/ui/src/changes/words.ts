@@ -88,6 +88,10 @@ export const words = {
 
   // Filters
   filtersLabel: "Filter activity",
+  /** The phone's one button for Range, Actor and Type, and the sheet it opens. */
+  filters: "Filters",
+  filtersSet: (count: number): string => `Filters (${count})`,
+  close: "Close",
   since: "Range",
   who: "Actor",
   what: "Type",
@@ -104,6 +108,8 @@ export const words = {
       ? many(all, "change", "changes")
       : `${formatCount(shown)} of ${many(all, "change", "changes")}`,
   sinceSentence: (since: string): string => `Since ${since}`,
+  sinceStart: "Since the books began",
+  sinceStartNeverReviewed: "Since the books began. Nothing has been reviewed yet.",
   untilSentence: (until: string): string => `through ${until}`,
   showWhatIsNew: "Show unreviewed",
   changesNoun: (count: number): string => (count === 1 ? "change" : "changes"),

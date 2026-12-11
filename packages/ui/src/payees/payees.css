@@ -163,23 +163,25 @@
   gap: var(--rt-space-1) var(--rt-space-2);
 }
 
-/* A name that opens the payee looks like a link and acts like a button. */
+/* A payee's name opens its transactions. Like every row name that opens something (base.css), it reads as
+   text, ink and plain, and shows it is pressable when the pointer or the keyboard is on it. */
 .rt-payees-link {
   padding: 0;
   border: 0;
   background: none;
   font: inherit;
-  font-weight: 700;
-  color: var(--rt-accent);
+  color: inherit;
   text-align: start;
-  text-decoration: underline;
-  text-underline-offset: 0.18em;
+  text-decoration: none;
+  text-underline-offset: 3px;
   overflow-wrap: anywhere;
   cursor: pointer;
 }
 
-.rt-payees-link:hover {
+.rt-payees-link:is(:hover, :focus-visible) {
   color: var(--rt-accent-hover);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
 }
 
 .rt-payees-none {
@@ -207,8 +209,11 @@
   color: var(--rt-muted);
 }
 
+/* Inside a sentence ("Matched by Amazon and AWS") a name keeps the blue and the line of a link. */
 .rt-payees-matched .rt-payees-link {
   font-size: inherit;
+  color: var(--rt-accent);
+  text-decoration: underline;
 }
 
 /* ---- The sheets ---------------------------------------------------------------------------- */

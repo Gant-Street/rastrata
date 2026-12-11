@@ -33,6 +33,8 @@ export function AgentAccessPage() {
   const [disconnecting, setDisconnecting] = createSignal<AgentConnectedRow | null>(null);
   const [pending, setPending] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
+  const [removing, setRemoving] = createSignal<string | undefined>();
+  const [removeFailed, setRemoveFailed] = createSignal<string | undefined>();
   const [announcement, setAnnouncement] = createSignal("");
 
   // The command is run in a terminal: when the person comes back to the page, what is connected is read again.
@@ -81,6 +83,22 @@ export function AgentAccessPage() {
     }
   };
 
+  // An agent whose access ran out is taken off the list without a question: it cannot act already.
+  const remove = async (row: AgentConnectedRow) => {
+    if (removing()) return;
+    setRemoving(row.id);
+    setRemoveFailed(undefined);
+    try {
+      await client.write("tokens.revoke", { tokenId: row.id }, `agent:revoke:${row.id}`);
+      setAnnouncement(agentWords.removed(row.name));
+      void list.reload();
+    } catch {
+      setRemoveFailed(row.name);
+    } finally {
+      setRemoving(undefined);
+    }
+  };
+
   return (
     <section class="rt-stack rt-agent-page" aria-labelledby="agent-access-title">
       <PageHeader
@@ -107,6 +125,9 @@ export function AgentAccessPage() {
           setFailed(false);
           setDisconnecting(row);
         }}
+        onRemove={(row) => void remove(row)}
+        removing={removing()}
+        removeFailed={removeFailed()}
         changesHref={rows().length > 0 ? "/changes?who=agent" : undefined}
       />
       <AgentDisconnectDialog

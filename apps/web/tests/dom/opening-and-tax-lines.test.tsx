@@ -50,12 +50,12 @@ describe("a step at a time", () => {
 const lineOptions = (role: string): readonly TaxLineOptionView[] =>
   role === "income"
     ? [
-        { value: "scheduleC.line1", label: "Line 1 — Gross receipts or sales" },
-        { value: "scheduleC.line6", label: "Line 6 — Other income" },
+        { value: "scheduleC.line1", label: "Line 1: Gross receipts or sales" },
+        { value: "scheduleC.line6", label: "Line 6: Other income" },
       ]
     : [
-        { value: "scheduleC.line15", label: "Line 15 — Insurance (other than health)" },
-        { value: "scheduleC.line18", label: "Line 18 — Office expense" },
+        { value: "scheduleC.line15", label: "Line 15: Insurance (other than health)" },
+        { value: "scheduleC.line18", label: "Line 18: Office expense" },
       ];
 
 const unmapped = (
@@ -99,7 +99,7 @@ describe("the tax line chooser", () => {
     expect(screen.getByRole("heading", { name: "3 accounts need a tax line" })).toBeTruthy();
     const field = (name: string) => screen.getByRole("combobox", { name: `Tax line for ${name}` });
     expect(field("6810 Insurance Expense").textContent).toContain("Line 15");
-    expect(field("4050 Client fees").textContent).toContain("Line 1 ");
+    expect(field("4050 Client fees").textContent).toContain("Line 1:");
     expect(field("6820 Management Fees").textContent).toContain("Choose a tax line");
     // One button, counting what it saves: the account nothing suggests is left on the list.
     const save = screen.getByRole("button", { name: "Save 2 tax lines" });
@@ -330,6 +330,79 @@ describe("opening balances on a real book", () => {
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Reverse transaction" }));
     await screen.findByText("The opening entry was reversed. You can enter the balances again.");
+    await screen.findByLabelText("Balance for Operating cash");
+  });
+});
+
+describe("opening balances after past years are brought in", () => {
+  let book: Book;
+  let stop: () => void = () => undefined;
+  beforeAll(async () => {
+    book = await openBook();
+    await book.call("book.setup", {
+      name: "Harbor Studio",
+      currency: "USD",
+      fiscalYear: 2026,
+      periodModel: "monthly",
+      basis: "accrual",
+      accounts: [
+        { code: "1000", name: "Operating cash", role: "asset", tags: { cashFlowClass: "cash" } },
+        { code: "3900", name: "Opening balance equity", role: "equity" },
+      ],
+    });
+    // The years as a history import leaves them: 240 entries brought in, the last on Dec 31, 2025.
+    stop = book.intercept(async (request, proceed) => {
+      if (new URL(request.url).pathname !== "/v1/history.status") return undefined;
+      const body = await (await proceed()).json();
+      return Response.json({
+        ...body,
+        data: {
+          ...body.data,
+          historyImported: true,
+          lastEntryDate: "2025-12-31",
+          years: [
+            {
+              fiscalYear: 2025,
+              startsOn: "2025-01-01",
+              endsOn: "2025-12-31",
+              entries: 240,
+              historyEntries: 240,
+              closed: false,
+              openPeriods: 12,
+              tieOut: null,
+            },
+          ],
+        },
+      });
+    });
+  });
+  afterAll(async () => {
+    stop();
+    await book.close();
+  });
+
+  test("the page asks first whether balances are needed, and Enter balances anyway starts the day after", async () => {
+    await openApp("/opening");
+    await screen.findByRole("heading", {
+      name: "Your books already have 240 entries up to Dec 31, 2025.",
+    });
+    expect(screen.queryByLabelText("Balance for Operating cash")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Enter balances anyway" }));
+    await screen.findByLabelText("Balance for Operating cash");
+    expect((screen.getByLabelText("Start date") as HTMLInputElement).value).toBe("01/01/2026");
+    expect(book.asked).not.toContain("cutover.set");
+  });
+
+  test("Start live transactions saves the day after the last entry, and the balances stay open below", async () => {
+    await openApp("/opening");
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Start live transactions on Jan 1, 2026" }),
+    );
+    await screen.findByText(
+      "Live transactions start on Jan 1, 2026. If you still need opening balances, enter them below.",
+    );
+    const saved = await book.call<{ cutover: { cutoverDate: string } | null }>("cutover.get", {});
+    expect(saved.cutover?.cutoverDate).toBe("2026-01-01");
     await screen.findByLabelText("Balance for Operating cash");
   });
 });

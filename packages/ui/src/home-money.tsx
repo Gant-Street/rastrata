@@ -11,7 +11,14 @@ import {
 import { PageSkeleton } from "./skeleton";
 import { Button } from "./button";
 import { EmptyState } from "./kit/empty-state";
-import { formatCount, formatMoney, moneyDifference } from "./format";
+import {
+  formatCompactCount,
+  formatCount,
+  formatMoney,
+  isNegativeMoney,
+  moneyDifference,
+  moneySum,
+} from "./format";
 import { barHeight, niceTop, scaleLines, tallest } from "./home-scale";
 import type { MoneyMonthView } from "./home-types";
 import { homeWords } from "./home-words";
@@ -30,6 +37,30 @@ interface MonthFigures {
   readonly net: string;
 }
 
+/** Why a month has no figures, from its `gap` or else its note: before the books, or not read. */
+const gapOf = (month: MoneyMonthView): "before" | "unread" | undefined =>
+  month.income !== null && month.expenses !== null
+    ? undefined
+    : (month.gap ?? (month.note === words.beforeBooks ? "before" : "unread"));
+
+/** The net of every month drawn, exactly; null while a month in the books could not be read, because a
+ * total that leaves a month out would disagree with the bars. Months before the books add nothing. */
+const windowNet = (months: readonly MoneyMonthView[]): string | null => {
+  if (months.some((month) => gapOf(month) === "unread")) return null;
+  const read = months.flatMap((month) => {
+    const figures = figuresOf(month);
+    return figures ? [figures.net] : [];
+  });
+  return read.length > 0 ? moneySum(read) : null;
+};
+
+/** A tick on the scale: whole units, and from six figures up in short form ("8M"), so it fits the
+ * room beside the plot. */
+const tickText = (cents: bigint, top: bigint, locale: string): string => {
+  const units = Number(cents / 100n);
+  return top / 100n >= 100_000n ? formatCompactCount(units, locale) : formatCount(units, locale);
+};
+
 const figuresOf = (month: MoneyMonthView): MonthFigures | null =>
   month.income === null || month.expenses === null
     ? null
@@ -42,15 +73,14 @@ const figuresOf = (month: MoneyMonthView): MonthFigures | null =>
 /** "Money in and out": the last six months as two thin square bars a month, solid for what came in and
  * hatched for what went out (so no meaning rests on colour), over a grid cut in four. Each month is a
  * button: pointing at it, focusing it or tapping it opens one small card right above it with the
- * month's in, out and net, and the other months step back. The line under the chart is the profit of
- * the year so far and never changes while a person looks. The same figures are a table for a screen
- * reader. For an accrual book it says income and expenses, because those are not money. Nothing is
- * drawn for a month the books had not begun, or one that could not be read, and a drawing of nothing
+ * month's in, out and net, and the other months step back. The line under the chart is the net of the
+ * months it draws (a loss said as a loss) and never changes while a person looks. The same figures are a
+ * table for a screen reader. For an accrual book it says income and expenses, because those are not
+ * money. A month that could not be read is a dashed outline marked "Not read", and the months before the
+ * books began are shaded and labelled, so neither reads as a month with no money; a drawing of nothing
  * is replaced by one sentence. */
 export function MoneyInOut(props: {
   months: readonly MoneyMonthView[];
-  /** Profit so far this fiscal year, or null when it could not be read. */
-  profit: string | null;
   /** A cash book: the figures are money in and out. Otherwise they are income and expenses. */
   cash: boolean;
   currency: string;
@@ -66,6 +96,12 @@ export function MoneyInOut(props: {
   const hatchId = `rt-inout-hatch-${createUniqueId()}`;
   const top = createMemo(() => niceTop(tallest(props.months)));
   const lines = createMemo(() => scaleLines(top()));
+  const net = createMemo(() => windowNet(props.months));
+  // The months before the books began come first: one shaded run, labelled once.
+  const before = createMemo(() => {
+    const first = props.months.findIndex((month) => gapOf(month) !== "before");
+    return first === -1 ? props.months.length : first;
+  });
 
   // One readout for the chart, shared by every month: Ark moves it to the month that is pointed at or
   // focused, and a tap or Enter opens or closes it. It answers at once (no delay to open).
@@ -228,11 +264,20 @@ export function MoneyInOut(props: {
                         data-axis={index() === 0 ? "" : undefined}
                         style={{ bottom: `${(index() * 100) / (lines().length - 1)}%` }}
                       >
-                        <span class="rt-inout-tick">{formatCount(Number(line / 100n))}</span>
+                        <span class="rt-inout-tick">{tickText(line, top(), ui.locale)}</span>
                       </div>
                     )}
                   </For>
                 </div>
+                <Show when={before() > 0}>
+                  <div
+                    class="rt-inout-before"
+                    aria-hidden="true"
+                    style={{ "inline-size": `${(before() * 100) / props.months.length}%` }}
+                  >
+                    <span>{words.beforeBooks}</span>
+                  </div>
+                </Show>
                 <div class="rt-inout-cols" data-active={seen() !== null ? "" : undefined}>
                   <For each={props.months}>
                     {(month, index) => (
@@ -240,6 +285,7 @@ export function MoneyInOut(props: {
                         value={month.month}
                         type="button"
                         class="rt-inout-col"
+                        data-gap={gapOf(month)}
                         data-seen={seen() === month.month ? "" : undefined}
                         tabIndex={tabStop() === month.month ? 0 : -1}
                         aria-label={label(month)}
@@ -268,6 +314,9 @@ export function MoneyInOut(props: {
                               }
                             >
                               <span class="rt-inout-bars" aria-hidden="true">
+                                <Show when={gapOf(month) === "unread"}>
+                                  <span class="rt-inout-unread" />
+                                </Show>
                                 <svg
                                   class="rt-inout-bar"
                                   aria-hidden="true"
@@ -287,6 +336,9 @@ export function MoneyInOut(props: {
                               </span>
                               <span class="rt-inout-month" aria-hidden="true">
                                 {month.short}
+                                <Show when={gapOf(month) === "unread"}>
+                                  <span class="rt-inout-month-note">{words.notReadShort}</span>
+                                </Show>
                               </span>
                             </button>
                           );
@@ -387,14 +439,15 @@ export function MoneyInOut(props: {
             </tbody>
           </table>
 
-          <Show when={props.profit}>
-            {(profit) => (
+          <Show when={net()}>
+            {(total) => (
               <dl class="rt-inout-facts">
                 <div>
-                  <dt>{words.yearSoFar}</dt>
+                  <dt>{words.window(props.months.length)}</dt>
                   <dd>
                     <span>
-                      {words.profit} <Money value={profit()} />
+                      {isNegativeMoney(total()) ? words.netLoss : words.netProfit}{" "}
+                      <Money value={isNegativeMoney(total()) ? total().slice(1) : total()} />
                     </span>
                   </dd>
                 </div>

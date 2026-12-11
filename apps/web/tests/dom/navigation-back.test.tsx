@@ -35,18 +35,16 @@ describe("the 1099 vendor form", () => {
 });
 
 describe("the way back from an entry", () => {
-  test("leads to the screen it was opened from, and to the list of transactions otherwise", () => {
-    expect(journalBack(null)).toEqual({ href: "/journal", label: "All transactions" });
-    expect(journalBack("/journal?account=1000")).toEqual({
-      href: "/journal?account=1000",
-      label: "All transactions",
-    });
-    expect(journalBack("/reports?view=pl").label).toBe("Back to report");
-    expect(journalBack("/reports/payees").label).toBe("Back to payees");
-    expect(journalBack("/tax?tab=worksheet&year=2026").label).toBe("Back to tax");
-    expect(journalBack("/ledger?accountId=a1").label).toBe("Back to account");
-    expect(journalBack("/reconcile/rec-1").label).toBe("Back to reconciliation");
-    expect(journalBack("/changes").label).toBe("Back to activity");
+  test("leads to the screen it was opened from, and from the list of transactions only by the bar", () => {
+    // Transactions, marked in the bar, is the way back to the list (ruling of 2026-11-18).
+    expect(journalBack(null)).toBeUndefined();
+    expect(journalBack("/journal?account=1000")).toBeUndefined();
+    expect(journalBack("/reports?view=pl")?.label).toBe("Back to report");
+    expect(journalBack("/reports/payees")?.label).toBe("Back to payees");
+    expect(journalBack("/tax?tab=worksheet&year=2026")?.label).toBe("Back to tax");
+    expect(journalBack("/ledger?accountId=a1")?.label).toBe("Back to account");
+    expect(journalBack("/reconcile/rec-1")?.label).toBe("Back to reconciliation");
+    expect(journalBack("/changes")?.label).toBe("Back to activity");
   });
 
   test("never leads off the app", () => {
@@ -61,7 +59,7 @@ describe("the way back from an entry", () => {
       "/tax?x= y",
       "",
     ])
-      expect(journalBack(hostile).href).toBe("/journal");
+      expect(journalBack(hostile)).toBeUndefined();
   });
 
   describe("on the page", () => {
@@ -83,11 +81,11 @@ describe("the way back from an entry", () => {
       await book.close();
     });
 
-    test("an entry opened on its own leads to All transactions", async () => {
+    test("an entry opened on its own has no way back of its own: Transactions in the bar is it", async () => {
       await openApp("/journal/no-such-entry");
-      const back = await screen.findByRole("link", { name: "All transactions" });
-      expect(back.getAttribute("href")).toBe("/journal");
-      expect(back.closest(".rt-page-actions")).not.toBeNull();
+      await screen.findByRole("heading", { level: 1 });
+      expect(screen.queryByRole("link", { name: "All transactions" })).toBeNull();
+      expect(document.querySelector(".rt-page-actions a")).toBeNull();
     });
 
     test("an entry opened from Tax leads back to it", async () => {
@@ -99,8 +97,7 @@ describe("the way back from an entry", () => {
 
     test("another site in the address is ignored", async () => {
       await openApp(`/journal/no-such-entry?back=${encodeURIComponent("https://evil.com")}`);
-      const back = await screen.findByRole("link", { name: "All transactions" });
-      expect(back.getAttribute("href")).toBe("/journal");
+      await screen.findByRole("heading", { level: 1 });
       expect(document.querySelector('a[href*="evil.com"]')).toBeNull();
     });
 

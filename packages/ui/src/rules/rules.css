@@ -416,6 +416,28 @@
   min-width: 0;
 }
 
+/* A condition on the account a saved rule kept: read, not edited, so it is text where the fields would be. */
+.rt-rules-kept {
+  display: grid;
+  grid-column: 2 / 5;
+  gap: var(--rt-space-1);
+  min-width: 0;
+  padding-top: 0.5rem;
+}
+
+.rt-rules-kept:focus {
+  outline: none;
+}
+
+.rt-rules-kept-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.rt-rules-kept .rt-hint {
+  margin: 0;
+}
+
 .rt-rules-group {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -536,19 +558,18 @@
   margin: 0;
 }
 
-.rt-rules-insert {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--rt-space-1);
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
+.rt-rules-narration .rt-rules-insert {
+  justify-self: start;
 }
 
-.rt-rules-insert .rt-button {
-  font-family: var(--rt-mono);
-  font-size: 0.8125rem;
+.rt-rules-split-left {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.rt-rules-split-left:empty {
+  display: none;
 }
 
 .rt-rules-actions {
@@ -562,6 +583,17 @@
 
 .rt-rules-actions .rt-button[data-variant="danger"] {
   margin-inline-start: auto;
+}
+
+/* What the check found, under the conditions: only where the check itself sits below the form. */
+.rt-rules-catches {
+  display: none;
+  margin: 0;
+  font-weight: 600;
+}
+
+.rt-rules-editor-aside:focus {
+  outline: none;
 }
 
 /* ---- The live check ------------------------------------------------------------------------- */
@@ -943,36 +975,117 @@
     overflow: visible;
   }
 
+  .rt-rules-catches {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--rt-space-2);
+  }
+
+  /* Save and Cancel stay at the foot of the screen while a long rule is written. */
+  .rt-rules-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    padding: var(--rt-space-3) 0;
+    background: var(--rt-desk, var(--rt-paper));
+  }
+
   .rt-rules-quality {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
+.rt-rules-then-label {
+  display: none;
+}
+
 @media (max-width: 800px) {
-  /* On a phone the table keeps what matters in the first screen of it: the order, the rule with what it
-     suggests under its name, and the switch. When it applies and how it is doing are on the rule's own page. */
-  .rt-rules-table {
-    min-width: 0;
-  }
-
-  .rt-rules-table th:nth-child(3),
-  .rt-rules-table td:nth-child(3),
-  .rt-rules-table th:nth-child(4),
-  .rt-rules-table td:nth-child(4),
-  .rt-rules-table th:nth-child(5),
-  .rt-rules-table td:nth-child(5) {
-    display: none;
-  }
-
-  .rt-rules-name {
-    min-width: 0;
-  }
-
-  .rt-rules-name::after {
-    content: attr(data-then);
+  /* On a phone each rule is a stacked block: its name with the switch beside it, then when it applies, then
+     what it suggests and how often it matched. The order and its arrows run down the left edge. The column
+     heads mean nothing on stacked rows, so they are kept for a screen reader only. */
+  .rt-rules-table,
+  .rt-rules-table tbody {
     display: block;
-    margin-top: var(--rt-space-1);
-    font-weight: 600;
+    min-width: 0;
+  }
+
+  .rt-rules-table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .rt-rules-table tbody tr {
+    display: grid;
+    grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+    grid-template-areas:
+      "order name state"
+      "order when when"
+      "order then used";
+    gap: 0.25rem 0.75rem;
+    padding: 0.75rem 0.75rem 0.75rem 0.5rem;
+    border-bottom: 1px solid var(--rt-divider);
+  }
+
+  .rt-rules-table tbody th,
+  .rt-rules-table tbody td {
+    display: block;
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    border: 0;
+  }
+
+  .rt-rules-table .rt-rules-order {
+    grid-area: order;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: auto;
+  }
+
+  .rt-rules-table .rt-rules-position {
+    min-width: 0;
+  }
+
+  .rt-rules-table .rt-rules-move {
+    flex-direction: column;
+  }
+
+  .rt-rules-table .rt-rules-name {
+    grid-area: name;
+  }
+
+  .rt-rules-table .rt-rules-state {
+    grid-area: state;
+    justify-self: end;
+  }
+
+  .rt-rules-table .rt-rules-when {
+    grid-area: when;
+    font-size: 0.875rem;
+  }
+
+  .rt-rules-table .rt-rules-then {
+    grid-area: then;
+    align-self: center;
+    font-size: 0.8125rem;
+  }
+
+  .rt-rules-then-label {
+    display: inline;
+    color: var(--rt-muted);
+  }
+
+  .rt-rules-table .rt-rules-used {
+    grid-area: used;
+    justify-self: end;
+    min-width: 0;
+    font-size: 0.8125rem;
   }
 
   .rt-rules-condition {
@@ -984,8 +1097,13 @@
     padding-top: 0;
   }
 
-  .rt-rules-condition .rt-rules-values {
+  .rt-rules-condition .rt-rules-values,
+  .rt-rules-condition .rt-rules-kept {
     grid-column: 1 / 3;
+  }
+
+  .rt-rules-condition .rt-rules-kept {
+    padding-top: 0;
   }
 
   .rt-rules-part {

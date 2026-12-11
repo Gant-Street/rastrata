@@ -46,6 +46,7 @@
     "./changes/words": "./src/changes/words.ts",
     "./bankfeed/types": "./src/bankfeed/types.ts",
     "./banking/types": "./src/ingest/bank-tile-types.ts",
+    "./banking/words": "./src/ingest/tile-words.ts",
     "./ingest/words": "./src/ingest/words.ts",
     "./ingest/types": "./src/ingest/types.ts",
     "./ingest/failures": "./src/ingest/failures.ts",

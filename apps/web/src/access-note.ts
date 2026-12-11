@@ -21,7 +21,7 @@ export function accessNote(
 ): string {
   if (who) return `Signed in as ${who.email}${who.role ? `, ${ROLE_LABEL[who.role]}` : ""}`;
   if (signedIn) return "Signed in as the owner";
-  if (ownerAccess === "key") return "Runs on this computer only. The owner lock is on";
+  if (ownerAccess === "key") return "Runs only on this computer. Only the owner can open it.";
   return "";
 }
 

@@ -22,7 +22,7 @@ test("typing in an amount box keeps the cursor there, and leaving it tidies the 
   await expect(box).toBeFocused();
   await expect(box).toHaveValue("1,250.5");
   await page.keyboard.press("Tab");
-  await expect(box).toHaveValue("1250.50");
+  await expect(box).toHaveValue("1,250.50");
   // A figure that is not an amount stays as typed, and says what is wrong once it is left.
   await credit(page, 2).fill("12.345");
   await credit(page, 2).blur();
@@ -156,6 +156,19 @@ test("a balanced entry posts, and a draft only needs a date and an account on ea
   await expect(
     page.getByRole("status").filter({ hasText: "Draft saved in this preview." }),
   ).toBeVisible();
+});
+
+test("while warnings wait for a yes, the bar posts anyway or goes back to editing, and never offers two Posts", async ({
+  page,
+}) => {
+  await page.goto(story("warnings-to-read"));
+  await expect(page.getByText("Check before you post")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Post anyway" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Post", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Keep editing" }).click();
+  await expect(page.getByText("Check before you post")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Keep editing" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Post", exact: true })).toBeVisible();
 });
 
 test("an entry typed by hand has no fold for a source; a form opened for one says where the entry came from", async ({

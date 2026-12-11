@@ -132,7 +132,7 @@ describe("previewing an accountant's file", () => {
     // A problem says what to do, in plain words.
     const unknown = data.entries[0].problems[0].message as string;
     expect(unknown).toContain("9999");
-    expect(unknown).toContain("chart-of-accounts.csv");
+    expect(unknown).toContain("in your chart of accounts");
     expect(await counts(f)).toEqual(before);
   });
 

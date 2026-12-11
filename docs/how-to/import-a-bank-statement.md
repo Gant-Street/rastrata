@@ -16,7 +16,7 @@ PDF statements and legacy `.xls` files cannot be imported.
 1. Open **Transactions → Import statement** (or click **Import statement** on an account page).
 2. Choose the bank or credit card account (or create a new account right from the picker) and drop one or more statement files.
 3. Review the preview: confirm the date range, transaction count, and signs (money in is positive; withdrawals and credit card charges are negative). If your card issuer exports charges as positive numbers (common with American Express), turn on **Flip the sign of every amount** or pick the issuer preset under **Details**.
-4. Click **Import N transactions**.
+4. Click **Import 42 transactions** (the number is how many are new).
 
 Re-importing the same file or an overlapping date range skips transactions already in your books automatically.
 
@@ -46,4 +46,4 @@ rastrata import ~/Downloads/Chase_Activity.csv --account "Chase Checking"
 rastrata import presets
 ```
 
-Moving a whole business from older statements? See [Move to Rastrata with your own agent](move-in-with-your-agent.md).
+Moving a whole business from older statements? Your agent can [migrate your books](move-in-with-your-agent.md) for you.

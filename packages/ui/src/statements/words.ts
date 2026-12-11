@@ -72,11 +72,14 @@ export const words = {
       .join(" "),
   /** The button, and the title of the sheet it opens, with how the file was read, its columns and the rarer
    * options. A file with no columns of its own (OFX) has only the options. */
-  optionsButton: (csv: boolean) => (csv ? "Columns & options" : "Import options"),
+  optionsButton: (csv: boolean) => (csv ? "Columns and options" : "Import options"),
   closeOptions: "Close",
-  /** The balance check in one line, under what was found. */
-  balanceAgrees: "Balance check: the statement and your books agree.",
-  balanceOff: (amount: string) => `Balance check: a difference of ${amount}.`,
+  /** The balance check in one line, under what was found, which says where the statement ends: what the books will
+   * show with this file's transactions, so the two figures can be read side by side. */
+  balanceAgrees: "With these transactions, your books will match the statement.",
+  balanceOff: (books: string) => `With these transactions, your books will show ${books}.`,
+  /** The service's hint that says again what the lead already says of a file with nothing new. */
+  alreadyAllHint: "Every transaction in this file was already imported.",
   readAs: "How the file was read",
   totals: "In this file",
   presetNote: (name: string) => `Read as the ${name} layout.`,
@@ -158,6 +161,24 @@ export const words = {
   dateOrderMdy: "Month/day/year (03/25/2026)",
   dateOrderDmy: "Day/month/year (25/03/2026)",
   dateOrderYmd: "Year-month-day (2026-03-25)",
+  /** The two orders a date like 03/04/2026 can be read in, said with a date from the file. */
+  monthFirst: (sample: string, read: string) => `Month first: ${sample} is ${read}`,
+  dayFirst: (sample: string, read: string) => `Day first: ${sample} is ${read}`,
+  chooseDateOrder: "Choose the date order",
+  /** Under Date order, when the dates in the file fit both orders. */
+  dateOrderNeeded: "Every date in this file fits both orders. Choose the one your bank uses.",
+  /** The service's words for a file whose dates cannot say their own order: the field that fixes it says so. */
+  ambiguousDates: "Every date in this file could be month/day/year or day/month/year",
+  mixedDates: "The dates in this file are written in more than one order",
+  /** The service's hint for a card whose charges are written as positive numbers, which a button fixes. */
+  flippedSigns: "Most of these look like charges written as positive numbers.",
+  flipSigns: "Flip the signs",
+  /** The columns every file needs, then the ones it may have, folded. */
+  requiredColumns: "Date, amount and description",
+  firstRows: "The first rows, as they are read now",
+  colDate: "Date",
+  colDescription: "Description",
+  colAmount: "Amount",
   amountStyle: "How are the amounts written?",
   amountSigned: "One column, negative for money out",
   amountSplit: "Two columns: money out and money in",
@@ -186,8 +207,10 @@ export const words = {
   delimiterPipe: "Pipe",
   chooseColumn: "Choose a column",
   stillToChoose: (parts: string) => `Still to choose: ${parts}.`,
+  /** A column as the choice names it: its place, its header and, in brackets, its first value, "2. Posting Date
+   * (02/27/2026)". */
   columnOption: (index: number, header: string, sample: string) =>
-    `${index}. ${header || "(no header)"}${sample ? ` — ${sample}` : ""}`,
+    `${index}. ${header || "(no header)"}${sample ? ` (${sample})` : ""}`,
   saveProfile: "Save these choices for this account",
   profileName: "Name for these choices",
   profileSaved: (name: string) => `Saved as “${name}”.`,
@@ -199,6 +222,7 @@ export const words = {
   catchUp: "Mark as already recorded",
   catchUpHint: "For months already entered by hand. Transactions will not wait for review.",
   moreOptions: "More options",
+  moreOptionsHint: "Other columns, the sign of the amounts, the header row and the separator.",
   startOptions: "Start date and history",
   ignoreIds: "Allow duplicate bank IDs",
   ignoreIdsHint: "Use only if your bank reuses the same ID on different transactions.",
@@ -271,6 +295,7 @@ export const words = {
     `${fresh} new, ${already} already imported, ${skipped} skipped`,
   unnamedFile: "(unnamed file)",
   historyFailed: "The import history could not be loaded.",
+  historyAgain: "Try again",
 };
 
 /** How many decimal places a figure has, said as a word up to nine: "1.005" has three. */

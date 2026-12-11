@@ -10,7 +10,6 @@ import { UiLink } from "../kit/link";
 import { Money } from "../money";
 import { Notice, Status } from "../notice";
 import { DateField } from "../date-field";
-import { NumberField } from "../number-field";
 import type {
   TieoutAccountView,
   TieoutLineView,
@@ -134,7 +133,7 @@ function Explanation(props: { account: TieoutAccountView; period: string }): JSX
   );
 }
 
-function Period(props: { period: TieoutPeriodView }): JSX.Element {
+function Period(props: { period: TieoutPeriodView; xeroHref: string }): JSX.Element {
   const uid = createUniqueId();
   const heading = () => words.periodHeading(props.period.from, props.period.to);
   const differing = () =>
@@ -309,26 +308,28 @@ function Period(props: { period: TieoutPeriodView }): JSX.Element {
       <Show when={props.period.unmapped.length > 0}>
         <div class="rt-xero-unmapped">
           <h3>{words.unmappedHeading}</h3>
-          <p class="rt-hint">{words.unmappedHint}</p>
           <ul class="rt-shadow-notes-list">
             <For each={props.period.unmapped}>
               {(row) => (
                 <li>
-                  <bdi>
-                    {row.code} {row.name}
-                  </bdi>
-                  : <Money value={row.net} />
+                  <bdi>{words.unmappedLine(row.name, row.code)}</bdi> <Money value={row.net} />{" "}
+                  {words.unmappedTail}
                 </li>
               )}
             </For>
           </ul>
+          <div class="rt-shadow-actions">
+            <UiLink {...buttonAttrs({ variant: "secondary" })} href={props.xeroHref}>
+              {words.matchAccounts}
+            </UiLink>
+          </div>
         </div>
       </Show>
     </section>
   );
 }
 
-function Summary(props: { report: TieoutReportView }): JSX.Element {
+function Summary(props: { report: TieoutReportView; xeroHref: string }): JSX.Element {
   const uid = createUniqueId();
   const summary = () => props.report.summary;
   return (
@@ -336,10 +337,22 @@ function Summary(props: { report: TieoutReportView }): JSX.Element {
       <h2 id={`${uid}-title`}>{words.summaryHeading}</h2>
       <Show
         when={summary().comparable > 0}
-        fallback={<Notice title={words.nothingComparable} tone="info" />}
+        fallback={
+          <Notice title={words.nothingComparable} tone="info">
+            <ul>
+              <For each={words.comparableNeeds}>{(need) => <li>{need}</li>}</For>
+            </ul>
+            <UiLink {...buttonAttrs({ variant: "primary" })} href={props.xeroHref}>
+              {words.tieNoXeroAction}
+            </UiLink>
+          </Notice>
+        }
       >
-        <p class="rt-xero-figure">{words.comparisons(summary().matches, summary().comparable)}</p>
+        <p class="rt-xero-figure">
+          {summary().differs === 0 ? words.allMatch : words.needLook(summary().differs)}
+        </p>
         <ul class="rt-xero-facts">
+          <li>{words.comparisons(summary().matches, summary().comparable)}</li>
           <Show when={summary().differs > 0}>
             <li>
               {words.differences(summary().differs, summary().explained, summary().unexplained)}
@@ -385,6 +398,10 @@ export function TieoutScreen(props: TieoutScreenProps): JSX.Element {
     if (props.focusTitle) heading?.focus();
   });
   const held = () => props.uncertain !== null;
+  // The months open only when asked for, or when the person chose some already.
+  const [rangeOpen, setRangeOpen] = createSignal(
+    props.range.from !== "" || props.range.to !== "" || props.range.toleranceError !== undefined,
+  );
   return (
     <section class="rt-shadow-screen" aria-labelledby={`${uid}-title`}>
       <PageHeader
@@ -440,92 +457,110 @@ export function TieoutScreen(props: TieoutScreenProps): JSX.Element {
           )}
         </Show>
 
-        <form
-          class="rt-shadow-step rt-xero-range"
-          aria-label={words.rangeLegend}
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!props.range.running) props.range.onRun();
-          }}
-          noValidate
-        >
-          <div class="rt-xero-range-fields">
-            <DateField
-              label={words.rangeFrom}
-              value={props.range.from}
-              onChange={(value) => props.range.onFrom(value)}
-            />
-            <DateField
-              label={words.rangeTo}
-              value={props.range.to}
-              onChange={(value) => props.range.onTo(value)}
-            />
-            <NumberField
-              label={words.toleranceLabel}
-              hint={words.toleranceHint}
-              min={0}
-              max={10000}
-              value={props.range.tolerance}
-              onChange={(value) => props.range.onTolerance(value)}
-              {...(props.range.toleranceError ? { error: props.range.toleranceError } : {})}
-            />
-          </div>
-          <div class="rt-shadow-actions">
+        {/* The comparison has run over every month when the page opens: the months are said, and changed only on
+            request. How many days apart two transactions may be stays the engine's and the command line's. */}
+        <div class="rt-xero-range-line">
+          <p>
+            {props.range.from || props.range.to
+              ? words.rangeSome(props.range.from, props.range.to)
+              : words.rangeAll}
+          </p>
+          <Show when={!rangeOpen()}>
             <Button
-              type="submit"
-              label={words.compare}
-              pendingLabel={words.comparing}
-              pending={props.range.running}
+              variant="quiet"
+              size="sm"
+              label={words.changeMonths}
+              onClick={() => setRangeOpen(true)}
             />
-          </div>
-        </form>
+          </Show>
+        </div>
+        <Show when={rangeOpen()}>
+          <form
+            class="rt-shadow-step rt-xero-range"
+            aria-label={words.rangeLegend}
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!props.range.running) props.range.onRun();
+            }}
+            noValidate
+          >
+            <div class="rt-xero-range-fields">
+              <DateField
+                label={words.rangeFrom}
+                value={props.range.from}
+                onChange={(value) => props.range.onFrom(value)}
+              />
+              <DateField
+                label={words.rangeTo}
+                value={props.range.to}
+                onChange={(value) => props.range.onTo(value)}
+              />
+            </div>
+            <div class="rt-shadow-actions">
+              <Button
+                type="submit"
+                variant="secondary"
+                label={words.compare}
+                pendingLabel={words.comparing}
+                pending={props.range.running}
+              />
+            </div>
+          </form>
+        </Show>
 
         <Show when={props.report}>
           {(report) => (
             <>
-              <Summary report={report()} />
+              <Summary report={report()} xeroHref={props.links.xero} />
+              <For each={report().periods}>
+                {(period) => <Period period={period} xeroHref={props.links.xero} />}
+              </For>
+              {/* With nothing compared there is nothing to add: the block is shown when there is. */}
               <Show
-                when={report().periods.length > 0}
-                fallback={<p class="rt-hint">{words.noPeriods}</p>}
+                when={
+                  report().summary.comparable > 0 ||
+                  report().periods.some((period) => period.unmapped.length > 0)
+                }
               >
-                <For each={report().periods}>{(period) => <Period period={period} />}</For>
+                <section class="rt-shadow-block" aria-labelledby={`${uid}-record`}>
+                  <h2 id={`${uid}-record`}>{words.recordHeading}</h2>
+                  <p class="rt-hint">{words.recordIntro}</p>
+                  <Show when={props.record.error && !props.uncertain}>
+                    <Notice title={words.requestFailed} tone="error" role="alert">
+                      {props.record.error}
+                    </Notice>
+                  </Show>
+                  <div class="rt-shadow-actions">
+                    <Button
+                      label={words.record}
+                      pendingLabel={words.recording}
+                      pending={props.record.pending}
+                      disabled={held()}
+                      onClick={() => props.record.onRecord()}
+                    />
+                    <UiLink {...buttonAttrs({ variant: "secondary" })} href={props.links.gaps}>
+                      {words.openGaps}
+                    </UiLink>
+                  </div>
+                  <Show when={props.record.result}>
+                    {(result) => (
+                      <p role="status" class="rt-xero-status">
+                        {words.recorded(result().added, result().existing)}
+                      </p>
+                    )}
+                  </Show>
+                </section>
               </Show>
-              <section class="rt-shadow-block" aria-labelledby={`${uid}-record`}>
-                <h2 id={`${uid}-record`}>{words.recordHeading}</h2>
-                <p class="rt-hint">{words.recordIntro}</p>
-                <Show when={props.record.error && !props.uncertain}>
-                  <Notice title={words.requestFailed} tone="error" role="alert">
-                    {props.record.error}
-                  </Notice>
-                </Show>
-                <div class="rt-shadow-actions">
-                  <Button
-                    label={words.record}
-                    pendingLabel={words.recording}
-                    pending={props.record.pending}
-                    disabled={held()}
-                    onClick={() => props.record.onRecord()}
-                  />
-                  <UiLink {...buttonAttrs({ variant: "secondary" })} href={props.links.gaps}>
-                    {words.openGaps}
-                  </UiLink>
-                </div>
-                <Show when={props.record.result}>
-                  {(result) => (
-                    <p role="status" class="rt-xero-status">
-                      {words.recorded(result().added, result().existing)}
-                    </p>
-                  )}
-                </Show>
-              </section>
             </>
           )}
         </Show>
-        <div class="rt-shadow-actions">
-          <UiLink {...buttonAttrs({ variant: "secondary" })} href={props.links.xero}>
-            {words.openXero}
-          </UiLink>
-        </div>
+        <Show when={(props.report?.summary.comparable ?? 0) > 0}>
+          <div class="rt-shadow-actions">
+            <UiLink {...buttonAttrs({ variant: "secondary" })} href={props.links.xero}>
+              {words.openXero}
+            </UiLink>
+          </div>
+        </Show>
       </Show>
     </section>
   );

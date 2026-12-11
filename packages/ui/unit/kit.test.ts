@@ -7,7 +7,7 @@ import { TONES, toneOf, type Tone } from "../src/kit/tones";
 describe("the four tones", () => {
   test("there are exactly four, each with one colour and one meaning", () => {
     expect(TONES.map((note) => note.tone)).toEqual(["calm", "info", "attention", "problem"]);
-    expect(TONES.map((note) => note.colour)).toEqual(["grey", "blue", "orange", "red"]);
+    expect(TONES.map((note) => note.colour)).toEqual(["grey", "ink", "orange", "red"]);
     expect(new Set(TONES.map((note) => note.means)).size).toBe(4);
     for (const note of TONES) {
       expect(note.means.length).toBeGreaterThan(10);

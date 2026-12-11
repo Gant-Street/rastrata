@@ -307,10 +307,7 @@ export function guessMapping(table: CsvTable, headerRow: number): Guess {
   const header = headerRow > 0 ? records[headerRow - 1] : undefined;
   const missing: string[] = [];
   if (!header) {
-    return {
-      mapping: null,
-      missing: ["a header row, so each column has to be chosen by position"],
-    };
+    return { mapping: null, missing: ["header"] };
   }
   const headers = header.fields.map(normalizeHeader);
   const ref = (index: number): ColumnRef => ({
@@ -352,15 +349,15 @@ export function guessMapping(table: CsvTable, headerRow: number): Guess {
   } else if (debit !== -1 && credit !== -1 && debit !== credit) {
     amount = { kind: "debitCredit", debit: ref(debit), credit: ref(credit) };
   }
-  if (date === -1) missing.push("the date column");
-  if (!amount) missing.push("the amount column (or a debit column and a credit column)");
+  if (date === -1) missing.push("date");
+  if (!amount) missing.push("amount");
 
   const descriptionIndex = firstMatch(headers, DESCRIPTIONS);
   const memoIndex = firstMatch(headers, MEMOS);
   const description: ColumnRef[] = [];
   if (descriptionIndex !== -1) description.push(ref(descriptionIndex));
   if (memoIndex !== -1 && memoIndex !== descriptionIndex) description.push(ref(memoIndex));
-  if (description.length === 0) missing.push("the description column");
+  if (description.length === 0) missing.push("description");
   const referenceIndex = firstMatch(headers, REFERENCES);
   const balanceIndex = firstMatch(headers, BALANCES);
   if (date === -1 || !amount) return { mapping: null, missing };

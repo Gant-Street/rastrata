@@ -4,6 +4,7 @@ import { Button } from "../button";
 import { ErrorSummary, type FormError } from "../error-summary";
 import { Notice } from "../notice";
 import { SelectField } from "../select-field";
+import { stateChoices } from "./us-states";
 import { TextArea, TextField } from "../text-field";
 import {
   MAX_POLICIES_TOTAL,
@@ -62,6 +63,7 @@ const MAX_NAME = 120;
 
 const EIN_PATTERN = /^\d{2}-?\d{7}$/;
 const STATE_PATTERN = /^[A-Za-z]{2}$/;
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+$/;
 
 const ENTITY_TYPE_ITEMS: readonly { value: string; label: string }[] = [
@@ -211,6 +213,8 @@ interface SaveProps {
   message?: string | undefined;
   /** A refusal in words. */
   error?: string | undefined;
+  /** The refusal was about the business name: said under the field, which takes the focus. */
+  nameError?: string | undefined;
   /** An earlier save whose reply was lost: resume it, never save again. */
   uncertain?: boolean | undefined;
   onResume?: (() => void) | undefined;
@@ -218,12 +222,15 @@ interface SaveProps {
 }
 
 /** A refusal, or a save whose reply was lost, said above the cards of either form. */
-function SaveNotices(props: Pick<SaveProps, "error" | "uncertain" | "onResume">) {
+function SaveNotices(
+  props: Pick<SaveProps, "error" | "uncertain" | "onResume"> & { fieldLevel?: boolean },
+) {
   return (
     <>
       <Show when={props.error && !props.uncertain}>
+        {/* Said once. A refusal about one field is said under that field, so the notice has only its title. */}
         <Notice title={words.failed} tone="error" role="alert">
-          {props.error}
+          <Show when={!props.fieldLevel}>{props.error}</Show>
         </Notice>
       </Show>
       <Show when={props.uncertain}>
@@ -274,6 +281,21 @@ export function BusinessProfileForm(props: SaveProps) {
 
   const [attempt, setAttempt] = createSignal(0);
   const [problem, setProblem] = createSignal<string | undefined>(undefined);
+
+  // A refusal about the name is said under it, and the cursor goes there. One reason needs no list of what to
+  // fix above the form: the list is for the form's own checks, which can find several.
+  const [refused, setRefused] = createSignal(false);
+  createEffect(
+    on(
+      () => props.nameError,
+      (reason) => {
+        if (!reason) return;
+        setProblem(reason);
+        setRefused(true);
+        queueMicrotask(() => document.getElementById(nameId)?.focus());
+      },
+    ),
+  );
   const [einError, setEinError] = createSignal<string | undefined>(undefined);
   const [stateError, setStateError] = createSignal<string | undefined>(undefined);
   const [emailError, setEmailError] = createSignal<string | undefined>(undefined);
@@ -334,6 +356,7 @@ export function BusinessProfileForm(props: SaveProps) {
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     if (props.pending) return;
+    setRefused(false);
     const clean = cleanEntryText(name(), MAX_NAME);
     const nextNameProblem = clean.length < 2 ? words.nameRequired : undefined;
     const rawEin = ein().trim();
@@ -367,9 +390,14 @@ export function BusinessProfileForm(props: SaveProps) {
 
   return (
     <div class="rt-business-form">
-      <SaveNotices error={props.error} uncertain={props.uncertain} onResume={props.onResume} />
+      <SaveNotices
+        error={props.error}
+        uncertain={props.uncertain}
+        onResume={props.onResume}
+        fieldLevel={props.nameError !== undefined}
+      />
       <form class="rt-settings-block" onSubmit={submit} novalidate aria-label={words.profileLabel}>
-        <Show when={errors().length > 0}>
+        <Show when={errors().length > 0 && !refused()}>
           <ErrorSummary errors={errors()} title={words.fixFirst} attempt={attempt()} />
         </Show>
         <div class="rt-stack rt-business-card-fields--wide">
@@ -389,7 +417,7 @@ export function BusinessProfileForm(props: SaveProps) {
           />
         </div>
         <fieldset class="rt-settings-part" aria-labelledby={legalTitleId}>
-          <div class="rt-settings-head">
+          <div class="rt-settings-head rt-settings-head--stacked">
             <h2 id={legalTitleId} class="rt-settings-label">
               {words.entitySummary}
             </h2>
@@ -430,15 +458,19 @@ export function BusinessProfileForm(props: SaveProps) {
               />
             </div>
             <div class="rt-business-entity-row">
-              <TextField
+              {/* A state is chosen from the list by its name, so "Delaware", "de" or a typo cannot go in; the
+                  two-letter code is what is kept. */}
+              <SelectField
                 id={stateId}
                 label={words.entityStateLabel}
-                hint={words.entityStateHint}
-                maxLength={2}
                 disabled={props.pending ?? false}
                 value={formationState()}
-                onInput={(event) => {
-                  setFormationState(event.currentTarget.value);
+                items={stateChoices(
+                  props.saved.entity?.formationState ?? "",
+                  words.entityStateNone,
+                )}
+                onChange={(value) => {
+                  setFormationState(value);
                   setStateError(undefined);
                 }}
                 {...(stateError() ? { error: stateError() as string } : {})}
@@ -481,12 +513,15 @@ export function BusinessProfileForm(props: SaveProps) {
                 value={addressCity()}
                 onInput={(event) => setAddressCity(event.currentTarget.value)}
               />
-              <TextField
+              <SelectField
                 label={words.entityAddressStateLabel}
-                maxLength={40}
                 disabled={props.pending ?? false}
                 value={addressState()}
-                onInput={(event) => setAddressState(event.currentTarget.value)}
+                items={stateChoices(
+                  props.saved.entity?.address?.state ?? "",
+                  words.entityStateNone,
+                )}
+                onChange={setAddressState}
               />
               <TextField
                 label={words.entityAddressPostalLabel}
@@ -649,7 +684,7 @@ export function AccountingSettingsForm(
           />
         </div>
         <fieldset class="rt-settings-part" aria-labelledby={policiesTitleId}>
-          <div class="rt-settings-head">
+          <div class="rt-settings-head rt-settings-head--stacked">
             <h2 id={policiesTitleId} class="rt-settings-label">
               {words.policiesSummary}
             </h2>

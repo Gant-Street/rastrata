@@ -581,9 +581,16 @@ test("validation reports what is wrong in words, with a path", () => {
   expect(
     problems(rule({ conditions: [{ field: "direction", operator: "is", value: "up" }] }))[0],
   ).toContain("Direction");
-  expect(
-    problems(rule({ conditions: [{ field: "account", operator: "is", value: "nowhere" }] }))[0],
-  ).toContain("chart");
+  // A new rule cannot test the account (its scope says where it applies); a saved one that does is
+  // still checked like any other condition.
+  const nowhere = rule({ conditions: [{ field: "account", operator: "is", value: "nowhere" }] });
+  expect(problems(nowhere)).toEqual([
+    "conditions[0].field: Limit a rule to accounts with Applies to (accountIds), not with a condition",
+    "conditions[0].value: Choose an account from the chart",
+  ]);
+  expect(validateRule(nowhere, chart, nowhere).map((problem) => problem.message)).toEqual([
+    "Choose an account from the chart",
+  ]);
   expect(problems(rule({ groups: [{ mode: "any", conditions: [] }] }))[0]).toContain("groups[0]");
   expect(problems(rule({ action: categorize(OLD) }))[0]).toContain("closed");
   expect(problems(rule({ action: categorize("nowhere") }))[0]).toContain("not in the chart");

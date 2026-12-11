@@ -1,12 +1,13 @@
-/** The words of Bring in your books / Bring in history. Plain, short, zero accountant jargon where human
- * words are clearer. */
+/** The words of Settings, Import: past years brought in. Plain, short, zero accountant jargon where human
+ * words are clearer. The page has one name wherever it is listed: Import. */
 export const historyWords = {
-  title: "Bring in history",
+  /** Both addresses of the page (/settings/bring-in and /settings/history) are called this. */
+  title: "Import",
   bringInTitle: "Import",
   loading: "Reading your history…",
   descriptionEmpty: "Import past years from Xero, QuickBooks or a spreadsheet, oldest year first.",
   descriptionYears:
-    "Past years in your books. Verify each year against a trial balance, then close it.",
+    "Bring in past years from your old books. Check each year against its trial balance, then close it.",
   descriptionReview: (fileName: string, unmapped: number): string | undefined =>
     unmapped > 0
       ? fileName
@@ -18,7 +19,8 @@ export const historyWords = {
   changeFile: "Change file",
   cancel: "Cancel",
   moreOptions: "More migration options",
-  startFromDate: "Start from a date",
+  startFromDate: "Opening balances",
+  importXero: "Import from Xero",
   compareXero: "Compare with Xero",
   thingsToCheck: "Things to check",
   drop: {
@@ -51,14 +53,18 @@ export const historyWords = {
   years: "Years",
   year: "Fiscal year",
   entries: "Entries",
-  debits: "Debits",
+  /** A figure column says its unit, as every figure column of the books does. */
+  debits: (currency: string) => `Debits, ${currency}`,
   accounts: "Accounts",
-  accountsHint: "Review the choices below before importing.",
-  accountsReadyHint: "Every account is mapped. Review below or import now.",
-  attentionHeading: (missing: number, missingShown: string, total: number, totalShown: string) =>
+  /** One count says what is left before the import: the heading, the line under it and the hint by the button. */
+  attentionHeading: (missing: number, missingShown: string) =>
     missing > 0
       ? `${missingShown} ${missing === 1 ? "account needs" : "accounts need"} a choice`
-      : `${totalShown} ${total === 1 ? "account mapped" : "accounts mapped"} for review`,
+      : "Every account has a match",
+  accountsReadyHint: "Import when you are ready.",
+  /** The two views of the file's accounts: those to look at (new, suggested or chosen by you), and the rest. */
+  toCheck: (shown: string) => `To check (${shown})`,
+  matchedAutomatically: (shown: string) => `Matched automatically (${shown})`,
   suggestedMatch: "Suggested match",
   matchedFold: (count: number, shown: string) =>
     `${shown} ${count === 1 ? "account matched" : "accounts matched"} automatically`,
@@ -74,7 +80,9 @@ export const historyWords = {
   postedTo: "Posted to",
   notInBook: "Choose an account…",
   stillToChoose: (count: number, shown: string) =>
-    `Choose ${shown} ${count === 1 ? "account" : "accounts"} to enable import.`,
+    count === 1
+      ? "Choose an account for the one marked below, then import."
+      : `Choose an account for the ${shown} marked below, then import.`,
   readyToImport: "Ready to import.",
   problems: "What needs fixing in the file",
   problem: (row: number, message: string) => `Row ${row}: ${message}`,

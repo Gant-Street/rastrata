@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@solidjs/testing-li
 import { MoneyInOut } from "@rastrata/ui";
 
 /** "Money in and out" on Home: each month is a button that opens one card right above it with the
- * month's in, out and net, and the line under the chart (the profit of the year so far) never moves. */
+ * month's in, out and net, and the line under the chart (the net of the months it draws) never moves. */
 
 const MONTHS = [
   {
@@ -22,17 +22,7 @@ const MONTHS = [
 ] as const;
 
 const chart = (overrides: Partial<Parameters<typeof MoneyInOut>[0]> = {}) =>
-  render(() => (
-    <MoneyInOut
-      months={MONTHS}
-      profit="3278.41"
-      cash
-      currency="USD"
-      state="ready"
-      any
-      {...overrides}
-    />
-  ));
+  render(() => <MoneyInOut months={MONTHS} cash currency="USD" state="ready" any {...overrides} />);
 
 const monthButton = (name: string): HTMLButtonElement =>
   screen.getByRole("button", { name: new RegExp(`^${name}:`) }) as HTMLButtonElement;
@@ -160,13 +150,40 @@ describe("Money in and out", () => {
     chart();
     const facts = document.querySelector(".rt-inout-facts") as HTMLElement;
     const before = facts.textContent;
-    expect(before).toContain("This year so far");
-    expect(before).toContain("3,278.41");
+    expect(before).toContain("Last 6 months");
+    expect(before).toContain("Net profit 2,550.21");
     tabTo(monthButton("October 2026"));
     await shownReadout();
     fireEvent.pointerMove(monthButton("June 2026"), { pointerType: "mouse" });
     expect(document.querySelector(".rt-inout-facts")).toBe(facts);
     expect(facts.textContent).toBe(before);
+  });
+
+  test("a loss is said as a loss; a month that could not be read leaves the line out and says so", () => {
+    const loss = MONTHS.map((month) =>
+      month.income === null ? month : { ...month, income: month.expenses, expenses: month.income },
+    );
+    chart({ months: loss });
+    expect(document.querySelector(".rt-inout-facts")?.textContent).toContain("Net loss 2,550.21");
+    cleanup();
+    chart({
+      months: MONTHS.map((month) =>
+        month.month === "2026-09"
+          ? {
+              ...month,
+              income: null,
+              expenses: null,
+              note: "Could not be read",
+              gap: "unread" as const,
+            }
+          : month,
+      ),
+    });
+    expect(document.querySelector(".rt-inout-facts")).toBeNull();
+    expect(document.querySelector('[data-gap="unread"] .rt-inout-month-note')?.textContent).toBe(
+      "Not read",
+    );
+    expect(document.querySelector(".rt-inout-before")?.textContent).toBe("Before your books began");
   });
 
   test("the grid is cut in four from zero to an easy top", () => {
@@ -185,8 +202,8 @@ describe("Money in and out", () => {
   test("two charts on a page have hatchings of their own", () => {
     render(() => (
       <>
-        <MoneyInOut months={MONTHS} profit={null} cash currency="USD" state="ready" any />
-        <MoneyInOut months={MONTHS} profit={null} cash={false} currency="USD" state="ready" any />
+        <MoneyInOut months={MONTHS} cash currency="USD" state="ready" any />
+        <MoneyInOut months={MONTHS} cash={false} currency="USD" state="ready" any />
       </>
     ));
     const ids = [...document.querySelectorAll(".rt-inout-defs pattern")].map(

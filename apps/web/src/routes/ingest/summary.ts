@@ -9,6 +9,7 @@ import type {
 } from "@rastrata/application/client-contracts";
 import { negateMoney } from "@rastrata/application/money";
 import type { AccountChoiceItem, BankTileData, BankTileLinks } from "@rastrata/ui/banking/types";
+import { tileWords } from "@rastrata/ui/banking/words";
 import { createMemo, createRoot } from "solid-js";
 import { BrowserApplicationClient } from "../../application-client";
 import { capabilities, has } from "../../capabilities";
@@ -94,9 +95,16 @@ function feedConnection(
   const linked = feed?.accounts.find((entry) => entry.link?.ledgerAccountId === accountId);
   if (!feed || !linked?.link) return undefined;
   const syncedAt = linked.link.lastOkAt ?? linked.link.lastSyncAt;
+  // What is wrong is said on the tile: the connection is gone, or the bank's last sync did not finish.
+  const problem = !feed.connected
+    ? tileWords.connectionStopped
+    : linked.link.lastError !== null
+      ? tileWords.readFailed(linked.bank ?? "your bank")
+      : null;
   return {
     kind: "feed",
-    state: linked.link.lastError !== null || !feed.connected ? "attention" : "connected",
+    state: problem !== null ? "attention" : "connected",
+    ...(problem !== null ? { problem } : {}),
     ...(syncedAt ? { syncedAt } : {}),
   };
 }
@@ -195,6 +203,11 @@ function stripeTile(reads: BankingReads): BankTileData | null {
                 : stripe.lastSync?.disposition === "failed"
                   ? "attention"
                   : "connected",
+          ...(connected && stripe.key.problem !== null
+            ? { problem: tileWords.stripeKeyProblem }
+            : connected && stripe.configured && stripe.lastSync?.disposition === "failed"
+              ? { problem: tileWords.stripeReadFailed }
+              : {}),
           ...(stripe.lastSync?.finishedAt ? { syncedAt: stripe.lastSync.finishedAt } : {}),
         }
       : undefined;

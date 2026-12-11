@@ -1,5 +1,6 @@
 import type { BookState } from "@rastrata/kernel";
 
+import type { AccountTagMap } from "../account-tags.ts";
 import type {
   CoreReports,
   ReportBasis,
@@ -20,6 +21,7 @@ import { COMPILER_VERSION } from "./population.ts";
 import {
   balanceSheetFigures,
   buildTrialBalance,
+  costOfGoodsSoldAccounts,
   profitLossFigures,
   renderBalanceSheet,
   renderProfitLoss,
@@ -36,6 +38,10 @@ export interface ReportOptions {
   /** `income` adds each profit and loss line's share of total income (see `renderProfitLoss`). The
    * other statements have none. */
   readonly share?: ReportShare;
+  /** The account tags, for the profit and loss's cost of goods sold group: an expense account on a cost of
+   * goods sold tax line on `asOf` is shown under it (see `renderProfitLoss`). Without them every expense
+   * is shown under Expenses, which is how a close and the year-end checks read the figures they keep. */
+  readonly tags?: AccountTagMap;
 }
 
 /** A second column for a comparison, or the reason there is none. A comparison range must lie inside
@@ -95,6 +101,7 @@ export function compileReports(
   const { accounts } = context;
   const profit = profitLossFigures(accounts, current);
   const profitBefore = previous && profitLossFigures(accounts, previous);
+  const costOfGoods = options.tags && costOfGoodsSoldAccounts(accounts, options.tags, asOf);
   return {
     compilerVersion: COMPILER_VERSION,
     populationHash: current.populationHash,
@@ -106,13 +113,15 @@ export function compileReports(
     basis: context.basis,
     fiscalYear: range.fiscalYear,
     trialBalance: buildTrialBalance(accounts, current),
-    profitAndLoss: renderProfitLoss(accounts, profit, profitBefore, options.share),
+    profitAndLoss: renderProfitLoss(accounts, profit, profitBefore, options.share, costOfGoods),
     balanceSheet: renderBalanceSheet(
       accounts,
       balanceSheetFigures(accounts, current),
       previous && balanceSheetFigures(accounts, previous),
     ),
     comparison,
+    // The tags the profit and loss was grouped by, so a reader can pin them and reproduce it.
+    ...(options.tags ? { tagsRevision: String(options.tags.revision) } : {}),
     // A period with no income has no share to show, and the report says so instead of leaving a gap.
     warnings:
       options.share === "income" ? [...warnings, ...shareWarnings(profit, profitBefore)] : warnings,

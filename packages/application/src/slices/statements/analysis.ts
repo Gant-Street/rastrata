@@ -319,7 +319,7 @@ export async function hintsFor(service: ApplicationService, analysis: Analysis):
     const positive = lines.filter(({ line }) => parseMoney(line.amount) > 0n).length;
     if (positive * 100 > lines.length * 60)
       hints.push(
-        "Most lines are positive, but on a credit card most lines are charges, which are negative here. If these are charges, the issuer shows them as positive: choose to flip the signs (American Express does this).",
+        "Most of these look like charges written as positive numbers. If they are, flip the signs (American Express writes charges this way).",
       );
   }
   if (parsed.ofx) {
@@ -370,7 +370,7 @@ export async function hintsFor(service: ApplicationService, analysis: Analysis):
     // The calendar is a courtesy here; a failure to read it must not fail the preview.
   }
   if (analysis.report && analysis.report.newCount === 0 && analysis.report.excludedCount === 0)
-    hints.push("Every line in this file was already imported. Nothing new would be added.");
+    hints.push("Every transaction in this file was already imported. Nothing new would be added.");
   return hints;
 }
 

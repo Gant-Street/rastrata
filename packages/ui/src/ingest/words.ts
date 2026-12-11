@@ -54,6 +54,15 @@ export const words = {
   },
   from: "From date",
   to: "To date",
+  dates: "Dates",
+  direction: "Money in or out",
+  directions: { "": "Both", in: "Money in", out: "Money out" },
+  amountFrom: "Amount from",
+  amountTo: "Amount to",
+  /** Under an amount bound that is not an amount. */
+  amountFault: "Type an amount, like 50.00.",
+  suggestionFilter: "Category",
+  suggestionFilters: { "": "Any", suggested: "Has a suggestion", needs: "Needs a category" },
   source: "Imported from",
   anySource: "Every file and connection",
   clearFilters: "Clear filters",
@@ -80,6 +89,8 @@ export const words = {
     `${formatDate(date)}, ${description}, ${amount} ${out ? "spent" : "received"}`,
   moneyIn: "received",
   moneyOut: "spent",
+  /** Under a category the book learned from earlier transactions: a guess, not a rule. */
+  learned: "Learned from your history",
   /** What the category field of a row says while nothing is chosen, and what it is called. */
   chooseCategory: "Choose a category",
   categoryFor: (about: string) => `Category for ${about}`,
@@ -90,6 +101,8 @@ export const words = {
   coveredBy: (_id?: string) => "Covered by payout",
   /** What a covered transaction says where a category would be: it follows what covers it. */
   nothingToDecide: "Nothing to decide",
+  /** What a provider's entry that nothing was suggested for says where a category would be. */
+  nothingSuggested: "Nothing suggested",
   covered: "Covered",
   pendingLabel: "Pending",
   loading: "Reading your transactions…",
@@ -117,11 +130,13 @@ export const words = {
   // Actions
   accept: "Accept",
   acceptRow: (about: string) => `Accept ${about}`,
-  acceptAll: (count: number) => `Accept ${formatCount(count)} suggested`,
+  /** The one button above the list. It accepts what rules and matches decided, and nothing guessed. */
+  acceptAll: (count: number) => `Accept ${formatCount(count)}`,
+  acceptAllLabel: "From your rules and matches",
   suggestionsReady: (count: number) =>
     count === 1
-      ? "1 has a suggested category."
-      : `${formatCount(count)} have a suggested category.`,
+      ? "1 comes from your rules or matches your books."
+      : `${formatCount(count)} come from your rules or match your books.`,
   acceptSelected: "Accept",
   categorize: "Categorize",
   categorizeMore: "Categorize…",
@@ -298,10 +313,9 @@ export const words = {
   postedAs: "Posted to your books.",
   matchedAs: "Matched to an entry already in your books.",
   postFailed: "The last attempt to post this transaction did not go through",
-  coveredNote: (_id?: string) =>
-    "This transaction is booked together with its payout. Decide the payout and this follows it.",
+  coveredNote: (_id?: string) => "This transaction is booked with its payout.",
   coversNote: (count: number) =>
-    `Books ${transactions(count)}. ${count === 1 ? "It is evidence for this entry and follows it" : "They are evidence for this entry and follow it"}.`,
+    `This payout includes ${transactions(count)}. Book the payout and ${count === 1 ? "it is" : "they are"} booked with it.`,
   showCovered: "Show the transactions it books",
   coveredAwaiting: (_id?: string) => "Covered by a payout that has not arrived yet.",
 

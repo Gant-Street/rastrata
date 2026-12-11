@@ -13,11 +13,13 @@ export type RangePresetId =
   | "thisQuarter"
   | "lastQuarter"
   | "fiscalYearToDate"
+  | "fiscalYear"
   | "lastFiscalYear"
   | "custom"
   | "all";
 
-/** The order the presets are offered in, and the default set. `all` is not in it: a screen asks for it. */
+/** The order the presets are offered in, and the default set. `all` and `fiscalYear` (the whole of this
+ * fiscal year, for a report) are not in it: a screen asks for them. */
 export const RANGE_PRESETS: readonly RangePresetId[] = [
   "thisMonth",
   "lastMonth",
@@ -115,6 +117,8 @@ export function presetRange(
       const from = startOf(now - into);
       return { from: from < bounds.first ? bounds.first : from, to: calendar.today };
     }
+    case "fiscalYear":
+      return inside({ from: startOf(now - into), to: endOf(now - into + 11) });
     case "lastFiscalYear":
       return inside({ from: startOf(now - into - 12), to: endOf(now - into - 1) });
   }

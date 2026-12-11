@@ -192,8 +192,8 @@ function applyTags(
     changes.length && firstPeriod && lastPeriod
       ? [
           affected.length === 1
-            ? `Applies in closed period ${firstPeriod.label} ${firstPeriod.startsOn.slice(0, 4)}. Reports for it will reflect the updated tag.`
-            : `Applies across ${affected.length} closed periods (${proseDate(firstPeriod.startsOn)} to ${proseDate(lastPeriod.endsOn)}). Reports for them will reflect the updated tag.`,
+            ? `${firstPeriod.label} ${firstPeriod.startsOn.slice(0, 4)} is closed. Its reports will change.`
+            : `This changes ${affected.length} ${firstPeriod.startsOn.slice(0, 7) === firstPeriod.endsOn.slice(0, 7) ? "months" : "quarters"} you already closed (${proseDate(firstPeriod.startsOn)} to ${proseDate(lastPeriod.endsOn)}). Their reports will change.`,
         ]
       : [];
   return {

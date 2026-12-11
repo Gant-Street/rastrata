@@ -151,7 +151,7 @@ test("before there is a book, the screen says so plainly instead of erroring", a
   });
   await page.goto("/reports/payees");
   await expect(page.getByRole("heading", { level: 1, name: "Money by payee" })).toBeVisible();
-  const notice = page.getByRole("status").filter({ hasText: "No book connected" });
+  const notice = page.getByRole("status").filter({ hasText: "Set up your business first" });
   await expect(notice).toBeVisible();
   // It is a state of the books, not a failure: no alert, no retry.
   await expect(page.getByRole("alert")).toHaveCount(0);
@@ -242,7 +242,8 @@ test("Money by payee is in the list of reports, with the detail, and has its way
   await page.goto("/reports");
   await page
     .getByRole("list", { name: "Detail" })
-    .getByRole("link", { name: "Money by payee", exact: true })
+    // Its link carries the line that says what it shows ("Who you paid, and who paid you.").
+    .getByRole("link", { name: /^Money by payee\b/ })
     .click();
   await expect(page).toHaveURL(/\/reports\/payees$/);
   await expect(page.getByRole("heading", { name: "Money by payee", level: 1 })).toBeFocused();
@@ -274,9 +275,8 @@ test("with nobody named, every text is listed and the whole adds up to the profi
   const summary = page.locator(".rt-payees-summary");
   await expect(summary).toContainText(shown.money(income));
   await expect(summary).toContainText(shown.money(expenses));
-  await expect(
-    page.locator(".rt-payees-proof").getByText("Adds up.", { exact: true }).first(),
-  ).toBeVisible();
+  // The check is said only when it fails: a report that adds up has none to show.
+  await expect(page.locator(".rt-payees-proof")).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
   // Nobody has a name: the one sentence says where to start, and every text has its own row.
   await expect(payeesTable(page)).toHaveCount(0);
@@ -303,13 +303,8 @@ test("with nobody named, every text is listed and the whole adds up to the profi
   await expect(none.getByRole("row").filter({ hasText: "Entered by hand" })).toContainText(
     shown.money("1200.00"),
   );
-  // The proof, at the foot: the profit and loss's total income and total expenses are the places added up.
-  const proof = page.locator(".rt-payees-proof");
-  await expect(proof).toContainText("Total income");
-  await expect(proof).toContainText(shown.money(income));
-  await expect(proof).toContainText("Total expenses");
-  await expect(proof).toContainText(shown.money(expenses));
-  await expect(proof.getByText(/^Adds up\./)).toHaveCount(2);
+  // The proof is said only when it fails, at the head: here it holds, so there is none on the page.
+  await expect(page.locator(".rt-payees-proof")).toHaveCount(0);
   // What the screen shows is what the service says, line for line.
   const said = await totals(request);
   expect(said.tieOut).toMatchObject({ matches: true, income, expenses });
@@ -385,9 +380,8 @@ test("naming a payee with the keyboard alone: the words are tried before anythin
 
   // Nothing was posted and the whole still adds up: the same figures, the same proof, the same book.
   expect(await summary.innerText()).toBe(summaryBefore);
-  await expect(
-    page.locator(".rt-payees-proof").getByText("Adds up.", { exact: true }).first(),
-  ).toBeVisible();
+  // The check is said only when it fails: a report that adds up has none to show.
+  await expect(page.locator(".rt-payees-proof")).toHaveCount(0);
   const after = await totals(request);
   expect(after.tieOut.matches).toBe(true);
   expect(after.bookRevision).toBe(before.bookRevision);
@@ -442,10 +436,8 @@ test("a text that two payees match equally is given to neither, says so, and is 
   await expect(row.getByRole("button", { name: "Change Blue Heron" })).toBeVisible();
   // It is in neither payee's figures, and the proof still counts it.
   await expect(payeesTable(page).getByRole("row").filter({ hasText: "Blue Heron" })).toHaveCount(0);
-  await expect(
-    page.locator(".rt-payees-proof").getByText("Adds up.", { exact: true }).first(),
-  ).toBeVisible();
-  await expect(page.locator(".rt-payees-proof")).toContainText("More than one payee");
+  // The check is said only when it fails: a report that adds up has none to show.
+  await expect(page.locator(".rt-payees-proof")).toHaveCount(0);
   await shot(page, "report-ambiguous-1440");
 
   // The way out: longer words for one of them. It says what they would settle before it saves.
@@ -627,9 +619,8 @@ test("what the books make is listed by its schedule, a text is named as a payee 
   expect(after.bookRevision).toBe(before.bookRevision);
   expect(after.totals).toEqual(before.totals);
   expect(after.tieOut.matches).toBe(true);
-  await expect(
-    page.locator(".rt-payees-proof").getByText("Adds up.", { exact: true }).first(),
-  ).toBeVisible();
+  // The check is said only when it fails: a report that adds up has none to show.
+  await expect(page.locator(".rt-payees-proof")).toHaveCount(0);
 });
 
 test("on a short screen the buttons of the form stay in view while the form scrolls", async ({
@@ -983,9 +974,8 @@ test("a long list of payees is read a page at a time, and the proof is the same 
     .getByRole("button", { name: "Previous page" })
     .click();
   await expect(unnamedTable(page).getByRole("row")).toHaveCount(1 + 100);
-  await expect(
-    page.locator(".rt-payees-proof").getByText("Adds up.", { exact: true }).first(),
-  ).toBeVisible();
+  // The check is said only when it fails: a report that adds up has none to show.
+  await expect(page.locator(".rt-payees-proof")).toHaveCount(0);
   const pager = page
     .getByRole("region", { name: "Payees", exact: true })
     .getByRole("navigation", { name: "Pagination" });
@@ -1001,10 +991,8 @@ test("a long list of payees is read a page at a time, and the proof is the same 
   await expect(page.getByText(`${second} of ${said.rowCount} payees`)).toBeVisible();
   await expect(page.getByRole("button", { name: "Open Paged Payee 000" })).toHaveCount(0);
   expect(await page.locator(".rt-payees-summary").innerText()).toBe(figures);
-  await expect(
-    page.locator(".rt-payees-proof").getByText("Adds up.", { exact: true }).first(),
-  ).toBeVisible();
-  await expect(page.locator(".rt-payees-proof").getByText(/^Adds up\./)).toHaveCount(2);
+  // The check is said only when it fails: a report that adds up has none to show.
+  await expect(page.locator(".rt-payees-proof")).toHaveCount(0);
 
   // A reload on the second page stays on it, and the way back is on the screen.
   await page.reload();

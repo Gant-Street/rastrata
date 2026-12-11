@@ -2,7 +2,8 @@ import { createEffect, createMemo, createSignal, For, on, Show, type JSX } from 
 import { Button } from "../button";
 import { DateField } from "../date-field";
 import { Dialog } from "../dialog";
-import { formatDate, localToday } from "../format";
+import { normalizeEntryAmount } from "../accounting/entry-logic";
+import { formatDate, formatDateRange, formatMoney, localToday } from "../format";
 import { AccountPicker, type AccountOption } from "../kit/account-picker";
 import { EmptyState } from "../kit/empty-state";
 import { UiLink } from "../kit/link";
@@ -66,8 +67,8 @@ export function SchedulesView(props: SchedulesViewProps): JSX.Element {
           }
         >
           {tab() === "active"
-            ? "Spread annual expenses, equipment depreciation, or upfront subscriptions evenly across months."
-            : "Completed or ended schedules appear here once finished."}
+            ? "Add a schedule, and its entries are made month by month."
+            : "Schedules you finish or end early show up here."}
         </EmptyState>
       }
     >
@@ -176,17 +177,20 @@ export function SchedulesView(props: SchedulesViewProps): JSX.Element {
             <Button
               variant="primary"
               size="sm"
-              label={props.busy ? "Posting…" : "Post due entries"}
-              disabled={props.busy}
+              label="Post due entries"
+              pending={props.busy === true}
+              pendingLabel="Posting…"
               onClick={props.onPostDue}
             />
           </Show>
         </section>
       </Show>
 
+      {/* What is due is said once, in the line above with its button; the strip holds the rest, and names the
+          currency once at its foot rather than in every label. */}
       <section class="rt-schedules-kpi" aria-label="Schedule summary">
         <div class="rt-schedules-kpi-cell">
-          <span class="rt-schedules-kpi-label">Active schedules</span>
+          <span class="rt-schedules-kpi-label">Active</span>
           <span
             class="rt-schedules-kpi-value"
             data-muted={props.activeCount === 0 ? "true" : undefined}
@@ -195,7 +199,7 @@ export function SchedulesView(props: SchedulesViewProps): JSX.Element {
           </span>
         </div>
         <div class="rt-schedules-kpi-cell">
-          <span class="rt-schedules-kpi-label">Remaining balance, {props.currency}</span>
+          <span class="rt-schedules-kpi-label">Left to spread</span>
           <span
             class="rt-schedules-kpi-value"
             data-muted={props.totalRemaining === "0.00" ? "true" : undefined}
@@ -203,18 +207,7 @@ export function SchedulesView(props: SchedulesViewProps): JSX.Element {
             <Money value={props.totalRemaining} />
           </span>
         </div>
-        <div class="rt-schedules-kpi-cell">
-          <span class="rt-schedules-kpi-label">
-            Due through {formatDate(props.asOf)}, {props.currency}
-          </span>
-          <span
-            class="rt-schedules-kpi-value"
-            data-attention={props.dueCount > 0 ? "true" : undefined}
-            data-muted={props.dueCount === 0 ? "true" : undefined}
-          >
-            <Money value={props.dueAmount} />
-          </span>
-        </div>
+        <p class="rt-schedules-kpi-foot rt-hint">Amounts in {props.currency}.</p>
       </section>
 
       <div class="rt-schedules-sheet">
@@ -224,7 +217,7 @@ export function SchedulesView(props: SchedulesViewProps): JSX.Element {
           onChange={(value) => setTab(value as "active" | "completed" | "all")}
           items={[
             { value: "active", label: "Active", content: renderTable() },
-            { value: "completed", label: "Completed & ended", content: renderTable() },
+            { value: "completed", label: "Finished", content: renderTable() },
             { value: "all", label: "All", content: renderTable() },
           ]}
         />
@@ -348,8 +341,9 @@ export function ScheduleDetailDrawer(props: ScheduleDetailDrawerProps): JSX.Elem
                     <Button
                       variant="primary"
                       size="sm"
-                      label={props.busy ? "Posting…" : `Post ${s().dueCount} due`}
-                      disabled={props.busy}
+                      label={`Post ${s().dueCount} due`}
+                      pending={props.busy === true}
+                      pendingLabel="Posting…"
                       onClick={() => props.onPostDue(s().id)}
                     />
                   </Show>
@@ -547,58 +541,41 @@ export function NewScheduleDrawer(props: NewScheduleDrawerProps): JSX.Element {
   const [basisAccountId, setBasisAccountId] = createSignal("");
   const [counterpartyAccountId, setCounterpartyAccountId] = createSignal("");
   const [notes, setNotes] = createSignal("");
+  /** Save was pressed: from then on each field says what is wrong with it. */
+  const [tried, setTried] = createSignal(false);
 
-  // Smart account suggestions per kind.
-  const pickDefaultAccount = (predicate: (a: AccountOption) => boolean) =>
-    props.accounts.find((a) => !a.isGroup && !a.disabled && predicate(a))?.value ?? "";
+  // An account is chosen for the person only when the chart has exactly one that is clearly it (one prepaid
+  // asset, one depreciation expense). A guess would book insurance to software; an empty field asks instead.
+  const onlyAccount = (predicate: (a: AccountOption) => boolean) => {
+    const found = props.accounts.filter((a) => !a.isGroup && !a.disabled && predicate(a));
+    return found.length === 1 ? (found[0]?.value ?? "") : "";
+  };
   const isGroupKind = (a: AccountOption, match: RegExp) => match.test(a.group ?? "");
 
   const applyDefaultsForKind = (nextKind: ScheduleKindView, preserveExisting = false) => {
     setKind(nextKind);
     if (preserveExisting && allocationAccountId() && contraAccountId()) return;
     if (nextKind === "prepaid") {
-      setAllocationAccountId(
-        pickDefaultAccount((a) => isGroupKind(a, /expense/i) && /insur|soft|rent/i.test(a.label)) ||
-          pickDefaultAccount((a) => isGroupKind(a, /expense/i)),
-      );
-      setContraAccountId(
-        pickDefaultAccount((a) => isGroupKind(a, /asset/i) && /prepaid/i.test(a.label)) ||
-          pickDefaultAccount((a) => isGroupKind(a, /asset/i) && !/check|bank|cash/i.test(a.label)),
-      );
+      // Which expense a prepaid cost becomes depends on what was bought: the person says.
+      setAllocationAccountId("");
+      setContraAccountId(onlyAccount((a) => isGroupKind(a, /asset/i) && /prepaid/i.test(a.label)));
       setBasisAccountId("");
     } else if (nextKind === "depreciation") {
       setAllocationAccountId(
-        pickDefaultAccount((a) => isGroupKind(a, /expense/i) && /deprec/i.test(a.label)) ||
-          pickDefaultAccount((a) => isGroupKind(a, /expense/i)),
+        onlyAccount((a) => isGroupKind(a, /expense/i) && /deprec/i.test(a.label)),
       );
-      setContraAccountId(
-        pickDefaultAccount((a) => isGroupKind(a, /asset/i) && /accum|deprec/i.test(a.label)) ||
-          pickDefaultAccount(
-            (a) => isGroupKind(a, /asset/i) && /equip|asset|computer/i.test(a.label),
-          ),
-      );
-      setBasisAccountId(
-        pickDefaultAccount(
-          (a) => isGroupKind(a, /asset/i) && /equip|computer|furn|asset/i.test(a.label),
-        ),
-      );
+      setContraAccountId(onlyAccount((a) => isGroupKind(a, /asset/i) && /accum/i.test(a.label)));
+      setBasisAccountId("");
     } else {
       setAllocationAccountId(
-        pickDefaultAccount((a) => isGroupKind(a, /liabil/i) && /unearn|defer/i.test(a.label)) ||
-          pickDefaultAccount((a) => isGroupKind(a, /liabil/i)),
+        onlyAccount((a) => isGroupKind(a, /liabil/i) && /unearn|defer/i.test(a.label)),
       );
-      setContraAccountId(
-        pickDefaultAccount(
-          (a) => isGroupKind(a, /income|rev/i) && /sub|saas|rev|sale/i.test(a.label),
-        ) || pickDefaultAccount((a) => isGroupKind(a, /income|rev/i)),
-      );
+      setContraAccountId("");
       setBasisAccountId("");
     }
     if (!counterpartyAccountId()) {
       setCounterpartyAccountId(
-        pickDefaultAccount(
-          (a) => isGroupKind(a, /asset|bank/i) && /check|bank|cash/i.test(a.label),
-        ) || pickDefaultAccount((a) => isGroupKind(a, /asset|bank/i)),
+        onlyAccount((a) => isGroupKind(a, /asset|bank/i) && /check|bank/i.test(a.label)),
       );
     }
   };
@@ -606,6 +583,7 @@ export function NewScheduleDrawer(props: NewScheduleDrawerProps): JSX.Element {
   createEffect(
     on([() => props.open, () => props.initial], ([open, init]) => {
       if (!open) return;
+      setTried(false);
       const initialKind = init?.kind ?? "prepaid";
       setName(init?.name ?? "");
       setAmount(init?.amount ?? "");
@@ -632,7 +610,7 @@ export function NewScheduleDrawer(props: NewScheduleDrawerProps): JSX.Element {
   // Trigger pure kernel preview whenever inputs form a valid range & positive amount.
   createEffect(() => {
     if (!props.open) return;
-    const amt = amount().trim();
+    const amt = normalizeEntryAmount(amount()) ?? "";
     const start = startsOn();
     const end = endsOn();
     const res = residualValue().trim() || "0.00";
@@ -675,19 +653,56 @@ export function NewScheduleDrawer(props: NewScheduleDrawerProps): JSX.Element {
     };
   });
 
-  const canSubmit = () =>
-    name().trim().length > 0 &&
-    allocationAccountId() !== "" &&
-    contraAccountId() !== "" &&
-    allocationAccountId() !== contraAccountId() &&
-    startsOn() !== "" &&
-    endsOn() !== "" &&
-    startsOn() <= endsOn() &&
-    (linkedToExisting() || (amount().trim() !== "" && counterpartyAccountId() !== ""));
+  /** What is wrong, field by field, said once Save has been pressed: Save is never greyed out without a word. */
+  const faults = createMemo(() => {
+    const found: Record<string, string> = {};
+    if (name().trim() === "") found.name = "Enter a name.";
+    if (!linkedToExisting()) {
+      const amt = amount().trim();
+      const exact = normalizeEntryAmount(amt);
+      if (amt === "") found.amount = "Enter the total amount.";
+      else if (exact === undefined || exact === "0.00")
+        found.amount = "Enter an amount more than zero, like 1,200.00.";
+      if (counterpartyAccountId() === "") found.counter = "Choose an account.";
+    }
+    if (startsOn() === "") found.start = "Enter the start date.";
+    if (endsOn() === "") found.end = "Enter the end date.";
+    else if (startsOn() !== "" && startsOn() > endsOn())
+      found.end = "The end date is before the start date.";
+    if (allocationAccountId() === "") found.alloc = "Choose an account.";
+    if (contraAccountId() === "") found.contra = "Choose an account.";
+    else if (contraAccountId() === allocationAccountId())
+      found.contra = "Choose a different account from the one above.";
+    return found;
+  });
+  const fault = (field: string) => (tried() ? faults()[field] : undefined);
+  const canSubmit = () => Object.keys(faults()).length === 0;
+
+  /** The schedule in one sentence, as it is filled in: how many entries, of how much, and when. */
+  const summaryLine = () => {
+    const preview = props.preview;
+    const first = preview?.installments[0];
+    const last = preview?.installments.at(-1);
+    if (!preview || preview.count === 0 || !first || !last) return undefined;
+    const when = formatDateRange(first.accountingDate, last.accountingDate);
+    const same = preview.installments.every((row) => row.amount === first.amount);
+    const entries = preview.count === 1 ? "1 entry" : `${preview.count} entries`;
+    return same
+      ? `${entries} of ${formatMoney(first.amount)}, ${when}.`
+      : `${entries}, ${when}, ${formatMoney(preview.allocableTotal)} in all.`;
+  };
 
   const handleSubmit = (event: SubmitEvent) => {
     event.preventDefault();
-    if (!canSubmit()) return;
+    setTried(true);
+    if (!canSubmit()) {
+      queueMicrotask(() =>
+        (event.currentTarget as HTMLFormElement | null)
+          ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+          ?.focus(),
+      );
+      return;
+    }
     props.onSubmit({
       name: name().trim(),
       kind: kind(),
@@ -697,7 +712,7 @@ export function NewScheduleDrawer(props: NewScheduleDrawerProps): JSX.Element {
       counterpartyAccountId: linkedToExisting() ? undefined : counterpartyAccountId(),
       sourceJournalId: props.initial?.sourceJournalId,
       sourcePostingId: props.initial?.sourcePostingId,
-      amount: amount().trim(),
+      amount: normalizeEntryAmount(amount()) || amount().trim(),
       residualValue: residualValue().trim() || "0.00",
       startsOn: startsOn(),
       endsOn: endsOn(),
@@ -749,13 +764,7 @@ export function NewScheduleDrawer(props: NewScheduleDrawerProps): JSX.Element {
           label="Name"
           value={name()}
           onInput={(event) => setName(event.currentTarget.value)}
-          placeholder={
-            kind() === "depreciation"
-              ? "MacBook Pro 16-inch"
-              : kind() === "deferredRevenue"
-                ? "Annual subscription plan"
-                : "Annual business insurance"
-          }
+          error={fault("name")}
           required
         />
 
@@ -764,7 +773,8 @@ export function NewScheduleDrawer(props: NewScheduleDrawerProps): JSX.Element {
             label={`Total amount (${props.currency})`}
             value={amount()}
             onInput={(event) => setAmount(event.currentTarget.value)}
-            placeholder="1200.00"
+            inputmode="decimal"
+            error={fault("amount")}
             disabled={linkedToExisting()}
             required
           />
@@ -781,8 +791,13 @@ export function NewScheduleDrawer(props: NewScheduleDrawerProps): JSX.Element {
         </div>
 
         <div class="rt-schedule-form-row">
-          <DateField label="Start date" value={startsOn()} onChange={setStartsOn} />
-          <DateField label="End date" value={endsOn()} onChange={setEndsOn} />
+          <DateField
+            label="Start date"
+            value={startsOn()}
+            onChange={setStartsOn}
+            error={fault("start")}
+          />
+          <DateField label="End date" value={endsOn()} onChange={setEndsOn} error={fault("end")} />
         </div>
 
         <Show when={kind() === "depreciation"}>
@@ -799,6 +814,7 @@ export function NewScheduleDrawer(props: NewScheduleDrawerProps): JSX.Element {
           accounts={props.accounts}
           value={allocationAccountId()}
           onChange={setAllocationAccountId}
+          error={fault("alloc")}
           required
         />
 
@@ -807,6 +823,7 @@ export function NewScheduleDrawer(props: NewScheduleDrawerProps): JSX.Element {
           accounts={props.accounts}
           value={contraAccountId()}
           onChange={setContraAccountId}
+          error={fault("contra")}
           required
         />
 
@@ -826,6 +843,7 @@ export function NewScheduleDrawer(props: NewScheduleDrawerProps): JSX.Element {
             accounts={props.accounts}
             value={counterpartyAccountId()}
             onChange={setCounterpartyAccountId}
+            error={fault("counter")}
             required
           />
         </Show>
@@ -884,12 +902,16 @@ export function NewScheduleDrawer(props: NewScheduleDrawerProps): JSX.Element {
           )}
         </Show>
 
+        <p class="rt-hint rt-schedule-summary" aria-live="polite">
+          {summaryLine() ?? ""}
+        </p>
         <div class="rt-schedule-actions-bar">
           <Button
             variant="primary"
             type="submit"
-            label={props.busy ? "Saving…" : "Save schedule"}
-            disabled={props.busy || !canSubmit()}
+            label="Save schedule"
+            pending={props.busy === true}
+            pendingLabel="Saving…"
           />
           <Button variant="secondary" label="Cancel" onClick={props.onClose} />
         </div>

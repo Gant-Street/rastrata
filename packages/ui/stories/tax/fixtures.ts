@@ -909,7 +909,7 @@ export const sales: TaxSalesData = {
     {
       code: "stripe_differs",
       message:
-        "In 2026-06 the account took a different amount from Stripe payouts than Stripe reported on them. A journal may have been changed or reversed after the payout was booked. Look at the postings.",
+        "In June 2026 the account took a different amount from Stripe payouts than Stripe reported on them. A journal may have been changed or reversed after the payout was booked.",
     },
   ],
   disclaimer: worksheet.disclaimer,
@@ -1073,8 +1073,7 @@ export const previewProblems: TaxAdjustmentPreviewView = {
         {
           severity: "error",
           code: "account_unknown",
-          message:
-            '"9999" is not an account code in the chart on 2026-12-31. Use a code from chart-of-accounts.csv.',
+          message: 'There is no account "9999" in your chart of accounts on 2026-12-31.',
           row: 2,
           entry: "B1",
           column: "Account",

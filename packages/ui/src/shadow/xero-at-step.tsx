@@ -217,7 +217,7 @@ export function TransactionsStep(props: { step: AtStepView }): JSX.Element {
               {words.atBlocksNote(preview().blocks.length, preview().lineCount)}
             </p>
             <ColumnsRead columns={preview().columns} />
-            <IssueList issues={preview().issues} />
+            <IssueList issues={preview().issues} titles={words.fileIssues} />
             <Show when={preview().blocks.length > 0}>
               <BlockTable blocks={preview().blocks} />
             </Show>

@@ -1,36 +1,54 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { Button, Details, DetailsList, Notice, type DetailsItem } from "../../src";
-import { FINGERPRINT, Frame, darkUnlessAsked } from "./frame";
+import { Frame, darkUnlessAsked } from "./frame";
 
-const reportFacts: DetailsItem[] = [
-  { label: "Book revision", value: "24" },
-  { label: "Fingerprint", value: FINGERPRINT, mono: true, copy: true },
-  { label: "Basis", value: "Cash" },
-  { label: "Compiler version", value: "2026.10.1", mono: true },
+/** A bank reference a person may read out to their bank: the one fact on a transaction worth copying. */
+const BANK_REFERENCE = "482019374";
+
+/** By account, inside a fold of suggested accounts: plain counts, no keys. */
+const accountFacts: DetailsItem[] = [
+  { label: "Office supplies", value: "4 transactions" },
+  { label: "Software and subscriptions", value: "3 transactions" },
+  { label: "Repairs", value: "3 transactions" },
 ];
 
+/** Where a transaction came from, in the words a person would use (no internal keys, revisions or
+ * fingerprints: the ruling of 2026-11-28). */
 const entryFacts: DetailsItem[] = [
-  { label: "Revision", value: "7" },
-  { label: "Sequence", value: "23" },
+  { label: "Imported from", value: "Business checking, October statement" },
+  { label: "Imported on", value: "Oct 3, 2026" },
   {
-    label: "Source event",
-    value: "stripe:payout:po_1Qx7hVLk3d9Wm2Zt",
+    label: "Check number",
+    value: "10482",
     mono: true,
     copy: true,
-    copyLabel: "source event",
+    copyLabel: "check number",
   },
-  { label: "Fingerprint", value: FINGERPRINT, mono: true, copy: true },
+  {
+    label: "Bank reference",
+    value: BANK_REFERENCE,
+    mono: true,
+    copy: true,
+    copyLabel: "bank reference",
+  },
+  { label: "What the bank wrote", value: "CHECK 10482 J SMITH PLUMBING" },
 ];
 
 const longFacts: DetailsItem[] = [
   {
-    label: "Source identity for the duplicate protection of this imported statement line",
-    value: `statement-line-${"0123456789abcdef".repeat(12)}`,
+    label: "The name of the file this transaction was imported from, as it was saved",
+    value: "business-checking-statement-october-2026-corrected-copy-for-the-accountant.csv",
     mono: true,
     copy: true,
-    copyLabel: "source identity",
+    copyLabel: "file name",
   },
-  { label: "Fingerprint", value: FINGERPRINT, mono: true, copy: true },
+  {
+    label: "Bank reference",
+    value: BANK_REFERENCE,
+    mono: true,
+    copy: true,
+    copyLabel: "bank reference",
+  },
   {
     label: "Note",
     value:
@@ -63,9 +81,9 @@ function DetailsDemo(props: {
       >
         {props.nested ? (
           <>
-            <p>Learned from 10 transactions across 7 accounts.</p>
-            <Details summary="By account" preview="7 accounts">
-              <DetailsList items={reportFacts} />
+            <p>Learned from 10 transactions across 3 accounts.</p>
+            <Details summary="By account" preview="3 accounts">
+              <DetailsList items={accountFacts} />
             </Details>
           </>
         ) : (
@@ -85,19 +103,19 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** Closed, as a page ships it: a hairline, the label, and the one fact people look for beside it with a
- * Copy button. The hash is not on the surface; one click opens the rest. */
+ * Copy button. One click opens the rest. */
 export const Default: Story = {
   args: {
-    summary: "Report details",
-    preview: "Book revision 24 · fingerprint 61e985c0…",
-    copy: { value: FINGERPRINT, label: "fingerprint" },
-    items: reportFacts,
-    label: "Reports: the proof stays, one click away.",
+    summary: "Transaction details",
+    preview: "Imported from your October statement",
+    copy: { value: BANK_REFERENCE, label: "bank reference" },
+    items: entryFacts,
+    label: "A transaction: where it came from, one click away.",
   },
 };
 
-/** Open: every fact with its label, set in the monospaced face when it is a key, with a Copy button for
- * the ones worth taking away. */
+/** Open: every fact with its label, set in the monospaced face when it is a number a person reads out, with
+ * a Copy button for the ones worth taking away. */
 export const Open: Story = { args: { open: true, items: entryFacts } };
 
 /** A fold inside an open fold: the inner one is closed and looks closed, its chevron pointing along. */
@@ -143,7 +161,7 @@ export const ErrorState: Story = {
   ),
 };
 
-/** A key with no spaces and a label longer than its column wrap inside the page instead of widening it,
+/** A file name with no spaces and a label longer than its column wrap inside the page instead of widening it,
  * and a narrow column stacks the label over the value. */
 export const LongContent: Story = {
   args: { open: true, items: longFacts, width: "22rem", summary: "Details" },
@@ -155,8 +173,8 @@ export const Dark: Story = {
     open: true,
     items: entryFacts,
     summary: "Details",
-    preview: "Revision 7",
-    copy: { value: FINGERPRINT, label: "fingerprint" },
+    preview: "Imported from your October statement",
+    copy: { value: BANK_REFERENCE, label: "bank reference" },
   },
   decorators: [darkUnlessAsked],
 };

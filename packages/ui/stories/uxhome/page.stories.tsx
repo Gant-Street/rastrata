@@ -64,7 +64,6 @@ function Page(props: {
                   cash
                   currency="USD"
                   any={Boolean(props.months)}
-                  profit={props.kpis?.some((k) => k.id === "profit") ? null : "3278.41"}
                 />
               ) : null}
             </div>
@@ -101,8 +100,14 @@ export const WorkingDay: Story = {
 /** Transactions have come in and nothing is posted yet: there is no chart to draw, so there is none. */
 export const FirstImport: Story = { args: { needs: [rows.review], tiles: everyKind } };
 
-/** Everything is done and nothing needs anyone. */
-export const AllQuiet: Story = { args: { needs: [], months: sixMonths, tiles: everyKind } };
+/** Everything is done and nothing needs anyone: no account has anything to review either. */
+export const AllQuiet: Story = {
+  args: {
+    needs: [],
+    months: sixMonths,
+    tiles: everyKind.map((tile) => ({ ...tile, toReview: 0 })),
+  },
+};
 
 /** First visit while KPIs and the six-month chart load: heights stay reserved so nothing jumps. */
 export const LoadingSummary: Story = {
@@ -136,9 +141,31 @@ export const WithSummary: Story = {
       },
       { id: "profit", label: "Net profit", value: "9837.15", note: "This year", href: "#reports" },
     ],
-    needs: [rows.closeReady],
+    needs: [rows.review, rows.closeReady],
     months: sixMonths,
     tiles: everyKind,
+  },
+};
+
+/** A phone with three figures (no cash account is marked yet): the last spans the row, so no cell is
+ * left empty. */
+export const ThreeFiguresAtPhoneWidth: Story = {
+  args: {
+    kpis: [
+      { id: "revenue", label: "Money in", value: "45094.11", note: "This year", href: "#reports" },
+      {
+        id: "expenses",
+        label: "Money out",
+        value: "35256.96",
+        note: "This year",
+        href: "#reports",
+      },
+      { id: "profit", label: "Net profit", value: "9837.15", note: "This year", href: "#reports" },
+    ],
+    needs: [rows.review],
+    months: sixMonths,
+    tiles: everyKind,
+    width: "24rem",
   },
 };
 

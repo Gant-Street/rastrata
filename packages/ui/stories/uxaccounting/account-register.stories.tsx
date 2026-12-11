@@ -129,7 +129,6 @@ function Register(props: {
             </>
           )
         }
-        back={{ label: "Accounts", href: "/accounts" }}
       />
       <AccountRegister
         data={data()}

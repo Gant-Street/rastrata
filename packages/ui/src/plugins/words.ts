@@ -14,7 +14,7 @@ export const words = {
 
   // Empty state quickstart command
   cliInstallLabel: "Or install from the command line",
-  cliInstallCommand: "rastrata plugin install stripe",
+  cliInstallCommand: (pluginId: string) => `rastrata plugin install ${pluginId}`,
   cliSyncCommand: (pluginId: string) => `rastrata plugin sync ./plugin-${pluginId}`,
   copyCommand: "Copy",
   commandCopied: "Copied",
@@ -75,13 +75,20 @@ export const words = {
   catalogSearchPlaceholder: "Stripe, bank, CSV",
   catalogEmpty: "No matching plugins.",
   catalogInstalled: "Installed",
+  /** A catalog card for something already connected another way (Stripe in Settings): it says so, and opens that
+   * page in place of Install, so the same money cannot come in twice. */
+  catalogConnected: "Connected",
+  catalogOpen: "Open",
+  catalogOpenLabel: (name: string) => `Open ${name}`,
   catalogTab: "Catalog",
-  customTab: "Custom manifest",
+  customTab: "Add your own plugin",
   manifestLabel: "Manifest JSON",
   manifestHint: "Only the manifest is stored. Provider API keys stay on your computer.",
   manifestFileLabel: "Load manifest file",
   previewName: "Plugin",
   previewHosts: "Outbound hosts",
+  /** On a catalog card: the only places the plugin talks to, in words. */
+  catalogHosts: (hosts: string) => `Connects only to ${hosts}.`,
   previewRoles: "Accounts",
   previewAuth: "Authentication",
   installSubmit: "Install",

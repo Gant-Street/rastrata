@@ -60,30 +60,47 @@ export const AmountProblems: Story = show({
         ...section,
         rows: section.rows.map((row) =>
           row.id === "1010"
-            ? {
-                ...row,
-                debit: "",
-                credit: "",
-                error:
-                  "Enter an amount such as 1,234.56. Use a minus sign or brackets for the unusual side. Amounts are never rounded: use two decimal places at most.",
-              }
+            ? { ...row, debit: "", credit: "", error: "Enter a number, like 1,234.56." }
             : row.id === "2000"
-              ? {
-                  ...row,
-                  debit: "",
-                  credit: "",
-                  error:
-                    "Enter an amount such as 1,234.56. Use a minus sign or brackets for the unusual side. Amounts are never rounded: use two decimal places at most.",
-                }
+              ? { ...row, debit: "", credit: "", error: "Use two decimal places at most." }
               : row,
         ),
       }),
     ),
+    // Only the amount that reads counts: the totals are of it and the offset that balances it.
+    entered: { debit: "12000.00", credit: "0.00" },
+    totals: { debit: "12000.00", credit: "12000.00" },
+    offset: { code: "3900", name: "Opening balance equity", side: "credit", amount: "12000.00" },
     problems: 2,
   },
 });
 
 /** The start date is typed and not saved yet: the review saves it, so nothing waits for a separate press. */
+/** The books already hold past years and no start date is saved: the page opens on that, with the start date the
+ * day after the last entry, before any balance is typed. */
+export const HistoryAlreadyIn: Story = show({
+  ...screen.empty,
+  history: {
+    entries: 39,
+    through: "2026-10-12",
+    startOn: "2026-10-13",
+    pending: false,
+    onStart: () => {},
+    onAnyway: () => {},
+  },
+});
+
+/** The start date was saved from that sheet: the page says so once, over the steps. */
+export const HistoryStarted: Story = show({
+  ...screen.empty,
+  historyStarted: "2026-10-13",
+  cutover: {
+    ...screen.empty.cutover,
+    date: "2026-10-13",
+    recorded: { date: "2026-10-13", recordedAt: "2026-12-11T09:15:00.000Z", by: "owner" },
+  },
+});
+
 export const CutoverNotRecorded: Story = show({
   ...screen.typing,
   cutover: { ...screen.typing.cutover, recorded: null },
@@ -343,6 +360,7 @@ export const BalanceTableAlone: Story = {
   render: () => (
     <Frame>
       <OpeningBalanceTable
+        currency="USD"
         sections={sections({ "1000": "12,000.00", "2000": "523.10" })}
         offset={{
           code: "3900",
@@ -368,6 +386,7 @@ export const BalanceTableKeyboard: Story = {
     return (
       <Frame>
         <OpeningBalanceTable
+          currency="USD"
           sections={sections(values()).map((section) => ({
             ...section,
             collapsed: section.collapsible ? !open() : false,

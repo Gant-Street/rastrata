@@ -1,7 +1,7 @@
 // What the sign-in page of a service with accounts does, step by step (src/gate-controller.ts), against a stand-in for the account layer.
 import { expect, test } from "bun:test";
 import type { InvitationView, Person, Result, WorkspaceSummary } from "../../src/account";
-import { GateController, type GateState } from "../../src/gate-controller";
+import { askedFor, GateController, type GateState } from "../../src/gate-controller";
 import { PasskeyCancelled, type WebAuthn } from "../../src/passkeys";
 
 const ok = <T>(value: T): Result<T> => ({ ok: true, value });
@@ -307,6 +307,14 @@ test("a person who came to choose is never sent into a workspace, however few th
   expect(f.went).toEqual(["/"]);
 });
 
+test("the address says what the person came for: the list (All businesses) or the account's own page (the account menu's Account), and neither opens a business", () => {
+  expect(askedFor("")).toEqual({ choose: false, account: false });
+  expect(askedFor("?choose=1")).toEqual({ choose: true, account: false });
+  // The account's page is over the list: the person who came to it is not sent into a business either.
+  expect(askedFor("?account=1")).toEqual({ choose: true, account: true });
+  expect(askedFor("?workspace=acme")).toEqual({ choose: false, account: false });
+});
+
 test("a workspace that is being deleted is listed and never opened by itself; an owner brings it back, the list is read again, and a refusal is shown in the control plane's words", async () => {
   const deleting = (id: string, role: "owner" | "member" = "owner") =>
     ({
@@ -484,6 +492,12 @@ test("an invitation that cannot be accepted is told why: another address, run ou
     await page.acceptInvitation();
     expect(page.state, code).toEqual({
       step: "problem",
+      title:
+        code === "invitation_expired"
+          ? "This invitation has expired"
+          : code === "invitation_used"
+            ? "This invitation has been used"
+            : "We could not find this invitation",
       message: `Words for ${code}.`,
       retry: false,
     });
@@ -501,14 +515,16 @@ test("a link that is not an invitation, or one that has run out, is a problem wi
   expect(a.state).toMatchObject({
     step: "problem",
     retry: false,
-    message: expect.stringContaining("does not exist"),
+    title: "We could not find this invitation",
+    message: expect.stringContaining("The link may be incomplete"),
   });
   const expired = fake({ peekInvitation: () => ok(invitation("expired")) });
   const b = expired.make(`/invite/${TOKEN}`);
   await b.start();
   expect(b.state).toEqual({
     step: "problem",
-    message: "This invitation has expired. Ask whoever sent it for a new one.",
+    title: "This invitation has expired",
+    message: "Ask whoever sent it for a new one.",
     retry: false,
   });
   const used = fake({ peekInvitation: () => ok(invitation("accepted")) });
@@ -516,7 +532,8 @@ test("a link that is not an invitation, or one that has run out, is a problem wi
   await c.start();
   expect(c.state).toEqual({
     step: "problem",
-    message: "This invitation has been used.",
+    title: "This invitation has been used",
+    message: "An invitation works once. If you still need one, ask whoever sent it.",
     retry: false,
   });
   const down = fake({

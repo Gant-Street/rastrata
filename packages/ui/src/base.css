@@ -985,8 +985,8 @@
   white-space: nowrap;
 }
 
-/* Status is a cell: the square the wordmark is drawn from (design-language.md). Empty for a plain fact, blue for
-   good to know, orange for what needs the person, red for what failed. The words beside it are plain. */
+/* Status is a cell: the square the wordmark is drawn from (design-language.md). Empty for a plain fact, filled in
+   ink for good to know, orange for what needs the person, red for what failed. The words beside it are plain. */
 .rt-status::before {
   content: "";
   flex: none;
@@ -1133,11 +1133,18 @@
   justify-content: space-between;
   align-items: center;
   gap: 1rem;
+  /* A long name with no space in it breaks inside the list instead of running past its edge. */
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: 0.5625rem 0.75rem;
   border-radius: var(--rt-radius);
   cursor: pointer;
   font-size: 0.875rem;
   transition: background-color var(--rt-motion);
+}
+
+.rt-item > * {
+  min-width: 0;
 }
 
 .rt-item + .rt-item {
@@ -1148,6 +1155,18 @@
 .rt-item:focus {
   background: var(--rt-pressed);
   outline: none;
+}
+
+/* A list that has the keyboard (a menu or a select keeps focus on the list while the arrow keys move through
+   it) draws the focus ring on the row Enter would choose, and not round the whole list: the grey tint alone is
+   about 1.2:1 and is left for the pointer. */
+/* A combobox's list (an account, a payee) is open only while its box has focus, and the box keeps it, so its
+   highlighted row always takes the ring. */
+:is([role="menu"], [role="listbox"]):focus-visible .rt-item[data-highlighted],
+.rt-account-popup .rt-item[data-highlighted],
+.rt-item[data-highlighted]:focus-visible {
+  outline: 2px solid var(--rt-accent);
+  outline-offset: -2px;
 }
 
 .rt-item[data-disabled] {
@@ -1713,6 +1732,9 @@
 }
 
 .rt-error-summary a {
+  /* At least 24px tall to press (WCAG 2.5.8), without moving the words. */
+  display: inline-block;
+  padding-block: 0.25rem;
   color: var(--rt-error);
   font-weight: 700;
 }
@@ -1760,8 +1782,11 @@
    Calendar & Date Picker
    ========================================================================== */
 
+/* The calendar keeps its own width, whatever the width of the box it opens from (a popup is otherwise at least
+   as wide as its box), so its seven columns stay even. */
 .rt-calendar {
   width: 19.5rem;
+  min-width: 0;
   padding: 0.5rem;
 }
 
@@ -1780,6 +1805,7 @@
 
 .rt-calendar table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   text-align: center;
 }
@@ -1823,6 +1849,11 @@
   background: var(--rt-ink);
   color: var(--rt-paper);
   font-weight: 600;
+}
+
+/* Today, so a person can count from it: a thin ink ring, under the chosen day's fill when it is both. */
+.rt-calendar [data-part="table-cell-trigger"][data-today]:not([data-selected]) {
+  box-shadow: inset 0 0 0 1px var(--rt-ink);
 }
 
 .rt-calendar [data-part="table-cell-trigger"][data-outside-range] {
@@ -2177,6 +2208,34 @@
 .rt-skeleton-input {
   height: 2.75rem;
 }
+/* A block of facts while it loads (the backups' status): on a paper sheet, as the block that arrives, with a
+   heading and three label and value lines at their final height. */
+.rt-skeleton-sheet {
+  gap: 0.625rem;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
+}
+.rt-skeleton-heading {
+  height: 1.5rem;
+}
+.rt-skeleton-fact {
+  display: grid;
+  grid-template-columns: minmax(6rem, 15rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+  min-height: 3.5rem;
+  border-block-start: 1px solid var(--rt-divider);
+}
+@media (max-width: 40rem) {
+  .rt-skeleton-fact {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+    padding-block: 0.75rem;
+  }
+}
 .rt-page-skeleton .rt-skeleton {
   background: linear-gradient(
       90deg,
@@ -2243,7 +2302,13 @@
   box-sizing: border-box;
 }
 
-.rt-theme :where(button, input, textarea, select) {
+.rt-theme :where(input, textarea, select) {
+  font: inherit;
+}
+
+/* A button takes the page's face by default and nothing more: its own rule (the kit's 600, a size) is the one that
+   holds, wherever that rule sits in the sheet. */
+:where(.rt-theme) :where(button) {
   font: inherit;
 }
 
@@ -2252,6 +2317,12 @@
 .rt-dialog :where(button, input, [tabindex]):focus-visible {
   outline: 2px solid var(--rt-accent);
   outline-offset: 3px;
+}
+
+/* The list itself: its ring is drawn on the row the keyboard is on (see `.rt-item`). */
+.rt-popup:is([role="menu"], [role="listbox"]):focus-visible,
+.rt-popup :is([role="menu"], [role="listbox"]):focus-visible {
+  outline: none;
 }
 
 /* A page's title takes focus by script when the page opens, so a screen reader starts at the title.

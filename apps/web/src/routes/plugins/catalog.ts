@@ -8,14 +8,14 @@ export const OFFICIAL_PLUGIN_CATALOG: readonly PluginCatalogEntry[] = [
     version: "1.0.0",
     name: "Stripe",
     description:
-      "Imports Stripe payouts as balanced multi-leg entries (sales, tax, refunds, disputes, fees) with automatic bank-deposit clearing.",
+      "Brings in each Stripe payout with its sales, fees, refunds and tax, and matches it to the bank deposit.",
     tier: "official",
     manifest: {
       id: "stripe",
       version: "1.0.0",
       name: "Stripe",
       description:
-        "Imports Stripe payouts as balanced multi-leg entries (sales, tax, refunds, disputes, fees) with automatic bank-deposit clearing.",
+        "Brings in each Stripe payout with its sales, fees, refunds and tax, and matches it to the bank deposit.",
       domains: ["api.stripe.com"],
       authKind: "api_key",
       authLabel: "Stripe restricted read-only key",
@@ -78,15 +78,13 @@ export const OFFICIAL_PLUGIN_CATALOG: readonly PluginCatalogEntry[] = [
     id: "ramp",
     version: "1.0.0",
     name: "Ramp",
-    description:
-      "Imports cleared Ramp corporate card transactions, cardholder memos, and OCR receipts through Ramp's official Developer API.",
+    description: "Brings in your Ramp card spending with memos and receipts.",
     tier: "official",
     manifest: {
       id: "ramp",
       version: "1.0.0",
       name: "Ramp",
-      description:
-        "Imports cleared Ramp corporate card transactions, cardholder memos, and OCR receipts through Ramp's official Developer API.",
+      description: "Brings in your Ramp card spending with memos and receipts.",
       domains: ["api.ramp.com"],
       authKind: "api_key",
       authLabel: "Ramp API credentials (client_id:client_secret or OAuth access token)",

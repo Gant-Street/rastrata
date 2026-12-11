@@ -20,13 +20,21 @@ export function listAccountLabel(name: string, code?: string | undefined): strin
   return numbers() && code ? `${code} ${name}` : name;
 }
 
-const STRIPE_PAYOUT_ID = /\b(Stripe payout)\s+po_[A-Za-z0-9_]+\b/gi;
+/** The identifier Stripe gives an object (a payout `po_…`, a balance transaction `txn_…`, a charge `ch_…`, a
+ * refund `re_…`), where a description written for Stripe's own lines names one. */
+const STRIPE_ID = /\b(?:po|txn|ch|py|re|pyr|dp|du|tr|fee|ad|ipi|in|pi)_[A-Za-z0-9]{3,}\b/g;
+/** The plugin's own note on a payout it held back ("held for review: no itemised legs"): what the review is
+ * for is said in the transaction's pane, in the app's words, not the engine's. */
+const STRIPE_HELD = /:?\s+held for review(?::.*)?$/i;
 
-/** Remove machine Stripe payout IDs (`po_...`) from displayed transaction descriptions without altering
- * stored data or search. */
+/** A description as the app shows it: what the bank or the provider wrote, without the identifiers and
+ * engine notes that Stripe's lines carry ("Stripe charge txn_3Q0A" reads "Stripe charge"). The stored text
+ * and search are not changed. */
 export function formatTransactionDescription(text: string): string {
-  return text
-    .replace(STRIPE_PAYOUT_ID, "$1")
+  const stripe = /\bstripe\b/i.test(text);
+  const shown = stripe ? text.replace(STRIPE_ID, "").replace(STRIPE_HELD, "") : text;
+  return shown
     .replace(/\s{2,}/g, " ")
+    .replace(/\s+([,.:;)])/g, "$1")
     .trim();
 }

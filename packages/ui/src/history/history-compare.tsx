@@ -1,8 +1,10 @@
 import { createSignal, For, type JSX, Show } from "solid-js";
 import { Button, buttonAttrs } from "../button";
 import { DateField } from "../date-field";
-import { formatCount, formatDate, formatFiguresInText, formatMoney } from "../format";
+import { listAccountLabel } from "../entries/display";
+import { formatCount, formatDate, formatFiguresInText } from "../format";
 import { UiLink } from "../kit/link";
+import { Money } from "../money";
 import { Notice } from "../notice";
 import type { ButtonLinkProps } from "../settings/button-link";
 import { ImportFileDrop } from "../statements/file-drop";
@@ -40,6 +42,9 @@ export function HistoryCompare(props: {
   result: TieOutView | null;
   /** Draws a link the way the application navigates (through its router). */
   link?: (props: ButtonLinkProps) => JSX.Element;
+  /** Where an account that differs is opened: its ledger for the compared year, by the code the file gives.
+   * Undefined for an account the book cannot open; the name is then plain. */
+  accountHref?: ((account: string) => string | undefined) | undefined;
 }): JSX.Element {
   const [editingDate, setEditingDate] = createSignal(false);
   const closeAttrs = buttonAttrs({ variant: "primary" });
@@ -209,9 +214,14 @@ export function HistoryCompare(props: {
                   }
                 >
                   <Notice title={w.tied(formatDate(result().asOf ?? props.date))} tone="calm">
-                    <p>
-                      {w.compared(result().accounts.length, formatCount(result().accounts.length))}
-                    </p>
+                    <Show when={result().accounts.length > 0}>
+                      <p>
+                        {w.compared(
+                          result().accounts.length,
+                          formatCount(result().accounts.length),
+                        )}
+                      </p>
+                    </Show>
                     <Show
                       when={props.onCloseYear && targetYear() !== null && !props.yearClosed}
                       fallback={
@@ -278,16 +288,26 @@ export function HistoryCompare(props: {
                           {(row) => (
                             <tr>
                               <th scope="row">
-                                {row.name} <span class="rt-account-code">{row.account}</span>
+                                {/* The name opens the account's ledger for the year, to find the gap. */}
+                                <Show
+                                  when={props.accountHref?.(row.account)}
+                                  fallback={<bdi>{listAccountLabel(row.name, row.account)}</bdi>}
+                                >
+                                  {(href) => (
+                                    <UiLink href={href()} class="rt-history-account-link">
+                                      <bdi>{listAccountLabel(row.name, row.account)}</bdi>
+                                    </UiLink>
+                                  )}
+                                </Show>
                               </th>
                               <td class="rt-number" data-heading={w.oldBooks}>
-                                {formatMoney(row.file)}
+                                <Money value={row.file} />
                               </td>
                               <td class="rt-number" data-heading={w.yourBooks}>
-                                {formatMoney(row.book)}
+                                <Money value={row.book} />
                               </td>
                               <td class="rt-number rt-history-cell--attention" data-heading={w.gap}>
-                                {formatMoney(row.difference)}
+                                <Money value={row.difference} />
                               </td>
                             </tr>
                           )}

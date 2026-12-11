@@ -8,13 +8,16 @@ The fastest way is from an existing transaction: open any row in **For review** 
 
 You can also open **Transactions → Rules** and click **New rule**.
 
-1. **Match conditions:** Test the description, payee, reference, amount, direction (money in or out), account, or source. Text matching ignores case and punctuation. Combine conditions with **all** or **any**, and nest one group if needed.
+1. **Match conditions:** Test the description, payee, reference, amount, direction (money in or out), or source. Text matching ignores case and punctuation. Combine conditions with **all** or **any**, and nest one group if needed.
+   - To use a rule on only some of your bank or card accounts, choose **Only some accounts** under **Applies to**.
+   - Older rules could also test the account in a condition. Rastrata moved each one to **Applies to** where that matches the same transactions, and the activity log shows the change. A condition it could not move (for example, one of two ways to match) still works as before. You can remove it, but not change it.
 2. **Action:** Choose what to suggest when a line matches:
    - **Categorize** to a single account.
    - **Split** across multiple accounts by fixed amounts, percentages, or the remainder.
    - **Transfer** between two accounts in your books.
    - **Exclude** with a reason for non-business charges.
-3. **Preview before saving:** The live preview shows how many recent transactions match and whether past postings went to the same account. Use **Try a transaction** to test any sample description and amount.
+3. **Preview before saving:** The live preview says how many recent transactions the rule catches, and flags any that were recorded somewhere else before. Use **Test a transaction** to test any sample description and amount, even before you choose a category.
+4. **Name:** Rastrata names the rule from what it does, for example "Github to Software". Change it if you like.
 
 ## Rule order matters
 

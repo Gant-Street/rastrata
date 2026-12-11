@@ -2,6 +2,7 @@ import { normalizeMoney } from "@rastrata/application/money";
 import { canonicalStatementBalance, isCalendarDate } from "@rastrata/application/reconcile-engine";
 import {
   formatDate,
+  plainCause,
   reconcilableAccounts,
   ReconcileStartDialog,
   reconcileWords as words,
@@ -22,15 +23,16 @@ import { statementBalanceHint } from "./figures";
  * original identity, never replaced. */
 const START = "reconcile:start";
 
-/** Map a refusal to the field it is about, so the message sits where the person can fix it. */
+/** Map a refusal to the field it is about, so the message sits where the person can fix it, in the app's words
+ * for its code: never the service's own message, which is written for agents. */
 function startErrors(cause: unknown): StartFormErrors {
+  const said = plainCause(cause, words.startFailed, words.problems).text;
   if (cause instanceof ApplicationRequestError) {
-    if (cause.code.startsWith("statement_date")) return { date: cause.message };
-    if (cause.code === "statement_balance_invalid") return { balance: cause.message };
-    if (cause.code.startsWith("reconcile_account")) return { account: cause.message };
-    return { form: cause.message };
+    if (cause.code.startsWith("statement_date")) return { date: said };
+    if (cause.code === "statement_balance_invalid") return { balance: said };
+    if (cause.code.startsWith("reconcile_account")) return { account: said };
   }
-  return { form: words.startFailed };
+  return { form: said };
 }
 
 /** The small form that starts a reconciliation, over whatever page it is opened from: an account's row on
@@ -81,11 +83,19 @@ export function StartReconciliation(props: {
       : undefined;
   });
 
+  /** Where the chosen account's reconciliation starts: what its last finished one ended at, or 0.00. */
+  const beginning = createMemo(() => {
+    const row = status.value()?.accounts.find((item) => item.account.id === chosen());
+    return row
+      ? { balance: row.lastReconciledBalance ?? "0.00", date: row.lastReconciledDate }
+      : undefined;
+  });
+
   const syncPending = () => {
     try {
       setPending(client.pending(START));
-    } catch (cause) {
-      setErrors({ form: cause instanceof Error ? cause.message : words.startFailed });
+    } catch {
+      setErrors({ form: words.startFailed });
     }
   };
   onMount(syncPending);
@@ -155,6 +165,7 @@ export function StartReconciliation(props: {
       accounts={accounts()}
       account={props.account}
       hint={hint()}
+      beginning={beginning()}
       onAccountChange={setChosen}
       errors={errors()}
       pending={starting()}

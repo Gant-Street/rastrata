@@ -269,7 +269,7 @@ describe("Wave 1B: TaxExportPanel and ExportTab surface errors even with an earl
       expect(screen.queryByRole("button", { name: /Build/ })).toBeNull();
 
       // The CPA packet's failure, before anything was downloaded, is surfaced in the app's words.
-      fireEvent.click(screen.getByRole("button", { name: "Download CPA packet (zip)" }));
+      fireEvent.click(screen.getByRole("button", { name: "Download the zip" }));
       await waitFor(() =>
         expect(screen.getByRole("alert").textContent).toContain("Rastrata could not be reached."),
       );
@@ -278,13 +278,13 @@ describe("Wave 1B: TaxExportPanel and ExportTab surface errors even with an earl
 
       // The year-end summary pack, from the menu, downloads in one press and is listed.
       fireEvent.click(screen.getByRole("button", { name: "Other exports" }));
-      fireEvent.click(await screen.findByRole("menuitem", { name: "Year-end summary pack (zip)" }));
+      fireEvent.click(await screen.findByRole("menuitem", { name: "Year-end summary only (zip)" }));
       await waitFor(() => expect(screen.getByText("README.txt")).toBeTruthy());
       expect(screen.queryByRole("alert")).toBeNull();
       expect(screen.getByText("Saved rastrata-year-end-2026.zip.")).toBeTruthy();
 
       // The CPA packet failing again is said beside the files of the last download.
-      fireEvent.click(screen.getByRole("button", { name: "Download CPA packet (zip)" }));
+      fireEvent.click(screen.getByRole("button", { name: "Download the zip" }));
       await waitFor(() =>
         expect(screen.getByRole("alert").textContent).toContain("Rastrata could not be reached."),
       );
@@ -293,9 +293,7 @@ describe("Wave 1B: TaxExportPanel and ExportTab surface errors even with an earl
       // The accountant's workpapers failing is said too, never swallowed.
       failPack = true;
       fireEvent.click(screen.getByRole("button", { name: "Other exports" }));
-      fireEvent.click(
-        await screen.findByRole("menuitem", { name: "Accountant workpapers pack (zip)" }),
-      );
+      fireEvent.click(await screen.findByRole("menuitem", { name: "Workpapers only (zip)" }));
       // A failure the app has no words for says so plainly, with the service's text kept under Details.
       await waitFor(() =>
         expect(screen.getByRole("alert").textContent).toContain("The pack could not be built."),
@@ -304,7 +302,7 @@ describe("Wave 1B: TaxExportPanel and ExportTab surface errors even with an earl
 
       // And the CPA packet, once it builds, is saved in one press.
       failCpa = false;
-      fireEvent.click(screen.getByRole("button", { name: "Download CPA packet (zip)" }));
+      fireEvent.click(screen.getByRole("button", { name: "Download the zip" }));
       await waitFor(() => expect(screen.getByText("Saved rastrata-cpa-2026.zip.")).toBeTruthy());
       expect(screen.queryByRole("alert")).toBeNull();
     } finally {

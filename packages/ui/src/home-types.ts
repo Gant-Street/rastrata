@@ -60,4 +60,7 @@ export interface MoneyMonthView {
   readonly income: string | null;
   readonly expenses: string | null;
   readonly note?: string | undefined;
+  /** Why a month has no figures: it is before the books began, or it could not be read. The chart draws
+   * the two differently from a month with no money. Without it, the note says which. */
+  readonly gap?: "before" | "unread" | undefined;
 }

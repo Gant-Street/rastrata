@@ -230,7 +230,10 @@ test("the table is on screen at once: the toolbar is one row of choices and the 
     .boundingBox();
   expect((exportButton?.y ?? 0) - (title?.y ?? 0)).toBeLessThan(160);
   await expect(select(page, "Date range")).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Compare\b/ })).toBeVisible();
+  // This fiscal year is the books' first, so there is nothing before it to compare with: Compare is not
+  // offered (ruling of 2026-12-01: hide it rather than disable it). It is offered on a range with months
+  // before it, below.
+  await expect(page.getByRole("button", { name: /^Compare\b/ })).toHaveCount(0);
   await expect(viewButton(page)).toBeVisible();
   // The old explanations of the page are not above the table.
   await expect(page.getByText(/This book's fiscal calendar covers/)).toHaveCount(0);
@@ -661,11 +664,14 @@ test("by month: a column for each month and the total, every figure the API's, a
   await expectView(page, "By month", true);
   await expect(page.getByRole("button", { name: /^Compare\b/ })).toHaveCount(0);
   await expect(table.getByRole("columnheader")).toHaveCount(MONTHS.length + 2);
-  // Turning months off brings Compare back, and the single column.
+  // Turning months off brings back the single column, and Compare on a range with months before it in the
+  // books (this fiscal year is the books' first, so it has nothing before it to compare with).
   await setView(page, "By month", false);
-  await expect(page.getByRole("button", { name: /^Compare\b/ })).toBeVisible();
   await expect(page).not.toHaveURL(/by=month/);
   await expect(table.getByRole("columnheader")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: /^Compare\b/ })).toHaveCount(0);
+  await pick(page, list(page, "Date range"), { value: "lastQuarter" });
+  await expect(page.getByRole("button", { name: /^Compare\b/ })).toBeVisible();
 });
 
 test("dates the book cannot report on are named, and nothing is requested for them", async ({
@@ -723,9 +729,10 @@ test("a link made before the dates were chosen with the date range still opens, 
   await pick(page, list(page, "Date range"), { value: "fiscalYearToDate" });
   await expect(page).not.toHaveURL(/from=/);
   await expect(netIncome(page)).toHaveText(shown.money("1720.00"));
-  // A period this book does not reach is listed, and cannot be chosen.
+  // A period this book does not reach is not offered at all, and the whole fiscal year is.
   await list(page, "Date range").click();
-  await expect(page.getByRole("option", { name: /Last fiscal year/ })).toBeDisabled();
+  await expect(page.getByRole("option", { name: /Last fiscal year/ })).toHaveCount(0);
+  await expect(page.getByRole("option", { name: "This fiscal year", exact: true })).toBeVisible();
   await putAway(page);
 });
 
@@ -753,9 +760,13 @@ test("a statement downloads as a file that says what it was built from, and prin
   expect(text).toContain("Net income");
   // The list put itself away, and focus is back on its button for the person at the keyboard.
   await expect(page.getByRole("button", { name: "Export", exact: true })).toBeFocused();
-  await expect(page.locator(".rt-report-actions")).toContainText(
-    "Downloaded profit-loss-2025-10-01-to-2026-06-15.csv.",
-  );
+  // The download is confirmed by a toast, as on an account's page, and the row of choices does not move.
+  await expect(page.locator(".rt-report-actions")).not.toContainText("Downloaded");
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: "Downloaded profit-loss-2025-10-01-to-2026-06-15.csv." }),
+  ).toBeVisible();
 
   await page.emulateMedia({ media: "print" });
   await expect(page.locator(".app-header")).toBeHidden();
@@ -818,6 +829,17 @@ test("a figure that leads somewhere says so: a tooltip, an underline under the p
   expect(await underline()).toBe("underline");
   // A total is not a link: only a figure that has transactions behind it is.
   await expect(netIncomeRow(page).getByRole("link")).toHaveCount(0);
+  // The account it opens keeps Reports marked in the header, and back from it the figure that was pressed has
+  // the focus again, so a keyboard or a screen reader carries on from where it was.
+  await link.click();
+  await expect(page.getByRole("heading", { level: 1, name: "4000 Design fees" })).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "Main navigation" }).locator("[aria-current]"),
+  ).toHaveText("Reports");
+  await page.getByRole("link", { name: "Back to report" }).click();
+  await expect(
+    page.getByRole("link", { name: /activity for 4000 Design fees/ }).first(),
+  ).toBeFocused();
 });
 
 test("a report older than the book is named, and reading it again shows the current figures", async ({
@@ -836,9 +858,8 @@ test("a report older than the book is named, and reading it again shows the curr
     .getByRole("link", { name: /activity for 4000 Design fees/ })
     .first()
     .click();
-  await expect(page.getByText("The book has changed")).toBeVisible();
-  await expect(page.getByText(/read the report again/i).first()).toBeVisible();
-  await page.getByRole("button", { name: "Read the report again" }).click();
+  await expect(page.getByText("Your books changed after this report opened.")).toBeVisible();
+  await page.getByRole("button", { name: "Refresh" }).click();
   await expect(page.getByRole("heading", { name: "Profit and loss", level: 1 })).toBeVisible();
   await expect(netIncome(page)).toHaveText(shown.money("1770.00"));
   // Money in and out on Home reads the same statements, so it agrees: this month, to the cent.
@@ -1057,14 +1078,18 @@ test("a download made after the book moved says so, and reading again leaves the
     ["4000", "", "10.00"],
   ]);
   await Promise.all([page.waitForEvent("download"), exportAs(page, "Download CSV")]);
-  await expect(page.getByText("The book has changed", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Your books changed after this report opened.", { exact: true }),
+  ).toBeVisible();
   // The button that offers a fresh read disappears when it is pressed; the keyboard must not be lost.
-  const again = page.getByRole("button", { name: "Read the report again" });
+  const again = page.getByRole("button", { name: "Refresh" });
   await again.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Profit and loss", level: 1 })).toBeFocused();
   await expect(netIncome(page)).not.toHaveText(before as string);
-  await expect(page.getByText("The book has changed", { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByText("Your books changed after this report opened.", { exact: true }),
+  ).toHaveCount(0);
 });
 
 test("by month: a posting made while the months are being read cannot split the columns", async ({
@@ -1107,4 +1132,101 @@ test("by month: a posting made while the months are being read cannot split the 
   await page.unroute("**/v1/reports.get");
   await page.reload();
   await expect(row.locator("td .rt-money").nth(7)).toHaveText(shown.money(mayNow));
+});
+
+test("a book that sells goods: cost of goods sold and gross profit sit between income and expenses, on screen, by month and in the file", async ({
+  page,
+  request,
+}) => {
+  await page.clock.setFixedTime(TODAY);
+  const before = await api(request, "reports.get", { asOf: "2026-06-15" });
+  // An account for stock bought to sell, on Schedule C line 36 from the day it opens, and June's purchase.
+  const plan = await api(
+    request,
+    "accounts.prepareCreate",
+    {
+      code: "5100",
+      name: "Cost of goods sold: Purchases",
+      role: "expense",
+      effectiveOn: "2026-06-01",
+    },
+    crypto.randomUUID(),
+  );
+  await api(
+    request,
+    "operations.commit",
+    { planId: plan.planId, planHash: plan.planHash },
+    crypto.randomUUID(),
+  );
+  await api(
+    request,
+    "accounts.setTags",
+    { accountId: "5100", effectiveOn: "2026-06-01", tags: { taxLine: "scheduleC.line36" } },
+    crypto.randomUUID(),
+  );
+  await post(request, "2026-06-05", "Stock for resale", [
+    ["5100", "400.00", ""],
+    ["1000", "", "400.00"],
+  ]);
+  const report = await api(request, "reports.get", { asOf: "2026-06-15" });
+  const totalOf = (key: string) =>
+    (report.profitAndLoss.totals as { key: string; amount: string }[]).find(
+      (entry) => entry.key === key,
+    )?.amount as string;
+  // The purchase is the only change: net income is 400.00 less, and the income less it is the gross profit.
+  expect(cents(report.profitAndLoss.netIncome)).toBe(
+    cents(before.profitAndLoss.netIncome) - 40000n,
+  );
+  expect(totalOf("costOfGoodsSold")).toBe("400.00");
+  expect(cents(totalOf("grossProfit"))).toBe(cents(totalOf("income")) - 40000n);
+
+  await page.goto("/reports?tab=profit-loss");
+  const table = statement(page, "Profit and loss");
+  await expect(netIncome(page)).toHaveText(shown.money(report.profitAndLoss.netIncome));
+  const rows = (await table.getByRole("row").allInnerTexts()).map((text) =>
+    text.replace(/\s+/g, " ").trim(),
+  );
+  const at = (start: string) => rows.findIndex((text) => text.startsWith(start));
+  // Income, cost of goods sold and the gross profit it leaves, then the other expenses and net income.
+  expect(at("Total income")).toBeGreaterThan(-1);
+  expect(at("Total income")).toBeLessThan(at("5100 Cost of goods sold: Purchases"));
+  expect(at("5100 Cost of goods sold: Purchases")).toBeLessThan(at("Total cost of goods sold"));
+  expect(at("Total cost of goods sold")).toBeLessThan(at("Gross profit"));
+  expect(at("Gross profit")).toBeLessThan(at("5000 Supplies"));
+  expect(at("5000 Supplies")).toBeLessThan(at("Total expenses"));
+  expect(rows[at("Gross profit")]).toContain(shown.money(totalOf("grossProfit")));
+  expect(rows[at("Total expenses")]).toContain(shown.money(totalOf("operatingExpenses")));
+  // The combined totals stay in the API and the file; the screen shows gross profit in their place.
+  expect(at("Total income and gains")).toBe(-1);
+  expect(at("Total cost of goods sold and expenses")).toBe(-1);
+
+  // The file says the same, and was read with the tax lines the screen was.
+  const exported: { tagsRevision?: string }[] = [];
+  page.on("request", (sent) => {
+    if (sent.url().endsWith("/v1/reports.export"))
+      exported.push((sent.postDataJSON() as { input: { tagsRevision?: string } }).input);
+  });
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    exportAs(page, "Download CSV"),
+  ]);
+  const chunks: Buffer[] = [];
+  for await (const chunk of await download.createReadStream()) chunks.push(chunk as Buffer);
+  const text = Buffer.concat(chunks).toString("utf8");
+  expect(text).toContain("5100,5100,Cost of goods sold: Purchases,costOfGoodsSold,400.00\r\n");
+  expect(text).toContain(`,,Gross profit,,${totalOf("grossProfit")}\r\n`);
+  expect(exported.at(-1)?.tagsRevision).toBe(report.tagsRevision);
+
+  // By month: the months before June had no cost of goods sold. Each says its own 0.00 and its income as
+  // gross profit, and the months add up to the total.
+  await page.goto("/reports?by=month");
+  await expect(table.getByRole("columnheader")).toHaveCount(MONTHS.length + 2);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  for (const name of [/^Total cost of goods sold/, /^Gross profit/, /^Total expenses/]) {
+    const figures = await table.getByRole("row", { name }).locator("td .rt-money").allInnerTexts();
+    expect(figures).toHaveLength(MONTHS.length + 1);
+    expect(figures.slice(0, -1).reduce((all, figure) => all + cents(figure), 0n)).toBe(
+      cents(figures.at(-1) as string),
+    );
+  }
 });

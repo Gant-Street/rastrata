@@ -17,6 +17,7 @@ function Needs(props: {
   rows: readonly NeedRowView[];
   total?: number;
   hidden?: number;
+  more?: readonly NeedRowView[];
   state?: "loading" | "ready";
   unread?: string | null;
   isNew?: boolean;
@@ -28,6 +29,7 @@ function Needs(props: {
         rows={props.rows}
         total={props.total ?? props.rows.length}
         hidden={props.hidden ?? 0}
+        more={props.more}
         state={props.state ?? "ready"}
         unread={props.unread ?? null}
         isNew={props.isNew ?? false}
@@ -62,12 +64,13 @@ export const FiveThings: Story = {
   args: { rows: [rows.review, rows.close, rows.stripe, rows.bankfeed, rows.backup] },
 };
 
-/** More need a person than fit: the rest are counted and said, so nothing is hidden silently. */
+/** More need a person than fit: "Show 2 more" opens the rest in place, so nothing is out of reach. */
 export const MoreThanFit: Story = {
   args: {
     rows: [rows.review, rows.close, rows.stripe, rows.bankfeed, rows.backup],
     total: 7,
     hidden: 2,
+    more: [rows.calendar, rows.tokens],
   },
 };
 

@@ -176,7 +176,7 @@ test("Settings -> Plugins: empty state, install dialog, role mapping, tokens, an
   await captureMatrix(page, "plugins-install-dialog");
 
   // The custom manifest tab installs a custom BankLine connector
-  await dialog.getByRole("tab", { name: "Custom manifest" }).click();
+  await dialog.getByRole("tab", { name: "Add your own plugin" }).click();
   await dialog.getByLabel("Manifest JSON").fill(JSON.stringify(BANK_MANIFEST, null, 2));
   await expect(dialog.getByText("api.demobank.test")).toBeVisible();
   await dialog.getByRole("button", { name: "Install", exact: true }).last().click();

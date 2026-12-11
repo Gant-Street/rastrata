@@ -266,7 +266,7 @@ test("a business is set up, a statement imported and worked from the keyboard, r
     // Nothing was asked about the calendar: the books start in today's year, and the review says so.
     await expect(page.getByText("January 2026", { exact: true })).toBeVisible();
     // Create book is above the chart and at the foot of the review step; either one creates it.
-    await page.getByRole("button", { name: "Create book", exact: true }).first().click();
+    await page.getByRole("button", { name: "Set up my books", exact: true }).first().click();
     await expect(page.locator(".app-book-name")).toHaveText("Willow Lane Studio");
     // The founder's bank accounts and card: a template carries none, and a first statement import or a
     // bank connection makes them; here they are made the same way, through the service.
@@ -352,7 +352,7 @@ test("a business is set up, a statement imported and worked from the keyboard, r
     await expect(page.locator(".rt-imp-found")).toHaveText(
       `${MARCH.length} new transactions, ${shown.range("2026-03-01", "2026-03-26")}. The statement ends at ${grouped(CLOSING)}.`,
     );
-    await page.getByRole("button", { name: "Columns & options", exact: true }).click();
+    await page.getByRole("button", { name: "Columns and options", exact: true }).click();
     await expect(page.locator(".rt-imp-details")).toContainText(
       "Chase checking, savings and business checking layout",
     );
@@ -693,7 +693,7 @@ test("a business is set up, a statement imported and worked from the keyboard, r
     await expect(
       checked.getByRole("list", { name: "What was checked" }).getByRole("listitem"),
     ).toHaveCount(6);
-    await table.getByRole("button", { name: /^Test a restore of the backup made / }).click();
+    await table.getByRole("button", { name: /^Test restore of the backup made / }).click();
     const drilled = page.getByRole("region", { name: "The restore test passed" });
     await expect(drilled).toBeVisible({ timeout: 120_000 });
     await expect(drilled).toContainText("Every restored balance matches your books");

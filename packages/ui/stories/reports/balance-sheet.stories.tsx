@@ -18,6 +18,7 @@ function Sheet(props: { compare?: boolean; broken?: boolean; showZero?: boolean 
         hrefs={hrefs}
         bookName="Harbor Studio"
         showZero={props.showZero ?? false}
+        onReload={() => {}}
       />
     </Frame>
   );

@@ -1,4 +1,4 @@
-import { For, Show } from "solid-js";
+import { For, type JSX, Show } from "solid-js";
 import { formatFiguresInText } from "../format";
 import { Notice } from "../notice";
 import type { TaxWarningView } from "./types";
@@ -57,6 +57,8 @@ const warningText = (warning: TaxWarningView): string =>
 export function TaxWarnings(props: {
   warnings: readonly TaxWarningView[];
   omit?: readonly string[] | undefined;
+  /** A way to act on a warning, by its code: a button under its sentence. */
+  actions?: Readonly<Record<string, JSX.Element | undefined>> | undefined;
 }) {
   const shown = () => props.warnings.filter((warning) => !props.omit?.includes(warning.code));
   return (
@@ -70,6 +72,9 @@ export function TaxWarnings(props: {
               role="status"
             >
               <p>{warningText(warning)}</p>
+              <Show when={props.actions?.[warning.code]}>
+                {(action) => <p class="rt-tax-state-actions">{action()}</p>}
+              </Show>
             </Notice>
           )}
         </For>

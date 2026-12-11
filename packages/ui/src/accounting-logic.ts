@@ -87,15 +87,29 @@ export function accountFlow(
     const name = accountName(accounts, id);
     if (!list.includes(name)) list.push(name);
   };
+  const credited: string[] = [];
+  const debited: string[] = [];
   for (const line of entry.lines) {
-    if (hasAmount(line.credit) && !hasAmount(line.debit)) add(from, line.accountId);
-    else if (hasAmount(line.debit) && !hasAmount(line.credit)) add(to, line.accountId);
-    else if (hasAmount(line.debit) && hasAmount(line.credit)) {
+    if (hasAmount(line.credit) && !hasAmount(line.debit)) {
+      add(from, line.accountId);
+      credited.push(line.accountId);
+    } else if (hasAmount(line.debit) && !hasAmount(line.credit)) {
+      add(to, line.accountId);
+      debited.push(line.accountId);
+    } else if (hasAmount(line.debit) && hasAmount(line.credit)) {
       add(from, line.accountId);
       add(to, line.accountId);
     } else add(open, line.accountId);
   }
-  return { from, to, open };
+  // Income earned from what was owed (unearned revenue, a deposit held): credits run "from", so it would read
+  // "Retainer revenue → Unearned revenue", as if the income went into the liability. The arrow points at the
+  // income instead, the way the money is understood: what was held became earned.
+  const groupOf = (id: string) => findAccount(accounts, id)?.group?.toLowerCase();
+  const earned =
+    credited.some((id) => ["income", "revenue", "gain"].includes(groupOf(id) ?? "")) &&
+    debited.length > 0 &&
+    debited.every((id) => groupOf(id) === "liability");
+  return earned ? { from: to, to: from, open } : { from, to, open };
 }
 
 /** Whether a posted/draft entry is primarily money coming in (income credited), money going out

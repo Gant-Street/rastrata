@@ -22,7 +22,7 @@ Instead, Rastrata follows the standard payout-accounting model:
 
 - **One journal entry per payout** aggregates all underlying charges, fees, refunds, disputes, and reported sales tax by account.
 - **Full evidence retained:** Every individual Stripe balance transaction (`charge`, `refund`, `dispute`, `fee`, and other reporting categories) is imported and linked to its payout in **For review** so you can inspect the exact breakdown without duplicating entries.
-- **Cryptographic integrity:** Each payout entry records the transaction count and a SHA-256 digest of its underlying balance transaction IDs and amounts.
+- **A count you can check:** Each payout entry records how many Stripe transactions it covers.
 
 <!-- help: skip -->
 Keeping one entry per payout rather than one per charge also keeps the ledger compact (~250 payout entries per year instead of 2,000+ charge entries) while preserving full auditability (scale record).
@@ -47,7 +47,7 @@ Stripe, Stripe sales, Stripe fees and Stripe payouts on the way are made the fir
 
 ## Example payout entry
 
-Suppose a `$93.31` payout arrives on March 9 covering three `$20.00` sales, one `$21.65` sale with `$1.65` reported sales tax, one `$42.00` sale, a `$5.00` refund, and `$5.34` in total Stripe fees:
+Suppose a $93.31 payout arrives on March 9. It covers two $20.00 sales, a $20.00 sale with $1.65 sales tax ($21.65 charged), a $42.00 sale, a $5.00 refund and $5.34 in Stripe fees:
 
 | Account | Debit | Credit |
 | --- | --- | --- |
@@ -82,7 +82,7 @@ Rastrata holds a payout without guessing when:
 
 - **Manual payout:** Stripe does not itemize manual payouts, so they appear on **Stripe balance** for manual categorization.
 - **Foreign currency:** Payouts outside your book's currency are held without conversion.
-- **In-progress itemization:** Payouts Stripe has not finished finalizing sync on the next run.
+- **In-progress itemization:** Stripe has not finished this payout yet. Rastrata tries again on the next sync.
 - **Unmapped adjustments:** Payouts containing top-ups, reserves, or adjustments wait until you assign an **Other Stripe adjustments** account.
 
 ## Matching payouts to bank deposits

@@ -8,6 +8,19 @@ import { formatMoney } from "../format";
 import { DateValue } from "../date-value";
 
 function Sample(props: { sample: RuleSampleRow }) {
+  /** What the rule makes of it, said as one label: where it would go, which rule catches it first, or why it
+   * cannot be decided here. */
+  const label = () => {
+    const sample = props.sample;
+    if (sample.outcome === "applies")
+      return sample.wouldBook.length > 0
+        ? words.sampleWouldBe(sample.wouldBook.map((leg) => leg.account))
+        : words.outcomeWord.applies;
+    if (sample.outcome === "shadowed") return sample.detail ?? words.outcomeWord.shadowed;
+    if (sample.outcome === "unusable")
+      return sample.detail ? words.sampleCannot(sample.detail) : words.outcomeWord.unusable;
+    return words.outcomeWord.no_match;
+  };
   return (
     <li class="rt-rules-sample">
       <div class="rt-rules-sample-head">
@@ -28,17 +41,11 @@ function Sample(props: { sample: RuleSampleRow }) {
       </p>
       <p class="rt-rules-sample-result">
         <Status tone={props.sample.outcome === "unusable" ? "review" : "neutral"}>
-          {words.outcomeWord[props.sample.outcome]}
+          <bdi>{label()}</bdi>
         </Status>
-        <Show when={props.sample.detail}>
-          {(detail) => (
-            <span>
-              <bdi>{detail()}</bdi>
-            </span>
-          )}
-        </Show>
       </p>
-      <Show when={props.sample.wouldBook.length > 0}>
+      {/* A split's parts, with what each would take: one account says it all in the label. */}
+      <Show when={props.sample.wouldBook.length > 1}>
         <p class="rt-rules-sample-legs">
           <span class="rt-rules-label">{words.sampleWould}</span>
           <For each={props.sample.wouldBook}>
@@ -129,7 +136,6 @@ export function RulePreview(props: {
       </div>
       <Show when={props.state === "error"}>
         <Notice title={words.previewFailedTitle} tone="error" role="alert">
-          <p>{words.previewFailed}</p>
           <Show when={props.onRetry}>
             <Button
               variant="secondary"
@@ -142,47 +148,34 @@ export function RulePreview(props: {
       </Show>
       <Show when={data()}>
         {(current) => {
-          const considered = () => current().inbox.considered + current().history.considered;
-          const matched = () => current().inbox.matched + current().history.matched;
           const shadowed = () => current().inbox.shadowed + current().history.shadowed;
           const unusable = () => current().inbox.unusable + current().history.unusable;
           return (
             <div class="rt-rules-preview-result">
+              {/* One line says what it catches; a line under it only when something is not as the rule
+                  would have it. */}
               <p class="rt-rules-preview-headline">
-                {words.previewMatches(matched(), considered(), current().days)}
+                {words.previewCatches(
+                  current().inbox.matched,
+                  current().history.matched,
+                  current().days,
+                )}
               </p>
-              <ul class="rt-rules-facts">
-                <li>{words.previewInbox(current().inbox.matched, current().inbox.considered)}</li>
-                <li>
-                  {words.previewPosted(
-                    current().history.matched,
-                    current().history.considered,
-                    current().days,
-                  )}
-                </li>
-                <Show when={current().agreement.agreed + current().agreement.differed > 0}>
-                  <li>
-                    {words.previewAgreement(
-                      current().agreement.agreed,
-                      current().agreement.differed,
-                    )}
-                    <Show when={current().agreement.differed > 0}>
-                      {" "}
-                      <strong>{words.previewAgreementDiffers(current().agreement.differed)}</strong>
-                    </Show>
-                  </li>
-                </Show>
-                <Show when={shadowed() > 0}>
-                  <li>{words.previewShadowed(shadowed())}</li>
-                </Show>
-                <Show when={unusable() > 0}>
-                  <li>{words.previewUnusable(unusable())}</li>
-                </Show>
-                <Show when={matched() === 0 && considered() > 0}>
-                  <li>{words.previewNone}</li>
-                </Show>
-                <li>{words.previewPosition(current().position)}</li>
-              </ul>
+              <Show when={current().agreement.differed > 0 || shadowed() > 0 || unusable() > 0}>
+                <ul class="rt-rules-facts">
+                  <Show when={current().agreement.differed > 0}>
+                    <li>
+                      <strong>{words.previewWentElsewhere(current().agreement.differed)}</strong>
+                    </li>
+                  </Show>
+                  <Show when={shadowed() > 0}>
+                    <li>{words.previewCaughtEarlier(shadowed())}</li>
+                  </Show>
+                  <Show when={unusable() > 0}>
+                    <li>{words.previewCannotApply(unusable())}</li>
+                  </Show>
+                </ul>
+              </Show>
               <Show when={current().inbox.truncated || current().history.truncated}>
                 <p class="rt-hint">{words.samplesTruncated}</p>
               </Show>
@@ -199,7 +192,6 @@ export function RulePreview(props: {
           <div class="rt-rules-preview-result">
             <Samples title={words.samplesInbox} section={current().inbox} />
             <Samples title={words.samplesHistory(current().days)} section={current().history} />
-            <p class="rt-hint">{words.previewChangesNothing}</p>
           </div>
         )}
       </Show>

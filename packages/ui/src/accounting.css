@@ -596,7 +596,11 @@
   overflow-wrap: anywhere;
 }
 
+/* The date on the left and the amount on the right, as the transaction's own head has them: nothing between. */
 .rt-reverse-facts {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
   font-weight: 400;
   color: var(--rt-muted);
   font-variant-numeric: tabular-nums;
@@ -644,17 +648,10 @@
   stroke-width: 3;
 }
 
+/* A selected row is the neutral tint and its ticked box, never a blue bar: blue is for links and focus. */
 .rt-register-row-selected td,
 .rt-register-row-selected th[scope="row"] {
   background: var(--rt-selection);
-}
-
-.rt-register-row-selected td:first-child {
-  box-shadow: inset 5px 0 0 var(--rt-accent);
-}
-
-.rt-register-row-selected td:first-child:dir(rtl) {
-  box-shadow: inset -5px 0 0 var(--rt-accent);
 }
 
 .rt-register-table tbody tr:hover td:first-child:not(:where(.rt-register-row-selected *)) {
@@ -1185,13 +1182,15 @@
   color: var(--rt-muted);
 }
 
-.rt-history {
+/* An entry's history in the inspector, an ordered list of dated lines. Scoped to the list itself: the Import page's
+   root is also called rt-history, and its own lists are plain lines. */
+ol.rt-history {
   list-style: none;
   padding: 0;
   margin: 0;
 }
 
-.rt-history li {
+ol.rt-history > li {
   display: grid;
   grid-template-columns: 8rem 1fr;
   gap: 1rem;
@@ -1200,12 +1199,12 @@
   font-size: 0.875rem;
 }
 
-.rt-history time {
+ol.rt-history time {
   color: var(--rt-muted);
   font-variant-numeric: tabular-nums;
 }
 
-.rt-inspector .rt-history li {
+.rt-inspector ol.rt-history > li {
   grid-template-columns: minmax(0, 7rem) minmax(0, 1fr);
   overflow-wrap: anywhere;
 }
@@ -1281,6 +1280,12 @@
   flex-wrap: wrap;
   gap: 0.5rem;
   margin: 0.75rem 0 0;
+}
+
+/* One account's reconciliations are all of that account: the column that would name it on every row is left
+   out, on the screen and for a screen reader alike. */
+.rt-account-view .rt-recon-list table :is(th, td):nth-child(2) {
+  display: none;
 }
 
 .rt-account-details {
@@ -1751,6 +1756,11 @@
   grid-template-columns: 11rem minmax(0, 1fr) minmax(10rem, 16rem);
   gap: 0.75rem 1rem;
   align-items: start;
+}
+
+/* The description fills the room between the date and the reference: a field's usual cap would leave a gap. */
+.rt-entry-fields > .rt-field {
+  max-width: none;
 }
 
 .rt-entry-lines h2 {

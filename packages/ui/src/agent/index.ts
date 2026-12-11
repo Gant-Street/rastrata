@@ -2,23 +2,26 @@
 // Export them here; the package index re-exports this file.
 export { AgentCliDialog } from "./cli-dialog";
 export { AgentConnect } from "./connect";
-export { AgentMcpCard } from "./mcp-card";
+export { AgentMcpCard, AgentTerminalCard } from "./mcp-card";
 export {
   OAuthConsent,
   type OAuthConsentProps,
   type OAuthConsentWorkspace,
 } from "./oauth-consent";
-export { AgentConnectedList, agentDisconnectId } from "./connected";
+export { AgentConnectedList, agentDisconnectId, agentRemoveId } from "./connected";
 export { AgentDisconnectDialog } from "./disconnect-dialog";
 export { type AgentHomeSummary, summarizeTokens } from "./summary";
 export { CopyButton, copyText } from "./copy";
 export {
   AGENT_CHOICES,
+  accessDetail,
   accessName,
   choicesFor,
   connectCommand,
   connectedLine,
   connectedRows,
+  expiresSoon,
+  expiresText,
   lastUsedText,
   localConnectCommand,
   permissionList,

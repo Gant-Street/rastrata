@@ -12,6 +12,7 @@ import {
   defaultState,
   describeRange,
   ExportMenu,
+  formatDate,
   GeneralLedgerView,
   isUsableRange,
   isZeroMoney,
@@ -35,9 +36,11 @@ import {
   taxWords,
   TrialBalanceView,
   monthWindows,
+  useToast,
   useUi,
   yearContaining,
   type CompareChoice,
+  comparisonStart,
   type DateRangeValue,
   type GeneralLedgerData,
   type NavTab,
@@ -61,7 +64,7 @@ import {
   type JSX,
 } from "solid-js";
 import { AppLink } from "../app-link";
-import { ApplicationRequestError, BrowserApplicationClient } from "../application-client";
+import { BrowserApplicationClient } from "../application-client";
 import { saveCsvFile } from "../download";
 import { createKeyedLoader, createLoader, type Loader } from "../loader";
 import { availableBusinessCount, listAvailableBusinesses } from "../local-businesses";
@@ -177,8 +180,8 @@ function ReportsIndex() {
       entries: [
         { href: statement("trial-balance"), label: t().statements.trialBalance },
         { href: statement("general-ledger"), label: t().statements.generalLedger },
-        { href: "/schedules", label: "Schedules" },
-        { href: "/reports/payees", label: t().index.byPayee },
+        { href: "/schedules", label: t().index.schedules, note: t().index.schedulesNote },
+        { href: "/reports/payees", label: t().index.byPayee, note: t().index.byPayeeNote },
         { href: "/changes", label: t().index.activity },
       ],
     },
@@ -323,7 +326,28 @@ function StatementPage() {
       ...(current.revision !== undefined ? { revision: current.revision } : {}),
     };
   });
-  const withComparison = () => (state().compare === "none" ? {} : { compare: state().compare });
+  /** The books' first day: before it there is nothing to compare with. */
+  const firstDay = () =>
+    years().reduce<string | undefined>(
+      (first, year) => (first === undefined || year.startsOn < first ? year.startsOn : first),
+      undefined,
+    );
+  /** The comparisons these dates have earlier dates for. In the books' first year there are none, so Compare
+   * is not offered at all (ruling of 2026-12-01: hidden rather than a stub that adds no column). */
+  const compareChoices = createMemo((): CompareChoice[] => {
+    const first = firstDay();
+    const shared = base();
+    if (first === undefined || shared === undefined) return ["previousPeriod", "previousYear"];
+    return (["previousPeriod", "previousYear"] as const).filter((kind) => {
+      const start = comparisonStart(kind, { from: shared.from, to: shared.asOf });
+      return start !== undefined && start >= first;
+    });
+  });
+  const hasEarlier = () => compareChoices().length > 0;
+  const withComparison = () =>
+    state().compare === "none" || !compareChoices().includes(state().compare)
+      ? {}
+      : { compare: state().compare };
   /** The profit and loss with each amount's share of total income. The three statements of one population
    * share one read, so every statement of the page asks for it while it is chosen; only the profit and loss
    * has shares, and the others carry none. */
@@ -403,6 +427,23 @@ function StatementPage() {
   /** The button that offers this is gone once it is pressed, and a person at the keyboard must not be
    * left with no focus: it goes to the page's title, under which the statement is read again in place. */
   let heading: HTMLHeadingElement | undefined;
+  // Back from an account opened from one of this report's figures (`focus=` names the account): the figure
+  // that was pressed takes the focus again once the statement is drawn, so a keyboard or a screen reader
+  // carries on from the row it opened, or from the title when that figure is not on screen any more.
+  const returning = new URLSearchParams(window.location.search).get("focus");
+  let refocused = returning === null;
+  createEffect(() => {
+    if (refocused) return;
+    const drawn = onScreen(core) ?? onScreen(flow) ?? onScreen(ledger) ?? onScreen(monthly);
+    if (drawn === undefined) return;
+    refocused = true;
+    requestAnimationFrame(() => {
+      const figure = document.querySelector<HTMLElement>(
+        `a.rt-amount-link[href^="/ledger?accountId=${CSS.escape(encodeURIComponent(returning ?? ""))}&"]`,
+      );
+      (figure ?? heading)?.focus();
+    });
+  });
   const readAgain = () => {
     reloadAll();
     queueMicrotask(() => heading?.focus());
@@ -486,6 +527,10 @@ function StatementPage() {
           to: c.asOf,
           back: back(),
         });
+        // The way back names the account, so the figure that was pressed has the focus on return.
+        const returnTo = new URLSearchParams(query.get("back")?.split("?")[1] ?? "");
+        returnTo.set("focus", accountId);
+        query.set("back", `${window.location.pathname}?${returnTo.toString()}`);
         if (pin !== undefined) query.set("revision", pin);
         return `/ledger?${query.toString()}`;
       },
@@ -530,7 +575,10 @@ function StatementPage() {
       comparison: null,
     });
 
+  const toast = useToast();
   const [exporting, setExporting] = createSignal(false);
+  /** Said to a screen reader while a file is prepared; a finished download is confirmed by a toast, as on an
+   * account's page, and nothing is added to the row of choices. */
   const [message, setMessage] = createSignal("");
   /** The population on screen for the statement being shown: what a downloaded file must match. */
   const shownPopulation = (): string | undefined =>
@@ -539,6 +587,8 @@ function StatementPage() {
       : tab() === "general-ledger"
         ? onScreen(ledger)?.populationHash
         : onScreen(core)?.populationHash;
+  const pinTags = (tagsRevision: string | undefined) =>
+    tagsRevision === undefined ? {} : { tagsRevision };
   const downloadCsv = async () => {
     const shared = base();
     if (!shared || exporting()) return;
@@ -553,7 +603,7 @@ function StatementPage() {
         reports,
       });
       saveCsvFile(file.filename, file.mediaType, file.content);
-      setMessage(t().actions.exported(file.filename));
+      toast.show({ message: t().actions.exported(file.filename) });
       return;
     }
     setExporting(true);
@@ -567,26 +617,25 @@ function StatementPage() {
         ...compared,
         // Only the profit and loss has a share of income, and the service refuses it for any other file.
         ...(tab() === "profit-loss" ? withShare() : {}),
-        // The cash flow reads account tags; naming the revision shown reproduces what is on screen.
+        // The cash flow reads account tags, and the profit and loss reads tax lines for its cost of goods
+        // sold; naming the revision shown reproduces what is on screen.
         ...(tab() === "cash-flow" && onScreen(flow)
           ? { tagsRevision: (onScreen(flow) as CashFlow).tagsRevision }
           : {}),
+        ...(tab() === "profit-loss" ? pinTags(onScreen(core)?.tagsRevision) : {}),
       };
       const file = await client.read("reports.export", input);
       saveCsvFile(file.filename, file.mediaType, file.content);
       const shown = shownPopulation();
-      if (shown !== undefined && file.populationHash !== shown) {
-        // The file is the book as it is now, and the screen is older: say so rather than let the two
-        // be taken for one another.
-        setStale(true);
-        setMessage(
-          `${t().actions.exported(file.filename)} The book has changed since this report was read, so the file is newer than the screen.`,
-        );
-      } else setMessage(t().actions.exported(file.filename));
-    } catch (error) {
-      setMessage(
-        `${t().actions.exportFailed}${error instanceof ApplicationRequestError ? ` ${error.message}` : ""}`,
-      );
+      // A file that is the books as they are now, newer than the screen, is said by the report itself, which
+      // offers it again; the download is confirmed the same way either way.
+      if (shown !== undefined && file.populationHash !== shown) setStale(true);
+      setMessage("");
+      toast.show({ message: t().actions.exported(file.filename) });
+    } catch {
+      // The app's own words: the service's sentence is never shown (ruling of 2026-11-28).
+      setMessage("");
+      toast.show({ message: t().actions.exportFailed, tone: "problem" });
     } finally {
       setExporting(false);
     }
@@ -600,6 +649,7 @@ function StatementPage() {
         <Loaded loader={flow} what={t().statements.cashFlow}>
           {(data) => (
             <CashFlowView
+              onReload={readAgain}
               data={data()}
               hrefs={flowHrefs(data())}
               bookName={book.value() ?? undefined}
@@ -627,6 +677,7 @@ function StatementPage() {
           <Loaded loader={monthly} what={byQuarter() ? t().quarterly.loading : t().monthly.loading}>
             {(data) => (
               <ProfitLossMonthlyView
+                onReload={readAgain}
                 reports={data()}
                 hrefsFor={coreHrefs}
                 bookName={book.value() ?? undefined}
@@ -642,6 +693,7 @@ function StatementPage() {
           <Loaded loader={monthly} what={byQuarter() ? t().quarterly.loading : t().monthly.loading}>
             {(data) => (
               <BalanceSheetMonthlyView
+                onReload={readAgain}
                 reports={data()}
                 hrefsFor={coreHrefs}
                 bookName={book.value() ?? undefined}
@@ -656,6 +708,7 @@ function StatementPage() {
         <Loaded loader={core} what={t().statements.profitLoss}>
           {(data) => (
             <ProfitLossView
+              onReload={readAgain}
               data={data()}
               hrefs={coreHrefs(data())}
               bookName={book.value() ?? undefined}
@@ -669,6 +722,7 @@ function StatementPage() {
         <Loaded loader={core} what={t().statements.balanceSheet}>
           {(data) => (
             <BalanceSheetView
+              onReload={readAgain}
               data={data()}
               hrefs={coreHrefs(data())}
               bookName={book.value() ?? undefined}
@@ -682,6 +736,7 @@ function StatementPage() {
         <Loaded loader={core} what={t().statements.trialBalance}>
           {(data) => (
             <TrialBalanceView
+              onReload={readAgain}
               data={data()}
               hrefs={coreHrefs(data())}
               bookName={book.value() ?? undefined}
@@ -733,8 +788,11 @@ function StatementPage() {
     // The last figures read, not `shown`: the note sits in the picker, and a line that vanished for
     // every read would move the controls under a person's hand.
     const data = tab() === "cash-flow" ? flow.value() : core.value();
-    return data?.comparison === null && (data?.warnings.length ?? 0) > 0
-      ? t().compare.unavailable
+    const first = firstDay();
+    return data?.comparison === null &&
+      data?.warnings.some((warning) => warning.code === "comparison_unavailable") &&
+      first !== undefined
+      ? t().compare.unavailable(formatDate(first))
       : undefined;
   };
   /** Said politely when a statement arrives, for people who cannot see it appear. */
@@ -818,7 +876,8 @@ function StatementPage() {
                 onRange={(range: DateRangeValue) => update({ range, page: 1 })}
                 compare={state().compare}
                 onCompare={(compare: CompareChoice) => update({ compare })}
-                canCompare={canBeCompared(tab())}
+                canCompare={canBeCompared(tab()) && hasEarlier()}
+                compareChoices={compareChoices()}
                 compareNote={compareNote()}
                 by={state().by}
                 onBy={onBy}
@@ -830,12 +889,6 @@ function StatementPage() {
                 showEmpty={state().showZero}
                 onShowEmpty={(showZero: boolean) => update({ showZero })}
               >
-                <Show when={message()}>
-                  {/* Said to a screen reader by the live region below; this is for the eye. */}
-                  <span class="rt-hint rt-report-message" aria-hidden="true">
-                    {message()}
-                  </span>
-                </Show>
                 <ExportMenu
                   label={t().toolbar.export}
                   disabled={!base()}

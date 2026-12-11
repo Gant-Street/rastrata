@@ -177,6 +177,13 @@ export function DateField(props: {
     );
     if (typed.length <= 1) form.requestSubmit();
   };
+  // An empty field's calendar opens on today, or on the nearest day it allows when today is outside its range.
+  const opensOn = (): string => {
+    const now = localToday();
+    if (props.min !== undefined && isDate(props.min) && now < props.min) return props.min;
+    if (props.max !== undefined && isDate(props.max) && now > props.max) return props.max;
+    return now;
+  };
   return (
     <DatePicker.Root
       class={props.class ? `rt-field rt-date-field ${props.class}` : "rt-field rt-date-field"}
@@ -198,7 +205,7 @@ export function DateField(props: {
         return day ? calendarDay(storedDate(day)) : undefined;
       }}
       isDateUnavailable={(day) => outside(day.toString())}
-      {...(isDate(props.value) ? {} : { defaultFocusedValue: calendarDay(localToday()) })}
+      {...(isDate(props.value) ? {} : { defaultFocusedValue: calendarDay(opensOn()) })}
       positioning={{ strategy: "fixed", placement: "bottom-start", gutter: 6, flip: true }}
       // The calendar is in the page only while it is open: a screen has several dates, and a closed calendar's
       // days would still answer to a search for the field's label.

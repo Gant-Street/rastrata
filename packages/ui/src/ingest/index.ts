@@ -7,6 +7,7 @@ export {
   categorizable,
   categoryOf,
   effectOf,
+  fromRuleOrMatch,
   hasCategoryField,
   nameOfAccount,
   suggestedCategory,

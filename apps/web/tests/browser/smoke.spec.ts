@@ -20,7 +20,7 @@ test("journal route is honest about connection state and survives reload", async
   await page.goto("/journal");
   await expect(page).toHaveURL(/\/journal$/);
   await expect(page.getByRole("heading", { name: "Transactions", exact: true })).toBeVisible();
-  await expect(page.getByText("No book connected", { exact: true })).toBeVisible();
+  await expect(page.getByText("Set up your business first", { exact: true })).toBeVisible();
   await expect(page.getByRole("table")).toHaveCount(0);
   await expect(page.getByText(/North Workshop|JRN-0044/)).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Transactions", exact: true })).toHaveCSS(
@@ -28,7 +28,7 @@ test("journal route is honest about connection state and survives reload", async
     /Inter/,
   );
   await page.reload();
-  await expect(page.getByText("No book connected", { exact: true })).toBeVisible();
+  await expect(page.getByText("Set up your business first", { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 320, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
@@ -96,8 +96,10 @@ test("navigation, history, refresh and missing routes work without runtime error
   await page.goForward();
   await expect(page.getByRole("heading", { name: "Transactions", exact: true })).toBeVisible();
   await page.goto("/missing/nested");
-  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
-  await page.getByRole("link", { name: "Go home", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "There is no page at this address" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Go to Home", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -210,23 +212,27 @@ test("Settings is a page with a list of its own pages, and what brings books in 
     "Backups and export",
     "Import",
     "Agents",
-    "Connections",
+    "Banks and cards",
+    "Stripe",
     "Plugins",
   ]);
   await expect(list.getByRole("link", { name: "Business" })).toHaveAttribute(
     "aria-current",
     "page",
   );
-  // Import opens directly into the migration workspace, with Start from a date and
+  // Import opens directly into the migration workspace, with Opening balances, Import from Xero and the
   // parallel Xero options in the header; the Settings entry stays marked on every sub-route.
   const bringIn = list.getByRole("link", { name: "Import" });
   await bringIn.click();
   await expect(page).toHaveURL(/\/settings\/bring-in$/);
   await expect(page).toHaveTitle("Import — Rastrata");
   await expect(page.getByRole("heading", { level: 1, name: "Import" })).toBeVisible();
-  await page.locator("main").getByRole("link", { name: "Start from a date" }).click();
+  await expect(
+    page.locator("main").getByRole("link", { name: "Import from Xero" }),
+  ).toHaveAttribute("href", "/xero");
+  await page.locator("main").getByRole("link", { name: "Opening balances" }).click();
   await expect(page).toHaveURL(/\/opening$/);
-  await expect(page).toHaveTitle("Start date and opening balances — Rastrata");
+  await expect(page).toHaveTitle("Opening balances — Rastrata");
   await expect(bringIn).toHaveAttribute("aria-current", "true");
 
   // Parallel Xero tools live in the overflow menu on Import; /settings/move still opens it.
@@ -264,11 +270,16 @@ test("Settings is a page with a list of its own pages, and what brings books in 
     "aria-current",
     "true",
   );
-  // Stripe and the bank connection are under Connections.
+  // Stripe and the bank connection are entries of their own under Connections, named as on the hosted service, and
+  // the old address of the page that held both opens the first.
   await page.goto("/settings/stripe");
-  await expect(list.getByRole("link", { name: "Connections" })).toHaveAttribute(
+  await expect(list.getByRole("link", { name: "Stripe" })).toHaveAttribute("aria-current", "page");
+  await page.goto("/settings/connections");
+  await expect(page).toHaveURL(/\/settings\/bankfeed$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Banks and cards" })).toBeVisible();
+  await expect(list.getByRole("link", { name: "Banks and cards" })).toHaveAttribute(
     "aria-current",
-    "true",
+    "page",
   );
 });
 
@@ -291,9 +302,9 @@ test("+ New is a menu that works from the keyboard", async ({ page }) => {
   // The keys go to the list once it has focus.
   await expect(panel).toBeFocused();
   await expect(things.first()).toHaveAttribute("data-highlighted", "");
-  await expect(things).toHaveText(["Transaction", "Journal entry", "Account"]);
+  await expect(things).toHaveText(["Transaction", "Journal entry", "Account or category"]);
   await expect(things.first()).not.toHaveAttribute("href");
-  for (const name of ["Journal entry", "Account"])
+  for (const name of ["Journal entry", "Account or category"])
     await expect(panel.getByRole("menuitem", { name, exact: true })).toHaveAttribute("href", /.+/);
   await page.keyboard.press("End");
   await expect(things.last()).toHaveAttribute("data-highlighted", "");
@@ -339,7 +350,7 @@ test("Search opens with Cmd-K or Ctrl-K, lists pages and actions, and goes there
   await expect(box).toBeFocused();
   // With nothing typed it is the list of where you can go and what you can start.
   await expect(dialog.getByRole("option", { name: /^Reports/ })).toBeVisible();
-  await expect(dialog.getByRole("option", { name: /^Journal entry/ })).toBeVisible();
+  await expect(dialog.getByRole("option", { name: /^New journal entry/ })).toBeVisible();
 
   // Words narrow it; the first result is highlighted and Enter opens it.
   await box.fill("reconc");
@@ -502,7 +513,7 @@ test("on a phone the Menu button holds every section, New and Search, and no pag
   for (const name of [...bar, "Settings"])
     await expect(sheet.getByRole("link", { name, exact: true })).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Search", exact: true })).toBeVisible();
-  for (const name of ["Journal entry", "Account"])
+  for (const name of ["Journal entry", "Account or category"])
     await expect(sheet.getByRole("link", { name, exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(menu).toHaveAttribute("aria-expanded", "false");
@@ -577,7 +588,6 @@ for (const path of [
   "/settings",
   "/settings/accounting",
   "/settings/members",
-  "/settings/connections",
   "/settings/bring-in",
   "/settings/move",
 ]) {
@@ -641,7 +651,7 @@ for (const path of [
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Unable to open this page" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "This page did not load" })).toHaveCount(0);
     await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
     expect(errors).toEqual([]);
   });

@@ -12,6 +12,7 @@ import {
 } from "solid-js";
 import { Portal } from "solid-js/web";
 import { buttonAttrs } from "./button";
+import { formatMoney } from "./format";
 import { Search, X } from "./icons";
 import { shellWords } from "./shell-words";
 
@@ -21,6 +22,9 @@ export interface SearchHitView {
   readonly id: string;
   readonly label: string;
   readonly detail?: string | undefined;
+  /** A transaction's amount, as the wire writes it: in its own column at the end, in mono, with a minus
+   * sign for money out. Facts are never joined with a dash or a dot. */
+  readonly amount?: string | undefined;
   readonly kind: "transaction" | "review" | "payee" | "account" | "page" | "action";
 }
 
@@ -198,6 +202,13 @@ export function SearchPalette(props: {
                                 <span class="rt-search-option-label">{hit.label}</span>
                                 <Show when={hit.detail}>
                                   <span class="rt-search-option-detail">{hit.detail}</span>
+                                </Show>
+                                <Show when={hit.amount}>
+                                  {(amount) => (
+                                    <span class="rt-search-option-amount">
+                                      {formatMoney(amount())}
+                                    </span>
+                                  )}
                                 </Show>
                               </Listbox.Item>
                             );

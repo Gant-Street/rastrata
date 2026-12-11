@@ -34,7 +34,7 @@ function ChecklistItem(props: {
           <ToneMarker tone="attention" />
         </Show>
         <Show when={state() === "done"}>
-          <ToneMarker tone="calm" announce={false} />
+          <ToneMarker tone="calm" passed announce={false} />
         </Show>
       </span>
       <div>

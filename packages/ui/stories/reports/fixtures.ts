@@ -37,6 +37,9 @@ export interface Account {
   /** Presented (normal-balance-positive) amounts in cents: this period, and the comparison period. */
   readonly now: bigint;
   readonly earlier: bigint;
+  /** An expense account on a cost of goods sold tax line: the service shows it under Cost of goods sold
+   * whenever the group has an amount in the dates. */
+  readonly costOfGoods?: boolean;
 }
 
 const c = (value: string) => amountCents(value);
@@ -174,6 +177,37 @@ export const accounts: readonly Account[] = [
   },
 ];
 
+/** The same studio with a print shop: what it buys and pays to make what it sells is cost of goods sold,
+ * 9,350.25 this period and 6,900.00 in the comparison period. Its operating cash is that much lower, so the
+ * balance sheet still balances. */
+export const goodsAccounts: readonly Account[] = [
+  ...accounts.flatMap((account): Account[] => {
+    if (account.id === "1000") return [{ ...account, now: account.now - c("9350.25") }];
+    if (account.id !== "5000") return [account];
+    return [
+      {
+        id: "5010",
+        code: "5010",
+        name: "Cost of goods sold: Printing and materials",
+        role: "expense",
+        now: c("7250.25"),
+        earlier: c("5100.00"),
+        costOfGoods: true,
+      },
+      {
+        id: "5020",
+        code: "5020",
+        name: "Cost of goods sold: Cost of labor",
+        role: "expense",
+        now: c("2100.00"),
+        earlier: c("1800.00"),
+        costOfGoods: true,
+      },
+      account,
+    ];
+  }),
+];
+
 const sum = (values: Iterable<bigint>) => [...values].reduce((all, value) => all + value, 0n);
 const sumOf = (
   roles: readonly Role[],
@@ -288,6 +322,45 @@ export function coreReports(
   const expensesThen = total(["expense"], "earlier");
   const netNow = income + gains - expenses;
   const netThen = incomeThen + gainsThen - expensesThen;
+  // Cost of goods sold, laid out as the service does: only when one of its accounts has an amount in the
+  // period (or the comparison period), with the rows after the income and three more totals.
+  const goods = (account: Account) => account.costOfGoods === true && account.role === "expense";
+  const grouped = list.some(
+    (account) => goods(account) && (account.now !== 0n || (compare && account.earlier !== 0n)),
+  );
+  const goodsOf = (column: "now" | "earlier") =>
+    sum(source.filter(goods).map((account) => account[column]));
+  const order: Readonly<Record<string, number>> = { income: 0, costOfGoodsSold: 1, gain: 2 };
+  const profitLossRows = list
+    .filter((a) => a.role === "income" || a.role === "gain" || a.role === "expense")
+    .map((account) => ({
+      ...withShares(account),
+      ...(grouped && goods(account) ? { group: "costOfGoodsSold" } : {}),
+    }))
+    .sort((left, right) =>
+      grouped ? (order[left.group ?? left.role] ?? 3) - (order[right.group ?? right.role] ?? 3) : 0,
+    );
+  const goodsNow = goodsOf("now");
+  const goodsThen = goodsOf("earlier");
+  const profitLossTotals = grouped
+    ? [
+        totalWithShares("income", "Total income", income, incomeThen),
+        totalWithShares("costOfGoodsSold", "Total cost of goods sold", goodsNow, goodsThen),
+        totalWithShares("grossProfit", "Gross profit", income - goodsNow, incomeThen - goodsThen),
+        totalWithShares("gain", "Total gains", gains, gainsThen),
+        totalWithShares(
+          "operatingExpenses",
+          "Total expenses",
+          expenses - goodsNow,
+          expensesThen - goodsThen,
+        ),
+        totalWithShares("expense", "Total cost of goods sold and expenses", expenses, expensesThen),
+      ]
+    : [
+        totalWithShares("income", "Total income", income, incomeThen),
+        totalWithShares("gain", "Total gains", gains, gainsThen),
+        totalWithShares("expense", "Total expenses", expenses, expensesThen),
+      ];
   // The earnings of earlier fiscal years, carried forward, and this year's, as the service computes them.
   const priorNow = c("18650.00");
   const priorThen = c("9650.00");
@@ -336,16 +409,12 @@ export function coreReports(
       },
     },
     profitAndLoss: {
-      rows: list
-        .filter((a) => a.role === "income" || a.role === "gain" || a.role === "expense")
-        .map(withShares),
+      rows: profitLossRows,
       revenue: money(income + gains),
       expenses: money(expenses),
       netIncome: money(netNow),
       totals: [
-        totalWithShares("income", "Total income", income, incomeThen),
-        totalWithShares("gain", "Total gains", gains, gainsThen),
-        totalWithShares("expense", "Total expenses", expenses, expensesThen),
+        ...profitLossTotals,
         totalWithShares(
           "revenue",
           "Total income and gains",
@@ -561,6 +630,7 @@ export function generalLedger(options: { lines?: number; page?: number } = {}): 
         accountId: "1000",
         code: "1000",
         name: "Operating cash",
+        role: "asset",
         balanceKind: "cumulative",
         openingBalance: "18000.00",
         totalDebit: "26800.00",
@@ -572,6 +642,7 @@ export function generalLedger(options: { lines?: number; page?: number } = {}): 
         accountId: "4000",
         code: "4000",
         name: "Design fees",
+        role: "income",
         balanceKind: "fiscalYearToDate",
         openingBalance: "0.00",
         totalDebit: "0.00",

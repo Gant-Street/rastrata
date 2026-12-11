@@ -69,6 +69,8 @@ function RecordPage(props: {
   fileError?: PlainProblem;
   interactive?: boolean;
   card?: boolean;
+  /** The Export menu starts open. */
+  menuOpen?: boolean;
 }) {
   const [file, setFile] = createSignal<ReportFileState>(props.file ?? "idle");
   const press = () => {
@@ -88,7 +90,14 @@ function RecordPage(props: {
             {formatDate("2026-02-02")}
           </>
         }
-        actions={<ReconcileReportButton state={file()} onDownload={press} />}
+        actions={
+          <ReconcileReportButton
+            state={file()}
+            onDownload={press}
+            onPrint={() => {}}
+            defaultOpen={props.menuOpen}
+          />
+        }
       />
       <ReconcileReportStatus state={file()} fileName={FILE} error={props.fileError} />
       {props.voided ? (
@@ -222,6 +231,16 @@ export const DownloadingTheReport: Story = {
   render: () => (
     <Frame>
       <RecordPage interactive outstanding={outstandingOf("2026-01-31", "1209.90", SOFTWARE)} />
+    </Frame>
+  ),
+};
+
+/** Export offers the record on paper first (print, or save as a PDF for the year-end file), then as a
+ * spreadsheet. In this preview printing does nothing. */
+export const ExportMenuOpen: Story = {
+  render: () => (
+    <Frame>
+      <RecordPage menuOpen outstanding={outstandingOf("2026-01-31", "1209.90", SOFTWARE)} />
     </Frame>
   ),
 };

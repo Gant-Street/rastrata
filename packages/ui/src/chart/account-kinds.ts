@@ -28,6 +28,10 @@ export interface KindFacts {
 export function kindFacts(kind: AccountKind): KindFacts {
   if (kind === "bank") return { role: "asset", cashFlowClass: "cash", kind };
   if (kind === "card") return { role: "liability", cashFlowClass: "operating", kind };
+  // Every other balance sheet account gets the class its type usually has, as the templates give it, so
+  // its change lands in a section of the cash flow and not under Not classified. Equity is financing.
+  if (kind === "equity") return { role: kind, cashFlowClass: "financing" };
+  if (kind === "asset" || kind === "liability") return { role: kind, cashFlowClass: "operating" };
   return { role: kind };
 }
 

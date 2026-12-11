@@ -70,14 +70,23 @@ const plain = (cause: unknown, fallback: string): PlainProblem =>
   plainCause(cause, fallback, words.problems);
 
 /** The way back to every account's reconciliations, in the head of each state of this page: a draft is kept as it
- * is, so stepping back loses nothing. */
+ * is, so stepping back loses nothing. It says where it goes, so it never reads as the page's own action; it
+ * stays among the actions, since a page has no "Back to" line above its title (rulings, 2026-11-18). */
 function BackToReconcile() {
   return (
-    <AppLink {...buttonAttrs({ variant: "secondary", size: "sm" })} href="/reconcile">
-      Reconcile
+    <AppLink {...buttonAttrs({ variant: "quiet", size: "sm" })} href="/reconcile">
+      {words.allReconciliations}
     </AppLink>
   );
 }
+
+/** The failures a refresh of the transactions fixes: Finish then offers the refresh in place of itself. */
+const REFRESHABLE: ReadonlySet<string> = new Set([
+  "reconcile_line_conflict",
+  "reconcile_stale",
+  "reconcile_selection_stale",
+  "reconcile_line_unavailable",
+]);
 
 /** What a line's "View entry" opens: the entry in the transaction sheet over the reconciliation, read at the
  * revision the lines were read at, with focus going back to the button that opened it. */
@@ -206,6 +215,7 @@ function DraftScreen(props: {
   const [editOpen, setEditOpen] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
   const [dialogError, setDialogError] = createSignal<PlainProblem | undefined>();
+  const [dialogCode, setDialogCode] = createSignal("");
   let heading: HTMLHeadingElement | undefined;
   onMount(() => heading?.focus());
   // A reversal posted from the sheet changes the books under the lines: they are read again.
@@ -239,14 +249,25 @@ function DraftScreen(props: {
   async function run(work: () => Promise<void>, fallback: string) {
     setBusy(true);
     setDialogError(undefined);
+    setDialogCode("");
     try {
       await work();
     } catch (cause) {
+      // A lost reply is not a failure: the workspace says so and offers to check, so the dialog steps aside.
+      if (cause instanceof ApplicationRequestError && cause.uncertain) {
+        setFinishOpen(false);
+        setDiscardOpen(false);
+        setEditOpen(false);
+        return;
+      }
       setDialogError(plain(cause, fallback));
+      setDialogCode(cause instanceof ApplicationRequestError ? cause.code : "");
     } finally {
       setBusy(false);
     }
   }
+  const refresh = () =>
+    run(() => draft.restate(view().statementDate, view().statementBalance), words.refreshFailed);
 
   return (
     <>
@@ -270,12 +291,6 @@ function DraftScreen(props: {
         }
         actions={<BackToReconcile />}
       />
-      <Show when={draft.notice()}>
-        <Notice title="Check this" tone="review" role="alert">
-          <p>{draft.notice()}</p>
-          <Button variant="secondary" label="Dismiss" onClick={draft.dismissNotice} />
-        </Notice>
-      </Show>
       <Show
         when={draft.loadState() !== "error"}
         fallback={
@@ -296,7 +311,11 @@ function DraftScreen(props: {
           columnTotals={draft.totals()}
           saveState={draft.saveState()}
           stale={view().stale}
-          warnings={view().warnings.map((warning) => warning.message)}
+          warnings={view().warnings.map(
+            (warning) => words.warnings[warning.code] ?? words.warningOther,
+          )}
+          notice={draft.notice() || undefined}
+          onDismissNotice={draft.dismissNotice}
           finish={{
             disabled: !ready() || !saved() || view().stale,
             hint: hint(),
@@ -312,12 +331,7 @@ function DraftScreen(props: {
             setDialogError(undefined);
             setEditOpen(true);
           }}
-          onRefresh={() =>
-            void run(
-              () => draft.restate(view().statementDate, view().statementBalance),
-              words.refreshFailed,
-            )
-          }
+          onRefresh={() => void refresh()}
           onResume={() => void draft.resume()}
           onDiscard={() => {
             setDialogError(undefined);
@@ -336,6 +350,15 @@ function DraftScreen(props: {
         statementBalance={view().statementBalance}
         pending={busy()}
         error={dialogError()}
+        onRefresh={
+          REFRESHABLE.has(dialogCode())
+            ? () =>
+                void run(async () => {
+                  await draft.restate(view().statementDate, view().statementBalance);
+                  setFinishOpen(false);
+                }, words.refreshFailed)
+            : undefined
+        }
         onConfirm={() =>
           void run(async () => {
             const done = await draft.finish();
@@ -438,7 +461,7 @@ function EditStatement(props: {
       />
       <Show when={props.error}>
         {(error) => (
-          <Notice title={words.dialogError} tone="error" role="alert">
+          <Notice title={words.statementErrorTitle} tone="error" role="alert">
             <ProblemText problem={error()} />
           </Notice>
         )}
@@ -571,7 +594,11 @@ function RecordScreen(props: {
         actions={
           <>
             <BackToReconcile />
-            <ReconcileReportButton state={fileState()} onDownload={() => void downloadReport()} />
+            <ReconcileReportButton
+              state={fileState()}
+              onDownload={() => void downloadReport()}
+              onPrint={() => window.print()}
+            />
           </>
         }
       />

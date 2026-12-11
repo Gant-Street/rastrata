@@ -159,6 +159,7 @@
   color: var(--rt-text);
   font: 500 0.875rem / 1.4 var(--rt-font);
   text-align: start;
+  text-decoration: none;
   cursor: pointer;
 }
 
@@ -177,6 +178,17 @@
 
 .rt-account-item:hover svg,
 .rt-account-item[data-highlighted] svg {
+  color: var(--rt-ink);
+}
+
+/* Account is a link (to the sign-in page's account page) that reads as the menu's other items, not as a link in a
+   sentence. */
+.rt-account-panel a.rt-account-item {
+  color: var(--rt-text);
+}
+
+.rt-account-panel a.rt-account-item:hover,
+.rt-account-panel a.rt-account-item[data-highlighted] {
   color: var(--rt-ink);
 }
 

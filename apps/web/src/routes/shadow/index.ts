@@ -23,9 +23,16 @@ export const ui: LaneUi = {
       component: OpeningPage,
       nav: {
         section: "settings",
-        label: "Start date and opening balances",
+        label: "Opening balances",
         parent: "/settings/bring-in",
-        keywords: ["opening balances", "cutover", "start date", "conversion date", "starting"],
+        keywords: [
+          "opening balances",
+          "cutover",
+          "start date",
+          "start from a date",
+          "conversion date",
+          "starting",
+        ],
       },
     },
     {

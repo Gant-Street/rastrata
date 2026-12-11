@@ -696,9 +696,12 @@ select:hover,
   overflow-wrap: anywhere;
   color: var(--rt-ink);
 }
+/* The check is drawn only when Cloudflare needs the person (interaction-only), so it keeps no room otherwise. */
 .gate-captcha {
-  min-height: 65px;
   line-height: 0;
+}
+.gate-captcha:empty {
+  display: none;
 }
 .gate-captcha iframe {
   display: block;
@@ -1160,4 +1163,100 @@ select:hover,
 }
 .workspace-delete .rt-field {
   max-width: none;
+}
+
+/* ---- A page that is not there, or did not load --------------------------------------------------------
+   The page header and one sheet: what happened in a sentence, and the way on. */
+.app-missing-sheet {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  max-width: 44rem;
+  padding: 1.25rem 1.5rem 1.5rem;
+}
+
+.app-missing-sheet > p {
+  margin: 0;
+}
+
+.app-missing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+/* ---- Help: the list, and a topic ------------------------------------------------------------------------
+   Every page to read is on a sheet under the 2px rule: the list in its groups, and a topic in a column a
+   line can be read at, with a list of its own headings beside it on a wide screen. */
+.app-help-list {
+  padding: 1.25rem 1.5rem 1.5rem;
+}
+
+/* A topic's page is as wide as its column and its contents, so "All topics" sits over them. */
+.app-help-page {
+  max-width: 67rem;
+}
+
+.app-help-topic {
+  display: grid;
+  grid-template-columns: minmax(0, 48rem);
+  gap: 2.5rem;
+  align-items: start;
+}
+
+.app-help-sheet {
+  max-width: none;
+  padding: 1.5rem 2rem 2rem;
+}
+
+.app-help-contents {
+  display: none;
+}
+
+@media (min-width: 69rem) {
+  .app-help-topic {
+    grid-template-columns: minmax(0, 48rem) minmax(12rem, 16rem);
+  }
+
+  .app-help-contents {
+    position: sticky;
+    top: 5.5rem;
+    display: grid;
+    gap: 0.5rem;
+    font-size: 0.875rem;
+  }
+}
+
+.app-help-contents-title {
+  margin: 0;
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.app-help-contents ul {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0 0 0 0.75rem;
+  border-inline-start: 1px solid var(--rt-divider);
+  list-style: none;
+}
+
+.rt-theme .app-help-contents a {
+  color: var(--rt-muted);
+  text-decoration: none;
+}
+
+.rt-theme .app-help-contents a:hover {
+  color: var(--rt-ink);
+  text-decoration: underline;
+}
+
+@media (max-width: 40rem) {
+  .app-help-list,
+  .app-help-sheet {
+    padding: 1rem;
+  }
 }

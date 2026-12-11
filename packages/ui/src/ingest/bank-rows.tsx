@@ -151,7 +151,7 @@ function BankRow(props: {
       </span>
       <span class="rt-bank-row-line" data-problem={problem() ? "" : undefined}>
         <Show when={idle()}>{words.notConnected}</Show>
-        <Show when={problem()}>{words.connectionAttention}</Show>
+        <Show when={problem()}>{tile().connection?.problem ?? words.connectionAttention}</Show>
         <Show when={!idle() && !problem()}>
           <Show when={reported()}>
             {(said) => (

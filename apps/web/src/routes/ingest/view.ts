@@ -57,6 +57,12 @@ export function serverFilter(tab: InboxTab, state: InboxFilterState): InboxFilte
   }
   if (state.from !== "") filter.from = state.from;
   if (state.to !== "") filter.to = state.to;
+  if (state.direction !== "") filter.direction = state.direction;
+  if (state.minAmount !== "") filter.minAmount = state.minAmount;
+  if (state.maxAmount !== "") filter.maxAmount = state.maxAmount;
+  // Only For review offers it: what is ready to post or excluded is not waiting on a suggestion.
+  if (tab === "review" && state.suggestion !== "")
+    filter.hasProposal = state.suggestion === "suggested";
   return filter;
 }
 

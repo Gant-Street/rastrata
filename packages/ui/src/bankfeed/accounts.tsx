@@ -184,7 +184,10 @@ export function BankfeedAccounts(props: {
         .filter((at): at is string => at !== null)
         .sort()
         .at(-1);
-      const reading = accounts.some((account) => account.state === "linked");
+      // Waiting is said only while nothing has come in yet: not beside transactions that wait for review.
+      const reading =
+        accounts.some((account) => account.state === "linked") &&
+        !accounts.some((account) => (account.review?.count ?? 0) > 0);
       return {
         institution,
         dateline: last ? words.updated(last) : reading ? words.waiting : null,

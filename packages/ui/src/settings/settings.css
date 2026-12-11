@@ -52,6 +52,14 @@
   margin: 0;
 }
 
+/* A block's note sits under its label, by the fields it is about, not at the far end of the row. */
+.rt-settings-head--stacked {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 0.25rem;
+}
+
 .rt-settings-foot {
   display: flex;
   flex-wrap: wrap;
@@ -417,65 +425,6 @@
   .rt-facts .rt-fact[data-action] > dd.rt-fact-note {
     grid-column: 1 / -1;
   }
-}
-
-/* ---- Connections ------------------------------------------------------------------------------------- */
-
-.rt-connections {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
-  gap: 1.25rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.rt-connection {
-  display: grid;
-  align-content: start;
-  gap: 0.5rem;
-  padding: clamp(1rem, 2.5vw, 1.375rem);
-  background: var(--rt-paper);
-  border: 1px solid var(--rt-sheet-border);
-  border-top: var(--rt-rule);
-  box-shadow: var(--rt-shadow-sheet);
-}
-
-.rt-connection-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-}
-
-.rt-connection-head h2 {
-  font-size: 1.375rem;
-}
-
-.rt-connection-status {
-  color: var(--rt-muted);
-  font: 500 0.6875rem / 1.4 var(--rt-mono);
-  letter-spacing: var(--rt-label-tracking);
-  text-transform: uppercase;
-}
-
-.rt-connection p {
-  margin: 0;
-}
-
-.rt-connection-detail {
-  color: var(--rt-muted);
-  font-size: 0.875rem;
-}
-
-.rt-connection-action {
-  margin-top: 0.25rem;
-}
-
-.rt-connection-body {
-  color: var(--rt-muted);
-  font-size: 0.9375rem;
 }
 
 .rt-settings-block > .rt-stack {

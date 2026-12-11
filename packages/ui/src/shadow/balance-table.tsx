@@ -1,9 +1,10 @@
 // biome-ignore-all lint/a11y/noRedundantRoles: on a phone each row is laid out as a block, and a table whose elements are not laid out as a table stops being read as one in Safari and older Chromium; the roles are said outright to keep it one
-import { Index, Show } from "solid-js";
+import { createSignal, Index, Show } from "solid-js";
 import { ChevronDown, ChevronRight, TriangleAlert } from "../icons";
+import { ListSearch } from "../kit/list-search";
 import { Money } from "../money";
 import { accountLabel, balanceInputId, sideAmount } from "./labels";
-import type { BalanceSection, OffsetView, TotalsView } from "./types";
+import type { BalanceRow, BalanceSection, OffsetView, TotalsView } from "./types";
 import { words } from "./words";
 import { scrollEdges } from "../scroll-edges";
 
@@ -19,7 +20,12 @@ import { scrollEdges } from "../scroll-edges";
  *
  * Every figure is set in the mono face every screen uses for money. That the two sides agree is said only when
  * they do not: the offset makes them agree, and the totals already show it. */
+/** From how many accounts the table offers a box to find one. */
+const SEARCH_FROM = 15;
+
 export function BalanceTable(props: {
+  /** The books' currency, said in the amount headings ("Debit, USD"). */
+  currency?: string | undefined;
   sections: readonly BalanceSection[];
   offset: OffsetView | null;
   /** The sum of the typed balances on each side, before the offset. */
@@ -32,6 +38,8 @@ export function BalanceTable(props: {
   onToggle: (sectionId: string) => void;
 }) {
   let table: HTMLTableElement | undefined;
+  /** A heading of amounts says their unit, as every money column does. */
+  const inUnit = (heading: string) => (props.currency ? `${heading}, ${props.currency}` : heading);
   const move = (event: KeyboardEvent, direction: 1 | -1) => {
     const inputs = Array.from(
       table?.querySelectorAll<HTMLInputElement>("input[data-balance-input]:not(:disabled)") ?? [],
@@ -48,183 +56,211 @@ export function BalanceTable(props: {
   };
   // Both sides are exact decimal strings of the same form, so equal text is equal money.
   const agree = () => props.totals.debit === props.totals.credit;
+  // A long chart gets a box to find an account by its name or number. A row with an amount or a problem stays
+  // in the list whatever is typed, so nothing entered is ever out of sight.
+  const [query, setQuery] = createSignal("");
+  const rowCount = () => props.sections.reduce((sum, section) => sum + section.rows.length, 0);
+  const searchable = () => rowCount() > SEARCH_FROM;
+  const shows = (row: BalanceRow) => {
+    const typed = query().trim().toLowerCase();
+    if (typed === "" || row.value.trim() !== "" || row.error) return true;
+    return row.name.toLowerCase().includes(typed) || row.code.toLowerCase().includes(typed);
+  };
+  const noneFound = () =>
+    query().trim() !== "" &&
+    props.sections.every((section) => section.collapsed || !section.rows.some(shows));
   return (
-    <section
-      class="rt-table-scroll"
-      tabindex="0"
-      aria-label={words.balancesCaption}
-      ref={scrollEdges}
-    >
-      {/* On a phone each account is a block (shadow.css): its name, its field across the width, and the side the
+    <>
+      <Show when={searchable()}>
+        <ListSearch
+          label={words.findAccount}
+          placeholder={words.findAccountPlaceholder}
+          value={query()}
+          onInput={setQuery}
+        />
+        <Show when={noneFound()}>
+          <p class="rt-hint" role="status">
+            {words.noAccountFound}
+          </p>
+        </Show>
+      </Show>
+      <section
+        class="rt-table-scroll"
+        tabindex="0"
+        aria-label={words.balancesCaption}
+        ref={scrollEdges}
+      >
+        {/* On a phone each account is a block (shadow.css): its name, its field across the width, and the side the
           balance lands on under it in small type; the totals are a debits line and a credits line. The roles are
           said outright because the table is then not laid out as one. */}
-      <table class="rt-table rt-shadow-balances rt-shadow-stack" ref={table} role="table">
-        <caption class="rt-sr-only">{words.balancesCaption}</caption>
-        <thead role="rowgroup">
-          <tr role="row">
-            <th scope="col" role="columnheader">
-              {words.account}
-            </th>
-            <th scope="col" role="columnheader" class="amount">
-              {words.balance}
-            </th>
-            <th scope="col" role="columnheader" class="amount">
-              {words.debit}
-            </th>
-            <th scope="col" role="columnheader" class="amount">
-              {words.credit}
-            </th>
-          </tr>
-        </thead>
-        <Index each={props.sections}>
-          {(section) => (
-            <tbody role="rowgroup">
-              <tr role="row" class="rt-shadow-group">
-                <th scope="colgroup" colspan="4" data-full="">
-                  <Show when={section().collapsible} fallback={section().title}>
-                    <button
-                      type="button"
-                      class="rt-shadow-disclosure"
-                      aria-expanded={!section().collapsed}
-                      onClick={() => props.onToggle(section().id)}
-                    >
-                      <Show
-                        when={section().collapsed}
-                        fallback={<ChevronDown aria-hidden="true" />}
+        <table class="rt-table rt-shadow-balances rt-shadow-stack" ref={table} role="table">
+          <caption class="rt-sr-only">{words.balancesCaption}</caption>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">
+                {words.account}
+              </th>
+              <th scope="col" role="columnheader" class="amount">
+                {inUnit(words.balance)}
+              </th>
+              <th scope="col" role="columnheader" class="amount">
+                {inUnit(words.debit)}
+              </th>
+              <th scope="col" role="columnheader" class="amount">
+                {inUnit(words.credit)}
+              </th>
+            </tr>
+          </thead>
+          <Index each={props.sections}>
+            {(section) => (
+              <tbody role="rowgroup">
+                <tr role="row" class="rt-shadow-group">
+                  <th scope="colgroup" colspan="4" data-full="">
+                    <Show when={section().collapsible} fallback={section().title}>
+                      <button
+                        type="button"
+                        class="rt-shadow-disclosure"
+                        aria-expanded={!section().collapsed}
+                        onClick={() => props.onToggle(section().id)}
                       >
-                        <ChevronRight aria-hidden="true" />
-                      </Show>
-                      {section().title}
-                    </button>
-                  </Show>
-                  <Show when={section().hint && !section().collapsed}>
-                    <small>{section().hint}</small>
-                  </Show>
-                </th>
-              </tr>
-              <Show when={!section().collapsed}>
-                <Index each={section().rows}>
-                  {(row) => (
-                    <tr role="row">
-                      <th scope="row" role="rowheader">
-                        <bdi>{accountLabel(row())}</bdi>
-                      </th>
-                      <td role="cell" class="amount" data-full="">
-                        <input
-                          id={balanceInputId(row().id)}
-                          class="rt-input rt-shadow-amount"
-                          type="text"
-                          inputmode="decimal"
-                          autocomplete="off"
-                          spellcheck={false}
-                          data-balance-input=""
-                          value={row().value}
-                          disabled={props.disabled === true}
-                          aria-label={words.balanceFor(accountLabel(row()))}
-                          aria-invalid={row().error ? true : undefined}
-                          aria-describedby={
-                            row().error ? `${balanceInputId(row().id)}-error` : undefined
-                          }
-                          onInput={(event) => props.onInput(row().id, event.currentTarget.value)}
-                          onBlur={() => props.onBlur(row().id)}
-                          onKeyDown={onKey}
-                        />
-                        <Show when={row().error}>
-                          <small id={`${balanceInputId(row().id)}-error`} class="rt-error">
-                            {row().error}
-                          </small>
+                        <Show
+                          when={section().collapsed}
+                          fallback={<ChevronDown aria-hidden="true" />}
+                        >
+                          <ChevronRight aria-hidden="true" />
                         </Show>
-                      </td>
-                      <td
-                        role="cell"
-                        class="amount"
-                        data-label={words.debit}
-                        data-empty={sideAmount(row().debit) === "" ? "" : undefined}
-                      >
-                        <Show when={sideAmount(row().debit) !== ""}>
-                          <Money value={row().debit} />
-                        </Show>
-                      </td>
-                      <td
-                        role="cell"
-                        class="amount"
-                        data-label={words.credit}
-                        data-empty={sideAmount(row().credit) === "" ? "" : undefined}
-                      >
-                        <Show when={sideAmount(row().credit) !== ""}>
-                          <Money value={row().credit} />
-                        </Show>
-                      </td>
-                    </tr>
+                        {section().title}
+                      </button>
+                    </Show>
+                    <Show when={section().hint && !section().collapsed}>
+                      <small>{section().hint}</small>
+                    </Show>
+                  </th>
+                </tr>
+                <Show when={!section().collapsed}>
+                  <Index each={section().rows}>
+                    {(row) => (
+                      <tr role="row" hidden={!shows(row())}>
+                        <th scope="row" role="rowheader">
+                          <bdi>{accountLabel(row())}</bdi>
+                        </th>
+                        <td role="cell" class="amount" data-full="">
+                          <input
+                            id={balanceInputId(row().id)}
+                            class="rt-input rt-shadow-amount"
+                            type="text"
+                            inputmode="decimal"
+                            autocomplete="off"
+                            spellcheck={false}
+                            data-balance-input=""
+                            value={row().value}
+                            disabled={props.disabled === true}
+                            aria-label={words.balanceFor(accountLabel(row()))}
+                            aria-invalid={row().error ? true : undefined}
+                            aria-describedby={
+                              row().error ? `${balanceInputId(row().id)}-error` : undefined
+                            }
+                            onInput={(event) => props.onInput(row().id, event.currentTarget.value)}
+                            onBlur={() => props.onBlur(row().id)}
+                            onKeyDown={onKey}
+                          />
+                          <Show when={row().error}>
+                            <small id={`${balanceInputId(row().id)}-error`} class="rt-error">
+                              {row().error}
+                            </small>
+                          </Show>
+                        </td>
+                        <td
+                          role="cell"
+                          class="amount"
+                          data-label={words.debit}
+                          data-empty={sideAmount(row().debit) === "" ? "" : undefined}
+                        >
+                          <Show when={sideAmount(row().debit) !== ""}>
+                            <Money value={row().debit} />
+                          </Show>
+                        </td>
+                        <td
+                          role="cell"
+                          class="amount"
+                          data-label={words.credit}
+                          data-empty={sideAmount(row().credit) === "" ? "" : undefined}
+                        >
+                          <Show when={sideAmount(row().credit) !== ""}>
+                            <Money value={row().credit} />
+                          </Show>
+                        </td>
+                      </tr>
+                    )}
+                  </Index>
+                </Show>
+              </tbody>
+            )}
+          </Index>
+          <tfoot role="rowgroup">
+            <tr role="row" class="rt-shadow-entered">
+              <th scope="row" role="rowheader" colspan="2" data-full="">
+                {words.entered}
+              </th>
+              <td role="cell" class="amount" data-label={words.debits}>
+                <Money value={props.entered.debit} />
+              </td>
+              <td role="cell" class="amount" data-label={words.credits}>
+                <Money value={props.entered.credit} />
+              </td>
+            </tr>
+            <tr role="row" class="rt-shadow-offset">
+              <th scope="row" role="rowheader" colspan="2" data-full="">
+                <Show when={props.offset} fallback={words.offsetMissing}>
+                  {(offset) => (
+                    <>
+                      <bdi>{accountLabel(offset())}</bdi>
+                      <small>{words.offsetNote}</small>
+                    </>
                   )}
-                </Index>
-              </Show>
-            </tbody>
-          )}
-        </Index>
-        <tfoot role="rowgroup">
-          <tr role="row" class="rt-shadow-entered">
-            <th scope="row" role="rowheader" colspan="2" data-full="">
-              {words.entered}
-            </th>
-            <td role="cell" class="amount" data-label={words.debits}>
-              <Money value={props.entered.debit} />
-            </td>
-            <td role="cell" class="amount" data-label={words.credits}>
-              <Money value={props.entered.credit} />
-            </td>
-          </tr>
-          <tr role="row" class="rt-shadow-offset">
-            <th scope="row" role="rowheader" colspan="2" data-full="">
-              <Show when={props.offset} fallback={words.offsetMissing}>
-                {(offset) => (
-                  <>
-                    <bdi>{accountLabel(offset())}</bdi>
-                    <small>{words.offsetNote}</small>
-                  </>
-                )}
-              </Show>
-            </th>
-            <td
-              role="cell"
-              class="amount"
-              data-label={words.debit}
-              data-empty={props.offset?.side === "debit" ? undefined : ""}
-            >
-              <Show when={props.offset?.side === "debit"}>
-                <Money value={props.offset?.amount ?? ""} />
-              </Show>
-            </td>
-            <td
-              role="cell"
-              class="amount"
-              data-label={words.credit}
-              data-empty={props.offset?.side === "credit" ? undefined : ""}
-            >
-              <Show when={props.offset?.side === "credit"}>
-                <Money value={props.offset?.amount ?? ""} />
-              </Show>
-            </td>
-          </tr>
-          <tr role="row" class="rt-shadow-total">
-            <th scope="row" role="rowheader" colspan="2" data-full="">
-              {words.total}
-            </th>
-            <td role="cell" class="amount" data-label={words.debits}>
-              <Money value={props.totals.debit} />
-            </td>
-            <td role="cell" class="amount" data-label={words.credits}>
-              <Money value={props.totals.credit} />
-            </td>
-          </tr>
-        </tfoot>
-      </table>
-      {/* With no equity account chosen yet the offset row already says where the difference will go. */}
-      <Show when={!agree() && props.offset !== null}>
-        <p class="rt-shadow-balanced" data-facts>
-          <TriangleAlert aria-hidden="true" /> {words.entryUnbalanced}
-        </p>
-      </Show>
-    </section>
+                </Show>
+              </th>
+              <td
+                role="cell"
+                class="amount"
+                data-label={words.debit}
+                data-empty={props.offset?.side === "debit" ? undefined : ""}
+              >
+                <Show when={props.offset?.side === "debit"}>
+                  <Money value={props.offset?.amount ?? ""} />
+                </Show>
+              </td>
+              <td
+                role="cell"
+                class="amount"
+                data-label={words.credit}
+                data-empty={props.offset?.side === "credit" ? undefined : ""}
+              >
+                <Show when={props.offset?.side === "credit"}>
+                  <Money value={props.offset?.amount ?? ""} />
+                </Show>
+              </td>
+            </tr>
+            <tr role="row" class="rt-shadow-total">
+              <th scope="row" role="rowheader" colspan="2" data-full="">
+                {words.total}
+              </th>
+              <td role="cell" class="amount" data-label={words.debits}>
+                <Money value={props.totals.debit} />
+              </td>
+              <td role="cell" class="amount" data-label={words.credits}>
+                <Money value={props.totals.credit} />
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+        {/* With no equity account chosen yet the offset row already says where the difference will go. */}
+        <Show when={!agree() && props.offset !== null}>
+          <p class="rt-shadow-balanced" data-facts>
+            <TriangleAlert aria-hidden="true" /> {words.entryUnbalanced}
+          </p>
+        </Show>
+      </section>
+    </>
   );
 }

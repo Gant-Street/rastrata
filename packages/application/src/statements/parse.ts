@@ -71,7 +71,8 @@ export interface CsvDetails {
   /** The mapping that was applied, with every column named by header and position. */
   readonly effective: CsvMapping | null;
   readonly dateOrder: DateOrder | null;
-  /** What could not be found when detection came up empty, in words. */
+  /** What could not be found when detection came up empty: `header` (the file has no row of column names), or the
+   * fields with no column (`date`, `amount`, `description`). */
   readonly missing: readonly string[];
   readonly stats: ParseStats | null;
   /** Rows after the header, blank ones included. */
@@ -135,6 +136,19 @@ const failed = (
 });
 
 /** The column references a mapping cannot do without. */
+/** Why the columns have to be chosen by hand, naming the fields that have none: "Choose the date and amount
+ * columns." A file with no row of column names is said as such, since each column is then chosen by its values. */
+function mappingNeeded(missing: readonly string[]): string {
+  if (missing.includes("header"))
+    return "This file has no column names. Choose each column by its first value.";
+  const fields = (["date", "amount", "description"] as const).filter((field) =>
+    missing.includes(field),
+  );
+  if (fields.length === 0) return "Choose the date, amount and description columns.";
+  if (fields.length === 1) return `Choose the ${fields[0]} column.`;
+  return `Choose the ${fields.slice(0, -1).join(", ")} and ${fields.at(-1)} columns.`;
+}
+
 function requiredRefs(mapping: CsvMapping): ColumnRef[] {
   const refs: (ColumnRef | undefined)[] = [
     mapping.date,
@@ -410,12 +424,7 @@ function parseCsvTable(
     }
   }
   if (!chosen) {
-    diagnostics.error(
-      "mapping_needed",
-      missing.length > 0
-        ? `Could not tell which column holds ${missing.join(" or ")}. Choose the columns below.`
-        : "Could not tell which columns hold the date, amount and description. Choose the columns below.",
-    );
+    diagnostics.error("mapping_needed", mappingNeeded(missing));
     return {
       ...failed(diagnostics, size, "csv"),
       encoding,

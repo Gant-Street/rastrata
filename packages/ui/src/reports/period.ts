@@ -47,6 +47,62 @@ function monthEnd(date: string, offset: number): string {
   return format(first.year, first.month, daysInMonth(first.year, first.month));
 }
 
+/** The first day a comparison would read, worked out as the service works it out (`comparisonRange` in the
+ * application): the same dates a year before, or as many whole months (or days) just before. A comparison
+ * that would start before the books' first day has nothing to read, so the choice is not offered. */
+export function comparisonStart(
+  kind: "previousPeriod" | "previousYear",
+  range: DateRange,
+): string | undefined {
+  const from = parseDate(range.from);
+  const to = parseDate(range.to);
+  if (!from || !to) return undefined;
+  if (kind === "previousYear")
+    return format(
+      from.year - 1,
+      from.month,
+      Math.min(from.day, daysInMonth(from.year - 1, from.month)),
+    );
+  if (from.day === 1 && to.day === daysInMonth(to.year, to.month)) {
+    const months = to.year * 12 + to.month - (from.year * 12 + from.month) + 1;
+    return monthStart(range.from, -months);
+  }
+  const start = dayNumber(from);
+  return dateOfDay(start - (dayNumber(to) - start + 1));
+}
+
+/** Days since 1970-01-01 of a calendar date, in whole numbers (H. Hinnant's days_from_civil). */
+function dayNumber(date: DateParts): number {
+  const year = date.year - (date.month <= 2 ? 1 : 0);
+  const era = Math.floor(year / 400);
+  const yearOfEra = year - era * 400;
+  const dayOfYear =
+    Math.floor((153 * (date.month + (date.month > 2 ? -3 : 9)) + 2) / 5) + date.day - 1;
+  const dayOfEra =
+    yearOfEra * 365 + Math.floor(yearOfEra / 4) - Math.floor(yearOfEra / 100) + dayOfYear;
+  return era * 146_097 + dayOfEra - 719_468;
+}
+
+/** The calendar date of a day number, the inverse of `dayNumber` (civil_from_days). */
+function dateOfDay(day: number): string {
+  const shifted = day + 719_468;
+  const era = Math.floor(shifted / 146_097);
+  const dayOfEra = shifted - era * 146_097;
+  const yearOfEra = Math.floor(
+    (dayOfEra -
+      Math.floor(dayOfEra / 1460) +
+      Math.floor(dayOfEra / 36_524) -
+      Math.floor(dayOfEra / 146_096)) /
+      365,
+  );
+  const dayOfYear =
+    dayOfEra - (365 * yearOfEra + Math.floor(yearOfEra / 4) - Math.floor(yearOfEra / 100));
+  const monthIndex = Math.floor((5 * dayOfYear + 2) / 153);
+  const dayOfMonth = dayOfYear - Math.floor((153 * monthIndex + 2) / 5) + 1;
+  const month = monthIndex + (monthIndex < 10 ? 3 : -9);
+  return format(yearOfEra + era * 400 + (month <= 2 ? 1 : 0), month, dayOfMonth);
+}
+
 /** The fiscal year containing a date, or undefined when no year of the calendar does. */
 export function yearContaining(
   years: readonly FiscalYearSpan[],

@@ -11,6 +11,7 @@ import {
   NEW_ACCOUNT,
   newAccountFor,
   problemWords,
+  savedNotice,
   SKIP,
   sameAccountCandidates,
 } from "../../src/banks-controller";
@@ -793,4 +794,14 @@ test("several answers are saved at once: one booked where the evidence points, o
   expect(view.notice).toBe("Saved.");
   // What the book says about a first day it chose itself stays off the page; the made account's own warning is kept.
   expect(view.notes).toEqual(["Opens on Nov 5, 2026."]);
+});
+
+test("saving some answers says how many were saved and names the accounts that still wait", () => {
+  expect(savedNotice(2, [])).toBe("Saved.");
+  expect(savedNotice(1, ["Business Checking 8812"])).toBe(
+    "Saved 1 account. Business Checking 8812 still needs a place in your books.",
+  );
+  expect(savedNotice(2, ["Savings 0960", "Reserve 4417"])).toBe(
+    "Saved 2 accounts. Savings 0960 and Reserve 4417 still need a place in your books.",
+  );
 });

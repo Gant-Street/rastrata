@@ -24,10 +24,10 @@ func init() {
 		summary string
 		run     func(Runner, context.Context, Options, *api.Client) int
 	}{
-		"list":       {"Page the Inbox: list [--status=new,proposed] [--text=T] [--from=D] [--to=D] [--min=A] [--max=A] [--direction=in|out] [--source=ACCOUNT_KEY] [--proposer=NAME] [--covered=false] [--sort=S] [--page=N] [--page-size=N]", runInboxList},
+		"list":       {"Page the Inbox: list [--status=new,proposed] [--text=T] [--from=D] [--to=D] [--min=A] [--max=A] [--direction=in|out] [--source=ACCOUNT_KEY] [--proposer=NAME] [--suggested-by=rule_or_match|guess] [--covered=false] [--sort=S] [--page=N] [--page-size=N]", runInboxList},
 		"show":       {"One item with its suggestions, provenance and history: show ITEM_ID", runInboxShow},
 		"categorize": {"Draft entries from a choice of account: categorize (ITEM_ID... | filter) (--account=ID | --split=ID=AMOUNT,ID=AMOUNT) [--narration=T] [--allow-duplicate]", runInboxCategorize},
-		"accept":     {"Draft entries from suggestions: accept (ITEM_ID... | filter) [--proposal=ID] [--proposer=NAME] [--min-confidence=N] [--allow-duplicate]", runInboxAccept},
+		"accept":     {"Draft entries from suggestions: accept (ITEM_ID... | filter) [--proposal=ID] [--proposer=NAME] [--min-confidence=N] [--guesses] [--allow-duplicate]. By filter only rules and matches are taken; a guess waits unless --guesses", runInboxAccept},
 		"exclude":    {"Set lines aside with a reason: exclude (ITEM_ID... | filter) --reason=TEXT", runInboxExclude},
 		"restore":    {"Return excluded or drafted lines to review: restore (ITEM_ID... | filter) --reason=TEXT", runInboxRestore},
 		"post":       {"Post drafted lines (prepare and commit each): post (ITEM_ID... | filter) [--dry-run] [--limit=N]", runInboxPost},
@@ -44,7 +44,7 @@ func init() {
 // inboxFilterFlags are the options that narrow a list or select lines for an action.
 var inboxFilterFlags = []string{
 	"status", "provider", "source", "chart-account", "text", "from", "to", "min", "max",
-	"direction", "exclusion", "has-proposal", "proposer", "kind", "flag", "covered",
+	"direction", "exclusion", "has-proposal", "proposer", "suggested-by", "kind", "flag", "covered",
 }
 
 func inboxUsage(r Runner, o Options, problem, usage string) int {
@@ -114,7 +114,7 @@ func inboxFilter(o Options, skip ...string) (map[string]any, error) {
 	text := map[string]string{
 		"provider": "provider", "source": "accountKey", "chart-account": "ledgerAccountId", "text": "text",
 		"from": "from", "to": "to", "min": "minAmount", "max": "maxAmount", "direction": "direction",
-		"exclusion": "exclusion", "proposer": "proposer", "kind": "kind", "flag": "flag",
+		"exclusion": "exclusion", "proposer": "proposer", "suggested-by": "suggestedBy", "kind": "kind", "flag": "flag",
 	}
 	for flag, key := range text {
 		if value, given := o.Flags[flag]; given && !skipped[flag] {
@@ -199,12 +199,12 @@ func inboxActionFlags(extra ...string) []string {
 	return append(append([]string{}, inboxSelectionFlags...), extra...)
 }
 
-// inboxValued is the options that take a value: every allowed option but --all and --allow-duplicate,
-// which are bare, and --has-proposal, whose value may be the word true.
+// inboxValued is the options that take a value: every allowed option but --all, --allow-duplicate and
+// --guesses, which are bare, and --has-proposal, whose value may be the word true.
 func inboxValued(allowed []string) []string {
 	valued := []string{}
 	for _, name := range allowed {
-		if name != "all" && name != "has-proposal" && name != "allow-duplicate" && name != "covered" && name != "dry-run" {
+		if name != "all" && name != "has-proposal" && name != "allow-duplicate" && name != "guesses" && name != "covered" && name != "dry-run" {
 			valued = append(valued, name)
 		}
 	}
@@ -226,8 +226,23 @@ func inboxAllowDuplicate(o Options, input map[string]any) error {
 	return nil
 }
 
+// inboxGuesses reads the bare --guesses option. Accepting by filter takes rules and matches only, and a
+// line whose suggestion is a guess (learned from history, or what a merchant usually is) waits for the
+// owner; --guesses takes those too, for when the owner has said so.
+func inboxGuesses(o Options, input map[string]any) error {
+	value, given := o.Flags["guesses"]
+	if !given {
+		return nil
+	}
+	if value != "true" && value != "" {
+		return fmt.Errorf("--guesses takes no value")
+	}
+	input["includeGuesses"] = true
+	return nil
+}
+
 func runInboxList(r Runner, ctx context.Context, o Options, c *api.Client) int {
-	const usage = "inbox list [--status=new,proposed] [--account=ID] [--text=T] [--from=D] [--to=D] [--min=A] [--max=A] [--direction=in|out] [--source=ACCOUNT_KEY] [--proposer=NAME] [--covered=true|false] [--sort=date_desc|date_asc|amount_desc|amount_asc|confidence_desc] [--page=N] [--page-size=N]"
+	const usage = "inbox list [--status=new,proposed] [--account=ID] [--text=T] [--from=D] [--to=D] [--min=A] [--max=A] [--direction=in|out] [--source=ACCOUNT_KEY] [--proposer=NAME] [--suggested-by=rule_or_match|guess] [--covered=true|false] [--sort=date_desc|date_asc|amount_desc|amount_asc|confidence_desc] [--page=N] [--page-size=N]"
 	if len(o.Args) != 2 {
 		return inboxUsage(r, o, "inbox list takes options only", usage)
 	}
@@ -355,8 +370,8 @@ func runInboxCategorize(r Runner, ctx context.Context, o Options, c *api.Client)
 }
 
 func runInboxAccept(r Runner, ctx context.Context, o Options, c *api.Client) int {
-	const usage = "inbox accept (ITEM_ID... | filter options | --all) [--proposal=ID] [--proposer=NAME] [--min-confidence=N] [--allow-duplicate] [--expect=N] [--limit=N]"
-	allowed := inboxActionFlags("proposal", "min-confidence", "allow-duplicate")
+	const usage = "inbox accept (ITEM_ID... | filter options | --all) [--proposal=ID] [--proposer=NAME] [--min-confidence=N] [--guesses] [--allow-duplicate] [--expect=N] [--limit=N]"
+	allowed := inboxActionFlags("proposal", "min-confidence", "allow-duplicate", "guesses")
 	if problem := inboxFlagProblem(o, allowed, inboxValued(allowed)); problem != "" {
 		return inboxUsage(r, o, problem, usage)
 	}
@@ -377,6 +392,9 @@ func runInboxAccept(r Runner, ctx context.Context, o Options, c *api.Client) int
 		input["minConfidence"] = confidence
 	}
 	if err := inboxAllowDuplicate(o, input); err != nil {
+		return inboxUsage(r, o, err.Error(), usage)
+	}
+	if err := inboxGuesses(o, input); err != nil {
 		return inboxUsage(r, o, err.Error(), usage)
 	}
 	return inboxCall(r, ctx, o, c, "inbox.accept", input)

@@ -128,17 +128,13 @@ test("what a bank wrote and a name a person typed are text: markup is shown, lon
   }
 });
 
-test("a report that adds up shows its proof at the foot; one that does not shows it at the head, and says so", async ({
+test("a report that adds up shows no proof; one that does not shows it at the head, and says so", async ({
   page,
 }) => {
   await page.setViewportSize(DESKTOP);
   await page.goto(report("default"));
-  const proof = page.locator(".rt-payees-proof");
-  await expect(proof).toBeVisible();
-  const payees = await page.getByRole("heading", { name: "Payees", level: 3 }).boundingBox();
-  const at = await proof.boundingBox();
-  expect(at?.y ?? 0).toBeGreaterThan(payees?.y ?? 0);
-  await expect(proof.getByText("Adds up", { exact: false }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Payees", level: 3 })).toBeVisible();
+  await expect(page.locator(".rt-payees-proof")).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
 
   await page.goto(report("proof-broken"));

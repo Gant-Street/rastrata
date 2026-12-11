@@ -45,9 +45,18 @@
   color: var(--rt-muted);
 }
 
-.rt-agent-clients {
-  font: 500 0.75rem / 1.4 var(--rt-mono);
-  color: var(--rt-muted);
+/* The connector address: its label over the address and Copy. */
+.rt-agent-address {
+  display: grid;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.rt-agent-terminal-body {
+  margin: 0;
+  color: var(--rt-text);
+  font-size: 0.875rem;
+  line-height: 1.45;
 }
 
 /* ---- Remote MCP server card ------------------------------------------------------------------ */
@@ -135,7 +144,8 @@
   width: 1.125rem;
   height: 1.125rem;
   margin-top: 0.125rem;
-  border: 1.5px solid var(--rt-border-subtle);
+  /* An ink ring, as every other radio's (.rt-choice): a pale one is under 3:1 against the paper. */
+  border: 1.5px solid var(--rt-ink);
   border-radius: 50%;
   background: var(--rt-surface);
 }
@@ -230,6 +240,29 @@
   font-size: 0.875rem;
 }
 
+/* Fixed columns, so the Ended table under the connected one lines up with it. */
+@media (min-width: 40.0625rem) {
+  .rt-agent-table {
+    table-layout: fixed;
+  }
+
+  .rt-agent-table thead th:nth-child(2) {
+    width: 10.5rem;
+  }
+
+  .rt-agent-table thead th:nth-child(3) {
+    width: 7.5rem;
+  }
+
+  .rt-agent-table thead th:nth-child(4) {
+    width: 8.5rem;
+  }
+
+  .rt-agent-table thead th.rt-agent-col-action {
+    width: 7rem;
+  }
+}
+
 .rt-agent-table thead th {
   padding: 0 0.75rem 0.625rem 0;
   border-bottom: 1px solid var(--rt-divider);
@@ -242,7 +275,6 @@
 
 .rt-agent-table thead th.rt-agent-col-action {
   padding-right: 0;
-  width: 1%;
 }
 
 .rt-agent-table tbody td {
@@ -297,10 +329,34 @@
   white-space: nowrap;
 }
 
-.rt-agent-cell-used {
+.rt-agent-access-detail {
+  display: block;
+  color: var(--rt-muted);
+  font-size: 0.8125rem;
+  white-space: normal;
+}
+
+.rt-agent-cell-used,
+.rt-agent-cell-expires {
   color: var(--rt-muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* Access that runs out within days: the date in ink, with the attention mark. */
+.rt-agent-soon {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--rt-text);
+}
+
+/* Agents whose access ran out: under their own label, after the connected ones. */
+.rt-agent-ended {
+  display: grid;
+  gap: var(--rt-space-3);
+  padding-top: var(--rt-space-4);
+  border-top: 1px solid var(--rt-divider);
 }
 
 .rt-agent-table tbody td.rt-agent-cell-action {
@@ -338,7 +394,8 @@
     grid-template-areas:
       "name action"
       "access action"
-      "used action";
+      "used action"
+      "expires action";
     align-items: center;
     gap: 0.125rem 0.75rem;
     padding: 0.875rem 0;
@@ -371,11 +428,21 @@
     font-size: 0.8125rem;
   }
 
-  .rt-agent-table tbody td.rt-agent-cell-used {
+  .rt-agent-table tbody td.rt-agent-cell-used,
+  .rt-agent-table tbody td.rt-agent-cell-expires {
     grid-area: used;
     padding-left: 2.375rem;
     font-size: 0.8125rem;
     white-space: normal;
+  }
+
+  .rt-agent-table tbody td.rt-agent-cell-expires {
+    grid-area: expires;
+  }
+
+  /* The headings are hidden on a phone, so a date says what it is. */
+  .rt-agent-table tbody td:is(.rt-agent-cell-used, .rt-agent-cell-expires)::before {
+    content: attr(data-heading) ": ";
   }
 
   .rt-agent-table tbody td.rt-agent-cell-action {

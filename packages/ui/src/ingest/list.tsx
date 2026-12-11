@@ -60,13 +60,17 @@ export function categoryText(category: Category, item: InboxItemView): string {
 function CategoryText(props: { item: InboxItemView; category: Category }) {
   const item = () => props.item;
   const text = () => categoryText(props.category, item());
+  /** A provider's entry with nothing suggested has no field to choose in: it says so, as its pane does. */
+  const unsuggested = () => item().line.kind === "event" && props.category.kind === "none";
   const said = () =>
     item().status === "excluded"
       ? exclusionSaid(item().exclusion).row
       : item().coveredBy
         ? words.nothingToDecide
-        : text();
-  const quiet = () => item().status === "excluded" || Boolean(item().coveredBy);
+        : unsuggested()
+          ? words.nothingSuggested
+          : text();
+  const quiet = () => item().status === "excluded" || Boolean(item().coveredBy) || unsuggested();
   /** A suggested match names the entry it is, so a row can be accepted on what it reads. */
   const entry = () =>
     (item().status === "new" || item().status === "proposed") && item().suggestion?.kind === "match"
@@ -92,6 +96,12 @@ function CategoryText(props: { item: InboxItemView; category: Category }) {
     </Show>
   );
 }
+
+/** The row shows a category the book learned from earlier transactions, not one a rule or a match gave. */
+const learned = (item: InboxItemView): boolean =>
+  item.status === "proposed" &&
+  item.suggestion?.proposer === "classifier" &&
+  suggestedCategory(item) !== undefined;
 
 /** The button at the end of a row: the one thing most likely to be done next. A transaction that waits
  * has Accept, which is off until its row has a category. */
@@ -211,6 +221,9 @@ export function InboxList(props: {
   onToggle: (ids: readonly string[], on: boolean) => void;
   onAction: (action: RowAction, ids: readonly string[]) => void;
   onRetry: () => void;
+  /** Hands the page a way to give the list a key pressed outside it (j, k, x, a, c or e, while nothing else
+   * has the keyboard), so the list's keys work as soon as the page is open. It answers whether it used it. */
+  keys?: ((press: (event: KeyboardEvent) => boolean) => void) | undefined;
 }) {
   const uid = createUniqueId();
   const bookCurrency = () => props.currency ?? "USD";
@@ -297,6 +310,46 @@ export function InboxList(props: {
     );
   };
 
+  /** What x, a, c and e do to the transaction at `at`: the ticked ones, or that one when none is ticked. */
+  const act = (key: string, at: number, item: InboxItemView): boolean => {
+    if (key === "x" || key === "X") {
+      toggleRange(at, at, !props.selected.has(item.id));
+      anchor = at;
+    } else if (key === "a" || key === "A") {
+      props.onAction("accept", targets(item.id));
+    } else if (key === "c" || key === "C") {
+      // One transaction with a category field: the keyboard goes to it. Several, or one whose category is
+      // not a field (a split, a transfer), are the page's to handle.
+      const field =
+        props.selected.size === 0 && hasCategoryField(item)
+          ? rowOf(at)?.querySelector<HTMLInputElement>(".rt-account-picker input")
+          : null;
+      if (field) field.focus();
+      else props.onAction("categorize", targets(item.id));
+    } else if (key === "e" || key === "E") {
+      props.onAction("exclude", targets(item.id));
+    } else return false;
+    return true;
+  };
+
+  // A key pressed while the keyboard is outside the list (on the heading after the page opens, say): j or k
+  // goes to the transaction the list is on, and x, a, c and e act on it, as they do from its row.
+  props.keys?.((event) => {
+    if (event.shiftKey || props.disabled || props.items.length === 0) return false;
+    if (body?.contains(event.target as Node)) return false;
+    const at = current();
+    const item = props.items[at];
+    if (!item) return false;
+    if (["j", "J", "k", "K"].includes(event.key)) {
+      focusRow(at);
+      return true;
+    }
+    if (!act(event.key, at, item)) return false;
+    // Ticking a row puts the keyboard on it, so the next j, k or x works from there.
+    if (event.key === "x" || event.key === "X") focusRow(at);
+    return true;
+  });
+
   const onKeyDown = (event: KeyboardEvent) => {
     const target = event.target;
     if (!(target instanceof HTMLElement)) return;
@@ -327,26 +380,8 @@ export function InboxList(props: {
     } else if (key === "Enter" && onBox) {
       event.preventDefault();
       props.onOpen?.(item.id);
-    } else if (key === "x" || key === "X") {
+    } else if (act(key, at, item)) {
       event.preventDefault();
-      toggleRange(at, at, !props.selected.has(item.id));
-      anchor = at;
-    } else if (key === "a" || key === "A") {
-      event.preventDefault();
-      props.onAction("accept", targets(item.id));
-    } else if (key === "c" || key === "C") {
-      event.preventDefault();
-      // One transaction with a category field: the keyboard goes to it. Several, or one whose category is
-      // not a field (a split, a transfer), are the page's to handle.
-      const field =
-        props.selected.size === 0 && hasCategoryField(item)
-          ? rowOf(at)?.querySelector<HTMLInputElement>(".rt-account-picker input")
-          : null;
-      if (field) field.focus();
-      else props.onAction("categorize", targets(item.id));
-    } else if (key === "e" || key === "E") {
-      event.preventDefault();
-      props.onAction("exclude", targets(item.id));
     }
   };
 
@@ -481,11 +516,6 @@ export function InboxList(props: {
                           <span class="rt-inbox-muted rt-inbox-pending-dash" aria-hidden="true">
                             —
                           </span>
-                          <Show when={props.showAccount && props.pendingAccountLabel}>
-                            <span class="rt-inbox-muted rt-inbox-pending-mobile-account">
-                              <bdi>{props.pendingAccountLabel?.(item)}</bdi>
-                            </span>
-                          </Show>
                         </td>
                         <td role="cell" class="amount rt-inbox-col-spent">
                           <Show when={out()}>
@@ -650,6 +680,11 @@ export function InboxList(props: {
                                   : undefined
                               }
                             />
+                            {/* A category learned from earlier transactions is a guess, not a rule: the row
+                                says so under it, so it is not accepted on the same trust as a rule. */}
+                            <Show when={chosen() === undefined && learned(item)}>
+                              <span class="rt-inbox-category-learned">{words.learned}</span>
+                            </Show>
                           </Show>
                         </td>
                         <td role="cell" class="amount rt-inbox-col-spent">

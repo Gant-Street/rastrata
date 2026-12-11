@@ -23,15 +23,19 @@ export function draftKey(): string {
   return `k${counter}`;
 }
 
+/** What a condition can test. The account is not among them: a rule is limited to accounts where it
+ * applies (its scope). A rule saved with an account condition keeps it, shown as it is (`isKept`). */
 export const RULE_FIELDS: readonly RuleFieldName[] = [
   "description",
   "counterparty",
   "reference",
   "amount",
   "direction",
-  "account",
   "provider",
 ];
+
+/** A condition the editor shows as it was saved and can only remove: a test of the account. */
+export const isKept = (condition: RuleConditionDraft): boolean => condition.field === "account";
 
 const TEXT_FIELDS: readonly RuleFieldName[] = ["description", "counterparty", "reference"];
 const TEXT_OPS = [

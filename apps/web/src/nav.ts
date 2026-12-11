@@ -141,11 +141,23 @@ export interface Here {
   readonly onTab: boolean;
 }
 
+/** Whether an address was opened from a report or a tax tool: its way back (`back=`) is one of them. */
+function openedFromReport(address: string): boolean {
+  const query = address.split("#", 1)[0]?.split("?")[1];
+  if (!query) return false;
+  const back = new URLSearchParams(query).get("back");
+  return back !== null && /^\/(?:reports|tax)(?:[/?#]|$)/.test(back);
+}
+
 /** What the navigation says about an address: its section, and which tab stays underlined. A page under
  * another names it (`parent`); a parent that is itself under a page is followed up to the tab. */
 export function whereIs(routes: readonly NavRoute[], address: string): Here {
   const route = matchRoute(routes, address);
   if (!route) return { route: undefined, section: undefined, tab: undefined, onTab: false };
+  // An account opened from a figure of a report is still in Reports: the report is its way back (ruling of
+  // 2026-11-18), so the bar marks Reports, not Accounts.
+  if (route.path === "/ledger" && openedFromReport(address))
+    return { route, section: "reports", tab: sectionPath(routes, "reports"), onTab: false };
   if (isTab(route)) return { route, section: route.nav.section, tab: route.path, onTab: true };
   let tab: string | undefined = route.nav.parent;
   for (let hops = 0; tab !== undefined && hops < 4; hops += 1) {

@@ -293,8 +293,28 @@ export function parsePayees(text: string): string[] {
   return result;
 }
 
+/** Words a business name keeps in capitals when the rest of a bank's capitals are tidied. */
+const KEPT_CAPITALS = new Set(["LLC", "LLP", "LP", "INC", "PC", "PLLC", "CPA", "USA", "US"]);
+
+/** A name to start a vendor from, out of the text a bank wrote: "SOMEONE NEW LLC 0042" is Someone New LLC.
+ * Text in capitals is put in ordinary capitals, and a number at the end (a store or reference number) is
+ * left off. Text already in mixed case is kept as typed. A person changes it. */
+export function vendorNameFromPayee(payee: string): string {
+  const words = payee.trim().split(/\s+/).filter(Boolean);
+  while (words.length > 1 && /^[#\d-]+$/.test(words[words.length - 1] ?? "")) words.pop();
+  const shouting = words.join(" ") === words.join(" ").toUpperCase();
+  const tidy = shouting
+    ? words.map((word) =>
+        KEPT_CAPITALS.has(word.replace(/[.,]/g, ""))
+          ? word
+          : `${word.charAt(0)}${word.slice(1).toLowerCase()}`,
+      )
+    : words;
+  return tidy.join(" ").slice(0, 120);
+}
+
 export const emptyVendorValues = (payee = ""): TaxVendorFormValues => ({
-  name: payee ? payee.slice(0, 120) : "",
+  name: payee ? vendorNameFromPayee(payee) : "",
   payees: payee,
   reporting: "undecided",
   reason: "",

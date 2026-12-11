@@ -121,6 +121,20 @@ export function DateRangeField(props: DateRangeFieldProps): JSX.Element {
   // In a toolbar (compact, or in a row) the words for the period take no room: a screen reader still has them.
   const toolbar = () => props.compact || row();
 
+  /** A polite region, there as soon as its place is, so a change of period or a mistake in the dates is said. */
+  const note = () => (
+    <div class="rt-daterange-note" aria-live="polite" aria-atomic="true">
+      <Show when={!toolbar() && covers()}>
+        <p id={`${id}-covers`} class="rt-hint">
+          {covers()}
+        </p>
+      </Show>
+      <Show when={error()}>
+        <FieldError id={`${id}-error`}>{error()}</FieldError>
+      </Show>
+    </div>
+  );
+
   return (
     <fieldset
       class="rt-daterange"
@@ -137,57 +151,55 @@ export function DateRangeField(props: DateRangeFieldProps): JSX.Element {
         value={props.value.preset}
         items={offered().map((preset) => ({
           value: preset,
-          label: `${m().presets[preset]}${available(preset) ? "" : ` (${m().unavailable})`}`,
+          // Said only once the calendar is read: while it loads, or when it could not be read, a period is
+          // not known to be outside it, and the line under the list already says what is happening.
+          label: `${m().presets[preset]}${!ready() || available(preset) ? "" : ` (${m().unavailable})`}`,
           disabled: !available(preset),
         }))}
         onChange={(value) => choose(value as RangePresetId)}
       />
-      <Show when={custom()}>
-        <DateField
-          class="rt-daterange-date"
-          id={`${id}-from`}
-          label={m().from}
-          value={props.value.from}
-          min={bounds()?.first}
-          max={bounds()?.last}
-          disabled={props.disabled || !ready()}
-          invalid={Boolean(error())}
-          describedBy={error() ? `${id}-error` : undefined}
-          onChange={(value) => type({ from: value })}
-          onBlur={() => setTouched(true)}
-        />
-        <DateField
-          class="rt-daterange-date"
-          id={`${id}-to`}
-          label={m().to}
-          value={props.value.to}
-          min={bounds()?.first}
-          max={bounds()?.last}
-          disabled={props.disabled || !ready()}
-          invalid={Boolean(error())}
-          describedBy={error() ? `${id}-error` : undefined}
-          onChange={(value) => type({ to: value })}
-          onBlur={() => setTouched(true)}
-        />
+      {/* From and To are one group that moves as one (a long label never leaves To alone on the next line),
+          and what is wrong with the dates, or which dates they cover, sits under the two of them. */}
+      <Show when={custom()} fallback={note()}>
+        <div class="rt-daterange-dates">
+          <div class="rt-daterange-pair">
+            <DateField
+              class="rt-daterange-date"
+              id={`${id}-from`}
+              label={m().from}
+              value={props.value.from}
+              min={bounds()?.first}
+              max={bounds()?.last}
+              disabled={props.disabled || !ready()}
+              invalid={Boolean(error())}
+              describedBy={error() ? `${id}-error` : undefined}
+              onChange={(value) => type({ from: value })}
+              onBlur={() => setTouched(true)}
+            />
+            <DateField
+              class="rt-daterange-date"
+              id={`${id}-to`}
+              label={m().to}
+              value={props.value.to}
+              min={bounds()?.first}
+              max={bounds()?.last}
+              disabled={props.disabled || !ready()}
+              invalid={Boolean(error())}
+              describedBy={error() ? `${id}-error` : undefined}
+              onChange={(value) => type({ to: value })}
+              onBlur={() => setTouched(true)}
+            />
+          </div>
+          {note()}
+        </div>
       </Show>
-      {/* A polite region, there from the start, so a change of period or a mistake in the dates is said. In a
-          toolbar the words for the period are for a screen reader only and take no room, so they sit in a
+      {/* In a toolbar the words for the period are for a screen reader only and take no room, so they sit in a
           region of their own and the visible one holds only what is wrong. */}
       <Show when={toolbar()}>
         <span id={`${id}-covers`} class="rt-sr-only" aria-live="polite" aria-atomic="true">
           {covers() ?? ""}
         </span>
       </Show>
-      <div class="rt-daterange-note" aria-live="polite" aria-atomic="true">
-        <Show when={!toolbar() && covers()}>
-          <p id={`${id}-covers`} class="rt-hint">
-            {covers()}
-          </p>
-        </Show>
-        <Show when={error()}>
-          <FieldError id={`${id}-error`}>{error()}</FieldError>
-        </Show>
-      </div>
     </fieldset>
   );
 }

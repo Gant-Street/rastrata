@@ -35,6 +35,9 @@ export function ReconcileStartDialog(props: {
   pending?: boolean;
   /** The balance an imported statement file reported for the chosen account. */
   hint?: { date: string; balance: string } | undefined;
+  /** Where the chosen account's new reconciliation starts: the balance its last finished one ended at, and
+   * that one's statement date (none for a first reconciliation, which starts at 0.00). */
+  beginning?: { balance: string; date: string | null } | undefined;
   /** The chosen account changed, so the parent can look up a hint for it. */
   onAccountChange?: (accountId: string) => void;
   /** An earlier start whose reply was lost is waiting: it is resumed, never replaced. */
@@ -144,7 +147,7 @@ export function ReconcileStartDialog(props: {
         <Notice title={words.retainedTitle} tone="review" role="status">
           <p>{words.retainedBody}</p>
           <Button
-            label={words.resume}
+            label={words.retainedResume}
             disabled={props.pending ?? false}
             onClick={() => props.onResume?.()}
           />
@@ -154,7 +157,7 @@ export function ReconcileStartDialog(props: {
         <ErrorSummary errors={list()} title={words.startErrors} attempt={attempt()} />
       </Show>
       <Show when={!props.retained && shown().form}>
-        <Notice title={words.dialogError} tone="error" role="alert">
+        <Notice title={words.startErrorTitle} tone="error" role="alert">
           {shown().form}
         </Notice>
       </Show>
@@ -171,6 +174,16 @@ export function ReconcileStartDialog(props: {
           props.onAccountChange?.(id);
         }}
       />
+      {/* The first check a bookkeeper makes: does the books' beginning balance match the statement's? */}
+      <Show when={account() !== "" && props.beginning}>
+        {(beginning) => (
+          <p class="rt-hint rt-recon-beginning">
+            {beginning().date
+              ? words.beginningFrom(formatMoney(beginning().balance), beginning().date ?? "")
+              : words.beginningFirst}
+          </p>
+        )}
+      </Show>
       <DateField
         id={ids.date}
         label={words.statementDate}

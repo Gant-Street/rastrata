@@ -56,6 +56,8 @@ export interface GapsScreenProps {
   actionError: { readonly id: number; readonly message: string } | null;
   onClose: (id: number, resolution: string) => void;
   onReopen: (id: number) => void;
+  /** Where an item's own action goes: the Xero import, where an unmapped account is matched. */
+  links?: { readonly xero: string } | undefined;
   add: {
     readonly title: string;
     readonly detail: string;

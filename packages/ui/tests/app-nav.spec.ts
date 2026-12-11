@@ -71,10 +71,14 @@ test("+ New is a menu: one short list of what can be started, and the keyboard w
   await create.click();
   await expect(create).toHaveAttribute("aria-expanded", "true");
   const panel = page.getByRole("menu", { name: "New" });
-  await expect(panel.getByRole("menuitem")).toHaveText(["Transaction", "Journal entry", "Account"]);
+  await expect(panel.getByRole("menuitem")).toHaveText([
+    "Transaction",
+    "Journal entry",
+    "Account or category",
+  ]);
   // A destination is still a link, so it opens in a new tab when asked to; a dialog is not.
   await expect(item("Journal entry")).toHaveAttribute("href", /journal\/new$/);
-  await expect(item("Account")).toHaveAttribute("href", /.+/);
+  await expect(item("Account or category")).toHaveAttribute("href", /.+/);
   await expect(item("Transaction")).not.toHaveAttribute("href");
   await page.keyboard.press("Escape");
   await expect(create).toHaveAttribute("aria-expanded", "false");
@@ -91,11 +95,11 @@ test("+ New is a menu: one short list of what can be started, and the keyboard w
   await page.keyboard.press("ArrowDown");
   await on("Journal entry");
   await page.keyboard.press("End");
-  await on("Account");
+  await on("Account or category");
   await page.keyboard.press("ArrowDown");
   await on("Transaction");
   await page.keyboard.press("ArrowUp");
-  await on("Account");
+  await on("Account or category");
   await page.keyboard.press("Home");
   await on("Transaction");
   await page.keyboard.press("Escape");
@@ -135,15 +139,19 @@ test("a phone gets one Menu button holding Search, every place and New, and Esca
   await expect(nav.getByRole("link", { name: "Home", exact: true })).toBeHidden();
   const menu = nav.getByRole("button", { name: "Menu" });
   await expect(menu).toBeVisible();
+  // The button says how many wait for review, as the bar does beside Transactions.
+  await expect(menu).toHaveAccessibleName("Menu 8");
   await menu.click();
   await expect(menu).toHaveAttribute("aria-expanded", "true");
   const sheet = page.getByRole("dialog", { name: "Menu" });
+  // The business's whole name comes first: the header has room for only part of it.
+  await expect(sheet.locator(".rt-appnav-business")).toHaveText("Willow Lane Studio");
   for (const name of ["Home", "Accounts", "Reports", "Settings", "Help"])
     await expect(sheet.getByRole("link", { name, exact: true })).toBeVisible();
   // The number waiting for review is in the list, beside Transactions.
   await expect(sheet.getByRole("link", { name: "Transactions 8", exact: true })).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Search", exact: true })).toBeVisible();
-  for (const name of ["Journal entry", "Account"])
+  for (const name of ["Journal entry", "Account or category"])
     await expect(sheet.getByRole("link", { name, exact: true })).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Transaction", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
@@ -174,12 +182,17 @@ test("a book name too long for the header is cut with an ellipsis and keeps its 
   ).toBeVisible();
 });
 
-test("before a book exists the header is only the wordmark and the account menu", async ({
+test("before a book exists the header is the wordmark, Help on setting up, and the account menu", async ({
   page,
 }) => {
   await page.goto(story("before-a-book"));
   await expect(page.getByRole("link", { name: "Rastrata" })).toBeVisible();
-  await expect(page.getByRole("navigation")).toHaveCount(0);
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await expect(nav.getByRole("link")).toHaveCount(1);
+  await expect(nav.getByRole("link", { name: "Help", exact: true })).toHaveAttribute(
+    "href",
+    /set-up-your-books$/,
+  );
   await expect(page.getByRole("button", { name: /^Account/ })).toBeVisible();
 });
 
@@ -195,8 +208,8 @@ test("Settings and Help are icons named for what they open, and the account menu
     "title",
     "Settings",
   );
-  const account = page.getByRole("button", { name: "Account: eric.lawson@example.com" });
-  await expect(account).toHaveText("EL");
+  const account = page.getByRole("button", { name: "Account: jane.smith@example.com" });
+  await expect(account).toHaveText("JS");
   await account.click();
   await page.locator('.rt-account-segment [title="Dark"]').click();
   await expect(account).toHaveAttribute("aria-expanded", "true");

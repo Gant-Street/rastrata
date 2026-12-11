@@ -3,15 +3,16 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import {
   CalendarRetainedWrite,
   CalendarSummary,
-  FiscalYearPicker,
+  ClosedMonths,
+  CloseYear,
   Notice,
   PeriodHistory,
-  PeriodTable,
-  YearSummary,
 } from "../../src";
 import { calendar, history, manyHistory, monthlyYear, years } from "./fixtures";
 import { Frame } from "./frame";
 
+/** The fiscal year as Close the books shows it: the year (with the picker when there are several), and
+ * the closed months with Reopen. A month whose close no longer matches the books says so on its row. */
 function Overview(props: {
   periods: ReturnType<typeof monthlyYear>;
   year?: number;
@@ -36,25 +37,34 @@ function Overview(props: {
         }
       : found;
   };
+  const closed = () =>
+    (props.empty ? [] : props.periods)
+      .filter((period) => period.status === "closed")
+      .reverse()
+      .map((period) => ({
+        id: period.id,
+        label: period.label,
+        superseded: period.closeSuperseded,
+        reportHref: period.closingReportHref,
+      }));
   return (
     <Frame {...(props.locale ? { locale: props.locale } : {})}>
       <div class="rt-stack">
-        <CalendarSummary calendar={calendar} />
-        <FiscalYearPicker years={years} value={selected()} onChange={setSelected} />
         {year() && (
-          <YearSummary
+          <CloseYear
             year={year() as (typeof years)[number]}
+            years={years}
+            onYear={setSelected}
             booksBegan={props.booksBegan ?? null}
             blocked={props.blocked ?? false}
             onCloseYear={() => undefined}
           />
         )}
-        <PeriodTable
-          fiscalYear={selected()}
-          periods={props.empty ? [] : props.periods}
+        <ClosedMonths
+          months={closed()}
           blocked={props.blocked ?? false}
-          onClose={() => undefined}
           onReopen={() => undefined}
+          panel={null}
         />
       </div>
     </Frame>
@@ -69,7 +79,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "The Periods screen: the calendar and the way to extend it, a picker for the fiscal year, the year's progress with the way into closing it, and the periods as one table. A closed period is locked; a close that no longer matches the books says so in words. Every button names the period it acts on.",
+          "The fiscal year as Close the books shows it: a picker for the fiscal year, the year's dates and progress in one line with the way into closing it, and the closed months with Reopen. A close that no longer matches the books says so in words. Every button names the period it acts on.",
       },
     },
   },

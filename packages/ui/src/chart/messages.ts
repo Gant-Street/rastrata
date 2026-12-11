@@ -11,9 +11,9 @@ export const chartMessages = {
     stepOf: (step: number, total: number, title: string) => `Step ${step} of ${total}: ${title}`,
     back: "Back",
     continue: "Continue",
-    create: "Create book",
-    creating: "Creating book…",
-    cannotChange: "The currency and basis cannot be changed after the book is created.",
+    create: "Set up my books",
+    creating: "Setting up your books…",
+    cannotChange: "You can't change the currency or accounting method later.",
     steps: {
       business: "Your business",
       kind: "Type of business",
@@ -28,18 +28,19 @@ export const chartMessages = {
     nameShort: "Enter at least two characters.",
     nameTooLong: "Use 120 characters or fewer.",
     currency: "Currency",
-    currencyHint: "This cannot be changed after the book is created.",
+    currencyHint: "You can't change this later.",
     currencyChoices: {
-      USD: "USD — US dollar",
-      EUR: "EUR — Euro",
-      GBP: "GBP — British pound",
+      USD: "US dollar (USD)",
+      EUR: "Euro (EUR)",
+      GBP: "British pound (GBP)",
     } as Record<string, string>,
   },
   kind: {
     loading: "Loading the types of business…",
     legend: "What kind of business is this?",
     help: "This chooses your starting chart of accounts.",
-    addOnLegend: "Add accounts for",
+    /** Read by a screen reader only: the checkbox under it says the whole question. */
+    addOnLegend: "Payments",
     stripe: "I take payments through Stripe",
     required: "Choose the type of business.",
   },
@@ -50,7 +51,7 @@ export const chartMessages = {
     accrual: "Accrual",
     accrualHelp:
       "Income counts when you earn it and expenses when you owe them. You record invoices and bills yourself, as journal entries.",
-    basisWarningTitle: "This cannot be changed after the book is created",
+    basisWarningTitle: "You can't change this later",
     basisWarning: "Not sure which your tax return uses? Ask whoever prepares your taxes.",
     basisRequired: "Choose cash or accrual.",
   },
@@ -60,17 +61,20 @@ export const chartMessages = {
     business: "Business",
     currency: "Currency",
     booksStart: "Books start",
-    basis: "Basis",
+    basis: "Accounting method",
     kind: "Type of business",
-    addOns: "Add-ons",
+    addOns: "Also added",
+    stripe: "Stripe payments",
+    yes: "Yes",
+    no: "No",
     none: "None",
     chartHeading: (count: number) => `Chart of accounts (${count} accounts)`,
     loading: "Building your chart…",
     loadFailedTitle: "The chart could not be built",
     loadFailedBody: "Nothing has been created. Check your connection and try again.",
     retry: "Try again",
-    fixFirst: "Fix these before creating the book.",
-    createFailedTitle: "The book was not created",
+    fixFirst: "Fix these before you set up your books.",
+    createFailedTitle: "Your books were not set up",
     /** The whole of what the opened chart says: which form the lines are on, and that nothing here is
      * final. The form's year and whether the IRS has finished it are for the Taxes page, where a person
      * can act on them. */
@@ -199,17 +203,21 @@ export const chartMessages = {
     fromToday: "Today",
     closedSingleTitle: (label: string, range: string) =>
       `Includes closed period ${label} (${range})`,
-    closedManyTitle: (count: number, from: string, to: string) =>
-      `Includes ${count} closed months (${from} – ${to})`,
-    closedBody: (count: number) =>
+    closedManyTitle: (
+      count: number,
+      from: string,
+      to: string,
+      unit: "month" | "quarter" = "month",
+    ) => `Includes ${count} closed ${unit}s (${from} to ${to})`,
+    closedBody: (count: number, unit: "month" | "quarter" = "month") =>
       count === 1
-        ? "Reports for that month will reflect the updated tag."
-        : "Reports for those months will reflect the updated tag.",
+        ? `That ${unit} is closed. Its reports will change.`
+        : `This changes ${count} ${unit}s you already closed. Their reports will change.`,
     changeEffectiveDate: "Change effective date",
     cashFlow: "Cash flow",
     notSet: "Not set",
     taxLine: "Tax line",
-    noForms: "No tax lines are available for this book.",
+    noForms: "There are no tax lines for this business yet.",
     noTaxLine: "No tax line",
     unknownLine: (line: string) =>
       `The current tag, ${line}, is not a line on the form shown. It is kept unless you choose another.`,
@@ -230,7 +238,7 @@ export const chartMessages = {
     historyError: "Could not load tag history",
     historyRetry: "Try again",
     historyEmpty: "No tag changes recorded yet.",
-    eventSetup: "Set when the book was created",
+    eventSetup: "Set when your books were set up",
     eventRecorded: (date: string) => `Recorded ${formatDate(date)}`,
     eventSet: (name: string, value: string) => `${name}: ${value}`,
     eventCleared: (name: string) => `${name}: cleared`,

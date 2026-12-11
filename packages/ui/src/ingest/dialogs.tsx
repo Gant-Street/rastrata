@@ -52,7 +52,7 @@ export function ReasonDialog(props: {
       closeLabel={words.close}
       footer={
         <>
-          <Button variant="secondary" label={words.cancel} onClick={props.onClose} />
+          <Button variant="quiet" label={words.cancel} onClick={props.onClose} />
           <Button
             label={props.confirm}
             pending={props.busy ?? false}
@@ -133,7 +133,7 @@ export function CategorizeDialog(props: {
       closeLabel={words.close}
       footer={
         <>
-          <Button variant="secondary" label={words.cancel} onClick={props.onClose} />
+          <Button variant="quiet" label={words.cancel} onClick={props.onClose} />
           <Button
             label={
               props.mode === "draft"
@@ -195,7 +195,7 @@ export function PostDialog(props: {
       closeLabel={words.close}
       footer={
         <>
-          <Button variant="secondary" label={words.cancel} onClick={props.onClose} />
+          <Button variant="quiet" label={words.cancel} onClick={props.onClose} />
           <Button
             label={words.postConfirm(props.count)}
             pending={props.busy ?? false}
@@ -318,7 +318,7 @@ export function SourceDialog(props: {
       closeLabel={words.close}
       footer={
         <>
-          <Button variant="secondary" label={words.cancel} onClick={props.onClose} />
+          <Button variant="quiet" label={words.cancel} onClick={props.onClose} />
           <Button
             label={words.sourceSave}
             pending={props.busy ?? false}

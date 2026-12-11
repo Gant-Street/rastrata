@@ -436,6 +436,22 @@ test("a bank connection that needs its owner is a need; a connection that is sim
   });
   const info = feed({ attention: [{ code: "unlinked", severity: "info", message: "x" }] });
   expect(ids(homeFacts({ bankfeed: info }))).toEqual([]);
+  // What is wrong names the step: access that is gone asks to connect again.
+  const refused = feed({
+    attention: [{ code: "credential_unusable", severity: "error", message: "x" }],
+  });
+  expect(rows(homeFacts({ bankfeed: refused }))[0]).toMatchObject({
+    text: "SimpleFIN Bridge needs you to connect again.",
+    verb: "Reconnect",
+  });
+  // A bank that wants a sign-in at the Bridge is not Rastrata's access: the settings page says which.
+  const signIn = feed({
+    attention: [{ code: "bridge_connection", severity: "error", message: "x" }],
+  });
+  expect(rows(homeFacts({ bankfeed: signIn }))[0]).toMatchObject({
+    text: "A bank needs you to sign in again at SimpleFIN Bridge.",
+    verb: "See which",
+  });
   const failedRun = feed({
     lastSync: {
       id: "r",
@@ -578,6 +594,8 @@ test("at most five rows are shown, and the rest are counted and said", () => {
   expect(needs.rows).toHaveLength(MAX_ROWS);
   expect(needs.total).toBe(6);
   expect(needs.hidden).toBe(1);
+  // What does not fit is kept, in order, so Home can open it in place.
+  expect(needs.more.map((row) => row.id)).toEqual(["tokens"]);
   // What is left out is the last in order: the deadlines.
   expect(needs.rows.map((row) => row.id)).toEqual([
     "review",

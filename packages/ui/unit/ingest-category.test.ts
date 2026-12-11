@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { setShowsAccountNumbers } from "../src/entries/display";
-import { categoryOf, effectOf, nameOfAccount } from "../src/ingest/category";
+import { categoryOf, effectOf, fromRuleOrMatch, nameOfAccount } from "../src/ingest/category";
+import { words } from "../src/ingest/words";
 import type { AccountOption, InboxItemView } from "../src/ingest/types";
 
 // The list says where a transaction goes in one phrase, from the suggestion while it waits and from the
@@ -163,4 +164,29 @@ test("an entry says what it does to each account as its balance moves, whichever
   expect(effectOf("50.00", "liability")).toBe("-50.00");
   // An account whose role is not known keeps the ledger's sign.
   expect(effectOf("-7.00", undefined)).toBe("-7.00");
+});
+
+test("Accept N takes rules and matches; a guess waits for its own row", () => {
+  const taken = [
+    { proposer: "rule:42", kind: "categorize" },
+    { proposer: "journal-match", kind: "match" },
+    { proposer: "transfer", kind: "transfer" },
+    { proposer: "duplicate", kind: "exclude" },
+    { proposer: "stripe", kind: "categorize" },
+    { proposer: "stripe", kind: "event" },
+    { proposer: "plugin:shopify", kind: "categorize" },
+    { proposer: "example.provider", kind: "event" },
+  ];
+  for (const suggestion of taken) expect(fromRuleOrMatch(suggestion)).toBe(true);
+  const guesses = [
+    { proposer: "classifier", kind: "categorize" },
+    { proposer: "starter", kind: "categorize" },
+    { proposer: "rules", kind: "categorize" },
+    { proposer: "something-new", kind: "categorize" },
+  ];
+  for (const suggestion of guesses) expect(fromRuleOrMatch(suggestion)).toBe(false);
+  // The count names only what the button takes.
+  expect(words.acceptAll(14)).toBe("Accept 14");
+  expect(words.suggestionsReady(14)).toBe("14 come from your rules or match your books.");
+  expect(words.suggestionsReady(1)).toBe("1 comes from your rules or matches your books.");
 });

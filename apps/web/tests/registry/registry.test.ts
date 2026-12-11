@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { Capabilities } from "../../src/capabilities";
 import {
   availableRoutes,
   buildHeader,
@@ -46,6 +47,24 @@ const labelled = allRoutes.filter((route) => route.nav.label !== undefined);
 const isTab = (route: AppRoute | NavRoute) =>
   route.nav.label !== undefined && route.nav.parent === undefined;
 const tabs = allRoutes.filter(isTab);
+/** Every service there can be: each thing a service can do, on or off. */
+const KNOWN: readonly (keyof Capabilities)[] = [
+  "accounts",
+  "connections",
+  "banks",
+  "billing",
+  "stripeApp",
+  "rampApp",
+  "agents",
+  "backups",
+];
+const everyService: readonly Capabilities[] = Array.from(
+  { length: 2 ** KNOWN.length },
+  (_, bits) =>
+    Object.fromEntries(
+      KNOWN.map((name, index) => [name, (bits & (1 << index)) !== 0]),
+    ) as unknown as Capabilities,
+);
 
 test("the registry is found, so these tests cannot pass by finding nothing", () => {
   expect(allRoutes.length).toBeGreaterThan(25);
@@ -95,17 +114,15 @@ describe("every route has a place in the navigation", () => {
     expect(named).toEqual([
       "Activity /changes under /reports",
       "All transactions /journal under /inbox",
-      "Bring in history /settings/history under /settings/bring-in",
       "Close the books /periods under /settings/accounting",
       "Compare with Xero /tie-out under /settings/bring-in",
       "Consolidated reports /reports/consolidated under /reports",
       "Import from Xero /xero under /settings/bring-in",
       "Money by payee /reports/payees under /reports",
-      "Move from Xero /settings/move under /settings/bring-in",
+      "Opening balances /opening under /settings/bring-in",
       "Reconcile /reconcile under /accounts",
       "Rules /rules under /inbox",
       "Schedules /schedules under /reports",
-      "Start date and opening balances /opening under /settings/bring-in",
       "Stripe payouts /accounts/stripe under /accounts",
       "Taxes /tax under /reports",
       "Things to check /gaps under /settings/bring-in",
@@ -121,6 +138,7 @@ describe("every route has a place in the navigation", () => {
       "stripeApp",
       "rampApp",
       "stripe",
+      "bankfeed",
       "agents",
       "backups",
     ];
@@ -167,14 +185,23 @@ describe("every route has a place in the navigation", () => {
     expect(wrong).toEqual([]);
   });
 
-  test("a label is a name: not empty, not padded, and used by one page only", () => {
+  test("a label is a name: not empty, not padded, and used by one page only on any service", () => {
     const labels = labelled.map((route) => route.nav.label ?? "");
     expect(labels.filter((label) => label.trim() !== label || label === "")).toEqual([]);
-    const lower = labels.map((label) => label.toLowerCase());
-    expect(lower.filter((label, index) => lower.indexOf(label) !== index)).toEqual([]);
+    // Two pages may share a name only where no service offers both: Banks and cards is the hosted bank page
+    // (`banks`) or the one that reads SimpleFIN Bridge (`bankfeed`), never the two at once.
+    const twice = new Set<string>();
+    for (const service of everyService) {
+      const lower = availableRoutes(labelled, service).map((route) =>
+        (route.nav.label ?? "").toLowerCase(),
+      );
+      for (const label of lower.filter((label, index) => lower.indexOf(label) !== index))
+        twice.add(label);
+    }
+    expect([...twice]).toEqual([]);
   });
 
-  test("the tabs of a section have their own order", () => {
+  test("the tabs of a section have their own order on any service", () => {
     for (const section of sections) {
       const orders = tabs
         .filter((route) => route.nav.section === section)
@@ -183,7 +210,12 @@ describe("every route has a place in the navigation", () => {
         orders.every((order) => Number.isInteger(order)),
         `${section}: every tab needs an integer order`,
       ).toBe(true);
-      expect(new Set(orders).size, `${section}: two tabs share an order`).toBe(orders.length);
+      for (const service of everyService) {
+        const offered = availableRoutes(tabs, service)
+          .filter((route) => route.nav.section === section)
+          .map((route) => route.nav.order);
+        expect(new Set(offered).size, `${section}: two tabs share an order`).toBe(offered.length);
+      }
     }
   });
 
@@ -306,17 +338,24 @@ describe('"+ New" and Search', () => {
 
   test("+ New lists the few things started from anywhere, and Search finds the rest by name", () => {
     const listed = buildNewActions(allNewActions).map((action) => action.label);
-    expect(listed).toEqual(["Transaction", "Journal entry", "Account"]);
+    expect(listed).toEqual(["Transaction", "Journal entry", "Account or category"]);
+    // Search lists them beside pages, so there each starts with a verb.
+    expect(
+      allNewActions
+        .filter((action) => action.searchOnly !== true)
+        .sort((left, right) => left.order - right.order)
+        .map((action) => action.searchLabel ?? action.label),
+    ).toEqual(["New transaction", "New journal entry", "New account or category"]);
     const searchOnly = allNewActions
       .filter((action) => action.searchOnly === true)
       .map((action) => action.label)
       .sort();
     expect(searchOnly).toEqual([
-      "Bank rule",
-      "Import statement",
+      "Import a statement",
+      "New bank rule",
+      "New schedule",
       "Receive money",
       "Reconcile an account",
-      "Schedule",
       "Spend money",
       "Transfer",
     ]);
@@ -409,9 +448,17 @@ describe("the map is the plan's map", () => {
       "Backups and export /settings/backups",
       "Import /settings/bring-in",
       "Agents /settings/agent",
-      "Connections /settings/connections",
+      "Banks and cards /settings/bankfeed",
+      "Stripe /settings/stripe",
       "Plugins /settings/plugins",
     ]);
+    // Under Connections, the same names as the hosted service's (the change of 2026-12-11 to the map): Banks and
+    // cards and Stripe, then Plugins where the hosted service has Ramp.
+    expect(
+      tabRoutes(installed, "settings")
+        .filter((route) => route.nav.group === "Connections")
+        .map((route) => route.nav.label),
+    ).toEqual(["Banks and cards", "Stripe", "Plugins"]);
     // A hosted service with accounts and many books: the people are listed, and no connection and no agent is offered.
     const hosted = availableRoutes(navRoutes, {
       accounts: true,
@@ -459,7 +506,8 @@ describe("the map is the plan's map", () => {
         .filter((route) => route.nav.parent === parent)
         .map(pathOf)
         .sort();
-    expect(under("/settings/connections")).toEqual(["/settings/bankfeed", "/settings/stripe"]);
+    // The old address of the page that held the bank and Stripe cards opens Banks and cards.
+    expect(under("/settings/bankfeed")).toEqual(["/settings/connections"]);
     expect(under("/settings")).toEqual(["/settings/workspace"]);
     expect(under("/settings/accounting")).toEqual(["/periods"]);
     expect(under("/settings/bring-in")).toEqual([

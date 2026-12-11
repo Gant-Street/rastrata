@@ -136,7 +136,7 @@ export const words = {
   check: "Check",
   testRestore: "Test restore",
   verifyRow: (when: string) => `Check the backup made ${when}`,
-  drillRow: (when: string) => `Test a restore of the backup made ${when}`,
+  drillRow: (when: string) => `Test restore of the backup made ${when}`,
   unrecordedTitle: "Files in the backup folder that are not backups",
   unrecordedBody:
     "Rastrata will not use or restore these. Leave them alone or remove them yourself.",

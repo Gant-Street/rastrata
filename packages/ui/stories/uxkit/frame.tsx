@@ -34,6 +34,3 @@ export function Frame(props: { children: JSX.Element; width?: string; label?: st
     </UiProvider>
   );
 }
-
-/** A 64-character hex string, the shape of a fingerprint or a population hash. */
-export const FINGERPRINT = "61e985c0f2b94d3a7e18a5c46d09b3f7a2e4cc1d8b50e7f9a3d62c8b1f04e7a9";

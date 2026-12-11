@@ -23,7 +23,7 @@ import {
   type DeleteAccountState,
   sameAddress,
 } from "./delete-account-controller";
-import type { GateController, GateState } from "./gate-controller";
+import { type GateController, type GateState, PROBLEM_TITLES } from "./gate-controller";
 import type { PasskeysController, PasskeysState } from "./passkeys-controller";
 
 /** A role in a person's words. */
@@ -64,10 +64,15 @@ const dayOf = (instant: string | undefined): string =>
  * the application's code is not sent to someone who is not in. */
 export function GateScreen(props: {
   readonly controller: GateController;
+  /** Open on the account's own page once the person is in (the account menu's Account), not on the list of businesses. */
+  readonly account?: boolean;
   /** How the bot check is shown; a test replaces it. */
   readonly mount?: typeof mountCaptcha;
 }) {
   const [state, setState] = createSignal<GateState>(props.controller.state);
+  // The account's page over the list of businesses: kept here, above the steps, so that the list read again (a
+  // business being prepared, a refusal to show) leaves the person where they are.
+  const [accountOpen, setAccountOpen] = createSignal(props.account ?? false);
   const [pending, setPending] = createSignal(false);
   const [heading, setHeading] = createSignal<HTMLElement | undefined>();
   const unsubscribe = props.controller.subscribe(setState);
@@ -79,15 +84,24 @@ export function GateScreen(props: {
   });
 
   // Each step of the page begins by saying where it is: focus goes to its heading, which a screen reader reads,
-  // and the browser tab title tracks whether the person is signing in or choosing a workspace.
+  // and the browser tab title tracks whether the person is signing in or choosing a workspace. The one exception
+  // is the page as it first opens on the plain sign-in: the cursor is in the email field, as on Stripe's and
+  // Notion's, so a person types at once and the browser can offer a passkey there.
+  let shownBefore = false;
   createEffect(
     on(
       () => state().step,
       (step) => {
+        const firstOpen = !shownBefore;
+        if (step !== "loading") shownBefore = true;
+        // Signed out (of every browser, say): whoever signs in next starts from the list.
+        if (step !== "loading" && step !== "workspaces") setAccountOpen(false);
         const current = state();
         const title =
           step === "workspaces"
-            ? "Businesses — Rastrata"
+            ? accountOpen()
+              ? "Account — Rastrata"
+              : "Businesses — Rastrata"
             : step === "invitation"
               ? "Invitation — Rastrata"
               : step === "oauth" && current.step === "oauth"
@@ -96,7 +110,13 @@ export function GateScreen(props: {
                   ? "Opening business — Rastrata"
                   : "Sign in — Rastrata";
         if (typeof document !== "undefined") document.title = title;
-        queueMicrotask(() => heading()?.focus());
+        const plainSignIn = firstOpen && current.step === "email" && !current.invitation;
+        queueMicrotask(() => {
+          const field = plainSignIn
+            ? document.querySelector<HTMLInputElement>('.gate-form input[name="email"]')
+            : null;
+          (field ?? heading())?.focus();
+        });
       },
     ),
   );
@@ -182,6 +202,12 @@ export function GateScreen(props: {
                         state={workspaces}
                         pending={pending()}
                         heading={setHeading}
+                        account={accountOpen()}
+                        onAccount={(open) => {
+                          setAccountOpen(open);
+                          if (typeof document !== "undefined")
+                            document.title = open ? "Account — Rastrata" : "Businesses — Rastrata";
+                        }}
                         deletion={deletion}
                         passkeys={passkeys}
                         onOpen={(id) => props.controller.open(id)}
@@ -253,7 +279,7 @@ export function GateScreen(props: {
                   {(problem) => (
                     <section aria-labelledby="gate-title" class="gate-form">
                       <h1 id="gate-title" tabindex="-1" ref={setHeading}>
-                        We could not go on
+                        {problem.title ?? PROBLEM_TITLES.fallback}
                       </h1>
                       <Notice tone="problem" role="alert" title={problem.message} />
                       <Show when={problem.retry}>
@@ -550,6 +576,9 @@ function WorkspacesStep(props: {
   readonly state: Extract<GateState, { step: "workspaces" }>;
   readonly pending: boolean;
   readonly heading: (element: HTMLElement) => void;
+  /** The account's own page is open over the list. */
+  readonly account: boolean;
+  readonly onAccount: (open: boolean) => void;
   readonly deletion: DeleteAccountController;
   readonly passkeys: PasskeysController;
   readonly onOpen: (id: string) => void;
@@ -559,8 +588,8 @@ function WorkspacesStep(props: {
   readonly onEverywhere: () => void;
 }) {
   const none = () => props.state.workspaces.length === 0;
-  // The account's own settings are a page of their own, reached from the foot of the card, as most services do it.
-  const [account, setAccount] = createSignal(false);
+  // The account's own settings are a page of their own, reached from the foot of the card and from the application's
+  // account menu, as most services do it.
   // Going to a page or back moves focus to its heading, as each step of the card does.
   const heading = (element: HTMLElement) => {
     props.heading(element);
@@ -568,7 +597,7 @@ function WorkspacesStep(props: {
   };
   return (
     <Show
-      when={!account()}
+      when={!props.account}
       fallback={
         <AccountView
           state={props.state}
@@ -576,7 +605,7 @@ function WorkspacesStep(props: {
           deletion={props.deletion}
           passkeys={props.passkeys}
           onEverywhere={props.onEverywhere}
-          onBack={() => setAccount(false)}
+          onBack={() => props.onAccount(false)}
         />
       }
     >
@@ -677,7 +706,12 @@ function WorkspacesStep(props: {
         <div class="gate-foot">
           <span class="gate-foot-who">{props.state.person.email}</span>
           <span class="gate-foot-links">
-            <Button variant="quiet" size="sm" label="Account" onClick={() => setAccount(true)} />
+            <Button
+              variant="quiet"
+              size="sm"
+              label="Account"
+              onClick={() => props.onAccount(true)}
+            />
             <Button variant="quiet" size="sm" label="Sign out" onClick={props.onOther} />
           </span>
         </div>

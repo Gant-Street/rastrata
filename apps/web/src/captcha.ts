@@ -6,6 +6,10 @@ interface TurnstileApi {
     options: {
       sitekey: string;
       theme?: "auto" | "light" | "dark";
+      /** "interaction-only": drawn only when Cloudflare needs a click from the person; otherwise nothing shows. */
+      appearance?: "always" | "execute" | "interaction-only";
+      /** "flexible": as wide as the form, when it is drawn. */
+      size?: "normal" | "flexible" | "compact";
       callback: (token: string) => void;
       "expired-callback": () => void;
       "error-callback": () => void;
@@ -60,6 +64,10 @@ export async function mountCaptcha(
   const id = api.render(container, {
     sitekey: siteKey,
     theme: "auto",
+    // The sign-in is a heading, the email field and Continue (the founder's): the check shows only when it needs
+    // the person, and then as wide as the field.
+    appearance: "interaction-only",
+    size: "flexible",
     callback: (made) => {
       token = made;
       changed();

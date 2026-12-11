@@ -129,9 +129,7 @@ export function createDraft(id: string, initial?: Reconciliation) {
             mine &&
             (progress.difference !== mine.difference || progress.selectedCount !== selected().size)
           ) {
-            setNotice(
-              `The service reports a difference of ${progress.difference} and this screen ${mine.difference}. The reconciliation was reloaded from the service.`,
-            );
+            setNotice(words.differenceMismatch);
             await load();
           }
         }

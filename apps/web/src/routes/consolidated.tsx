@@ -71,6 +71,25 @@ function buildConsolidatedCsv(
 
   if (statement === "profitLoss") {
     pushSection(report.profitLoss.income);
+    // Cost of goods sold and the gross profit it leaves, when a business has some in the dates.
+    const costOfGoods = report.profitLoss.costOfGoodsSold;
+    if (costOfGoods) {
+      pushSection(costOfGoods);
+      lines.push(
+        [
+          "",
+          "Gross profit",
+          ...(report.profitLoss.grossProfitByEntity ?? []).map((c) => c.amount),
+          report.profitLoss.grossProfitElimination ?? "0.00",
+          report.profitLoss.grossProfitConsolidated ?? "0.00",
+        ]
+          .map(csvEscape)
+          .join(","),
+      );
+    }
+    // The gains, after the gross profit, when the statement sets them apart from income.
+    const gains = report.profitLoss.gains;
+    if (gains) pushSection(gains);
     pushSection(report.profitLoss.expenses);
     lines.push(
       [

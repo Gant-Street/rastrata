@@ -24,6 +24,7 @@ import type {
 } from "../../client-contracts.gen.ts";
 import { ApplicationError } from "../../errors.ts";
 import { checkProposal, type StoredProposal } from "../../ingest/proposals.ts";
+import { isRuleOrMatch, ruleOrMatchSql } from "../../ingest/suggested-by.ts";
 import { sanitizeMultilineText, sanitizeText } from "../../ingest/text.ts";
 import type { IngestLine, ProposedLeg } from "../../ingest-types.ts";
 import { formatMoney, parseMoney } from "../../money.ts";
@@ -36,7 +37,14 @@ import { type ChartAccount, chartOf, postingProblem } from "./ledger-view.ts";
 import { matchIndexFor } from "./match-index.ts";
 import { applyCutover, releaseCutover } from "./port.ts";
 import { ensureProposals, invalidateNeighbours } from "./proposing.ts";
-import { type Eligibility, failed, report, resolveSelection, skipped } from "./selection.ts";
+import {
+  type Eligibility,
+  failed,
+  type Resolved,
+  report,
+  resolveSelection,
+  skipped,
+} from "./selection.ts";
 import { syncCovered } from "./covers.ts";
 import {
   type ItemRow,
@@ -476,6 +484,26 @@ const likeEscape = (value: string): string => value.replace(/[\\%_]/g, "\\$&");
 const proposerMatches = (name: string, wanted: string): boolean =>
   name === wanted || name.startsWith(`${wanted}:`);
 
+const GUESS_WAITS =
+  "Its suggestion is a guess (learned from history, or what the merchant usually is), not a rule or a match, so it waits for a person. Accept it by its item id, or send includeGuesses: true once the owner says to take guesses.";
+
+/** The lines an accept by filter left for a person because what it would take is a guess: each as a
+ * skipped result, as many as a report may name. */
+function guessesLeft(settled: Resolved["settled"]): InboxActionResult[] {
+  const results = settled.rows.map((row) => skipped(row, "guess", GUESS_WAITS));
+  const unnamed = settled.count - results.length;
+  const last = results.at(-1);
+  if (unnamed > 0 && last)
+    results[results.length - 1] = {
+      ...last,
+      message: sanitizeText(
+        `${unnamed} more lines whose suggestion is a guess were left too and are not listed. ${last.message ?? ""}`,
+        500,
+      ),
+    };
+  return results;
+}
+
 export async function acceptItems(
   service: ApplicationService,
   input: InboxAcceptInput,
@@ -493,17 +521,31 @@ export async function acceptItems(
   const ctx = await actionContext(service, principal, { journals: true });
   return service.retainRequest(operationId, "inbox.accept", input, () => {
     const minimum = input.minConfidence ?? 0;
-    const constraint =
-      input.proposer !== undefined ? "AND (q.proposer = ? OR q.proposer LIKE ? ESCAPE '\\')" : "";
+    // A line named by id is a person's (or an agent's) choice; a filter takes guesses only when told.
+    const takesGuesses = input.includeGuesses === true || input.itemIds !== undefined;
+    // A suggestion this call may take: at least the confidence, from the proposer asked for.
+    const fits = (q: string) =>
+      `${q}.item_id = i.id AND ${q}.confidence >= ?${
+        input.proposer !== undefined
+          ? ` AND (${q}.proposer = ? OR ${q}.proposer LIKE ? ESCAPE '\\')`
+          : ""
+      }`;
+    const fitting = [
+      minimum,
+      ...(input.proposer !== undefined ? [input.proposer, `${likeEscape(input.proposer)}:%`] : []),
+    ];
     const eligible: Eligibility = {
       statuses: ["proposed"],
-      sql: `EXISTS (SELECT 1 FROM app_ingest_proposals q WHERE q.item_id = i.id AND q.confidence >= ? ${constraint})`,
-      bindings: [
-        minimum,
-        ...(input.proposer !== undefined
-          ? [input.proposer, `${likeEscape(input.proposer)}:%`]
-          : []),
-      ],
+      sql: `EXISTS (SELECT 1 FROM app_ingest_proposals q WHERE ${fits("q")})`,
+      bindings: fitting,
+      // The suggestion it would take, the first that fits, is a guess: left for a person and said so,
+      // not counted as left to do.
+      ...(takesGuesses
+        ? {}
+        : {
+            settled: `EXISTS (SELECT 1 FROM app_ingest_proposals q WHERE ${fits("q")} AND NOT ${ruleOrMatchSql("q")} AND NOT EXISTS (SELECT 1 FROM app_ingest_proposals q2 WHERE ${fits("q2")} AND q2.rank < q.rank))`,
+            settledBindings: [...fitting, ...fitting],
+          }),
     };
     const resolved = resolveSelection(ctx.store, input, eligible, DRAFT_LIMIT, DRAFT_LIMIT_MAX);
     // A line that is waiting but has nothing suggested is not in the wrong state: say what to do.
@@ -551,6 +593,10 @@ export async function acceptItems(
         );
         continue;
       }
+      if (!takesGuesses && !isRuleOrMatch(chosen)) {
+        results.push(skipped(row, "guess", GUESS_WAITS));
+        continue;
+      }
       // A suggestion that would make a new entry is not taken for a line the Inbox has found an
       // entry for, however it was chosen (by proposer, by confidence or by name): only a person
       // saying so on purpose (allowDuplicate) books the payment a second time.
@@ -564,6 +610,7 @@ export async function acceptItems(
       }
       results.push(guarded(row, () => acceptOne(ctx, row, chosen)));
     }
+    results.push(...guessesLeft(resolved.settled));
     return report(results, resolved.remaining);
   });
 }

@@ -3,6 +3,7 @@ import type { CutoverChecklist, OpeningReview } from "@rastrata/application/clie
 import {
   type ChartRow,
   type SectionText,
+  amountProblemOf,
   balancesInput,
   cardSummary,
   checklistView,
@@ -43,7 +44,15 @@ const TEXT: SectionText = {
   profitLoss: "Income and expenses",
   profitLossHint: "Optional.",
   amountProblem: "Not an amount.",
+  decimalsProblem: "Too many decimals.",
 };
+
+test("an amount that does not read says why in one short line: too many decimals, or not a number", () => {
+  expect(amountProblemOf("523.105", TEXT)).toBe("Too many decimals.");
+  expect(amountProblemOf("(1,234.567)", TEXT)).toBe("Too many decimals.");
+  expect(amountProblemOf("25oo.25", TEXT)).toBe("Not an amount.");
+  expect(amountProblemOf("twelve", TEXT)).toBe("Not an amount.");
+});
 
 test("a typed amount is read exactly, in the forms a person writes it, and never rounded", () => {
   const cents = (text: string) => {

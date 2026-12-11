@@ -115,14 +115,16 @@ export const NothingNewSinceYouLooked: Story = {
   ),
 };
 
-/** A person who may not read who has access sees the list without that part, and is told so above the
- * list. They cannot say they have looked: what they did not see would never be shown to anyone. */
+/** A part of the list that could not be read is said above the list, with the service's reason. Nobody can
+ * say they have looked: what was not read would never be shown to anyone. */
 export const APartCouldNotBeRead: Story = {
   render: () => (
     <Frame>
       <Screen
         list={listOf({
-          ...accountantsView,
+          unread: {
+            access: "Agent keys could not be read. The people in the book could not be read.",
+          },
           changes: recent.filter((item) => item.kind !== "access.granted"),
         })}
       />
@@ -155,7 +157,7 @@ export const StartsAfterWhatWasNotLookedAt: Story = {
       <Screen
         list={listOf({
           changes: recent.slice(0, 3),
-          since: "the last time a period was closed (Apr 1, 2026)",
+          since: "last period close (Apr 1, 2026)",
           lastReview: { ...lookedAtMarch, upToRevision: "30", upToAt: "2026-03-25T18:00:00.000Z" },
           window: { sinceRevision: "46", sinceAt: "2026-04-01T17:20:00.000Z" },
         })}
@@ -181,7 +183,7 @@ export const NoChangeMatches: Story = {
   render: () => (
     <Frame>
       <Screen
-        list={listOf({ changes: [], actors: [], since: "the start of the book" })}
+        list={listOf({ changes: [], actors: [], since: "start of the books" })}
         state={{ since: "all", text: "nothing like this" }}
       />
     </Frame>
@@ -209,7 +211,7 @@ export const StartingOnADate: Story = {
 export const LongAndHostileText: Story = {
   render: () => (
     <Frame>
-      <Screen list={listOf({ changes: hostile, since: "the start of the book" })} />
+      <Screen list={listOf({ changes: hostile, since: "start of the books" })} />
     </Frame>
   ),
 };

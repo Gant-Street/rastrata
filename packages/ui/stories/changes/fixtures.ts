@@ -225,6 +225,7 @@ export const sourcesRead: readonly SourceView[] = [
 export function sourcesFor(
   changes: readonly ChangeView[],
   unread: Readonly<Record<string, string>> = {},
+  withheld: Readonly<Record<string, string>> = {},
 ): readonly SourceView[] {
   const of = (kinds: readonly string[]) =>
     changes.filter((item) => kinds.some((kind) => item.kind.startsWith(kind))).length;
@@ -247,6 +248,7 @@ export function sourcesFor(
       ...source,
       read: reason === undefined,
       reason: reason ?? null,
+      withheld: withheld[source.name] ?? null,
       changes: reason === undefined ? (mine[source.name] ?? 0) : 0,
     };
   });
@@ -266,6 +268,8 @@ export interface ListOptions {
   readonly since?: string;
   readonly lastReview?: ChangeListView["lastReview"];
   readonly unread?: Readonly<Record<string, string>>;
+  /** What a source left out for this sign-in, by source. */
+  readonly withheld?: Readonly<Record<string, string>>;
   readonly window?: Partial<ChangeListView["window"]>;
   readonly actors?: readonly MakerCountView[];
   readonly attribution?: ChangeListView["attribution"];
@@ -281,7 +285,8 @@ export function listOf(options: ListOptions = {}): ChangeListView {
     revision: "46",
     asOf: "2026-04-02T15:25:00.000Z",
     window: {
-      since: options.since ?? "the start of the book (nothing has been marked as looked at yet)",
+      // The service's own words for where the list starts (`changes.list`).
+      since: options.since ?? "start of the books",
       sinceRevision: "0",
       sinceAt: null,
       until: null,
@@ -292,7 +297,7 @@ export function listOf(options: ListOptions = {}): ChangeListView {
     pageSize: 25,
     changes,
     actors: options.actors ?? countMakers(changes),
-    sources: sourcesFor(options.beforeChoices ?? changes, options.unread),
+    sources: sourcesFor(options.beforeChoices ?? changes, options.unread, options.withheld),
     notCovered: NOT_COVERED,
     attribution:
       options.attribution === undefined
@@ -315,7 +320,7 @@ export const lookedAtMarch: NonNullable<ChangeListView["lastReview"]> = {
 /** Since the owner last looked: what the agent and an accountant did after. */
 export const sinceTheLook: ChangeListView = listOf({
   changes: recent.slice(0, 4),
-  since: "the last time the changes were marked as looked at (Apr 1, 2026)",
+  since: "last review (Apr 1, 2026)",
   lastReview: lookedAtMarch,
   window: { sinceRevision: "45", sinceAt: lookedAtMarch.upToAt },
 });
@@ -323,7 +328,7 @@ export const sinceTheLook: ChangeListView = listOf({
 /** Nothing happened since the owner looked. */
 export const nothingNew: ChangeListView = listOf({
   changes: [],
-  since: "the last time the changes were marked as looked at (Apr 2, 2026)",
+  since: "last review (Apr 2, 2026)",
   lastReview: {
     ...lookedAtMarch,
     at: "2026-04-02T15:20:00.000Z",
@@ -334,12 +339,11 @@ export const nothingNew: ChangeListView = listOf({
 });
 
 /** The whole book, as an accountant who may not read who has access sees it. */
+/** What an accountant is given: who has access is read (the people in the books), and changes to agent keys
+ * are left out with the service's one line about it. */
 export const accountantsView: ListOptions = {
   caller: ACCOUNTANT,
-  unread: {
-    access:
-      "This sign-in may not read it: only the owner may manage who has access, so the agents and people added to the book are not listed.",
-  },
+  withheld: { access: "Changes to agent keys are shown to the owner." },
 };
 
 const HOSTILE_LONG = `PAYMENT REF ${"X7Q2-".repeat(40)} FOR INVOICE 2026-03-14 AMOUNT 1500.00 PLEASE REMIT`;

@@ -269,6 +269,7 @@ const base: OpeningScreenProps = {
     onToggle: noop,
   },
   balances: {
+    currency: "USD",
     sections: sections(),
     entered: { debit: "0.00", credit: "0.00" },
     totals: { debit: "0.00", credit: "0.00" },

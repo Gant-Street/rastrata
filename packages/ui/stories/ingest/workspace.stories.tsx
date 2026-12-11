@@ -5,6 +5,7 @@ import {
   type AccountChoiceItem,
   emptyInboxFilters,
   failureSummary,
+  fromRuleOrMatch,
   type InboxActionNote,
   type InboxActions,
   type InboxCountsView,
@@ -35,6 +36,15 @@ import {
   stripeAccountChoices,
 } from "./fixtures";
 import { createNewAccountDemo } from "./new-account-demo";
+
+/** A calendar-year book, today in late November, for the periods of the date filter. */
+const CALENDAR = {
+  years: [
+    { startsOn: "2025-01-01", endsOn: "2025-12-31" },
+    { startsOn: "2026-01-01", endsOn: "2026-12-31" },
+  ],
+  today: "2026-11-20",
+};
 
 type Scenario = {
   items?: InboxItemView[];
@@ -120,6 +130,8 @@ function Harness(props: Scenario) {
               : ["excluded"];
     const text = filters().text.trim().toLowerCase();
     const cover = filters().coveredBy;
+    const { direction, minAmount, maxAmount, suggestion, from, to } = filters();
+    const size = (amount: string) => Number(amount.replace("-", ""));
     return all().filter(
       (row) =>
         (!status || status.includes(row.status)) &&
@@ -130,7 +142,13 @@ function Harness(props: Scenario) {
         (!filters().account ||
           row.ledgerAccountId === filters().account ||
           (filters().account === "provider:stripe" && row.line.provider === "stripe")) &&
-        (!text || `${row.line.description} ${row.line.amount}`.toLowerCase().includes(text)),
+        (!text || `${row.line.description} ${row.line.amount}`.toLowerCase().includes(text)) &&
+        (!direction || row.line.amount.startsWith("-") === (direction === "out")) &&
+        (!minAmount || size(row.line.amount) >= Number(minAmount)) &&
+        (!maxAmount || size(row.line.amount) <= Number(maxAmount)) &&
+        (!suggestion || Boolean(row.suggestion) === (suggestion === "suggested")) &&
+        (!from || row.line.date >= from) &&
+        (!to || row.line.date <= to),
     );
   });
   const size = props.pageSize ?? 50;
@@ -198,11 +216,13 @@ function Harness(props: Scenario) {
           counts={props.counts ?? counts()}
           tab={tab()}
           onTab={(next) => {
+            if (next !== "review") setFilters({ ...filters(), suggestion: "" });
             setTab(next);
             setPage(1);
           }}
           filters={filters()}
           onFilters={(patch) => setFilters({ ...filters(), ...patch })}
+          calendar={CALENDAR}
           accountChoices={props.accountChoices ?? accountChoices}
           sources={props.withSources === false ? [] : sources}
           accounts={demo.accounts()}
@@ -212,7 +232,10 @@ function Harness(props: Scenario) {
           items={pageItems()}
           pending={props.pending}
           matching={matching()}
-          suggestions={props.suggestions ?? view().filter((row) => row.suggestion).length}
+          suggestions={
+            props.suggestions ??
+            view().filter((row) => row.suggestion && fromRuleOrMatch(row.suggestion)).length
+          }
           mode={props.mode ?? "post"}
           page={page()}
           pageSize={size}
@@ -364,6 +387,16 @@ export const EmptyInbox: Story = {
 };
 
 export const Searching: Story = { args: { filters: { text: "github" } } };
+
+/** Filter open with money out from 50.00 and what needs a category: the dates are one field with ready-made
+ * periods, as on All transactions. */
+export const NarrowedByAmountAndCategory: Story = {
+  args: { filters: { direction: "out", minAmount: "50.00", suggestion: "needs" } },
+  play: async ({ canvasElement }) => {
+    const button = canvasElement.querySelector<HTMLButtonElement>(".rt-filter-button");
+    button?.click();
+  },
+};
 export const NoMatches: Story = {
   args: { filters: { text: "nothing like this" }, detail: "none" },
 };

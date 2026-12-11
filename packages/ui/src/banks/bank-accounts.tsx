@@ -26,6 +26,8 @@ export interface BankAccountLine {
   readonly review: { readonly count: number; readonly href: string } | null;
   /** What the books hold in it, a decimal; null when there is nothing to say yet. */
   readonly balance: string | null;
+  /** What the bank says it holds now, when that differs from the books, with who says it ("Bank says"). */
+  readonly reported?: { readonly label: string; readonly amount: string } | null | undefined;
   /** Where it goes, asked only when the books already hold an account this could be. The answer the evidence gives is
    * chosen already (`suggested`); with none, nothing is. */
   readonly choose?: BankAccountChoice | undefined;
@@ -51,6 +53,8 @@ export interface BankGroup {
   readonly institution: string;
   /** When it last brought anything, in words ("Updated today 9:41 AM"); null before the first. */
   readonly dateline: string | null;
+  /** Something about the bank that is not the person's to do (an owner has to sign in to it again), said in grey. */
+  readonly note?: string | undefined;
   /** What needs the person at this bank (it wants them to sign in again), with its one action. */
   readonly attention?:
     | {
@@ -178,6 +182,9 @@ export function BankBlock(props: {
               </p>
             )}
           </Show>
+          <Show when={!props.group.attention && props.group.note}>
+            <p class="rt-bankacct-quiet">{props.group.note}</p>
+          </Show>
         </div>
         <Show when={props.group.dateline}>
           <span class="rt-bankacct-dateline">{props.group.dateline}</span>
@@ -276,6 +283,13 @@ export function BankBlock(props: {
                       <div class="rt-bankacct-balance">
                         <Show when={account.balance}>
                           {(balance) => <Money value={balance()} />}
+                        </Show>
+                        <Show when={account.reported}>
+                          {(reported) => (
+                            <span class="rt-bankacct-said">
+                              {reported().label} <Money value={reported().amount} />
+                            </span>
+                          )}
                         </Show>
                       </div>
                     </>

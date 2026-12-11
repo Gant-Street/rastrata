@@ -120,7 +120,7 @@ test("a fresh local book is created through the browser and remains after reload
     await expect(page.getByRole("button", { name: "Check status" })).toHaveCount(0);
   };
   await loseReply("book.setup", () =>
-    page.getByRole("button", { name: "Create book", exact: true }).first().click(),
+    page.getByRole("button", { name: "Set up my books", exact: true }).first().click(),
   );
   await expect(page.locator(".app-book-name")).toHaveText("Example Co");
   // The bank account this flow posts to: a template carries none, so it is added on the chart, as a person adds their own.
@@ -391,9 +391,10 @@ test("a fresh local book is created through the browser and remains after reload
   await loseReply("periods.prepare", () =>
     page.getByRole("button", { name: "Review change" }).click(),
   );
-  await expect(page.getByRole("button", { name: "Save period change" })).toBeEnabled();
+  const review = page.getByRole("region", { name: "Change review" });
+  await expect(review.getByRole("button", { name: "Reopen January 2026" })).toBeEnabled();
   await loseReply("operations.commit", () =>
-    page.getByRole("button", { name: "Save period change" }).click(),
+    review.getByRole("button", { name: "Reopen January 2026" }).click(),
   );
   await expect(
     page.getByRole("status").filter({ hasText: "January 2026 is open again." }),

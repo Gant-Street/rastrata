@@ -140,6 +140,11 @@ export const rulesSource: SourceReader = {
             const at = asInstant(revision.madeAt);
             if (at === null) continue;
             const change = describeChange(rule.name, revision.changed);
+            // A change Rastrata made itself (a migration) says why in its note.
+            const how =
+              revision.madeBy.kind === "service" && revision.note
+                ? sanitizeText(revision.note, 240)
+                : change.how;
             found.push(
               candidate(
                 at,
@@ -148,7 +153,7 @@ export const rulesSource: SourceReader = {
                 ruleActor(revision.madeBy),
                 rule.id,
                 change.summary,
-                change.how,
+                how,
               ),
             );
           }

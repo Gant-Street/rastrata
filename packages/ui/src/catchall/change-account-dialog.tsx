@@ -105,11 +105,14 @@ export function ChangeAccountDialog(props: ChangeAccountDialogProps): JSX.Elemen
           </Show>
         }
       >
-        <Button
-          label={going().length > 0 ? w.plan.confirm(going().length) : w.plan.confirmNone}
-          disabled={going().length === 0 || props.uncertain === true}
-          onClick={props.onConfirm}
-        />
+        {/* A plan in which nothing can move has no main button: Back and Cancel are what is left to do. */}
+        <Show when={going().length > 0}>
+          <Button
+            label={w.plan.confirm(going().length)}
+            disabled={props.uncertain === true}
+            onClick={props.onConfirm}
+          />
+        </Show>
       </Show>
     </>
   );
@@ -140,7 +143,7 @@ export function ChangeAccountDialog(props: ChangeAccountDialogProps): JSX.Elemen
       footer={footer()}
     >
       <Show when={choosing()}>
-        <p>{w.intro}</p>
+        <p>{w.intro(props.count)}</p>
         <p class="rt-hint">{w.how}</p>
         <Show when={props.capped}>
           {(capped) => (
@@ -166,22 +169,11 @@ export function ChangeAccountDialog(props: ChangeAccountDialogProps): JSX.Elemen
             onChange={props.onAccount}
             onCreate={props.onCreateAccount}
             state={props.accountsState}
+            onRetry={props.onRetryAccounts}
             required
             disabled={planning()}
-            error={
-              props.accountsState === "error" ? w.accountsFailed : (props.accountError ?? undefined)
-            }
+            error={props.accountError ?? undefined}
           />
-          <Show when={props.accountsState === "error" && props.onRetryAccounts}>
-            <div>
-              <Button
-                variant="secondary"
-                size="sm"
-                label={w.accountsRetry}
-                onClick={() => props.onRetryAccounts?.()}
-              />
-            </div>
-          </Show>
           <TextField
             label={w.reasonLabel}
             hint={w.reasonHint}
@@ -233,7 +225,7 @@ export function ChangeAccountDialog(props: ChangeAccountDialogProps): JSX.Elemen
             tone="problem"
             role="alert"
           >
-            <p>{formatFiguresInText(message())}</p>
+            <p>{formatFiguresInText(withoutTitle(message()))}</p>
           </Notice>
         )}
       </Show>
@@ -253,6 +245,18 @@ export function ChangeAccountDialog(props: ChangeAccountDialogProps): JSX.Elemen
     </Dialog>
   );
 }
+
+/** The body of a notice whose title already says that nothing was changed, without that sentence again. */
+const withoutTitle = (message: string): string => {
+  const rest = message.replace(/\s*Nothing (?:was|has been) changed\.\s*/g, " ").trim();
+  return rest === "" ? message : rest;
+};
+
+/** The transactions that will not move come first, so their reasons are read before the ones that will. */
+const notMovedFirst = (rows: readonly MoveRow[]): readonly MoveRow[] => [
+  ...rows.filter((row) => row.outcome !== "would_apply"),
+  ...rows.filter((row) => row.outcome === "would_apply"),
+];
 
 /** What will happen to one transaction: it moves, or it stays and why. */
 function Result(props: { row: MoveRow }): JSX.Element {
@@ -312,7 +316,7 @@ function PlanTable(props: { rows: readonly MoveRow[] }): JSX.Element {
           </tr>
         </thead>
         <tbody>
-          <For each={props.rows}>
+          <For each={notMovedFirst(props.rows)}>
             {(row) => (
               <tr data-outcome={row.outcome}>
                 <td class="rt-change-date">

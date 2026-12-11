@@ -36,7 +36,7 @@ export const helpPages: readonly HelpPage[] = [
   { path: "/settings/ramp", topic: "connect-ramp" },
   { path: "/settings/bankfeed", topic: "connect-your-bank" },
   { path: "/settings/banks", topic: "connect-your-bank" },
-  // The list of an installed copy's connections has no how-to of its own: each connection's page has.
+  // The old address of an installed copy's connections only sends a person on to Banks and cards.
   { path: "/settings/connections", topic: null },
   // Reports
   { path: "/reports", topic: "read-financial-statements" },

@@ -329,13 +329,13 @@ test("a linked bank feed is connected, with when it last read", () => {
   });
 });
 
-test("a feed with an error, or one whose credential is gone, needs attention", () => {
-  expect(
-    buildBanking({ ...demo(), feed: feed({ lastError: true }) }).tiles[0]?.connection?.state,
-  ).toBe("attention");
-  expect(
-    buildBanking({ ...demo(), feed: feed({ connected: false }) }).tiles[0]?.connection?.state,
-  ).toBe("attention");
+test("a feed with an error, or one whose credential is gone, needs attention and says why", () => {
+  const failed = buildBanking({ ...demo(), feed: feed({ lastError: true }) }).tiles[0]?.connection;
+  expect(failed?.state).toBe("attention");
+  expect(failed?.problem).toBe("The last sync from your bank did not finish.");
+  const gone = buildBanking({ ...demo(), feed: feed({ connected: false }) }).tiles[0]?.connection;
+  expect(gone?.state).toBe("attention");
+  expect(gone?.problem).toBe("Reconnect your bank to keep this account up to date.");
 });
 
 test("an account with no feed says nothing about one, and a feed that could not be read says nothing either", () => {

@@ -19,7 +19,18 @@
 }
 
 .rt-cons-code {
-  margin-inline-end: 0.5rem;
+  margin-inline-end: 0.25rem;
+}
+
+/* An elimination's side: the business on one line, its account muted under it. */
+.rt-cons-side,
+.rt-cons-side-account {
+  display: block;
+}
+
+.rt-cons-side-account {
+  color: var(--rt-muted);
+  font-size: 0.875rem;
 }
 
 .rt-cons-table thead th.rt-cons-col-total,

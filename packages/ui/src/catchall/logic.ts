@@ -34,6 +34,7 @@ export function closeNotes(view: ChecklistView, links: NoteLinks): CloseNote[] {
         id,
         state: "not_checked",
         accountName: account,
+        role: note.account.role,
         title: w.notCheckedTitle(account),
         text: w.notChecked(account, label),
         largest: [],
@@ -46,6 +47,7 @@ export function closeNotes(view: ChecklistView, links: NoteLinks): CloseNote[] {
       id,
       state: "found",
       accountName: account,
+      role: note.account.role,
       title: w.holdsTitle(account),
       text:
         note.amount !== undefined && note.transactions !== undefined

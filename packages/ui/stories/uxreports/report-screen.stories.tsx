@@ -29,6 +29,7 @@ import {
   cashFlow,
   coreReports,
   generalLedger,
+  goodsAccounts,
   hostileNames,
   hrefs,
   manyAccounts,
@@ -65,6 +66,8 @@ function Screen(props: {
   menuOpen?: boolean;
   locale?: string;
   share?: boolean;
+  /** The studio with a print shop, whose cost of goods sold is set out with its gross profit. */
+  goods?: boolean;
 }) {
   const calendar = { years: calendarYears, today: TODAY };
   const [tab, setTab] = createSignal<ReportTab>(props.tab ?? "profit-loss");
@@ -77,9 +80,14 @@ function Screen(props: {
   const [showZero, setShowZero] = createSignal(props.showZero ?? false);
   const [share, setShare] = createSignal(props.share ?? false);
   const byMonth = () => canBeByMonth(tab()) && by() === "month";
-  const list = () => props.list ?? accounts;
+  const list = () => props.list ?? (props.goods ? goodsAccounts : accounts);
   const core = () =>
-    coreReports({ compare: compare() !== "none", accounts: list(), share: share() });
+    coreReports({
+      compare: compare() !== "none",
+      accounts: list(),
+      share: share(),
+      ...(props.goods ? { totalsFromAccounts: true } : {}),
+    });
   const monthly = () => {
     const base = monthlyReports({ accounts: list(), months: props.months ?? 6 });
     if (!props.broken) return base;
@@ -254,6 +262,21 @@ export const ByMonthWithLongContent: Story = {
 };
 
 export const WithAComparison: Story = { render: () => <Screen compare="previousPeriod" /> };
+
+/** A book that sells goods: cost of goods sold after the income, with the gross profit it leaves. */
+export const WithCostOfGoodsSold: Story = { render: () => <Screen goods /> };
+
+/** The same by month: each month and the whole range read the same way, and the months add up. */
+export const WithCostOfGoodsSoldByMonth: Story = { render: () => <Screen goods by="month" /> };
+
+/** Cost of goods sold on a phone, compared and with % of income. */
+export const WithCostOfGoodsSoldOnAPhone: Story = {
+  render: () => (
+    <div style={{ "max-width": "390px" }}>
+      <Screen goods share compare="previousPeriod" />
+    </div>
+  ),
+};
 
 /** The profit and loss with % of income on: each amount followed by its share of total income. */
 export const WithPercentOfIncome: Story = { render: () => <Screen share /> };

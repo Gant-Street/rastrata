@@ -46,11 +46,11 @@
   }
 }
 
-.rt-recon-difference-figure {
+.rt-recon-difference .rt-recon-difference-figure {
   display: block;
   font-size: clamp(2rem, 5vw, 3rem);
   font-weight: 700;
-  letter-spacing: -0.06em;
+  letter-spacing: -0.04em;
   line-height: 1;
   font-variant-numeric: tabular-nums lining-nums;
   overflow-wrap: anywhere;
@@ -201,16 +201,9 @@
   font-size: 0.75rem;
 }
 
+/* A cleared row is the neutral tint and its ticked box, never a blue bar: blue is for links and focus. */
 .rt-recon-selected td {
   background: var(--rt-selection);
-}
-
-.rt-recon-selected td:first-child {
-  box-shadow: inset 5px 0 0 var(--rt-accent);
-}
-
-.rt-recon-selected td:first-child:dir(rtl) {
-  box-shadow: inset -5px 0 0 var(--rt-accent);
 }
 
 /* ---- Actions ------------------------------------------------------------------------------------ */
@@ -227,6 +220,33 @@
 .rt-recon-actions .rt-hint {
   flex: 1 1 14rem;
   margin: 0;
+}
+
+/* Discard is the way out, not the next step: it sits at the end of the row. */
+.rt-recon-actions .rt-recon-discard {
+  margin-inline-start: auto;
+}
+
+/* The bar a phone keeps at the foot of the screen: the difference and Finish. Wider screens keep the
+   figures in view at the top instead, so it is not drawn there. */
+.rt-recon-phonebar {
+  display: none;
+}
+
+.rt-recon-phonebar-figure {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  min-width: 0;
+}
+
+.rt-recon-phonebar-figure .rt-recon-label {
+  margin: 0;
+}
+
+.rt-recon-phonebar-figure .rt-money {
+  font-size: 1.25rem;
+  font-weight: 700;
 }
 
 /* ---- Lists ------------------------------------------------------------------------ */
@@ -307,6 +327,29 @@
     position: static;
   }
 
+  .rt-recon-phonebar {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--rt-space-4);
+    padding: 0.75rem 1rem;
+    background: var(--rt-paper);
+    border: 1px solid var(--rt-sheet-border);
+    border-top: var(--rt-rule);
+  }
+
+  .rt-recon-actions .rt-recon-finish {
+    display: none;
+  }
+
+  .rt-recon-actions {
+    padding-top: 0;
+    border-top: 0;
+  }
+
   .rt-recon-figures {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -321,9 +364,171 @@
     padding-top: 0;
   }
 
+  /* The page has one scroll: a column is as long as its transactions, and the bar below keeps the
+     difference and Finish in reach. */
   .rt-recon-scroll {
-    max-height: 24rem;
+    max-height: none;
+    overflow-y: visible;
   }
+}
+
+/* On a phone a transaction is two lines: what it is, and its date under it, with the amount at the
+   right, so the description is not squeezed into a narrow column. */
+@media (max-width: 640px) {
+  .rt-recon-ticks,
+  .rt-recon-ticks thead,
+  .rt-recon-ticks tbody {
+    display: block;
+  }
+
+  .rt-recon-ticks tr {
+    display: grid;
+    grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+    grid-template-areas:
+      "check desc amount"
+      "check date amount";
+    column-gap: 0.625rem;
+    row-gap: 0.125rem;
+    align-items: start;
+    padding: 0.625rem 0.875rem 0.625rem 0;
+    border-bottom: 1px solid var(--rt-divider);
+  }
+
+  .rt-recon-ticks thead tr {
+    grid-template-areas: "check desc amount";
+    align-items: center;
+    background: var(--rt-well);
+  }
+
+  .rt-recon-ticks tr.rt-recon-spacer {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .rt-recon-table.rt-recon-ticks th,
+  .rt-recon-table.rt-recon-ticks td {
+    display: block;
+    width: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .rt-recon-table.rt-recon-ticks thead th {
+    position: static;
+  }
+
+  .rt-recon-ticks tr.rt-recon-selected {
+    background: var(--rt-selection);
+  }
+
+  .rt-recon-ticks .rt-recon-check {
+    grid-area: check;
+    justify-self: end;
+    line-height: 1;
+  }
+
+  .rt-recon-ticks .rt-recon-description {
+    grid-area: desc;
+  }
+
+  .rt-recon-ticks td.rt-recon-date {
+    grid-area: date;
+    font-size: 0.8125rem;
+    color: var(--rt-muted);
+  }
+
+  .rt-recon-ticks thead th.rt-recon-date {
+    display: none;
+  }
+
+  .rt-recon-ticks .amount {
+    grid-area: amount;
+    text-align: end;
+  }
+
+  /* A reconciliation in the history is two lines: its statement and where it stands, then its account
+     and figures. Every column is still there, so a voided one never looks like a completed one. */
+  .rt-recon-history,
+  .rt-recon-history tbody {
+    display: block;
+  }
+
+  .rt-recon-history thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .rt-recon-history tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "statement status"
+      "account account"
+      "balance lines";
+    gap: 0.25rem 0.75rem;
+    align-items: baseline;
+    padding: 0.75rem 1.25rem;
+    border-bottom: 1px solid var(--rt-divider);
+  }
+
+  .rt-recon-history tbody th,
+  .rt-recon-history tbody td {
+    display: block;
+    padding: 0;
+    border: 0;
+    text-align: start;
+  }
+
+  .rt-recon-history .rt-recon-h-statement {
+    grid-area: statement;
+  }
+
+  .rt-recon-history .rt-recon-h-status {
+    grid-area: status;
+    justify-self: end;
+  }
+
+  .rt-recon-history .rt-recon-h-account {
+    grid-area: account;
+  }
+
+  .rt-recon-history .rt-recon-h-balance,
+  .rt-recon-history .rt-recon-h-lines {
+    font-size: 0.8125rem;
+    color: var(--rt-muted);
+  }
+
+  .rt-recon-history td.rt-recon-h-balance {
+    grid-area: balance;
+    text-align: start;
+  }
+
+  .rt-recon-history .rt-recon-h-balance::before {
+    content: attr(data-heading) " ";
+  }
+
+  .rt-recon-history .rt-recon-h-lines {
+    grid-area: lines;
+    justify-self: end;
+  }
+
+  .rt-recon-history .rt-recon-h-count {
+    display: none;
+  }
+
+  .rt-recon-history .rt-recon-h-phrase {
+    display: inline;
+  }
+}
+
+.rt-recon-h-phrase {
+  display: none;
 }
 
 /* ---- Page and record ------------------------------------------------------------------------------------ */
@@ -415,6 +620,11 @@
   text-align: end;
 }
 
+/* The three figures stop where the table's amounts stop, so the columns line up. */
+.rt-recon-tie > div {
+  padding-inline: 0.875rem;
+}
+
 /* A long memo wraps inside its cell, so the amount beside it is never pushed out of view. */
 .rt-recon-outstanding .rt-recon-description {
   min-width: 8rem;
@@ -456,4 +666,29 @@
 /* A list that is being read again keeps its rows at full contrast and shows progress cursor. */
 .rt-recon-list[aria-busy="true"] .rt-table-scroll {
   cursor: progress;
+}
+
+/* ---- Paper -------------------------------------------------------------------------
+   "Print or save as PDF" on a finished reconciliation prints the record as it stands: the figures, every
+   cleared transaction and the ones not yet on the statement, with no buttons and no scroll boxes. */
+@media print {
+  .rt-recon-page .rt-page-actions,
+  .rt-recon-page .rt-recon-actions,
+  .rt-recon-page .rt-recon-report-status,
+  .rt-recon-page .rt-recon-entry-link {
+    display: none;
+  }
+
+  .rt-recon-page .rt-recon-scroll {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .rt-recon-page .rt-recon-summary {
+    position: static;
+  }
+
+  .rt-recon-page tr {
+    break-inside: avoid;
+  }
 }

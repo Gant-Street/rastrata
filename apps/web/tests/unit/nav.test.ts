@@ -147,6 +147,20 @@ describe("where the person is", () => {
     expect(whereIs(routes, "/ledger")).toMatchObject({ section: "accounts", tab: "/accounts" });
   });
 
+  test("an account opened from a report's figure stays under Reports, where its way back goes", () => {
+    const back = encodeURIComponent("/reports?tab=profit-loss");
+    expect(whereIs(routes, `/ledger?accountId=4000&back=${back}`)).toMatchObject({
+      section: "reports",
+      tab: "/reports",
+    });
+    expect(
+      whereIs(routes, `/ledger?accountId=4000&back=${encodeURIComponent("/tax?tab=sales")}`),
+    ).toMatchObject({ section: "reports" });
+    expect(whereIs(routes, "/ledger?accountId=4000&back=%2Faccounts")).toMatchObject({
+      section: "accounts",
+    });
+  });
+
   test("a detail page under another detail page follows the parents up to a tab", () => {
     const chained: readonly NavRoute[] = [
       { path: "/a", nav: { section: "accounts", label: "A", order: 1 } },

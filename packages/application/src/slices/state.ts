@@ -20,10 +20,18 @@ export function sliceState<T>(
   return states.get(name) as T;
 }
 
+/** One migration step: SQL (several statements may be in one string), or work on the store that SQL
+ * alone cannot say (a change to stored JSON, say). Either runs once, in the step's transaction. */
+export type MigrationStep = string | ((store: ApplicationStore) => void);
+
 /** Ordered, append-only product-state migrations for one slice. A released step is never edited:
  * add a new one. Each step may hold several statements and runs in its own transaction with the
  * version bump, so a crash leaves the previous version intact. */
-export function migrate(store: ApplicationStore, slice: string, steps: readonly string[]): void {
+export function migrate(
+  store: ApplicationStore,
+  slice: string,
+  steps: readonly MigrationStep[],
+): void {
   store.exec(
     "CREATE TABLE IF NOT EXISTS app_slice_migrations (slice TEXT PRIMARY KEY, version INTEGER NOT NULL)",
   );
@@ -34,9 +42,10 @@ export function migrate(store: ApplicationStore, slice: string, steps: readonly 
   if (version > steps.length)
     throw new Error(`The ${slice} product state was written by a newer release`);
   for (; version < steps.length; version++) {
-    const step = steps[version] as string;
+    const step = steps[version] as MigrationStep;
     store.transaction(() => {
-      store.exec(step);
+      if (typeof step === "string") store.exec(step);
+      else step(store);
       store
         .query(
           "INSERT INTO app_slice_migrations (slice, version) VALUES (?, ?) ON CONFLICT(slice) DO UPDATE SET version=excluded.version",

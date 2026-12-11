@@ -50,8 +50,12 @@ const tagsFor = (service: SliceContext["service"], input: Record<string, unknown
   );
 
 export const reportsHandlers: SliceHandlers = {
+  // The profit and loss reads the tax lines in force on asOf, for its cost of goods sold group.
   "reports.get": (input, { service }) =>
-    service.reports(text(input, "asOf"), revisionOf(input), reportOptions(input)),
+    service.reports(text(input, "asOf"), revisionOf(input), {
+      ...reportOptions(input),
+      tags: tagsFor(service, input),
+    }),
   "reports.cashFlow": async (input, { service }) => {
     const { aggregate } = await service.readAggregate(revisionOf(input));
     return compileCashFlow(aggregate.state, text(input, "asOf"), {

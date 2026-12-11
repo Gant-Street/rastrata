@@ -31,7 +31,7 @@ export async function openAccountDetails(page: Page): Promise<void> {
   await expect(tab).toHaveAttribute("aria-selected", "true");
 }
 
-/** Open the More actions menu in an account's page header (Export CSV, Edit tags, Watch). */
+/** Open the More actions menu in an account's page header (Export CSV, Tax line or Cash flow section, Watch). */
 export async function openAccountMenu(page: Page) {
   const button = page.getByRole("button", { name: /^More actions for / });
   await button.click();

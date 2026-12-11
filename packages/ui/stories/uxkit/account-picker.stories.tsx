@@ -1,4 +1,4 @@
-import { createMemo, createSignal, Index, onCleanup, onMount } from "solid-js";
+import { createMemo, createSignal, Index, onCleanup, onMount, Show } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { AccountPicker, accountOptions, Button, type AccountRowLike } from "../../src";
 import { darkUnlessAsked, Frame } from "./frame";
@@ -52,9 +52,11 @@ function PickerDemo(props: {
   label?: string;
   width?: string;
   disabled?: boolean;
+  savedName?: string;
 }) {
   const [value, setValue] = createSignal(props.value ?? "");
   const [asked, setAsked] = createSignal<string | undefined>();
+  const [retried, setRetried] = createSignal(0);
   const options = createMemo(() => accountOptions(props.rows ?? chart));
   return (
     <Frame width={props.width ?? "30rem"}>
@@ -73,11 +75,18 @@ function PickerDemo(props: {
         {...(props.compact ? { compact: true } : {})}
         {...(props.disabled ? { disabled: true } : {})}
         {...(props.create ? { onCreate: (typed: string) => setAsked(typed) } : {})}
+        {...(props.savedName ? { savedName: props.savedName } : {})}
+        {...(props.state === "error" ? { onRetry: () => setRetried(retried() + 1) } : {})}
       />
       <div class="rt-stack" style={{ "margin-top": "1rem" }}>
         <output class="rt-hint" aria-label="Chosen account">
           {value() ? `Chosen: ${value()}` : "Nothing chosen."}
         </output>
+        <Show when={props.state === "error"}>
+          <output class="rt-hint" aria-label="Tried again">
+            {`Tried again ${retried()} times.`}
+          </output>
+        </Show>
         <output class="rt-hint" aria-label="New account requested">
           {asked() === undefined
             ? "No new account requested."
@@ -236,6 +245,7 @@ export const CompactUnavailable: Story = {
     hideLabel: true,
     label: "Account for line 3",
     value: "removed-account-7100",
+    savedName: "Office rent 7100",
   },
 };
 

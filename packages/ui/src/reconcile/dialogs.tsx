@@ -20,9 +20,13 @@ export function ReconcileFinishDialog(props: {
   pending?: boolean;
   /** Why it could not be done: a sentence, or the app's words for a refusal (`plainProblem`). */
   error?: string | PlainProblem | undefined;
+  /** Given when the failure is one a refresh fixes (a transaction changed somewhere else): while it
+   * shows, the main button refreshes the transactions instead of finishing again. */
+  onRefresh?: (() => void) | undefined;
   onConfirm: () => void;
 }) {
   let cancel: HTMLButtonElement | undefined;
+  const refreshing = () => props.error !== undefined && props.onRefresh !== undefined;
   return (
     <Dialog
       open={props.open}
@@ -48,18 +52,29 @@ export function ReconcileFinishDialog(props: {
           >
             {words.cancel}
           </DialogClose>
-          <Button
-            label={words.finish}
-            pendingLabel={words.finishing}
-            pending={props.pending ?? false}
-            onClick={props.onConfirm}
-          />
+          <Show
+            when={refreshing()}
+            fallback={
+              <Button
+                label={words.finish}
+                pendingLabel={words.finishing}
+                pending={props.pending ?? false}
+                onClick={props.onConfirm}
+              />
+            }
+          >
+            <Button
+              label={words.refresh}
+              pending={props.pending ?? false}
+              onClick={() => props.onRefresh?.()}
+            />
+          </Show>
         </>
       }
     >
       <p>{words.finishBody}</p>
       <Show when={props.error}>
-        <Notice title={words.dialogError} tone="error" role="alert">
+        <Notice title={words.finishErrorTitle} tone="error" role="alert">
           <DialogProblem error={props.error} />
         </Notice>
       </Show>
@@ -124,7 +139,7 @@ export function ReconcileVoidDialog(props: {
         {...(missing() ? { error: words.needReason } : {})}
       />
       <Show when={props.error}>
-        <Notice title={words.dialogError} tone="error" role="alert">
+        <Notice title={words.voidErrorTitle} tone="error" role="alert">
           <DialogProblem error={props.error} />
         </Notice>
       </Show>
@@ -173,7 +188,7 @@ export function ReconcileDiscardDialog(props: {
       }
     >
       <Show when={props.error}>
-        <Notice title={words.dialogError} tone="error" role="alert">
+        <Notice title={words.discardErrorTitle} tone="error" role="alert">
           <DialogProblem error={props.error} />
         </Notice>
       </Show>

@@ -25,6 +25,7 @@ export const holds: CloseNote = {
   id: "catchall_holds_money-6290",
   state: "found",
   accountName: "Other expenses",
+  role: "expense",
   title: "Money is collecting in Other expenses",
   text: "Other expenses holds 1,240.00 from 31 transactions in March 2026.",
   largest: [
@@ -39,6 +40,7 @@ export const income: CloseNote = {
   id: "catchall_holds_money-4900",
   state: "found",
   accountName: "Other income",
+  role: "income",
   title: "Money is collecting in Other income",
   text: "Other income holds 75.00 from 1 transaction in March 2026.",
   largest: [{ name: "Entered by hand", amount: "75.00", kind: "by_hand" }],
@@ -50,7 +52,7 @@ export const notChecked: CloseNote = {
   state: "not_checked",
   accountName: "Other expenses",
   title: "Other expenses could not be checked",
-  text: "What Other expenses took in March 2026 could not be read, so it is not known whether money is collecting there. Your books have not been changed.",
+  text: "Its figures for March 2026 could not be read. Your books are unchanged.",
   largest: [],
 };
 
@@ -131,7 +133,7 @@ export const planNone: MoveRow[] = [
 export const planReconciled: MoveRow[] = [
   row("a", "2026-03-02", "ADOBE *CREATIVE CLOUD 1111", "-52.99", {
     warnings: [
-      "This transaction is on a finished reconciliation (statement ending Mar 31, 2026). Moving it leaves the balance of the bank account as it was. The reversal and the new entry are two more items to reconcile on the next statement.",
+      "This transaction is on a finished reconciliation (statement ending Mar 31, 2026). Moving it leaves the bank balance as it was, and adds two lines to check on your next statement.",
     ],
   }),
 ];
@@ -173,7 +175,7 @@ export const doneWithLeftBehind: MoveRow[] = [
   {
     ...THIRD,
     outcome: "failed",
-    why: "The old entry was reversed, but the new entry was not posted: March 2026 is closed. The transaction is ready to post.",
+    why: "It is off Other expenses but not yet on Software and subscriptions. March 2026 is closed, so nothing can be posted into it. Reopen March 2026 first, post, then close it again.",
     left: "ready",
   },
   { ...FOURTH },

@@ -389,6 +389,7 @@ export function ImportPage() {
         <ImportHistoryList
           rows={historyRows()}
           state={history.error() !== undefined ? "error" : "ready"}
+          onRetry={() => void history.reload()}
         />
       </Show>
 

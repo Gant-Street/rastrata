@@ -438,6 +438,14 @@ export function NewJournal() {
     });
   };
 
+  /** A plan with warnings that can still be posted as it stands: it waits for a yes. */
+  const awaitingYes = () => plan()?.valid === true && reviewCurrent();
+  /** Back to the form from the warnings: the review closes and the cursor goes to the date. */
+  const keepEditing = () => {
+    setPlan(null);
+    focusLater(entryIds.date);
+  };
+
   const postReviewed = () => {
     const prepared = plan();
     if (!prepared?.valid || !reviewCurrent()) return;
@@ -561,11 +569,14 @@ export function NewJournal() {
                   />
                 </Show>
                 <div class="rt-entry-fields">
+                  {/* What the summary says about the date and the description is said on the field too, and
+                      marks it, so a person who follows the summary's link lands on a field that says what is wrong. */}
                   <DateField
                     id={entryIds.date}
                     label={w.fields.date}
                     required
                     disabled={locked()}
+                    error={problemsById()[entryIds.date]}
                     value={shownDate()}
                     onChange={(value) => setDate(value)}
                   />
@@ -575,6 +586,7 @@ export function NewJournal() {
                     required
                     maxLength={1000}
                     disabled={locked()}
+                    error={problemsById()[entryIds.description]}
                     value={description()}
                     onInput={(event) => setDescription(event.currentTarget.value)}
                   />
@@ -765,7 +777,7 @@ export function NewJournal() {
                         {(journal) => (
                           <>
                             <p>
-                              <DateValue value={journal.date} /> — {journal.narration}
+                              <DateValue value={journal.date} />: {journal.narration}
                             </p>
                             <table>
                               <thead>
@@ -799,13 +811,6 @@ export function NewJournal() {
                       <Show when={!reviewCurrent()}>
                         <p class="rt-hint">{w.review.changed}</p>
                       </Show>
-                      <Show when={prepared().valid}>
-                        <Button
-                          label={w.review.postAnyway}
-                          disabled={busy() !== null || pending() !== null || !reviewCurrent()}
-                          onClick={postReviewed}
-                        />
-                      </Show>
                     </section>
                   )}
                 </Show>
@@ -817,7 +822,12 @@ export function NewJournal() {
                   canDiscard={saved()?.status === "draft" && !uncertain()}
                   cancelHref="/journal"
                   onSaveDraft={saveDraft}
-                  onPost={post}
+                  // While warnings wait for a yes, the bar's one main button is that yes, with the way back to
+                  // the form beside it; any edit turns it back into Post.
+                  onPost={awaitingYes() ? postReviewed : post}
+                  postLabel={awaitingYes() ? w.review.postAnyway : undefined}
+                  onKeepEditing={awaitingYes() ? keepEditing : undefined}
+                  keepEditingLabel={w.review.back}
                   onDiscard={discard}
                 />
               </form>

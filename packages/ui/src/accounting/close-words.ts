@@ -132,12 +132,12 @@ export const closeWords = {
   closedMonths: {
     title: (count: number, unit: PeriodUnit = "month") => `Closed ${unit}s (${count})`,
     /** At the head of the list, when a close needs making again. */
-    stale: (count: number) =>
-      `${count} ${plural(count, "close no longer matches", "closes no longer match")} the books`,
+    stale: (count: number, unit: PeriodUnit = "month") =>
+      `${count} ${plural(count, unit, `${unit}s`)} changed after ${plural(count, "it was", "they were")} closed`,
     reopen: "Reopen",
     reopenNamed: (label: string) => `Reopen ${label}`,
-    superseded: "Its close no longer matches the books",
-    closeAgainHint: "Close the fiscal year again to put it right.",
+    superseded: "Changed after it closed",
+    closeAgainHint: "Close the year again to fix it.",
     report: "Closing report",
   },
 
@@ -152,5 +152,7 @@ export const closeWords = {
   /** The calendar and what changed. */
   calendar: {
     title: "Calendar and history",
+    /** Opens the list of changes with only the closes and reopenings, each with who made it. */
+    who: "See who made each change",
   },
 };

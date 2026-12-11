@@ -109,8 +109,21 @@ export function moneyView(
       short: monthName(Number(window.month.slice(5, 7))).slice(0, 3),
     };
     if (window.before)
-      return { ...base, income: null, expenses: null, note: homeWords.money.beforeBooks };
-    if (!read?.ok) return { ...base, income: null, expenses: null, note: homeWords.money.notRead };
+      return {
+        ...base,
+        income: null,
+        expenses: null,
+        note: homeWords.money.beforeBooks,
+        gap: "before",
+      };
+    if (!read?.ok)
+      return {
+        ...base,
+        income: null,
+        expenses: null,
+        note: homeWords.money.notRead,
+        gap: "unread",
+      };
     return { ...base, income: read.value.revenue, expenses: read.value.expenses };
   });
   const asked = windows.flatMap((window, index) => (window.before ? [] : [reads[index]]));

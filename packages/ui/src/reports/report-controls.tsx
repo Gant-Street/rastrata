@@ -3,7 +3,7 @@ import { DateRangeField, type DateRangeValue, type FiscalCalendar } from "../kit
 import { useUi } from "../locale";
 import { CompareMenu } from "./compare-menu";
 import type { CompareChoice } from "./period";
-import type { ReportColumns } from "./url-state";
+import { type ReportColumns, reportPeriods, reportRange } from "./url-state";
 import { type ViewChoice, type ViewRadioGroup, ViewMenu } from "./view-menu";
 
 /** The choices above a report, on one row: the dates (the kit's `DateRangeField`) and a Compare menu
@@ -22,6 +22,8 @@ export function ReportControls(props: {
   onCompare: (compare: CompareChoice) => void;
   /** The statement on screen can be compared with an earlier period. */
   canCompare: boolean;
+  /** The comparisons these dates have earlier dates for. Compare is not offered when there are none. */
+  compareChoices?: readonly CompareChoice[] | undefined;
   /** Why a comparison is not available for these dates, if it is not. */
   compareNote?: string | undefined;
   by: ReportColumns;
@@ -86,6 +88,11 @@ export function ReportControls(props: {
       : []),
   ];
   const hasViewMenu = () => columnGroups().length > 0 || views().length > 0;
+  /** All dates is a range on a report: the books' first day to today. */
+  const chooseRange = (range: DateRangeValue) => {
+    const every = range.preset === "all" ? reportRange("all", props.calendar) : undefined;
+    props.onRange(every ? { preset: "all", ...every } : range);
+  };
   return (
     <fieldset class="rt-report-controls rt-report-no-print" disabled={props.disabled ?? false}>
       <legend class="rt-sr-only">{t().toolbar.group}</legend>
@@ -94,13 +101,15 @@ export function ReportControls(props: {
           compact
           hideCovers
           value={props.range}
-          onChange={props.onRange}
+          onChange={chooseRange}
+          presets={reportPeriods(props.calendar)}
           calendar={props.calendar}
           disabled={props.disabled ?? false}
         />
         <Show when={props.canCompare && !periodInColumns()}>
           <CompareMenu
             value={props.compare}
+            offered={props.compareChoices}
             onChange={props.onCompare}
             disabled={props.disabled ?? false}
           />

@@ -22,6 +22,8 @@ export const shellWords = {
     light: "Light",
     system: "System",
     dark: "Dark",
+    /** The person's own account: passkeys, signing out of every browser, deleting the account. */
+    account: "Account",
     signOut: "Sign out",
   },
   tabs: {
@@ -33,7 +35,7 @@ export const shellWords = {
   search: {
     title: "Search",
     label: "Search transactions, payees, accounts, pages and actions",
-    placeholder: "Search transactions, payees, accounts, pages and actions",
+    placeholder: "Search",
     results: "Search results",
     close: "Close search",
     searching: "Searching…",

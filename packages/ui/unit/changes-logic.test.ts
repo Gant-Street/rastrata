@@ -145,13 +145,13 @@ describe("the makers to choose from", () => {
     { by: UNKNOWN, count: 4 },
   ];
 
-  test("anyone first with all of them, a kind where there is more than one of it, then each maker", () => {
+  test("anyone first, a kind where there is more than one of it, then each maker with their count", () => {
     const choices = whoChoices(actors, OWNER, "");
     expect(choices.map((choice) => [choice.value, choice.label])).toEqual([
-      ["", "All actors (14)"],
-      ["agent", "Agents (7)"],
-      ["agent@tok_1", "weekly-run — Agent (5)"],
-      ["agent@tok_2", "weekly-run — Agent (2)"],
+      ["", "All actors"],
+      ["agent", "Agents"],
+      ["agent@tok_1", "weekly-run, agent (5)"],
+      ["agent@tok_2", "weekly-run, agent (2)"],
       ["owner", "You (Owner) (2)"],
       ["person@user_3", "Accountant (1)"],
       ["unknown", "System (4)"],

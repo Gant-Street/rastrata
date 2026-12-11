@@ -130,7 +130,7 @@ export const WithProblems: Story = {
       problems: [
         { row: 14, message: "The debits and credits of entry J-7 differ by 1.00." },
         { row: 22, message: 'The date "2019-02-30" is not a date.' },
-        { row: 31, message: "The amount ten is not a number." },
+        { row: 31, message: '"ten" in Debit is not an amount.' },
       ],
       conflicts: [
         "A period from Mar 1, 2019 to Mar 31, 2019 is closed, and nothing can be posted into it. Reopen it first.",
@@ -183,7 +183,12 @@ const compared = (over: Partial<TieOutView> = {}): TieOutView => ({
   ...over,
 });
 
-function Compare(props: { result: TieOutView | null; busy?: boolean; problem?: string }) {
+function Compare(props: {
+  result: TieOutView | null;
+  busy?: boolean;
+  problem?: string;
+  accountHref?: (account: string) => string | undefined;
+}) {
   return (
     <Frame width="56rem">
       <HistoryCompare
@@ -198,6 +203,7 @@ function Compare(props: { result: TieOutView | null; busy?: boolean; problem?: s
         ready={props.result !== null}
         onCompare={() => {}}
         result={props.result}
+        accountHref={props.accountHref}
       />
     </Frame>
   );
@@ -235,6 +241,7 @@ export const CompareDiffers: Story = {
         ],
         unmapped: ["9999 Mystery: -1.00"],
       })}
+      accountHref={(account) => `#ledger-${account}`}
     />
   ),
 };
@@ -245,7 +252,7 @@ export const CompareFileProblem: Story = {
       result={compared({
         tied: false,
         problemCount: 1,
-        problems: [{ row: 4, message: "The amount ten is not a number." }],
+        problems: [{ row: 4, message: '"ten" in Debit is not an amount.' }],
       })}
     />
   ),

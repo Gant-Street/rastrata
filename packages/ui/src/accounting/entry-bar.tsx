@@ -22,6 +22,11 @@ export interface EntryBarProps {
   onSaveDraft: () => void;
   onPost: () => void;
   onDiscard?: (() => void) | undefined;
+  /** The main button's words while a review waits for a yes ("Post anyway"). Default: Post. */
+  postLabel?: string | undefined;
+  /** While a review waits: the way back to the form, beside the main button. */
+  onKeepEditing?: (() => void) | undefined;
+  keepEditingLabel?: string | undefined;
 }
 
 const nothingYet = (totals: EntryTotals): boolean =>
@@ -104,6 +109,16 @@ export function EntryBar(props: EntryBarProps): JSX.Element {
             onClick={() => props.onDiscard?.()}
           />
         </Show>
+        <Show when={props.onKeepEditing}>
+          {(keepEditing) => (
+            <Button
+              variant="secondary"
+              label={props.keepEditingLabel ?? ""}
+              disabled={props.busy !== null}
+              onClick={() => keepEditing()()}
+            />
+          )}
+        </Show>
         <Button
           variant="secondary"
           label={w.saveDraft}
@@ -113,7 +128,7 @@ export function EntryBar(props: EntryBarProps): JSX.Element {
           onClick={props.onSaveDraft}
         />
         <Button
-          label={w.post}
+          label={props.postLabel ?? w.post}
           disabled={props.blocked === true || props.busy === "draft"}
           pending={props.busy === "post"}
           pendingLabel={w.working}

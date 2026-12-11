@@ -1074,6 +1074,7 @@ export function InboxDetail(props: {
                       parts={parts()}
                       onChange={setParts}
                       onCreate={props.onCreateCategory}
+                      hideLegend
                     />
                   </Show>
                   <Show when={topReason()}>

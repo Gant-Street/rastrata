@@ -1,7 +1,9 @@
-import { createUniqueId, For, Index, Match, Show, Switch } from "solid-js";
-import { Button } from "../button";
+import { Menu } from "@ark-ui/solid/menu";
+import { createSignal, createUniqueId, For, Index, Match, Show, Switch } from "solid-js";
+import { Button, buttonAttrs } from "../button";
 import { FieldError } from "../field";
 import { Plus, Trash } from "../icons";
+import { FloatingPortal } from "../portal";
 import { addPart, fieldId, removePart, setPartKind, updatePart, withActionKind } from "./draft";
 import { RuleInput, RuleSelect } from "./fields";
 import type { RuleActionKind, RuleDraft, RuleOption, RuleSplitPreview } from "./types";
@@ -87,6 +89,7 @@ function Split(props: {
   amount: string;
   onAmount: (value: string) => void;
   preview: RuleSplitPreview | null;
+  left?: string | undefined;
 }) {
   const kindOptions: readonly RuleOption[] = [
     { value: "percent", label: words.splitPercent },
@@ -157,6 +160,13 @@ function Split(props: {
           )}
         </Index>
       </ol>
+      <p class="rt-rules-split-left" role="status">
+        <Show when={props.left}>
+          {(left) =>
+            left().startsWith("-") ? words.splitOver(left().slice(1)) : words.splitLeft(left())
+          }
+        </Show>
+      </p>
       <Button
         variant="secondary"
         size="sm"
@@ -187,12 +197,17 @@ export function RuleAction(props: {
     amount: string;
     onAmount: (value: string) => void;
     preview: RuleSplitPreview | null;
+    left?: string | undefined;
   };
   /** The narration on the first line the rule matches, as it would read. */
   narrationExample?: string | undefined;
 }) {
   const headingId = createUniqueId();
   const narrationId = fieldId("action.narration");
+  /** A detail was just chosen from the Insert menu, so the focus goes back to the memo. */
+  let inserted = false;
+  /** The memo waits behind its button until there is one, or the person asks for it. */
+  const [memo, setMemo] = createSignal(false);
   const action = () => props.draft.action;
   const set = (patch: Partial<RuleDraft["action"]>) =>
     props.onChange({ ...props.draft, action: { ...action(), ...patch } });
@@ -266,6 +281,7 @@ export function RuleAction(props: {
             amount={props.split.amount}
             onAmount={props.split.onAmount}
             preview={props.split.preview}
+            left={props.split.left}
           />
         </Match>
         <Match when={action().kind === "exclude"}>
@@ -282,39 +298,80 @@ export function RuleAction(props: {
         </Match>
       </Switch>
       <Show when={action().kind !== "exclude"}>
-        <div class="rt-rules-narration">
-          <RuleInput
-            id={narrationId}
-            label={words.narration}
-            value={action().narration}
-            maxLength={200}
-            disabled={props.disabled}
-            error={props.errors["action.narration"]}
-            onInput={(narration) => set({ narration })}
-          />
-          <fieldset class="rt-rules-insert">
-            <legend class="rt-sr-only">{words.narrationInsertGroup}</legend>
-            <For each={words.narrationFields}>
-              {(field) => (
-                <Button
-                  variant="quiet"
-                  size="sm"
-                  label={`{${field}}`}
-                  aria-label={words.narrationInsert(field)}
-                  disabled={props.disabled ?? false}
-                  onClick={() => insert(field)}
-                />
+        <Show
+          when={memo() || action().narration !== "" || props.errors["action.narration"]}
+          fallback={
+            <div>
+              <Button
+                variant="quiet"
+                size="sm"
+                label={words.addMemo}
+                disabled={props.disabled ?? false}
+                onClick={() => {
+                  setMemo(true);
+                  queueMicrotask(() => document.getElementById(narrationId)?.focus());
+                }}
+              />
+            </div>
+          }
+        >
+          <div class="rt-rules-narration">
+            <RuleInput
+              id={narrationId}
+              label={words.narration}
+              hint={words.narrationHint}
+              value={action().narration}
+              maxLength={200}
+              disabled={props.disabled}
+              error={props.errors["action.narration"]}
+              onInput={(narration) => set({ narration })}
+            />
+            {/* What a memo can take from each transaction, by its plain name; the field gets the placeholder. */}
+            <Menu.Root
+              lazyMount
+              unmountOnExit
+              positioning={{ placement: "bottom-start", gutter: 6, flip: true }}
+              onSelect={(detail) => {
+                inserted = true;
+                insert(detail.value);
+              }}
+              // After a detail goes in, the cursor is back in the memo after it; Escape returns to the button.
+              finalFocusEl={() => {
+                const back = inserted ? document.getElementById(narrationId) : null;
+                inserted = false;
+                return back;
+              }}
+            >
+              <Menu.Trigger
+                {...buttonAttrs({ variant: "secondary", size: "sm" })}
+                class="rt-button rt-rules-insert"
+                disabled={props.disabled ?? false}
+              >
+                {words.narrationInsertGroup}
+              </Menu.Trigger>
+              <FloatingPortal>
+                <Menu.Positioner>
+                  <Menu.Content class="rt-popup">
+                    <For each={words.narrationFields}>
+                      {(field) => (
+                        <Menu.Item class="rt-item" value={field}>
+                          {words.narrationFieldNames[field] ?? field}
+                        </Menu.Item>
+                      )}
+                    </For>
+                  </Menu.Content>
+                </Menu.Positioner>
+              </FloatingPortal>
+            </Menu.Root>
+            <Show when={props.narrationExample}>
+              {(example) => (
+                <p class="rt-hint" role="status">
+                  {words.narrationExample} <q>{example()}</q>
+                </p>
               )}
-            </For>
-          </fieldset>
-          <Show when={props.narrationExample}>
-            {(example) => (
-              <p class="rt-hint" role="status">
-                {words.narrationExample} <q>{example()}</q>
-              </p>
-            )}
-          </Show>
-        </div>
+            </Show>
+          </div>
+        </Show>
       </Show>
     </section>
   );

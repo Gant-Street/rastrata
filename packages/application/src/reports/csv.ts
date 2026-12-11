@@ -129,12 +129,14 @@ function figures(
   ];
 }
 
+/** The Type cell says where a row sits in its statement: the account's type, or `costOfGoodsSold` for a
+ * profit and loss row shown under cost of goods sold (an expense account on a cost of goods sold tax line). */
 function accountRow(entry: StatementRow, withComparison: boolean, withShare: boolean): string[] {
   return [
     text(entry.accountId),
     text(entry.code),
     text(entry.name),
-    text(entry.role),
+    text(entry.group ?? entry.role),
     ...figures(entry, withComparison, withShare),
   ];
 }

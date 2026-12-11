@@ -184,6 +184,33 @@
 .rt-bankacct-balance .rt-money {
   font: 500 0.9375rem / 1.4 var(--rt-mono);
 }
+/* The bank's own figure under the books', where they differ, as the Home tiles say it. */
+.rt-bankacct-said {
+  display: block;
+  color: var(--rt-muted);
+  font-size: 0.8125rem;
+}
+.rt-bankacct-balance .rt-bankacct-said .rt-money {
+  font: 400 0.8125rem / 1.4 var(--rt-mono);
+}
+/* What is not the person's to do at a bank: grey, with no cell and no orange rule. */
+.rt-bankacct-quiet {
+  margin: 0;
+  color: var(--rt-muted);
+  font-size: 0.8125rem;
+}
+/* The account in the books is a name that is its own link: ink and plain until it is pointed at or reached from the
+   keyboard, as every row's name is (base.css). */
+.rt-theme .rt-bankacct-books > a {
+  color: inherit;
+  text-decoration: none;
+}
+.rt-theme .rt-bankacct-books > a:is(:hover, :focus-visible) {
+  color: var(--rt-accent-hover);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
 .rt-bankacct-menu {
   display: flex;
   justify-content: flex-end;
@@ -326,5 +353,12 @@
   }
   .rt-bankacct-buttons .rt-button {
     flex: 1 1 auto;
+  }
+  /* A link in a row is as easy to hit with a thumb as a button: its hit area is 44px tall, and it looks the same. */
+  .rt-bankacct-books > a,
+  .rt-bankacct-review a {
+    display: inline-block;
+    padding-block: 0.75rem;
+    margin-block: -0.75rem;
   }
 }

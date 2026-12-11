@@ -21,6 +21,8 @@ import {
   updatePart,
   withActionKind,
   withField,
+  RULE_FIELDS,
+  isKept,
 } from "../src/rules/draft";
 import { formatCount, formatMoney } from "../src/format";
 import { basisText, percentOfCounts, ratioText } from "../src/rules/format";
@@ -90,6 +92,15 @@ describe("the rule draft", () => {
       "direction",
     ] as const)
       expect(opsFor(field)).toContain(defaultOp(field));
+  });
+
+  test("a condition never tests the account; one a saved rule kept is only shown", () => {
+    // Where a rule applies is its scope ("Applies to"), not a condition.
+    expect(RULE_FIELDS).not.toContain("account");
+    expect(isKept({ ...blankCondition("account"), value: "a-1" })).toBe(true);
+    expect(isKept(blankCondition("description"))).toBe(false);
+    expect(words.keptAccount("is", "2100 Credit card")).toBe("Account is 2100 Credit card");
+    expect(words.keptAccount("not:is", "1010 Checking")).toBe("Account is not 1010 Checking");
   });
 
   test("a choice in the how list splits into an operator and a negation", () => {
@@ -224,12 +235,13 @@ describe("the words", () => {
     expect(words.figureBody(1, 1, 90)).toContain(" is decided by a rule");
     expect(words.figureBody(12, 40, 90)).toContain("12 of 40 transactions");
     expect(words.figureBody(12, 40, 90)).toContain(" are decided by a rule");
-    expect(words.previewShadowed(1)).toBe(
-      "1 transaction matches but an earlier rule decides it first.",
+    expect(words.previewCaughtEarlier(1)).toBe("1 is caught first by an earlier rule.");
+    expect(words.previewCaughtEarlier(3)).toBe("3 are caught first by an earlier rule.");
+    expect(words.previewCatches(3, 11, 90)).toBe(
+      "Catches 14 transactions: 3 waiting for review and 11 from the last 90 days.",
     );
-    expect(words.previewShadowed(3)).toBe(
-      "3 transactions match but an earlier rule decides them first.",
-    );
+    expect(words.previewCatches(0, 1, 90)).toBe("Catches 1 transaction from the last 90 days.");
+    expect(words.previewCatches(0, 0, 90)).toBe("Catches nothing in the last 90 days.");
     expect(words.classifierLearned(1, 1)).toBe("Learned from 1 transaction across 1 account.");
     expect(words.classifierLearned(1200, 14)).toBe(
       "Learned from 1,200 transactions across 14 accounts.",
@@ -242,8 +254,7 @@ describe("the words", () => {
       words.pageLine,
       words.listEmptyBody,
       words.figureCaveat,
-      words.previewChangesNothing,
-      words.previewMatches(3, 10, 90),
+      words.previewCatches(3, 10, 90),
       words.figureBody(3, 10, 90),
     ];
     for (const sentence of sentences)

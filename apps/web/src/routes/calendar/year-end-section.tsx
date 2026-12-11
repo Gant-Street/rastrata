@@ -1,5 +1,5 @@
 import type { PeriodList } from "@rastrata/application/client-contracts";
-import { type CloseLinks, YearEndFlow } from "@rastrata/ui";
+import { type CloseLinks, unitOf, YearEndFlow } from "@rastrata/ui";
 import { createMemo } from "solid-js";
 import type { BrowserApplicationClient } from "../../application-client";
 import { toYears } from "./convert";
@@ -55,6 +55,7 @@ export function YearEndSection(props: {
       onResume={() => void controller.resume()}
       onBack={props.onBack}
       onReviewAgain={() => void controller.reviewAgain()}
+      unit={unitOf(props.list.calendar.periodModel)}
     />
   );
 }

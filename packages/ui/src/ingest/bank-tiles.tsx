@@ -176,7 +176,7 @@ function BankTile(props: {
       </Show>
       <Show when={problem()}>
         <p class="rt-bank-tile-line" data-problem="">
-          {words.connectionAttention}
+          {tile().connection?.problem ?? words.connectionAttention}
         </p>
       </Show>
       <Show

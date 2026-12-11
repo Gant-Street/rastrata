@@ -440,7 +440,7 @@ test("backdating a tag across many closed periods stays within the output schema
   expect(res.status).toBe(200);
   expect(res.body.ok).toBe(true);
   expect(res.body.data.warnings).toHaveLength(1);
-  expect(res.body.data.warnings[0]).toContain("18 closed periods");
+  expect(res.body.data.warnings[0]).toContain("This changes 18 months you already closed");
   expect(res.body.data.warnings[0].length).toBeLessThan(250);
   // Retrying with the same operationId replays cleanly without error.
   const replay = await f.call(

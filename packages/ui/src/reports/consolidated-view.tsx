@@ -92,6 +92,14 @@ export interface ConsolidatedReportDataView {
   }[];
   readonly profitLoss: {
     readonly income: ConsolidatedStatementSectionView;
+    /** There when a business's cost of goods sold has an amount in the dates, with the gross profit it
+     * leaves (income less cost of goods sold); `expenses` then holds the other expenses. */
+    readonly costOfGoodsSold?: ConsolidatedStatementSectionView | undefined;
+    readonly grossProfitByEntity?: readonly ConsolidatedEntityAmountView[] | undefined;
+    readonly grossProfitElimination?: string | undefined;
+    readonly grossProfitConsolidated?: string | undefined;
+    /** On a statement with cost of goods sold, the gains, after the gross profit and apart from income. */
+    readonly gains?: ConsolidatedStatementSectionView | undefined;
     readonly expenses: ConsolidatedStatementSectionView;
     readonly netIncomeByEntity: readonly ConsolidatedEntityAmountView[];
     readonly netIncomeElimination: string;
@@ -247,7 +255,9 @@ export function ConsolidatedReportView(props: ConsolidatedReportViewProps): JSX.
           {(row) => (
             <tr>
               <th scope="row">
-                <span class="rt-code rt-cons-code">{row.code}</span>
+                <Show when={row.code}>
+                  <span class="rt-code rt-cons-code">{row.code}</span>{" "}
+                </Show>
                 <span>{row.name}</span>
               </th>
               <For each={row.byEntity}>
@@ -315,10 +325,12 @@ export function ConsolidatedReportView(props: ConsolidatedReportViewProps): JSX.
                   <tr>
                     <td>{el.description}</td>
                     <td>
-                      {el.debitWorkspaceName} — {el.debitAccountName}
+                      <span class="rt-cons-side">{el.debitWorkspaceName}</span>
+                      <span class="rt-cons-side-account">{el.debitAccountName}</span>
                     </td>
                     <td>
-                      {el.creditWorkspaceName} — {el.creditAccountName}
+                      <span class="rt-cons-side">{el.creditWorkspaceName}</span>
+                      <span class="rt-cons-side-account">{el.creditAccountName}</span>
                     </td>
                     <td class="rt-number">
                       <Money value={el.amount} />
@@ -436,6 +448,37 @@ export function ConsolidatedReportView(props: ConsolidatedReportViewProps): JSX.
                           }
                         >
                           {renderSection(rep().profitLoss.income)}
+                          <Show when={rep().profitLoss.costOfGoodsSold}>
+                            {(section) => (
+                              <>
+                                {renderSection(section())}
+                                <tr class="rt-statement-subtotal">
+                                  <th scope="row">Gross profit</th>
+                                  <For each={rep().profitLoss.grossProfitByEntity ?? []}>
+                                    {(cell) => (
+                                      <td class="rt-number">
+                                        <Money value={cell.amount} />
+                                      </td>
+                                    )}
+                                  </For>
+                                  <td class="rt-number">
+                                    <CellMoney
+                                      amount={rep().profitLoss.grossProfitElimination ?? "0.00"}
+                                      elimination
+                                    />
+                                  </td>
+                                  <td class="rt-number rt-cons-col-total">
+                                    <Money
+                                      value={rep().profitLoss.grossProfitConsolidated ?? "0.00"}
+                                    />
+                                  </td>
+                                </tr>
+                              </>
+                            )}
+                          </Show>
+                          <Show when={rep().profitLoss.gains}>
+                            {(section) => renderSection(section())}
+                          </Show>
                           {renderSection(rep().profitLoss.expenses)}
                         </Show>
                       </tbody>
@@ -632,8 +675,12 @@ export function ConsolidatedReportView(props: ConsolidatedReportViewProps): JSX.
                     <div class="rt-cons-elim-card-info">
                       <span class="rt-cons-elim-card-title">{rule.description}</span>
                       <span class="rt-cons-elim-card-detail">
-                        Debit {businessNameById(rule.debitWorkspaceId)} ({rule.debitAccountCode}) —
-                        Credit {businessNameById(rule.creditWorkspaceId)} ({rule.creditAccountCode})
+                        Debit {businessNameById(rule.debitWorkspaceId)}, account{" "}
+                        {rule.debitAccountCode}.
+                      </span>
+                      <span class="rt-cons-elim-card-detail">
+                        Credit {businessNameById(rule.creditWorkspaceId)}, account{" "}
+                        {rule.creditAccountCode}.
                       </span>
                       <span class="rt-cons-elim-card-detail">
                         <Show when={rule.amount} fallback="Auto-matches offsetting balance">

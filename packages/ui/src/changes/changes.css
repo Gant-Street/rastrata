@@ -43,15 +43,33 @@
   min-width: 0;
 }
 
+/* Range, Actor and Type sit in the row as its first three cells; on a phone they move into a sheet. */
+.rt-changes-filter-selects {
+  display: contents;
+}
+
+.rt-changes-filter-toggle {
+  display: none;
+}
+
 @media (max-width: 56rem) {
   .rt-changes-filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 36rem) {
+/* A phone shows the list first: Search, and one Filters button beside it. */
+@media (max-width: 40rem) {
   .rt-changes-filters {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .rt-changes-filter-selects {
+    display: none;
+  }
+
+  .rt-changes-filter-toggle {
+    display: block;
   }
 }
 

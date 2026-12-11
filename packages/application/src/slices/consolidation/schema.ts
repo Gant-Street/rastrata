@@ -120,15 +120,21 @@ const definitions: Readonly<Record<string, Schema>> = {
     ["asOf"],
   ),
 
-  ConsolidationSourceAccount: object({
-    id,
-    code: id,
-    name: text(120),
-    role,
-    periodSigned: signedMoney,
-    cumulativeSigned: signedMoney,
-    samplePostingId: nullable(id),
-  }),
+  /** `costOfGoodsSold` is true on an expense account whose tax line on `asOf` is a cost of goods sold line,
+   * which the consolidated profit and loss shows under Cost of goods sold. */
+  ConsolidationSourceAccount: object(
+    {
+      id,
+      code: id,
+      name: text(120),
+      role,
+      periodSigned: signedMoney,
+      cumulativeSigned: signedMoney,
+      samplePostingId: nullable(id),
+      costOfGoodsSold: flag,
+    },
+    ["id", "code", "name", "role", "periodSigned", "cumulativeSigned", "samplePostingId"],
+  ),
 
   ConsolidationSourceOutput: object({
     workspaceId: nonEmptyText(120),
@@ -165,7 +171,8 @@ const definitions: Readonly<Record<string, Schema>> = {
   }),
 
   ConsolidationStatementRow: object({
-    code: id,
+    // Empty for a row that is no one account (the earnings of every year, the non-controlling interest).
+    code: text(120),
     name: text(120),
     role,
     byEntity: array(ref("ConsolidationEntityAmount"), 50),
@@ -181,13 +188,26 @@ const definitions: Readonly<Record<string, Schema>> = {
     consolidatedTotal: signedMoney,
   }),
 
-  ConsolidationProfitLoss: object({
-    income: ref("ConsolidationStatementSection"),
-    expenses: ref("ConsolidationStatementSection"),
-    netIncomeByEntity: array(ref("ConsolidationEntityAmount"), 50),
-    netIncomeElimination: signedMoney,
-    netIncomeConsolidated: signedMoney,
-  }),
+  /** `costOfGoodsSold` and the gross profit (income less cost of goods sold) are there when a business's cost
+   * of goods sold account has an amount in the period; `expenses` then holds the other expenses. On such a
+   * statement the gains are not in `income`: `gains` holds them, after the gross profit, whenever one has an
+   * amount, as on a business's own profit and loss. Net income is income less cost of goods sold, plus gains,
+   * less expenses. Without cost of goods sold, gains stay in `income` as they always were. */
+  ConsolidationProfitLoss: object(
+    {
+      income: ref("ConsolidationStatementSection"),
+      costOfGoodsSold: ref("ConsolidationStatementSection"),
+      grossProfitByEntity: array(ref("ConsolidationEntityAmount"), 50),
+      grossProfitElimination: signedMoney,
+      grossProfitConsolidated: signedMoney,
+      gains: ref("ConsolidationStatementSection"),
+      expenses: ref("ConsolidationStatementSection"),
+      netIncomeByEntity: array(ref("ConsolidationEntityAmount"), 50),
+      netIncomeElimination: signedMoney,
+      netIncomeConsolidated: signedMoney,
+    },
+    ["income", "expenses", "netIncomeByEntity", "netIncomeElimination", "netIncomeConsolidated"],
+  ),
 
   ConsolidationBalanceSheet: object({
     assets: ref("ConsolidationStatementSection"),
@@ -242,7 +262,7 @@ export const consolidationSchema: SliceSchema = {
     ),
     operation(
       "consolidation.compile",
-      "Compile verified consolidated Profit & Loss and Balance Sheet statements across multiple businesses with intercompany eliminations using the accounting kernel.",
+      "Compile verified consolidated Profit & Loss and Balance Sheet statements across multiple businesses with intercompany eliminations using the accounting kernel. When a business's expense account on a cost of goods sold tax line has an amount in the period, the profit and loss adds a Cost of goods sold section and the gross profit it leaves (income less cost of goods sold), then a Gains section when a gain has an amount, and Expenses holds the rest; net income does not change.",
       "read",
       "ConsolidationCompileInput",
       false,

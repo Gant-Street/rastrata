@@ -374,6 +374,25 @@
   align-items: center;
 }
 
+/* The business whose books these are, in full and in ink, above everything else in the phone's list: the
+   header has room for only part of its name. */
+.rt-appnav-sheet .rt-appnav-business {
+  margin: 0;
+  padding: 0.875rem 1rem 0;
+  color: var(--rt-ink);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+/* The plus of "+ New" in front of each thing it makes, in the phone's list. */
+.rt-appnav-panel .rt-appnav-action-icon {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  margin-inline-end: 0.375rem;
+}
+
 /* On a phone Search is a field-sized button at the top of the list, with its words. */
 .rt-appnav-sheet .rt-appnav-sheet-search {
   display: flex;
@@ -487,12 +506,26 @@
   }
 
   .rt-appnav .rt-appnav-toggle {
+    justify-content: center;
     gap: 0.5rem;
+    min-width: 2.75rem;
     min-height: 2.75rem;
     padding-block: 0.5rem;
+  }
+
+  .rt-appnav .rt-appnav-toggle svg {
+    width: 1.25rem;
+    height: 1.25rem;
   }
 
   .rt-appnav .rt-appnav-toggle[aria-expanded="true"] {
     border-bottom-color: var(--rt-ink);
   }
+}
+
+/* While the books are set up: Help alone, at the end of the header, on every screen. */
+.rt-appnav[data-setup] {
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  margin-inline-start: auto;
 }

@@ -12,9 +12,10 @@ import { words } from "./words";
 const REASON_ID = "rt-cal-change-reason";
 
 /** Closing or reopening one period, in two steps: say why, then review exactly what the service
- * prepared and commit it. Reopening names every later close it supersedes before anything is
- * committed. The heading takes focus when the panel opens, and the commit is disabled until the plan
- * on screen is the plan for the reason typed. */
+ * prepared and commit it with a button that says what it does ("Reopen March 2028"). Reopening names
+ * every later month that will need closing again before anything is committed. The heading takes focus
+ * when the panel opens, and the commit is disabled until the plan on screen is the plan for the reason
+ * typed. */
 export function PeriodChangePanel(props: {
   operation: "close" | "reopen";
   period: PeriodView;
@@ -34,7 +35,8 @@ export function PeriodChangePanel(props: {
   onPrepare: () => void;
   onCommit: () => void;
   onCancel: () => void;
-  /** What the commit button says when the screen can name it better than "Commit change" ("Close March 2026"). */
+  /** What the commit button says, when the screen names it otherwise; by default the panel's own title
+   * ("Close March 2026", "Reopen March 2026"). */
   submitLabel?: string | undefined;
 }): JSX.Element {
   let heading: HTMLHeadingElement | undefined;
@@ -58,21 +60,16 @@ export function PeriodChangePanel(props: {
       aria-label={props.stage === "review" ? words.changeReview : title()}
     >
       <h2 tabindex="-1" ref={heading}>
-        {props.stage === "review" ? words.reviewTitle : title()}
+        {title()}
       </h2>
       <p>
-        <bdi>
-          {props.period.label} — {formatDateRange(props.period.startsOn, props.period.endsOn)}
-        </bdi>
+        <bdi>{formatDateRange(props.period.startsOn, props.period.endsOn)}</bdi>
       </p>
       <p class="rt-cal-note">
         {props.operation === "close" ? words.closeEffect : words.reopenEffect}
       </p>
       <Show when={props.operation === "reopen" && consequences().length > 0}>
-        <Notice title={words.supersedesTitle(consequences().length)} tone="review">
-          <p>
-            <bdi>{consequences().join(", ")}.</bdi>
-          </p>
+        <Notice title={words.supersedesTitle(consequences())} tone="review">
           <p>{words.supersedesBody(consequences().length)}</p>
         </Notice>
       </Show>
@@ -160,7 +157,7 @@ export function PeriodChangePanel(props: {
           }
         >
           <Button
-            label={props.submitLabel ?? words.commitChange}
+            label={props.submitLabel ?? title()}
             variant="primary"
             disabled={
               !props.plan?.valid ||

@@ -63,7 +63,7 @@ export function BackupSummary(props: {
             </Show>
           }
         >
-          <PageSkeleton shape="statement" label={words.statusLoading} />
+          <PageSkeleton shape="facts" label={words.statusLoading} />
         </Show>
       }
     >

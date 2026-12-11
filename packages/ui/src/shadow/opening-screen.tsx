@@ -75,11 +75,29 @@ export interface OpeningScreenProps {
     /** Reverse the posted entry, so the balances can be entered again. */
     readonly onReverse?: (() => void) | undefined;
   };
+  /** The books already hold past years and no start date is saved: the page opens on that, since opening
+   * balances may not be needed, with the start date the day after the last entry. */
+  history?:
+    | {
+        readonly entries: number;
+        /** The last entry's date. */
+        readonly through: string;
+        /** The day after it: when live transactions would start. */
+        readonly startOn: string;
+        readonly pending: boolean;
+        readonly onStart: () => void;
+        readonly onAnyway: () => void;
+      }
+    | undefined;
+  /** The start date was just saved from the history block: said once above the steps. */
+  historyStarted?: string | undefined;
   cutover: Omit<CutoverProps, "held" | "accounts" | "sources"> & {
     accounts: readonly StatementAccountView[];
     sources: readonly SourceView[];
   };
   balances: {
+    /** The books' currency, said in the amount headings ("Debit, USD"); none while it is not known. */
+    readonly currency?: string | undefined;
     readonly sections: readonly BalanceSection[];
     readonly entered: TotalsView;
     readonly totals: TotalsView;
@@ -365,6 +383,7 @@ export function OpeningScreen(props: OpeningScreenProps): JSX.Element {
           />
         </Show>
         <BalanceTable
+          currency={props.balances.currency}
           sections={props.balances.sections}
           offset={props.balances.offset}
           entered={props.balances.entered}
@@ -493,23 +512,64 @@ export function OpeningScreen(props: OpeningScreenProps): JSX.Element {
               <Show when={props.opening.status === "planned" && stage() !== "reviewed"}>
                 <Notice title={words.plannedWaiting} tone="info" />
               </Show>
-              <Steps
-                label={words.stepsLabel}
-                steps={[
-                  {
-                    id: "balances",
-                    title: words.stepBalances,
-                    done: fresh(),
-                    said: fresh() ? words.saidBalances(entered(), props.cutover.date) : undefined,
-                  },
-                  { id: "review", title: words.stepReview },
-                ]}
-                open={open() ?? null}
-                onOpen={setChosen}
-                changeLabel={words.change}
+              <Show when={props.historyStarted}>
+                {(on) => (
+                  <p class="rt-shadow-history-done" role="status">
+                    {words.historyStarted(on())}
+                  </p>
+                )}
+              </Show>
+              <Show
+                when={props.history}
+                fallback={
+                  <Steps
+                    label={words.stepsLabel}
+                    steps={[
+                      {
+                        id: "balances",
+                        title: words.stepBalances,
+                        done: fresh(),
+                        said: fresh()
+                          ? words.saidBalances(entered(), props.cutover.date)
+                          : undefined,
+                      },
+                      { id: "review", title: words.stepReview },
+                    ]}
+                    open={open() ?? null}
+                    onOpen={setChosen}
+                    changeLabel={words.change}
+                  >
+                    {(id) => (id === "balances" ? <BalancesStep /> : <ReviewStep />)}
+                  </Steps>
+                }
               >
-                {(id) => (id === "balances" ? <BalancesStep /> : <ReviewStep />)}
-              </Steps>
+                {(history) => (
+                  <section
+                    class="rt-shadow-step rt-shadow-history"
+                    aria-labelledby={`${uid}-history`}
+                  >
+                    <h2 id={`${uid}-history`}>
+                      {words.historyTitle(history().entries, history().through)}
+                    </h2>
+                    <p>{words.historyBody}</p>
+                    <div class="rt-shadow-actions">
+                      <Button
+                        label={words.historyStart(history().startOn)}
+                        pendingLabel={words.historyStarting}
+                        pending={history().pending}
+                        disabled={held()}
+                        onClick={() => history().onStart()}
+                      />
+                      <Button
+                        variant="quiet"
+                        label={words.historyAnyway}
+                        disabled={history().pending}
+                        onClick={() => history().onAnyway()}
+                      />
+                    </div>
+                  </section>
+                )}
+              </Show>
             </>
           }
         >

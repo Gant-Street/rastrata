@@ -14,7 +14,7 @@ Nothing stops you from viewing or exporting at any time, but your numbers are cl
 
 ## Use the tax worksheet
 
-Open **Reports** and select **Tax worksheet** under **Tax time**. Four tabs sit across the top: **Worksheet**, **1099 vendors**, **Sales tax**, and **Export & CPA**.
+Open **Reports** and select **Tax worksheet** under **Tax time**. Four tabs sit across the top: **Worksheet**, **1099 vendors**, **Sales tax**, and **For your accountant**.
 
 - **Readiness strip:** Highlights anything that would affect your tax numbers (such as unreviewed transactions dated in the tax year or accounts missing a tax line). Click **Checklist** to review all year-end checks.
 - **Accounts that need a tax line:** While any account with activity in the year has no line on the form, the worksheet lists those accounts first, with their amounts. Where the account's name matches a line on the form, that line is already chosen for it; check each one, change any that are wrong, and press **Save** once for all of them. Nothing is saved until you press it, and an account you leave without a line stays on the list. The suggestions come from the IRS form's own wording, so ask your accountant about any line you are unsure of. You can also set a tax line on an account under **Accounts** ([Set up your books](set-up-your-books.md)).
@@ -25,8 +25,8 @@ Open **Reports** and select **Tax worksheet** under **Tax time**. Four tabs sit 
 
 ## Download the CPA packet and year-end packs
 
-1. Open the **Export & CPA** tab under **Reports → Tax time**.
-2. Click **Download CPA packet (zip)** to save everything in one archive: financial statements, tax worksheet, 1099 vendor totals, sales tax summary, full general ledger, reconciliations, activity log, an adjusting-entries CSV template, and a SHA-256 `manifest.json`.
+1. Open the **For your accountant** tab under **Reports → Tax time**.
+2. Click **Download the zip** to save everything in one archive: financial statements, tax worksheet, 1099 vendor totals, sales tax summary, full general ledger, reconciliations, activity log, an adjusting-entries CSV template, and a SHA-256 `manifest.json`.
 3. Use **Other exports** beside it if you only need the summary pack, accountant workpapers, or the blank adjusting-entries template.
 
 You can verify any saved zip archive offline at any time from the terminal:

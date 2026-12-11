@@ -32,14 +32,13 @@ import {
   ReportBusy,
   RowMenu,
   type RowAction,
-  Status,
   Tabs,
   type TransactionDrawerPreview,
   useToast,
 } from "@rastrata/ui";
 import { createEffect, createMemo, createSignal, type JSX, onMount, Show } from "solid-js";
 import { AppLink, useGoTo } from "../app-link";
-import { ApplicationRequestError, BrowserApplicationClient } from "../application-client";
+import { BrowserApplicationClient } from "../application-client";
 import { clear as clearHeld } from "../held";
 import { createKeyedLoader, createLoader } from "../loader";
 import { openedForDisplay } from "./account-opened";
@@ -281,16 +280,24 @@ export function LedgerPage() {
     return `/journal/${encodeURIComponent(journalId)}?${query.toString()}`;
   };
   const account = () => chart.value()?.accounts.find((item) => item.id === accountId);
-  const title = () => activity.value()?.account.name ?? account()?.name ?? w.back;
-  /** What the account is, in the chart's words: a bank account, a card, or its type. */
+  /** The account's name; opened from a report, its code and name as the row that was pressed says them. */
+  const title = () => {
+    const name = activity.value()?.account.name ?? account()?.name;
+    if (!name) return w.back;
+    const code = account()?.code;
+    return pinned && code ? `${code} ${name}` : name;
+  };
+  /** What the account is, in the chart's words: a bank account, a card, or its type. An account Accounts lists
+   * under banks and cards (it has a tile there) is one here too, whatever its tags say, so the two screens agree. */
   const kind = () => {
     const found = account();
-    return found
-      ? kindOfAccount({
-          role: found.role,
-          tags: { cashFlowClass: found.tags?.cashFlowClass, kind: found.tags?.kind },
-        })
-      : undefined;
+    if (!found) return undefined;
+    const listed = tile()?.kind;
+    if (listed === "bank" || listed === "card") return listed;
+    return kindOfAccount({
+      role: found.role,
+      tags: { cashFlowClass: found.tags?.cashFlowClass, kind: found.tags?.kind },
+    });
   };
   const kindName = () => {
     const named = kind();
@@ -429,7 +436,8 @@ export function LedgerPage() {
     ];
   };
 
-  /** The menu in the head: the same lines as a file, the account's tags, and watching it at month end. Focus
+  /** The menu in the head: the same lines as a file, the account's tax line or cash flow section, and watching it
+   * at month end. Focus
    * comes back to the menu's button when what an item opened is closed. */
   const more = (): RowAction[] => {
     const current = view();
@@ -444,7 +452,7 @@ export function LedgerPage() {
         ? [
             {
               id: "tags",
-              label: chartWords.actions.tags,
+              label: chartWords.tagsFor(current.role),
               onSelect: () => {
                 setWantTaxLines(true);
                 editing.editTags(current, MORE_ID);
@@ -480,11 +488,9 @@ export function LedgerPage() {
       });
       saveFile(file.filename, file.mediaType, file.content);
       toast.show({ message: w.exported(file.filename) });
-    } catch (cause) {
-      toast.show({
-        message: `${w.exportFailed}${cause instanceof ApplicationRequestError ? ` ${cause.message}` : ""}`,
-        tone: "problem",
-      });
+    } catch {
+      // The app's own words: the service's sentence is never shown (ruling of 2026-11-28).
+      toast.show({ message: w.exportFailed, tone: "problem" });
     } finally {
       setExporting(false);
     }
@@ -511,9 +517,7 @@ export function LedgerPage() {
           </Show>
         }
       >
-        <p class="rt-hint">
-          <Status>{formatDateRange(range()?.from ?? "", range()?.to ?? "")}</Status>
-        </p>
+        <p class="rt-hint">{formatDateRange(range()?.from ?? "", range()?.to ?? "")}</p>
       </Show>
       <Show
         when={activity.error() === undefined}

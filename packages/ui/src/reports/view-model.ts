@@ -211,8 +211,46 @@ function profitLossColumns(
   return { columns, hints };
 }
 
-/** The profit and loss: income, gains, expenses, each with its total, then net income. When it was read
- * with shares of income, each amount is followed by its share (and the comparison's by its own). */
+/** The groups of a profit and loss, in the order they are read. Cost of goods sold is there only when the
+ * service put rows in it, and the gross profit it leaves follows its total. */
+const PROFIT_LOSS_GROUPS = [
+  "income",
+  "costOfGoodsSold",
+  "gain",
+  "unrealizedGain",
+  "expense",
+] as const;
+type ProfitLossGroup = (typeof PROFIT_LOSS_GROUPS)[number];
+
+/** The group a profit and loss row sits in: the one the service gave it, or its role. */
+const groupOf = (row: StatementRowData): string => row.group ?? row.role;
+
+/** Which groups a profit and loss shows, and the key of each group's total. With cost of goods sold, the
+ * Expenses group is the expenses after gross profit (`operatingExpenses`); without it, every expense
+ * (`expense`), as it always was. */
+function profitLossGroups(rows: readonly StatementRowData[]): {
+  readonly groups: readonly ProfitLossGroup[];
+  readonly totalKey: (group: ProfitLossGroup) => string;
+  readonly costOfGoods: boolean;
+} {
+  const costOfGoods = rows.some((row) => row.group === "costOfGoodsSold");
+  const groups = PROFIT_LOSS_GROUPS.filter((group) =>
+    group === "costOfGoodsSold"
+      ? costOfGoods
+      : group === "income" || group === "expense" || rows.some((row) => groupOf(row) === group),
+  );
+  return {
+    groups,
+    costOfGoods,
+    totalKey: (group) => (group === "expense" && costOfGoods ? "operatingExpenses" : group),
+  };
+}
+
+/** The profit and loss: income, cost of goods sold and gross profit (when the service grouped some), gains
+ * and expenses, each with its total, then net income. That is the order QuickBooks Online and Xero use;
+ * without cost of goods sold it is the statement as it always was, with income and gains added up after the
+ * expenses when there are gains. When it was read with shares of income, each amount is followed by its
+ * share (and the comparison's by its own). */
 export function profitLossLines(
   data: CoreReportsData,
   hrefs: ReportHrefs,
@@ -224,19 +262,31 @@ export function profitLossLines(
   const totals = new Map(data.profitAndLoss.totals.map((item) => [item.key, item]));
   const lines: StatementLine[] = [];
   let skipped = 0;
-  const groups = ["income", "gain", "unrealizedGain", "expense"] as const;
-  for (const role of groups) {
-    const rows = data.profitAndLoss.rows.filter((row) => row.role === role);
-    if (rows.length === 0 && role !== "income" && role !== "expense") continue;
-    lines.push({ key: `heading-${role}`, kind: "heading", label: m.groups[role] });
+  const { groups, totalKey, costOfGoods } = profitLossGroups(data.profitAndLoss.rows);
+  for (const group of groups) {
+    const rows = data.profitAndLoss.rows.filter((row) => groupOf(row) === group);
+    lines.push({ key: `heading-${group}`, kind: "heading", label: m.groups[group] });
     const shown = rows.filter((row) => options.showZero || !hidden(row));
     skipped += rows.length - shown.length;
     for (const row of shown) lines.push(accountLine(row, data, hrefs, m, "range", shares));
     if (shown.length === 0)
-      lines.push({ key: `none-${role}`, kind: "subheading", label: m.cashFlow.noActivity });
-    lines.push(...totalLine(`total-${role}`, "subtotal", totals.get(role), comparing, {}, shares));
+      lines.push({ key: `none-${group}`, kind: "subheading", label: m.cashFlow.noActivity });
+    lines.push(
+      ...totalLine(
+        `total-${group}`,
+        "subtotal",
+        totals.get(totalKey(group)),
+        comparing,
+        {},
+        shares,
+      ),
+    );
+    if (group === "costOfGoodsSold")
+      lines.push(
+        ...totalLine("gross-profit", "subtotal", totals.get("grossProfit"), comparing, {}, shares),
+      );
   }
-  if (data.profitAndLoss.rows.some((row) => row.role === "gain" || row.role === "unrealizedGain"))
+  if (!costOfGoods && groups.some((group) => group === "gain" || group === "unrealizedGain"))
     lines.push(
       ...totalLine("total-revenue", "subtotal", totals.get("revenue"), comparing, {}, shares),
     );
@@ -496,7 +546,8 @@ function monthlyAccountLine(
   };
 }
 
-/** A total row across the columns, with the service's own label for it. Nothing when no column has it. */
+/** A total row across the columns, with the service's own label for it (the last column's first: a profit and
+ * loss's whole range, which says what the rows were grouped by). Nothing when no column has it. */
 function monthlyTotalLine(
   key: string,
   kind: StatementLine["kind"],
@@ -508,7 +559,7 @@ function monthlyTotalLine(
   const found = columns.map((column) =>
     totalsOf(column.data).find((total) => total.key === totalKey),
   );
-  const label = found.find((total) => total !== undefined)?.label;
+  const label = found.findLast((total) => total !== undefined)?.label;
   if (label === undefined) return [];
   return [
     {
@@ -539,29 +590,62 @@ export function profitLossMonthlyLines(
     },
   ];
   const rowsOf = (data: CoreReportsData) => data.profitAndLoss.rows;
-  const totalsOf = (data: CoreReportsData) => data.profitAndLoss.totals;
   const everyRow = unionRows([reports.total, ...reports.months.map((c) => c.data)].map(rowsOf));
+  const { groups, totalKey, costOfGoods } = profitLossGroups(everyRow);
+  const grouped = everyRow.filter((row) => row.group === "costOfGoodsSold");
+  const totalsOf = (data: CoreReportsData) =>
+    costOfGoods ? periodTotals(data, grouped) : data.profitAndLoss.totals;
   const maps = columns.map((column) => byAccount(rowsOf(column.data)));
   const quiet = (row: StatementRowData) =>
     maps.every((map) => isZero(map.get(row.accountId)?.amount));
   const lines: StatementLine[] = [];
   let skipped = 0;
-  for (const role of ["income", "gain", "unrealizedGain", "expense"] as const) {
-    const rows = everyRow.filter((row) => row.role === role);
-    if (rows.length === 0 && role !== "income" && role !== "expense") continue;
-    lines.push({ key: `heading-${role}`, kind: "heading", label: m.groups[role] });
+  for (const group of groups) {
+    const rows = everyRow.filter((row) => groupOf(row) === group);
+    lines.push({ key: `heading-${group}`, kind: "heading", label: m.groups[group] });
     const shown = rows.filter((row) => options.showZero || !quiet(row));
     skipped += rows.length - shown.length;
     for (const row of shown)
       lines.push(monthlyAccountLine(row, columns, maps, hrefsFor, m, "range"));
     if (shown.length === 0)
-      lines.push({ key: `none-${role}`, kind: "subheading", label: m.cashFlow.noActivity });
-    lines.push(...monthlyTotalLine(`total-${role}`, "subtotal", columns, totalsOf, role));
+      lines.push({ key: `none-${group}`, kind: "subheading", label: m.cashFlow.noActivity });
+    lines.push(
+      ...monthlyTotalLine(`total-${group}`, "subtotal", columns, totalsOf, totalKey(group)),
+    );
+    if (group === "costOfGoodsSold")
+      lines.push(...monthlyTotalLine("gross-profit", "subtotal", columns, totalsOf, "grossProfit"));
   }
-  if (everyRow.some((row) => row.role === "gain" || row.role === "unrealizedGain"))
+  if (!costOfGoods && groups.some((group) => group === "gain" || group === "unrealizedGain"))
     lines.push(...monthlyTotalLine("total-revenue", "subtotal", columns, totalsOf, "revenue"));
   lines.push(...monthlyTotalLine("net-income", "total", columns, totalsOf, "netIncome"));
   return { lines, columns: columns.map((column) => column.heading), hidden: skipped };
+}
+
+/** The totals of one period of a profit and loss laid out with cost of goods sold. The service groups a
+ * period only when cost of goods sold has an amount in it, so a period with none comes without the group's
+ * three totals. Its own figures still say what they are: cost of goods sold 0.00, a gross profit equal to its
+ * income, and expenses after gross profit equal to every expense. That holds only when every account the
+ * range shows under cost of goods sold is 0.00 in the period, which is checked; otherwise the cells stay
+ * empty rather than say something the service did not. Nothing is added up. */
+export function periodTotals(
+  data: CoreReportsData,
+  costOfGoods: readonly StatementRowData[],
+): readonly StatementTotalData[] {
+  const totals = data.profitAndLoss.totals;
+  if (totals.some((total) => total.key === "grossProfit")) return totals;
+  const amounts = byAccount(data.profitAndLoss.rows);
+  if (!costOfGoods.every((row) => isZero(amounts.get(row.accountId)?.amount))) return totals;
+  const find = (key: string) => totals.find((total) => total.key === key);
+  const income = find("income");
+  const expense = find("expense");
+  const made = (key: string, label: string, amount: string | undefined) =>
+    amount === undefined ? [] : [{ key, label, amount }];
+  return [
+    ...totals,
+    ...made("costOfGoodsSold", "Total cost of goods sold", ZERO),
+    ...made("grossProfit", "Gross profit", income?.amount),
+    ...made("operatingExpenses", "Total expenses", expense?.amount),
+  ];
 }
 
 /** The balance sheet by month: the book's position at the end of each month. */

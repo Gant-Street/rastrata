@@ -371,8 +371,7 @@ export const payouts: readonly StripePayoutView[] = [
     difference: "3.00",
     memberCount: 4,
     memberNet: "16.12",
-    reason:
-      "Payout po_1Example00000003: the 4 transactions Stripe says it paid out add up to 16.12, not the payout's 19.12.",
+    reason: "The 4 transactions in this payout add up to 16.12, not 19.12.",
   }),
   payout(4, {
     booking: "waiting",
@@ -394,7 +393,7 @@ export const payouts: readonly StripePayoutView[] = [
     difference: null,
     deposit: "unchecked",
     reason:
-      "Payout po_1Example00000006 was made by hand, so Stripe does not say which transactions it paid out. It is held for you to categorise.",
+      "This payout was made by hand, so Stripe does not say which transactions it paid out. It is held for you to categorise.",
   }),
 ];
 

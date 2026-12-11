@@ -1,7 +1,7 @@
 // Components for this lane. Export them here; the package index re-exports this file. Every name
 // the other lanes could also want (Card, Checklist, Period, History) carries the lane's prefix, so
 // the package's one flat export list never has two meanings for a name.
-export { PeriodTable, periodActionId as calendarActionId } from "./period-table";
+export { periodActionId as calendarActionId } from "./period-action";
 export {
   CLOSE_YEAR_ID as CALENDAR_CLOSE_YEAR_ID,
   FiscalYearPicker,

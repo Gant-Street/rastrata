@@ -70,6 +70,10 @@ const definitions: Record<string, Schema> = {
       exclusion: { type: "string", enum: ["manual", "before_cutover", "catch_up"] },
       hasProposal: { type: "boolean" },
       proposer: text(100),
+      /** Where the top suggestion comes from: a rule or a match (an entry already booked, a transfer
+       * between the owner's own accounts, a duplicate from another source, a payout Stripe or a plugin
+       * reported), or a guess (learned from history, or what a merchant usually is). */
+      suggestedBy: { type: "string", enum: ["rule_or_match", "guess"] },
       kind: { type: "string", enum: ["bankLine", "event"] },
       flag: text(40),
       /** True for lines a payout books (balance transactions), false for the rest. */
@@ -417,6 +421,10 @@ const definitions: Record<string, Schema> = {
       proposer: text(100),
       minConfidence: percent,
       allowDuplicate,
+      /** A selection by filter takes suggestions from rules and matches only, and leaves each line
+       * whose suggestion is a guess for a person (skipped, code `guess`). True takes guesses too: only
+       * when the owner said so. A selection by itemIds takes what each named line suggests. */
+      includeGuesses: { type: "boolean" },
     },
     [],
   ),
@@ -644,7 +652,7 @@ export const ingestSchema: SliceSchema = {
     ),
     operation(
       "inbox.accept",
-      "Turn the top proposal on each selected item into a draft entry, or into a match to an existing entry. Posts nothing.",
+      "Turn the top proposal on each selected item into a draft entry, or into a match to an existing entry. Posts nothing. By filter it takes rules and matches only (an entry already booked, a transfer between the owner's own accounts, a duplicate, a Stripe or plugin payout) and skips each guess (learned from history or a common merchant) with code guess, unless includeGuesses is true; by itemIds it takes each named line's suggestion.",
       "draft",
       "InboxAcceptInput",
       true,

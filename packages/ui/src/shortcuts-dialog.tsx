@@ -44,6 +44,7 @@ const defaultGroups = (mod: string): readonly ShortcutGroup[] => [
       ["Shift + arrow", "Extend cleared state across adjacent transactions"],
       ["PageUp / PageDown", "Jump ten transactions"],
       ["Home / End", "Jump to first or last transaction"],
+      ["Enter in Find", "Clear the one match, or move to the first of several"],
     ],
   },
   {

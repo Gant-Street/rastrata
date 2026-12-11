@@ -38,7 +38,8 @@ export interface ExportRequest {
   readonly share?: ReportShare;
   /** The book's name, printed in the file. */
   readonly bookName: string;
-  /** The cash-flow statement reads account tags; the handler supplies them. */
+  /** The cash-flow statement reads account tags, and the profit and loss reads tax lines for its cost of
+   * goods sold group; the handler supplies them. */
   readonly tags: AccountTagMap;
 }
 
@@ -101,6 +102,8 @@ export function exportStatement(
   let populationHash: string;
   let bookRevision: string;
   let periodStart: string;
+  /** One account's code, for the name of its register's file. */
+  let accountCode: string | undefined;
   switch (statement) {
     case "trial-balance":
     case "profit-loss":
@@ -109,6 +112,7 @@ export function exportStatement(
       const report = compileReports(state, asOf, {
         ...options,
         ...(share ? { share: "income" } : {}),
+        tags: request.tags,
       });
       const header = base(report, statement === "profit-loss");
       content =
@@ -138,6 +142,7 @@ export function exportStatement(
         ? ledger.accounts.filter((account) => account.accountId === only)
         : ledger.accounts;
       const lines = only ? ledger.lines.filter((line) => line.accountId === only) : ledger.lines;
+      if (only) accountCode = accounts[0]?.code;
       content = generalLedgerCsv(base(ledger, true), accounts, lines);
       ({ populationHash, bookRevision, periodStart } = ledger);
       break;
@@ -150,8 +155,11 @@ export function exportStatement(
       413,
     );
   const ranged = statement !== "trial-balance" && statement !== "balance-sheet";
-  // The file name is fixed words and dates only: an account is named inside the file, not in its name.
-  const kind = request.accountId !== undefined ? "account-register" : statement;
+  // The file name is fixed words, dates and an account's code only: an account's name, which a person or a
+  // bank wrote, is inside the file and never in its name. A code is read as letters, digits and dashes.
+  const code = accountCode?.replace(/[^A-Za-z0-9-]+/g, "");
+  const kind =
+    request.accountId !== undefined ? (code ? `account-${code}` : "account-register") : statement;
   return {
     statement,
     filename: ranged ? `${kind}-${periodStart}-to-${asOf}.csv` : `${statement}-${asOf}.csv`,

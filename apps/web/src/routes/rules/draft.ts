@@ -17,6 +17,8 @@ import { formatDate, formatInstant, formatMoney as showMoney } from "@rastrata/u
 import {
   allocate,
   type AllocationSpec,
+  formatPercent,
+  parsePercent,
   type RuleDefinition,
   type RuleProblem,
   validateRule,
@@ -39,6 +41,8 @@ import {
   type RuleTryResult,
   draftKey,
   fieldId,
+  plainPercent,
+  ruleProblem,
   splitOp,
   words,
 } from "@rastrata/ui/rules-logic";
@@ -206,8 +210,17 @@ export function inputFromRecord(rule: RuleRecord, change: { enabled?: boolean } 
 
 // ---- Problems ---------------------------------------------------------------------------------------
 
-export const problemsOf = (draft: RuleDraft, chart: ChartView): RuleProblem[] =>
-  validateRule(ruleOf(draft), chart.validation);
+/** What is wrong with the draft, as the service would say it. `kept` is the saved rule being edited,
+ * whose account conditions may stay as they are. */
+export const problemsOf = (
+  draft: RuleDraft,
+  chart: ChartView,
+  kept: RuleDefinition | null = null,
+): RuleProblem[] =>
+  validateRule(ruleOf(draft), chart.validation, kept).map((problem) => ({
+    ...problem,
+    message: ruleProblem(problem.message),
+  }));
 
 const STRUCTURAL = ["conditions", "groups", "accountIds"];
 
@@ -238,11 +251,42 @@ export function errorsOf(problems: readonly RuleProblem[]): Record<string, strin
   return out;
 }
 
+/** Where a problem's control sits on the form, top to bottom: what the rule matches, what it suggests,
+ * where it applies, then its name and note. The summary lists problems in that order. */
+const FORM_ORDER = ["conditions", "groups", "action", "accountIds", "name", "note"];
+const formRank = (path: string): number => {
+  const at = FORM_ORDER.findIndex(
+    (part) => path === part || path.startsWith(`${part}[`) || path.startsWith(`${part}.`),
+  );
+  return at === -1 ? FORM_ORDER.length : at;
+};
+
 export const summaryOf = (problems: readonly RuleProblem[]): RuleFormError[] =>
-  problems.map((problem) => ({
-    id: fieldId(anchor(problem.path)),
-    message: problem.message,
-  }));
+  [...problems]
+    .sort((a, b) => formRank(a.path) - formRank(b.path))
+    .map((problem) => ({
+      id: fieldId(anchor(problem.path)),
+      message: problem.message,
+    }));
+
+/** A new rule's name, from what it does: its first text to look for, and where it sends what it finds
+ * ("Github to Software"). Empty until there is a text to name it by. */
+export function suggestedName(draft: RuleDraft, chart: ChartView): string {
+  const condition = [
+    ...draft.conditions,
+    ...draft.groups.flatMap((group) => group.conditions),
+  ].find(
+    (item) =>
+      TEXT_FIELDS.includes(item.field) && !item.op.startsWith("not:") && item.value.trim() !== "",
+  );
+  if (!condition) return "";
+  const action = draft.action;
+  const does =
+    (action.kind === "categorize" || action.kind === "transfer") && action.accountId
+      ? chart.label(action.accountId)
+      : undefined;
+  return words.suggestedName(condition.value, does).slice(0, 120);
+}
 
 // ---- The list ------------------------------------------------------------------------------------------
 
@@ -357,6 +401,26 @@ export function revisionsOf(history: readonly RuleRevision[]): RuleRevisionRow[]
 
 // ---- Splits ------------------------------------------------------------------------------------------------
 
+/** What the percentages of a split still leave, or how far they go over, while no part takes the rest: "10" or
+ * "-5". Undefined when they make 100%, a part takes the rest, or a percentage cannot be read yet. */
+export function splitLeft(draft: RuleDraft): string | undefined {
+  if (draft.action.kind !== "split") return undefined;
+  const parts = draft.action.parts;
+  if (parts.some((part) => part.kind === "rest")) return undefined;
+  const percents = parts.filter((part) => part.kind === "percent");
+  if (percents.length === 0) return undefined;
+  let total = 0n;
+  for (const part of percents) {
+    const basis = parsePercent(part.value.trim());
+    if (basis === null) return undefined;
+    total += basis;
+  }
+  const left = 10000n - total;
+  if (left === 0n) return undefined;
+  const size = plainPercent(formatPercent(left < 0n ? -left : left));
+  return left < 0n ? `-${size}` : size;
+}
+
 /** The exact parts a split makes of an example amount, by the engine's own arithmetic. */
 export function splitPreview(
   draft: RuleDraft,
@@ -383,7 +447,7 @@ export function splitPreview(
         : { accountId, rest: true };
   });
   const result = allocate(total, specs);
-  if (!result.ok) return { problem: result.reason };
+  if (!result.ok) return { problem: ruleProblem(result.reason) };
   const nameOf = (id: string) =>
     id.startsWith("part-") && !draft.action.parts.some((part) => part.accountId === id)
       ? words.splitPartDefault(Number(id.slice("part-".length)))

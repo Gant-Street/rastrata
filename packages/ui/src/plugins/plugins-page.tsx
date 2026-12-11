@@ -5,7 +5,7 @@ import { Dialog, DialogClose } from "../dialog";
 import { Notice } from "../notice";
 import { PageHeader } from "../page-header";
 import { PageSkeleton } from "../skeleton";
-import { InstallPluginDialog } from "./install-dialog";
+import { cliExamplePlugin, InstallPluginDialog } from "./install-dialog";
 import { PluginCard } from "./plugin-card";
 import { PluginTokensDialog } from "./tokens-dialog";
 import type {
@@ -24,6 +24,9 @@ export function PluginsView(props: {
   titleRef?: ((element: HTMLHeadingElement) => void) | undefined;
   plugins: readonly PluginDetailItem[];
   catalog?: readonly PluginCatalogEntry[] | undefined;
+  /** Catalog plugins already connected another way, with the page that looks after each (Stripe in Settings once it
+   * is connected): their card opens it in place of Install, and the command line example names another. */
+  connectedElsewhere?: Readonly<Record<string, string>> | undefined;
   accounts: readonly PluginAccountOption[];
   loading: boolean;
   error?: string | null | undefined;
@@ -62,6 +65,8 @@ export function PluginsView(props: {
   // Key installed blocks by stable pluginId so optimistic updates never remount an open card.
   const pluginIds = createMemo(() => props.plugins.map((p) => p.pluginId));
   const pluginById = createMemo(() => new Map(props.plugins.map((p) => [p.pluginId, p])));
+  const cliCommand = () =>
+    words.cliInstallCommand(cliExamplePlugin(props.catalog, props.connectedElsewhere));
 
   return (
     <section class="rt-plugins-page" aria-labelledby={props.titleId ?? "plugins-title"}>
@@ -69,7 +74,7 @@ export function PluginsView(props: {
         titleId={props.titleId ?? "plugins-title"}
         {...(props.titleRef ? { titleRef: props.titleRef } : {})}
         title={words.title}
-        {...(!empty() ? { description: words.lead } : {})}
+        description={empty() && props.canConfigure ? words.empty : words.lead}
         actions={
           <Show when={!empty() && props.canConfigure}>
             <Button label={words.installButton} onClick={props.onOpenInstall} />
@@ -91,19 +96,20 @@ export function PluginsView(props: {
             when={props.plugins.length > 0}
             fallback={
               <div class="rt-plugins-empty">
-                <p class="rt-plugins-empty-lead">
-                  {props.canConfigure ? words.empty : words.emptyMember}
-                </p>
+                {/* The lead is under the title, as on Agents; a member is told who can install. */}
+                <Show when={!props.canConfigure}>
+                  <p class="rt-plugins-empty-lead">{words.emptyMember}</p>
+                </Show>
                 <Show when={props.canConfigure}>
                   <Button label={words.installButton} onClick={props.onOpenInstall} />
                   <div class="rt-plugins-cli">
                     <p class="rt-plugins-cli-label">{words.cliInstallLabel}</p>
                     <div class="rt-plugins-code-row">
                       <code class="rt-plugins-code" tabindex="0">
-                        {words.cliInstallCommand}
+                        {cliCommand()}
                       </code>
                       <CopyButton
-                        text={words.cliInstallCommand}
+                        text={cliCommand()}
                         label={words.copyCommand}
                         copiedLabel={words.commandCopied}
                       />
@@ -144,6 +150,7 @@ export function PluginsView(props: {
         open={props.installOpen}
         catalog={props.catalog}
         installedIds={pluginIds()}
+        connectedElsewhere={props.connectedElsewhere}
         pending={props.installing}
         error={props.installError}
         onClose={props.onCloseInstall}

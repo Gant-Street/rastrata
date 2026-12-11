@@ -39,11 +39,11 @@ export async function loadTaxLines(client: BrowserApplicationClient): Promise<Ta
   }
 }
 
-/** The words shown for each tax line id: "Schedule C line 18 — Office expense". */
+/** The words shown for each tax line id: "Schedule C line 18: Office expense". */
 export function taxLineNames(lines: TaxLines | null | undefined): Map<string, string> {
   const map = new Map<string, string>();
   for (const form of lines?.forms ?? [])
     for (const line of form.lines)
-      map.set(line.id, `${FORM_NAMES[form.id] ?? form.name} line ${line.number} — ${line.label}`);
+      map.set(line.id, `${FORM_NAMES[form.id] ?? form.name} line ${line.number}: ${line.label}`);
   return map;
 }

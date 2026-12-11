@@ -38,6 +38,10 @@ export interface StatementRowData {
   readonly code: string;
   readonly name: string;
   readonly role: string;
+  /** On the profit and loss, "costOfGoodsSold" for an expense account the service shows under Cost of goods
+   * sold (its tax line is a cost of goods sold line, and the group has an amount in the dates). Absent, a row
+   * sits under its role. */
+  readonly group?: string | undefined;
   readonly amount: string;
   readonly comparative?: string | undefined;
   readonly change?: string | undefined;
@@ -150,6 +154,8 @@ export interface GeneralLedgerData extends ScopeData {
     readonly accountId: string;
     readonly code: string;
     readonly name: string;
+    /** The account's kind ("liability", "income"): its balances are said in its normal sign. */
+    readonly role?: string | undefined;
     readonly balanceKind: "cumulative" | "fiscalYearToDate";
     readonly openingBalance: string;
     readonly totalDebit: string;

@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { pluginAccountOptions, toPluginDetailItem } from "../../src/routes/plugins/controller";
+import {
+  pluginAccountOptions,
+  stripeConnected,
+  toPluginDetailItem,
+} from "../../src/routes/plugins/controller";
 
 describe("plugins route controller", () => {
   test("sorts chart account options by code and formats label", () => {
@@ -48,5 +52,15 @@ describe("plugins route controller", () => {
       updatedAt: "2026-10-15T12:00:00.000Z",
     });
     expect(item.clearing).toEqual({ role: "payouts.in-transit", windowDays: 7 });
+  });
+
+  test("Stripe counts as connected by a key the service keeps or a linked account, and not while its status is unread", () => {
+    expect(stripeConnected(undefined)).toBe(false);
+    expect(stripeConnected({ key: { present: false }, link: null })).toBe(false);
+    expect(stripeConnected({ key: { present: false } })).toBe(false);
+    expect(stripeConnected({ key: { present: true }, link: null })).toBe(true);
+    expect(
+      stripeConnected({ key: { present: false }, link: { id: "acct_1", livemode: false } }),
+    ).toBe(true);
   });
 });

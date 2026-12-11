@@ -55,7 +55,8 @@ function CheckCell(props: { backup: BackupView; clock: SafetyClock }) {
  * The backups, newest first. Each row says how it was made, how big it is, how far the ledger had got
  * and whether it has been checked, with what was checked one click away in a popover (a failed check is
  * said in red on its button). A row's actions are real buttons that name their backup. Money is not shown here; sizes
- * and positions are tabular. The table scrolls inside its own container on a narrow screen.
+ * and positions are tabular. On a phone each backup stacks: its date as the title, How, Size and Check as
+ * label and value, and its buttons under them, so nothing is off to the side.
  */
 export function BackupTable(props: {
   /** Its own heading; off where the list sits in a fold that already names it. */
@@ -110,12 +111,14 @@ export function BackupTable(props: {
                       <span>{exactTime(props.clock, backup.createdAt)}</span>
                       <small>{relativeTime(props.clock, backup.createdAt)}</small>
                     </th>
-                    <td>{words.reasonLabel(backup.reason)}</td>
-                    <td class="amount">{sizeText(backup.bytes)}</td>
-                    <td>
+                    <td data-heading={words.colWhy}>{words.reasonLabel(backup.reason)}</td>
+                    <td class="amount" data-heading={words.colSize}>
+                      {sizeText(backup.bytes)}
+                    </td>
+                    <td data-heading={words.colCheck}>
                       <CheckCell backup={backup} clock={props.clock} />
                     </td>
-                    <td>
+                    <td class="rt-safe-col-actions">
                       <div class="rt-safe-row-actions">
                         <Button
                           label={words.check}

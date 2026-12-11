@@ -136,7 +136,7 @@ export function ReverseDialog(props: ReverseDialogProps): JSX.Element {
       <p class="rt-reverse-summary">
         <bdi>{props.description}</bdi>
         <span class="rt-reverse-facts">
-          <DateValue value={props.entryDate} /> — <Money value={props.amount} />
+          <DateValue value={props.entryDate} /> <Money value={props.amount} />
         </span>
       </p>
       <p class="rt-hint">{w.intro}</p>

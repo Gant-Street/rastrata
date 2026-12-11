@@ -148,8 +148,10 @@ export const PercentOfIncomeOnAPhone: Story = {
   render: () => <Controls canShare share narrow />,
 };
 
-/** A statement that is a position on one day has no months to lay side by side. */
-export const TrialBalance: Story = { render: () => <Controls canBeByMonth={false} /> };
+/** A statement that is a position on one day has no months to lay side by side, and no comparison. */
+export const TrialBalance: Story = {
+  render: () => <Controls canBeByMonth={false} canCompare={false} />,
+};
 
 /** A list of postings has neither a comparison nor months. */
 export const GeneralLedger: Story = {

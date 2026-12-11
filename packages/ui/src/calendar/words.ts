@@ -3,10 +3,19 @@
  * reasons a person typed) is never in this file. */
 import { formatDate, formatDateRange, monthName } from "../format";
 import type { ProblemWording } from "../problem-words";
+import type { PeriodUnit } from "../accounting/close-words";
 
 export { monthName };
 
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
+/** "1 month", "3 quarters": a book's periods by what they are called. */
+const periods = (count: number, unit: PeriodUnit = "month") =>
+  `${count} ${plural(count, unit, `${unit}s`)}`;
+/** "April 2028", "April 2028 and May 2028", "April 2028, May 2028 and June 2028". */
+const joined = (names: readonly string[]): string =>
+  names.length <= 1
+    ? (names[0] ?? "")
+    : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 
 export const words = {
   // Page
@@ -43,25 +52,27 @@ export const words = {
 
   // Year
   fiscalYear: "Fiscal year",
-  yearOption: (year: number, status: string) => `Fiscal year ${year} — ${status}`,
+  yearOption: (year: number, status: string) => `Fiscal year ${year}, ${status.toLowerCase()}`,
   yearTitle: (year: number) => `Fiscal year ${year}`,
   yearDates: (starts: string, ends: string) => formatDateRange(starts, ends),
   status: { open: "Open", partlyClosed: "Partly closed", closed: "Closed" },
-  progress: (closed: number, total: number) =>
-    `${closed} of ${total} ${plural(total, "period", "periods")} closed`,
-  supersededCount: (count: number) =>
-    `${count} ${plural(count, "close was", "closes were")} superseded by a reopening and ${plural(count, "needs", "need")} closing again. Close the year again to do it in order, or reopen and close each period.`,
+  /** The year's line: its dates once, then how far it is closed ("Jan 1 to Dec 31, 2026. 9 of 12 months
+   * closed."). */
+  yearLine: (starts: string, ends: string, closed: number, total: number, unit?: PeriodUnit) =>
+    `${formatDateRange(starts, ends)}. ${closed} of ${periods(total, unit)} closed.`,
+  progress: (closed: number, total: number, unit?: PeriodUnit) =>
+    `${closed} of ${periods(total, unit)} closed`,
+  supersededCount: (count: number, unit: PeriodUnit = "month") =>
+    `${periods(count, unit)} changed after ${plural(count, "it was", "they were")} closed. Close the year again to close ${plural(count, "it", "them")} in order.`,
   /** The button names the year: it sits under a fold called "Close the year", and opens the page of this
    * name. */
   closeYear: (year: number) => `Close fiscal year ${year}`,
   closeYearAgain: (year: number) => `Close fiscal year ${year} again`,
-  nothingToClose: "Every period of this year has a current close.",
-  beforeBooksNote: (count: number, began: string | null) =>
-    `${count} ${plural(count, "period ends", "periods end")} before the books began${began ? ` on ${formatDate(began)}` : ""}. Closing the year closes ${plural(count, "it", "them")} with the rest.`,
+  nothingToClose: (unit: PeriodUnit = "month") => `Every ${unit} of this year is closed.`,
+  beforeBooksNote: (count: number, began: string | null, unit?: PeriodUnit) =>
+    `${periods(count, unit)} ${plural(count, "ends", "end")} before the books began${began ? ` on ${formatDate(began)}` : ""}. Closing the year closes ${plural(count, "it", "them")} with the rest.`,
   yearBeforeBooks: (began: string | null) =>
     `This year ended before the books began${began ? ` on ${formatDate(began)}` : ""}. Nothing in it needs closing.`,
-  /** Said instead of the button until the year's last day has passed. */
-  yearEnds: (date: string) => `This year ends on ${formatDate(date)}.`,
 
   // Table
   periodsOf: (year: number) => `Periods of fiscal year ${year}`,
@@ -81,7 +92,7 @@ export const words = {
   reviewClose: (label: string) => `Review ${label} close`,
   reviewReopen: (label: string) => `Review ${label} reopening`,
   closingReport: "Review closing report",
-  supersededNote: "Locked, but the figures recorded when it closed no longer match the books.",
+  supersededNote: "Changed after it closed. Close it again.",
   noPeriods: "This fiscal year has no periods.",
 
   // Change review (one period)
@@ -93,18 +104,16 @@ export const words = {
   reasonLong: "Use at most 500 characters.",
   changeClose: (label: string) => `Close ${label}`,
   changeReopen: (label: string) => `Reopen ${label}`,
-  closeEffect:
-    "Closing stops new postings and corrections dated in this period until it is reopened. It posts no entries and moves no balances.",
-  reopenEffect:
-    "Reopening lets you post and correct entries dated in this period. It posts no entries and moves no balances.",
-  supersedesTitle: (count: number) =>
-    `Reopening this period supersedes the ${plural(count, "close", "closes")} of ${count} later ${plural(count, "period", "periods")}`,
+  closeEffect: "Closing stops new entries dated in it until it is reopened.",
+  reopenEffect: "Reopening lets you add and correct entries dated in it.",
+  /** The later closes a reopening undoes, named: "April 2028, May 2028 and June 2028 will need closing
+   * again." */
+  supersedesTitle: (later: readonly string[]) => `${joined(later)} will need closing again`,
   supersedesBody: (count: number) =>
-    `${plural(count, "That period stays", "Those periods stay")} locked, but ${plural(count, "its recorded close no longer matches", "their recorded closes no longer match")} the books once you correct this one. Close ${plural(count, "it", "them")} again afterwards: the year-end does that in order.`,
+    `${plural(count, "It stays", "They stay")} closed until then. Close the year again to close ${plural(count, "it", "them")} in order.`,
   preparingReview: "Preparing the review…",
   warningsTitle: "Check before you save",
   invalidTitle: "This change cannot be made",
-  commitChange: "Save period change",
   cancel: "Cancel",
   inputsChanged: "Inputs changed. Review the updated plan before saving.",
   recorded: "Period updated.",
@@ -129,20 +138,26 @@ export const words = {
 
   // Year-end flow
   yearEndTitle: (year: number) => `Close fiscal year ${year}`,
-  yearEndLead: (count: number | null) =>
+  yearEndLead: (count: number | null, unit: PeriodUnit = "month") =>
     count === null
-      ? "This closes the periods of the year that still need it, in order. Each close is checked on its own. Nothing is posted and no balance moves."
-      : `This closes ${count} ${plural(count, "period", "periods")} in order. Each close is checked on its own. Nothing is posted and no balance moves.`,
+      ? `This closes the ${unit}s of the year that are still open, in order.`
+      : `This closes ${periods(count, unit)} in order.`,
   nothingToCloseTitle: "Nothing to close",
-  yearEndNothing:
-    "Every period of this year already has a current close, so there is nothing to close.",
+  yearEndNothing: (unit: PeriodUnit = "month") => `Every ${unit} of this year is already closed.`,
   steps: ["Check the books", "Say why", "Review and close"],
   stepsLabel: "Close the year, in three steps",
   stepDone: "done",
   back: "Done",
   checklist: "Before you close",
-  checklistLead:
-    "Each item is a fact the books or another part of Rastrata can state. A year waits only for what a month waits for, and that is listed above the button when anything is left.",
+  checklistLead: "Check these before you close.",
+  /** The checklist folded to one line once the year-end is prepared: "1 ready. 4 need a look." */
+  checklistFolded: (ready: number, attention: number) =>
+    [
+      ready > 0 ? `${ready} ready.` : "",
+      attention > 0 ? `${attention} ${plural(attention, "needs", "need")} a look.` : "",
+    ]
+      .filter((part) => part !== "")
+      .join(" ") || "Checked.",
   /** What is left before the year can close, above the button it keeps waiting: the same lines a month has. */
   yearBefore: (year: number) => `Before fiscal year ${year} can close`,
   checking: "Checking…",
@@ -169,20 +184,21 @@ export const words = {
   reviewYearEnd: "Review the year-end",
   preparing: "Preparing the year-end…",
   planTitle: "The year-end, in order",
-  planLead: (closes: number) =>
-    `${closes} ${plural(closes, "period closes", "periods close")}. Review it, then close the year.`,
-  planReopen: (count: number) =>
-    `${count} ${plural(count, "period was", "periods were")} closed before an earlier reopening, so ${plural(count, "it is", "they are")} reopened first and closed again.`,
+  planLead: (closes: number, unit: PeriodUnit = "month") =>
+    `${periods(closes, unit)} ${plural(closes, "closes", "close")}. Review it, then close the year.`,
+  planReopen: (count: number, unit: PeriodUnit = "month") =>
+    `${periods(count, unit)} changed after ${plural(count, "it was", "they were")} closed, so ${plural(count, "it is", "they are")} reopened first and closed again.`,
   stepClose: "Close",
   stepReopenClose: "Reopen, then close",
   stepKeep: "Already closed",
-  stepColumn: "Period",
+  stepColumn: "Month",
+  stepColumnQuarter: "Quarter",
   commandColumn: "What happens",
   warningsColumn: "Notes",
   noNotes: "None",
   noteCount: (count: number) => `${count} ${plural(count, "note", "notes")}`,
-  planNotes: (count: number) =>
-    `${count} ${plural(count, "period has", "periods have")} notes from the books or from other parts of Rastrata. Open a row's notes to read them before you close. None of them blocks the close.`,
+  planNotes: (count: number, unit: PeriodUnit = "month") =>
+    `${periods(count, unit)} ${plural(count, "has", "have")} notes. Read them before you close. None of them stops the close.`,
   planInvalid: "This plan cannot be saved",
   /** Why a prepared year-end cannot be closed, at the period it stops at, by the refusal's code. */
   yearEndProblems: (
@@ -210,15 +226,21 @@ export const words = {
   confirmClose: (year: number) => `Close fiscal year ${year}`,
   committing: "Closing the periods in order…",
   doneTitle: (year: number) => `Fiscal year ${year} is closed`,
-  doneBody: (closed: number) =>
-    `${closed} ${plural(closed, "period", "periods")} closed, each with its own record of the figures at that moment.`,
+  doneBody: (closed: number, unit: PeriodUnit = "month") =>
+    `${periods(closed, unit)} closed, each with a record of its figures at that moment.`,
   partialTitle: "The year was not closed completely",
   /** A year-end that stopped part way, said once: how many closed, where it stopped and why, and what to
    * do. `stoppedAt` names the period ("April 2028") when it is known; `changed` is a stop because the books
    * changed after the review. */
-  partialBody: (closed: number, total: number, stoppedAt: string | null, changed: boolean) =>
+  partialBody: (
+    closed: number,
+    total: number,
+    stoppedAt: string | null,
+    changed: boolean,
+    unit?: PeriodUnit,
+  ) =>
     [
-      `${closed} of ${total} ${plural(total, "period", "periods")} closed.`,
+      `${closed} of ${periods(total, unit)} closed.`,
       stoppedAt === null
         ? changed
           ? "The books changed before the rest could close."

@@ -33,6 +33,8 @@ export interface CloseNote {
   readonly state: "found" | "not_checked";
   /** The account, by name: text the owner or a template wrote. */
   readonly accountName: string;
+  /** Whether the account takes spending or income: its payees are where money went, or where it came from. */
+  readonly role?: "expense" | "income" | undefined;
   /** A short heading: "Money is collecting in Other expenses". */
   readonly title: string;
   /** The sentence: how much, from how many transactions, in which month. */

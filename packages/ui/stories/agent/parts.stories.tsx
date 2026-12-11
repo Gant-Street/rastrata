@@ -7,9 +7,9 @@ import {
   AgentConnectedList,
   AgentDisconnectDialog,
   AgentMcpCard,
+  AgentTerminalCard,
   type AgentChoiceId,
   type AgentConnectedRow,
-  Button,
   choicesFor,
   connectCommand,
   localConnectCommand,
@@ -37,8 +37,9 @@ type Story = StoryObj<typeof meta>;
 
 const COMMAND = connectCommand("R7K2-9QDM-4XHT");
 
-/** Hosted Settings -> Agents layout (Stripe / GitHub / Midday / Linear convention): Connected table,
- * MCP server card, and Connect CLI primary button opening the one-time command dialog. */
+/** Hosted Settings -> Agents: the Connected table, then a block for each kind of agent, named for the tool a
+ * person uses: Claude or ChatGPT (the connector address), and a terminal agent (the button that opens the
+ * access choice and its one-time command). */
 export const HostedPage: Story = {
   render: () => {
     const [open, setOpen] = createSignal(false);
@@ -46,18 +47,7 @@ export const HostedPage: Story = {
     const [command, setCommand] = createSignal<string | null>(null);
     return (
       <Frame>
-        <PageHeader
-          title={agentWords.title}
-          description={agentWords.intro}
-          actions={
-            <Button
-              type="button"
-              variant="primary"
-              label={agentWords.connectCli}
-              onClick={() => setOpen(true)}
-            />
-          }
-        />
+        <PageHeader title={agentWords.title} description={agentWords.intro} />
         <AgentConnectedList
           rows={connected}
           onDisconnect={() => {}}
@@ -65,6 +55,7 @@ export const HostedPage: Story = {
           now={now}
         />
         <AgentMcpCard url="https://app.rastrata.com/mcp" />
+        <AgentTerminalCard onConnect={() => setOpen(true)} />
         <AgentCliDialog
           open={open()}
           onOpenChange={setOpen}
@@ -215,7 +206,7 @@ export const Refused: Story = {
         onChoice={() => {}}
         command={null}
         onGetCommand={() => {}}
-        problem="You have asked for a lot of codes just now. Try again later."
+        problem="You asked for too many codes. Try again in 10 minutes."
       />
     </Frame>
   ),
@@ -285,14 +276,34 @@ export const Connected: Story = {
   ),
 };
 
-/** What an owner sees: everyone's, whose each is, permissions given another way by name, and one that ran out. */
+/** What an owner sees: everyone's, whose each is, access given another way as Custom with what it holds, and
+ * one that ran out, under Ended with Remove. */
 export const ConnectedEveryones: Story = {
+  render: () => {
+    const [rows, setRows] = createSignal<readonly AgentConnectedRow[]>(everyones);
+    return (
+      <Frame>
+        <AgentConnectedList
+          rows={rows()}
+          onDisconnect={() => {}}
+          onRemove={(row) => setRows(rows().filter((each) => each.id !== row.id))}
+          changesHref="/changes?who=agent"
+          now={now}
+        />
+      </Frame>
+    );
+  },
+};
+
+/** An ended agent that could not be taken off the list: it stays, and the reason is said above it. */
+export const RemoveFailed: Story = {
   render: () => (
     <Frame>
       <AgentConnectedList
         rows={everyones}
         onDisconnect={() => {}}
-        changesHref="/changes?who=agent"
+        onRemove={() => {}}
+        removeFailed="opencode trial"
         now={now}
       />
     </Frame>
@@ -353,6 +364,7 @@ export const DisconnectDialog: Story = {
         <AgentConnectedList rows={connected} onDisconnect={setAgent} now={now} />
         <AgentDisconnectDialog
           agent={agent()}
+          stopsWithinMinutes={5}
           onConfirm={() => setAgent(null)}
           onCancel={() => setAgent(null)}
         />
@@ -367,6 +379,7 @@ export const DisconnectFailed: Story = {
       <AgentDisconnectDialog
         agent={connected[0] ?? null}
         failed
+        stopsWithinMinutes={5}
         onConfirm={() => {}}
         onCancel={() => {}}
       />

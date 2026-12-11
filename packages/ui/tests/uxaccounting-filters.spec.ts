@@ -36,7 +36,7 @@ test("everything starts on All, in one row, behind the Filter button", async ({ 
   );
   expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(40);
   await expect(page.getByRole("status", { name: "What the filters chose" })).toHaveText(
-    "dates all to all · account all · status all",
+    "dates all to all, account all, status all",
   );
 });
 

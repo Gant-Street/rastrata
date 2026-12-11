@@ -211,6 +211,40 @@ func TestInboxAcceptSendsTheProposerAndThresholdNotAFilterOnIt(t *testing.T) {
 	}
 }
 
+func TestInboxAcceptTakesGuessesOnlyWhenTold(t *testing.T) {
+	var sent []inboxRequest
+	server := inboxServer(t, &sent)
+	if exit, _, _ := runInboxCLI(t, server, "accept", "--status=proposed"); exit != 0 {
+		t.Fatal("accept failed")
+	}
+	if _, set := sent[0].Input["includeGuesses"]; set {
+		t.Fatalf("a guess waits for the owner unless --guesses is given: %v", sent[0].Input)
+	}
+	if exit, _, _ := runInboxCLI(t, server, "accept", "--status=proposed", "--guesses"); exit != 0 {
+		t.Fatal("accept --guesses failed")
+	}
+	if sent[1].Input["includeGuesses"] != true {
+		t.Fatalf("accept --guesses: %v", sent[1].Input)
+	}
+	// Which lines show a guess is a filter, on a list as on an action.
+	if exit, _, _ := runInboxCLI(t, server, "list", "--suggested-by=guess"); exit != 0 {
+		t.Fatal("list --suggested-by failed")
+	}
+	filter, _ := sent[2].Input["filter"].(map[string]any)
+	if filter["suggestedBy"] != "guess" {
+		t.Fatalf("list --suggested-by: %v", sent[2].Input)
+	}
+	for _, args := range [][]string{
+		{"accept", "--all", "--guesses=yes"},
+		{"post", "--all", "--guesses"},
+		{"list", "--suggested-by"},
+	} {
+		if exit, _, _ := runInboxCLI(t, server, args...); exit != 2 {
+			t.Fatalf("%v should be a usage error", args)
+		}
+	}
+}
+
 func TestInboxAllowDuplicateIsABareOptionAndOffByDefault(t *testing.T) {
 	var sent []inboxRequest
 	server := inboxServer(t, &sent)
