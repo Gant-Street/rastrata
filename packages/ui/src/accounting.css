@@ -1,0 +1,2457 @@
+.rt-account-group {
+  padding: 0.5rem 0.75rem;
+  color: var(--rt-muted);
+  background: var(--rt-hover);
+  border-bottom: 1px solid var(--rt-ink);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+}
+
+.rt-account-path {
+  display: block;
+  color: var(--rt-muted);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+/* ==========================================================================
+   Transaction Register & Entry Inspector (Executive Ledger Architecture)
+   ========================================================================== */
+
+.rt-register-sheet {
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  background: var(--rt-paper);
+  box-shadow: var(--rt-shadow-sheet);
+}
+
+/* Even as a view of Transactions, the register stays an elevated paper sheet on the desk. */
+.rt-register-sheet[data-view] {
+  border-top: var(--rt-rule);
+}
+
+.rt-register-sheet .rt-list-toolbar {
+  padding: 0.375rem 1rem 0;
+  border-bottom-color: var(--rt-divider);
+}
+
+.rt-register-filtering {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* What the Filter button opens, under the search box: a recessed well band holding the filters. */
+.rt-register-toolbar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  align-items: start;
+  gap: 0.75rem 1rem;
+  padding: 1rem;
+  border-bottom: 1px solid var(--rt-divider);
+  background: var(--rt-well);
+}
+
+.rt-register-toolbar[hidden] {
+  display: none;
+}
+
+.rt-register-toolbar > * {
+  min-width: 0;
+}
+
+.rt-date-control {
+  align-items: center;
+}
+
+.rt-date-range-sep {
+  color: var(--rt-muted);
+  font-size: 0.75rem;
+  padding: 0 0.125rem;
+  user-select: none;
+}
+
+.rt-register-status-strip {
+  padding: 0.625rem 1rem;
+  border-bottom: 1px solid var(--rt-divider);
+  background: var(--rt-well);
+}
+
+.rt-applied-filters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.625rem 1rem;
+  padding: 0.625rem 1rem;
+  background: var(--rt-well);
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-register-applied-label {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-register-applied-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  flex: 1;
+}
+
+.rt-applied-filters .rt-button[data-variant="secondary"] {
+  min-height: 1.75rem;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.75rem;
+  border-radius: var(--rt-radius-control);
+  background: var(--rt-surface);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.rt-register-selection-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  padding: 0.75rem 1rem;
+  background: var(--rt-ink);
+  color: var(--rt-paper);
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-register-selection-bar .rt-button[data-variant="secondary"] {
+  background: var(--rt-paper);
+  color: var(--rt-ink);
+  border-color: var(--rt-paper);
+}
+
+.rt-register-selection-bar .rt-button[data-variant="quiet"] {
+  color: var(--rt-paper);
+}
+
+.rt-register-selection-bar .rt-button[data-variant="quiet"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--rt-paper) 16%, transparent);
+}
+
+.rt-register-selection-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.875rem;
+  font-size: 0.875rem;
+}
+
+.rt-register-selection-info strong {
+  font-weight: 600;
+}
+
+.rt-register-selection-outside {
+  font-size: 0.75rem;
+  color: var(--rt-paper);
+  padding: 0.125rem 0.5rem;
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--rt-paper) 50%, transparent);
+  border-radius: var(--rt-radius-full);
+}
+
+.rt-register-state-box {
+  padding: 1.5rem;
+}
+
+.rt-register-table-scroll {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* The register's columns. Date, number, amount and status take what they need; the description and
+ * the accounts share the rest and wrap, so no entry, however it is named, can make the table wider
+ * than its container: the amount and the status are always on screen. */
+.rt-register-table th,
+.rt-register-table td {
+  padding-inline: 0.875rem;
+}
+
+.rt-register-table th:first-child,
+.rt-register-table td:first-child {
+  padding-inline-start: 1rem;
+}
+
+.rt-register-table th:last-child,
+.rt-register-table td:last-child {
+  padding-inline-end: 1rem;
+}
+
+.rt-register-col-check {
+  width: 2.25rem;
+  padding-inline-end: 0.25rem;
+}
+
+.rt-register-table .rt-register-col-date {
+  width: 7.5rem;
+}
+
+.rt-register-table .rt-register-col-number {
+  width: 5.5rem;
+}
+
+.rt-register-table .rt-register-col-amount {
+  width: 8.5rem;
+}
+
+.rt-register-table .rt-register-col-status {
+  width: 6.5rem;
+}
+
+.rt-register-cell-description,
+.rt-register-cell-accounts {
+  min-width: 10rem;
+  overflow-wrap: anywhere;
+  color: var(--rt-text);
+}
+
+/* The category is grey, so the description stays what the eye reads first, as in an account's register. */
+.rt-register-cell-accounts {
+  color: var(--rt-muted);
+}
+
+/* The bank or card a line went through, in a book with more than one: grey, like the category beside it. */
+.rt-register-cell-bank {
+  min-width: 8rem;
+  overflow-wrap: anywhere;
+  color: var(--rt-muted);
+}
+
+/* The grey line under a description: a state that is not the normal one, then the short name it was given. */
+.rt-register-reference {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The state before the category is the phone's, where the category is the grey line under the description. */
+.rt-register-phone-state {
+  display: none;
+}
+
+/* Links that are styled as buttons (the page's main action, a way to another page) keep the button's
+ * colors and have no underline, not the link's. Every page of the accounting lane carries the class. */
+.rt-acct-page a.rt-button {
+  text-decoration: none;
+}
+
+.rt-acct-page a.rt-button[data-variant="primary"],
+.rt-acct-page a.rt-button[data-variant="primary"]:hover {
+  color: var(--rt-on-action);
+}
+
+.rt-acct-page a.rt-button[data-variant="secondary"],
+.rt-acct-page a.rt-button[data-variant="secondary"]:hover {
+  color: var(--rt-text);
+}
+
+.rt-register-cell-status {
+  white-space: nowrap;
+}
+
+.rt-register-table .rt-register-col-actions {
+  width: 2.75rem;
+}
+
+.rt-register-cell-actions {
+  text-align: end;
+  white-space: nowrap;
+}
+
+/* An entry's own page: when it was, the reversal it is part of, the lines, and the machine detail. */
+.entry-facts {
+  margin: 0.25rem 0 1rem;
+  color: var(--rt-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.entry-correction {
+  margin: 0 0 1rem;
+}
+
+.entry-details {
+  margin-top: 1.5rem;
+}
+
+.entry-workpaper {
+  margin-top: 1.5rem;
+  padding: clamp(0.875rem, 2vw, 1.25rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
+}
+
+.entry-workpaper h2 {
+  margin: 0 0 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.rt-entry-notes {
+  margin-top: 1.5rem;
+  padding: clamp(0.875rem, 2vw, 1.25rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+/* Who posted an entry, under its date; and its history, at its foot (entry-history.tsx). The history is a sheet
+   like the notes, one ink rule over it, and a feed inside. */
+.rt-entry-made-by,
+.entry-made-by {
+  color: var(--rt-muted);
+  overflow-wrap: anywhere;
+}
+
+.entry-made-by {
+  margin: -0.625rem 0 1rem;
+  font-size: 0.875rem;
+}
+
+.rt-entry-maker {
+  color: var(--rt-ink);
+}
+
+.rt-entry-history {
+  margin-top: 1.5rem;
+  padding: clamp(0.875rem, 2vw, 1.25rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
+}
+
+.rt-entry-history h2 {
+  margin: 0 0 0.875rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* A feed, oldest first: a sentence for each thing done and when under it in grey, a small square on a thin line
+   down the side joining one to the next. The same at every width, so nothing is restacked on a phone. */
+.rt-entry-history-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+
+.rt-entry-history-list > li {
+  position: relative;
+  display: grid;
+  gap: 0.125rem;
+  padding: 0 0 1rem 1.25rem;
+}
+
+.rt-entry-history-list > li:last-child {
+  padding-bottom: 0;
+}
+
+.rt-entry-history-list > li::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0.4375rem;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  background: var(--rt-muted);
+}
+
+.rt-entry-history-list > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: calc(0.21875rem - 0.5px);
+  top: 0.875rem;
+  bottom: -0.4375rem;
+  width: 1px;
+  background: var(--rt-divider);
+}
+
+.rt-entry-history-what {
+  color: var(--rt-text);
+  overflow-wrap: anywhere;
+}
+
+.rt-entry-history-when {
+  color: var(--rt-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.rt-notes-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.rt-notes-head h2 {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.rt-notes-facts {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.75rem;
+}
+
+.rt-notes-facts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.rt-notes-facts dt {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--rt-muted);
+}
+
+.rt-notes-facts dd {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--rt-ink);
+  overflow-wrap: anywhere;
+}
+
+.rt-notes-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  max-width: 44rem;
+}
+
+.rt-notes-form .rt-field {
+  max-width: none;
+  width: 100%;
+}
+
+.rt-notes-form .rt-input,
+.rt-notes-form .rt-select-trigger {
+  width: 100%;
+  max-width: 100%;
+}
+
+.rt-notes-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1rem;
+}
+
+@media (max-width: 40rem) {
+  .rt-notes-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.rt-notes-upload {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.rt-notes-drop-copy {
+  font-size: 0.875rem;
+  color: var(--rt-muted);
+}
+
+/* Nothing is dragged on a phone: there the drop zone only says that files can be chosen. */
+.rt-notes-drop-narrow {
+  display: none;
+}
+
+@media (max-width: 40rem) {
+  .rt-notes-drop-wide {
+    display: none;
+  }
+
+  .rt-notes-drop-narrow {
+    display: inline;
+  }
+}
+
+/* The files kept with an entry are rows under hairlines, as wide as the form, and not cards. */
+.rt-entry-notes .rt-inbox-receipt-list {
+  max-width: 44rem;
+  gap: 0;
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-entry-notes .rt-inbox-receipt-btn,
+.rt-entry-notes .rt-inbox-receipt-btn:hover {
+  padding: 0.625rem 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--rt-divider);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.rt-entry-notes .rt-inbox-receipt-btn:is(:hover, :focus-visible) .rt-inbox-receipt-action {
+  color: var(--rt-accent-hover);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+.rt-evidence-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-evidence-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.625rem 0;
+  border-bottom: 1px solid var(--rt-divider);
+  flex-wrap: wrap;
+}
+
+.rt-evidence-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+  flex: 1 1 12rem;
+}
+
+.rt-evidence-name {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--rt-ink);
+  overflow-wrap: anywhere;
+}
+
+.rt-evidence-format {
+  display: inline-block;
+  padding: 0.0625rem 0.3125rem;
+  font-family: var(--rt-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: var(--rt-label-tracking);
+  line-height: 1.3;
+  color: var(--rt-muted);
+  background: var(--rt-well);
+  border: 1px solid var(--rt-divider);
+}
+
+.rt-evidence-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex-shrink: 0;
+}
+
+.rt-evidence-dialog {
+  box-sizing: border-box;
+  width: min(56rem, 100%);
+  max-width: 100%;
+}
+
+@media (max-width: 40rem) {
+  .rt-evidence-dialog {
+    padding: 1.125rem;
+  }
+}
+
+.rt-evidence-dialog-title {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.rt-evidence-viewer-status {
+  margin: 0;
+  padding: 1.5rem 0;
+  font-size: 0.875rem;
+  color: var(--rt-muted);
+}
+
+.rt-evidence-viewer-stage {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.rt-evidence-preview-image {
+  display: block;
+  max-width: 100%;
+  max-height: min(68vh, 42rem);
+  margin: 0 auto;
+  object-fit: contain;
+  border: 1px solid var(--rt-divider);
+  background: var(--rt-well);
+}
+
+.rt-evidence-preview-pdf {
+  display: block;
+  width: 100%;
+  height: min(68vh, 42rem);
+  border: 1px solid var(--rt-divider);
+  background: var(--rt-well);
+}
+
+.rt-evidence-preview-text {
+  margin: 0;
+  padding: 0.75rem;
+  max-width: 100%;
+  min-width: 0;
+  max-height: min(60vh, 36rem);
+  overflow: auto;
+  font-family: var(--rt-mono);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--rt-ink);
+  background: var(--rt-well);
+  border: 1px solid var(--rt-divider);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rt-evidence-viewer-summary {
+  padding-top: 0.625rem;
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-evidence-viewer-summary-label {
+  margin: 0;
+  font-family: var(--rt-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-evidence-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+}
+
+.rt-evidence-summary {
+  margin: 0.25rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rt-evidence-staged-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+/* Cancel and Save come last in the form, Save at the end, as at the foot of every form and dialog. */
+.rt-notes-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.entry-facts-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 1.25rem;
+  margin: 0 0 1rem;
+  font-size: 0.875rem;
+  color: var(--rt-muted);
+}
+
+.rt-workpaper-text {
+  margin: 0;
+  font-family: inherit;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rt-entry-workpaper .rt-details {
+  border-top: 1px solid var(--rt-divider);
+  padding-top: 0.75rem;
+}
+
+.rt-entry-workpaper textarea.rt-input {
+  width: min(44rem, 100%);
+  max-width: 100%;
+}
+
+/* A line's own description, under its account in an entry's lines, or under the entry in a ledger. A line
+   without one reads as the entry's description and says nothing more. */
+.rt-line-note {
+  display: block;
+  margin-top: 0.125rem;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--rt-muted);
+  overflow-wrap: anywhere;
+}
+
+/* Notes & receipts on the entry form: the note, then the drop zone and the files kept with the entry. */
+.rt-entry-form-notes-body {
+  display: grid;
+  gap: 1rem;
+  max-width: 44rem;
+}
+
+.rt-entry-form-notes-body .rt-field {
+  max-width: none;
+}
+
+.entry-details section {
+  margin-top: 0.75rem;
+}
+
+.entry-details p {
+  margin: 0.5rem 0 0;
+  font-size: 0.8125rem;
+}
+
+/* Reversing an entry: what is being reversed, then a date and a reason. */
+.rt-reverse-summary {
+  display: grid;
+  gap: 0.125rem;
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* The date on the left and the amount on the right, as the transaction's own head has them: nothing between. */
+.rt-reverse-facts {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-weight: 400;
+  color: var(--rt-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.rt-reverse-form {
+  display: grid;
+  gap: 1rem;
+}
+
+/* What can be done to the entry in the side sheet, under its title. */
+.rt-inspector-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.rt-sort-button {
+  appearance: none;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--rt-radius-sm);
+  padding: 0.25rem 0.4rem;
+  margin-inline-start: -0.4rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: var(--rt-text);
+  cursor: pointer;
+  transition: background-color var(--rt-motion);
+}
+
+.rt-sort-button:hover {
+  background: var(--rt-pressed);
+}
+
+.rt-sort-button svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--rt-accent);
+  stroke-width: 3;
+}
+
+/* A selected row is the neutral tint and its ticked box, never a blue bar: blue is for links and focus. */
+.rt-register-row-selected td,
+.rt-register-row-selected th[scope="row"] {
+  background: var(--rt-selection);
+}
+
+.rt-register-table tbody tr:hover td:first-child:not(:where(.rt-register-row-selected *)) {
+  box-shadow: inset 5px 0 0 var(--rt-ink);
+}
+
+.rt-register-table tbody tr:hover td:first-child:not(:where(.rt-register-row-selected *)):dir(rtl) {
+  box-shadow: inset -5px 0 0 var(--rt-ink);
+}
+
+.rt-register-cell-id {
+  background: transparent;
+  font-weight: 400;
+  /* An identifier that is not a short number (a host that has no better name for an entry) wraps
+   * inside its cell instead of widening the table. */
+  overflow-wrap: anywhere;
+}
+
+/* "No. 23" stays on one line. */
+.rt-register-cell-id[data-numbered] {
+  white-space: nowrap;
+}
+
+.rt-register-entry-button {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  border-radius: var(--rt-radius-sm);
+  max-width: 100%;
+  text-align: start;
+  padding: 0.15rem 0.25rem;
+  margin-inline-start: -0.25rem;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  font-feature-settings: "ss02";
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* The same as a row's name that is a link (base.css): ink, and blue and underlined under the pointer or the keyboard. */
+.rt-register-entry-button:is(:hover, :focus-visible) {
+  color: var(--rt-accent-hover);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+.rt-register-cell-date {
+  color: var(--rt-text);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Amounts are one figure, as an account's register sets them: the same size and weight in every row, money out
+   with a minus in the same ink, money in and a move between the business's own accounts without a sign. */
+.rt-register-cell-amount {
+  color: var(--rt-text);
+  white-space: nowrap;
+}
+
+.rt-register-cell-amount[data-direction="out"]::before {
+  content: "\2212" / "";
+  font-family: var(--rt-mono);
+  font-size: 0.94em;
+}
+
+.rt-register-footer-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 0.875rem 1rem;
+  background: var(--rt-surface);
+  border-top: 1px solid var(--rt-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.rt-register-feedback-status {
+  margin-top: 0.875rem;
+}
+
+.rt-register-footnote {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.875rem;
+}
+
+.rt-register-footnote svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  flex-shrink: 0;
+}
+
+.rt-text-button {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0.2rem 0;
+  color: var(--rt-accent);
+  font: inherit;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+  text-align: start;
+}
+
+.rt-text-button:hover {
+  color: var(--rt-accent-hover);
+}
+
+/* Entry Inspector Voucher Sheet */
+.rt-inspector-positioner {
+  place-items: stretch end;
+  padding: 0;
+}
+
+.rt-inspector {
+  box-sizing: border-box;
+  min-width: 0;
+  width: min(100%, 40rem);
+  max-height: 100dvh;
+  height: 100%;
+  margin: 0;
+  padding: clamp(1rem, 3vw, 1.75rem);
+  border-radius: 0;
+  border-top: 0;
+  border-inline-end: 0;
+  border-bottom: 0;
+  /* A sheet at the side floats over the page: a pale line at its edge and a soft shadow. */
+  border-inline-start: 1px solid var(--rt-border-subtle);
+  box-shadow: var(--rt-shadow-xl);
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+/* Every side panel with buttons is framed as the entry's panel is: what it is and close at the top, a bar of
+   labeled buttons pinned along the bottom, and only what is between them scrolls. Its title is the panel's size,
+   smaller than a dialog's in the middle of the page. */
+.rt-inspector > .rt-dialog-header [data-part="title"] {
+  font-size: 1.375rem;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+
+.rt-inspector:not(.rt-txn-drawer):has(> .rt-dialog-actions) {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.rt-inspector:not(.rt-txn-drawer):has(> .rt-dialog-actions) > * {
+  flex: none;
+  padding-inline: clamp(1rem, 3vw, 1.75rem);
+}
+
+.rt-inspector:not(.rt-txn-drawer):has(> .rt-dialog-actions) > :first-child {
+  padding-block-start: clamp(1rem, 3vw, 1.75rem);
+}
+
+.rt-inspector:not(.rt-txn-drawer):has(> .rt-dialog-actions) > .rt-dialog-body {
+  flex: 1 1 auto;
+  /* What is between grows to the bar, and a short form keeps its fields at their own height at the top. */
+  align-content: start;
+  min-height: 0;
+  margin-top: 0.75rem;
+  padding-block-end: 1.5rem;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.rt-inspector:not(.rt-txn-drawer):has(> .rt-dialog-actions) > .rt-dialog-actions {
+  margin: 0;
+  padding-block: 0.75rem;
+  background: var(--rt-surface);
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-inspector-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding-bottom: 0.875rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-inspector-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.rt-inspector-title-row > .rt-button {
+  min-height: 2rem;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.8125rem;
+}
+
+.rt-inspector-title-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.rt-inspector-title-group [data-part="title"] {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 1.05;
+  font-feature-settings: "ss02";
+  font-variant-numeric: tabular-nums;
+}
+
+.rt-inspector-description {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+  line-height: 1.45;
+}
+
+.rt-inspector-meta-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  gap: 0.625rem 0.75rem;
+  padding: 0.625rem 0;
+  background: transparent;
+  border-top: 2px solid var(--rt-ink);
+  border-bottom: 1px solid var(--rt-ink);
+}
+
+.rt-inspector-meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.rt-inspector-meta-label {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-inspector-meta-value {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--rt-ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.rt-inspector-body {
+  min-width: 0;
+  gap: 0.875rem;
+}
+
+.rt-inspector-readonly-banner {
+  padding: 0.625rem 0.875rem;
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+  background: var(--rt-hover);
+  border-top: 2px solid var(--rt-ink);
+  border-radius: var(--rt-radius);
+}
+
+.rt-inspector-form-card {
+  padding: 0.75rem 0 0.875rem;
+  gap: 0.625rem;
+  background: transparent;
+  border-top: var(--rt-rule);
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-save-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-top: 0.625rem;
+  border-top: 1px solid var(--rt-divider);
+  margin: 0;
+}
+
+.rt-save-bar p {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--rt-muted);
+}
+
+.rt-inspector-save-status[data-dirty] {
+  color: var(--rt-text);
+  font-weight: 600;
+}
+
+.rt-inspector-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.rt-inspector-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.rt-inspector h3 {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  margin: 0;
+  color: var(--rt-ink);
+}
+
+.rt-inspector-section-note {
+  font-size: 0.75rem;
+  color: var(--rt-muted);
+}
+
+.rt-inspector-account-btn {
+  overflow-wrap: anywhere;
+}
+
+.rt-inspector-account-card {
+  min-width: 0;
+}
+
+.rt-inspector-account-detail {
+  padding: 1.25rem;
+  background: var(--rt-hover);
+  border-top: 2px solid var(--rt-ink);
+  border-radius: var(--rt-radius);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.rt-inspector-account-detail h3 {
+  font-size: 1.125rem;
+  letter-spacing: -0.02em;
+  margin-top: 0.125rem;
+}
+
+.rt-inspector-account-path {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--rt-text);
+}
+
+.rt-inspector-account-note {
+  margin: 0.25rem 0 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--rt-divider);
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+}
+
+.rt-leave-dialog {
+  box-sizing: border-box;
+  min-width: 0;
+  width: min(100%, 28rem);
+}
+
+.rt-inspector-leave-status {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+}
+
+.rt-inspector-leave-status:not(:empty) {
+  margin-bottom: 0.75rem;
+}
+
+.rt-leave-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rt-divider);
+}
+
+@media (max-width: 64rem) {
+  .rt-register-toolbar,
+  .rt-register-toolbar[data-typed],
+  .rt-register-toolbar[data-kit],
+  .rt-register-toolbar[data-kit][data-typed] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rt-register-toolbar .rt-register-search-box {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 40rem) {
+  .rt-register-toolbar,
+  .rt-register-toolbar[data-typed],
+  .rt-register-toolbar[data-kit],
+  .rt-register-toolbar[data-kit][data-typed] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 800px) {
+  .rt-register-selection-bar {
+    padding-inline: 1rem;
+  }
+}
+
+/* A phone: the list reads as a bank's activity, the way an account's register does. Each day is said once, as a
+   plain heading over its first transaction, and a transaction is two rows that pair up: what it was with its
+   amount, then what it was for in grey. Where a row can be ticked, its box stands at the start of the first row;
+   a row that cannot keeps no room for one. Tapping anywhere on a row opens it, and its sheet or page has what the
+   row's menu offers, so the menu is not drawn. The column headings stay for a screen reader and are not shown,
+   and nothing makes the table wider than the screen. */
+@media (max-width: 40rem) {
+  .rt-register-table,
+  .rt-register-table tbody {
+    display: block;
+  }
+
+  .rt-register-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .rt-register-table tbody tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 0.125rem 0.75rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--rt-divider);
+  }
+
+  .rt-register-table tbody tr[data-check] {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .rt-register-table tbody td,
+  .rt-register-table tbody th {
+    display: block;
+    width: auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .rt-register-table tbody :is(td, th):is(:first-child, :last-child) {
+    padding: 0;
+  }
+
+  /* What is said to a screen reader and not shown: the date of a row that is not the first of its day, the box of
+     a row that cannot be ticked, the grey line under the description (the category's line says its state), and
+     the menu. Each stays a cell of its row. */
+  .rt-register-table tbody .rt-register-cell-date,
+  .rt-register-table tbody tr:not([data-check]) .rt-register-col-check,
+  .rt-register-table tbody .rt-register-cell-description .rt-register-reference,
+  .rt-register-table tbody .rt-register-cell-bank,
+  .rt-register-table tbody .rt-register-cell-actions {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .rt-register-table tbody .rt-register-cell-actions > * {
+    display: none;
+  }
+
+  .rt-register-table tbody tr[data-day] .rt-register-cell-date {
+    position: relative;
+    z-index: 1;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    grid-area: 1 / 1 / 2 / -1;
+    margin: 0.25rem 0 0.375rem;
+    font-family: var(--rt-mono);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: var(--rt-label-tracking);
+    text-transform: uppercase;
+    color: var(--rt-muted);
+  }
+
+  .rt-register-table tbody tr[data-check] .rt-register-col-check {
+    position: relative;
+    z-index: 1;
+    grid-area: 2 / 1 / 4 / 2;
+    align-self: start;
+  }
+
+  .rt-register-table tbody .rt-register-cell-description {
+    grid-area: 2 / -3 / 3 / -2;
+  }
+
+  .rt-register-table tbody .rt-register-cell-amount {
+    grid-area: 2 / -2 / 3 / -1;
+  }
+
+  .rt-register-table tbody .rt-register-cell-accounts {
+    grid-area: 3 / -3 / 4 / -2;
+    font-size: 0.875rem;
+  }
+
+  /* With a bank or card, the second row is the category on the left and the bank or card on the right, across
+     the whole width, so a long name never narrows the description above it. */
+  .rt-register-table tbody .rt-register-cell-accounts[data-bank] {
+    grid-area: 3 / -3 / 4 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    column-gap: 0.75rem;
+  }
+
+  /* Drawn, not written: the bank or card's own cell is what a screen reader hears, so this says nothing to it. */
+  .rt-register-table tbody .rt-register-cell-accounts[data-bank]::after {
+    content: attr(data-bank) / "";
+    margin-inline-start: auto;
+    text-align: end;
+    unicode-bidi: isolate;
+  }
+
+  .rt-register-phone-state {
+    display: inline;
+  }
+
+  /* A ticked row is tinted whole, its padding too. */
+  .rt-register-table tbody tr.rt-register-row-selected {
+    background: var(--rt-selection);
+  }
+
+  /* The amount stands beside the first line of a description that wraps. A button lines up by its last line, so
+     the one that opens an entry is a block here, which lines up by its first. */
+  .rt-register-table tbody .rt-register-entry-button {
+    display: block;
+    width: fit-content;
+  }
+
+  /* The whole row opens the transaction. */
+  .rt-register-table tbody :is(.rt-register-entry-button, .rt-register-entry-link)::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  /* The pages spread across the foot, under the count, as an account's register spreads them. */
+  .rt-register-footer-bar .rt-pager {
+    flex: 1 1 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .rt-inspector {
+    border-inline-start: 0;
+    box-shadow: none;
+  }
+  .rt-inspector .rt-table th,
+  .rt-inspector .rt-table td {
+    padding-inline: 0.375rem;
+  }
+  .rt-inspector-meta-strip {
+    gap: 0.75rem 0.5rem;
+  }
+  .rt-leave-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .rt-leave-actions .rt-button {
+    width: 100%;
+  }
+}
+
+.rt-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.rt-description {
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+}
+
+/* An entry's history in the inspector, an ordered list of dated lines. Scoped to the list itself: the Import page's
+   root is also called rt-history, and its own lists are plain lines. */
+ol.rt-history {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+ol.rt-history > li {
+  display: grid;
+  grid-template-columns: 8rem 1fr;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--rt-divider);
+  font-size: 0.875rem;
+}
+
+ol.rt-history time {
+  color: var(--rt-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.rt-inspector ol.rt-history > li {
+  grid-template-columns: minmax(0, 7rem) minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+
+@media (forced-colors: active) {
+  .rt-register-row-selected td:first-child {
+    border-inline-start: 5px solid Highlight;
+  }
+}
+
+/* ==========================================================================
+   The Chart of accounts: the drawers that add and edit an account.
+   ========================================================================== */
+
+.rt-account-form,
+.rt-account-advanced {
+  display: grid;
+  gap: 1rem;
+}
+
+.rt-account-advanced {
+  margin-top: 0.75rem;
+}
+
+.rt-account-close {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.rt-account-close .rt-hint {
+  margin: 0;
+  padding-inline-start: 2rem;
+}
+
+/* The drawer's foot says what saving will do, and holds the button that does it. */
+.rt-account-drawer-foot {
+  display: grid;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.rt-account-summary {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.rt-account-drawer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+/* ==========================================================================
+   An account's register: the transactions of one account with a running balance.
+   ========================================================================== */
+
+.rt-register-range {
+  max-width: 24rem;
+  margin: 0 0 1rem;
+}
+
+/* An account's views (its transactions, its reconciliations, its details) under one row of tabs. */
+.rt-account-transactions,
+.rt-account-view {
+  display: grid;
+  min-width: 0;
+}
+
+.rt-account-view-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0;
+}
+
+/* One account's reconciliations are all of that account: the column that would name it on every row is left
+   out, on the screen and for a screen reader alike. */
+.rt-account-view .rt-recon-list table :is(th, td):nth-child(2) {
+  display: none;
+}
+
+.rt-account-details {
+  max-width: 40rem;
+  padding: 0.5rem clamp(1rem, 2.5vw, 1.25rem);
+}
+
+.rt-account-register > .rt-hint,
+.rt-account-register > .rt-pager {
+  margin-inline: clamp(1rem, 2vw, 1.25rem);
+}
+
+.rt-account-register > .rt-hint {
+  margin-block: 0.875rem 0.25rem;
+}
+
+.rt-account-register > .rt-pager {
+  margin-block: 0.5rem 1rem;
+}
+
+.rt-account-register-table {
+  width: 100%;
+  min-width: 40rem;
+}
+
+.rt-account-register-table th,
+.rt-account-register-table td {
+  vertical-align: top;
+}
+
+.rt-account-register-description {
+  min-width: 12rem;
+  overflow-wrap: anywhere;
+  font-weight: 400;
+}
+
+/* The other side of a line is grey, so the description stays what the eye reads first; it wraps under a long name. */
+.rt-account-register-table[data-accounts] {
+  min-width: 52rem;
+}
+
+.rt-account-register-account {
+  min-width: 9rem;
+  overflow-wrap: anywhere;
+  color: var(--rt-muted);
+}
+
+/* Reconciled is the last column's heading, and a check mark in ink on each line that is; the rest are blank. */
+.rt-account-register-table .rt-account-register-status {
+  width: 1%;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.rt-account-register-check {
+  display: inline-flex;
+  vertical-align: -0.1875em;
+  color: var(--rt-text);
+}
+
+.rt-account-register-check svg {
+  width: 1rem;
+  height: 1rem;
+  stroke-width: 2.25;
+}
+
+.rt-account-register-check-inline {
+  display: none;
+}
+
+.rt-account-register-opening th,
+.rt-account-register-opening td {
+  color: var(--rt-muted);
+}
+
+.rt-account-register-table tfoot th,
+.rt-account-register-table tfoot td {
+  font-weight: 700;
+  background: var(--rt-well);
+  border-top: 1.5px solid var(--rt-ink);
+  border-bottom: 0;
+}
+
+.rt-account-register-none {
+  color: var(--rt-muted);
+}
+
+/* On a narrow screen each day is said once, as a heading over its first line, and a transaction is two rows that
+   pair up: what it was and its amount, then the other account in grey (or nothing, where the register has no
+   Account column) and the balance after it. The foot is the totals, one under another. Nothing scrolls
+   sideways. */
+@media (max-width: 40rem) {
+  .rt-account-register-table {
+    display: block;
+    min-width: 0;
+  }
+
+  .rt-account-register-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .rt-account-register-table tbody,
+  .rt-account-register-table tfoot {
+    display: block;
+  }
+
+  .rt-account-register-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.125rem 0.75rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--rt-divider);
+  }
+
+  .rt-account-register-table tbody th,
+  .rt-account-register-table tbody td,
+  .rt-account-register-table tfoot th,
+  .rt-account-register-table tfoot td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .rt-account-register-table [data-cell="description"] {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+
+  .rt-account-register-table [data-cell="first"],
+  .rt-account-register-table [data-cell="second"] {
+    grid-area: 1 / 2;
+  }
+
+  .rt-account-register-table [data-cell="balance"] {
+    grid-area: 2 / 2;
+    font-size: 0.875rem;
+    color: var(--rt-muted);
+  }
+
+  /* A phone says each day once, as a heading over its first line, and a line is two rows: what it was and its
+     amount, then the other account in grey (when the register names it) and the balance after it. */
+  .rt-account-register-table tbody tr {
+    position: relative;
+  }
+
+  .rt-account-register-table tbody [data-cell="date"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .rt-account-register-table tbody tr[data-day] [data-cell="date"] {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    grid-area: 1 / 1 / 2 / -1;
+    margin: 0.25rem 0 0.375rem;
+    font-family: var(--rt-mono);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: var(--rt-label-tracking);
+    text-transform: uppercase;
+    color: var(--rt-muted);
+  }
+
+  .rt-account-register-table tbody [data-cell="description"] {
+    grid-area: 2 / 1;
+  }
+
+  .rt-account-register-table tbody [data-cell="first"],
+  .rt-account-register-table tbody [data-cell="second"] {
+    grid-area: 2 / 2;
+  }
+
+  .rt-account-register-table tbody [data-cell="account"] {
+    grid-area: 3 / 1;
+    min-width: 0;
+    font-size: 0.875rem;
+    color: var(--rt-muted);
+  }
+
+  .rt-account-register-table tbody [data-cell="balance"] {
+    grid-area: 3 / 2;
+  }
+
+  .rt-account-register-table tbody .rt-account-register-opening [data-cell="balance"] {
+    grid-area: 2 / 2;
+  }
+
+  /* The Reconciled column is out of sight on a phone (its cell is still read aloud): the check mark follows the
+     description instead. */
+  .rt-account-register-table[data-statuses] [data-cell="status"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .rt-account-register-check-inline {
+    display: inline-flex;
+    margin-inline-start: 0.375rem;
+  }
+
+  .rt-account-register-last {
+    white-space: nowrap;
+  }
+
+  .rt-account-register-check svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+
+  /* Each figure says what it is. A blank amount shares the place of the other and says nothing; it stays
+     a cell of its row, so the row has as many cells as the table has columns. */
+  .rt-account-register-table td[data-label]::before {
+    content: attr(data-label) " ";
+    font-size: 0.8125rem;
+    font-weight: 400;
+    color: var(--rt-muted);
+  }
+
+  .rt-account-register-table td[data-label]:empty::before {
+    content: none;
+  }
+
+  /* A bank or card account's amounts say which way they went by their sign, as a bank's app does: money out with a
+     minus, money in without. The balance after each line is the grey figure under its amount. Only the totals name
+     their figures; Debit and Credit keep their names. */
+  .rt-account-register-table[data-money]
+    tbody
+    td[data-cell="first"][data-label]:not(:empty)::before {
+    content: "\2212";
+    font-family: var(--rt-mono);
+    font-size: inherit;
+    font-weight: inherit;
+    color: inherit;
+  }
+
+  .rt-account-register-table[data-money] tbody td[data-cell="second"][data-label]::before,
+  .rt-account-register-table tbody td[data-cell="balance"][data-label]::before {
+    content: none;
+  }
+
+  /* Any other account does the same by its own balance: the amount that raises it plain, the one that lowers it
+     with a minus, so a refund to an expense or a payment off a card reads as the bank's app would show it. */
+  .rt-account-register-table[data-lowers] tbody td[data-label]::before {
+    content: none;
+  }
+
+  .rt-account-register-table[data-lowers="first"] tbody td[data-cell="first"]:not(:empty)::before,
+  .rt-account-register-table[data-lowers="second"]
+    tbody
+    td[data-cell="second"]:not(:empty)::before {
+    content: "\2212";
+    font-family: var(--rt-mono);
+    font-size: inherit;
+    font-weight: inherit;
+    color: inherit;
+  }
+
+  /* The totals are one shaded block, as the row is on a wide screen: the heading, then each total with its name on
+     the left and its figure on the right, and a pale rule over the balance at the end. */
+  .rt-account-register-table tfoot tr {
+    gap: 0.375rem 0.75rem;
+    background: var(--rt-well);
+    border-top: 1px solid var(--rt-ink);
+    border-bottom: 0;
+  }
+
+  .rt-account-register-table tfoot th,
+  .rt-account-register-table tfoot td {
+    background: none;
+  }
+
+  .rt-account-register-table tfoot [data-cell="description"] {
+    grid-area: 1 / 1 / 2 / -1;
+    margin-bottom: 0.125rem;
+  }
+
+  .rt-account-register-table tfoot [data-cell="first"] {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+
+  .rt-account-register-table tfoot [data-cell="second"] {
+    grid-area: 3 / 1 / 4 / -1;
+  }
+
+  .rt-account-register-table tfoot [data-cell="balance"] {
+    grid-area: 4 / 1 / 5 / -1;
+    padding-top: 0.375rem;
+    border-top: 1px solid var(--rt-divider);
+    font-size: 1.0625rem;
+    color: var(--rt-text);
+  }
+
+  .rt-account-register-table tfoot td[data-label] {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.75rem;
+  }
+
+  .rt-account-register-table tfoot td[data-label]::before {
+    font-size: 0.875rem;
+  }
+}
+
+/* Inside the fold the list of reconciliations needs no rule of its own. */
+.rt-account-folds .rt-recon-list {
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* ==========================================================================
+   Close the books: one sheet under one 2px rule, three views across its top (Close now, the closed
+   months, the fiscal year and its history). Inside it, the card is a part of the sheet, not a sheet of
+   its own.
+   ========================================================================== */
+
+.rt-close-page {
+  display: grid;
+  gap: 1rem;
+}
+
+.rt-close-sheet {
+  padding: 0 clamp(1rem, 2.5vw, 1.5rem) clamp(1rem, 2.5vw, 1.5rem);
+}
+
+.rt-close-sheet > .rt-tabs > [data-scope="tabs"][data-part="content"] {
+  padding-bottom: 0;
+}
+
+/* On a phone the three names sit closer; the row still scrolls sideways on its own if they cannot fit. */
+@media (max-width: 30rem) {
+  .rt-close-sheet > .rt-tabs > [data-scope="tabs"][data-part="list"] {
+    gap: 1rem;
+  }
+}
+
+.rt-close-now,
+.rt-close-year-view {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+/* The work done: the closed-book mark and one sentence, centered inside the sheet. */
+.rt-close-done .rt-empty {
+  padding-block: 2.5rem;
+}
+
+.rt-close-done:focus-visible {
+  outline: 2px solid var(--rt-accent);
+  outline-offset: 2px;
+}
+
+/* The variances: how many, and the button that opens them at the side. */
+.rt-close-variance-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.625rem 0;
+  border-top: 1px solid var(--rt-divider);
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-close-variance-summary {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rt-close-variance-sheet .rt-close-variance-actions {
+  margin: 1rem 0 0;
+}
+
+.rt-close-through {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+/* Under the card's heading, how far the books are closed is said in grey: the heading is the one bold line. */
+.rt-close-card .rt-close-through {
+  margin-top: -0.5rem;
+  font-size: 1rem;
+  color: var(--rt-muted);
+}
+
+.rt-close-card .rt-close-through strong {
+  font-weight: inherit;
+}
+
+/* The close block: an elevated paper sheet with a 2px ink rule, the month it closes through, what is left, the button. */
+.rt-close-card {
+  display: grid;
+  gap: 0.875rem;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
+}
+
+/* On the page the card is a part of the sheet, not a sheet of its own. */
+.rt-close-sheet .rt-close-card {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.rt-close-card h2 {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+.rt-close-card p {
+  max-width: none;
+  margin: 0;
+}
+
+/* What is left: a sentence and its one button a line. The button stays on the sentence's line at every
+   width, as Home's rows do. */
+.rt-close-left {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-close-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.625rem 0;
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-close-text {
+  overflow-wrap: anywhere;
+}
+
+/* What keeps the button waiting: right above it, under the orange rule of "needs you" and a heading that says so. */
+.rt-close-before {
+  display: grid;
+  gap: 0.25rem;
+  padding-top: 0.75rem;
+  border-top: 2px solid var(--rt-tone-attention);
+}
+
+.rt-close-before h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.rt-close-before .rt-close-left {
+  border-top: 0;
+}
+
+/* The scheduled entries that are due: one line of the card, its cell orange, its button secondary. */
+.rt-close-due {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.625rem 0;
+  border-block: 1px solid var(--rt-divider);
+}
+
+.rt-close-due p {
+  flex: 1 1 16rem;
+  min-width: 0;
+  margin: 0;
+}
+
+/* Why the card is about an earlier month than the latest: one quiet line under its name. */
+.rt-close-card .rt-close-order {
+  color: var(--rt-muted);
+}
+
+/* What is worth a look before closing: one flat list under its heading, which says once that none of it stops
+   the close. A row is a note on the month or a sentence the books have for it; rows have no box of their own. */
+.rt-close-worth {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.rt-close-worth h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.rt-close-worth-list {
+  display: grid;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rt-close-worth-row {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--rt-divider);
+  overflow-wrap: anywhere;
+}
+
+.rt-close-worth-row:last-child {
+  padding-bottom: 0;
+}
+
+.rt-close-variance-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-close-variance-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-close-variance-name {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rt-close-variance-name small {
+  color: var(--rt-muted);
+  font-size: 0.875rem;
+}
+
+.rt-close-variance-link {
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 30rem) {
+  .rt-close-variance-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .rt-close-variance-link {
+    grid-column: 1 / -1;
+  }
+}
+
+.rt-close-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+/* A close that stopped short: one line, in the ink, above what is left for the month that would not close. */
+.rt-close-run-stopped {
+  padding: 0.625rem 1rem;
+  border-top: 2px solid var(--rt-ink);
+  background: var(--rt-surface-subtle);
+  font-weight: 600;
+}
+
+/* A close that no longer matches the books: said first, over the list, with the orange rule of "needs you". */
+.rt-close-stale {
+  margin: 0 0 0.75rem;
+  padding: 0.625rem 0 0;
+  border-top: 2px solid var(--rt-tone-attention);
+  font-weight: 600;
+}
+
+.rt-close-closed-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+/* A closed month is one row of one shape: its name (the link to its closing report) with a grey line under it, and
+   its ⋯ menu at the right. */
+.rt-close-closed-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.625rem 0;
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-close-closed-name {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rt-close-closed-name > a {
+  justify-self: start;
+  color: inherit;
+  text-decoration: none;
+}
+
+.rt-close-closed-name > a:is(:hover, :focus-visible) {
+  color: var(--rt-accent-hover);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+.rt-close-closed-name small {
+  display: block;
+  color: var(--rt-muted);
+  font-size: 0.8125rem;
+}
+
+.rt-close-closed-name small .rt-tone-marker {
+  margin-inline-end: 0.375rem;
+  vertical-align: -0.0625rem;
+}
+
+.rt-close-year,
+.rt-close-calendar {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.rt-close-year .rt-cal-year {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.rt-close-year h2 {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.rt-close-calendar p {
+  max-width: none;
+  margin: 0;
+}
+
+/* ==========================================================================
+   The new-entry form: the fields, the lines, the totals and actions bar that stays in view, and the
+   closed section for duplicate protection.
+   ========================================================================== */
+
+.rt-entry-form {
+  display: grid;
+  gap: 1.5rem;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
+}
+
+.rt-entry-fields {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr) minmax(10rem, 16rem);
+  gap: 0.75rem 1rem;
+  align-items: start;
+}
+
+/* The description fills the room between the date and the reference: a field's usual cap would leave a gap. */
+.rt-entry-fields > .rt-field {
+  max-width: none;
+}
+
+.rt-entry-lines h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.rt-entry-line-head,
+.rt-entry-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 9.5rem 9.5rem 2.5rem;
+  gap: 0.5rem 0.75rem;
+  align-items: start;
+}
+
+.rt-entry-line-head {
+  padding-bottom: 0.375rem;
+  border-bottom: 1px solid var(--rt-ink);
+  color: var(--rt-muted);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+}
+
+.rt-entry-line {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-entry-line > .rt-button {
+  justify-self: end;
+}
+
+.rt-entry-amount .rt-input {
+  text-align: end;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* The column names are in the header row at desktop width; on a phone each box carries its own. */
+.rt-entry-amount::before,
+.rt-entry-line-note::before {
+  content: none;
+}
+
+.rt-entry-lines > .rt-button {
+  margin-top: 0.75rem;
+}
+
+/* Where this entry came from: only on a form opened for a source, with the source's facts and its record. */
+.rt-entry-source-fold {
+  max-width: 44rem;
+}
+
+.rt-entry-source-actions {
+  margin-top: 0.75rem;
+}
+
+.rt-entry-source {
+  display: grid;
+  gap: 0.375rem;
+  margin-top: 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--rt-divider);
+  overflow-wrap: anywhere;
+}
+
+.rt-entry-source p,
+.rt-entry-source ul {
+  margin: 0;
+}
+
+.rt-entry-recovery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.rt-entry-review table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.rt-entry-review table th,
+.rt-entry-review table td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--rt-divider);
+  text-align: start;
+}
+
+.rt-entry-review table th:not(:first-child),
+.rt-entry-review table td {
+  text-align: end;
+}
+
+/* The bar stays at the foot of the window while the lines scroll. */
+.rt-entry-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-top: 0.5rem;
+  margin-inline: calc(clamp(1rem, 2.5vw, 1.5rem) * -1);
+  margin-bottom: calc(clamp(1rem, 2.5vw, 1.5rem) * -1);
+  padding: 0.875rem clamp(1rem, 2.5vw, 1.5rem);
+  border-top: 2px solid var(--rt-ink);
+  background: var(--rt-well);
+}
+
+.rt-entry-totals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* A total keeps its name beside its figure; on a phone the totals wrap whole, onto two tidy lines. */
+.rt-entry-totals > span {
+  white-space: nowrap;
+}
+
+.rt-entry-totals [data-unbalanced] {
+  font-weight: 700;
+}
+
+.rt-entry-balanced {
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-entry-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+@media (max-width: 64rem) {
+  .rt-entry-fields {
+    grid-template-columns: 11rem minmax(0, 1fr);
+  }
+  .rt-entry-fields > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  /* Too narrow for five columns: a line's description folds under its account, with its name above it. */
+  .rt-entry-line-head,
+  .rt-entry-line {
+    grid-template-columns: minmax(0, 1fr) 8.5rem 8.5rem 2.5rem;
+  }
+
+  .rt-entry-line-head > :nth-child(2) {
+    display: none;
+  }
+
+  .rt-entry-line > .rt-entry-line-note {
+    grid-row: 2;
+    grid-column: 1 / 4;
+  }
+
+  .rt-entry-line-note::before {
+    content: attr(data-heading);
+    display: block;
+    margin-bottom: 0.125rem;
+    color: var(--rt-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+}
+
+@media (max-width: 40rem) {
+  .rt-entry-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rt-entry-line-head {
+    display: none;
+  }
+
+  /* Each line is a small card: the account across, its description folded under it, then the two amounts
+     and the way to remove it. */
+  .rt-entry-line {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 2.5rem;
+    padding: 0.75rem 0;
+  }
+
+  .rt-entry-line > :first-child,
+  .rt-entry-line > .rt-entry-line-note {
+    grid-row: auto;
+    grid-column: 1 / -1;
+  }
+
+  .rt-entry-amount::before,
+  .rt-entry-line-note::before {
+    content: attr(data-heading);
+    display: block;
+    margin-bottom: 0.125rem;
+    color: var(--rt-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  .rt-entry-line > .rt-button {
+    align-self: end;
+  }
+
+  .rt-entry-bar {
+    gap: 0.5rem;
+  }
+
+  .rt-entry-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

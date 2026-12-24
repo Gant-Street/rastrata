@@ -1,0 +1,472 @@
+/* Styles for the safety lane's components. Tokens from base.css only; no one-off colors, no
+   decorative strips. Structure comes from rules and space, like the rest of the application: a
+   heavy rule above each section, hairlines between lines, the status in words as well as tone. */
+
+.rt-safe-workspace {
+  display: grid;
+  gap: var(--rt-space-6);
+}
+
+.rt-safe-workspace > section,
+.rt-safe-workspace > div {
+  min-width: 0;
+}
+
+.rt-safe-workspace h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.rt-safe-workspace > section,
+.rt-safe-columns > section {
+  display: grid;
+  align-content: start;
+  gap: var(--rt-space-3);
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
+}
+
+.rt-safe-workspace p {
+  margin: 0;
+}
+
+.rt-safe-path {
+  font: 0.8125rem / 1.5 var(--rt-mono);
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+/* ---- The status ------------------------------------------------------------------------------ */
+
+/* One block: ink when the books are safe, orange when something needs the person, red when something failed. */
+.rt-safe-status[data-tone="attention"] {
+  border-top-color: var(--rt-tone-attention);
+}
+
+.rt-safe-status[data-tone="problem"] {
+  border-top-color: var(--rt-tone-problem);
+}
+
+.rt-safe-status-head {
+  display: grid;
+  gap: var(--rt-space-1);
+}
+
+.rt-safe-status h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--rt-space-2);
+}
+
+.rt-safe-status-head p {
+  color: var(--rt-muted);
+}
+
+.rt-safe-summary-icon {
+  flex: none;
+  color: var(--rt-error);
+}
+
+/* What is wrong: a cell and a sentence a line, the line's one button at its end, as on Stripe and Banks. */
+.rt-safe-lines {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rt-safe-lines li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rt-space-2) var(--rt-space-3);
+  padding: var(--rt-space-3) 0;
+  border-top: 1px solid var(--rt-divider);
+  font-weight: 500;
+}
+
+.rt-safe-lines li:last-child {
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-safe-lines p {
+  flex: 1 1 16rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The facts: the rows of a Settings page, under a hairline. */
+.rt-safe-workspace .rt-facts {
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-safe-lines + .rt-facts {
+  border-top: 0;
+}
+
+.rt-safe-workspace .rt-facts dd {
+  display: grid;
+  gap: var(--rt-space-1);
+}
+
+.rt-safe-workspace .rt-facts dd.rt-fact-action {
+  display: block;
+}
+
+.rt-safe-workspace .rt-facts small {
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--rt-muted);
+}
+
+/* ---- Export ------------------------------------------------------------------------------------ */
+
+.rt-safe-export-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--rt-space-3) var(--rt-space-6);
+}
+
+.rt-safe-export-head > div {
+  display: grid;
+  flex: 1 1 20rem;
+  gap: var(--rt-space-1);
+}
+
+.rt-safe-export-head p {
+  max-width: 46rem;
+  color: var(--rt-muted);
+}
+
+/* ---- The folds: the list and the schedule ---------------------------------------------------------- */
+
+.rt-safe-workspace > .rt-safe-more {
+  gap: 0;
+  padding-block: var(--rt-space-2);
+}
+
+.rt-safe-more > .rt-details:first-child {
+  border-top: 0;
+}
+
+.rt-safe-more .rt-safe-list {
+  display: grid;
+  gap: var(--rt-space-3);
+  padding-bottom: var(--rt-space-3);
+}
+
+.rt-safe-more-foot {
+  padding-block: var(--rt-space-2) var(--rt-space-1);
+  border-top: 1px solid var(--rt-divider);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* ---- A job ------------------------------------------------------------------------------------ */
+
+.rt-safe-job {
+  padding-inline-start: var(--rt-space-4);
+  border-top: var(--rt-rule);
+}
+
+.rt-safe-job h2 {
+  margin: 0;
+}
+
+.rt-safe-job-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rt-space-1) var(--rt-space-4);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.rt-safe-job-uncertain {
+  font-weight: 600;
+}
+
+.rt-safe-result {
+  padding-inline-start: var(--rt-space-4);
+  border-top: var(--rt-rule);
+}
+
+.rt-safe-result[data-tone="error"] {
+  border-top-color: var(--rt-error);
+}
+
+.rt-safe-result h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--rt-space-2);
+}
+
+.rt-safe-result > button {
+  justify-self: start;
+}
+
+/* ---- Checks ----------------------------------------------------------------------------------- */
+
+.rt-safe-checks {
+  display: grid;
+  gap: var(--rt-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rt-safe-checks li {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  gap: var(--rt-space-2);
+  align-items: start;
+}
+
+/* A plain mark, with no box around it: a box with a tick in it reads as a box to tick. */
+.rt-safe-check-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.5em;
+  color: var(--rt-ink);
+}
+
+.rt-safe-check-mark svg {
+  width: 1rem;
+  height: 1rem;
+  stroke-width: 2.25;
+}
+
+.rt-safe-check-word {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--rt-muted);
+}
+
+.rt-safe-checks li[data-status="skipped"] .rt-safe-check-mark {
+  color: var(--rt-muted);
+}
+
+.rt-safe-checks li[data-status="failed"] .rt-safe-check-mark,
+.rt-safe-checks li[data-status="failed"] .rt-safe-check-word {
+  color: var(--rt-error);
+}
+
+.rt-safe-check-body {
+  display: grid;
+  gap: 0.125rem;
+}
+
+/* ---- The list --------------------------------------------------------------------------------- */
+
+/* Keep the table's natural width: on a narrow screen it scrolls inside its own container instead of
+   squeezing every date into a column of single words. */
+.rt-safe-table {
+  min-width: 42rem;
+}
+
+.rt-safe-table th[scope="row"] {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rt-safe-table th[scope="row"] small {
+  display: block;
+}
+
+.rt-safe-table small {
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--rt-muted);
+}
+
+.rt-safe-table td,
+.rt-safe-table th {
+  vertical-align: top;
+}
+
+.rt-safe-table td.amount,
+.rt-safe-table th.amount {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.rt-safe-table tr[data-state="missing"] {
+  color: var(--rt-muted);
+}
+
+/* The check's result is read as text in its cell, a button only under the pointer or the keyboard. */
+.rt-safe-check-trigger {
+  margin-inline-start: -0.5rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.rt-safe-check-trigger[data-failed] {
+  color: var(--rt-error);
+}
+
+.rt-safe-check-popover {
+  max-width: min(26rem, calc(100vw - 2rem));
+}
+
+.rt-safe-check-popover .rt-safe-checks {
+  min-width: 18rem;
+}
+
+/* The ⋯ at the end of a row: its column is as narrow as the button. */
+.rt-safe-table .rt-safe-col-actions {
+  width: 1%;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.rt-safe-table td.rt-safe-col-actions {
+  vertical-align: middle;
+}
+
+/* Only on a phone, where how long ago a backup was made joins how it was made. */
+.rt-safe-age {
+  display: none;
+}
+
+/* On a phone each backup is two rows that pair up, as a bank lists its activity: the date with the size at the
+   right, then how and how long ago in grey with the check at the right, and the ⋯ beside both. Nothing scrolls
+   sideways. */
+@media (max-width: 40rem) {
+  .rt-safe-list .rt-table-scroll,
+  .rt-safe-list .rt-table-scroll[data-edges] {
+    display: block;
+    overflow: visible;
+  }
+
+  .rt-safe-list .rt-table-scroll[data-edges] > :first-child {
+    min-width: 0;
+  }
+
+  .rt-safe-list .rt-table-scroll[data-edges]::before,
+  .rt-safe-list .rt-table-scroll[data-edges]::after {
+    display: none;
+  }
+
+  .rt-safe-table,
+  .rt-safe-table tbody {
+    display: block;
+    min-width: 0;
+  }
+
+  .rt-safe-table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .rt-safe-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 2.25rem;
+    grid-template-areas:
+      "made size actions"
+      "why check actions";
+    align-items: baseline;
+    gap: 0.125rem 0.5rem;
+    padding-block: 0.75rem;
+    border-block-end: 1px solid var(--rt-divider);
+  }
+
+  .rt-safe-table th,
+  .rt-safe-table td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .rt-safe-table th[scope="row"] {
+    grid-area: made;
+    text-align: start;
+    white-space: normal;
+  }
+
+  .rt-safe-table th[scope="row"] small {
+    display: none;
+  }
+
+  .rt-safe-table td.rt-safe-col-size {
+    grid-area: size;
+    text-align: end;
+    font-weight: 500;
+  }
+
+  .rt-safe-table td.rt-safe-col-why {
+    grid-area: why;
+    color: var(--rt-muted);
+    font-size: 0.8125rem;
+  }
+
+  .rt-safe-age {
+    display: inline;
+  }
+
+  .rt-safe-table td.rt-safe-col-check {
+    grid-area: check;
+    text-align: end;
+    font-size: 0.8125rem;
+  }
+
+  .rt-safe-table td.rt-safe-col-actions {
+    grid-area: actions;
+    align-self: center;
+    justify-self: end;
+    width: auto;
+  }
+
+  /* The check's result is read as a line of text: its target reaches above and below the line without
+     making the row taller than the others. */
+  .rt-safe-check-trigger {
+    min-height: 0;
+    margin: -0.5rem 0;
+    padding: 0.5rem 0;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+  }
+}
+
+.rt-safe-unrecorded h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.rt-safe-unrecorded ul {
+  display: grid;
+  gap: var(--rt-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---- Settings --------------------------------------------------------------------------------- */
+
+.rt-safe-settings {
+  display: grid;
+  gap: var(--rt-space-4);
+  max-width: 24rem;
+  padding: var(--rt-space-2) 0 var(--rt-space-4);
+}
+
+.rt-safe-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rt-space-4);
+}
+
+.rt-safe-form-error {
+  color: var(--rt-error);
+  font-weight: 600;
+}

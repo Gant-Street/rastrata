@@ -1,0 +1,253 @@
+/* Styles for the catch-all lane's components: the notes on Close the books, the Change account dialog and the
+   Watch this account dialog. Tokens from base.css only; no one-off colors, sizes or fonts. A note is calm:
+   orange is kept for "a person must decide" and red for a failure, so a note that only informs has neither. */
+
+/* ---- Notes on a month ------------------------------------------------------------------- */
+
+/* A note is a row of the card's "Worth a look" list, with no box of its own: its heading, its sentence, the payees
+   that took the most as grey lines with their figures at the right, and a link to the transactions. */
+.rt-close-note {
+  display: grid;
+  gap: var(--rt-space-1);
+}
+
+.rt-close-note h4 {
+  display: flex;
+  align-items: center;
+  gap: var(--rt-space-2);
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.rt-close-note p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.rt-close-note-places {
+  display: grid;
+  gap: 0.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--rt-muted);
+  font-size: 0.9375rem;
+}
+
+.rt-close-note-places li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--rt-space-3);
+}
+
+.rt-close-note-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rt-close-note-name small::before {
+  content: "\2003";
+}
+
+/* The figure keeps its room and its place at the right edge; the name wraps. */
+.rt-close-note-places .rt-number {
+  flex: 0 0 auto;
+}
+
+.rt-close-note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rt-space-2);
+}
+
+/* ---- Change account --------------------------------------------------------------------- */
+
+/* The dialog is as wide as the plan needs and never wider than the screen, with its padding inside its width. A
+   tall one scrolls in the window, as every dialog does. */
+.rt-dialog.rt-change-account,
+.rt-dialog.rt-watch-account {
+  box-sizing: border-box;
+}
+
+.rt-dialog.rt-change-account {
+  width: min(64rem, 100%);
+}
+
+.rt-change-account-form {
+  display: grid;
+  gap: var(--rt-space-3);
+}
+
+.rt-change-summary {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.rt-change-summary:focus {
+  outline-offset: 2px;
+}
+
+/* The plan scrolls in its own region only on a screen tall enough for the dialog's words and buttons beside
+   it, and then it takes all the height they leave. On a phone the dialog scrolls as one, so no row hides
+   below an inner edge. */
+.rt-change-scroll {
+  max-height: max(16rem, calc(100dvh - 22rem));
+}
+
+.rt-change-table th,
+.rt-change-table td {
+  vertical-align: top;
+}
+
+.rt-change-date {
+  white-space: nowrap;
+}
+
+.rt-change-description {
+  min-width: 10rem;
+  overflow-wrap: anywhere;
+}
+
+/* Why a transaction cannot move, in grey under its description. */
+.rt-change-why {
+  display: block;
+  margin-top: var(--rt-space-1);
+  color: var(--rt-muted);
+}
+
+.rt-change-from {
+  color: var(--rt-muted);
+}
+
+/* Each group's heading: "Can't move (3)", "Will move (3)". */
+.rt-change-table .rt-change-group th {
+  padding-top: var(--rt-space-4);
+  border-bottom: 1px solid var(--rt-ink);
+  background: transparent;
+  color: var(--rt-text);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  text-align: start;
+}
+
+.rt-change-table tbody .rt-change-group:hover {
+  background: transparent;
+}
+
+.rt-change-working {
+  display: grid;
+  gap: var(--rt-space-2);
+}
+
+.rt-change-working p {
+  margin: 0;
+}
+
+/* The line above the bar already says "Moving 12 of 38…": the bar's own name is for assistive technology. */
+.rt-change-working [data-scope="progress"][data-part="label"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A long list of what was not moved scrolls in its own region, which the keyboard can reach. */
+.rt-change-left-scroll {
+  max-height: 16rem;
+  overflow-y: auto;
+}
+
+.rt-change-left {
+  display: grid;
+  gap: var(--rt-space-2);
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.rt-change-left li {
+  display: grid;
+  gap: var(--rt-space-1);
+  overflow-wrap: anywhere;
+}
+
+.rt-change-left small {
+  color: var(--rt-muted);
+}
+
+/* What is shown under a transaction's description on a phone is what the columns beside it say on a wider screen. */
+.rt-change-narrow {
+  display: none;
+}
+
+/* On a phone a transaction of the plan is two rows that pair up: its description with its amount, its date in grey
+   under it with why it cannot move. Nothing scrolls sideways. */
+@media (max-width: 40rem) {
+  .rt-change-scroll {
+    max-height: none;
+  }
+
+  .rt-change-table,
+  .rt-change-table tbody {
+    display: block;
+  }
+
+  .rt-change-table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .rt-change-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--rt-space-3);
+    align-items: start;
+    padding: var(--rt-space-3) 0;
+    border-bottom: 1px solid var(--rt-divider);
+  }
+
+  .rt-change-table tbody .rt-change-group {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--rt-space-4) 0 var(--rt-space-2);
+    border-bottom: 1px solid var(--rt-ink);
+  }
+
+  .rt-change-table tbody th,
+  .rt-change-table tbody td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .rt-change-table .rt-change-group th {
+    padding: 0;
+    border: 0;
+  }
+
+  .rt-change-table .rt-change-date,
+  .rt-change-table .rt-change-from {
+    display: none;
+  }
+
+  .rt-change-narrow {
+    display: block;
+    margin-top: 0.125rem;
+    color: var(--rt-muted);
+    font-size: 0.8125rem;
+  }
+
+  .rt-change-description {
+    min-width: 0;
+  }
+}

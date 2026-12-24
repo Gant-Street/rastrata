@@ -1,0 +1,1061 @@
+/* Styles for the chart lane's components: the setup wizard and the chart editor. Tokens from base.css only; no one-off colors, sizes or fonts. Structure comes from rules and
+   space, and color keeps its jobs: blue is "where you are" (focus, selection), orange is "needs a
+   human" (the Notice that says a choice cannot be changed), red is an error. */
+
+/* ---- The wizard shell ------------------------------------------------------------------- */
+
+.rt-wizard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rt-space-4);
+  box-sizing: border-box;
+  max-width: 68rem;
+  margin-inline: auto;
+  padding: clamp(1.25rem, 3vw, 2.25rem);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  background: var(--rt-paper);
+  box-shadow: var(--rt-shadow-sheet);
+  color: var(--rt-text);
+}
+
+.rt-wizard .rt-wizard-title {
+  margin: 0;
+  font-size: clamp(1.75rem, 3.4vw, 2.5rem);
+  letter-spacing: -0.05em;
+  line-height: 1.05;
+}
+
+.rt-wizard-steps-nav {
+  margin-top: var(--rt-space-2);
+}
+
+.rt-wizard-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rt-space-2) var(--rt-space-6);
+  margin: 0;
+  padding: var(--rt-space-3) 0 0;
+  border-top: 1px solid var(--rt-divider);
+  list-style: none;
+}
+
+.rt-wizard-steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rt-space-2);
+  color: var(--rt-muted);
+  font-size: 0.875rem;
+}
+
+.rt-wizard-step-number {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1.5px solid currentColor;
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.rt-wizard-step-number svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  stroke-width: 2.5;
+}
+
+/* A step already done: its check mark and name in ink, the box around it gone, so it reads as done and never as one
+   still to come (those keep their outlined number, in grey). */
+.rt-wizard-steps li[data-state="done"] {
+  color: var(--rt-text);
+}
+
+.rt-wizard-steps li[data-state="done"] .rt-wizard-step-number {
+  border-color: transparent;
+  color: var(--rt-ink);
+}
+
+.rt-wizard-steps li[data-state="current"] {
+  color: var(--rt-text);
+  font-weight: 700;
+}
+
+.rt-wizard-steps li[data-state="current"] .rt-wizard-step-number {
+  border-color: var(--rt-ink);
+  background: var(--rt-ink);
+  color: var(--rt-paper);
+}
+
+/* Where a person is, on a phone only: "Step 2 of 4" in grey over the current step's name. */
+.rt-wizard-step-now {
+  display: none;
+}
+
+.rt-wizard-step-now p {
+  margin: 0;
+}
+
+@media (max-width: 40rem) {
+  /* The row of numbered boxes gives way to one grey line over the current step's name. The list stays for
+     assistive technology, out of sight. */
+  .rt-wizard-steps {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .rt-wizard-step-now {
+    display: grid;
+    gap: 0.125rem;
+    padding-top: var(--rt-space-3);
+    border-top: 1px solid var(--rt-divider);
+  }
+  .rt-wizard-step-of {
+    color: var(--rt-muted);
+    font-size: 0.8125rem;
+  }
+  .rt-wizard-step-name {
+    font-size: 1.0625rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+}
+
+.rt-wizard-form,
+.rt-wizard .rt-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rt-space-6);
+}
+
+.rt-wizard .rt-stack {
+  gap: var(--rt-space-4);
+}
+
+.rt-wizard-subheading {
+  margin: 0;
+  font-size: 1.125rem;
+  letter-spacing: -0.03em;
+}
+
+.rt-wizard-lead {
+  margin: 0;
+  max-width: 60ch;
+}
+
+.rt-wizard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rt-space-3);
+  padding-top: var(--rt-space-2);
+}
+
+.rt-wizard-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--rt-space-4);
+  align-items: start;
+}
+
+.rt-wizard .rt-field {
+  max-width: 34rem;
+}
+
+/* ---- Choices: one from a short list, each explained ------------------------------------- */
+
+.rt-choice-cards {
+  display: grid;
+  gap: var(--rt-space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.rt-choice-cards-legend {
+  display: block;
+  padding: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.rt-choice-card-list {
+  display: grid;
+  border-top: var(--rt-rule);
+}
+
+.rt-choice-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--rt-space-3);
+  align-items: start;
+  padding: var(--rt-space-3);
+  border-bottom: 1px solid var(--rt-divider);
+  cursor: pointer;
+  transition: background-color var(--rt-motion);
+}
+
+.rt-choice-check {
+  border-top: var(--rt-rule);
+}
+
+.rt-choice-card:hover {
+  background: var(--rt-hover);
+}
+
+.rt-choice-card[data-state="checked"] {
+  background: var(--rt-selection);
+}
+
+.rt-choice-card-title {
+  font-weight: 700;
+}
+
+.rt-choice-card-text {
+  display: block;
+  max-width: 62ch;
+  margin-top: var(--rt-space-1);
+  color: var(--rt-muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.rt-radio,
+.rt-checkbox {
+  appearance: none;
+  display: grid;
+  flex: none;
+  place-content: center;
+  box-sizing: border-box;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0.125rem 0 0;
+  border: 1px solid var(--rt-ink);
+  background: var(--rt-surface);
+  cursor: pointer;
+}
+
+.rt-radio {
+  border-radius: 50%;
+}
+
+/* Checked is a heavier ring, not a color: it reads the same in forced colors and in print. */
+.rt-radio[data-state="checked"] {
+  border-width: 5px;
+}
+
+.rt-checkbox[data-state="checked"] {
+  background: var(--rt-ink);
+}
+
+.rt-checkbox[data-state="checked"]::after {
+  content: "";
+  width: 0.5rem;
+  height: 0.25rem;
+  margin-top: -0.0625rem;
+  border-inline-start: 2px solid var(--rt-paper);
+  border-bottom: 2px solid var(--rt-paper);
+  transform: rotate(-45deg);
+}
+
+.rt-radio[data-focus-visible],
+.rt-checkbox[data-focus-visible] {
+  outline: 2px solid var(--rt-accent);
+  outline-offset: 3px;
+}
+
+.rt-radio[data-disabled],
+.rt-checkbox[data-disabled] {
+  border-color: var(--rt-divider);
+  cursor: not-allowed;
+}
+
+@media (forced-colors: active) {
+  .rt-checkbox[data-state="checked"]::after {
+    border-color: Canvas;
+  }
+  .rt-checkbox[data-state="checked"] {
+    background: Highlight;
+  }
+}
+
+/* ---- Review ----------------------------------------------------------------------------- */
+
+.rt-wizard-summary {
+  display: grid;
+  margin: var(--rt-space-2) 0;
+  border-top: var(--rt-rule);
+}
+
+.rt-wizard-summary > div {
+  display: grid;
+  grid-template-columns: minmax(8rem, 13rem) minmax(0, 1fr);
+  gap: var(--rt-space-3);
+  padding: 0.625rem 0;
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-wizard-summary dt {
+  font-family: var(--rt-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: var(--rt-label-tracking);
+  line-height: 1.7;
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-wizard-summary dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rt-space-1) var(--rt-space-3);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 30rem) {
+  .rt-wizard-summary > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+/* ---- The chart as it is read before the books are made ---------------------------------- */
+
+.rt-chart-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rt-space-6);
+}
+
+.rt-chart-preview-heading {
+  margin: 0;
+  padding-bottom: var(--rt-space-1);
+  border-bottom: 1px solid var(--rt-ink);
+  font-size: 1rem;
+  letter-spacing: -0.02em;
+}
+
+.rt-chart-count {
+  color: var(--rt-muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.rt-chart-preview-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rt-chart-preview-row {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  gap: 0 var(--rt-space-3);
+  padding: var(--rt-space-2) 0;
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-chart-preview-row:last-child {
+  border-bottom: 0;
+}
+
+.rt-chart-code {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Stripe's payouts on the way, under Stripe: indented with the corner tick of a sub-account on Accounts. */
+.rt-chart-preview-row[data-detail] {
+  position: relative;
+  padding-inline-start: 1.5rem;
+}
+
+.rt-chart-preview-row[data-detail]::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0.55rem;
+  top: calc(var(--rt-space-2) + 0.15rem);
+  width: 0.55rem;
+  height: 0.55rem;
+  border-inline-start: 1px solid var(--rt-divider);
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-chart-preview-line {
+  grid-column: 2;
+  color: var(--rt-muted);
+  font-size: 0.8125rem;
+}
+
+/* Room enough: the tax line sits in a column of its own, in line with the others. */
+@media (min-width: 40rem) {
+  .rt-chart-preview-row[data-line] {
+    grid-template-columns: 4rem minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .rt-chart-preview-line {
+    grid-column: 3;
+  }
+}
+
+/* ---- The Accounts page: elevated paper sheets for bank/card rows and the folded chart ---------- */
+
+.rt-accounts-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+}
+
+.rt-accounts-section + .rt-accounts-section {
+  margin-top: clamp(1.25rem, 2.5vw, 1.75rem);
+}
+
+.rt-accounts-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  min-height: 2.75rem;
+  padding: 0.625rem 1.25rem;
+  background: var(--rt-well);
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+/* A section is named in the small mono capitals the design uses for labels: the page has one title. */
+.rt-accounts-section-title {
+  margin: 0;
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-accounts-section-head .rt-list-search {
+  flex: 0 1 16rem;
+}
+
+.rt-accounts-section-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  min-width: 0;
+}
+
+.rt-accounts-section-tools .rt-list-search {
+  flex: 1 1 13rem;
+}
+
+/* Bank and card rows, grouped by type: the Swiss Polarity mark + name, stacked context and
+   "N to review" on its own line, the balance, and Reconcile. */
+.rt-bank-rows {
+  container-type: inline-size;
+}
+
+.rt-bank-group + .rt-bank-group {
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-bank-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 1.25rem;
+  background: color-mix(in srgb, var(--rt-well) 55%, var(--rt-paper));
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-bank-group-label {
+  font: 500 0.6875rem / 1.3 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-bank-group-count {
+  font-weight: 400;
+  opacity: 0.85;
+}
+
+.rt-bank-group-total {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+  color: var(--rt-text);
+}
+
+.rt-bank-row-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A row: the name, what the bank says, and the balance at the right edge, in the same column as the chart's
+   balances under it. The columns are the same on every row, so what the banks say lines up too. */
+.rt-bank-row {
+  display: grid;
+  grid-template-columns: minmax(9rem, 1.3fr) minmax(0, 2fr) minmax(8.5rem, auto);
+  grid-template-areas: "name line balance";
+  align-items: center;
+  gap: 0.25rem 1rem;
+  min-height: 3.625rem;
+  padding: 0.625rem 1.25rem;
+  border-bottom: 1px solid var(--rt-divider);
+  transition: background-color var(--rt-motion);
+}
+
+.rt-bank-row:last-child {
+  border-bottom: 0;
+}
+
+.rt-bank-row:hover {
+  background: var(--rt-hover);
+}
+
+.rt-bank-row-name {
+  grid-area: name;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Status column stacks vertically so "N to review" always sits cleanly on its own line. */
+.rt-bank-row-line {
+  grid-area: line;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1875rem;
+  font-size: 0.875rem;
+  color: var(--rt-muted);
+  overflow-wrap: anywhere;
+}
+
+.rt-bank-row-line[data-problem] {
+  color: var(--rt-text);
+  font-weight: 600;
+}
+
+.rt-bank-row-said {
+  white-space: nowrap;
+}
+
+.rt-bank-row-waiting {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--rt-ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rt-bank-row-waiting::before {
+  content: "";
+  flex: none;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  background: var(--rt-tone-attention);
+}
+
+.rt-bank-row-balance {
+  grid-area: balance;
+  font-weight: 600;
+  text-align: end;
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+.rt-bank-row-balance[data-zero] {
+  color: var(--rt-muted);
+}
+
+/* An account that is not connected has no balance: its way to connect takes the balance's place at the edge. One
+   still being set up has a balance, so its way to finish sits under what it says. */
+.rt-bank-row-action {
+  grid-area: balance;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.rt-bank-row[data-setup] {
+  grid-template-areas:
+    "name line balance"
+    "name action balance";
+}
+
+.rt-bank-row[data-setup] .rt-bank-row-action {
+  grid-area: action;
+  justify-content: flex-start;
+}
+
+/* Only on a phone: what the bank says said short, and what waits for review at the right of the line. */
+.rt-bank-row-narrow,
+.rt-bank-row-review {
+  display: none;
+}
+
+.rt-bank-rows a.rt-button {
+  text-decoration: none;
+}
+
+.rt-bank-rows a.rt-button[data-variant="secondary"],
+.rt-bank-rows a.rt-button[data-variant="secondary"]:hover {
+  color: var(--rt-text);
+}
+
+/* On a narrow screen a row is two lines that pair up: the name with the balance, then what the bank says in grey
+   with what waits for review (or the way to connect) at the right. */
+@container (max-width: 40rem) {
+  .rt-bank-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name balance"
+      "line review";
+    align-items: baseline;
+    gap: 0.125rem 0.75rem;
+  }
+
+  .rt-bank-row-line {
+    padding-inline-start: 2.5rem;
+    font-size: 0.8125rem;
+  }
+
+  .rt-bank-row-wide {
+    display: none;
+  }
+
+  .rt-bank-row-narrow {
+    display: inline;
+  }
+
+  .rt-bank-row-review {
+    grid-area: review;
+    display: inline-flex;
+    justify-self: end;
+    font-size: 0.8125rem;
+  }
+
+  .rt-bank-row[data-setup] {
+    grid-template-areas:
+      "name balance"
+      "line review";
+  }
+
+  .rt-bank-row-action,
+  .rt-bank-row[data-setup] .rt-bank-row-action {
+    grid-area: review;
+    align-self: center;
+    justify-content: flex-end;
+  }
+
+  .rt-bank-row-said,
+  .rt-bank-row-waiting {
+    white-space: normal;
+  }
+
+  /* What the bank says breaks, when it must, between the figure and its day, never inside either. */
+  .rt-bank-row-chunk {
+    white-space: nowrap;
+  }
+}
+
+/* ---- Chart of accounts: Ark UI type tabs, static type headers, muted zero figures, indented sub-accounts ---- */
+
+.rt-chart-groups {
+  min-width: 0;
+}
+
+.rt-chart-tabs-root {
+  min-width: 0;
+  border-bottom: 1px solid var(--rt-divider);
+  background: var(--rt-paper);
+}
+
+.rt-chart-tabs {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 0.25rem;
+  padding-inline: 1rem;
+  overflow-x: auto;
+}
+
+.rt-chart-tab {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: baseline;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0.6875rem 0.625rem;
+  border: 0;
+  background: none;
+  color: var(--rt-muted);
+  font: 500 0.875rem / 1.3 var(--rt-font);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--rt-motion);
+}
+
+.rt-chart-tab:hover {
+  color: var(--rt-ink);
+}
+
+.rt-chart-tab[data-selected] {
+  color: var(--rt-ink);
+  font-weight: 600;
+}
+
+.rt-chart-tab-count {
+  font: 500 0.75rem / 1 var(--rt-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--rt-muted);
+}
+
+.rt-chart-tab-indicator {
+  bottom: 0;
+  height: 2px;
+  width: var(--width);
+  background: var(--rt-ink);
+  --transition-duration: 140ms;
+  --transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.rt-chart-tab-panel {
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rt-chart-tab-indicator {
+    --transition-duration: 0ms;
+    transition: none;
+  }
+  .rt-chart-tab {
+    transition: none;
+  }
+}
+
+.rt-chart-group + .rt-chart-group {
+  border-top: 1px solid var(--rt-divider);
+}
+
+/* Type header band harmonizes with Bank and cards' .rt-bank-group-head right above it. */
+.rt-chart-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 1.25rem;
+  background: color-mix(in srgb, var(--rt-well) 55%, var(--rt-paper));
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-chart-group-name {
+  font: 500 0.6875rem / 1.3 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-chart-group-count {
+  font-weight: 400;
+  opacity: 0.85;
+}
+
+.rt-chart-group-total {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+  color: var(--rt-text);
+}
+
+.rt-chart-group-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.rt-chart-group-table tbody tr {
+  transition: background-color var(--rt-motion);
+}
+
+.rt-chart-group-table tbody tr:hover {
+  background: var(--rt-hover);
+}
+
+.rt-chart-group-table th,
+.rt-chart-group-table td {
+  padding: 0.5625rem 1.25rem;
+  border-bottom: 1px solid var(--rt-divider);
+  vertical-align: middle;
+}
+
+.rt-chart-group-table tbody tr:last-child th,
+.rt-chart-group-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.rt-chart-group-account {
+  font-weight: 400;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.rt-chart-group-account-line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.625rem;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+/* Sub-accounts indent cleanly beneath their parent with a subtle ledger corner tick. */
+.rt-chart-group-table th.rt-chart-group-account[data-depth] {
+  padding-inline-start: calc(1.25rem + var(--rt-chart-depth, 1) * 1.5rem);
+}
+
+.rt-chart-group-account[data-depth] .rt-chart-group-account-line {
+  position: relative;
+}
+
+.rt-chart-group-account[data-depth] .rt-chart-group-account-line::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -0.95rem;
+  top: 0.15rem;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-inline-start: 1px solid var(--rt-divider);
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-chart-group-code {
+  flex: none;
+  min-width: 2.75rem;
+  font: 500 0.75rem / 1.4 var(--rt-mono);
+  color: var(--rt-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.rt-theme .rt-chart-group-account a {
+  min-width: 0;
+  color: var(--rt-text);
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: break-word;
+}
+
+.rt-theme .rt-chart-group-account a:is(:hover, :focus-visible) {
+  color: var(--rt-accent-hover);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+.rt-chart-group-table td.amount {
+  font-weight: 600;
+  text-align: end;
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+.rt-chart-group-table td.amount[data-zero] {
+  font-weight: 400;
+  color: var(--rt-muted);
+}
+
+.rt-chart-group-table td.rt-chart-actions {
+  width: 2.5rem;
+  padding-block: 0.125rem;
+  text-align: end;
+}
+
+.rt-chart-group-table tr[data-closed] {
+  color: var(--rt-muted);
+}
+
+@media (max-width: 40rem) {
+  .rt-accounts-section-head,
+  .rt-bank-group-head,
+  .rt-bank-row,
+  .rt-chart-group-head,
+  .rt-chart-group-table th,
+  .rt-chart-group-table td {
+    padding-inline: 1rem;
+  }
+
+  .rt-chart-tabs {
+    padding-inline: 0.5rem;
+  }
+
+  .rt-chart-group-table th.rt-chart-group-account[data-depth] {
+    padding-inline-start: calc(1rem + var(--rt-chart-depth, 1) * 1rem);
+  }
+}
+
+.rt-tag-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rt-space-4);
+}
+
+.rt-tag-editor-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.rt-tag-editor-code {
+  font: 500 0.8125rem / 1.4 var(--rt-mono);
+  color: var(--rt-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.rt-tag-editor-name {
+  font-weight: 600;
+  color: var(--rt-ink);
+}
+
+/* Each tab's panel, a step below the tab list. */
+.rt-tag-editor-panel {
+  padding-top: var(--rt-space-3);
+}
+
+/* The day the tag applies from, in one line, and the button that opens it for change. */
+.rt-tag-editor-applies {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rt-space-2) var(--rt-space-3);
+  padding-top: var(--rt-space-3);
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-tag-editor-applies-text {
+  margin: 0;
+  color: var(--rt-muted);
+  font-size: 0.9375rem;
+}
+
+.rt-tag-editor-applies-text .rt-date {
+  color: var(--rt-ink);
+}
+
+.rt-tag-editor-advanced {
+  display: grid;
+  gap: var(--rt-space-3);
+  padding-top: var(--rt-space-3);
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-tag-editor-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rt-space-2);
+  margin-top: calc(var(--rt-space-2) * -1);
+}
+
+.rt-tag-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rt-space-2);
+  padding-top: var(--rt-space-3);
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-tag-history {
+  display: grid;
+  gap: var(--rt-space-2);
+}
+
+/* The tag history is a feed, as an entry's history is: a sentence for each change, when it was recorded in grey
+   under it, and a small square on a thin line down the side joining one to the next. */
+.rt-tag-history-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+
+.rt-tag-event {
+  position: relative;
+  display: grid;
+  gap: 0.125rem;
+  padding: 0 0 1rem 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.rt-tag-event:last-child {
+  padding-bottom: 0;
+}
+
+.rt-tag-event::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0.4375rem;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  background: var(--rt-muted);
+}
+
+.rt-tag-event:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: calc(0.21875rem - 0.5px);
+  top: 0.875rem;
+  bottom: -0.4375rem;
+  width: 1px;
+  background: var(--rt-divider);
+}
+
+.rt-tag-event-label {
+  color: var(--rt-text);
+}
+
+.rt-tag-event-sub {
+  color: var(--rt-muted);
+  font-size: 0.8125rem;
+}
+
+/* What is not the normal state of an account, said under its name: closed, or watched at month end. */
+.rt-chart-group-account .rt-chart-note {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+}
+
+/* ---- The new and edit account panels ----------------------------------------------------------- */
+
+/* A panel's fields take its width, as its dividers and its bar of buttons do; and they keep their own height, with
+   the space under a short form left empty rather than shared out among the fields. */
+.rt-account-form .rt-field {
+  max-width: none;
+}
+
+.rt-dialog-body:has(> .rt-account-form) {
+  align-content: start;
+}
+
+/* Close account sits at the start of the bar, apart from Cancel and Save changes at its end. */
+.rt-account-drawer-actions > .rt-account-close-button {
+  margin-inline-end: auto;
+}

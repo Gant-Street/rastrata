@@ -1,0 +1,121 @@
+name: Publish Containers
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: publish-containers-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  app-arch:
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: false
+      - name: Log in to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GHCR_TOKEN" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+      - name: Build and push architecture image
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
+            VERSION="$(jq -r .version package.json)"
+          fi
+          CREATED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          docker buildx create --use --driver docker-container
+          docker buildx build \
+            --file Dockerfile \
+            --platform "linux/${{ matrix.arch }}" \
+            --push \
+            --provenance=mode=max \
+            --sbom=true \
+            --build-arg "VERSION=${VERSION}" \
+            --build-arg "REVISION=${GITHUB_SHA}" \
+            --build-arg "CREATED=${CREATED}" \
+            --tag "ghcr.io/gant-street/rastrata:build-${GITHUB_SHA}-${{ matrix.arch }}" \
+            .
+
+  app-manifest:
+    needs: app-arch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: false
+      - name: Log in to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GHCR_TOKEN" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+      - name: Publish multi-arch GHCR manifest
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
+            VERSION="$(jq -r .version package.json)"
+          fi
+          docker buildx imagetools create \
+            -t "ghcr.io/gant-street/rastrata:${VERSION}" \
+            -t "ghcr.io/gant-street/rastrata:latest" \
+            "ghcr.io/gant-street/rastrata:build-${GITHUB_SHA}-amd64" \
+            "ghcr.io/gant-street/rastrata:build-${GITHUB_SHA}-arm64"
+
+  mcp:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: false
+      - name: Log in to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GHCR_TOKEN" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+      - name: Build and push multi-arch MCP image
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
+            VERSION="$(jq -r .version package.json)"
+          fi
+          CREATED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          docker buildx create --use --driver docker-container
+          docker buildx build \
+            --file Dockerfile.mcp \
+            --platform linux/amd64,linux/arm64 \
+            --push \
+            --provenance=mode=max \
+            --sbom=true \
+            --build-arg "VERSION=${VERSION}" \
+            --build-arg "REVISION=${GITHUB_SHA}" \
+            --build-arg "CREATED=${CREATED}" \
+            --tag "ghcr.io/gant-street/rastrata-mcp:${VERSION}" \
+            --tag "ghcr.io/gant-street/rastrata-mcp:latest" \
+            .

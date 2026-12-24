@@ -1,0 +1,157 @@
+/* ==========================================================================
+   The application's header: the wordmark and the name of the book on the left, the navigation (app-nav.css)
+   filling the rest, and one heavy rule under all of it. The page's first control sits within 220 px of
+   that rule, so the header is as short as it can be.
+   ========================================================================== */
+
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0 1.75rem;
+  width: 100%;
+  box-sizing: border-box;
+  padding-top: 0.75rem;
+  padding-inline: max(clamp(1rem, 2.5vw, 2rem), calc((100% - var(--rt-shell-max, 105rem)) / 2));
+  background: var(--rt-paper);
+  border-bottom: 1px solid var(--rt-header-border);
+  box-shadow: var(--rt-shadow-header);
+}
+
+/* The wordmark, and beside it the name of the book, so you always know which one this is. */
+.app-header .app-brand {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: baseline;
+  gap: 0 0.875rem;
+  min-width: 0;
+  padding-bottom: 0.625rem;
+}
+
+.app-header a.wordmark {
+  display: block;
+  flex: none;
+  color: var(--rt-ink);
+}
+
+/* Links go to the accent on hover (.rt-theme a:hover); the logo stays ink. */
+.app-header a.wordmark:hover {
+  color: var(--rt-ink);
+}
+
+.app-header .app-book-name {
+  min-width: 0;
+  max-width: 15rem;
+  padding-inline-start: 0.875rem;
+  border-inline-start: 1px solid var(--rt-border-subtle);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+/* The person's own menu, last, at the right edge (with or without the navigation before it). It sits in
+   rhythm beside the Settings and Help icons, centred on their 34 px line. */
+.app-header .app-header-account {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-inline-start: auto;
+  padding-bottom: calc(0.5rem + 1px);
+}
+
+.app-header .rt-appnav + .app-header-account {
+  margin-inline-start: -1.125rem;
+}
+
+/* On a small laptop window the name gives way (an ellipsis) before the sections tighten. */
+@media (max-width: 78rem) {
+  .app-header {
+    gap: 0 1.25rem;
+  }
+
+  .app-header .app-book-name {
+    max-width: 9rem;
+  }
+
+  .app-header .rt-appnav + .app-header-account {
+    margin-inline-start: -0.625rem;
+  }
+}
+
+/* A tablet window, just wider than a phone: the name gives way further so the places, the tools and the account
+   menu stay on one line. */
+@media (max-width: 64rem) {
+  .app-header {
+    gap: 0 1rem;
+  }
+
+  .app-header .app-book-name {
+    max-width: 6rem;
+  }
+
+  .app-header .rt-appnav + .app-header-account {
+    margin-inline-start: -0.375rem;
+  }
+}
+
+/* On a phone the wordmark, the name and the Menu button share one line. The Menu button is its icon alone, and
+   the name takes the room: it wraps to a second line before an ellipsis cuts it. */
+@media (max-width: 56rem) {
+  .app-header {
+    gap: 0 0.75rem;
+  }
+
+  /* The name inside cuts itself with an ellipsis, so the brand clips nothing: the switcher's 44 px
+     target reaches past its drawing. */
+  .app-header .app-brand {
+    flex: 1 1 auto;
+    gap: 0 0.625rem;
+  }
+
+  .app-header .app-book-name {
+    display: -webkit-box;
+    max-width: none;
+    padding-inline-start: 0.625rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  /* On a phone the business's name heads the menu instead: squeezed between the logo and the menu button it was
+     two cut lines of capitals. A book switcher stays, for a person with more than one business. */
+  @media (max-width: 40rem) {
+    .app-header .app-book-name {
+      display: none;
+    }
+  }
+
+  /* Centred on the Menu button's 44 px line. */
+  .app-header .app-header-account {
+    padding-bottom: calc(0.375rem - 1px);
+  }
+
+  /* The account button keeps its 32 px drawing and gives a finger 44 px. */
+  .app-header .app-header-account .rt-account-trigger {
+    position: relative;
+  }
+
+  .app-header .app-header-account .rt-account-trigger::before {
+    content: "";
+    position: absolute;
+    inset: -0.375rem;
+  }
+
+  .app-header .rt-appnav + .app-header-account {
+    margin-inline-start: 0;
+  }
+}

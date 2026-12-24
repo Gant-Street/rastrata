@@ -1,0 +1,847 @@
+/* ==========================================================================
+   Home: the start of a new book, what needs a person, money in and out, and the accounts. A
+   ruled page, not a wall of boxes: a heavy rule over each section, hairlines between rows, one marker
+   colour with a job (orange: a person must decide). The page asks its own width, not the screen's, so
+   it lays itself out the same in a narrow window and on a narrow screen.
+   ========================================================================== */
+
+.rt-today {
+  display: grid;
+  gap: clamp(1.25rem, 2.2vw, 1.75rem);
+  container: rt-home / inline-size;
+}
+
+/* The page's sections are spaced by the grid's gap, so the header does not add its own margin. */
+.rt-today > .rt-page-header {
+  margin-bottom: 0;
+}
+
+/* ---- Top 4-cell KPI ledger strip -------------------------------------------------------------- */
+
+/* The sheet is the outer edge and clips the cells' last rules: each cell draws only its end and
+   bottom rules, and the grid reaches 1px past the sheet's end and bottom. Every cell is closed on four
+   sides at any column count, a short last row included, with no rule doubled against the sheet. */
+.rt-kpi {
+  overflow: hidden;
+  padding: 0;
+}
+
+.rt-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--rt-kpi-cols, 4), minmax(0, 1fr));
+  margin-block: 0 -1px;
+  margin-inline: 0 -1px;
+}
+
+.rt-kpi-item {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 1.125rem 1.375rem 1.25rem;
+  border-inline-end: 1px solid var(--rt-divider);
+  border-bottom: 1px solid var(--rt-divider);
+  transition: background-color var(--rt-motion);
+}
+
+.rt-kpi-item:hover {
+  background: var(--rt-well);
+}
+
+.rt-kpi-label {
+  margin: 0;
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-theme .rt-kpi-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.rt-theme .rt-kpi-link:is(:hover, :focus-visible),
+.rt-kpi-item:hover .rt-kpi-link {
+  color: var(--rt-ink);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.rt-kpi-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.rt-kpi-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem;
+  margin: 0.125rem 0 0;
+  font-size: clamp(1.375rem, 2.2vw, 1.875rem);
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 1.1;
+  color: var(--rt-ink);
+  overflow-wrap: anywhere;
+}
+
+.rt-kpi-note {
+  margin: 0.125rem 0 0;
+  font-size: 0.75rem;
+  color: var(--rt-muted);
+}
+
+.rt-kpi-item-loading:hover {
+  background: transparent;
+}
+
+.rt-kpi-skel-label {
+  display: block;
+  width: 5.5rem;
+  height: 0.9625rem;
+}
+
+.rt-kpi-skel-value {
+  display: block;
+  width: 7.5rem;
+  height: clamp(1.5125rem, 2.42vw, 2.0625rem);
+}
+
+.rt-kpi-skel-note {
+  display: block;
+  width: 4.5rem;
+  height: 0.9375rem;
+}
+
+@container rt-home (max-width: 52rem) {
+  .rt-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rt-kpi-item {
+    padding: 0.875rem 1rem 1rem;
+  }
+
+  /* An odd figure out spans the row, so two columns never end in an empty cell that looks like a figure
+     that did not load. */
+  .rt-kpi-item:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+@container rt-home (max-width: 22rem) {
+  .rt-kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- The date, in the page header's actions --------------------------------------------------- */
+
+.rt-home-date {
+  margin: 0;
+  font: 500 0.75rem / 1.5 var(--rt-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+/* ---- Section headings ----------------------------------------------------------------------- */
+
+.rt-home-heading {
+  margin: 0;
+  font-size: clamp(1.25rem, 2vw, 1.5rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+}
+
+.rt-tiles,
+.rt-needs,
+.rt-inout {
+  padding: 1.25rem 1.5rem;
+}
+
+/* Reserve the six-month chart's height while it reads so BankTiles below stays put on first visit. */
+.rt-inout[aria-busy="true"] {
+  min-height: 22.875rem;
+}
+
+/* ---- The start of a new book ---------------------------------------------------------------- */
+
+/* One thing to do: a title, a sentence, one button and the other way in beside it. Then, under a
+   hairline, the quiet lines. Elevated as one calm paper sheet on the drafting-table desk. */
+.rt-start {
+  display: grid;
+  justify-items: start;
+  gap: 0.875rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+}
+
+.rt-start-title {
+  font-size: clamp(1.75rem, 3.4vw, 2.5rem);
+  text-wrap: balance;
+}
+
+.rt-start-text {
+  margin: 0;
+  max-width: 65ch;
+  font-size: 1.0625rem;
+  color: var(--rt-muted);
+}
+
+.rt-start-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  margin: 0.5rem 0 0;
+}
+
+.rt-start-lines {
+  display: grid;
+  justify-self: stretch;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  border-top: 1px solid var(--rt-divider);
+  list-style: none;
+}
+
+/* A row is the link, as in an index list: what it does, who it is for in grey under it, and a chevron at
+   the end. */
+.rt-today a.rt-start-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9375rem 0;
+  border-bottom: 1px solid var(--rt-divider);
+  color: var(--rt-text);
+  text-decoration: none;
+  transition: background-color var(--rt-motion);
+}
+
+.rt-today a.rt-start-row:hover {
+  background: var(--rt-hover);
+  color: var(--rt-text);
+}
+
+.rt-start-row-text {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.rt-start-row-label {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.rt-start-row-note {
+  color: var(--rt-muted);
+  font-size: 0.9375rem;
+}
+
+.rt-start-row svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  color: var(--rt-muted);
+  transition:
+    transform var(--rt-motion),
+    color var(--rt-motion);
+}
+
+.rt-start-row:hover svg {
+  color: var(--rt-ink);
+  transform: translateX(2px);
+}
+
+/* Links styled as buttons keep the button's colours, not the link's. */
+.rt-today a.rt-button {
+  text-decoration: none;
+}
+
+.rt-today a.rt-button[data-variant="primary"],
+.rt-today a.rt-button[data-variant="primary"]:hover {
+  color: var(--rt-on-action);
+}
+
+.rt-today a.rt-button[data-variant="secondary"],
+.rt-today a.rt-button[data-variant="secondary"]:hover {
+  color: var(--rt-text);
+}
+
+/* ---- Bank and card accounts ----------------------------------------------------------------- */
+
+.rt-tiles {
+  display: grid;
+  gap: 0.875rem;
+  padding-bottom: 0;
+}
+
+.rt-tiles-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+/* The sheet already carries the heavy 2px top rule and the outer edge, so the inner tile band sits
+   flush below the heading with one hairline over it and borrows the sheet's sides and bottom. */
+.rt-tiles > .rt-bank-tiles {
+  margin-inline: -1.5rem;
+  border: 0;
+  border-top: 1px solid var(--rt-divider);
+}
+
+/* ---- Needs you, and money in and out, side by side ------------------------------------------ */
+
+.rt-home-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr);
+  gap: clamp(1.25rem, 2.2vw, 1.75rem);
+  align-items: stretch;
+}
+
+.rt-home-columns:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.rt-home-columns > section {
+  align-content: start;
+  min-width: 0;
+}
+
+@container rt-home (max-width: 52rem) {
+  .rt-home-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- Needs you ------------------------------------------------------------------------------ */
+
+.rt-needs {
+  display: grid;
+  align-content: start;
+}
+
+/* The head on top; the empty state takes the rest of the panel's height. */
+.rt-needs:has(> .rt-empty) {
+  grid-template-rows: auto 1fr;
+  align-content: stretch;
+}
+
+.rt-needs-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  padding-bottom: 0.75rem;
+}
+
+/* The count is orange because what is counted needs a person. */
+/* How many: the orange cell and a figure, as everywhere something needs the person. */
+.rt-needs-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--rt-ink);
+  font: 600 0.875rem / 1.4 var(--rt-mono);
+}
+
+.rt-needs-count::before {
+  content: "";
+  flex: none;
+  width: 0.5625rem;
+  height: 0.5625rem;
+  background: var(--rt-tone-attention);
+}
+
+.rt-needs-quiet {
+  margin: 0;
+  padding: 0.875rem 0;
+  border-top: 1px solid var(--rt-ink);
+  color: var(--rt-muted);
+}
+
+/* The kit's empty state, sized for a panel and ruled like the list it stands in for. */
+.rt-needs .rt-empty,
+.rt-inout .rt-empty {
+  padding: 0.875rem 0;
+  border-top: 1px solid var(--rt-ink);
+}
+
+/* Nothing needs the person: the mark and the words sit in the middle of the panel the chart beside it sets
+   the height of, so the panel reads as done rather than empty. */
+.rt-needs > .rt-empty {
+  align-content: center;
+  justify-items: center;
+  max-width: none;
+  padding-block: 1.5rem;
+  text-align: center;
+}
+
+.rt-needs > .rt-empty > .rt-empty-mark {
+  margin-inline-start: 0;
+}
+
+.rt-needs-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rt-ink);
+}
+
+.rt-need {
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+/* A row is the link, as in an index list: the marker, the sentence across the row and a chevron at the
+   end, and the whole row is the target. The check that could not be read is laid out the same, with its
+   Try again button where the chevron is. */
+.rt-needs a.rt-need-link,
+.rt-need-unread {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.875rem 0;
+}
+
+/* A sentence that wraps keeps its marker on its first line, as a list's bullet; the chevron stays in the
+   middle of the row. */
+.rt-needs a.rt-need-link {
+  align-items: start;
+  color: var(--rt-text);
+  text-decoration: none;
+  transition: background-color var(--rt-motion);
+}
+
+.rt-need-link > .rt-tone-marker {
+  margin-top: calc((1.35rem - 0.875rem) / 2);
+}
+
+.rt-needs a.rt-need-link:hover {
+  background: var(--rt-hover);
+  color: var(--rt-text);
+}
+
+.rt-need-link > svg {
+  align-self: center;
+  width: 1rem;
+  height: 1rem;
+  color: var(--rt-muted);
+  transition:
+    transform var(--rt-motion),
+    color var(--rt-motion);
+}
+
+.rt-need-link:hover > svg {
+  color: var(--rt-ink);
+  transform: translateX(2px);
+}
+
+/* The check that could not be read takes the list's ink rule, and the list under it carries on without a
+   second one. */
+.rt-need-unread {
+  border-top: 1px solid var(--rt-ink);
+}
+
+.rt-need-unread + .rt-needs-list {
+  border-top: 0;
+}
+
+.rt-need-text {
+  display: block;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.rt-needs-more {
+  margin: 0;
+  padding-top: 0.75rem;
+  color: var(--rt-muted);
+  font-size: 0.875rem;
+}
+
+/* The rows that did not fit carry on the list without a second ink rule, and the quiet button that opens
+   and folds them sits under the last row. */
+.rt-needs-fold {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+}
+
+.rt-needs-fold > [data-part="content"] {
+  justify-self: stretch;
+  margin-top: -0.5rem;
+}
+
+.rt-needs-list-more {
+  border-top: 0;
+}
+
+/* Its words line up with the rows' markers above it. */
+.rt-needs-fold > [data-part="trigger"] {
+  margin-inline-start: -0.625rem;
+}
+
+/* ---- Money in and out ----------------------------------------------------------------------- */
+
+.rt-inout {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.rt-inout-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+.rt-inout-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.rt-inout-swatch {
+  display: inline-block;
+  box-sizing: border-box;
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-inline-end: 0.4rem;
+  vertical-align: -0.15em;
+  color: var(--rt-ink);
+}
+
+/* In is solid and out is hatched, so the two read apart without a colour, in print and for anyone.
+   The hatching is an SVG pattern drawn in device pixels (sharp on any screen), and out has an ink
+   edge so a short bar still reads as a bar. */
+.rt-inout-swatch[data-series="out"],
+.rt-inout-bar[data-series="out"] {
+  box-shadow: inset 0 0 0 1px var(--rt-ink);
+}
+
+/* The pattern's own drawing: no box, and its hatching takes the ink of the theme. */
+.rt-inout-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  color: var(--rt-ink);
+}
+
+.rt-inout-chart {
+  margin: 0;
+}
+
+/* The plot is the area the bars stand in; its bottom edge is the zero line, and each month's name
+   hangs below it. The grid and the columns fill the same box. */
+.rt-inout-plot {
+  position: relative;
+  height: 11rem;
+  margin-block-end: 1.75rem;
+  margin-inline-start: 3rem;
+  border-bottom: 1.5px solid var(--rt-ink);
+}
+
+.rt-inout-grid {
+  position: absolute;
+  inset: 0;
+}
+
+.rt-inout-line {
+  position: absolute;
+  inset-inline: 0;
+  height: 0;
+  border-top: 1px dashed var(--rt-divider);
+}
+
+.rt-inout-line[data-axis] {
+  border-top: 0;
+}
+
+.rt-inout-tick {
+  position: absolute;
+  inset-inline-end: 100%;
+  margin-inline-end: 0.5rem;
+  transform: translateY(-50%);
+  font: 500 0.6875rem / 1 var(--rt-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+  text-align: end;
+  white-space: nowrap;
+  color: var(--rt-muted);
+}
+
+.rt-inout-cols {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+/* Each month is a button the height of the plot: pointed at, focused or tapped, it opens its card.
+   The browser's own focus ring is kept. */
+.rt-inout-col {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  justify-content: center;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--rt-ink);
+  font: inherit;
+  cursor: default;
+}
+
+.rt-inout-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 100%;
+  transition: opacity 120ms ease-out;
+}
+
+/* While one month is looked at, the others step back. */
+.rt-inout-cols[data-active] .rt-inout-col:not([data-seen]) .rt-inout-bars {
+  opacity: 0.35;
+}
+
+.rt-inout-bar {
+  display: block;
+  box-sizing: border-box;
+  width: 1.375rem;
+  min-height: 0;
+  color: var(--rt-ink);
+}
+
+.rt-inout-month {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + 0.375rem);
+  text-align: center;
+  font: 500 0.6875rem / 1.2 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+/* The months before the books began: one shaded run in the well colour, labelled once, so they never
+   read as months with no money. */
+.rt-inout-before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 0.5rem;
+  box-sizing: border-box;
+  background: var(--rt-well);
+  font: 500 0.6875rem / 1.3 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--rt-muted);
+  pointer-events: none;
+}
+
+/* A month that could not be read: a dashed outline where its bars would stand, and "Not read" under its
+   name. */
+.rt-inout-unread {
+  display: block;
+  flex: none;
+  box-sizing: border-box;
+  width: calc(2.75rem + 2px);
+  height: 40%;
+  border: 1.5px dashed var(--rt-muted);
+}
+
+.rt-inout-col[data-gap="unread"] .rt-inout-bar {
+  display: none;
+}
+
+/* Room for the second line under a month that could not be read. */
+.rt-inout-plot:has([data-gap="unread"]) {
+  margin-block-end: 2.5rem;
+}
+
+.rt-inout-month-note {
+  display: block;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.rt-inout-col[data-seen] .rt-inout-month {
+  font-weight: 700;
+  color: var(--rt-ink);
+}
+
+.rt-inout-note {
+  color: var(--rt-muted);
+}
+
+.rt-inout-facts {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.25rem -1.5rem -1.25rem;
+  padding: 0.875rem 1.5rem;
+  background: var(--rt-well);
+  border-top: 1px solid var(--rt-divider);
+}
+
+@container rt-home (max-width: 34rem) {
+  .rt-tiles,
+  .rt-needs,
+  .rt-inout {
+    padding: 1rem;
+  }
+
+  .rt-tiles {
+    padding-bottom: 0;
+  }
+
+  .rt-tiles > .rt-bank-tiles {
+    margin-inline: -1rem;
+  }
+
+  .rt-inout-facts {
+    margin: 0.25rem -1rem -1rem;
+    padding: 0.75rem 1rem;
+  }
+
+  .rt-inout-bar {
+    width: 1rem;
+  }
+
+  .rt-inout-unread {
+    width: calc(2rem + 2px);
+  }
+}
+
+.rt-inout-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.125rem 1rem;
+}
+
+.rt-inout-facts dt {
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-inout-facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 1.25rem;
+  margin: 0;
+  font-weight: 700;
+}
+
+/* The month's card, above it: read, so square, under the ledger's 2px rule. */
+.rt-popup.rt-inout-readout {
+  min-width: 13.5rem;
+  max-width: min(18rem, calc(100vw - 1rem));
+  padding: 0.625rem 0.875rem 0.75rem;
+  background: var(--rt-surface);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  border-radius: 0;
+  overflow: visible;
+}
+
+.rt-inout-readout-month {
+  margin: 0 0 0.5rem;
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-inout-readout-note {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--rt-muted);
+}
+
+.rt-inout-readout-rows {
+  display: grid;
+  gap: 0.3125rem;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+/* Centred, not on the baseline: the swatch would be the row's baseline and lift the name off it. */
+.rt-inout-readout-rows > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.rt-inout-readout-rows dt {
+  display: flex;
+  align-items: center;
+}
+
+.rt-inout-readout-rows dd {
+  margin: 0;
+  font-family: var(--rt-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+  text-align: end;
+}
+
+.rt-inout-readout-rows > [data-net] {
+  margin-top: 0.1875rem;
+  padding-top: 0.4375rem;
+  border-top: 1px solid var(--rt-divider);
+  font-weight: 700;
+}
+
+/* The net has no swatch: its name lines up with the names that do. */
+.rt-inout-readout-rows > [data-net] dt {
+  padding-inline-start: 1.275rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rt-inout-bars,
+  .rt-needs a.rt-need-link,
+  .rt-need-link > svg,
+  .rt-today a.rt-start-row,
+  .rt-start-row svg {
+    transition: none;
+  }
+
+  .rt-popup.rt-inout-readout {
+    animation: none;
+  }
+}

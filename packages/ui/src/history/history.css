@@ -1,0 +1,397 @@
+/* ---- Bring in your books / Bring in history ----------------------------------------------------------- */
+
+.rt-history-page {
+  max-width: 58rem;
+}
+
+.rt-history-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+/* Single calm elevated ledger sheet: ONE 2px ink rule at top (orange only when attention is needed),
+   1px pale hairlines inside. Never double 2px rules. */
+.rt-history-block {
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-block-start: 2px solid var(--rt-ink);
+  box-shadow: var(--rt-shadow-sheet);
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+.rt-history-block--attention {
+  border-block-start-color: var(--rt-tone-attention);
+}
+
+.rt-history-block h2,
+.rt-history-compare h2,
+.rt-history-compare h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.rt-history-block p,
+.rt-history-compare p,
+.rt-history-compare ul,
+.rt-history-summary {
+  margin: 0;
+}
+
+/* Override default .rt-table double rules inside a ledger block: light 1px hairline under thead only. */
+.rt-history-block .rt-table {
+  border-block-start: 0;
+}
+
+.rt-history-block .rt-table thead th {
+  border-top: 0;
+  border-block-end: 1px solid var(--rt-divider);
+}
+
+/* Compact 4-figure recessed strip replacing the redundant 1-row Years table on single-year imports. */
+.rt-history-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.75rem;
+  padding: 0.75rem 1rem;
+  background: var(--rt-well);
+  border-block: 1px solid var(--rt-divider);
+  margin: 0;
+}
+
+.rt-history-meta-item {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.rt-history-meta-item dt {
+  font: 500 0.6875rem / 1.3 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-history-meta-item dd {
+  margin: 0;
+  font: 500 0.875rem / 1.4 var(--rt-mono);
+  color: var(--rt-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.rt-history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+}
+
+.rt-history-actions-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.rt-history-export-steps {
+  margin: 0.5rem 0 0;
+  padding-inline-start: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  color: var(--rt-muted);
+}
+
+/* The segment over the accounts table: needing a choice, or matched automatically. */
+.rt-history-view {
+  display: flex;
+  padding-block: 0.25rem 0.5rem;
+}
+
+.rt-history-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.rt-history-cell--muted {
+  color: var(--rt-muted);
+}
+
+.rt-history-cell--attention {
+  color: var(--rt-ink);
+  font-weight: 600;
+}
+
+.rt-history-year {
+  font-family: var(--rt-mono);
+  font-weight: 600;
+}
+
+.rt-history-col-action {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.rt-history-suggested {
+  display: block;
+  margin-top: 0.125rem;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--rt-muted);
+}
+
+.rt-history-select--missing [data-part="trigger"] {
+  border-color: var(--rt-tone-attention);
+}
+
+/* Quiet single-line live-transactions strip below the years table. */
+.rt-history-handoff {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid var(--rt-divider);
+}
+
+.rt-history-handoff p {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--rt-muted);
+}
+
+.rt-history-handoff-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.rt-history-done h2 {
+  margin: 0;
+}
+
+.rt-history-done p {
+  margin: 0;
+  max-width: 60ch;
+}
+
+.rt-history-done-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.rt-history-compare ul,
+.rt-history ul {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+
+.rt-history-compare-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+}
+
+.rt-history-compare-date {
+  max-width: 16rem;
+}
+
+.rt-history-compare-next {
+  margin-block-start: 0.75rem;
+}
+
+.rt-history-compare-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.rt-history-order {
+  max-width: 24rem;
+}
+
+/* A file can hold a hundred accounts, each with a choice, so the choices sit in the table rather than
+   under it, wide enough to read an account's name. */
+.rt-history-accounts {
+  position: relative;
+}
+
+.rt-history-accounts .rt-row-select {
+  min-width: 16rem;
+}
+
+.rt-history-accounts .rt-table th[scope="row"] {
+  font-weight: 500;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.rt-history-accounts .rt-table th[scope="row"].rt-history-row-missing {
+  font-weight: 600;
+}
+
+/* On a phone each account is a card: its name and the lines it has on one row, its choice under it. The
+   table keeps its roles (set in the markup), so a screen reader still reads a table. */
+@media (max-width: 40rem) {
+  .rt-history-accounts .rt-table,
+  .rt-history-accounts .rt-table tbody {
+    display: block;
+  }
+
+  .rt-history-accounts .rt-table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .rt-history-accounts .rt-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.25rem 0.75rem;
+    padding-block: 0.75rem;
+    border-block-end: 1px solid var(--rt-divider);
+  }
+
+  .rt-history-accounts .rt-table th,
+  .rt-history-accounts .rt-table td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .rt-history-accounts .rt-table td:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .rt-history-accounts .rt-table .rt-history-uses {
+    display: none;
+  }
+
+  .rt-history-accounts .rt-table .rt-history-uses-sub {
+    display: block;
+    margin-top: 0.125rem;
+    color: var(--rt-muted);
+    font-size: 0.8125rem;
+    font-weight: 400;
+  }
+
+  .rt-history-accounts .rt-row-select {
+    min-width: 0;
+  }
+}
+
+/* Only on a phone: a year's status under the year, and an account's two balances under its name. */
+.rt-history-year-status,
+.rt-history-compare-sub,
+.rt-history-uses-sub {
+  display: none;
+}
+
+/* On a phone the years are still a table with its headings once (Year, Entries, Trial balance): the status is a
+   grey line under the year, and a year's one action takes a row of its own under it. */
+@media (max-width: 40rem) {
+  .rt-history-ledger .rt-table,
+  .rt-history-ledger .rt-table :is(thead, tbody) {
+    display: block;
+  }
+
+  .rt-history-ledger .rt-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 5rem) minmax(0, 1.25fr);
+    align-items: baseline;
+    gap: 0.5rem 0.75rem;
+    padding: 0.75rem 0;
+    border-block-end: 1px solid var(--rt-divider);
+  }
+
+  .rt-history-ledger .rt-table thead tr {
+    padding-block: 0.5rem;
+  }
+
+  .rt-history-ledger .rt-table :is(thead, tbody) :is(th, td) {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .rt-history-ledger .rt-table .rt-history-col-status,
+  .rt-history-ledger .rt-table thead .rt-history-col-action,
+  .rt-history-ledger .rt-table td.rt-history-col-action:empty {
+    display: none;
+  }
+
+  .rt-history-ledger .rt-table td.rt-history-col-action {
+    grid-column: 1 / -1;
+    text-align: start;
+  }
+
+  .rt-history-year-status {
+    display: block;
+    margin-top: 0.125rem;
+    color: var(--rt-muted);
+    font-family: var(--rt-font);
+    font-size: 0.8125rem;
+    font-weight: 400;
+  }
+
+  /* An account that differs is its name with the difference at the right, and both balances in grey under it. */
+  .rt-history-compare .rt-table,
+  .rt-history-compare .rt-table :is(thead, tbody) {
+    display: block;
+  }
+
+  .rt-history-compare .rt-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 0.75rem;
+    padding: 0.75rem 0;
+    border-block-end: 1px solid var(--rt-divider);
+  }
+
+  .rt-history-compare .rt-table thead tr {
+    padding-block: 0.5rem;
+  }
+
+  .rt-history-compare .rt-table :is(thead, tbody) :is(th, td) {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .rt-history-compare .rt-table .rt-history-compare-side {
+    display: none;
+  }
+
+  .rt-history-compare-sub {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.75rem;
+    margin-top: 0.125rem;
+    color: var(--rt-muted);
+    font-size: 0.8125rem;
+    font-weight: 400;
+  }
+
+  .rt-history-handoff {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

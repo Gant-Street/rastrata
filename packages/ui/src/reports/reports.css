@@ -1,0 +1,943 @@
+/* Styles for the reports lane's components. Use the tokens in base.css; no one-off colors. */
+
+/* ---- Amounts ---------------------------------------------------------------------- */
+
+.rt-amount {
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+/* A figure that leads somewhere is read as a figure, in ink; it turns blue and is underlined the moment the
+   pointer or the keyboard is on it (the kit's rule for a name or a figure that is a link, in base.css). */
+.rt-amount-link {
+  white-space: nowrap;
+}
+
+/* On a touch screen the figure is pressed over its whole row's height, not only on its digits: the target
+   reaches out to 44px tall without moving anything (Apple's and Material's guidance for a finger). */
+@media (pointer: coarse) {
+  .rt-amount-link {
+    position: relative;
+  }
+
+  .rt-amount-link::after {
+    content: "";
+    position: absolute;
+    inset: 50% -0.5rem auto;
+    height: 44px;
+    transform: translateY(-50%);
+  }
+}
+
+/* A share of income is set like an amount, in the same tabular figures; a line with no share says so with a
+   dash that is quiet, because it is not a figure. */
+.rt-share {
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+.rt-share-none {
+  color: var(--rt-muted);
+}
+
+/* An account code is a label, not a figure: small, monospaced and quiet. */
+.rt-code {
+  font: 600 0.75rem / 1.4 var(--rt-mono);
+  letter-spacing: 0.02em;
+  color: var(--rt-muted);
+}
+
+/* A scroll region contains its own absolutely positioned descendants (the hidden "negative" text
+   beside an amount); without this they extend the page sideways. */
+.rt-table-scroll {
+  position: relative;
+}
+
+/* A report is a column of parts with even space between them. */
+.rt-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.rt-report > * {
+  margin: 0;
+  min-width: 0;
+}
+
+.rt-report-subtitle {
+  font: 500 0.6875rem / 1.5 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+/* ---- What the report is ----------------------------------------------------------- */
+
+.rt-report-period {
+  margin: 0;
+  color: var(--rt-muted);
+}
+
+.rt-hash {
+  font: 0.75rem / 1.5 var(--rt-mono);
+  overflow-wrap: anywhere;
+}
+
+/* ---- The figure the statement exists to state ------------------------------------- */
+
+.rt-report-hero {
+  display: grid;
+  gap: 0.125rem;
+  margin: 0;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--rt-ink);
+  border-bottom: 6px double var(--rt-ink);
+}
+
+.rt-report-hero-label {
+  font: 500 0.6875rem / 1.5 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-report-hero-amount {
+  font-size: clamp(2rem, 4.5vw, 3.25rem);
+  font-weight: 700;
+  letter-spacing: -0.06em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.rt-report-hero-note {
+  font-size: 0.875rem;
+  color: var(--rt-muted);
+}
+
+/* ---- Statement tables ------------------------------------------------------------- */
+
+.rt-statement {
+  min-width: 28rem;
+}
+
+.rt-statement caption[data-hidden],
+.rt-ledger caption[data-hidden] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.rt-statement caption {
+  font-size: 1.125rem;
+}
+
+/* A group opens with a label-tape heading and a hard rule. */
+.rt-table .rt-statement-heading th {
+  padding-block: 1.25rem 0.5rem;
+  border-bottom: 1px solid var(--rt-ink);
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-table .rt-statement-subtotal th,
+.rt-table .rt-statement-subtotal td {
+  border-top: 1px solid var(--rt-ink);
+  font-weight: 700;
+}
+
+/* A subheading names part of a group (adjustments, working capital): small, bold and quiet. */
+.rt-table .rt-statement-subheading th {
+  padding-block: 0.875rem 0.375rem;
+  border-bottom: 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--rt-muted);
+}
+
+/* A detail line (Stripe's payouts on the way, under Stripe) sits indented beneath the line it belongs to, with the
+   corner tick a sub-account has on Accounts. It is an account like any other: its figure is its own. */
+.rt-table.rt-statement tr[data-detail] > th[scope="row"] {
+  --rt-detail-indent: 1.5rem;
+  padding-inline-start: calc(0.875rem + var(--rt-detail-indent));
+}
+
+.rt-table.rt-statement tr[data-detail] > th[scope="row"]::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: calc(0.875rem + var(--rt-detail-indent) - 0.95rem);
+  top: calc(var(--rt-row-padding) + 0.3rem);
+  width: 0.55rem;
+  height: 0.55rem;
+  border-inline-start: 1px solid var(--rt-divider);
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+/* A figure the book computes rather than holds: the rule under it is dashed, because no account
+   carries it. */
+.rt-table .rt-statement-calculated th,
+.rt-table .rt-statement-calculated td {
+  border-bottom-style: dashed;
+  border-bottom-color: var(--rt-ink);
+}
+
+.rt-table.rt-statement tfoot th,
+.rt-table.rt-statement tfoot td {
+  font-size: 1.1875rem;
+  font-weight: 700;
+  background: var(--rt-well);
+  border-top: 1.5px solid var(--rt-ink);
+  border-bottom: 4px double var(--rt-ink);
+}
+
+/* A statement keeps its labels readable and scrolls sideways when the figures need more room. */
+.rt-statement tbody th[scope="row"],
+.rt-statement tfoot th[scope="row"] {
+  min-width: 9rem;
+}
+
+/* A column heading that names a period is long: it wraps, so the figures stay beside their labels
+   and the first column of figures is on screen at phone width. */
+.rt-statement thead th.rt-number {
+  min-width: 6.5rem;
+  white-space: normal;
+}
+
+.rt-statement small {
+  max-width: 34rem;
+  font-weight: 400;
+  white-space: normal;
+}
+
+/* ---- A check the statement makes on itself ----------------------------------------
+   One shaded block, as a statement's totals are: names on the left, figures on the right in one column at one
+   size, and under a rule the difference, red when it is not nothing. */
+
+.rt-tie {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  max-width: 34rem;
+}
+
+.rt-tie-sum {
+  display: grid;
+  margin: 0;
+  padding: 0.5rem 1rem;
+  background: var(--rt-well);
+}
+
+.rt-tie-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.25rem 0;
+}
+
+.rt-tie-row dt {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rt-tie-row dd {
+  margin: 0;
+  text-align: end;
+}
+
+.rt-tie-difference {
+  margin-top: 0.25rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--rt-ink);
+  font-weight: 700;
+}
+
+.rt-tie[data-state="broken"] .rt-tie-difference {
+  color: var(--rt-error);
+}
+
+.rt-tie[data-state="balanced"] .rt-tie-difference {
+  color: var(--rt-muted);
+}
+
+.rt-tie-result {
+  margin: 0;
+  color: var(--rt-muted);
+  font-size: 0.9375rem;
+}
+
+.rt-error-text {
+  margin: 0.5rem 0 0;
+  color: var(--rt-error);
+  font-weight: 600;
+}
+
+/* ---- The row of choices above a report --------------------------------------------
+   The statements are the tab row; under it, on one plain row with a divider below, the dates, then Compare,
+   and at the end how the figures are laid out. A label sits beside its control on a wide screen and above it
+   on a narrow one. What can be done with the statement (Export) is on its title line, not here. */
+
+.rt-report-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.875rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+/* On a report's own sheet the row lines up with the tabs above it and the statement below. */
+.rt-report-page .rt-report-controls {
+  padding-inline: clamp(1rem, 2.5vw, 1.5rem);
+}
+
+.rt-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.rt-report-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.rt-report-field label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rt-report-field .rt-input {
+  width: auto;
+  min-width: 0;
+  max-width: 17rem;
+  /* The height of the date range's list beside it. */
+  min-height: 2.75rem;
+}
+
+/* The kit's date range in its toolbar row (`layout="row"`): the list and, for Custom, From and To beside it
+   on the same line, each label beside its box. A date box is as wide as a whole date and its calendar button. */
+.rt-period .rt-daterange[data-layout="row"] {
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+
+.rt-period .rt-daterange[data-layout="row"] :is(.rt-daterange-dates, .rt-daterange-pair) {
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.rt-period .rt-daterange[data-layout="row"] .rt-field label {
+  font-weight: 600;
+}
+
+.rt-period .rt-daterange[data-layout="row"] .rt-daterange-date .rt-input {
+  width: 9.75rem;
+  padding-inline-start: 0.625rem;
+}
+
+/* View: a choice that is on has a tick at the end of its line. */
+.rt-view-tick {
+  display: inline-flex;
+}
+
+.rt-view-tick svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.rt-view-sep {
+  height: 1px;
+  margin: 0.25rem 0;
+  border: 0;
+  background: var(--rt-border-subtle);
+}
+
+/* The buttons: Compare straight after the dates, and everything after it at the end of the row. */
+.rt-report-actions {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.rt-report-actions > [data-compare] {
+  margin-inline-end: auto;
+}
+
+.rt-report-controls > .rt-error,
+.rt-report-controls > .rt-hint {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+/* The Export button and the list it opens. */
+.rt-export-chevron {
+  margin-inline-start: 0.25rem;
+}
+
+/* On a phone: the dates across the top, then the buttons in an even grid, two to a row at the same width
+   and an odd last one across the row (base.css draws any "-actions" row of buttons that way). */
+@media (max-width: 40rem) {
+  .rt-report-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+
+  .rt-period {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+
+  .rt-report-field {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.25rem;
+  }
+
+  .rt-report-field .rt-input {
+    width: 100%;
+    max-width: none;
+  }
+
+  .rt-period .rt-daterange[data-layout="row"] {
+    align-items: flex-end;
+  }
+
+  .rt-period .rt-daterange[data-layout="row"] .rt-daterange-date .rt-input {
+    width: 100%;
+  }
+
+  .rt-report-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .rt-report-actions > * {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
+  .rt-report-actions > [data-compare] {
+    margin: 0;
+  }
+
+  .rt-report-actions > .rt-button {
+    grid-column: auto;
+    justify-content: center;
+    width: 100%;
+  }
+
+  .rt-report-actions > .rt-button:nth-child(odd of .rt-button):nth-last-child(1 of .rt-button) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---- What the report is, above its table -------------------------------------------
+   The statement's name, then one line in a quieter size: whose books, and the dates with the basis in grey.
+   What can be done with it (Export) sits at the end of the name's line. On a phone the book's name takes a
+   line of its own above the dates. */
+
+.rt-report-context {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  padding-top: 0.75rem;
+  border-top: 2px solid var(--rt-ink);
+}
+
+.rt-report-context > :is(h2, .rt-report-line) {
+  grid-column: 1;
+}
+
+/* Under a title the line has the whole width; without one it shares its line with the actions. */
+.rt-report-context > h2 + .rt-report-line {
+  grid-column: 1 / -1;
+}
+
+.rt-report-context h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  letter-spacing: -0.045em;
+  line-height: 1.15;
+}
+
+.rt-report-context-actions {
+  display: flex;
+  grid-column: 2;
+  grid-row: 1;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.rt-report-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.75rem;
+  margin: 0;
+  color: var(--rt-muted);
+  font-size: 0.9375rem;
+}
+
+.rt-report-book {
+  font-weight: 500;
+  color: var(--rt-text);
+}
+
+.rt-report-when {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.75rem;
+}
+
+@media (max-width: 40rem) {
+  .rt-report-line {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* A report with a column for each month is wider than the page: the account names stay where they
+   are (every statement pins its account column: `data-pinned`, base.css) while the figures scroll
+   sideways inside the table's own region. */
+.rt-statement[data-wide] {
+  width: 100%;
+  /* Room for the account names and every column: narrower than that and the region scrolls. */
+  min-width: calc(11rem + var(--rt-columns, 12) * 5.25rem);
+}
+
+.rt-statement[data-wide] thead th.rt-number {
+  min-width: 5rem;
+  padding-inline: 0.5rem;
+  letter-spacing: 0.04em;
+}
+
+.rt-statement[data-wide] td.rt-number {
+  padding-inline: 0.5rem;
+}
+
+.rt-statement[data-wide] tbody th[scope="row"],
+.rt-statement[data-wide] tfoot th[scope="row"],
+.rt-statement[data-wide] thead th:first-child {
+  min-width: 11rem;
+  box-shadow: 1px 0 0 var(--rt-divider);
+}
+
+/* On a phone the figures get the room: the cells sit closer, an account's code is a small line of its
+   own over its name, and a name wraps onto as many lines as it needs (an account's stops at three, ending in an
+   ellipsis; the code still says which account it is; a total's never stops). Two or three columns of figures,
+   as a trial balance and the cash accounts have, fit at 360 pixels without scrolling: the totals are set at the
+   size of the rows and the names' column gives up room. With four or more columns the table scrolls sideways
+   anyway, so the names keep a wider column. */
+@media (max-width: 40rem) {
+  :is(.rt-statement, .rt-ledger) {
+    --rt-pin-inset: 0.5rem;
+  }
+
+  :is(.rt-statement, .rt-ledger) th,
+  :is(.rt-statement, .rt-ledger) td {
+    padding-inline: 0.5rem;
+  }
+
+  .rt-statement td.rt-number,
+  .rt-statement thead th.rt-number {
+    padding-inline: 0.25rem;
+  }
+
+  .rt-statement td.rt-number:last-child,
+  .rt-statement thead th.rt-number:last-child {
+    padding-inline-end: 0.5rem;
+  }
+
+  .rt-table.rt-statement tr[data-detail] > th[scope="row"] {
+    --rt-detail-indent: 1rem;
+    padding-inline-start: calc(0.5rem + var(--rt-detail-indent));
+  }
+
+  .rt-table.rt-statement tr[data-detail] > th[scope="row"]::before {
+    inset-inline-start: calc(0.5rem + var(--rt-detail-indent) - 0.8rem);
+    width: 0.45rem;
+  }
+
+  .rt-statement thead th.rt-number {
+    min-width: 0;
+  }
+
+  .rt-statement tbody th[scope="row"],
+  .rt-statement tfoot th[scope="row"] {
+    min-width: 4.5rem;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+
+  .rt-ledger tbody th[scope="row"],
+  .rt-ledger tfoot th[scope="row"],
+  .rt-statement[data-wide] thead th:first-child {
+    min-width: 7rem;
+    overflow-wrap: anywhere;
+  }
+
+  .rt-statement:is(
+      [data-compared],
+      :not([data-columns="1"], [data-columns="2"], [data-columns="3"])
+    ):not([data-wide])
+    :is(tbody, tfoot)
+    th[scope="row"] {
+    min-width: 8.5rem;
+    overflow-wrap: break-word;
+  }
+
+  .rt-ledger-lines tbody th[scope="row"] {
+    min-width: 9rem;
+  }
+
+  :is(.rt-statement, .rt-ledger) th[scope="row"] > .rt-code {
+    display: block;
+  }
+
+  .rt-statement-account .rt-statement-name {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+
+  .rt-table.rt-statement tfoot th,
+  .rt-table.rt-statement tfoot td {
+    font-size: inherit;
+  }
+}
+
+/* ---- The general ledger ------------------------------------------------------------ */
+
+/* An account's postings, and a help tip where its balance needs a word of explanation. */
+.rt-ledger-postings {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.rt-ledger-postings .rt-icon-button {
+  margin-block: -0.5rem;
+}
+
+/* A posting's date and number under its description: the number on a wide screen, where the date has a column,
+   and both on a phone, where it does not. */
+.rt-ledger-date-inline {
+  display: none;
+}
+
+.rt-ledger-meta:not(:has(> :not(.rt-ledger-date-inline))) {
+  display: none;
+}
+
+@media (max-width: 40rem) {
+  .rt-ledger-lines .rt-ledger-date {
+    display: none;
+  }
+
+  .rt-ledger-date-inline {
+    display: inline;
+  }
+
+  .rt-ledger-meta:not(:has(> :not(.rt-ledger-date-inline))) {
+    display: block;
+  }
+
+  /* The description stays in view while Debit, Credit and Balance scroll beside it. */
+  .rt-ledger-lines > :is(thead, tbody) > tr > th:is([scope="row"], [scope="col"]:nth-child(2)) {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+    background: var(--rt-paper);
+    box-shadow: 1px 0 0 var(--rt-divider);
+  }
+
+  .rt-ledger-lines > thead > tr > th[scope="col"]:nth-child(2) {
+    background: var(--rt-well);
+  }
+
+  .rt-ledger-lines {
+    background: var(--rt-paper);
+  }
+}
+
+/* The total row is set large for one column of figures; with a column for each month it would make
+   every column wider than its figures need. */
+.rt-table.rt-statement[data-wide] tfoot th,
+.rt-table.rt-statement[data-wide] tfoot td {
+  font-size: 1rem;
+}
+
+/* ---- States and warnings ---------------------------------------------------------- */
+
+.rt-report-warnings {
+  display: grid;
+  gap: 0.75rem;
+  margin-block: 1rem;
+}
+
+/* Figures being read again stay in place. Nothing shows for a quick read; after a fifth of a second the
+   statement's ink top rule is drawn heavier across once, quick and then slower, and held, so slow figures
+   are seen to be on their way, with no loop and no colour but ink (blue is for links and focus), and no
+   text is dimmed (a faded figure would fail contrast). */
+.rt-report-busy {
+  position: relative;
+}
+
+.rt-report-busy[aria-busy="true"] {
+  cursor: progress;
+}
+
+.rt-report-busy[aria-busy="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: 3px;
+  pointer-events: none;
+  background: var(--rt-ink);
+  transform: scaleX(0);
+  transform-origin: left center;
+  opacity: 0;
+  animation:
+    rt-busy-appear 0s linear 200ms forwards,
+    rt-busy-draw 1.6s cubic-bezier(0.2, 0.7, 0.3, 1) 200ms forwards;
+}
+
+@keyframes rt-busy-appear {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes rt-busy-draw {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rt-report-busy[aria-busy="true"]::before {
+    transform: none;
+    animation: rt-busy-appear 0s linear 200ms forwards;
+  }
+}
+
+/* ---- Paper -------------------------------------------------------------------------
+   "Print or save as PDF" prints the statement on screen, in the light theme whatever theme the
+   screen is in: ink on white, links as plain figures, the header repeated on every page, and no
+   controls. Rows are never split across pages. */
+@media print {
+  :root,
+  :root[data-theme="dark"],
+  :root[data-theme="system"] {
+    color-scheme: light;
+    --rt-ink: var(--rt-black);
+    --rt-paper: var(--rt-white);
+    --rt-desk: #ffffff;
+    --rt-well: #ffffff;
+    --rt-sheet-border: transparent;
+    --rt-workspace: var(--rt-white);
+    --rt-surface: var(--rt-white);
+    --rt-text: var(--rt-black);
+    --rt-accent: var(--rt-black);
+    --rt-muted: color-mix(in srgb, #000 64%, #fff);
+    --rt-divider: color-mix(in srgb, #000 16%, #fff);
+    --rt-border: color-mix(in srgb, #000 88%, #fff);
+    --rt-surface-subtle: color-mix(in srgb, #000 2%, #fff);
+    --rt-hover: color-mix(in srgb, #000 4%, #fff);
+  }
+
+  .rt-report-page .rt-report {
+    padding: 0;
+  }
+
+  /* Controls and navigation do nothing on paper. */
+  .rt-report-page > .rt-sectiontabs,
+  .rt-report-no-print,
+  .rt-period,
+  .rt-tabs [data-part="list"],
+  .rt-pager {
+    display: none;
+  }
+
+  .rt-report-busy[aria-busy="true"]::before {
+    display: none;
+  }
+
+  .rt-report-context,
+  .rt-report-hero,
+  .rt-tie,
+  .rt-table tr {
+    break-inside: avoid;
+  }
+
+  /* A column for each month on paper: smaller type, and every column on the page. */
+  .rt-statement[data-wide] {
+    width: 100%;
+    font-size: 0.6875rem;
+  }
+
+  .rt-statement[data-wide] thead th.rt-number,
+  .rt-statement[data-wide] td.rt-number {
+    min-width: 0;
+    padding-inline: 0.25rem;
+  }
+
+  .rt-statement[data-wide] thead th:first-child,
+  .rt-statement[data-wide] tbody th,
+  .rt-statement[data-wide] tfoot th,
+  .rt-table[data-pinned] > * > tr > :first-child {
+    position: static;
+    box-shadow: none;
+  }
+
+  /* The pinned column is not pinned on paper: a detail line's corner tick sits in its own cell. */
+  .rt-table.rt-statement tr[data-detail] > th[scope="row"] {
+    position: relative;
+  }
+
+  .rt-table[data-pinned] > * > tr > :first-child::after,
+  .rt-table-scroll[data-edges]::before,
+  .rt-table-scroll[data-edges]::after {
+    display: none;
+  }
+
+  .rt-statement-name {
+    display: inline;
+  }
+
+  .rt-table thead {
+    display: table-header-group;
+  }
+
+  .rt-table tfoot {
+    display: table-row-group;
+  }
+
+  .rt-table-scroll {
+    overflow: visible;
+  }
+
+  .rt-statement,
+  .rt-statement[data-wide],
+  .rt-ledger {
+    min-width: 0;
+  }
+
+  .rt-table tbody tr:hover {
+    background: transparent;
+  }
+
+  .rt-amount-link,
+  .rt-table a,
+  .rt-table .rt-register-entry-button {
+    color: inherit;
+    text-decoration: none;
+    padding: 0;
+    margin: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .rt-statement {
+    min-width: 0;
+  }
+}
+
+/* ---- The list of reports: three elevated folio sheets side by side, one link a row ----------- */
+
+.rt-report-index {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(1rem, 2.2vw, 1.5rem);
+  align-items: start;
+}
+
+.rt-report-index > section {
+  min-width: 0;
+}
+
+.rt-report-index-title {
+  margin: 0;
+  padding: 0.75rem clamp(1rem, 2vw, 1.25rem);
+  background: var(--rt-well);
+  border-bottom: 1px solid var(--rt-divider);
+  font: 600 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-report-index .rt-index {
+  max-width: none;
+  border-top: 0;
+}
+
+.rt-report-index .rt-index > li:last-child {
+  border-bottom: 0;
+}
+
+@media (max-width: 52rem) {
+  .rt-report-index {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A report's own page: an elevated ledger document sheet with its statement tabs and controls, then the statement. */
+.rt-report-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  min-width: 0;
+}
+
+.rt-report-page > * {
+  min-width: 0;
+}
+
+.rt-report-page > .rt-sectiontabs {
+  padding-inline: clamp(1rem, 2.5vw, 1.5rem);
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-report-page .rt-report {
+  padding: 1.25rem clamp(1rem, 2.5vw, 1.5rem) 1.5rem;
+}
+
+.rt-report-page .rt-report-context {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.rt-report-page > .rt-hint,
+.rt-report-page > .rt-notice {
+  margin: 1rem clamp(1rem, 2.5vw, 1.5rem);
+}

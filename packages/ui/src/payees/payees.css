@@ -1,0 +1,545 @@
+/* Styles for the payees lane's components. Tokens from base.css only; no one-off colors.
+   Structure comes from rules and space, as in the statements: a rule above each part, hairlines between
+   rows, a double rule under the figures the page exists to state. Meaning is never carried by color
+   alone: every state has words and, where it needs one, an icon. What a bank wrote, and every name a
+   person typed, is text that can be any length: it wraps wherever it must and never widens the page. */
+
+.app-payees {
+  display: grid;
+  max-width: none;
+}
+
+/* The page header keeps the space under it that every page's header has; what follows is spaced by its
+   own parts. */
+.app-payees > :not(.rt-page-header) {
+  margin: 0;
+}
+
+.app-payees > .rt-report-controls {
+  padding-inline: clamp(1rem, 2.5vw, 1.5rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  border-bottom: 1px solid var(--rt-divider);
+  box-shadow: var(--rt-shadow-sheet);
+}
+
+/* ---- The report ---------------------------------------------------------------------------- */
+
+.rt-payees {
+  gap: var(--rt-space-6);
+}
+
+.app-payees .rt-payees {
+  padding: 1.25rem clamp(1rem, 2.5vw, 1.5rem) 1.5rem;
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: 0;
+  box-shadow: var(--rt-shadow-sheet);
+}
+
+.app-payees .rt-payees .rt-report-context {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.rt-payees-figures {
+  display: grid;
+  gap: var(--rt-space-2);
+}
+
+/* The four numbers the rest of the page is read against, set like the statements' figure: a thin rule
+   above and a double rule below. */
+.rt-payees-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, auto));
+  justify-content: start;
+  gap: var(--rt-space-2) var(--rt-space-8);
+  margin: 0;
+  padding: var(--rt-space-3) 0;
+  border-top: 1px solid var(--rt-ink);
+  border-bottom: 6px double var(--rt-ink);
+}
+
+.rt-payees-summary > div {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.rt-payees-summary dt {
+  font: 500 0.6875rem / 1.5 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-payees-summary dd {
+  margin: 0;
+  font-size: clamp(1.25rem, 3.4vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.rt-payees-adds {
+  margin: 0;
+}
+
+/* A part of the report: its heading under a rule, a sentence about what it holds, and its table. */
+.rt-payees-part {
+  display: grid;
+  gap: var(--rt-space-3);
+  min-width: 0;
+}
+
+.rt-payees-part > h3 {
+  margin: 0;
+  padding-top: var(--rt-space-3);
+  border-top: 1px solid var(--rt-ink);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.rt-payees-part > p {
+  margin: 0;
+  max-width: 54rem;
+}
+
+/* The two checks side by side where there is room, each one shaded block; Reload under them. */
+.rt-payees-proof {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  align-items: start;
+  gap: var(--rt-space-3) var(--rt-space-6);
+}
+
+.rt-payees-proof > p {
+  grid-column: 1 / -1;
+}
+
+.rt-payees-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rt-space-2) var(--rt-space-4);
+}
+
+.rt-payees-pager .rt-hint {
+  margin: 0;
+}
+
+/* ---- The tables ---------------------------------------------------------------------------- */
+
+.rt-payees-table th,
+.rt-payees-table td {
+  vertical-align: top;
+}
+
+.rt-payees-table tbody th[scope="row"] {
+  min-width: 10rem;
+  max-width: 36rem;
+  font-weight: 500;
+}
+
+.rt-payees-table thead th.rt-number {
+  min-width: 5.5rem;
+}
+
+.rt-payees-table td.rt-number {
+  white-space: nowrap;
+}
+
+/* The four tables of the report share their column widths, so Received, Spent and the last column line up from
+   one part to the next. */
+.rt-payees-report {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.rt-payees-col {
+  width: 9.5rem;
+}
+
+.rt-payees-report tbody th[scope="row"] {
+  min-width: 0;
+  max-width: none;
+}
+
+.rt-payees-report td.rt-payees-wide {
+  text-align: end;
+}
+
+/* A row opens what it is made of, from anywhere on it. */
+.rt-payees-report tr[data-opens] {
+  cursor: pointer;
+}
+
+.rt-payees-report tr[data-opens]:hover {
+  background: var(--rt-hover);
+}
+
+/* The amount with its sign is a phone's; a wide screen has the columns. */
+.rt-payees-signed {
+  display: none;
+}
+
+.rt-payees-table small {
+  max-width: 34rem;
+  font-weight: 400;
+  white-space: normal;
+}
+
+/* What a bank wrote, or a name a person typed: any length, with no spaces if it comes to that. */
+.rt-payees-text,
+.rt-payees-title {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.rt-payees-name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--rt-space-1) var(--rt-space-2);
+}
+
+/* A payee's name opens its transactions. Like every row name that opens something (base.css), it reads as
+   text, ink and plain, and shows it is pressable when the pointer or the keyboard is on it. */
+.rt-payees-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  text-decoration: none;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.rt-payees-link:is(:hover, :focus-visible) {
+  color: var(--rt-accent-hover);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+}
+
+.rt-payees-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rt-space-2);
+}
+
+.rt-payees-matched {
+  display: block;
+  margin-top: var(--rt-space-1);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--rt-muted);
+}
+
+/* Inside a sentence ("Matched by Amazon and AWS") a name keeps the blue and the line of a link. */
+.rt-payees-matched .rt-payees-link {
+  font-size: inherit;
+  color: var(--rt-accent);
+  text-decoration: underline;
+}
+
+/* ---- The sheets ---------------------------------------------------------------------------- */
+
+/* A side sheet is as wide as its content needs and never wider than the screen. Its padding is inside its
+   width, so on a phone it does not run off the edge. */
+.rt-payees-sheet {
+  box-sizing: border-box;
+  width: min(34rem, 100%);
+}
+
+.rt-payees-sheet-wide {
+  width: min(48rem, 100%);
+}
+
+/* The form's Cancel and Save are in the side panel's bar along the bottom (the Dialog's footer), flush with its
+   edge; only the form between the title and the bar scrolls. */
+
+.rt-payees-form,
+.rt-payees-sheetbody {
+  display: grid;
+  align-content: start;
+  gap: var(--rt-space-4);
+  min-width: 0;
+}
+
+/* In a sheet the fields are as wide as the sheet, so the panels between them end where they end. */
+.rt-payees-form .rt-field {
+  max-width: none;
+}
+
+.rt-payees-from {
+  display: grid;
+  gap: var(--rt-space-1);
+  margin: 0;
+  padding: var(--rt-space-3) 0;
+  border-top: var(--rt-rule);
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-payees-from-label {
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+/* What the words typed so far would find: a short list of facts, each with its tone's mark. */
+.rt-payees-test {
+  display: grid;
+  gap: var(--rt-space-2);
+  padding: var(--rt-space-3);
+  border: 1px solid var(--rt-divider);
+}
+
+.rt-payees-test > h3 {
+  margin: 0;
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-payees-test .rt-hint {
+  margin: 0;
+}
+
+.rt-payees-sentences {
+  display: grid;
+  gap: var(--rt-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rt-payees-sentences li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--rt-space-2);
+  overflow-wrap: anywhere;
+}
+
+.rt-payees-checknote {
+  margin: 0;
+}
+
+.rt-payees-retired {
+  display: grid;
+  gap: var(--rt-space-1);
+}
+
+.rt-payees-retired .rt-hint {
+  margin: 0;
+  padding-inline-start: 2rem;
+}
+
+.rt-payees-sheetactions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rt-space-2) var(--rt-space-3);
+  margin: 0;
+}
+
+.rt-payees-sheetactions .rt-hint {
+  margin: 0;
+}
+
+.rt-payees-record {
+  display: grid;
+  gap: var(--rt-space-2);
+  padding-top: var(--rt-space-3);
+  border-top: 1px solid var(--rt-ink);
+}
+
+.rt-payees-record > h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.rt-payees-record p {
+  margin: 0;
+}
+
+/* A payee's category: its name over the picker with Clear at the end of that line, as Split sits over a
+   transaction's category, and the picker at the width of a field. */
+.rt-payees-category {
+  display: grid;
+  gap: var(--rt-space-1);
+  max-width: 24rem;
+  margin-top: var(--rt-space-2);
+}
+
+.rt-payees-category-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rt-space-2);
+  min-height: 2rem;
+  margin-bottom: -0.375rem;
+}
+
+.rt-payees-category-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--rt-ink);
+  cursor: default;
+}
+
+.rt-payees-category .rt-account-picker {
+  max-width: none;
+  min-width: 0;
+}
+
+.rt-payees-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rt-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rt-payees-words li {
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--rt-ink);
+  font: 0.8125rem / 1.5 var(--rt-mono);
+  overflow-wrap: anywhere;
+}
+
+.rt-payees-date {
+  white-space: nowrap;
+}
+
+/* The changes to a payee: the entry history's feed (accounting.css), under its Details summary. */
+.rt-payees-history {
+  margin-top: var(--rt-space-3);
+}
+
+/* A payee's transactions in its panel: each two lines, what the bank wrote with the amount (money out with a
+   minus), then the date and the account in grey. The row opens the entry. */
+.rt-payees-transactions th[scope="row"] {
+  min-width: 0;
+  max-width: none;
+}
+
+.rt-payees-transactions tbody tr[data-opens] {
+  cursor: pointer;
+}
+
+.rt-payees-transactions tbody tr[data-opens]:hover {
+  background: var(--rt-hover);
+}
+
+.rt-payees-table small.rt-payees-txn-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--rt-space-3);
+  overflow-wrap: anywhere;
+}
+
+/* ---- Narrow screens ------------------------------------------------------------------------
+   A row of the report is two lines that pair up, as a bank's app lists activity: what it is with its amount
+   (money out with a minus), then a grey line with how many transactions and when. The row opens what it is
+   made of. The Received and Spent columns are out of sight, still read aloud; their totals are in the figures
+   above. */
+
+@media (max-width: 40rem) {
+  .rt-payees-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rt-payees-report {
+    display: block;
+    table-layout: auto;
+  }
+
+  .rt-payees-report colgroup {
+    display: none;
+  }
+
+  .rt-payees-report thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .rt-payees-report tbody {
+    display: block;
+    border-top: var(--rt-rule);
+  }
+
+  .rt-payees-report tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 var(--rt-space-3);
+    padding: 0.75rem 0.5rem;
+    border-bottom: 1px solid var(--rt-divider);
+  }
+
+  .rt-payees-report tbody th[scope="row"],
+  .rt-payees-report tbody td {
+    display: block;
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    border: 0;
+  }
+
+  .rt-payees-report tbody th[scope="row"] {
+    grid-area: 1 / 1;
+  }
+
+  .rt-payees-report tbody td.rt-number:not(.rt-payees-signed) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .rt-payees-report tbody td.rt-payees-signed {
+    display: block;
+    grid-area: 1 / 2;
+    font-weight: 500;
+  }
+
+  .rt-payees-wide,
+  .rt-payees-report tbody td.rt-payees-wide {
+    display: none;
+  }
+
+  .rt-payees-sheet {
+    padding: var(--rt-space-4);
+  }
+}
+
+@media print {
+  .app-payees .rt-payees {
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .rt-payees-actions,
+  .rt-payees-signed,
+  .rt-payees-wide {
+    display: none;
+  }
+}

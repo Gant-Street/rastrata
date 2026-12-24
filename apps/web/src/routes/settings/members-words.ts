@@ -1,0 +1,36 @@
+/** The words of Settings, Members (members.tsx). The roles and what each allows are in members-controller.ts, beside the rules they describe; the pending
+ * invitations' are in @rastrata/ui (`settingsWords.members`), beside their table. */
+export const membersWords = {
+  title: "Members",
+  description: "Manage who can open this business and what they can do.",
+  notHere: "People are not managed here",
+  notHereBody:
+    "This copy of Rastrata is used by one person. Businesses with several people are on the hosted service.",
+  loading: "Reading who has access…",
+  left: "You left the business. Opening the list of your businesses…",
+  failed: "We could not load your members",
+  retry: "Try again",
+  people: "People with access",
+  peopleCaption: (workspace: string) => `People who can open ${workspace}`,
+  colMember: "Member",
+  colRole: "Role",
+  colActions: "Actions",
+  you: "You",
+  joining: "Being added…",
+  remove: "Remove",
+  removeNamed: (email: string) => `Remove ${email}`,
+  leave: "Leave",
+  keep: "Cancel",
+  removeTitle: (email: string) => `Remove ${email}?`,
+  removeBody: "They lose access to these books at once. What they entered stays in the books.",
+  leaveTitle: "Leave this business?",
+  leaveBody: (workspace: string) =>
+    `You will no longer be able to open ${workspace}. An owner or an administrator there can invite you again.`,
+  soleOwner: "You are the only owner. Make someone else an owner before you leave.",
+  invite: "Invite member",
+  inviteBody: "They get an email with a link that works for seven days.",
+  emailLabel: "Email address",
+  roleLabel: "Role",
+  sendInvitation: "Send invitation",
+  sending: "Sending…",
+};

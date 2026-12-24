@@ -1,0 +1,6 @@
+/* Lean UI stylesheet for the sign-in and OAuth consent page: Latin fonts, shared tokens/controls,
+   wordmark, and OAuth consent styles — without loading the 35+ application lane stylesheets. */
+@import "./fonts.css";
+@import "./base.css";
+@import "./brand/logo.css";
+@import "./agent/agent.css";

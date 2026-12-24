@@ -1,0 +1,1767 @@
+/* Styles for the ingest lane's components (the Inbox). Tokens from base.css only; no one-off colors.
+   Structure comes from rules and space: a heavy rule above, hairlines between lines, a double rule
+   under the figure. How many lines wait for a person is the largest thing on the page. Orange means
+   "a person has something to decide"; blue means "where you are" (the focused line, the open tab). */
+
+@import "./bank-tiles.css";
+
+.rt-inbox {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rt-space-4);
+}
+
+/* Links that are styled as buttons keep the button's colors, not the link's. */
+.rt-inbox a.rt-button {
+  text-decoration: none;
+}
+
+.rt-inbox a.rt-button[data-variant="primary"],
+.rt-inbox a.rt-button[data-variant="primary"]:hover {
+  color: var(--rt-on-action);
+}
+
+.rt-inbox a.rt-button[data-variant="secondary"],
+.rt-inbox a.rt-button[data-variant="secondary"]:hover,
+.rt-inbox a.rt-button[data-variant="quiet"],
+.rt-inbox a.rt-button[data-variant="quiet"]:hover {
+  color: var(--rt-text);
+}
+
+.rt-inbox-muted {
+  color: var(--rt-muted);
+  font-size: 0.8125rem;
+}
+
+.rt-inbox-label {
+  margin: var(--rt-space-3) 0 var(--rt-space-1);
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-inbox-amount {
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+.rt-inbox-currency {
+  font-size: 0.75em;
+  color: var(--rt-muted);
+}
+
+.rt-inbox-link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--rt-accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.rt-inbox-link-button:disabled {
+  color: var(--rt-muted);
+  text-decoration: none;
+  cursor: default;
+}
+
+.rt-inbox-link-button:focus-visible,
+.rt-inbox-tab:focus-visible {
+  outline: 2px solid var(--rt-accent);
+  outline-offset: 3px;
+}
+
+/* ---- Views and filters ------------------------------------------------------------------------ */
+
+/* The page's tools are one line under the title: the views at the left, and at the right the account (when
+   there is more than one) and the search box, which holds the button for the rest of the filters. */
+.rt-inbox-filtering {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* The views are links between addresses, drawn as the tabs they replace: the one that is showing is in ink
+   with an ink line under it, the others in grey (docs/reference/design-language.md). */
+.rt-inbox-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--rt-space-4);
+}
+
+/* Two classes, so that the themed shell's blue for links does not outweigh these. */
+.rt-inbox-tabs .rt-inbox-tab,
+.rt-inbox-tabs .rt-inbox-tab:hover,
+.rt-inbox-tabs .rt-inbox-tab:visited {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--rt-space-2);
+  padding: var(--rt-space-2) 0 calc(var(--rt-space-2) - 2px);
+  margin-bottom: -1px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--rt-muted);
+  font: inherit;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.rt-inbox-tabs .rt-inbox-tab:hover {
+  color: var(--rt-ink);
+}
+
+.rt-inbox-tabs .rt-inbox-tab[aria-current],
+.rt-inbox-tabs .rt-inbox-tab[aria-current]:hover,
+.rt-inbox-tabs .rt-inbox-tab[aria-current]:visited {
+  border-bottom-color: var(--rt-ink);
+  color: var(--rt-ink);
+  font-weight: 600;
+}
+
+.rt-inbox-tab-count {
+  font: 500 0.75rem / 1.4 var(--rt-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--rt-muted);
+}
+
+.rt-inbox-account-select .rt-field {
+  min-width: 11rem;
+  max-width: 16rem;
+}
+
+.rt-inbox-search-row {
+  display: flex;
+  align-items: center;
+}
+
+/* What the Filter button opens, under the tools: recessed well band inside the elevated ledger sheet. */
+.rt-inbox-main .rt-list-toolbar {
+  padding: 0.375rem 1rem 0;
+  border-bottom-color: var(--rt-divider);
+}
+
+.rt-inbox-filter-more {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  /* Each field keeps its own height, so fields of different makes line up along the top and Custom's From
+     and To hang below the period. */
+  align-items: start;
+  gap: var(--rt-space-4);
+  padding: var(--rt-space-3) 1rem;
+  background: var(--rt-well);
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-inbox-filter-more[hidden] {
+  display: none;
+}
+
+/* The period field fills its cell like the selects beside it. */
+.rt-inbox-filter-more .rt-daterange[data-compact] {
+  width: 100%;
+}
+
+/* The two bounds of the amount, side by side in one cell, in mono like every figure. */
+.rt-inbox-filter-amounts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--rt-space-2);
+}
+
+.rt-inbox-filter-amounts input.rt-inbox-filter-amount {
+  font-family: var(--rt-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+/* The panel's buttons, a matching pair along its bottom at the right, under the fields. */
+.rt-inbox-filter-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--rt-space-2);
+}
+
+.rt-inbox-chip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rt-space-2) var(--rt-space-3);
+  margin: 0;
+  padding: 0.5rem 1rem;
+  background: var(--rt-well);
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+/* "14 come from your rules and payees or match your books. [Accept 14]": one plain line under the views, the
+   sentence in grey at the start and its button at the end, on a phone as on a wide screen. */
+.rt-inbox-accept {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--rt-space-4);
+  padding: 0.625rem 1rem;
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-inbox-accept p {
+  margin: 0;
+  color: var(--rt-muted);
+  font-size: 0.875rem;
+}
+
+/* ---- Selection, notes, progress ----------------------------------------------------------------- */
+
+/* What is ticked and the links that change the selection at the start, the buttons for the ticked transactions at
+   the end. On a phone the buttons go under it, an even grid (base.css). */
+.rt-inbox-selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rt-space-2) var(--rt-space-4);
+  padding: 0.625rem 1rem;
+  border-bottom: 1px solid var(--rt-divider);
+  background: var(--rt-selection);
+}
+
+.rt-inbox-selection-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--rt-space-1) var(--rt-space-4);
+  min-width: 0;
+}
+
+.rt-inbox-selection-said {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--rt-space-1) var(--rt-space-3);
+  min-width: 0;
+}
+
+.rt-inbox-selection-text {
+  margin: 0;
+  font-weight: 600;
+}
+
+.rt-inbox-selection .rt-inbox-link-button {
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.rt-inbox-selection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rt-space-2);
+}
+
+@media (max-width: 40rem) {
+  .rt-inbox-selection {
+    display: grid;
+    gap: var(--rt-space-3);
+  }
+
+  /* The count at the start of its line and Clear selection at the end, a full-height target. */
+  .rt-inbox-selection-head {
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .rt-inbox-selection-said {
+    display: grid;
+    justify-items: start;
+    gap: 0.125rem;
+  }
+
+  .rt-inbox-selection-clear {
+    flex: none;
+    min-height: 2.75rem;
+  }
+}
+
+.rt-inbox-note-lines,
+.rt-inbox-unmapped,
+.rt-inbox-reasons,
+.rt-inbox-history,
+.rt-inbox-flags,
+.rt-inbox-quick {
+  margin: var(--rt-space-2) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rt-inbox-note-extra {
+  margin-block: var(--rt-space-2);
+}
+
+.rt-inbox-note-lines li {
+  padding: 0.125rem 0;
+  overflow-wrap: anywhere;
+}
+
+/* Show these and Close, side by side, wrapping on a phone. */
+.rt-inbox-note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rt-space-2);
+  margin-block-start: var(--rt-space-2);
+}
+
+.rt-inbox-unmapped li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rt-space-3);
+  padding: var(--rt-space-1) 0;
+}
+
+/* A connected account's last digits, muted in mono after its name, as Banks and cards shows them. */
+.rt-inbox-ending {
+  color: var(--rt-muted);
+  font-family: var(--rt-mono);
+  font-size: 0.85em;
+  font-weight: 400;
+}
+
+.rt-inbox-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rt-space-4);
+}
+
+/* The common reasons to exclude, one to a full-width line, Other last; its box opens under the list. */
+.rt-inbox-reasons-pick {
+  display: grid;
+  gap: var(--rt-space-2);
+}
+
+.rt-inbox-reasons-pick > * {
+  margin: 0;
+}
+
+.rt-inbox-quick {
+  display: grid;
+  justify-items: stretch;
+  gap: 0;
+  margin: 0;
+}
+
+.rt-inbox-quick .rt-radio-field-label {
+  margin-bottom: var(--rt-space-1);
+}
+
+.rt-inbox-quick .rt-choice {
+  width: 100%;
+  min-height: 2.5rem;
+}
+
+/* ---- Panes ---------------------------------------------------------------------------------------- */
+
+/* The list sits on an elevated sheet; opening a transaction docks its elevated Inspector sheet beside it. */
+.rt-inbox-panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rt-space-4);
+  align-items: start;
+}
+
+@media (min-width: 62rem) {
+  .rt-inbox-panes[data-open] {
+    grid-template-columns: minmax(0, 1fr) minmax(23rem, 27rem);
+  }
+
+  .rt-inbox-side {
+    --rt-inbox-pad: 1.375rem;
+    --rt-inbox-bar-bg: var(--rt-paper);
+    position: sticky;
+    top: calc(var(--rt-sticky-top, 0px) + 1rem);
+    max-height: calc(100vh - var(--rt-sticky-top, 0px) - 2rem);
+    overflow: auto;
+    padding: 1.25rem var(--rt-inbox-pad);
+  }
+
+  /* The bar closes the pane: nothing under it. */
+  .rt-inbox-side:has(.rt-inbox-detail-bar) {
+    padding-bottom: 0;
+  }
+}
+
+.rt-inbox-main {
+  min-width: 0;
+  display: grid;
+  gap: 0;
+}
+
+.rt-inbox-pager-band {
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--rt-divider);
+}
+
+/* On a narrower screen the transaction opens in a sheet: what it is and Close at the top, the pane's bar pinned
+   along the bottom, and only what is between them scrolls. */
+.rt-inbox-sheet {
+  --rt-inbox-pad: clamp(1rem, 3vw, 1.75rem);
+  --rt-inbox-bar-bg: var(--rt-surface);
+  display: flex;
+  flex-direction: column;
+  width: min(32rem, 100vw);
+  max-width: 100vw;
+  padding: 0;
+  overflow: hidden;
+}
+
+.rt-inbox-sheet > .rt-dialog-header {
+  flex: none;
+  padding: var(--rt-inbox-pad) var(--rt-inbox-pad) 0;
+}
+
+.rt-inbox-sheet > .rt-dialog-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin-top: 0.5rem;
+  padding: 0 var(--rt-inbox-pad);
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.rt-inbox-sheet .rt-inbox-detail {
+  flex: 1 0 auto;
+}
+
+/* With no bar (a transaction booked with its payout), the sheet keeps room under the last thing in it. */
+.rt-inbox-sheet .rt-inbox-detail:not(:has(.rt-inbox-detail-bar)) {
+  padding-bottom: var(--rt-inbox-pad);
+}
+
+/* ---- The lines ------------------------------------------------------------------------------------- */
+
+.rt-inbox-list {
+  min-width: 0;
+}
+
+.rt-inbox-scroll {
+  position: relative;
+}
+
+.rt-inbox-table th.rt-inbox-check,
+.rt-inbox-table td.rt-inbox-check {
+  width: 2.25rem;
+  padding-inline-end: 0;
+}
+
+.rt-inbox-table tbody tr {
+  cursor: pointer;
+}
+
+.rt-inbox-table tbody tr[data-selected] {
+  background: var(--rt-selection);
+}
+
+/* Pending bank and card authorizations: read-only, in grey, under their "Pending" heading. */
+.rt-inbox-table tbody tr[data-pending],
+.rt-inbox-table tbody tr[data-pending]:hover {
+  cursor: default;
+  color: var(--rt-muted);
+  background: transparent;
+}
+
+.rt-inbox-pending-title {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  font-weight: 500;
+  color: var(--rt-muted);
+}
+
+/* "Pending" over the bank's holds and "For review" over the rest: a plain heading, not a row to open. */
+.rt-inbox-table tbody tr.rt-inbox-group,
+.rt-inbox-table tbody tr.rt-inbox-group:hover {
+  cursor: default;
+  background: transparent;
+}
+
+.rt-inbox-table tbody tr.rt-inbox-group th {
+  padding-block: 1rem 0.375rem;
+  color: var(--rt-muted);
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-align: start;
+  text-transform: uppercase;
+}
+
+/* A row's Accept keeps its room until a category is chosen, and is not shown: nothing to press yet. (It stays
+   disabled for assistive technology, which still hears that Accept waits for a category.) */
+.rt-inbox-table .rt-button[data-waiting] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* "Where you are" is marked only while it means something: the transaction that is open beside the list,
+   or the row the keyboard is working in. A list at rest marks no row. */
+.rt-inbox-panes[data-open] .rt-inbox-table tbody tr[data-active],
+.rt-inbox-list:focus-within .rt-inbox-table tbody tr[data-active] {
+  box-shadow: inset 3px 0 0 var(--rt-accent);
+}
+
+.rt-inbox-table td {
+  vertical-align: middle;
+}
+
+.rt-inbox-date {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.rt-inbox-description {
+  min-width: 12rem;
+  max-width: 28rem;
+}
+
+.rt-inbox-description > span {
+  display: block;
+}
+
+/* The description opens the transaction: a button that reads as the text it is. */
+.rt-inbox-open {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--rt-text);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.rt-inbox-open:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.rt-inbox-open:focus-visible {
+  outline: 2px solid var(--rt-accent);
+  outline-offset: 3px;
+}
+
+.rt-inbox-clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.rt-inbox-text {
+  overflow-wrap: anywhere;
+}
+
+.rt-inbox-source,
+.rt-inbox-description > .rt-inbox-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem 0.625rem;
+  margin-top: 0.125rem;
+}
+
+.rt-inbox-receipt-ind {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  white-space: nowrap;
+}
+
+.rt-inbox-receipt-ind svg {
+  width: 0.75rem;
+  height: 0.75rem;
+  flex: none;
+}
+
+.rt-inbox-inline-date {
+  display: none;
+}
+
+.rt-inbox-col-category {
+  min-width: 15rem;
+}
+
+.rt-inbox-col-date {
+  width: 7rem;
+  white-space: nowrap;
+}
+
+.rt-inbox-col-spent,
+.rt-inbox-col-received {
+  width: 6.5rem;
+  white-space: nowrap;
+}
+
+.rt-inbox-col-action {
+  width: 1%;
+  text-align: end;
+  white-space: nowrap;
+}
+
+/* One signed column stands in for the two on a narrow list. */
+.rt-inbox-col-amount {
+  display: none;
+  white-space: nowrap;
+}
+
+/* A category that is said and not chosen on the row (a split, a transfer, an entry already in the books). */
+.rt-inbox-category-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.rt-inbox-refused {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+  margin-top: 0.25rem;
+  color: var(--rt-error);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.rt-inbox-refused svg {
+  flex: none;
+  width: 0.9375rem;
+  height: 0.9375rem;
+  margin-top: 0.125rem;
+}
+
+/* A posted line that is on a reconciliation: a quiet check and a word, never colour alone. */
+.rt-inbox-reconciled {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rt-inbox-reconciled svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  stroke-width: 2.25;
+}
+
+.rt-inbox-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rt-space-2);
+}
+
+.rt-inbox-status-plain {
+  color: var(--rt-muted);
+  font: 500 0.75rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+}
+
+.rt-inbox-flags {
+  display: grid;
+  gap: 0.125rem;
+  font-size: 0.8125rem;
+}
+
+/* The mark and its words on one line, the words wrapping beside the mark and never under it. */
+.rt-inbox-flags li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: 0.375rem;
+  font-weight: 600;
+}
+
+.rt-inbox-flags svg {
+  flex: none;
+  width: 0.9375rem;
+  height: 0.9375rem;
+  margin-top: 0.125rem;
+}
+
+.rt-inbox-flag-note {
+  grid-column: 2;
+  font-weight: 400;
+  color: var(--rt-muted);
+}
+
+.rt-inbox-state {
+  display: grid;
+  justify-items: start;
+  gap: var(--rt-space-3);
+  padding: var(--rt-space-8) 0;
+}
+
+.rt-inbox-state h2,
+.rt-inbox-state p {
+  margin: 0;
+}
+
+.rt-inbox-empty {
+  max-width: 34rem;
+}
+
+/* Inside the sheet the empty block spans the sheet so centered states align symmetrically. */
+.rt-inbox-main .rt-inbox-empty {
+  max-width: none;
+  padding: 1.5rem 1.25rem;
+}
+
+.rt-inbox-main .rt-inbox-state {
+  padding: 2rem 1.25rem;
+}
+
+/* The keyboard shortcuts, in the dialog "?" opens. */
+.rt-inbox-shortcut-list {
+  display: grid;
+  gap: var(--rt-space-2);
+  margin: 0;
+}
+
+.rt-inbox-shortcut-list > div {
+  display: flex;
+  gap: var(--rt-space-3);
+  align-items: baseline;
+}
+
+.rt-inbox-shortcut-list dt {
+  min-width: 7.5rem;
+}
+
+.rt-inbox-shortcut-list dd {
+  margin: 0;
+}
+
+.rt-inbox-shortcuts kbd {
+  padding: 0.0625rem 0.375rem;
+  border: 1px solid var(--rt-ink);
+  font: 600 0.75rem / 1.4 var(--rt-mono);
+}
+
+/* ---- Detail --------------------------------------------------------------------------------------- */
+
+.rt-inbox-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  min-width: 0;
+}
+
+.rt-inbox-detail > *,
+.rt-inbox-detail-rest > * {
+  margin: 0;
+}
+
+/* The decision, the history and the bar lay out as parts of the pane itself. */
+.rt-inbox-detail-rest {
+  display: contents;
+}
+
+.rt-inbox-detail-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rt-space-3);
+}
+
+.rt-inbox-detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.875rem;
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+}
+
+.rt-inbox-detail-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-inline-end: -0.375rem;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--rt-muted);
+  cursor: pointer;
+  flex: none;
+}
+
+.rt-inbox-detail-close:hover {
+  background: var(--rt-hover);
+  color: var(--rt-ink);
+}
+
+.rt-inbox-detail-close:focus-visible {
+  outline: 2px solid var(--rt-accent);
+  outline-offset: 2px;
+}
+
+.rt-inbox-detail-close svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.rt-inbox-facts {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  min-width: 0;
+}
+
+.rt-inbox-detail-hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--rt-space-4);
+  min-width: 0;
+}
+
+.rt-inbox-detail-identity {
+  display: grid;
+  gap: 0.1875rem;
+  min-width: 0;
+}
+
+.rt-inbox-detail-merchant {
+  margin: 0;
+  font-size: 1.1875rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--rt-ink);
+  overflow-wrap: anywhere;
+}
+
+.rt-inbox-detail-descriptor {
+  margin: 0;
+  font: 400 0.75rem / 1.35 var(--rt-mono);
+  color: var(--rt-muted);
+  overflow-wrap: anywhere;
+}
+
+.rt-inbox-detail-amount {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.125rem;
+  margin: 0;
+  flex: none;
+  text-align: end;
+}
+
+.rt-inbox-detail-amount .rt-inbox-amount {
+  font: 700 1.1875rem / 1.15 var(--rt-mono);
+  letter-spacing: -0.02em;
+  color: var(--rt-ink);
+}
+
+.rt-inbox-detail-direction {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--rt-muted);
+}
+
+.rt-inbox-context {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.rt-inbox-memo {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--rt-ink);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.rt-inbox-context-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.875rem;
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+}
+
+.rt-inbox-decision {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rt-divider);
+  min-width: 0;
+}
+
+.rt-inbox-decision > * {
+  margin: 0;
+}
+
+.rt-inbox-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rt-space-2);
+  margin-bottom: -0.375rem;
+}
+
+.rt-inbox-field-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--rt-ink);
+  cursor: default;
+}
+
+.rt-inbox-reason {
+  margin: -0.25rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+  overflow-wrap: anywhere;
+}
+
+/* The pane's buttons, in one bar along its bottom as every side panel has them: a pale rule over it, the labeled
+   buttons at the end with the main one last, then the menu. It stays in view while what is above it scrolls, and
+   with little above it, it still sits at the bottom of a sheet on a phone. */
+.rt-inbox-detail .rt-inbox-detail-rest > .rt-inbox-detail-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: var(--rt-space-2);
+  margin: auto calc(-1 * var(--rt-inbox-pad, 0px)) 0;
+  padding: 0.75rem var(--rt-inbox-pad, 0px);
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  background: var(--rt-inbox-bar-bg, var(--rt-surface));
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-inbox-detail-actions-main {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--rt-space-2);
+}
+
+@media (max-width: 40rem) {
+  /* The buttons share the bar evenly (two to a row, base.css), the menu beside the last row. */
+  .rt-inbox-detail-actions-main {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .rt-inbox-detail-actions-main > .rt-button {
+    flex: 1;
+    min-height: 2.75rem;
+  }
+
+  .rt-inbox-detail-bar > .rt-button {
+    flex: none;
+    width: 2.75rem;
+    min-height: 2.75rem;
+  }
+}
+
+.rt-inbox-inline-action {
+  margin: 0;
+}
+
+a.rt-inbox-menu-link,
+a.rt-inbox-menu-link:hover,
+a.rt-inbox-menu-link:visited {
+  text-decoration: none;
+  color: inherit;
+}
+
+.rt-inbox-facts-list {
+  display: grid;
+  margin: 0;
+}
+
+.rt-inbox-facts-list > div {
+  display: grid;
+  gap: 0.125rem;
+  padding: var(--rt-space-2) 0;
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-inbox-facts-list dt {
+  font-size: 0.75rem;
+  color: var(--rt-muted);
+}
+
+.rt-inbox-facts-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Engraved double-entry balance impact well inside the docked Inspector sheet. */
+.rt-inbox-record {
+  display: grid;
+  gap: var(--rt-space-1);
+  padding: 0.75rem 0.875rem;
+  background: var(--rt-well);
+  border-top: 1px solid var(--rt-divider);
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-inbox-record > * {
+  margin: 0;
+}
+
+/* The heading is the same small label in a phone's sheet, whose own headings are larger. */
+.rt-inbox-detail .rt-inbox-label {
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+/* Each account with its amount under Debit or Credit, the other side blank; the totals under a rule when the
+   entry has more than two lines. */
+.rt-inbox-effects {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.rt-inbox-effects th,
+.rt-inbox-effects td {
+  padding: 0.3125rem 0;
+  border-bottom: 1px solid var(--rt-divider);
+  font-weight: 400;
+  text-align: start;
+  vertical-align: baseline;
+}
+
+.rt-inbox-effects tbody th {
+  overflow-wrap: anywhere;
+}
+
+.rt-inbox-effects thead th {
+  padding-block: 0 0.25rem;
+  color: var(--rt-muted);
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+}
+
+.rt-inbox-effects .amount {
+  width: 1%;
+  padding-inline-start: 1rem;
+  text-align: end;
+  font-family: var(--rt-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+.rt-inbox-effects thead .amount {
+  font-family: var(--rt-mono);
+}
+
+.rt-inbox-effects tfoot th,
+.rt-inbox-effects tfoot td {
+  border-top: 1px solid var(--rt-ink);
+  border-bottom: 0;
+  font-weight: 600;
+}
+
+/* An entry already in the books, as a match shows it: who and how much on the first line, then its date, its
+   number, its reference and what it was booked to, set apart by space. In a match's well the row is itself
+   the link to the entry: ink and plain, its name blue and underlined only under the pointer or the keyboard. */
+.rt-theme a.rt-inbox-entry {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.rt-theme a.rt-inbox-entry:is(:hover, :focus-visible) .rt-inbox-entry-name {
+  color: var(--rt-accent-hover);
+  text-decoration: underline;
+}
+
+.rt-inbox-entry-body {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.rt-inbox-entry-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--rt-space-3);
+  min-width: 0;
+}
+
+.rt-inbox-entry-name {
+  min-width: 0;
+  font-weight: 600;
+  color: var(--rt-ink);
+  overflow-wrap: anywhere;
+}
+
+.rt-inbox-entry-amount {
+  flex: none;
+  font: 500 0.875rem / 1.3 var(--rt-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--rt-ink);
+  white-space: nowrap;
+}
+
+.rt-inbox-entry-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 1rem;
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+}
+
+/* The entry a suggested match is, under the row's "Already in your books". */
+.rt-inbox-category-entry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  margin-top: 0.125rem;
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+}
+
+/* Under a category learned from earlier transactions, tight to the field it is about. */
+.rt-inbox-category-learned {
+  display: block;
+  margin-top: -0.375rem;
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+}
+
+.rt-inbox-col-category .rt-inbox-category-name {
+  display: block;
+}
+
+/* Finding the entry by hand: a search and the dates, then the entries to choose from, the closest first. */
+.rt-inbox-finder-head {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.rt-inbox-finder-head > * {
+  margin: 0;
+}
+
+.rt-inbox-finder-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rt-space-2);
+  min-width: 0;
+}
+
+.rt-inbox-finder-search .rt-list-search {
+  flex: 1 1 11rem;
+  width: auto;
+  min-width: 0;
+}
+
+.rt-inbox-finder-search .rt-inbox-finder-dates {
+  flex: 0 0 10.5rem;
+  margin: 0;
+}
+
+.rt-inbox-finder-search .rt-inbox-finder-dates .rt-select-trigger {
+  min-height: 2rem;
+  padding-block: 0.25rem;
+}
+
+.rt-inbox-finder-results {
+  min-width: 0;
+}
+
+.rt-inbox-finder-results > p {
+  margin: 0;
+}
+
+.rt-inbox-finder-note {
+  display: grid;
+  justify-items: start;
+  gap: var(--rt-space-2);
+}
+
+.rt-inbox-finder-note > p {
+  margin: 0;
+}
+
+.rt-inbox-candidates {
+  display: grid;
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-inbox-candidates .rt-inbox-candidate {
+  width: 100%;
+  align-items: flex-start;
+  padding: 0.625rem 0;
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-inbox-candidate [data-part="item-control"] {
+  margin-block-start: 0.1875rem;
+}
+
+.rt-inbox-candidate [data-part="item-text"] {
+  flex: 1;
+  min-width: 0;
+}
+
+.rt-inbox-text[data-clamped] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+  overflow: hidden;
+}
+
+.rt-inbox-section {
+  display: grid;
+  gap: var(--rt-space-2);
+  padding-top: var(--rt-space-3);
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-inbox-section > * {
+  margin: 0;
+}
+
+.rt-inbox-section h3 {
+  font-size: 0.9375rem;
+  letter-spacing: -0.02em;
+}
+
+.rt-inbox-proposal {
+  display: grid;
+  gap: var(--rt-space-2);
+  padding: var(--rt-space-3) 0;
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-inbox-proposal > * {
+  margin: 0;
+}
+
+.rt-inbox-proposal-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--rt-space-3);
+}
+
+.rt-inbox-reasons {
+  display: grid;
+  gap: 0.125rem;
+  list-style: disc;
+  padding-inline-start: 1.25rem;
+}
+
+.rt-inbox-legs {
+  font-size: 0.8125rem;
+}
+
+.rt-inbox-legs th,
+.rt-inbox-legs td {
+  padding: var(--rt-space-1) var(--rt-space-2);
+}
+
+.rt-inbox-proposal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rt-space-3);
+}
+
+.rt-inbox-history {
+  display: grid;
+  gap: var(--rt-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rt-inbox-history li {
+  display: grid;
+  gap: 0.0625rem;
+  padding-bottom: var(--rt-space-2);
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+/* ---- Split ---------------------------------------------------------------------------------------- */
+
+.rt-inbox-split {
+  /* The amount column, the remove button's column (only while a part can be removed), and how far the figures
+     in the amount boxes stand from the edge, so the totals line up with them. */
+  --rt-split-amount: 9.5rem;
+  --rt-split-pad: 0.875rem;
+  --rt-split-end: var(--rt-split-pad);
+  display: grid;
+  gap: var(--rt-space-3);
+  margin: 0;
+  padding: var(--rt-space-3) 0 0;
+  border: 0;
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-inbox-split legend {
+  padding: 0;
+  font-weight: 700;
+}
+
+.rt-inbox-split[data-removable] {
+  --rt-split-end: calc(2rem + var(--rt-space-2) + var(--rt-split-pad));
+}
+
+.rt-inbox-split-total,
+.rt-inbox-split-left {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--rt-space-3);
+  margin: 0;
+}
+
+.rt-inbox-split-total {
+  padding-inline-end: var(--rt-split-end);
+}
+
+.rt-inbox-split-parts {
+  display: grid;
+  gap: var(--rt-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The parts are a grid of two columns, the category and the amount, under one row of headings. The amount
+   column is wide enough for 1,000,000.00, and its figures are mono and line up on the right. The last
+   column is the remove button, or the room it takes. */
+.rt-inbox-split-head,
+.rt-inbox-split-part {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--rt-split-amount);
+  gap: var(--rt-space-2);
+  align-items: end;
+}
+
+.rt-inbox-split[data-removable] .rt-inbox-split-head,
+.rt-inbox-split[data-removable] .rt-inbox-split-part {
+  grid-template-columns: minmax(0, 1fr) var(--rt-split-amount) 2rem;
+}
+
+.rt-inbox-split-part {
+  align-items: center;
+}
+
+.rt-inbox-split-head {
+  margin-bottom: calc(var(--rt-space-2) * -1);
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-inbox-split-head span:nth-child(2) {
+  padding-inline-end: var(--rt-split-pad);
+  text-align: end;
+}
+
+.rt-inbox-split-part input.rt-inbox-split-amount {
+  padding-inline: var(--rt-split-pad);
+  font-family: var(--rt-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+/* What is wrong with a part's amount, under the part, across its width. */
+.rt-inbox-split-part .rt-inbox-split-fault {
+  grid-column: 1 / -1;
+  margin-top: calc(var(--rt-space-2) * -0.5);
+}
+
+.rt-inbox-split-fault .rt-error {
+  margin: 0;
+}
+
+/* Under a part with no amount yet: what is left to assign can go there in one press. */
+.rt-inbox-split-part .rt-inbox-split-rest {
+  grid-column: 2 / -1;
+  justify-self: start;
+  margin-top: calc(var(--rt-space-2) * -0.5);
+}
+
+.rt-inbox-split-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rt-space-3);
+  padding-inline-end: var(--rt-split-end);
+}
+
+.rt-inbox-split-left {
+  align-items: baseline;
+}
+
+.rt-inbox-split-left strong {
+  position: relative;
+  font-size: 1.125rem;
+}
+
+/* The check hangs after the figure, so the figure itself lines up with the amounts above it. */
+.rt-inbox-split-left[data-balanced] strong::after {
+  content: "✓";
+  position: absolute;
+  inset-inline-start: 100%;
+  padding-inline-start: 0.25rem;
+  font-size: 0.875em;
+}
+
+.rt-inbox-split-message {
+  margin: 0;
+}
+
+/* ---- Narrow lists and screens ------------------------------------------------------------------ */
+
+/* The list decides from its own width, because a pane beside it takes room too. */
+.rt-inbox-list {
+  container-type: inline-size;
+}
+
+/* Less room (the pane is open beside the list): the date goes under the description and one signed column
+   stands in for Spent and Received. */
+@container (max-width: 56rem) {
+  .rt-inbox-col-date,
+  .rt-inbox-col-spent,
+  .rt-inbox-col-received {
+    display: none;
+  }
+
+  .rt-inbox-col-amount {
+    display: table-cell;
+  }
+
+  .rt-inbox-inline-date {
+    display: inline;
+  }
+
+  .rt-inbox-col-category {
+    min-width: 11rem;
+  }
+
+  .rt-inbox-description {
+    min-width: 9rem;
+  }
+}
+
+/* A narrow list (a phone, or a small window with the pane open): a transaction is two lines, its
+   description and its amount, then its category and its button. The column headings are kept for a
+   screen reader and not shown. */
+@container (max-width: 40rem) {
+  .rt-inbox-table,
+  .rt-inbox-table tbody {
+    display: block;
+  }
+
+  .rt-inbox-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .rt-inbox-table tbody tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "check desc amount"
+      "check cat act";
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--rt-divider);
+  }
+
+  .rt-inbox-table tbody td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .rt-inbox-table tbody td.rt-inbox-check {
+    grid-area: check;
+    align-self: start;
+    width: auto;
+    padding-block-start: 0.125rem;
+  }
+
+  .rt-inbox-table tbody td.rt-inbox-description {
+    grid-area: desc;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .rt-inbox-table tbody td.rt-inbox-col-amount {
+    grid-area: amount;
+    align-self: start;
+    justify-self: end;
+    font-weight: 600;
+  }
+
+  .rt-inbox-table tbody tr[data-pending] td.rt-inbox-col-amount {
+    font-weight: 500;
+  }
+
+  /* A hold is its two paired rows and nothing under them. */
+  .rt-inbox-table tbody tr[data-pending] {
+    grid-template-areas: "check desc amount";
+  }
+
+  .rt-inbox-table tbody tr[data-pending] td.rt-inbox-col-category,
+  .rt-inbox-table tbody tr[data-pending] td.rt-inbox-col-action {
+    display: none;
+  }
+
+  .rt-inbox-table tbody tr.rt-inbox-group {
+    display: block;
+    padding: 0;
+  }
+
+  .rt-inbox-table tbody tr.rt-inbox-group th {
+    display: block;
+    padding: 1rem 1rem 0.5rem;
+    border-bottom: 1px solid var(--rt-divider);
+  }
+
+  .rt-inbox-table tbody td.rt-inbox-col-category {
+    grid-area: cat;
+    min-width: 0;
+  }
+
+  /* At the end of its line, whatever the width of the amount above it. */
+  .rt-inbox-table tbody td.rt-inbox-col-action {
+    grid-area: act;
+    justify-self: end;
+    width: auto;
+  }
+
+  .rt-inbox-table tbody td.rt-inbox-col-status,
+  .rt-inbox-table tbody td.rt-inbox-col-date,
+  .rt-inbox-table tbody td.rt-inbox-col-spent,
+  .rt-inbox-table tbody td.rt-inbox-col-received {
+    display: none;
+  }
+
+  /* No cell padding to hang into here: the chosen category starts at the row's own edge, like the
+     description above it, and is a box only while it is empty or being changed. */
+  .rt-inbox-table .rt-account-picker[data-quiet] {
+    margin-inline-start: 0;
+  }
+
+  .rt-inbox-table
+    .rt-account-picker[data-quiet]:not([data-empty])
+    .rt-control
+    .rt-input:not(:focus) {
+    padding-inline-start: 0;
+  }
+}
+
+@media (max-width: 40rem) {
+  .rt-inbox-account-select .rt-field {
+    min-width: 0;
+    max-width: none;
+  }
+
+  .rt-inbox-tabs {
+    gap: 0 var(--rt-space-3);
+  }
+
+  /* A narrower amount, so the category is read whole. */
+  .rt-inbox-split {
+    --rt-split-amount: 7.5rem;
+    --rt-split-pad: 0.625rem;
+  }
+
+  /* A phone has no tick boxes: a transaction is its two lines, and several at once are accepted with the
+     button above the list. (By the screen's width and not the list's: a list made narrow by the pane on a
+     wide screen keeps its boxes, which are where the keyboard stands on a row.) */
+  .rt-inbox-table tbody td.rt-inbox-check {
+    display: none;
+  }
+
+  .rt-inbox-table tbody tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "desc amount"
+      "cat act";
+  }
+
+  .rt-inbox-table tbody tr[data-pending] {
+    grid-template-areas: "desc amount";
+  }
+
+  /* The description, on up to two lines so a merchant is read whole, and under it the date and, when the
+     list holds more than one account's, the account: the same merchant on two cards is told apart. A
+     pending hold keeps its one line. */
+  .rt-inbox-description > .rt-inbox-pending-title .rt-inbox-clamp {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .rt-inbox-description > .rt-inbox-source {
+    white-space: nowrap;
+  }
+
+  /* On phones keep the paperclip mark beside the date without crowding the merchant name; screen
+     readers still read "Receipt" / "N receipts". */
+  .rt-inbox-receipt-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.rt-inbox-receipt-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.rt-inbox-receipt-btn,
+.rt-inbox-receipt-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5625rem 0.75rem;
+  border: 1px solid var(--rt-border-subtle);
+  border-radius: var(--rt-radius-control);
+  background: var(--rt-paper);
+  color: var(--rt-ink);
+  font: inherit;
+  text-align: start;
+  box-sizing: border-box;
+}
+
+.rt-inbox-receipt-btn {
+  cursor: pointer;
+  box-shadow: 0 1px 1px color-mix(in srgb, var(--rt-ink) 4%, transparent);
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.rt-inbox-receipt-btn:hover {
+  background: var(--rt-hover);
+  border-color: var(--rt-field-border);
+}
+
+.rt-inbox-receipt-btn:focus-visible {
+  outline: 2px solid var(--rt-accent);
+  outline-offset: 2px;
+}
+
+.rt-inbox-receipt-left {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.rt-inbox-receipt-icon {
+  width: 0.9375rem;
+  height: 0.9375rem;
+  color: var(--rt-muted);
+  flex: none;
+}
+
+.rt-inbox-receipt-name {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--rt-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rt-inbox-receipt-action {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--rt-ink);
+  flex: none;
+}
+
+.rt-inbox-enrichment {
+  padding-top: 0.125rem;
+}
+
+.rt-inbox-detail .rt-details-toggle {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--rt-muted);
+}
+
+.rt-inbox-detail .rt-details-toggle:hover {
+  color: var(--rt-ink);
+}
+
+.rt-inbox-enrichment-fields {
+  display: grid;
+  gap: 0.625rem;
+  padding-top: 0.5rem;
+}
+
+.rt-inbox-staged-files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.375rem;
+}
+
+.rt-inbox-staged-files li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+}

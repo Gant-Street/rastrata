@@ -1,0 +1,101 @@
+/* ==========================================================================
+   The pages of a list, at its foot (pager.tsx): numbers that are pressed, so they are rounded; the one you
+   are on is ink. Figures line up. Where the pager stands in its list (its padding, the rule over it) is the
+   list's to say, with `.rt-pager`.
+   ========================================================================== */
+
+.rt-pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.rt-pager-step,
+.rt-pager-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  height: 2rem;
+  padding: 0 0.5rem;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--rt-radius-control);
+  color: var(--rt-text);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color var(--rt-motion),
+    color var(--rt-motion);
+}
+
+.rt-pager-step {
+  padding: 0;
+  border-color: var(--rt-sheet-border);
+  background: var(--rt-paper);
+}
+
+.rt-pager-step svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.rt-pager-step:hover:not(:disabled),
+.rt-pager-item:hover {
+  background: var(--rt-hover);
+  color: var(--rt-ink);
+}
+
+.rt-pager-item[data-selected] {
+  background: var(--rt-ink);
+  color: var(--rt-paper);
+  font-weight: 600;
+  cursor: default;
+}
+
+.rt-pager-step:disabled {
+  color: var(--rt-muted);
+  opacity: 0.45;
+  cursor: default;
+}
+
+.rt-pager-gap {
+  min-width: 1.5rem;
+  color: var(--rt-muted);
+  text-align: center;
+  user-select: none;
+}
+
+/* The position in words is the phone's: beside the numbers it would say the same thing twice. */
+.rt-pager-position {
+  display: none;
+  padding-inline: 0.5rem;
+  color: var(--rt-muted);
+  font-size: 0.8125rem;
+}
+
+@media (max-width: 40rem) {
+  .rt-pager {
+    justify-content: space-between;
+  }
+
+  .rt-pager-item,
+  .rt-pager-gap {
+    display: none;
+  }
+
+  .rt-pager-position {
+    display: inline;
+  }
+
+  /* A finger's height. */
+  .rt-pager-step {
+    min-width: 2.75rem;
+    height: 2.75rem;
+  }
+}

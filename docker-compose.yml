@@ -1,0 +1,27 @@
+services:
+  rastrata:
+    image: ghcr.io/gant-street/rastrata:latest
+    container_name: rastrata
+    restart: unless-stopped
+    # Allow SQLite to flush WAL and write its shutdown backup cleanly on stop/upgrade.
+    stop_grace_period: 30s
+    ports:
+      - "7278:7278"
+    environment:
+      # Required (at least 12 characters). Generate with: openssl rand -base64 18
+      RASTRATA_PASSWORD: "${RASTRATA_PASSWORD:?Set RASTRATA_PASSWORD (at least 12 characters)}"
+      # Uncomment when serving behind a reverse proxy or custom domain:
+      # RASTRATA_PUBLIC_ORIGIN: "https://books.example.com"
+      TZ: "${TZ:-UTC}"
+    volumes:
+      - rastrata_data:/data
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/rastrata-service", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  rastrata_data:
+    driver: local

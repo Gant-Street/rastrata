@@ -1,0 +1,1284 @@
+/* Styles for the rules lane's components. Tokens from base.css only; no one-off colors.
+   Structure comes from rules and space, not from color: a heavy rule above each part, hairlines
+   between lines, a double rule under the figures. The order of the rules is the point of the list
+   screen, so position is the first thing in each row; the live check is the point of the editor,
+   so it stays beside the form. */
+
+.rt-rules-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rt-space-6);
+}
+
+.rt-rules-page > p,
+.rt-rules-page > h1 {
+  margin: 0;
+}
+
+.rt-rules-page > h1 {
+  max-width: none;
+}
+
+.rt-rules-page > h1:focus,
+.rt-rules-form > h1:focus {
+  outline: none;
+}
+
+.rt-rules-page > .rt-rules-lede {
+  max-width: 46rem;
+  font-size: 1rem;
+  letter-spacing: normal;
+}
+
+.rt-rules-label {
+  display: block;
+  margin-bottom: var(--rt-space-1);
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-rules-amount {
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+/* Links that are styled as buttons keep the button's colors, not the link's. */
+.rt-rules-page a.rt-button,
+.rt-rules-form a.rt-button {
+  text-decoration: none;
+}
+
+.rt-rules-page a.rt-button[data-variant="primary"],
+.rt-rules-page a.rt-button[data-variant="primary"]:hover,
+.rt-rules-form a.rt-button[data-variant="primary"],
+.rt-rules-form a.rt-button[data-variant="primary"]:hover {
+  color: var(--rt-on-action);
+}
+
+.rt-rules-page a.rt-button[data-variant="secondary"],
+.rt-rules-page a.rt-button[data-variant="secondary"]:hover,
+.rt-rules-form a.rt-button[data-variant="secondary"],
+.rt-rules-form a.rt-button[data-variant="secondary"]:hover {
+  color: var(--rt-text);
+}
+
+/* ---- The decided line ------------------------------------------------------------------------ */
+
+.rt-rules-decided p,
+.rt-rules-decided .rt-rules-figure-state {
+  margin: 0;
+}
+
+/* The figure and the info button that opens the facts behind it, on one line. */
+.rt-rules-decided-row {
+  display: flex;
+  align-items: center;
+  gap: var(--rt-space-2);
+}
+
+.rt-rules-figure-state p {
+  margin: 0 0 var(--rt-space-2);
+}
+
+.rt-rules-figures {
+  display: grid;
+  align-content: start;
+  margin: 0;
+}
+
+.rt-rules-figures > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--rt-space-4);
+  padding: 0.375rem 0;
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-rules-figures dt {
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+}
+
+.rt-rules-figures dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: end;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.rt-rules-caveat {
+  margin: var(--rt-space-3) 0 0;
+  max-width: 46rem;
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+}
+
+.rt-rules-notes {
+  margin: var(--rt-space-2) 0 0;
+  padding-inline-start: 1.25rem;
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+}
+
+/* The facts in their floating panel: a little wider than a hint, the rows of a figure. */
+.rt-rules-facts-pop {
+  max-width: min(24rem, calc(100vw - 2rem));
+}
+
+.rt-rules-facts-pop .rt-rules-caveat,
+.rt-rules-facts-pop .rt-hint {
+  margin: var(--rt-space-2) 0 0;
+}
+
+/* ---- The list ------------------------------------------------------------------------------- */
+
+.rt-rules-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rt-space-3);
+  padding: clamp(1rem, 2.5vw, 1.25rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
+}
+
+.rt-rules-list p {
+  margin: 0;
+}
+
+.rt-rules-classifier h2,
+.rt-rules-history h2,
+.rt-rules-section > h2,
+.rt-rules-preview > h2 {
+  margin: 0;
+  font-size: 1.375rem;
+  letter-spacing: -0.03em;
+}
+
+.rt-rules-empty {
+  padding: var(--rt-space-4) 0;
+  border-bottom: 1px solid var(--rt-ink);
+}
+
+.rt-rules-empty h3 {
+  margin: 0 0 var(--rt-space-1);
+  font-size: 1.125rem;
+}
+
+.rt-rules-empty p {
+  max-width: 40rem;
+  color: var(--rt-muted);
+}
+
+/* Visually hidden text inside a scrolling table is positioned against the scroll box, not the page,
+   so it cannot widen the page. */
+.rt-rules-list .rt-table-scroll,
+.rt-rules-details .rt-table-scroll {
+  position: relative;
+}
+
+.rt-rules-table {
+  min-width: 56rem;
+}
+
+/* The sheet's rule is the list's top edge: the table's heading row draws none of its own under it. */
+.rt-rules-list .rt-rules-table thead th {
+  border-top: 0;
+}
+
+.rt-rules-table th,
+.rt-rules-table td {
+  padding: 0.625rem 0.75rem;
+  vertical-align: top;
+}
+
+.rt-rules-order {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.rt-rules-position {
+  display: inline-block;
+  min-width: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.rt-rules-move {
+  display: inline-flex;
+  gap: 0.125rem;
+  vertical-align: middle;
+}
+
+.rt-rules-name {
+  min-width: 15rem;
+  max-width: 32rem;
+  overflow-wrap: anywhere;
+}
+
+.rt-rules-name a {
+  font-weight: 700;
+}
+
+.rt-rules-name small {
+  display: block;
+  font-weight: 400;
+}
+
+.rt-rules-problems {
+  display: block;
+  margin-top: var(--rt-space-1);
+  font-weight: 400;
+}
+
+.rt-rules-problems ul {
+  margin: var(--rt-space-1) 0 0;
+  padding-inline-start: 1.125rem;
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.rt-rules-unmeasured {
+  color: var(--rt-muted);
+}
+
+.rt-rules-when,
+.rt-rules-then {
+  max-width: 22rem;
+  overflow-wrap: anywhere;
+}
+
+.rt-rules-when small {
+  display: block;
+  color: var(--rt-muted);
+}
+
+.rt-rules-used {
+  min-width: 6rem;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* The match count is the button that opens the rule's figures: a figure, so mono and right-aligned, and the
+   row stays one line tall. */
+.rt-rules-used .rt-button {
+  margin-inline-end: -0.5rem;
+  font-family: var(--rt-mono);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.rt-rules-performance {
+  display: grid;
+  gap: 0.125rem;
+  margin: 0;
+}
+
+.rt-rules-performance > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--rt-space-3);
+}
+
+.rt-rules-performance dt {
+  color: var(--rt-muted);
+}
+
+.rt-rules-performance dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.rt-rules-state {
+  white-space: nowrap;
+}
+
+/* The switch alone: its name is read out, and takes no room beside it. */
+.rt-rules-state .rt-switch {
+  gap: 0;
+}
+
+.rt-rules-state .rt-switch-label {
+  min-width: 0;
+}
+
+/* The switch is a square track with a square thumb, like every control here; the word beside it says On or Off,
+   so the state is never only a position or a colour. */
+/* Switch styling now lives in base.css (.rt-switch). */
+
+/* ---- The editor ----------------------------------------------------------------------------- */
+
+.rt-rules-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rt-space-4);
+}
+
+.rt-rules-form > p,
+.rt-rules-form > h1 {
+  margin: 0;
+}
+
+.rt-rules-form > h1 {
+  max-width: none;
+  font-size: clamp(1.75rem, 4vw, 2.5rem);
+  letter-spacing: -0.045em;
+  line-height: 1.05;
+}
+
+.rt-rules-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 25rem);
+  gap: var(--rt-space-8);
+  align-items: start;
+}
+
+.rt-rules-editor-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rt-space-6);
+  min-width: 0;
+}
+
+.rt-rules-editor-aside {
+  position: sticky;
+  top: calc(var(--rt-sticky-top, 0px) + 1rem);
+  max-height: calc(100vh - var(--rt-sticky-top, 0px) - 2rem);
+  overflow-y: auto;
+  min-width: 0;
+  padding: clamp(1rem, 2vw, 1.25rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
+}
+
+.rt-rules-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rt-space-3);
+  min-width: 0;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
+}
+
+.rt-rules-section > p,
+.rt-rules-section > h2 {
+  margin: 0;
+}
+
+.rt-rules-section:focus,
+.rt-rules-group:focus,
+.rt-rules-split:focus,
+.rt-rules-scope:focus {
+  outline: none;
+}
+
+.rt-rules-section .rt-field {
+  max-width: 34rem;
+}
+
+.rt-rules-section .rt-choice {
+  width: fit-content;
+}
+
+/* Fields sit at the top of their cell, so a long hint under one does not push its neighbours'
+   boxes down. */
+.rt-rules-page .rt-field,
+.rt-rules-form .rt-field {
+  align-content: start;
+}
+
+.rt-rules-conditions {
+  display: grid;
+  gap: var(--rt-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rt-rules-condition {
+  display: grid;
+  grid-template-columns: 3rem minmax(8rem, 11rem) minmax(9rem, 13rem) minmax(0, 1fr) auto;
+  gap: var(--rt-space-2) var(--rt-space-3);
+  align-items: start;
+}
+
+.rt-rules-condition .rt-field {
+  max-width: none;
+}
+
+.rt-rules-lead {
+  padding-top: 0.625rem;
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-rules-values {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: var(--rt-space-2);
+  min-width: 0;
+}
+
+/* A condition on the account a saved rule kept: read, not edited, so it is text where the fields would be. */
+.rt-rules-kept {
+  display: grid;
+  grid-column: 2 / 5;
+  gap: var(--rt-space-1);
+  min-width: 0;
+  padding-top: 0.5rem;
+}
+
+.rt-rules-kept:focus {
+  outline: none;
+}
+
+.rt-rules-kept-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.rt-rules-kept .rt-hint {
+  margin: 0;
+}
+
+.rt-rules-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rt-space-3);
+  min-width: 0;
+  margin: 0;
+  padding: var(--rt-space-3) var(--rt-space-4) var(--rt-space-4);
+  border: 1px solid var(--rt-ink);
+  border-radius: var(--rt-radius);
+}
+
+.rt-rules-group legend {
+  padding: 0 var(--rt-space-2);
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-rules-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--rt-space-3);
+}
+
+.rt-rules-group .rt-button {
+  width: fit-content;
+}
+
+.rt-rules-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rt-space-2);
+}
+
+.rt-rules-scope {
+  display: grid;
+  gap: var(--rt-space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.rt-rules-scope legend {
+  padding: 0;
+  margin-bottom: var(--rt-space-1);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.rt-rules-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rt-space-3);
+  min-width: 0;
+  margin: 0;
+  padding: var(--rt-space-3) 0 0;
+  border: 0;
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-rules-split legend {
+  padding: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.rt-rules-split p {
+  margin: 0;
+}
+
+.rt-rules-split .rt-button {
+  width: fit-content;
+}
+
+.rt-rules-parts {
+  display: grid;
+  gap: var(--rt-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The parts line up under one row of headings: the account, what it takes, its figure (empty for the rest), and the
+   remove button in a column of its own. */
+.rt-rules-parts-head,
+.rt-rules-part {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) 7rem 2rem;
+  gap: var(--rt-space-3);
+}
+
+.rt-rules-parts-head {
+  margin-bottom: calc(var(--rt-space-2) * -1);
+  color: var(--rt-muted);
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+}
+
+.rt-rules-part {
+  align-items: start;
+}
+
+.rt-rules-part .rt-field {
+  max-width: none;
+}
+
+.rt-rules-part .rt-rules-remove {
+  justify-self: end;
+  margin-top: 0.375rem;
+}
+
+.rt-rules-split-example {
+  display: grid;
+  gap: var(--rt-space-2);
+  max-width: 28rem;
+}
+
+.rt-rules-split-table {
+  font-size: 0.875rem;
+}
+
+.rt-rules-narration {
+  display: grid;
+  gap: var(--rt-space-2);
+}
+
+.rt-rules-narration p {
+  margin: 0;
+}
+
+.rt-rules-narration .rt-rules-insert {
+  justify-self: start;
+}
+
+.rt-rules-split-left {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.rt-rules-split-left:empty {
+  display: none;
+}
+
+.rt-rules-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rt-space-3);
+  padding-top: var(--rt-space-4);
+  border-top: var(--rt-rule);
+}
+
+.rt-rules-actions .rt-button[data-variant="danger"] {
+  margin-inline-start: auto;
+}
+
+/* What the check found, under the conditions: only where the check itself sits below the form. */
+.rt-rules-catches {
+  display: none;
+  margin: 0;
+  font-weight: 600;
+}
+
+.rt-rules-editor-aside:focus {
+  outline: none;
+}
+
+/* ---- The live check ------------------------------------------------------------------------- */
+
+.rt-rules-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rt-space-3);
+  min-width: 0;
+}
+
+.rt-rules-preview p {
+  margin: 0;
+}
+
+.rt-rules-preview .rt-field {
+  max-width: 14rem;
+}
+
+.rt-rules-preview-body:empty {
+  display: none;
+}
+
+.rt-rules-preview-result {
+  display: grid;
+  gap: var(--rt-space-3);
+}
+
+.rt-rules-preview-headline {
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+}
+
+.rt-rules-facts {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rt-ink);
+}
+
+.rt-rules-facts li {
+  padding: 0.375rem 0;
+  border-bottom: 1px solid var(--rt-divider);
+  font-size: 0.875rem;
+}
+
+.rt-rules-samples {
+  display: grid;
+  gap: var(--rt-space-1);
+}
+
+.rt-rules-samples h4 {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.rt-rules-samples ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rt-ink);
+}
+
+/* A sample is two paired rows: its description with its amount, then its date and what the rule makes of it in
+   grey. */
+.rt-rules-sample {
+  display: grid;
+  gap: 0.125rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-rules-sample p {
+  margin: 0;
+}
+
+.rt-rules-sample-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--rt-space-3);
+  font-size: 0.875rem;
+}
+
+.rt-rules-sample-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rt-rules-sample-amount {
+  flex: none;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+.rt-rules-sample-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem 0.625rem;
+  color: var(--rt-muted);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.rt-rules-sample-date {
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+/* What the rule makes of it, with the orange mark before it only on one to look at. */
+.rt-rules-sample-becomes {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+/* ---- Try a line ------------------------------------------------------------------------------ */
+
+/* The editor's side is two tabs, what the rule matches and one transaction tried against it; the tab list
+   sits right under the sheet's rule. */
+.rt-rules-editor-aside > .rt-tabs [data-scope="tabs"][data-part="list"] {
+  margin-top: calc(-1 * var(--rt-space-2));
+}
+
+.rt-rules-editor-aside > .rt-tabs [data-scope="tabs"][data-part="content"] {
+  padding-bottom: 0;
+}
+
+.rt-rules-try-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rt-space-3);
+}
+
+.rt-rules-try-body p {
+  margin: 0;
+}
+
+.rt-rules-try-fields {
+  display: grid;
+  gap: var(--rt-space-3);
+}
+
+.rt-rules-try-body .rt-field {
+  max-width: none;
+}
+
+.rt-rules-try-body .rt-button {
+  width: fit-content;
+}
+
+.rt-rules-try-result {
+  display: grid;
+  gap: var(--rt-space-2);
+  overflow-wrap: anywhere;
+}
+
+.rt-rules-try-result:empty {
+  display: none;
+}
+
+.rt-rules-try-result h4 {
+  margin: 0 0 0.125rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.rt-rules-try-result ul {
+  margin: 0;
+  padding-inline-start: 1.125rem;
+  font-size: 0.875rem;
+}
+
+.rt-rules-try-result .rt-rules-legs {
+  list-style: none;
+  padding: 0;
+}
+
+/* ---- The classifier --------------------------------------------------------------------------- */
+
+/* One bar under the rules: the switch, one line on what it has learned, and the one button when it is needed. */
+.rt-rules-classifier {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rt-space-3);
+  padding: 0.875rem clamp(1rem, 2.5vw, 1.25rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
+}
+
+.rt-rules-classifier p {
+  margin: 0;
+}
+
+.rt-rules-classifier-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rt-space-2) var(--rt-space-4);
+}
+
+.rt-rules-classifier-label {
+  font-weight: 600;
+}
+
+.rt-rules-classifier-status {
+  flex: 1 1 16rem;
+  min-width: 0;
+  font-size: 0.875rem;
+  color: var(--rt-muted);
+}
+
+.rt-rules-classifier-note {
+  flex-basis: 100%;
+}
+
+.rt-rules-evaluation {
+  display: grid;
+  gap: var(--rt-space-1);
+}
+
+.rt-rules-evaluation h3,
+.rt-rules-thresholds h3 {
+  margin: 0 0 var(--rt-space-1);
+  font-size: 1.0625rem;
+  letter-spacing: -0.02em;
+}
+
+.rt-rules-quality {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--rt-space-4);
+  margin: var(--rt-space-3) 0;
+  padding: var(--rt-space-3) 0;
+  border-top: 1px solid var(--rt-ink);
+  border-bottom: 6px double var(--rt-ink);
+}
+
+.rt-rules-quality dt {
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-rules-quality dd {
+  margin: 0;
+}
+
+.rt-rules-quality-figure {
+  font-size: clamp(1.75rem, 4vw, 2.5rem);
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.rt-rules-quality-note {
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+}
+
+.rt-rules-details p,
+.rt-rules-details ul {
+  margin: var(--rt-space-2) 0;
+}
+
+.rt-rules-details ul {
+  padding-inline-start: 1.25rem;
+}
+
+.rt-rules-details .rt-table-scroll {
+  margin-top: var(--rt-space-2);
+}
+
+.rt-rules-thresholds {
+  display: grid;
+  justify-items: start;
+  gap: var(--rt-space-3);
+  padding-top: var(--rt-space-3);
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-rules-threshold-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--rt-space-4);
+  width: 100%;
+}
+
+.rt-rules-threshold-fields .rt-field {
+  max-width: none;
+}
+
+/* ---- History ---------------------------------------------------------------------------------- */
+
+.rt-rules-history {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rt-space-3);
+  padding-top: var(--rt-space-4);
+  border-top: var(--rt-rule);
+}
+
+.rt-rules-history p {
+  margin: 0;
+}
+
+/* The history is an activity feed, as an entry's is: a sentence for each change, the note under it, the time in
+   grey, and a small square marker for each on one continuous pale line. */
+.rt-rules-history-feed {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+
+.rt-rules-history-feed > li {
+  position: relative;
+  display: grid;
+  gap: 0.125rem;
+  padding: 0 0 1rem 1.25rem;
+}
+
+.rt-rules-history-feed > li:last-child {
+  padding-bottom: 0;
+}
+
+.rt-rules-history-feed > li::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0.4375rem;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  background: var(--rt-muted);
+}
+
+.rt-rules-history-feed > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: calc(0.21875rem - 0.5px);
+  top: 0.875rem;
+  bottom: -0.4375rem;
+  width: 1px;
+  background: var(--rt-divider);
+}
+
+.rt-rules-history-what,
+.rt-rules-history-note {
+  color: var(--rt-text);
+  overflow-wrap: anywhere;
+}
+
+.rt-rules-history-note {
+  font-size: 0.8125rem;
+}
+
+.rt-rules-history-when {
+  color: var(--rt-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Notices and states inside the lane's pages ---------------------------------------------- */
+
+.rt-rules-page .rt-notice p,
+.rt-rules-form .rt-notice p {
+  margin: 0 0 var(--rt-space-3);
+}
+
+.rt-rules-page .rt-notice p:last-child,
+.rt-rules-form .rt-notice p:last-child {
+  margin-bottom: 0;
+}
+
+/* A rule that is off is quieter, and still readable: the word "Off" says it, not the shade. */
+.rt-rules-table tr[data-enabled="false"] td,
+.rt-rules-table tr[data-enabled="false"] .rt-rules-name small {
+  color: var(--rt-muted);
+}
+
+/* ---- Narrow screens --------------------------------------------------------------------------- */
+
+@media (max-width: 960px) {
+  .rt-rules-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rt-rules-editor-aside {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .rt-rules-catches {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--rt-space-2);
+  }
+
+  /* Save and Cancel stay at the foot of the screen while a long rule is written. */
+  .rt-rules-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    padding: var(--rt-space-3) 0;
+    background: var(--rt-desk, var(--rt-paper));
+  }
+
+  .rt-rules-quality {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* On a wide screen what a rule suggests has its own column, and the match count its heading. */
+.rt-rules-then-inline,
+.rt-rules-count-word {
+  display: none;
+}
+
+@media (max-width: 800px) {
+  /* On a phone each rule is two paired rows: its name with its match count and its switch, then one grey line
+     (when it applies, an arrow, what it suggests) with the two move buttons side by side at the end. Who made it,
+     its note and its accounts are on the rule's page. The column heads mean nothing on these rows, so they are
+     kept for a screen reader only, and so is the rule's place in the order. */
+  .rt-rules-table,
+  .rt-rules-table tbody {
+    display: block;
+    min-width: 0;
+  }
+
+  .rt-rules-table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .rt-rules-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "name used state"
+      "when when order";
+    align-items: center;
+    gap: 0.125rem 0.5rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--rt-divider);
+  }
+
+  .rt-rules-table tbody th,
+  .rt-rules-table tbody td {
+    display: block;
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    border: 0;
+  }
+
+  .rt-rules-table .rt-rules-order {
+    grid-area: order;
+    display: flex;
+    align-items: center;
+    width: auto;
+  }
+
+  .rt-rules-table .rt-rules-position {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .rt-rules-table .rt-rules-name {
+    grid-area: name;
+  }
+
+  .rt-rules-table .rt-rules-name small {
+    display: none;
+  }
+
+  .rt-rules-table .rt-rules-state {
+    grid-area: state;
+    justify-self: end;
+  }
+
+  .rt-rules-table .rt-rules-when {
+    grid-area: when;
+    color: var(--rt-muted);
+    font-size: 0.8125rem;
+  }
+
+  .rt-rules-table .rt-rules-when small {
+    display: none;
+  }
+
+  .rt-rules-then-inline,
+  .rt-rules-count-word {
+    display: inline;
+  }
+
+  .rt-rules-table .rt-rules-then {
+    display: none;
+  }
+
+  .rt-rules-table .rt-rules-used {
+    grid-area: used;
+    justify-self: end;
+    min-width: 0;
+    font-size: 0.8125rem;
+  }
+
+  /* A large count goes onto two lines rather than take the name's room. */
+  .rt-rules-table .rt-rules-used .rt-button {
+    max-width: 5.5rem;
+    margin-inline-end: 0;
+    padding-inline: 0.375rem;
+    color: var(--rt-muted);
+    font-size: 0.75rem;
+    line-height: 1.3;
+    text-align: end;
+    white-space: normal;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    column-gap: 0.25em;
+  }
+
+  .rt-rules-table .rt-rules-order,
+  .rt-rules-table .rt-rules-state {
+    justify-self: end;
+  }
+
+  /* The count and the switch stay on the name's line when problems are listed under the name. */
+  .rt-rules-table .rt-rules-used,
+  .rt-rules-table .rt-rules-state {
+    align-self: start;
+  }
+
+  .rt-rules-table .rt-rules-move {
+    gap: 0;
+  }
+
+  /* A condition on a phone: what it looks at across the line with the remove button at the end, then how it
+     compares and the value beside it, the value the wider of the two, so neither is cut short. */
+  .rt-rules-condition {
+    grid-template-columns: minmax(0, 9fr) minmax(0, 11fr) auto;
+    grid-template-areas:
+      "lead lead lead"
+      "field field remove"
+      "op value value";
+  }
+
+  .rt-rules-condition > :nth-child(2) {
+    grid-area: field;
+  }
+
+  .rt-rules-condition > :nth-child(3) {
+    grid-area: op;
+  }
+
+  .rt-rules-condition .rt-rules-lead {
+    grid-area: lead;
+    padding-top: 0;
+  }
+
+  .rt-rules-condition .rt-rules-values {
+    grid-area: value;
+  }
+
+  .rt-rules-condition .rt-rules-remove {
+    grid-area: remove;
+    align-self: center;
+  }
+
+  /* An account a saved rule kept is text across the line, with its remove button. */
+  .rt-rules-condition[data-kept] {
+    grid-template-areas:
+      "lead lead lead"
+      "kept kept remove";
+  }
+
+  .rt-rules-condition .rt-rules-kept {
+    grid-area: kept;
+    padding-top: 0;
+  }
+
+  /* A part on a phone: its account across the line with the remove button at the end, then what it takes and
+     its figure under it. The headings would not sit over these, so the fields' own names are read instead. */
+  .rt-rules-parts-head {
+    display: none;
+  }
+
+  .rt-rules-part {
+    grid-template-columns: minmax(0, 1fr) 6rem 2rem;
+    grid-template-areas:
+      "account account remove"
+      "kind value value";
+    gap: var(--rt-space-2);
+    padding-bottom: var(--rt-space-3);
+    border-bottom: 1px solid var(--rt-divider);
+  }
+
+  .rt-rules-part > :nth-child(1) {
+    grid-area: account;
+  }
+
+  .rt-rules-part > :nth-child(2) {
+    grid-area: kind;
+  }
+
+  .rt-rules-part > :nth-child(3) {
+    grid-area: value;
+  }
+
+  .rt-rules-part .rt-rules-remove {
+    grid-area: remove;
+    align-self: center;
+    margin-top: 0;
+  }
+
+  .rt-rules-group {
+    padding-inline: var(--rt-space-3);
+  }
+}
+
+@media (forced-colors: active) {
+  .rt-rules-group,
+  .rt-rules-section {
+    border-color: CanvasText;
+  }
+}
+
+/* What a test found, in one sentence, with the orange mark before it only when there is something to fix. */
+.rt-rules-try-outcome {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+
+.rt-rules-try-outcome .rt-tone-marker {
+  align-self: center;
+}

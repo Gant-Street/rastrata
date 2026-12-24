@@ -1,0 +1,95 @@
+import type { PluginCatalogEntry } from "@rastrata/ui";
+
+/** Verified built-in plugin catalog rendered immediately (<100 ms) in Settings -> Plugins.
+ * Only plugins dogfooded against real provider APIs appear here as official connectors. */
+export const OFFICIAL_PLUGIN_CATALOG: readonly PluginCatalogEntry[] = [
+  {
+    id: "stripe",
+    version: "1.1.0",
+    name: "Stripe",
+    description:
+      "Brings in each Stripe payout with its sales, fees, refunds and tax, and matches it to the bank deposit.",
+    tier: "official",
+    manifest: {
+      id: "stripe",
+      version: "1.1.0",
+      name: "Stripe",
+      description:
+        "Brings in each Stripe payout with its sales, fees, refunds and tax, and matches it to the bank deposit.",
+      domains: ["api.stripe.com"],
+      authKind: "api_key",
+      authLabel: "Stripe restricted read-only key",
+      authEnvVar: "RASTRATA_PLUGIN_STRIPE_KEY",
+      roles: [
+        {
+          key: "payouts.in-transit",
+          label: "Payouts on the way",
+          kind: "asset",
+          required: true,
+          defaultRoleKey: "payouts.in-transit",
+        },
+        {
+          key: "revenue.sales",
+          label: "Sales",
+          kind: "income",
+          required: true,
+          defaultRoleKey: "revenue.sales",
+        },
+        {
+          key: "tax.sales",
+          label: "Sales tax payable",
+          kind: "liability",
+          required: true,
+          defaultRoleKey: "tax.sales",
+        },
+        {
+          key: "refunds",
+          label: "Refunds",
+          kind: "income",
+          required: true,
+          defaultRoleKey: "refunds",
+        },
+        {
+          key: "chargebacks",
+          label: "Chargebacks and disputes",
+          kind: "expense",
+          required: true,
+          defaultRoleKey: "chargebacks",
+        },
+        {
+          key: "stripe.fees",
+          label: "Stripe fees",
+          kind: "expense",
+          required: true,
+          defaultRoleKey: "stripe.fees",
+        },
+        {
+          key: "stripe.adjustments",
+          label: "Other Stripe adjustments",
+          kind: "expense",
+          required: false,
+          defaultRoleKey: "stripe.adjustments",
+        },
+      ],
+      clearing: { role: "payouts.in-transit", windowDays: 7 },
+    },
+  },
+  {
+    id: "ramp",
+    version: "1.0.0",
+    name: "Ramp",
+    description: "Brings in your Ramp card spending with memos and receipts.",
+    tier: "official",
+    manifest: {
+      id: "ramp",
+      version: "1.0.0",
+      name: "Ramp",
+      description: "Brings in your Ramp card spending with memos and receipts.",
+      domains: ["api.ramp.com"],
+      authKind: "api_key",
+      authLabel: "Ramp API credentials (client_id:client_secret or OAuth access token)",
+      authEnvVar: "RASTRATA_PLUGIN_RAMP_KEY",
+      roles: [],
+    },
+  },
+];

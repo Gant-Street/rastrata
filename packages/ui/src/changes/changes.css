@@ -1,0 +1,417 @@
+/* Activity (Changes): one unified Swiss-ledger sheet holding filters, actor quick-filters,
+   day-grouped rows, and pagination. Uses only base.css tokens; zero one-off colors. */
+
+.rt-changes,
+.rt-changes-body {
+  display: grid;
+  gap: var(--rt-space-4);
+  min-width: 0;
+}
+
+/* ---- Unified sheet --------------------------------------------------------------------------- */
+
+.rt-changes-sheet {
+  display: grid;
+  min-width: 0;
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
+}
+
+.rt-changes-skeleton {
+  padding: clamp(1rem, 2.5vw, 1.375rem);
+}
+
+.rt-changes-empty {
+  padding: clamp(1.25rem, 3vw, 2rem) clamp(1rem, 2.5vw, 1.375rem);
+}
+
+/* ---- Filter toolbar (inside top of sheet) ---------------------------------------------------- */
+
+.rt-changes-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.35fr);
+  gap: var(--rt-space-3);
+  align-items: end;
+  min-width: 0;
+  padding: 0.875rem clamp(1rem, 2.5vw, 1.375rem);
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-changes-filters > * {
+  min-width: 0;
+}
+
+/* Range, Actor and Type sit in the row as its first three cells; on a phone they move into a sheet. */
+.rt-changes-filter-selects {
+  display: contents;
+}
+
+.rt-changes-filter-toggle {
+  display: none;
+}
+
+@media (max-width: 56rem) {
+  .rt-changes-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* A phone shows the list first: Search, and one Filters button beside it. */
+@media (max-width: 40rem) {
+  .rt-changes-filters {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .rt-changes-filter-selects {
+    display: none;
+  }
+
+  .rt-changes-filter-toggle {
+    display: block;
+  }
+}
+
+/* ---- Summary & clickable actor filter strip -------------------------------------------------- */
+
+.rt-changes-summary {
+  display: grid;
+  gap: var(--rt-space-2);
+  padding: 0.6875rem clamp(1rem, 2.5vw, 1.375rem);
+  border-bottom: 1px solid var(--rt-divider);
+  min-width: 0;
+}
+
+.rt-changes-summary-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rt-space-2) var(--rt-space-4);
+  min-width: 0;
+}
+
+.rt-changes-headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  min-width: 0;
+}
+
+.rt-changes-count {
+  font-size: 0.875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--rt-ink);
+}
+
+.rt-changes-since,
+.rt-changes-lastlook {
+  margin: 0;
+  color: var(--rt-muted);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.rt-changes-makers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rt-changes-maker {
+  appearance: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.375rem;
+  padding: 0.1875rem 0.5625rem;
+  background: var(--rt-well);
+  color: var(--rt-ink);
+  border: 1px solid var(--rt-border);
+  border-radius: var(--rt-radius-sm);
+  font: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.rt-changes-maker:hover {
+  border-color: var(--rt-ink);
+}
+
+.rt-changes-maker:focus-visible {
+  outline: 2px solid var(--rt-focus);
+  outline-offset: 2px;
+}
+
+.rt-changes-maker[data-active] {
+  background: var(--rt-ink);
+  border-color: var(--rt-ink);
+  color: var(--rt-paper);
+}
+
+.rt-changes-maker-role {
+  color: var(--rt-muted);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.rt-changes-maker[data-active] .rt-changes-maker-role {
+  color: inherit;
+  opacity: 0.78;
+}
+
+.rt-changes-maker-count {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Review status / inline notice ----------------------------------------------------------- */
+
+.rt-changes-look {
+  display: grid;
+  gap: var(--rt-space-2);
+  justify-items: start;
+  padding: var(--rt-space-3) 0;
+  border-top: 1px solid var(--rt-divider);
+  border-bottom: 1px solid var(--rt-divider);
+  min-width: 0;
+}
+
+.rt-changes-look-inline {
+  display: grid;
+  gap: var(--rt-space-2);
+  justify-items: start;
+  padding-top: var(--rt-space-2);
+  border-top: 1px solid var(--rt-divider);
+  min-width: 0;
+}
+
+.rt-changes-why-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rt-space-2) var(--rt-space-3);
+}
+
+.rt-changes-look .rt-description,
+.rt-changes-look-inline .rt-description {
+  margin: 0;
+  max-width: 46rem;
+  font-size: 0.875rem;
+}
+
+.rt-changes-look .rt-notice,
+.rt-changes-look-inline .rt-notice {
+  max-width: 46rem;
+}
+
+/* ---- Day-grouped stream (flat inside single sheet) ------------------------------------------- */
+
+.rt-changes-days {
+  display: grid;
+  min-width: 0;
+}
+
+.rt-changes-day {
+  display: grid;
+  min-width: 0;
+}
+
+.rt-changes-day-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.625rem;
+  margin: 0;
+  /* A plain heading over the day, as the registers have it: no band behind it. */
+  padding: 1rem clamp(1rem, 2.5vw, 1.375rem) 0.25rem;
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-changes-day + .rt-changes-day .rt-changes-day-head {
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-changes-day-date {
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* Each day's changes are a feed, newest first: a sentence for each change with the amount at its end for an entry,
+   when and how in grey under it, and a small square on a thin line down the side joining one to the next. The same
+   at every width, so nothing is restacked on a phone. */
+.rt-changes-rows {
+  margin: 0;
+  padding: 0.875rem clamp(1rem, 2.5vw, 1.375rem) 1rem;
+  list-style: none;
+}
+
+.rt-change {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.125rem var(--rt-space-4);
+  padding: 0 0 1rem 1.25rem;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.rt-change:last-child {
+  padding-bottom: 0;
+}
+
+.rt-change::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0.4375rem;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  background: var(--rt-muted);
+}
+
+.rt-change:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: calc(0.21875rem - 0.5px);
+  top: 0.875rem;
+  bottom: -0.4375rem;
+  width: 1px;
+  background: var(--rt-divider);
+}
+
+/* A reversal, a voided reconciliation, access taken away, a period reopened or an account closed. */
+.rt-change[data-tone="undo"]::before {
+  background: var(--rt-error);
+}
+
+.rt-change-what {
+  grid-column: 1;
+  justify-self: start;
+  max-width: 100%;
+  margin: 0;
+  color: var(--rt-ink);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.rt-change:not([data-entry]) .rt-change-what {
+  grid-column: 1 / -1;
+}
+
+/* The sentence opens what it is about: ink, and blue and underlined under the pointer or the keyboard, as a row's
+   name that is a link. */
+.rt-theme .rt-change .rt-change-link {
+  color: var(--rt-ink);
+  text-decoration: none;
+}
+
+.rt-theme .rt-change .rt-change-link:is(:hover, :focus-visible) {
+  color: var(--rt-accent-hover);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+.rt-change .rt-change-button {
+  padding: 0;
+  margin: 0;
+  line-height: inherit;
+  font-feature-settings: normal;
+  font-variant-numeric: normal;
+}
+
+.rt-change-name {
+  color: inherit;
+}
+
+.rt-change-amount {
+  grid-column: 2;
+  grid-row: 1;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--rt-ink);
+  white-space: nowrap;
+}
+
+/* The facts under a change, each apart from the next by space alone: when, the entry's number, how, the accounts. */
+.rt-change-when {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.75rem;
+  margin: 0;
+  color: var(--rt-muted);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.rt-change-num {
+  white-space: nowrap;
+}
+
+/* The Agent tag after an agent's name, where a maker is named outside the feed (an entry's history). */
+.rt-change-role-tag {
+  color: var(--rt-muted);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* ---- Notes & warnings ------------------------------------------------------------------------ */
+
+.rt-changes-notes {
+  display: grid;
+  gap: var(--rt-space-2);
+  min-width: 0;
+}
+
+.rt-changes-notes .rt-description {
+  margin: 0;
+  max-width: 46rem;
+  font-size: 0.875rem;
+}
+
+.rt-changes-notcovered,
+.rt-changes-unread {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  list-style: disc;
+}
+
+/* ---- Integrated pager footer ----------------------------------------------------------------- */
+
+.rt-changes-pages {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.625rem clamp(1rem, 2.5vw, 1.375rem);
+  border-top: 1px solid var(--rt-divider);
+}
+
+@media (forced-colors: active) {
+  .rt-changes-maker {
+    border-color: CanvasText;
+  }
+}

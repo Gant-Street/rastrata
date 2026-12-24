@@ -1,0 +1,141 @@
+/* Styles for the bankfeed lane's components. Tokens from base.css only; no one-off colors. The banks themselves are
+   Banks and cards' blocks (banks/banks.css), so the page a person runs themselves looks like the hosted one. */
+
+.rt-bankfeed-page {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 66rem;
+}
+
+/* The page's own gap sits between the header and the first block; the header's margin as well would push the
+   blocks down. */
+.rt-bankfeed-page > .rt-page-header {
+  margin-bottom: 0;
+}
+
+.rt-bankfeed-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* ---- Before connecting: one sentence, the token, one button ------------------------------------------------ */
+
+.rt-bankfeed-connect {
+  max-width: 44rem;
+}
+
+.rt-bankfeed-token {
+  display: grid;
+  justify-items: start;
+  gap: 1.25rem;
+  width: 100%;
+  max-width: 28rem;
+}
+
+.rt-bankfeed-token > .rt-field {
+  width: 100%;
+}
+
+/* ---- The banks --------------------------------------------------------------------------------------------- */
+
+.rt-bankfeed-banks {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.rt-bankfeed-change {
+  display: grid;
+  gap: 1rem;
+}
+
+/* ---- What needs you, and the latest sync ------------------------------------------------------------------- */
+
+.rt-bankfeed-attention {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rt-bankfeed-sync {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.rt-bankfeed-sync:empty {
+  display: none;
+}
+
+.rt-bankfeed-sync .rt-notice > div {
+  display: grid;
+  justify-items: start;
+  gap: 0.625rem;
+}
+
+.rt-bankfeed-sync .rt-notice p {
+  margin: 0;
+}
+
+.rt-bankfeed-progress {
+  margin: 0;
+  color: var(--rt-muted);
+  font-size: 0.875rem;
+}
+
+.rt-bankfeed-history .rt-table tbody th {
+  white-space: nowrap;
+}
+
+/* ---- Daily sync: one row ----------------------------------------------------------------------------------- */
+
+.rt-bankfeed-daily {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem clamp(1rem, 2vw, 1.25rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
+}
+
+.rt-bankfeed-daily-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  min-height: 2.25rem;
+}
+
+.rt-bankfeed-daily-at {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rt-bankfeed-daily-at label {
+  color: var(--rt-muted);
+}
+
+.rt-bankfeed-daily-at .rt-input {
+  width: 8rem;
+}
+
+.rt-bankfeed-daily .rt-hint,
+.rt-bankfeed-saved {
+  margin: 0;
+}
+
+.rt-bankfeed-saved {
+  color: var(--rt-muted);
+  font-size: 0.875rem;
+}
+
+/* Stories only: the desk the page's sheets sit on. */
+.rt-bankfeed-story {
+  padding: var(--rt-space-4);
+  background: var(--rt-desk);
+  color: var(--rt-text);
+}

@@ -1,0 +1,11 @@
+Merchant Name,Ramp Category,Merchant City,Merchant State,Merchant Country,Transaction Date,Amount,Original Currency Amount,Original Currency Code,Conversion Rate,User,Ramp Department,Ramp Location,Card Display Name
+ADOBE *CREATIVE CLOUD,SaaS / Software,Denver,CO,USA,01/03/26,49.00,49.00,USD,1.0,Owner,,,Business Card
+DELTA AIR LINES ATLANTA GA,SaaS / Software,Denver,CO,USA,01/07/26,129.52,129.52,USD,1.0,Owner,,,Business Card
+UBER *TRIP HELP.UBER.COM,SaaS / Software,Denver,CO,USA,01/11/26,23.45,23.45,USD,1.0,Owner,,,Business Card
+WEWORK 123 SAN FRANCISCO CA,SaaS / Software,Denver,CO,USA,01/19/26,310.00,310.00,USD,1.0,Owner,,,Business Card
+AUTOMATIC PAYMENT - THANK YOU,SaaS / Software,Denver,CO,USA,01/25/26,-500.00,-500.00,USD,1.0,Owner,,,Business Card
+UBER *TRIP HELP.UBER.COM,SaaS / Software,Denver,CO,USA,01/29/26,-23.45,-23.45,USD,1.0,Owner,,,Business Card
+ADOBE *CREATIVE CLOUD,SaaS / Software,Denver,CO,USA,02/04/26,49.00,49.00,USD,1.0,Owner,,,Business Card
+APPLE STORE R123 SAN FRANCISCO CA,SaaS / Software,Denver,CO,USA,02/12/26,1000.00,1000.00,USD,1.0,Owner,,,Business Card
+PURCHASE INTEREST CHARGE,SaaS / Software,Denver,CO,USA,02/18/26,18.42,18.42,USD,1.0,Owner,,,Business Card
+AUTOMATIC PAYMENT - THANK YOU,SaaS / Software,Denver,CO,USA,02/25/26,-700.00,-700.00,USD,1.0,Owner,,,Business Card

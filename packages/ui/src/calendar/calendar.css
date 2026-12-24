@@ -1,0 +1,517 @@
+/* Styles for the calendar lane's components. Tokens from base.css only; no one-off colors. Structure
+   comes from rules and space: a heavy rule above a section, hairlines between rows, a double rule
+   under the figures. Orange is for "needs a human": a review, a close that no longer matches. */
+
+.rt-cal-label {
+  margin: 0 0 var(--rt-space-1);
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-cal-note {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+}
+
+.rt-cal-lead {
+  max-width: 42rem;
+  color: var(--rt-muted);
+}
+
+.rt-cal-form {
+  display: grid;
+  gap: var(--rt-space-3);
+}
+
+.rt-cal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rt-space-3);
+}
+
+.rt-cal-actions > .rt-hint {
+  flex: 1 1 16rem;
+  margin: 0;
+}
+
+/* The buttons of a notice that says what became of the year-end stand clear of its sentence. */
+.rt-cal-notice-actions {
+  margin-top: var(--rt-space-4);
+}
+
+/* ---- The screen ----------------------------------------------------------------------------------- */
+
+.rt-cal-page {
+  display: grid;
+  gap: var(--rt-space-4);
+}
+
+.rt-cal-page > h1,
+.rt-cal-page > p {
+  margin: 0;
+}
+
+.rt-cal-message {
+  padding: var(--rt-space-3) var(--rt-space-4);
+  border-top: 2px solid var(--rt-ink);
+  background: var(--rt-surface-subtle);
+  font-weight: 600;
+}
+
+.rt-cal-message:focus {
+  outline: none;
+}
+
+/* ---- Calendar and year --------------------------------------------------------------------------- */
+
+.rt-cal-summary,
+.rt-cal-year {
+  display: grid;
+  gap: var(--rt-space-2);
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
+}
+
+.rt-cal-summary h2,
+.rt-cal-year h2 {
+  margin: 0;
+}
+
+.rt-cal-summary p,
+.rt-cal-year p {
+  margin: 0;
+}
+
+/* Each option names its year, its dates and how far along it is, so the box is wider than a field. */
+.rt-cal-picker .rt-field {
+  max-width: min(100%, 38rem);
+}
+
+.rt-cal-extend,
+.rt-cal-year-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rt-space-3);
+}
+
+.rt-cal-year-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rt-space-3);
+}
+
+.rt-cal-year-dates {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* ---- Tables --------------------------------------------------------------------------------------- */
+
+.rt-cal-table {
+  min-width: 36rem;
+}
+
+.rt-cal-table th[scope="row"] {
+  font-weight: 700;
+}
+
+.rt-cal-closing {
+  max-width: 26rem;
+}
+
+.rt-cal-closing > * + * {
+  margin-inline-start: var(--rt-space-3);
+}
+
+.rt-cal-action {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.rt-cal-plan td:nth-child(2) {
+  white-space: nowrap;
+}
+
+.rt-cal-plan tr[data-keep] {
+  color: var(--rt-muted);
+}
+
+/* A period's dates under its name: regular weight, in grey. */
+.rt-cal-plan th small {
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--rt-muted);
+}
+
+/* ---- Review and the guided flow ------------------------------------------------------------------ */
+
+/* Reviewing a change is the moment a person decides, so it is marked as one. */
+.rt-cal-review {
+  display: grid;
+  gap: var(--rt-space-3);
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: 2px solid var(--rt-tone-attention);
+  box-shadow: var(--rt-shadow-sheet);
+}
+
+.rt-cal-review h2,
+.rt-cal-review h3 {
+  margin: 0;
+}
+
+.rt-cal-review p {
+  margin: 0;
+}
+
+.rt-cal-review h2:focus,
+.rt-cal-flow h2:focus,
+.rt-cal-flow h3:focus {
+  outline: none;
+}
+
+.rt-cal-flow {
+  display: grid;
+  gap: var(--rt-space-4);
+  max-width: 62rem;
+}
+
+.rt-cal-flow h2 {
+  margin: 0;
+  font-size: clamp(1.75rem, 3.4vw, 2.5rem);
+}
+
+.rt-cal-flow p {
+  margin: 0;
+}
+
+.rt-cal-step {
+  display: grid;
+  gap: var(--rt-space-3);
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
+}
+
+.rt-cal-step.rt-cal-review {
+  border-top: 2px solid var(--rt-tone-attention);
+}
+
+.rt-cal-step h3 {
+  margin: 0;
+}
+
+/* ---- Checklist ------------------------------------------------------------------------------------ */
+
+.rt-cal-checklist {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rt-ink);
+}
+
+/* A check is its title with a narrow mark beside it, the detail in grey under the title, and at the right the one
+   button of a check that needs attention. */
+.rt-cal-checklist > li {
+  display: grid;
+  grid-template-columns: 0.875rem minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--rt-space-1) var(--rt-space-3);
+  padding: var(--rt-space-3) 0;
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-cal-check-mark {
+  display: flex;
+  padding-top: 0.3125rem;
+}
+
+.rt-cal-checklist > li > .rt-button {
+  white-space: nowrap;
+}
+
+.rt-cal-check-body {
+  display: grid;
+  gap: var(--rt-space-1);
+  min-width: 0;
+}
+
+.rt-cal-check-body p {
+  margin: 0;
+}
+
+.rt-cal-check-label {
+  font-weight: 700;
+}
+
+.rt-cal-check-detail {
+  color: var(--rt-muted);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+/* ---- Figures -------------------------------------------------------------------------------------- */
+
+.rt-cal-statements {
+  display: grid;
+  gap: var(--rt-space-2);
+  padding-top: var(--rt-space-3);
+}
+
+.rt-cal-statements h3,
+.rt-cal-statements p {
+  margin: 0;
+}
+
+.rt-cal-figures {
+  display: grid;
+  max-width: 34rem;
+  margin: 0;
+  font-variant-numeric: tabular-nums lining-nums;
+  border-top: 1px solid var(--rt-ink);
+}
+
+.rt-cal-figures > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--rt-space-4);
+  padding: var(--rt-space-2) 0;
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-cal-figures > div:nth-child(3) {
+  border-bottom: 3px double var(--rt-ink);
+  font-weight: 700;
+}
+
+.rt-cal-figures dt,
+.rt-cal-figures dd {
+  margin: 0;
+}
+
+.rt-cal-figures dd {
+  text-align: end;
+  white-space: nowrap;
+}
+
+/* ---- History -------------------------------------------------------------------------------------- */
+
+.rt-cal-history {
+  margin-top: var(--rt-space-6);
+}
+
+.rt-cal-history-title {
+  margin: 0 0 var(--rt-space-2);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* A feed, newest first, as an entry's history is: a short sentence for each change with when it happened in grey
+   under it, then its reason in grey; a small square on a thin line down the side joins one change to the next. The
+   same at every width. */
+.rt-cal-feed {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+
+.rt-cal-feed > li {
+  position: relative;
+  display: grid;
+  gap: 0.125rem;
+  padding: 0 0 1rem 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.rt-cal-feed > li:last-child {
+  padding-bottom: 0;
+}
+
+.rt-cal-feed > li::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0.4375rem;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  background: var(--rt-muted);
+}
+
+.rt-cal-feed > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: calc(0.21875rem - 0.5px);
+  top: 0.875rem;
+  bottom: -0.4375rem;
+  width: 1px;
+  background: var(--rt-divider);
+}
+
+.rt-cal-feed-what {
+  color: var(--rt-text);
+}
+
+.rt-cal-feed-when {
+  color: var(--rt-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.rt-cal-feed-more {
+  color: var(--rt-muted);
+}
+
+.rt-cal-history-list > .rt-button {
+  margin-top: var(--rt-space-3);
+}
+
+/* ---- In a posting flow ---------------------------------------------------------------------------- */
+
+/* ---- Smaller parts of a table cell -------------------------------------------------------------- */
+/* Last, so the more specific selectors come after the plainer ones that share an element. */
+
+.rt-cal-table td small,
+.rt-cal-table th small {
+  display: block;
+}
+
+.rt-cal-notes {
+  margin: 0;
+  padding-inline-start: 1.125rem;
+  font-size: 0.8125rem;
+}
+
+.rt-cal-notes li + li {
+  margin-top: var(--rt-space-1);
+}
+
+/* A row's notes open from its count: the count is a quiet button that keeps the row one line tall. */
+.rt-cal-plan td .rt-button {
+  margin-inline-start: -0.5rem;
+  white-space: nowrap;
+}
+
+.rt-cal-notes-pop {
+  max-width: min(26rem, calc(100vw - 2rem));
+}
+
+/* ---- Narrow screens ------------------------------------------------------------------------------- */
+
+@media (max-width: 640px) {
+  /* On a phone a period of the year-end is two rows that pair up: its name with what happens to it, and its dates
+     in grey with its notes. Nothing has to be scrolled sideways. */
+  .rt-cal-scroll {
+    overflow-x: visible;
+  }
+
+  .rt-cal-table {
+    min-width: 0;
+  }
+
+  .rt-cal-table,
+  .rt-cal-table tbody,
+  .rt-cal-table tbody tr,
+  .rt-cal-table tbody th,
+  .rt-cal-table tbody td {
+    display: block;
+  }
+
+  .rt-cal-table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .rt-cal-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "period what"
+      "period notes";
+    column-gap: var(--rt-space-3);
+    align-items: start;
+    padding: var(--rt-space-3) 0;
+    border-bottom: 1px solid var(--rt-divider);
+  }
+
+  .rt-cal-table tbody th,
+  .rt-cal-table tbody td {
+    padding: 0;
+    border: 0;
+  }
+
+  .rt-cal-plan .rt-cal-plan-period {
+    grid-area: period;
+  }
+
+  .rt-cal-plan .rt-cal-plan-what {
+    grid-area: what;
+    text-align: end;
+  }
+
+  .rt-cal-plan .rt-cal-plan-notes {
+    grid-area: notes;
+    align-self: end;
+    justify-self: end;
+  }
+
+  .rt-cal-plan td .rt-button {
+    margin-inline: 0;
+  }
+
+  .rt-cal-action {
+    padding-top: var(--rt-space-2);
+    text-align: start;
+    white-space: normal;
+  }
+
+  /* Two buttons side by side are the same height, even when one name takes two lines. */
+  .rt-cal-actions {
+    align-items: stretch;
+  }
+
+  .rt-cal-actions > .rt-button {
+    text-align: center;
+  }
+
+  .rt-cal-checklist > li {
+    grid-template-columns: 0.875rem minmax(0, 1fr);
+  }
+
+  .rt-cal-checklist > li > .rt-button {
+    grid-column: 2;
+    justify-self: start;
+    margin-top: var(--rt-space-1);
+  }
+
+  .rt-cal-closing {
+    max-width: none;
+  }
+
+  .rt-cal-closing > * + * {
+    display: block;
+    margin-inline-start: 0;
+  }
+
+  .rt-cal-figures > div {
+    flex-wrap: wrap;
+  }
+}

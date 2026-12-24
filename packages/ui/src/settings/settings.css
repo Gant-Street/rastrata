@@ -1,0 +1,497 @@
+/* ==========================================================================
+   The shell's Settings screens: facts as ruled rows, connections as columns under a heavy rule, the
+   steps of a move as a numbered list. Rules, not boxes; nothing here is orange, because nothing is
+   waiting for a person.
+   ========================================================================== */
+
+.rt-settings-block {
+  margin: 0 0 1.5rem;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
+}
+
+.rt-settings-block[data-tone="danger"] {
+  border-top-color: var(--rt-tone-problem);
+}
+
+.rt-settings-block > h2 {
+  margin: 0 0 0.75rem;
+}
+
+.rt-settings-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.375rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.rt-settings-label {
+  margin: 0;
+  color: var(--rt-muted);
+  font: 600 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+}
+
+.rt-settings-block[data-tone="danger"] .rt-settings-label {
+  color: var(--rt-tone-problem);
+}
+
+.rt-settings-sub {
+  margin: -0.5rem 0 1rem;
+  color: var(--rt-muted);
+  font-size: 0.875rem;
+}
+
+.rt-settings-head .rt-settings-sub {
+  margin: 0;
+}
+
+/* A block's note sits under its label, by the fields it is about, not at the far end of the row. */
+.rt-settings-head--stacked {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 0.25rem;
+}
+
+.rt-settings-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-settings-foot-meta {
+  min-width: 0;
+  color: var(--rt-muted);
+  font-size: 0.8125rem;
+}
+
+.rt-settings-foot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-inline-start: auto;
+}
+
+/* A part of a card's form under the part above it: a hairline, then its own small heading (the legal details
+   under the business name). A fieldset, so assistive technology hears the group; it draws as a plain block. */
+.rt-settings-part {
+  min-width: 0;
+  margin: 1.25rem 0 0;
+  padding: 1.25rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--rt-divider);
+}
+
+/* Horizontal card row: title/copy on left, primary/danger action right-aligned (Vercel / Midday / GitHub). */
+.rt-settings-row-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+}
+
+.rt-settings-row-copy {
+  min-width: 0;
+  flex: 1 1 18rem;
+}
+
+.rt-settings-row-title {
+  margin: 0 0 0.25rem;
+  color: var(--rt-ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.rt-settings-row-copy p {
+  margin: 0;
+  color: var(--rt-muted);
+  font-size: 0.875rem;
+}
+
+.rt-settings-row-cta {
+  flex: none;
+}
+
+/* Ledger table for Settings lists (Members, Pending invitations), matching AgentConnectedList. */
+.rt-settings-table {
+  width: 100%;
+  border-collapse: collapse;
+  border-top: 1px solid var(--rt-divider);
+}
+
+.rt-settings-table thead th {
+  padding: 0.625rem 0.75rem 0.625rem 0;
+  border-bottom: 1px solid var(--rt-divider);
+  color: var(--rt-muted);
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  text-align: start;
+  font-weight: 500;
+}
+
+.rt-settings-table thead th.rt-settings-col-action {
+  width: 1%;
+  padding-inline-end: 0;
+  text-align: end;
+}
+
+.rt-settings-table tbody td {
+  padding: 0.75rem 0.75rem 0.75rem 0;
+  border-bottom: 1px solid var(--rt-divider);
+  vertical-align: middle;
+  font-size: 0.875rem;
+}
+
+.rt-settings-table tbody tr:last-child td {
+  border-bottom: 0;
+  padding-bottom: 0.125rem;
+}
+
+.rt-settings-table tbody td.rt-settings-cell-action {
+  padding-inline-end: 0;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.rt-settings-mark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  background: var(--rt-well);
+  border: 1px solid var(--rt-sheet-border);
+  color: var(--rt-ink);
+  font: 600 0.75rem / 1 var(--rt-mono);
+  text-transform: uppercase;
+}
+
+.rt-settings-lead {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+}
+
+.rt-settings-lead-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.5rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rt-settings-lead-name {
+  color: var(--rt-ink);
+  font-weight: 600;
+}
+
+.rt-settings-lead-meta {
+  color: var(--rt-muted);
+  font-size: 0.75rem;
+}
+
+/* What a row's last action did ("Sent again.", or why not), under its name and from the same edge. Always in the
+   row, empty until something is said, so that a screen reader hears it. */
+.rt-settings-row-note {
+  display: block;
+  padding-inline-start: 2.375rem;
+  color: var(--rt-muted);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.rt-settings-row-note[data-said] {
+  margin-top: 0.375rem;
+}
+
+.rt-settings-row-note .rt-status {
+  align-items: baseline;
+  white-space: normal;
+}
+
+.rt-settings-row-note .rt-status::before {
+  transform: translateY(0.0625rem);
+}
+
+/* Two buttons at the end of a row (Resend and Revoke). */
+.rt-settings-actions {
+  display: inline-flex;
+  gap: 0.5rem;
+}
+
+@media (max-width: 40rem) {
+  .rt-settings-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .rt-settings-table,
+  .rt-settings-table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .rt-settings-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem 0.75rem;
+    align-items: center;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--rt-divider);
+  }
+
+  .rt-settings-table tbody tr:last-child {
+    border-bottom: 0;
+    padding-bottom: 0.125rem;
+  }
+
+  .rt-settings-table tbody td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .rt-settings-table tbody td.rt-settings-cell-primary {
+    grid-column: 1 / -1;
+  }
+
+  .rt-settings-table tbody td.rt-settings-cell-secondary {
+    grid-column: 1;
+    padding-inline-start: 2.375rem;
+  }
+
+  .rt-settings-table tbody td.rt-settings-cell-meta {
+    grid-column: 1;
+    padding-inline-start: 2.375rem;
+    color: var(--rt-muted);
+    font-size: 0.8125rem;
+  }
+
+  .rt-settings-table tbody td.rt-settings-cell-action {
+    grid-column: 2;
+    text-align: end;
+  }
+
+  /* Two buttons would squeeze the date beside them: they take a line of their own, from the same edge. */
+  .rt-settings-table tbody td.rt-settings-cell-actions {
+    grid-column: 1 / -1;
+    padding-inline-start: 2.375rem;
+    text-align: start;
+  }
+
+  .rt-settings-table tbody td.rt-settings-cell-actions:empty {
+    display: none;
+  }
+
+  /* An invitation is two rows, the address and then its role and date in grey; Resend and Revoke sit under them. */
+  .rt-settings-invitations tbody td:is(.rt-settings-cell-secondary, .rt-settings-cell-meta) {
+    display: none;
+  }
+
+  .rt-settings-invitations .rt-settings-invite-sub {
+    display: block;
+  }
+}
+
+/* The role and the date as one grey line under an invitation's address: only on a phone, where they have no columns. */
+.rt-settings-invite-sub {
+  display: none;
+  margin-top: 0.125rem;
+  padding-inline-start: 2.375rem;
+  color: var(--rt-muted);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* A notice above a block (a confirmation, a refusal, a word about who may change what) has room under it. */
+.rt-notice + .rt-settings-block {
+  margin-top: 1.25rem;
+}
+
+.rt-settings-block > p {
+  margin: 0 0 0.75rem;
+  color: var(--rt-muted);
+}
+
+/* The last line of a Settings page: a link to a page that is opened from it. */
+/* A place to go from the foot of a settings page is a row that is the link (docs/reference/design-language.md),
+   not a sentence with a link in it. */
+.rt-settings-more {
+  margin: 0;
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
+}
+
+.rt-theme .rt-settings-more a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9375rem clamp(1rem, 2.5vw, 1.5rem);
+  border-bottom: 0;
+  color: var(--rt-text);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color var(--rt-motion);
+}
+
+.rt-theme .rt-settings-more a:hover {
+  background: var(--rt-hover);
+}
+
+.rt-theme .rt-settings-more a::after {
+  content: "";
+  flex: none;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  margin-inline-end: 0.25rem;
+  border-top: 1.5px solid var(--rt-muted);
+  border-inline-end: 1.5px solid var(--rt-muted);
+  transform: rotate(45deg);
+  transition:
+    transform var(--rt-motion),
+    border-color var(--rt-motion);
+}
+
+.rt-theme .rt-settings-more a:hover::after {
+  border-color: var(--rt-ink);
+  transform: translateX(2px) rotate(45deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rt-theme .rt-settings-more a,
+  .rt-theme .rt-settings-more a::after {
+    transition: none;
+  }
+}
+
+/* ---- Facts ------------------------------------------------------------------------------------------- */
+
+.rt-facts {
+  margin: 0;
+  border-top: var(--rt-rule);
+}
+
+.rt-settings-block .rt-facts {
+  border-top: 1px solid var(--rt-divider);
+}
+
+/* A block that is only its facts (no heading over them) begins with the first fact: the block's own rule is
+   the line over it. */
+.rt-settings-block > .rt-facts:first-child {
+  border-top: 0;
+}
+
+.rt-settings-block > .rt-facts:first-child > .rt-fact:first-child {
+  padding-top: 0;
+}
+
+.rt-facts .rt-fact {
+  display: grid;
+  grid-template-columns: minmax(9rem, 14rem) minmax(0, 1fr);
+  gap: 0.25rem 1.5rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-facts .rt-fact:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.rt-facts dt {
+  padding-top: 0.125rem;
+  color: var(--rt-muted);
+  font: 500 0.6875rem / 1.6 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+}
+
+.rt-facts dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* A fact a person can do something about: its button at the end of the row, level with the value. */
+.rt-facts .rt-fact[data-action] {
+  grid-template-columns: minmax(9rem, 14rem) minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.rt-facts .rt-fact[data-action] dt {
+  padding-top: 0;
+}
+
+.rt-facts dd.rt-fact-action {
+  justify-self: end;
+  font-weight: 400;
+}
+
+/* What is said about a fact just now sits under its row, across it. */
+.rt-facts dd.rt-fact-note {
+  grid-column: 1 / -1;
+  font-weight: 400;
+}
+
+.rt-facts dd.rt-fact-note > .rt-notice {
+  margin: 0.25rem 0 0;
+}
+
+@media (max-width: 40rem) {
+  .rt-facts .rt-fact {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* On a phone the name sits over the value, and the button stays at the end of the row beside both. */
+  .rt-facts .rt-fact[data-action] {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .rt-facts .rt-fact[data-action] > dt,
+  .rt-facts .rt-fact[data-action] > dd {
+    grid-column: 1;
+  }
+
+  .rt-facts .rt-fact[data-action] > dd.rt-fact-action {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .rt-facts .rt-fact[data-action] > dd.rt-fact-note {
+    grid-column: 1 / -1;
+  }
+}
+
+.rt-settings-block > .rt-stack {
+  max-width: 28rem;
+}
+
+.rt-settings-block > .rt-stack.rt-business-card-fields--wide {
+  max-width: 40rem;
+}

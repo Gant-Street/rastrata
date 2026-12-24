@@ -1,0 +1,860 @@
+/* Styles for the statements lane's components. Tokens from base.css only; no one-off colors.
+   Structure comes from rules and space. What the review exists to state, how many new lines the file
+   would add, is its first sentence. */
+
+.rt-imp-page {
+  display: grid;
+  gap: var(--rt-space-6);
+}
+
+.rt-imp-page > section,
+.rt-imp-page > div {
+  min-width: 0;
+}
+
+/* The page's own gap sits between the header and the work; the header's margin as well would push the first
+   control down. */
+.rt-imp-page > .rt-page-header {
+  margin-bottom: 0;
+}
+
+.rt-imp-step {
+  display: grid;
+  gap: var(--rt-space-3);
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
+}
+
+.rt-imp-step > h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+/* The account and the file are one step, so they sit side by side in one elevated sheet where there is room. */
+.rt-imp-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--rt-space-4) var(--rt-space-8);
+  align-items: start;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  box-shadow: var(--rt-shadow-sheet);
+}
+
+.rt-imp-pair > .rt-imp-step {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+@media (max-width: 800px) {
+  .rt-imp-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Once the file has been read the pair is one line: the file's name, "into", and the account. */
+.rt-imp-pair[data-checking] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rt-space-2) var(--rt-space-3);
+}
+
+.rt-imp-pair[data-checking] > .rt-imp-step {
+  flex: 0 1 20rem;
+  min-width: min(100%, 14rem);
+}
+
+.rt-imp-file {
+  margin: 0;
+  max-width: none;
+  font-size: 1.125rem;
+}
+
+.rt-imp-file strong {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.rt-imp-file span {
+  color: var(--rt-muted);
+}
+
+/* What was found, in one sentence. */
+.rt-imp-found {
+  margin: 0;
+  max-width: none;
+  font-size: 1.0625rem;
+}
+
+.rt-imp-rest {
+  margin: 0;
+  max-width: none;
+  color: var(--rt-muted);
+  font-size: 0.875rem;
+}
+
+.rt-imp-details {
+  display: grid;
+  gap: var(--rt-space-6);
+}
+
+/* The balance check, one line under what was found; a difference is said, never coloured as a fault. */
+.rt-imp-balance-line {
+  margin: 0;
+  color: var(--rt-muted);
+  font-size: 0.9375rem;
+}
+
+/* Columns & options, under the first rows. */
+.rt-imp-options-open {
+  display: flex;
+}
+
+.rt-imp-read {
+  margin: 0 0 var(--rt-space-3);
+}
+
+/* ---- File drop --------------------------------------------------------------------------- */
+
+.rt-imp-drop-title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.rt-imp-drop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rt-space-3);
+}
+
+/* Once a file is chosen the zone is one row for it, as a file list shows one: an icon, the name on one line, the size
+   in grey, and Replace at the right; what is wrong with the file is said under it. */
+.rt-imp-drop-chosen {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--rt-space-2) var(--rt-space-3);
+  padding: 0.5rem 0.5rem 0.5rem 0.875rem;
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+}
+
+.rt-imp-drop-chosen > :not(.rt-imp-drop-file, .rt-imp-drop-replace) {
+  grid-column: 1 / -1;
+}
+
+.rt-imp-drop-file {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+
+.rt-imp-drop-file svg {
+  flex: none;
+}
+
+.rt-imp-drop-file-name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.rt-imp-drop-file-size {
+  flex: none;
+  color: var(--rt-muted);
+  white-space: nowrap;
+}
+
+/* A phone has no drag and drop: the zone says "Choose a file". */
+.rt-imp-drop-tap {
+  display: none;
+}
+
+.rt-imp-drop-progress {
+  max-width: 24rem;
+}
+
+/* ---- Review ------------------------------------------------------------------------------ */
+
+.rt-imp-review {
+  display: grid;
+  gap: var(--rt-space-6);
+}
+
+.rt-imp-review h3 {
+  margin: 0 0 var(--rt-space-2);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.rt-imp-summary {
+  display: grid;
+}
+
+.rt-imp-facts {
+  display: grid;
+  align-content: start;
+  margin: 0;
+}
+
+.rt-imp-facts > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--rt-space-4);
+  padding: 0.375rem 0;
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-imp-facts dt {
+  min-width: 0;
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+}
+
+.rt-imp-facts dd {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums lining-nums;
+  text-align: end;
+}
+
+.rt-imp-facts dd small {
+  max-width: 22rem;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--rt-muted);
+}
+
+.rt-imp-amount {
+  white-space: nowrap;
+}
+
+.rt-imp-difference dd,
+.rt-imp-difference dt {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--rt-text);
+}
+
+.rt-imp-balance {
+  display: grid;
+  gap: var(--rt-space-2);
+}
+
+.rt-imp-hints {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+
+/* ---- Problems ---------------------------------------------------------------------------- */
+
+/* Each kind of problem under its count, errors first; an item is its row in bold and what is wrong, and an error
+   also has a red triangle, hung before the text so a long sentence wraps under itself. */
+.rt-imp-problems {
+  display: grid;
+  gap: var(--rt-space-4);
+  justify-items: start;
+}
+
+.rt-imp-problem-group {
+  justify-self: stretch;
+}
+
+.rt-imp-problem-group h3 {
+  margin: 0 0 var(--rt-space-2);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.rt-imp-problem-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rt-ink);
+}
+
+.rt-imp-problem-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rt-space-2);
+  align-items: baseline;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--rt-divider);
+  font-size: 0.875rem;
+}
+
+.rt-imp-problem-list li[data-severity="error"] {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.rt-imp-problem-icon {
+  align-self: start;
+  width: 0.9375rem;
+  height: 0.9375rem;
+  margin-top: 0.15em;
+  color: var(--rt-error);
+}
+
+.rt-imp-problem-row {
+  font-variant-numeric: tabular-nums;
+}
+
+.rt-imp-problem-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A quiet text button that stands alone ("Show all 14 problems", "Show all 14") starts at the text's edge. */
+.rt-imp-text-button.rt-button {
+  padding-inline: 0;
+}
+
+.rt-imp-text-button.rt-button:hover:not(:disabled) {
+  background: transparent;
+  text-decoration: underline;
+}
+
+/* ---- Column editor and options ----------------------------------------------------------- */
+
+.rt-imp-columns,
+.rt-imp-options,
+/* The rarer columns and file options, folded under the three every file needs. */
+.rt-imp-more .rt-hint {
+  margin: 0 0 var(--rt-space-4);
+}
+
+/* The first rows as the file is read now, under the choices, so a choice is checked as it is made. */
+.rt-imp-first-rows {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+.rt-imp-first-rows caption {
+  margin-bottom: var(--rt-space-2);
+  color: var(--rt-muted);
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-align: start;
+  text-transform: uppercase;
+}
+.rt-imp-first-rows th {
+  padding: 0.375rem 0.5rem 0.375rem 0;
+  border-bottom: 1px solid var(--rt-divider);
+  color: var(--rt-muted);
+  font-weight: 500;
+  text-align: start;
+}
+.rt-imp-first-rows td {
+  padding: 0.375rem 0.5rem 0.375rem 0;
+  border-bottom: 1px solid var(--rt-divider);
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+.rt-imp-first-rows td:first-child {
+  white-space: nowrap;
+}
+.rt-imp-first-rows .rt-imp-first-amount {
+  padding-inline-end: 0;
+  font-family: var(--rt-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.rt-imp-mapping {
+  display: grid;
+  gap: var(--rt-space-4);
+}
+
+.rt-imp-mapping-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: var(--rt-space-4) var(--rt-space-6);
+  align-items: start;
+}
+
+/* In the side panel every field is the panel's width, so their edges line up. */
+.rt-imp-mapping-grid .rt-field,
+.rt-imp-details .rt-field {
+  max-width: none;
+}
+
+.rt-imp-mapping-wide {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--rt-space-1);
+}
+
+.rt-imp-preset {
+  margin-bottom: var(--rt-space-4);
+}
+
+.rt-imp-save > .rt-field {
+  justify-self: stretch;
+}
+
+.rt-imp-save {
+  display: grid;
+  gap: var(--rt-space-3);
+  justify-items: start;
+  margin-top: var(--rt-space-4);
+  padding-top: var(--rt-space-4);
+  border-top: 1px solid var(--rt-divider);
+}
+
+/* ---- Sample table ------------------------------------------------------------------------ */
+
+/* While the next page of lines is read, the wait is seen and not only told: after a fifth of a second the accent
+   sweeps along the table's top rule, as a report being read again does. No text is dimmed (it would fail contrast). */
+.rt-imp-sample[aria-busy="true"] .rt-imp-scroll {
+  position: relative;
+  cursor: progress;
+}
+.rt-imp-sample[aria-busy="true"] .rt-imp-scroll::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  /* Over the sticky headings, which sit above the rows. */
+  z-index: 2;
+  height: 3px;
+  pointer-events: none;
+  background-image: linear-gradient(90deg, transparent, var(--rt-accent), transparent);
+  background-repeat: no-repeat;
+  background-size: 40% 100%;
+  opacity: 0;
+  animation:
+    rt-imp-busy-appear 0s linear 200ms forwards,
+    rt-imp-busy-sweep 1.1s ease-in-out 200ms infinite;
+}
+@keyframes rt-imp-busy-appear {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes rt-imp-busy-sweep {
+  from {
+    background-position: -40% 0;
+  }
+  to {
+    background-position: 140% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rt-imp-sample[aria-busy="true"] .rt-imp-scroll::before {
+    background-size: 100% 100%;
+    animation: rt-imp-busy-appear 0s linear 200ms forwards;
+  }
+}
+
+.rt-imp-sample {
+  display: grid;
+  gap: var(--rt-space-3);
+}
+
+.rt-imp-sample-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--rt-space-3);
+}
+
+.rt-imp-sample-head h3 {
+  margin: 0;
+}
+
+.rt-imp-filter {
+  min-width: 14rem;
+}
+
+.rt-imp-scroll {
+  max-height: min(70vh, 40rem);
+  overflow: auto;
+  border-bottom: 1px solid var(--rt-ink);
+}
+
+.rt-imp-table th,
+.rt-imp-table td {
+  padding: 0.5rem 0.625rem;
+  vertical-align: top;
+}
+
+.rt-imp-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--rt-well);
+}
+
+.rt-imp-row,
+.rt-imp-date {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.rt-imp-row {
+  color: var(--rt-muted);
+}
+
+.rt-imp-text {
+  min-width: 9rem;
+  max-width: 34rem;
+}
+
+.rt-imp-line-text {
+  display: block;
+}
+
+/* The word "Row" is the column's heading where the headings show; on a phone it is said with the number. */
+.rt-imp-row-word {
+  display: none;
+}
+
+.rt-imp-description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.rt-imp-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rt-space-1);
+  margin-top: var(--rt-space-1);
+}
+
+.rt-imp-money {
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+.rt-imp-reason {
+  max-width: 14rem;
+}
+
+.rt-imp-table tr[data-status="duplicate"] td,
+.rt-imp-table tr[data-status="overlap"] td,
+.rt-imp-table tr[data-status="excluded"] td {
+  color: var(--rt-muted);
+}
+
+/* ---- Commit and result ------------------------------------------------------------------- */
+
+.rt-imp-commit {
+  display: grid;
+  gap: var(--rt-space-3);
+}
+
+.rt-imp-commit h2,
+.rt-imp-result h2,
+.rt-imp-history h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.rt-imp-commit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rt-space-3);
+}
+
+.rt-imp-result {
+  display: grid;
+  gap: var(--rt-space-4);
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  background: var(--rt-paper);
+  border: 1px solid var(--rt-sheet-border);
+  border-top: var(--rt-rule);
+  border-bottom: 6px double var(--rt-ink);
+  box-shadow: var(--rt-shadow-sheet);
+}
+
+.rt-imp-result h2 {
+  font-size: clamp(1.5rem, 4vw, 2.25rem);
+  letter-spacing: -0.045em;
+}
+
+.rt-imp-result p {
+  margin: 0;
+}
+
+.rt-imp-history {
+  display: grid;
+  gap: var(--rt-space-3);
+}
+
+/* Recent imports as a feed, newest first: a sentence for each import and its date under it in grey, a small square
+   on a thin line down the side joining one to the next (the entry history's feed). The same at every width. */
+.rt-imp-history-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+
+.rt-imp-history-list > li {
+  position: relative;
+  display: grid;
+  gap: 0.125rem;
+  padding: 0 0 1rem 1.25rem;
+}
+
+.rt-imp-history-list > li:last-child {
+  padding-bottom: 0;
+}
+
+.rt-imp-history-list > li::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0.4375rem;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  background: var(--rt-muted);
+}
+
+.rt-imp-history-list > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: calc(0.21875rem - 0.5px);
+  top: 0.875rem;
+  bottom: -0.4375rem;
+  width: 1px;
+  background: var(--rt-divider);
+}
+
+.rt-imp-history-what {
+  color: var(--rt-text);
+  overflow-wrap: anywhere;
+}
+
+.rt-imp-history-when {
+  color: var(--rt-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A link that looks like a button keeps the button's own text color: the shell's link color would
+   otherwise put blue on black. */
+.rt-imp-page a.rt-button {
+  text-align: center;
+  text-decoration: none;
+}
+
+.rt-imp-page a.rt-button[data-variant="primary"],
+.rt-imp-page a.rt-button[data-variant="primary"]:hover {
+  color: var(--rt-on-action);
+}
+
+.rt-imp-page a.rt-button[data-variant="secondary"],
+.rt-imp-page a.rt-button[data-variant="secondary"]:hover {
+  color: var(--rt-text);
+}
+
+/* ---- Narrow screens ---------------------------------------------------------------------- */
+
+@media (max-width: 40rem) {
+  .rt-imp-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rt-imp-drop .rt-file-drop {
+    padding: var(--rt-space-5) var(--rt-space-4);
+  }
+
+  /* The panel's one button is as wide as the bar, as a phone's bottom button is. */
+  .rt-imp-options-actions {
+    display: grid;
+    flex: 1;
+  }
+
+  .rt-imp-options-actions > .rt-button {
+    width: 100%;
+    min-height: 2.75rem;
+  }
+
+  .rt-imp-drop-click,
+  .rt-imp-drop-rest {
+    display: none;
+  }
+
+  .rt-imp-drop-tap {
+    display: inline;
+  }
+
+  .rt-imp-filter {
+    min-width: 0;
+    width: 100%;
+  }
+
+  /* A line on a phone is two rows that pair up, as a bank's activity does: its description (on one line) and its
+     amount, then its date in grey, with the row a problem names and what would become of it, if not the usual.
+     The headings are out of sight but still read, and nothing scrolls sideways. */
+  .rt-imp-scroll[data-edges] > .rt-imp-lines,
+  .rt-imp-lines,
+  .rt-imp-lines > tbody {
+    display: block;
+    min-width: 0;
+  }
+
+  .rt-imp-lines {
+    border-top: var(--rt-rule);
+  }
+
+  .rt-imp-lines > thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .rt-imp-lines > tbody > tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 0.125rem 0.5rem;
+    padding-block: 0.625rem;
+    border-bottom: 1px solid var(--rt-divider);
+  }
+
+  .rt-imp-lines > tbody > tr:last-child {
+    border-bottom: 0;
+  }
+
+  .rt-imp-sample .rt-imp-lines > tbody > tr > td {
+    display: block;
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    border: 0;
+  }
+
+  .rt-imp-lines .rt-imp-text {
+    grid-area: 1 / 1 / 2 / 3;
+  }
+
+  /* What a line's text looks like (a formula, an instruction) is said under its date, as a third row. */
+  .rt-imp-lines > tbody > tr[data-flagged] > .rt-imp-text {
+    grid-row: 1 / 4;
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rt-imp-lines > tbody > tr[data-flagged] .rt-imp-line-text {
+    grid-row: 1;
+  }
+
+  .rt-imp-lines > tbody > tr[data-flagged] .rt-imp-flags {
+    grid-row: 3;
+    margin-top: var(--rt-space-1);
+  }
+
+  .rt-imp-lines .rt-imp-money {
+    grid-area: 1 / 3;
+  }
+
+  .rt-imp-lines .rt-imp-date,
+  .rt-imp-lines .rt-imp-row,
+  .rt-imp-lines .rt-imp-status {
+    font-size: 0.8125rem;
+    color: var(--rt-muted);
+  }
+
+  .rt-imp-lines .rt-imp-date {
+    grid-area: 2 / 1;
+  }
+
+  .rt-imp-lines .rt-imp-row {
+    grid-area: 2 / 2;
+  }
+
+  .rt-imp-lines .rt-imp-row-word {
+    display: inline;
+  }
+
+  .rt-imp-lines .rt-imp-status {
+    grid-area: 2 / 3;
+    justify-self: end;
+    text-align: end;
+  }
+
+  .rt-imp-lines .rt-imp-reason {
+    max-width: 12rem;
+    margin-inline-start: auto;
+  }
+
+  .rt-imp-lines .rt-imp-line-text {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .rt-imp-lines .rt-imp-description {
+    display: inline;
+    white-space: nowrap;
+    -webkit-line-clamp: none;
+    line-clamp: none;
+  }
+
+  .rt-imp-lines .rt-imp-line-text small {
+    display: inline;
+    margin-inline-start: 0.375rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rt-imp-drop {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .rt-imp-drop {
+    border: 2px dashed CanvasText;
+  }
+
+  .rt-imp-drop[data-dragging] {
+    border-style: solid;
+    border-color: Highlight;
+  }
+
+  .rt-imp-steps li[data-state="current"] .rt-imp-step-mark {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

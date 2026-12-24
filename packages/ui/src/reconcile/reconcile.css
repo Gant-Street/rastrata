@@ -1,0 +1,870 @@
+/* Styles for the reconcile lane's components. Tokens from base.css only; no one-off colors.
+   Structure comes from rules and space: a heavy rule above, hairlines between lines, a double rule
+   under the figures. The difference is the largest thing on the page. */
+
+.rt-recon-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rt-space-4);
+}
+
+.rt-recon-amount {
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+.rt-recon-label {
+  display: block;
+  margin-bottom: var(--rt-space-1);
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+/* ---- Figures ------------------------------------------------------------------------------- */
+
+/* The summary stays in view while the transactions scroll under it: the difference is the figure the
+   screen exists to state, and it must be there while a person ticks. On a short or narrow window it
+   scrolls away with the rest, because there it would take the screen. */
+.rt-recon-summary {
+  position: sticky;
+  top: var(--rt-sticky-top, 0px);
+  z-index: 3;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 24rem);
+  align-items: center;
+  gap: var(--rt-space-2) var(--rt-space-8);
+  padding: 1.125rem 1.5rem;
+  border-bottom: 6px double var(--rt-ink);
+  transition: border-top-color var(--rt-motion);
+}
+
+@media (max-height: 640px) {
+  .rt-recon-summary {
+    position: static;
+  }
+}
+
+.rt-recon-difference .rt-recon-difference-figure {
+  display: block;
+  font-size: clamp(2rem, 5vw, 3rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums lining-nums;
+  overflow-wrap: anywhere;
+}
+
+.rt-recon-difference-note {
+  display: block;
+  margin-top: var(--rt-space-2);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+/* The figures beside the difference read down as a sum: the beginning balance and what is ticked, a rule, the
+   cleared balance they come to in heavier type, then the statement balance it is held against. */
+.rt-recon-figures {
+  display: grid;
+  align-content: start;
+  margin: 0;
+}
+
+.rt-recon-figures > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--rt-space-4);
+  padding: 0.25rem 0;
+}
+
+.rt-recon-figures dt {
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+}
+
+.rt-recon-figures dd {
+  margin: 0;
+}
+
+.rt-recon-figures > .rt-recon-figures-total {
+  margin-top: 0.125rem;
+  padding-top: 0.375rem;
+  border-top: 1px solid var(--rt-ink);
+}
+
+.rt-recon-figures-total dt {
+  color: var(--rt-text);
+  font-weight: 600;
+}
+
+.rt-recon-figures-total dd {
+  font-weight: 700;
+}
+
+/* ---- Toolbar and status ---------------------------------------------------------------------- */
+
+/* The find field, on its own: the page's buttons are by its title, and each column ticks all it shows from its
+   own header. */
+.rt-recon-toolbar {
+  max-width: 26rem;
+}
+
+/* Over the columns: whether the ticks are saved, and the one quiet way to untick everything at once. */
+.rt-recon-listbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rt-space-1) var(--rt-space-4);
+  margin-top: calc(-1 * var(--rt-space-2));
+}
+
+.rt-recon-listbar .rt-button {
+  margin-inline-start: auto;
+}
+
+.rt-recon-save {
+  margin: 0;
+  min-height: 1.25rem;
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+}
+
+/* ---- Columns of lines -------------------------------------------------------------------------- */
+
+.rt-recon-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--rt-space-4);
+  align-items: start;
+}
+
+.rt-recon-column {
+  min-width: 0;
+}
+
+.rt-recon-column-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--rt-space-1) var(--rt-space-4);
+  padding: 0.875rem 1.125rem;
+  background: var(--rt-well);
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-recon-column-head h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+  letter-spacing: -0.025em;
+}
+
+.rt-recon-column-count {
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+}
+
+.rt-recon-state {
+  margin: 0;
+  padding: 1.25rem 1.125rem;
+  color: var(--rt-muted);
+}
+
+.rt-recon-scroll {
+  max-height: min(60vh, 36rem);
+  overflow: auto;
+}
+
+.rt-recon-table th,
+.rt-recon-table td {
+  padding: 0.5625rem 0.875rem;
+}
+
+.rt-recon-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--rt-well);
+}
+
+.rt-recon-table th.rt-recon-check,
+.rt-recon-table td.rt-recon-check {
+  width: 2.5rem;
+  padding-inline-end: 0;
+}
+
+.rt-recon-date {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.rt-recon-description label {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+/* "View entry" under a description in the workspace, where the description is the label of its tick box. On a
+   finished record the description itself is the link. */
+.rt-recon-ticks .rt-recon-entry-link {
+  display: block;
+  font-size: 0.75rem;
+}
+
+/* A cleared row is the neutral tint and its ticked box, never a blue bar: blue is for links and focus. */
+.rt-recon-selected td {
+  background: var(--rt-selection);
+}
+
+/* ---- Actions ------------------------------------------------------------------------------------ */
+
+.rt-recon-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rt-space-3) var(--rt-space-4);
+  padding-top: var(--rt-space-4);
+  border-top: var(--rt-rule);
+}
+
+.rt-recon-actions .rt-hint {
+  flex: 1 1 14rem;
+  margin: 0;
+}
+
+/* Discard is the way out, not the next step: it sits at the end of the row. */
+.rt-recon-actions .rt-recon-discard {
+  margin-inline-start: auto;
+}
+
+/* The bar a phone keeps at the foot of the screen: the difference and Finish. Wider screens keep the
+   figures in view at the top instead, so it is not drawn there. */
+.rt-recon-phonebar {
+  display: none;
+}
+
+.rt-recon-phonebar-figure {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  min-width: 0;
+}
+
+.rt-recon-phonebar-figure .rt-recon-label {
+  margin: 0;
+}
+
+.rt-recon-phonebar-figure .rt-money {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+/* ---- Lists ------------------------------------------------------------------------ */
+
+.rt-recon-list h2 {
+  margin: 0;
+  padding: 0.875rem 1.25rem;
+  background: var(--rt-well);
+  border-bottom: 1px solid var(--rt-divider);
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-recon-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.rt-recon-list > p,
+.rt-recon-list > .rt-empty {
+  margin: 0;
+  padding: 1.25rem;
+}
+
+.rt-recon-list > .rt-pager {
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--rt-divider);
+}
+
+/* The accounts are the page: an elevated paper ledger sheet directly under the header. */
+.rt-recon-list[data-lead] {
+  padding-top: 0;
+}
+
+/* Visually hidden text inside a scrolling table is positioned against the scroll box, not the
+   page, so it cannot widen the page. */
+.rt-recon-list .rt-table-scroll,
+.rt-recon-scroll {
+  position: relative;
+}
+
+.rt-recon-row-action {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.rt-recon-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--rt-muted);
+}
+
+/* ---- Narrow screens ------------------------------------------------------------------------------------ */
+
+/* Under an account's name, the line a phone shows in place of the two middle columns. */
+.rt-recon-account-sub {
+  display: none;
+}
+
+/* On a phone an account is two rows that pair up: its name with its button at the right, and one grey line under
+   the name (when it was last reconciled, and what is left to clear). */
+@media (max-width: 640px) {
+  .rt-recon-status,
+  .rt-recon-status tbody {
+    display: block;
+  }
+
+  .rt-recon-status thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .rt-recon-status tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1.25rem;
+    border-bottom: 1px solid var(--rt-divider);
+  }
+
+  .rt-recon-status tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .rt-recon-status tbody th,
+  .rt-recon-status tbody td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .rt-recon-status .rt-recon-last,
+  .rt-recon-status .rt-recon-uncleared {
+    display: none;
+  }
+
+  .rt-recon-account-sub {
+    display: block;
+    margin-top: 0.125rem;
+    font-size: 0.8125rem;
+    font-weight: 400;
+    color: var(--rt-muted);
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 800px) {
+  .rt-recon-summary {
+    position: static;
+  }
+
+  .rt-recon-phonebar {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--rt-space-4);
+    padding: 0.75rem 1rem;
+    background: var(--rt-paper);
+    border: 1px solid var(--rt-sheet-border);
+    border-top: var(--rt-rule);
+  }
+
+  .rt-recon-actions .rt-recon-finish {
+    display: none;
+  }
+
+  .rt-recon-actions {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .rt-recon-summary,
+  .rt-recon-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rt-recon-toolbar {
+    max-width: none;
+  }
+
+  /* The page has one scroll: a column is as long as its transactions, and the bar below keeps the
+     difference and Finish in reach. */
+  .rt-recon-scroll {
+    max-height: none;
+    overflow-y: visible;
+  }
+}
+
+/* On a phone a transaction is two lines: what it is, and its date under it, with the amount at the
+   right, so the description is not squeezed into a narrow column. */
+@media (max-width: 640px) {
+  .rt-recon-ticks,
+  .rt-recon-ticks thead,
+  .rt-recon-ticks tbody {
+    display: block;
+  }
+
+  .rt-recon-ticks tr {
+    display: grid;
+    grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+    grid-template-areas:
+      "check desc amount"
+      "check date amount";
+    column-gap: 0.625rem;
+    row-gap: 0.125rem;
+    align-items: start;
+    padding: 0.625rem 0.875rem 0.625rem 0;
+    border-bottom: 1px solid var(--rt-divider);
+  }
+
+  .rt-recon-ticks thead tr {
+    grid-template-areas: "check desc amount";
+    align-items: center;
+    background: var(--rt-well);
+  }
+
+  .rt-recon-ticks tr.rt-recon-spacer {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .rt-recon-table.rt-recon-ticks th,
+  .rt-recon-table.rt-recon-ticks td {
+    display: block;
+    width: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .rt-recon-table.rt-recon-ticks thead th {
+    position: static;
+  }
+
+  .rt-recon-ticks tr.rt-recon-selected {
+    background: var(--rt-selection);
+  }
+
+  .rt-recon-ticks .rt-recon-check {
+    grid-area: check;
+    justify-self: end;
+    line-height: 1;
+  }
+
+  .rt-recon-ticks .rt-recon-description {
+    grid-area: desc;
+  }
+
+  .rt-recon-ticks td.rt-recon-date {
+    grid-area: date;
+    font-size: 0.8125rem;
+    color: var(--rt-muted);
+  }
+
+  .rt-recon-ticks thead th.rt-recon-date {
+    display: none;
+  }
+
+  .rt-recon-ticks .amount {
+    grid-area: amount;
+    text-align: end;
+  }
+
+  /* A finished record's transaction reads the same way without a box to tick: what it is with the amount, the date
+     in grey under it. The tie-out under the list is a name and a figure a row. */
+  .rt-recon-rows,
+  .rt-recon-rows thead,
+  .rt-recon-rows tbody,
+  .rt-recon-rows tfoot {
+    display: block;
+  }
+
+  .rt-recon-rows tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "desc amount"
+      "date amount";
+    column-gap: 0.75rem;
+    row-gap: 0.125rem;
+    align-items: start;
+    padding: 0.625rem 0.875rem;
+    border-bottom: 1px solid var(--rt-divider);
+  }
+
+  .rt-recon-rows thead tr {
+    grid-template-areas: "desc amount";
+    align-items: center;
+    background: var(--rt-well);
+  }
+
+  .rt-recon-rows tfoot tr {
+    grid-template-areas: "desc amount";
+    align-items: baseline;
+    padding-block: 0.375rem;
+    border-bottom: 0;
+    background: var(--rt-well);
+  }
+
+  .rt-recon-rows tfoot tr:first-child {
+    padding-top: 0.625rem;
+    border-top: 1px solid var(--rt-ink);
+  }
+
+  .rt-recon-rows tfoot tr:last-child {
+    padding-bottom: 0.625rem;
+  }
+
+  /* On a phone the list is part of the page, so the tie-out follows it rather than sticking to the screen. */
+  .rt-recon-rows .rt-recon-tie {
+    position: static;
+  }
+
+  /* The row draws the rule and the shade on a phone, not its cells. */
+  .rt-table.rt-recon-rows .rt-recon-tie tr > *,
+  .rt-table.rt-recon-rows .rt-recon-tie tr:first-child > * {
+    border-top: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .rt-recon-table.rt-recon-rows th,
+  .rt-recon-table.rt-recon-rows td {
+    display: block;
+    width: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .rt-recon-table.rt-recon-rows thead th {
+    position: static;
+  }
+
+  .rt-recon-rows .rt-recon-description,
+  .rt-recon-rows tfoot th {
+    grid-area: desc;
+    min-width: 0;
+  }
+
+  .rt-recon-rows td.rt-recon-date {
+    grid-area: date;
+    font-size: 0.8125rem;
+    color: var(--rt-muted);
+  }
+
+  .rt-recon-rows thead th.rt-recon-date {
+    display: none;
+  }
+
+  .rt-recon-rows .amount {
+    grid-area: amount;
+    text-align: end;
+  }
+
+  /* A reconciliation in the history is two rows that pair up: its account with the statement balance, then in
+     grey the statement's date and how many transactions it holds, with where it stands at the right. The whole
+     row opens it. */
+  .rt-recon-history,
+  .rt-recon-history tbody {
+    display: block;
+  }
+
+  .rt-recon-history thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .rt-recon-history tbody tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "account account balance"
+      "statement lines status";
+    column-gap: 0.375rem;
+    row-gap: 0.125rem;
+    align-items: baseline;
+    padding: 0.75rem 1.25rem;
+    border-bottom: 1px solid var(--rt-divider);
+  }
+
+  .rt-recon-history tbody th,
+  .rt-recon-history tbody td {
+    display: block;
+    padding: 0;
+    border: 0;
+    text-align: start;
+  }
+
+  .rt-recon-history .rt-recon-h-account {
+    grid-area: account;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .rt-recon-history td.rt-recon-h-balance {
+    grid-area: balance;
+    justify-self: end;
+    padding-inline-start: 0.375rem;
+  }
+
+  .rt-recon-history .rt-recon-h-statement {
+    grid-area: statement;
+    font-weight: 400;
+  }
+
+  .rt-recon-history td.rt-recon-h-lines {
+    grid-area: lines;
+    text-align: start;
+  }
+
+  .rt-recon-history .rt-recon-h-status {
+    grid-area: status;
+    justify-self: end;
+  }
+
+  .rt-recon-history .rt-recon-h-statement,
+  .rt-recon-history .rt-recon-h-lines,
+  .rt-recon-history .rt-recon-h-status {
+    font-size: 0.8125rem;
+    color: var(--rt-muted);
+  }
+
+  /* The statement's date is the row's link, and on a phone the whole row is what a finger presses. */
+  .rt-recon-history .rt-recon-h-statement a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .rt-recon-history .rt-recon-h-count {
+    display: none;
+  }
+
+  .rt-recon-history .rt-recon-h-phrase {
+    display: inline;
+  }
+}
+
+.rt-recon-h-phrase {
+  display: none;
+}
+
+/* ---- Page and record ------------------------------------------------------------------------------------ */
+
+.rt-recon-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rt-space-4);
+}
+
+.rt-recon-page > p,
+.rt-recon-page > h1 {
+  margin: 0;
+}
+
+.rt-recon-page > h1 {
+  max-width: none;
+}
+
+/* On a working screen the difference is the biggest figure, so the account heading steps back. */
+.rt-recon-page > h1.rt-recon-title {
+  font-size: clamp(1.75rem, 4vw, 2.5rem);
+  letter-spacing: -0.045em;
+  line-height: 1.05;
+}
+
+.rt-recon-page > .rt-recon-lede {
+  font-size: 1rem;
+  letter-spacing: normal;
+}
+
+.rt-recon-page > h1:focus {
+  outline: none;
+}
+
+.rt-recon-done-note {
+  font-weight: 700;
+}
+
+.rt-recon-record {
+  display: grid;
+  margin: 0;
+}
+
+.rt-recon-record > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rt-space-1) var(--rt-space-4);
+  padding: 0.375rem 0;
+  border-bottom: 1px solid var(--rt-divider);
+}
+
+.rt-recon-record dt {
+  min-width: 12rem;
+  font-size: 0.8125rem;
+  color: var(--rt-muted);
+}
+
+.rt-recon-record dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.rt-recon-hash {
+  font: 0.75rem / 1.5 var(--rt-mono);
+}
+
+/* ---- The report on a finished reconciliation -------------------------------------------------------- */
+
+.rt-recon-outstanding {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rt-space-3);
+  min-width: 0;
+}
+
+.rt-recon-outstanding > p {
+  margin: 0;
+}
+
+/* Under the heading, what these are, in grey. */
+.rt-recon-outstanding-head {
+  display: grid;
+  gap: var(--rt-space-1);
+}
+
+.rt-recon-outstanding-head .rt-hint {
+  margin: 0;
+}
+
+/* A long memo wraps inside its cell, so the amount beside it is never pushed out of view. */
+.rt-recon-outstanding .rt-recon-description {
+  min-width: 8rem;
+  overflow-wrap: anywhere;
+}
+
+/* The table's foot ties out: the statement balance, the uncleared transactions and the books' balance, one shaded
+   block under a rule with each figure in the Amount column. It stays in view at the foot of a long list. The
+   books' balance is where the sum arrives, so it is the one in heavier type. */
+.rt-recon-tie {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+}
+
+.rt-table .rt-recon-tie th,
+.rt-table .rt-recon-tie td {
+  border-top: 0;
+  border-bottom: 0;
+  background: var(--rt-well);
+  color: var(--rt-muted);
+  font-size: inherit;
+  font-weight: 400;
+  letter-spacing: inherit;
+  text-align: start;
+}
+
+.rt-table .rt-recon-tie td.amount {
+  color: var(--rt-text);
+  text-align: end;
+}
+
+/* The rule is drawn as a shadow: a border on a cell that sticks to the foot of the box is lost in a collapsed table. */
+.rt-table .rt-recon-tie tr:first-child > * {
+  box-shadow: inset 0 1px 0 var(--rt-ink);
+}
+
+.rt-table .rt-recon-tie tr:last-child > * {
+  color: var(--rt-text);
+  font-weight: 700;
+}
+
+/* What became of the press for the report: its parts are items of the page's own grid. */
+.rt-recon-report-status {
+  display: contents;
+}
+
+.rt-recon-report-saved {
+  margin: 0;
+  font-weight: 700;
+}
+
+/* Notices inside the workspace: tighter paragraphs, and a list of warnings. Placed after the
+   plain paragraph rules above because it is more specific. */
+.rt-recon-workspace .rt-notice p {
+  margin: 0 0 var(--rt-space-3);
+}
+
+.rt-recon-workspace .rt-notice ul {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+
+@media (forced-colors: active) {
+  .rt-recon-selected td:first-child {
+    border-inline-start: 5px solid Highlight;
+  }
+}
+
+/* A list that is being read again keeps its rows at full contrast and shows progress cursor. */
+.rt-recon-list[aria-busy="true"] .rt-table-scroll {
+  cursor: progress;
+}
+
+/* ---- Paper -------------------------------------------------------------------------
+   "Print or save as PDF" on a finished reconciliation prints the record as it stands: the figures, every
+   cleared transaction and the ones not yet on the statement, with no buttons and no scroll boxes. */
+@media print {
+  .rt-recon-page .rt-page-actions,
+  .rt-recon-page .rt-recon-actions,
+  .rt-recon-page .rt-recon-report-status,
+  .rt-recon-page .rt-recon-ticks .rt-recon-entry-link {
+    display: none;
+  }
+
+  .rt-recon-page .rt-recon-scroll {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .rt-recon-page .rt-recon-summary {
+    position: static;
+  }
+
+  .rt-recon-page tr {
+    break-inside: avoid;
+  }
+}

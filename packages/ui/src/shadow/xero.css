@@ -1,0 +1,398 @@
+/* Styles for the Xero import, the comparison and the gap log. Tokens from base.css only; no one-off
+   colors. The same structure as the rest of the lane: a heavy rule above each step, hairlines
+   between lines, and the figure the screen exists to state set largest: how many comparisons match. */
+
+/* A grid item will not shrink below the width of its content unless it is told it may. The steps and
+   the groups hold tables that scroll inside their own wrappers, so what holds them must not widen
+   the page for them. */
+.rt-shadow-step > *,
+.rt-shadow-block > *,
+.rt-xero-gap article > * {
+  min-width: 0;
+}
+
+.rt-xero-figure {
+  margin: 0;
+  max-width: 24ch;
+  font-size: clamp(1.75rem, 4.5vw, 3rem);
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+.rt-shadow-screen .rt-xero-figure {
+  margin: 0;
+}
+
+.rt-xero-facts {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  display: grid;
+  gap: var(--rt-space-1);
+}
+
+/* What kind of item and where it came from, apart by space alone. */
+.rt-xero-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.rt-xero-checked {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--rt-ink);
+}
+
+.rt-xero-checked svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.rt-xero-detail {
+  max-width: 48rem;
+  overflow-wrap: anywhere;
+}
+
+.rt-shadow-step > .rt-segment {
+  justify-self: start;
+}
+
+/* Nothing left to check: said plainly in the middle of the sheet, not as a hint. */
+.rt-xero-gaps-none {
+  margin: 0;
+  padding: var(--rt-space-6) 0;
+  text-align: center;
+}
+
+.rt-xero-gaps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--rt-space-5);
+}
+
+.rt-xero-gap {
+  padding-top: var(--rt-space-4);
+  border-top: var(--rt-rule);
+}
+
+.rt-xero-gap article {
+  display: grid;
+  gap: var(--rt-space-3);
+  max-width: 48rem;
+}
+
+.rt-xero-gap h3 {
+  overflow-wrap: anywhere;
+}
+
+.rt-xero-resolution {
+  display: grid;
+  gap: var(--rt-space-2);
+  padding-inline-start: var(--rt-space-4);
+  border-top: 2px solid var(--rt-ink);
+}
+
+.rt-xero-resolution h4 {
+  margin: 0;
+  font: 500 0.6875rem / 1.4 var(--rt-mono);
+  letter-spacing: var(--rt-label-tracking);
+  text-transform: uppercase;
+  color: var(--rt-muted);
+}
+
+.rt-xero-close,
+.rt-xero-add,
+.rt-xero-reconciled {
+  display: grid;
+  gap: var(--rt-space-4);
+  max-width: 36rem;
+}
+
+/* What the comparison shows, in a sentence, with the quiet way to choose other months beside it. */
+.rt-xero-range-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+.rt-xero-range-line p {
+  margin: 0;
+  color: var(--rt-muted);
+}
+
+.rt-xero-range {
+  display: grid;
+  gap: var(--rt-space-4);
+}
+
+.rt-xero-range-fields {
+  display: grid;
+  gap: var(--rt-space-4);
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  align-items: start;
+}
+
+.rt-xero-options {
+  display: grid;
+  gap: var(--rt-space-4);
+  max-width: 36rem;
+}
+
+.rt-xero-dates {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--rt-space-4);
+}
+
+.rt-xero-file {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 36rem;
+  justify-items: start;
+}
+
+.rt-xero-file-what {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* The segment of the chart step's groups, over the one table; a lone group is named in its place. On a phone
+   the groups are a list to choose from instead (xero-chart-step.tsx); a row that is still too long for its
+   place scrolls sideways rather than widening the page. */
+.rt-xero-groups {
+  display: flex;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.rt-xero-group {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* What to do about an account is under its name; on a phone it is under its picker (below). */
+.rt-xero-table .rt-xero-hint-under {
+  display: none;
+}
+
+/* A row that opens its account's transactions beside the table. */
+.rt-xero-row-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.rt-xero-row-button:hover,
+.rt-xero-row-button:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* A name wraps between its words; a word is broken only when it is longer than the line. */
+.rt-xero-table th[scope="row"] {
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+
+.rt-xero-table td,
+.rt-xero-table th {
+  vertical-align: top;
+}
+
+.rt-xero-table td small,
+.rt-xero-table th small {
+  overflow-wrap: anywhere;
+}
+
+.rt-xero-table tr[data-status="not_comparable"] > td,
+.rt-xero-table tr[data-status="not_comparable"] > th {
+  color: var(--rt-muted);
+}
+
+.rt-xero-table .rt-row-select {
+  min-width: 13rem;
+}
+
+.rt-xero-explanation {
+  display: grid;
+  gap: var(--rt-space-3);
+  margin-top: var(--rt-space-3);
+}
+
+.rt-xero-explanation h4 {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.rt-xero-unmapped,
+.rt-xero-leftout {
+  display: grid;
+  gap: var(--rt-space-2);
+}
+
+.rt-xero-confidence,
+.rt-xero-result-plain {
+  display: inline-block;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--rt-muted);
+}
+
+.rt-xero-status {
+  color: var(--rt-muted);
+}
+
+.rt-xero-next {
+  display: flex;
+}
+
+/* A step of the import inside the steps of the page: the step's own name is the line that opens it, so the
+   body does not say it again, and it has no rule of its own above it. */
+.rt-step-body > .rt-shadow-step {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.rt-step-body > .rt-shadow-step > h2 {
+  display: none;
+}
+
+/* ---- Narrow screens ------------------------------------------------------------------------------- */
+
+@media (max-width: 40rem) {
+  /* The chart step's accounts, one block each (shadow.css has the rest of the pattern): the code, the name
+     and how sure the match is on the first line, the picker across the width under them, then what to do. */
+  .rt-xero-mapping,
+  .rt-xero-mapping > tbody {
+    display: block;
+  }
+
+  .rt-xero-mapping > thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .rt-xero-mapping > tbody > tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, max-content);
+    gap: 0.5rem 0.75rem;
+    padding-block: 0.875rem;
+    border-bottom: 1px solid var(--rt-divider);
+  }
+
+  .rt-xero-mapping > tbody > tr > th,
+  .rt-xero-mapping > tbody > tr > td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .rt-xero-mapping .rt-xero-pick {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .rt-xero-mapping .rt-xero-how {
+    max-width: 9.5rem;
+    text-align: end;
+  }
+
+  .rt-xero-table.rt-xero-mapping .rt-row-select {
+    min-width: 0;
+  }
+
+  .rt-xero-table .rt-xero-hint-beside {
+    display: none;
+  }
+
+  .rt-xero-table .rt-xero-hint-under {
+    display: block;
+    margin-top: 0.375rem;
+  }
+
+  /* The comparison: an account is its name with the difference at the right and both books' figures in grey under
+     the name. The result is a line under them only where the books differ or cannot be compared; a match says
+     nothing more (its difference is 0.00). */
+  .rt-xero-compared > tbody > tr {
+    gap: 0.25rem 0.75rem;
+  }
+
+  .rt-xero-compared > tbody > tr > th {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .rt-xero-compared > tbody > tr > .rt-xero-difference {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: end;
+  }
+
+  .rt-xero-compared > tbody > tr > .rt-xero-result {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    text-align: start;
+  }
+
+  .rt-xero-compared .rt-xero-sides,
+  .rt-xero-compared .rt-xero-residual {
+    display: inline;
+  }
+
+  /* "Differs, not explained: −7.00" is one line. */
+  .rt-xero-compared > tbody > tr[data-status="differs"] > .rt-xero-result small {
+    display: inline;
+    margin-inline-start: 0.25rem;
+  }
+
+  .rt-xero-compared .rt-xero-sides {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.75rem;
+    margin-top: 0.125rem;
+    color: var(--rt-muted);
+    font-size: 0.8125rem;
+    font-weight: 400;
+  }
+
+  /* No figure to compare is not a line of dashes, and each book's figure is in the grey line already. */
+  .rt-xero-compared > tbody > tr[data-status="not_comparable"] > .rt-xero-figure-cell,
+  .rt-xero-compared > tbody > tr[data-status="matches"] > .rt-xero-result,
+  .rt-xero-compared > tbody > tr > .rt-xero-side,
+  .rt-xero-compared > tbody > tr > .rt-xero-unexplained {
+    display: none;
+  }
+}
+
+/* Only on a phone: both books' figures under an account's name, and what is not explained after its word. */
+.rt-xero-sides,
+.rt-xero-residual {
+  display: none;
+}
+
+/* An account compared by its movement says so under its name. */
+.rt-xero-basis {
+  display: block;
+  color: var(--rt-muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
